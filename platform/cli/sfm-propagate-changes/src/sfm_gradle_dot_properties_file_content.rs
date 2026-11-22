@@ -151,19 +151,17 @@ mod tests {
         Ok(())
     }
     #[test]
-    fn every_authored_and_flat_project_has_sfm_identity() -> Result<()> {
-        let base = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../minecraft");
+    fn every_authored_properties_file_has_sfm_identity() -> Result<()> {
+        let template =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../minecraft/core-liquid-template");
         let mut count = 0;
-        for entry in
-            walkdir::WalkDir::new(base.join("core-liquid-template/build")).follow_links(false)
-        {
+        for entry in walkdir::WalkDir::new(template).follow_links(false) {
             let entry = entry?;
             if entry.file_type().is_file() && entry.file_name() == "gradle.properties" {
                 SfmGradleDotPropertiesFileContent::from_bytes(&fs::read(entry.path())?)?;
                 count += 1;
             }
         }
-        SfmGradleDotPropertiesFileContent::from_bytes(&fs::read(base.join("gradle.properties"))?)?;
         assert_eq!(count, 31);
         Ok(())
     }

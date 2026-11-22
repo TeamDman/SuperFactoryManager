@@ -9,6 +9,7 @@ use crate::source_projection::core_inputs::CORE_METADATA_PATH;
 use crate::source_projection::core_inputs::CORE_ROOT;
 use crate::source_projection::core_inputs::CoreProjectInputs;
 use crate::source_projection::core_inputs::MAX_CORE_METADATA_BYTES;
+use crate::source_projection::core_inputs::discover_core_source_files;
 use crate::source_projection::core_inputs::select_core_inputs;
 use crate::source_projection::oracle::ORACLES_PATH;
 use crate::source_projection::oracle::OracleBindings;
@@ -278,6 +279,7 @@ fn verify(
         );
         (Some(bindings), Some(sha256(&bytes)))
     };
+    let inventory = discover_core_source_files(&catalog.repo_root.join(CORE_ROOT))?;
     let mut cache = BTreeMap::new();
     let mut sources = BTreeMap::new();
     let mut parsed = Vec::new();
@@ -301,8 +303,7 @@ fn verify(
         };
         let result = (|| -> Result<Option<Arc<ParsedJava>>> {
             let context = catalog.context(&key)?;
-            let selection =
-                select_core_inputs(&metadata, &context, &BTreeSet::from([args.file.clone()]))?;
+            let selection = select_core_inputs(&metadata, &context, &inventory)?;
             let oracle = git.file_at_commit(&commit, &path)?;
             let Some(selected) = selection.inputs.get(&args.file) else {
                 ensure!(

@@ -298,7 +298,11 @@ fn projection_adapter_uses_current_catalog_rendering_and_binds_authored_inputs()
     let core = repo.join("platform/minecraft/core-liquid-template");
     write(&repo, "platform/minecraft/projections.json",
         br#"{"fixture/release":{"minecraft_version":"1.19.2","environment":"release","features":[]}}"#);
-    write(&core, "feature-definitions.json", b"{}");
+    write(
+        &repo,
+        crate::source_projection::core_features::FEATURE_DEFINITIONS_PATH,
+        b"{}",
+    );
     write(&core, "src/main/java/Example.java",
         b"{% if targets.mc_1_19_2 %}\nclass Example { int value = 1; }\n{% else %}\nclass Example {}\n{% endif %}\n");
     let mut metadata = CoreProjectInputs {
@@ -345,8 +349,8 @@ fn projection_adapter_uses_current_catalog_rendering_and_binds_authored_inputs()
         );
     }
     write(
-        &core,
-        "project-inputs.json",
+        &repo,
+        crate::source_projection::core_inputs::CORE_METADATA_PATH,
         (facet_json::to_string(&metadata).unwrap() + &" ".repeat(1024 * 1024 + 1)).as_bytes(),
     );
     let selected = ComparisonInput::Projection {

@@ -3,6 +3,7 @@
 use super::SourceRenderCache;
 use super::core_catalog::CoreCatalog;
 use super::core_catalog::read_bounded_input;
+use super::core_file_inventory::CoreFileInventory;
 use super::core_inputs::CORE_METADATA_PATH;
 use super::core_inputs::CORE_ROOT;
 use super::core_inputs::CoreInputSnapshot;
@@ -42,11 +43,27 @@ pub(crate) struct ManifestReport {
     clippy::ref_option,
     reason = "Borrow the CLI's absent/bare/scoped override without changing its three-state contract"
 )]
+#[cfg(test)]
 pub(crate) fn manifest_selected(
     repo: &Path,
     projections: &[RenderedProjection],
     allow_dirty: &Option<Option<String>>,
     dry_run: bool,
+) -> Result<ManifestReport> {
+    manifest_with_inventory(repo, projections, allow_dirty, dry_run, None)
+}
+
+#[expect(
+    clippy::option_option,
+    clippy::ref_option,
+    reason = "Borrow the CLI's absent/bare/scoped dirty override"
+)]
+pub(crate) fn manifest_with_inventory(
+    repo: &Path,
+    projections: &[RenderedProjection],
+    allow_dirty: &Option<Option<String>>,
+    dry_run: bool,
+    inventory: Option<&CoreFileInventory>,
 ) -> Result<ManifestReport> {
     if let Some(Some(selector)) = allow_dirty {
         ProjectionName::validate(selector)?;
@@ -113,6 +130,12 @@ pub(crate) fn manifest_selected(
     }
     if dry_run {
         return Ok(report);
+    }
+    if let Some(inventory) = inventory {
+        ensure!(
+            discover_core_source_files(&repo.join(CORE_ROOT))? == *inventory,
+            "authored project file membership changed during rendering; retry before writing"
+        );
     }
     for (destination, path, old, bytes) in changes {
         let parent = destination
@@ -257,7 +280,7 @@ pub(crate) fn render_selected(
     files: &[String],
     projections: &[String],
     cancellation: &CancellationToken,
-) -> Result<(PathBuf, Vec<RenderedProjection>)> {
+) -> Result<(PathBuf, CoreFileInventory, Vec<RenderedProjection>)> {
     validate_selectors(files)?;
     validate_selectors(projections)?;
     let loaded = CoreCatalog::load(repo_root, invocation_dir)?;
@@ -302,8 +325,11 @@ pub(crate) fn render_selected(
                         }
                     }
                     matched
+                } else if matches_selector(files, output) {
+                    matched_files.insert((*output).clone());
+                    true
                 } else {
-                    matches_selector(files, output)
+                    false
                 }
             })
             .cloned()
@@ -343,10 +369,14 @@ pub(crate) fn render_selected(
     require_matches(files, &matched_files, "core input")?;
     let selected = rendered
         .iter()
-        .map(|projection| (projection.key.as_str(), &projection.artifacts))
+        .map(|projection| super::named_root::CatalogOutputs {
+            key: &projection.key,
+            artifacts: &projection.artifacts,
+            omitted: &projection.removed,
+        })
         .collect::<Vec<_>>();
     super::named_root::catalog_projection_roots(&loaded.repo_root, &loaded.catalog, &selected)?;
-    Ok((loaded.repo_root.into(), rendered))
+    Ok((loaded.repo_root.into(), inventory, rendered))
 }
 
 fn retain_reference_inputs(
@@ -531,7 +561,7 @@ mod tests {
         std::fs::write(core.join("src/main/java/A.java"), "class A {}\n").unwrap();
         std::fs::write(core.join("src/main/java/Unselected.java"), [255, 254]).unwrap();
         let cancellation = CancellationToken::new();
-        let (_, all) = render_selected(
+        let (_, _, all) = render_selected(
             repo.path(),
             repo.path(),
             &["src/main/java/A.java".into()],
@@ -541,7 +571,7 @@ mod tests {
         .unwrap();
         assert_eq!(all.len(), 2);
         assert!(all.iter().all(|row| row.artifacts.len() == 1));
-        let (_, one) = render_selected(
+        let (_, _, one) = render_selected(
             repo.path(),
             repo.path(),
             &["src/main/java/A.java".into()],

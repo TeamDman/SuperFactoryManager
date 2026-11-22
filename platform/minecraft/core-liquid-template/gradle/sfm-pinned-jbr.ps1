@@ -1,3 +1,4 @@
+{% project_file_if features.locked_dependency_projection %}
 param([string]$ProjectRoot)
 
 $ErrorActionPreference = 'Stop'
@@ -10,6 +11,13 @@ try {
     }
     $checkout = [IO.Path]::GetFullPath((Join-Path $ProjectRoot '..\..\..\..\..'))
     $projectionParent = [IO.Path]::GetFullPath((Join-Path $checkout 'platform\minecraft\projections'))
+{% if targets.mc_1_19_2 %}
+    if ((Split-Path -Parent (Split-Path -Parent $ProjectRoot)) -cne $projectionParent -or
+        (Split-Path -Leaf $ProjectRoot) -cne 'mc-1.19.2' -or
+        !(Test-Path -LiteralPath (Join-Path $checkout '.git'))) {
+        throw 'Pinned Gradle Java requires the selected 1.19.2 catalog projection inside its checkout'
+    }
+{% else %}
     $targetName = Split-Path -Leaf $ProjectRoot
     if ((Split-Path -Parent (Split-Path -Parent $ProjectRoot)) -cne $projectionParent -or
         $targetName -cnotmatch '^mc-(1\.19\.4|1\.20(?:\.[1-4])?|1\.21\.[01]|26\.1\.2)$' -or
@@ -17,16 +25,24 @@ try {
         throw 'Pinned Gradle Java requires a supported catalog projection inside its checkout'
     }
     $targetId = $targetName.Substring(3)
-    $catalog = Get-Content -LiteralPath (Join-Path $checkout 'platform\minecraft\core-liquid-template\project-inputs.json') -Raw | ConvertFrom-Json
+    $catalog = Get-Content -LiteralPath (Join-Path $checkout 'platform\minecraft\project-inputs.json') -Raw | ConvertFrom-Json
     $target = $catalog.targets.PSObject.Properties[$targetId].Value
     if (!$target -or $target.java_major -notin @(17,21,25)) {
         throw 'The selected projection has no supported Java major in the core catalog'
     }
     $major = [int]$target.java_major
+{% endif %}
     $lockPath = Join-Path $ProjectRoot 'sfm-toolchain.lock.json'
     $lock = Get-Content -LiteralPath $lockPath -Raw | ConvertFrom-Json
     if ($lock.schema_version -ne 4) { throw 'Pinned Gradle Java requires a schema-4 projection lock' }
     $pins = @($lock.jdk_pins | Where-Object {
+{% if targets.mc_1_19_2 %}
+        $_.major -eq 17 -and $_.vendor -ceq 'JetBrains' -and
+        $_.version -ceq '17.0.14' -and $_.build -ceq 'b1367.22' -and
+        $_.flavor -ceq 'jbrsdk'
+    })
+    if ($pins.Count -ne 1) { throw 'The selected projection has no unique pinned JBRSDK 17.0.14' }
+{% else %}
         $_.major -eq $major -and $_.vendor -ceq 'JetBrains' -and
         $_.flavor -ceq 'jbrsdk'
     })
@@ -36,12 +52,18 @@ try {
     if ($version -cnotmatch "^$major\.\d+\.\d+$" -or $build -cnotmatch '^b[0-9]+\.[0-9]+$') {
         throw 'The selected JBRSDK version or build has an unexpected shape'
     }
+{% endif %}
     $artifacts = @($pins[0].artifacts | Where-Object { $_.platform -ceq 'windows-x64' })
     if ($artifacts.Count -ne 1) { throw 'The selected projection has no unique windows-x64 JBRSDK archive' }
     $artifact = $artifacts[0]
     $sha = [string]$artifact.sha512
+{% if targets.mc_1_19_2 %}
+    if ($sha -cnotmatch '^[0-9a-f]{128}$' -or
+        $artifact.url -cne 'https://cache-redirector.jetbrains.com/intellij-jbr/jbrsdk-17.0.14-windows-x64-b1367.22.zip') {
+{% else %}
     $officialUrl = "https://cache-redirector.jetbrains.com/intellij-jbr/jbrsdk-$version-windows-x64-$build.zip"
     if ($sha -cnotmatch '^[0-9a-f]{128}$' -or $artifact.url -cne $officialUrl) {
+{% endif %}
         throw 'The selected JBRSDK archive identity changed; inspect the projection lock'
     }
 
@@ -73,10 +95,17 @@ try {
     $receiptPath = Join-Path $jdkHome '.sfm-jbrsdk-receipt'
     $expectedReceipt = @(
         'sfm-jbrsdk-cache-v1',
+{% if targets.mc_1_19_2 %}
+        'major=17',
+        'vendor=JetBrains',
+        'version=17.0.14',
+        'build=b1367.22',
+{% else %}
         "major=$major",
         'vendor=JetBrains',
         "version=$version",
         "build=$build",
+{% endif %}
         'flavor=jbrsdk',
         'platform=windows-x64',
         "url=$($artifact.url)",
@@ -92,7 +121,11 @@ try {
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     $zip = [IO.Compression.ZipFile]::OpenRead($archive)
     try {
+{% if targets.mc_1_19_2 %}
+        $prefix = 'jbrsdk-17.0.14-windows-x64-b1367.22/'
+{% else %}
         $prefix = "jbrsdk-$version-windows-x64-$build/"
+{% endif %}
         $expected = [Collections.Generic.Dictionary[string,bool]]::new([StringComparer]::OrdinalIgnoreCase)
         $expected.Add('.sfm-jbrsdk-receipt',$false)
         $totalBytes = [long]0
@@ -159,9 +192,15 @@ try {
     $java = Join-Path $jdkHome 'bin\java.exe'
     $javac = Join-Path $jdkHome 'bin\javac.exe'
     if (![IO.File]::Exists($java) -or ![IO.File]::Exists($javac)) { throw 'Pinned JBRSDK lacks Java or javac' }
+{% if targets.mc_1_19_2 %}
+    $version = (& $java -version 2>&1 | Out-String)
+    if ($LASTEXITCODE -ne 0 -or $version -notmatch 'openjdk version "17\.0\.14"' -or
+        $version -notmatch 'JBR-17\.0\.14\+1-1367\.22') {
+{% else %}
     $versionOutput = (& $java -version 2>&1 | Out-String)
     $expectedVersion = [regex]::Escape($version)
     if ($LASTEXITCODE -ne 0 -or $versionOutput -notmatch "openjdk version `"$expectedVersion`"") {
+{% endif %}
         throw 'Pinned JBRSDK executable reports an unexpected runtime identity'
     }
     Write-Output $jdkHome

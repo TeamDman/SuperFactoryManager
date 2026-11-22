@@ -2242,16 +2242,10 @@ mod prepared_resolver_proposal_tests {
                 && sha256(&raw) == format!("sha256:{}", recipe.source_lock.sha256),
             "fixture raw lock changed"
         );
-        let inputs = recipe
-            .role_input_hashes
-            .iter()
-            .map(|input| {
-                Ok((
-                    input.path.clone(),
-                    read_bounded(&checked_file(repository, &input.path)?, 512 * 1024)?,
-                ))
-            })
-            .collect::<eyre::Result<BTreeMap<_, _>>>()?;
+        let inputs = crate::source_projection::core_release_project_role_fixtures::release_project_role_outputs(
+            target,
+            &recipe.role_input_hashes.iter().map(|input| input.path.clone()).collect(),
+        )?;
         Ok((recipe, raw, inputs))
     }
 

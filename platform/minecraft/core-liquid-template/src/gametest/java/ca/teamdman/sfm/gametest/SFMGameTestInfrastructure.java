@@ -1,3 +1,4 @@
+{% project_file_if features.gametest_infrastructure_invariants %}
 package ca.teamdman.sfm.gametest;
 
 import net.minecraft.core.BlockPos;

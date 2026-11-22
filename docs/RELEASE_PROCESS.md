@@ -42,7 +42,7 @@ This file requires checking donor sources directly so release credits do not dep
 
 These checks must be completed before committing release preparation changes.
 
-1. Bump `mod_version` in [gradle.properties](../platform/minecraft/gradle.properties)
+1. In the version-branch checkout, bump `mod_version` in `platform/minecraft/gradle.properties`.
     - Compare against existing release tags to confirm the version is the next intended release
 2. Ensure heading correctness in [changelog.sfml](../platform/minecraft/src/main/resources/assets/sfm/template_programs/changelog.sfml)
     - The heading should match `mod_version`
@@ -192,10 +192,12 @@ Some issues remain open after being fixed; they are tagged with `implemented awa
 
 We want to close these issues once the newest release is available.
 
-1. Run milestone cleanup script from repo root
+1. From the repository root, run the cleanup for the latest published GitHub release. Its release title identifies the milestone.
     ```pwsh
     pwsh -File ./platform/pwsh/milestone-cleanup.ps1
     ```
+
+   To clean up an earlier release or a prerelease, pass its Git tag with `-ReleaseTag`.
 
 ## Appendix
 

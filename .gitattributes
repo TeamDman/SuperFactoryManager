@@ -18,6 +18,8 @@ platform/cli/sfm-propagate-changes/tests/java_analysis/scenarios/definition_at_p
 # Source projection hashes describe exact bytes, including witnessed CRLF and
 # wrapper/asset bytes. Do not let a contributor's autocrlf setting rewrite them.
 platform/minecraft/core-liquid-template/** -text whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol
+platform/minecraft/project-inputs.json -text whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol
+platform/minecraft/feature-definitions.json -text whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol
 platform/minecraft/projections/** -text whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol
 
 # The one-time shared/version seed ledgers bind these historical bytes by hash.

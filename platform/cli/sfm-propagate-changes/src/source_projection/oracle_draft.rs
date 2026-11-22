@@ -8,6 +8,7 @@ use super::candidate_lock::checked_directory;
 use super::candidate_lock::is_within;
 use super::context::ProjectionContext;
 use super::core_catalog::CoreCatalog;
+use super::core_file_inventory::CoreFileInventory;
 use super::core_inputs::CORE_METADATA_PATH;
 use super::core_inputs::CORE_ROOT;
 use super::core_inputs::CoreProjectInputs;
@@ -45,7 +46,6 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::io::ErrorKind;
 use std::io::Write as _;
-use std::iter::once;
 use std::path::Component;
 use std::path::Path;
 use std::path::PathBuf;
@@ -208,7 +208,7 @@ pub fn draft(
         catalog_identity: catalog.catalog_sha256().to_owned(),
         feature_registry_identity: catalog.feature_definitions_sha256().to_owned(),
         metadata_identity: sha256(&metadata_bytes),
-        source_inventory_identity: inventory_identity(&inventory),
+        source_inventory_identity: inventory.identity()?,
         regions,
         decisions: BTreeMap::new(),
     };
@@ -553,16 +553,6 @@ fn selector_conflicts(variants: &[SourceVariant]) -> Vec<String> {
     conflicts
 }
 
-fn inventory_identity(inventory: &BTreeSet<String>) -> String {
-    sha256(
-        inventory
-            .iter()
-            .flat_map(|path| path.bytes().chain(once(0)))
-            .collect::<Vec<_>>()
-            .as_slice(),
-    )
-}
-
 fn validate_review(approved: &OracleDraftReview, expected: &OracleDraftReview) -> Result<()> {
     ensure!(
         approved.schema == expected.schema
@@ -670,7 +660,7 @@ fn membership_variants(
 fn validate_candidate(
     core: &Path,
     metadata: &CoreProjectInputs,
-    inventory: &BTreeSet<String>,
+    inventory: &CoreFileInventory,
     witnesses: &PreparedWitnesses,
     file: &str,
     input: &str,
@@ -795,7 +785,7 @@ fn ensure_current(
     git: &OracleGitRepository,
     binding_bytes: &[u8],
     metadata_bytes: &[u8],
-    inventory: &BTreeSet<String>,
+    inventory: &CoreFileInventory,
     cancellation: &CancellationToken,
 ) -> Result<()> {
     let current = CoreCatalog::load(&catalog.repo_root, &catalog.repo_root)?;

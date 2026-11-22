@@ -767,26 +767,33 @@ fn type_descriptor(
 }
 
 fn resolve_compare_paths(
-    options: &CompareOptions,
-    target: &WorktreeTarget,
+    worktree: &Path,
+    gradle_jar: Option<&Path>,
+    rust_jar: Option<&Path>,
 ) -> eyre::Result<ComparePaths> {
-    let minecraft_dir = target
-        .worktree_path
-        .as_path()
-        .join("platform")
-        .join("minecraft");
-    let properties = read_properties(&minecraft_dir.join("gradle.properties"))?;
+    if let (Some(gradle_jar), Some(rust_jar)) = (gradle_jar, rust_jar) {
+        return Ok(ComparePaths {
+            gradle_jar: gradle_jar.to_owned(),
+            rust_jar: rust_jar.to_owned(),
+        });
+    }
+    let minecraft_dir = worktree.join("platform/minecraft");
+    let properties = read_properties(&minecraft_dir.join("gradle.properties")).wrap_err(
+        "JAR path defaults require a version-branch project. To compare explicit artifacts, supply both --gradle-jar and --rust-jar",
+    )?;
     let minecraft_version = required_property(&properties, "minecraft_version")?;
     let mod_name = required_property(&properties, "mod_name")?;
     let mod_version = required_property(&properties, "mod_version")?;
 
     Ok(ComparePaths {
-        gradle_jar: options.gradle_jar.clone().unwrap_or_else(|| {
-            gradle_output_jar_path(&minecraft_dir, mod_name, minecraft_version, mod_version)
-        }),
-        rust_jar: options.rust_jar.clone().unwrap_or_else(|| {
-            rust_output_jar_path(&minecraft_dir, mod_name, minecraft_version, mod_version)
-        }),
+        gradle_jar: gradle_jar.map_or_else(
+            || gradle_output_jar_path(&minecraft_dir, mod_name, minecraft_version, mod_version),
+            Path::to_path_buf,
+        ),
+        rust_jar: rust_jar.map_or_else(
+            || rust_output_jar_path(&minecraft_dir, mod_name, minecraft_version, mod_version),
+            Path::to_path_buf,
+        ),
     })
 }
 
@@ -1469,7 +1476,7 @@ fn portable_cache_path(plan: &BuildPlan, path: &Path) -> PathBuf {
 
 fn read_optional_artifact_lockfile(
     path: &Path,
-    minecraft_version: &str,
+    expected_version: Option<&str>,
 ) -> eyre::Result<Option<ArtifactLockfile>> {
     if !path.is_file() {
         return Ok(None);
@@ -1486,15 +1493,16 @@ fn read_optional_artifact_lockfile(
                     )
                 },
             )?;
-            project_current_lockfile_for_audit(current, minecraft_version)
+            let minecraft_version = current.minecraft_version()?.to_owned();
+            project_current_lockfile_for_audit(current, &minecraft_version)
         }
     };
-    if lockfile.minecraft_version != minecraft_version {
-        eyre::bail!(
-            "Lockfile {} is for Minecraft {}, but this plan is for {}",
+    if let Some(expected) = expected_version {
+        eyre::ensure!(
+            lockfile.minecraft_version == expected,
+            "Lockfile {} is for Minecraft {}, but this plan is for {expected}",
             path.display(),
-            lockfile.minecraft_version,
-            minecraft_version
+            lockfile.minecraft_version
         );
     }
     Ok(Some(lockfile))

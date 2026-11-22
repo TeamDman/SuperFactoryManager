@@ -186,14 +186,14 @@ version admission; general `ModVersion` parsing retains development versions.
 
 ## Repository evidence and implementation acceptance
 
-Inspected 31 authored properties files plus the retained flat project file:
+The 31 authored Gradle properties files in the Core Liquid template have the following values.
 
 | Key | Current data |
 | --- | --- |
 | `mod_id` | `sfm` |
 | `mod_name` | `Super Factory Manager (SFM)` |
 | `mod_license` | `Mozilla Public License Version 2.0` |
-| `mod_version` | `4.34.0` in 21 files; `4.35.0` in 11 |
+| `mod_version` | `4.34.0` in 20 files and `4.35.0` in 11 |
 | `mod_issue_tracker` | `https://github.com/TeamDman/SuperFactoryManager/issues` |
 | `mod_group_id` | `ca.teamdman.sfm` |
 | `mod_authors` | `TeamDman` |

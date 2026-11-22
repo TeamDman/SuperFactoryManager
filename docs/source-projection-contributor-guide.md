@@ -25,9 +25,22 @@ sfm-propagate-changes --output-format json source project sync --repo-root . --p
 sfm-propagate-changes --output-format json source project check --repo-root . --projection sfm-dev/mc-1.19.2
 ```
 
+### Put a project file in the template
+
+Use the path you want the generated project to have. For example, edit `core-liquid-template/settings.gradle` to change `settings.gradle` in a projection. The template's existing `build/` and `assets/` directories hold private variants selected by `project-inputs.json`.
+
+To generate a text file only in certain contexts, place `project_file_if` on its first line. Use more leading guards when all conditions must hold. The following guards select a launcher on two Minecraft targets when its runtime is enabled.
+
+```liquid
+{% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
+{% project_file_if features.game_puppet_runtime %}
+```
+
+A false `project_file_if` omits the entire file. Use `project_file_unless` to omit it when a condition is true. Guard lines disappear from the output. Use ordinary `if` or `case` blocks for differences inside the file. An empty rendered body still produces a file when its guards pass. Binary variants and aliases can still use explicit selection rules.
+
 ### Refresh selected files
 
-Use `manifest` to select core-relative input files and exact projection keys. Repeat either option to select several. Omit an option, or pass a quoted `'*'`, to select all.
+Use `manifest` to refresh specific core-relative input files in one or more projects. Repeat either option to select several. Omit an option, or pass a quoted `'*'`, to select all. `manifest --dry-run` previews the same selection. `sync` updates a whole named project, and `check` verifies it without writing. All three account for files that the current feature selection explicitly omits.
 
 ```powershell
 sfm-propagate-changes source project manifest --repo-root . --file src/main/java/ca/teamdman/sfm/SFM.java --projection sfm-dev/mc-1.19.2
@@ -232,7 +245,7 @@ remains enabled.
 
 ### Review one feature at a time
 
-The current feature registry is `platform/minecraft/core-liquid-template/feature-definitions.json`. It declares supported targets and prerequisites. `project-inputs.json` in the same directory controls selected source, resource and build-file membership. Liquid conditions control the contents of selected text files. Disabling a feature must remove its registrations and references as well as its implementation.
+`platform/minecraft/feature-definitions.json` declares the available features, their supported targets and their prerequisites. `projections.json` chooses which features each named project enables. `project-inputs.json` holds target metadata and the remaining explicit mappings for historical inputs, resources and aliases.
 
 1. Add a separate development entry in `platform/minecraft/projections.json`, using a nested key under `sfm-dev/`. Copy the relevant version's context, then change its explicit feature list. Keep the existing 20 oracle contexts unchanged.
 2. Run `source show`, `source project dry-run`, `sync` and `check` with the new exact key. Unknown flags, unsupported targets and missing prerequisites fail validation; do not widen prerequisites simply to silence a failure.

@@ -1,7 +1,14 @@
 # Test Touch Displays and Client Managers
 
-The implementation branch is `feat/1.19.2/packet-computation`. Run the commands
-below from its repository root. Use `sfm-propagate-changes.exe`, not Gradle.
+In the catalog checkout, run the PowerShell driver from the project that is testing the feature. After the dev 1.19.2 puppet reports its control directory, pass that directory to the generated driver.
+
+```pwsh
+./platform/minecraft/projections/sfm-dev/mc-1.19.2/Run-PacketInspectionPuppet.ps1 -ControlDirectory '<fresh control directory>'
+```
+
+The signing and terminal drivers live beside it. Dev 1.19.4 includes all three as well.
+
+Run the historical commands below from the root of `feat/1.19.2/packet-computation` using `sfm-propagate-changes.exe`.
 The [living plan](architecture/sfm-touch-display-and-client-manager-plan.md)
 records which acceptance runs have passed against the latest source.
 

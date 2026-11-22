@@ -39,7 +39,7 @@ use walkdir::WalkDir;
 const LOCK_SCHEMA: &str = "sfm:source_candidate_lock@1";
 const REPORT_SCHEMA: &str = "sfm:source_candidate_byte_inventory@1";
 const SOURCE_MANIFEST: &str = "platform/minecraft/source-projection.json";
-const ROOT_GRADLE_PROPERTIES: &str = "platform/minecraft/gradle.properties";
+const LEGACY_GRADLE_PROPERTIES: &str = "platform/minecraft/gradle.properties";
 const MATRIX_SIZE: usize = 10;
 
 #[derive(Clone, Debug, Facet)]
@@ -326,22 +326,17 @@ impl SourceCandidateLock {
             "source commit does not contain the locked source-projection definition"
         );
         let manifest = SourceProjectionManifest::from_json(from_utf8(&source_bytes)?)?;
-        let root_properties = read_regular(root, ROOT_GRADLE_PROPERTIES)?;
-        ensure_committed_current_file(&repository, ROOT_GRADLE_PROPERTIES, &root_properties)?;
-        ensure!(
-            git_file_at_commit(&repository, &self.source_commit, ROOT_GRADLE_PROPERTIES)?
-                == root_properties,
-            "source commit does not contain the locked release Gradle properties"
-        );
-        let release_version = match &manifest
-            .preset(&self.candidate_preset_id)?
-            .release_mod_version
-        {
-            Some(version) => version.as_str(),
-            None => gradle_property(from_utf8(&root_properties)?, "mod_version")?,
+        let preset = manifest.preset(&self.candidate_preset_id)?;
+        let version_matches = if let Some(version) = &preset.release_mod_version {
+            version == &self.mod_version
+        } else {
+            let properties =
+                git_file_at_commit(&repository, &self.source_commit, LEGACY_GRADLE_PROPERTIES)
+                    .wrap_err("legacy preset requires gradle.properties at its source commit")?;
+            gradle_property(from_utf8(&properties)?, "mod_version")? == self.mod_version
         };
         ensure!(
-            release_version == self.mod_version,
+            version_matches,
             "reviewed release mod_version differs from candidate lock"
         );
         let evidence = read_regular(root, &self.compatibility_evidence_relative_path)?;
@@ -697,6 +692,10 @@ fn git_file_at_commit(repository: &gix::Repository, commit: &str, path: &str) ->
     let entry = tree
         .lookup_entry_by_path(path)?
         .ok_or_else(|| eyre::eyre!("source commit or its projection definition is unavailable"))?;
+    ensure!(
+        entry.mode().is_blob(),
+        "candidate-lock input '{path}' must be a regular file at '{commit}'"
+    );
     Ok(entry.object()?.try_into_blob()?.data.clone())
 }
 
@@ -1147,7 +1146,7 @@ pub(crate) mod tests {
             let manifest_json = facet_json::to_string_pretty(&manifest).unwrap() + "\n";
             fs::write(repo.join(SOURCE_MANIFEST), &manifest_json).unwrap();
             fs::write(
-                repo.join(ROOT_GRADLE_PROPERTIES),
+                repo.join(LEGACY_GRADLE_PROPERTIES),
                 format!("mod_version={source_version}\n"),
             )
             .unwrap();
@@ -1578,7 +1577,7 @@ pub(crate) mod tests {
         let fixture = Fixture::new_with_release_version_override();
         assert_eq!(fixture.lock.mod_version, "9.99.99-fixture");
         assert_eq!(
-            fs::read_to_string(fixture.repo.join(ROOT_GRADLE_PROPERTIES)).unwrap(),
+            fs::read_to_string(fixture.repo.join(LEGACY_GRADLE_PROPERTIES)).unwrap(),
             "mod_version=4.34.0\n"
         );
         for (target, root) in &fixture.roots {
@@ -1616,6 +1615,16 @@ pub(crate) mod tests {
         )
         .unwrap();
         assert!(fixture.verify().is_err());
+    }
+
+    #[test]
+    fn explicit_preset_version_verifies_inventory_without_flat_properties() {
+        let mut fixture = Fixture::new_with_release_version_override();
+        git(&fixture.repo, &["rm", LEGACY_GRADLE_PROPERTIES]);
+        git(&fixture.repo, &["commit", "-qm", "Retire flat properties"]);
+        fixture.lock.source_commit = git(&fixture.repo, &["rev-parse", "HEAD"]).trim().to_owned();
+
+        fixture.verify().unwrap();
     }
 
     #[test]
@@ -1865,13 +1874,25 @@ pub(crate) mod tests {
 
     #[test]
     fn rejects_repository_release_version_drift() {
-        let fixture = Fixture::new();
+        let mut fixture = Fixture::new();
         fs::write(
-            fixture.repo.join(ROOT_GRADLE_PROPERTIES),
+            fixture.repo.join(LEGACY_GRADLE_PROPERTIES),
             "mod_version=4.36.0\n",
         )
         .unwrap();
         let _ = fixture.verify().unwrap_err();
+        git(
+            &fixture.repo,
+            &["commit", "-qam", "Change fallback version"],
+        );
+        fixture.lock.source_commit = git(&fixture.repo, &["rev-parse", "HEAD"]).trim().to_owned();
+        assert!(
+            fixture
+                .verify()
+                .unwrap_err()
+                .to_string()
+                .contains("reviewed release mod_version differs")
+        );
     }
 
     #[test]

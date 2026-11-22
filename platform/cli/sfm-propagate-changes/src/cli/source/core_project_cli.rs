@@ -42,9 +42,9 @@ use crate::source_projection::core_inputs::MAX_CORE_METADATA_BYTES;
 use crate::source_projection::core_inputs::collect_core_artifacts;
 use crate::source_projection::core_inputs::discover_core_source_files;
 use crate::source_projection::core_inputs::select_core_inputs;
-use crate::source_projection::manifestation::manifest_selected;
+use crate::source_projection::manifestation::manifest_with_inventory;
 use crate::source_projection::manifestation::render_selected;
-use crate::source_projection::named_root::catalog_projection_root;
+use crate::source_projection::named_root::catalog_selection_root;
 use crate::source_projection::native_project_target::NATIVE_DEPENDENCY_PROFILE;
 use crate::source_projection::native_project_target::development_native_loader;
 use crate::source_projection::native_project_target::native_tool_java_major;
@@ -54,7 +54,7 @@ use crate::source_projection::provenance::sha256;
 use crate::source_projection::sync::CatalogProjectionIdentity;
 use crate::source_projection::sync::ProjectedArtifact;
 use crate::source_projection::sync::SyncMode;
-use crate::source_projection::sync::sync_catalog_projection;
+use crate::source_projection::sync::sync_catalog_selection;
 use eyre::Result;
 use eyre::WrapErr;
 use eyre::ensure;
@@ -257,6 +257,7 @@ struct CoreProjectReport {
     artifacts: BTreeMap<String, CoreArtifactReport>,
     created: Vec<String>,
     updated: Vec<String>,
+    removed: Vec<String>,
     unchanged: Vec<String>,
     manifest_changed: bool,
     writes_performed: bool,
@@ -296,18 +297,19 @@ impl CoreProjectArgs {
         }
         let (args, mode, operation) = match command {
             CoreProjectCommand::Manifest(args) => {
-                let (root, rendered) = render_selected(
+                let (root, inventory, rendered) = render_selected(
                     &args.repo_root,
                     invocation_dir,
                     &args.file,
                     &args.projection,
                     cancellation,
                 )?;
-                return Ok(CliOutput::facet(manifest_selected(
+                return Ok(CliOutput::facet(manifest_with_inventory(
                     &root,
                     &rendered,
                     &args.allow_dirty,
                     args.dry_run,
+                    Some(&inventory),
                 )?));
             }
             CoreProjectCommand::Compile(args) => {
@@ -987,11 +989,12 @@ fn project_report(
     let selection = select_core_inputs(&metadata, &context, &inventory)?;
     let artifacts = collect_core_artifacts(&core, &selection, &context)?;
     cancellation.bail_if_cancelled()?;
-    let root = catalog_projection_root(
+    let root = catalog_selection_root(
         &loaded.repo_root,
         &loaded.catalog,
         &args.projection,
         &artifacts,
+        &selection.omitted_paths,
     )?;
     let context_identity = loaded.catalog.context_identity(&args.projection)?;
     let identity = CatalogProjectionIdentity {
@@ -1003,7 +1006,14 @@ fn project_report(
     };
     // The transaction repeats conflict checks before applying. Cancellation is
     // observed before the transaction, not mid-replacement of an owned project.
-    let sync = sync_catalog_projection(&root, &identity, &artifacts, mode)?;
+    let sync = sync_catalog_selection(
+        &root,
+        &identity,
+        &artifacts,
+        &selection.omitted_paths,
+        mode,
+        Some(&inventory),
+    )?;
     let mut enabled_features = entry.features.clone();
     enabled_features.sort();
     Ok(CoreProjectReport {
@@ -1030,6 +1040,7 @@ fn project_report(
             && matches!(mode, SyncMode::Apply | SyncMode::Reconcile),
         created: sync.created,
         updated: sync.updated,
+        removed: sync.removed,
         unchanged: sync.unchanged,
         manifest_changed: sync.manifest_changed,
         compilation: GenerationValidationStatus::NotPerformed,
@@ -1365,7 +1376,12 @@ mod tests {
         .unwrap();
         let core = temp.path().join(CORE_ROOT);
         fs::create_dir_all(core.join("src/main/java")).unwrap();
-        fs::write(core.join("feature-definitions.json"), "{}").unwrap();
+        fs::write(
+            temp.path()
+                .join(crate::source_projection::core_features::FEATURE_DEFINITIONS_PATH),
+            "{}",
+        )
+        .unwrap();
         fs::write(
             temp.path()
                 .join(crate::source_projection::projection_definitions::CATALOG_PATH),
@@ -1465,6 +1481,58 @@ mod tests {
                 .all(|file| file.authored_input.starts_with(CORE_ROOT))
         );
         assert!(!temp.path().join(&report.project_dir).exists());
+    }
+
+    #[test]
+    fn root_template_omission_is_shared_by_manifest_sync_and_check() {
+        let (temp, mut args) = fixture();
+        args.projection = "ignored/nested".to_owned();
+        let path = "Run-Optional.ps1";
+        let core_file = temp.path().join(CORE_ROOT).join(path);
+        let enabled = "{% project_file_if targets.forge %}\nWrite-Output 1\n";
+        let disabled = "{% project_file_if targets.neoforge %}\nWrite-Output 1\n";
+        fs::write(&core_file, enabled).unwrap();
+        let first = invoke(&args, SyncMode::Apply, temp.path()).unwrap();
+        let project = temp.path().join(first.project_dir);
+        let output = project.join(path);
+        assert_eq!(fs::read(&output).unwrap(), b"Write-Output 1\n");
+        fs::write(project.join("notes.txt"), "keep").unwrap();
+        fs::write(&core_file, disabled).unwrap();
+        let (repo, inventory, selected) = render_selected(
+            temp.path(),
+            temp.path(),
+            &[path.to_owned()],
+            std::slice::from_ref(&args.projection),
+            &CancellationToken::new(),
+        )
+        .unwrap();
+        assert!(selected[0].artifacts.is_empty());
+        assert!(selected[0].removed.contains(path));
+        fs::write(&core_file, enabled).unwrap();
+        let stale =
+            manifest_with_inventory(&repo, &selected, &None, false, Some(&inventory)).unwrap_err();
+        assert!(stale.to_string().contains("membership changed"));
+        assert!(output.exists());
+        fs::write(&core_file, disabled).unwrap();
+        let dry = invoke(&args, SyncMode::DryRun, temp.path()).unwrap();
+        assert_eq!(dry.removed, [path]);
+        assert!(!dry.writes_performed && output.exists());
+        assert!(
+            invoke(&args, SyncMode::Check, temp.path())
+                .unwrap_err()
+                .to_string()
+                .contains(path)
+        );
+        let applied = invoke(&args, SyncMode::Apply, temp.path()).unwrap();
+        assert_eq!(applied.removed, [path]);
+        assert!(applied.writes_performed && !output.exists());
+        invoke(&args, SyncMode::Check, temp.path()).unwrap();
+        assert_eq!(fs::read(project.join("notes.txt")).unwrap(), b"keep");
+        fs::write(core_file, enabled).unwrap();
+        assert_eq!(
+            invoke(&args, SyncMode::Apply, temp.path()).unwrap().created,
+            [path]
+        );
     }
 
     #[test]

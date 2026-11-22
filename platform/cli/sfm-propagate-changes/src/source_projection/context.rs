@@ -24,6 +24,23 @@ pub struct ProjectionContext {
     pub targets: BTreeMap<String, bool>,
 }
 
+impl ProjectionContext {
+    pub(super) fn condition(&self, condition: &str) -> Result<bool> {
+        let (root, name) = condition
+            .split_once('.')
+            .ok_or_else(|| eyre!("invalid projection condition '{condition}'"))?;
+        let values = match root {
+            "features" => &self.features,
+            "targets" => &self.targets,
+            _ => return Err(eyre!("invalid projection condition root '{root}'")),
+        };
+        values
+            .get(name)
+            .copied()
+            .ok_or_else(|| eyre!("unknown projection condition '{condition}'"))
+    }
+}
+
 /// Reflect the typed context with Facet, then adapt its supported shapes to
 /// Liquid. Unknown variables are not inserted; the directive validator must
 /// reject unknown feature/target names before rendering a conditional.

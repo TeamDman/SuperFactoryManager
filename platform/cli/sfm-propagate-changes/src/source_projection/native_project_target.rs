@@ -562,7 +562,12 @@ mod tests {
             .unwrap();
             let core = temp.path().join(CORE_ROOT);
             fs::create_dir_all(core.join("src/main/java")).unwrap();
-            fs::write(core.join("feature-definitions.json"), "{}").unwrap();
+            fs::write(
+                temp.path()
+                    .join(crate::source_projection::core_features::FEATURE_DEFINITIONS_PATH),
+                "{}",
+            )
+            .unwrap();
             fs::write(temp.path().join(CATALOG_PATH), format!(r#"{{"{key}":{{"minecraft_version":"1.19.2","environment":"{environment}","features":[]}}}}"#)).unwrap();
             fs::write(core.join("src/main/java/Shared.java"), b"class Shared {}\n").unwrap();
             let mut metadata = CoreProjectInputs {

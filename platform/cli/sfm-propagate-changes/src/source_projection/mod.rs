@@ -11,6 +11,7 @@ pub mod catalog_release;
 pub mod context;
 pub mod core_catalog;
 pub mod core_features;
+pub mod core_file_inventory;
 #[cfg(any(windows, target_os = "linux"))]
 #[cfg_attr(target_os = "linux", path = "core_input_leases_unix.rs")]
 pub(crate) mod core_input_leases;
@@ -91,7 +92,7 @@ pub mod variant_consolidation;
 pub(crate) mod legacy_test_fixture;
 
 #[cfg(test)]
-mod core_release_project_role_fixtures;
+pub(crate) mod core_release_project_role_fixtures;
 #[cfg(test)]
 mod core_slice_test_support;
 
@@ -140,6 +141,12 @@ impl PreparedSource {
     }
 
     fn render(&self, context: &ProjectionContext) -> Result<String> {
+        if let Self::Template { scanned, .. } = self {
+            ensure!(
+                core_file_inventory::file_is_selected(&scanned.file_conditions, context)?,
+                "file omitted by its membership directives for this projection"
+            );
+        }
         self.render_kind(context, false)
     }
 
@@ -160,18 +167,9 @@ impl PreparedSource {
         };
 
         for (condition, line) in &template.referenced_conditions {
-            let (root, name) = condition
-                .split_once('.')
-                .ok_or_else(|| eyre::eyre!("invalid projection condition '{condition}'"))?;
-            let registered = match root {
-                "features" => context.features.contains_key(name),
-                "targets" => context.targets.contains_key(name),
-                _ => eyre::bail!("invalid projection condition root '{root}'"),
-            };
-            ensure!(
-                registered,
-                "line {line}: unknown projection condition '{condition}'"
-            );
+            context
+                .condition(condition)
+                .map_err(|error| eyre::eyre!("line {line}: {error}"))?;
         }
 
         let mut globals = to_liquid_object(context)?;

@@ -554,7 +554,7 @@ mod named_forge_compile_cohort_tests {
             load().expect("load immutable named Forge fixture inputs")
         });
         let context = catalog.context(&format!("sfm-4.34.0/mc-{target}"))?;
-        let selection = select_core_inputs(metadata, &context, &BTreeSet::new())?;
+        let selection = select_core_inputs(metadata, &context, &Default::default())?;
         let mut fixture = Fixture::new_for_target(target);
         let configuration =
             crate::source_projection::released_native_inputs::BUILD_CONFIGURATION_PATH;
@@ -569,6 +569,14 @@ mod named_forge_compile_cohort_tests {
         for source_path in std::iter::once(recipe.source_lock.path.as_str())
             .chain(recipe.role_input_hashes.iter().map(|row| row.path.as_str()))
         {
+            if source_path == crate::source_projection::frozen_recipe_project::REVIEWED_BUILD_GRADLE
+            {
+                roles.push((
+                    "build.gradle".to_owned(), "build.gradle".to_owned(),
+                    crate::source_projection::core_release_project_role_fixtures::release_build_gradle(target)?, true
+                ));
+                continue;
+            }
             let core_relative = source_path
                 .strip_prefix(&format!("{CORE_ROOT}/"))
                 .ok_or_else(|| eyre::eyre!("frozen fixture role is not core owned"))?;

@@ -279,9 +279,15 @@ mod tests {
             &catalog.feature_registry,
         )?;
         let context = catalog.context(&format!("sfm-4.34.0/mc-{target}"))?;
-        let selection = select_core_inputs(&metadata, &context, &BTreeSet::new())?;
+        let selection = select_core_inputs(&metadata, &context, &Default::default())?;
         let mut fixture = Fixture::new();
         for input in std::iter::once(&recipe.source_lock).chain(recipe.role_input_hashes.iter()) {
+            if input.path == crate::source_projection::frozen_recipe_project::REVIEWED_BUILD_GRADLE
+            {
+                fixture.set_project_file_for(target, "build.gradle", "build.gradle",
+                    &crate::source_projection::core_release_project_role_fixtures::release_build_gradle(target)?, true)?;
+                continue;
+            }
             let source = input
                 .path
                 .strip_prefix(&format!("{CORE_ROOT}/"))

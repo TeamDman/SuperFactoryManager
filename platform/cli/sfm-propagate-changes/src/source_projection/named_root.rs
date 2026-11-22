@@ -8,6 +8,7 @@ use super::projection_definitions::ProjectionDefinitions;
 use super::projection_environment::ProjectionEnvironment;
 use super::projection_name::ProjectionName;
 use super::sync::ProjectedArtifact;
+use super::sync::existing_omitted_outputs;
 use super::sync::validate_catalog_artifacts;
 use eyre::Result;
 use eyre::WrapErr;
@@ -59,16 +60,40 @@ pub fn catalog_projection_root(
     key: &str,
     artifacts: &BTreeMap<String, ProjectedArtifact>,
 ) -> Result<PathBuf> {
-    catalog_projection_roots(repo_root, catalog, &[(key, artifacts)])?
-        .remove(key)
-        .ok_or_else(|| eyre::eyre!("requested root was not validated: {key}"))
+    catalog_selection_root(repo_root, catalog, key, artifacts, &BTreeSet::new())
 }
 
-/// Validate a selected batch with shared Git queries, without reading outputs.
+pub(crate) fn catalog_selection_root(
+    repo_root: &Path,
+    catalog: &ProjectionDefinitions,
+    key: &str,
+    artifacts: &BTreeMap<String, ProjectedArtifact>,
+    omitted: &BTreeSet<String>,
+) -> Result<PathBuf> {
+    catalog_projection_roots(
+        repo_root,
+        catalog,
+        &[CatalogOutputs {
+            key,
+            artifacts,
+            omitted,
+        }],
+    )?
+    .remove(key)
+    .ok_or_else(|| eyre::eyre!("requested root was not validated: {key}"))
+}
+
+pub(crate) struct CatalogOutputs<'a> {
+    pub(crate) key: &'a str,
+    pub(crate) artifacts: &'a BTreeMap<String, ProjectedArtifact>,
+    pub(crate) omitted: &'a BTreeSet<String>,
+}
+
+/// Validate every prospective write or removal in a batch with shared Git queries.
 pub(crate) fn catalog_projection_roots(
     repo_root: &Path,
     catalog: &ProjectionDefinitions,
-    selections: &[(&str, &BTreeMap<String, ProjectedArtifact>)],
+    selections: &[CatalogOutputs<'_>],
 ) -> Result<BTreeMap<String, PathBuf>> {
     let root = checked_directory(repo_root)?;
     let repository = policy_repository(&root)?;
@@ -79,7 +104,12 @@ pub(crate) fn catalog_projection_roots(
     let mut policies = BTreeMap::new();
     let mut development_roots = Vec::new();
     let mut policy_paths = BTreeSet::new();
-    for &(key, artifacts) in selections {
+    for &CatalogOutputs {
+        key,
+        artifacts,
+        omitted,
+    } in selections
+    {
         let entry = catalog.entry(key)?;
         validate_catalog_artifacts(artifacts)?;
         let relative = catalog.project_dir(key)?;
@@ -106,6 +136,9 @@ pub(crate) fn catalog_projection_roots(
             .keys()
             .map(|path| format!("{relative}/{path}"))
             .collect::<BTreeSet<_>>();
+        for path in existing_omitted_outputs(&destination, omitted)? {
+            paths.insert(format!("{relative}/{path}"));
+        }
         // Ignoring only Java files is insufficient for a disposable project.
         paths.insert(format!("{relative}/sfm-projection-ignore-probe"));
         policy_paths.extend(paths.iter().cloned());
@@ -374,6 +407,27 @@ mod tests {
     }
 
     #[test]
+    fn an_ignored_release_file_cannot_be_deleted_as_an_omission() {
+        let fixture = Fixture::new();
+        let relative = "platform/minecraft/projections/sfm-dev/custom";
+        let project = fixture.temp.path().join(relative);
+        fs::create_dir_all(&project).unwrap();
+        fs::write(project.join("optional.ps1"), "local").unwrap();
+        fixture.ignore(&format!("/{relative}/optional.ps1\n"));
+        let omitted = BTreeSet::from(["optional.ps1".to_owned()]);
+        let error = catalog_selection_root(
+            fixture.temp.path(),
+            &fixture.catalog,
+            "sfm-dev/custom",
+            &fixture.files,
+            &omitted,
+        )
+        .unwrap_err();
+        assert!(error.to_string().contains("ignored outputs"));
+        assert_eq!(fs::read(project.join("optional.ps1")).unwrap(), b"local");
+    }
+
+    #[test]
     fn arbitrary_names_obey_explicit_environment_and_do_not_create_roots() {
         let fixture = Fixture::new();
         fixture.ignore("/platform/minecraft/projections/release-looking/custom/\n");
@@ -381,8 +435,16 @@ mod tests {
             fixture.temp.path(),
             &fixture.catalog,
             &[
-                ("release-looking/custom", &fixture.files),
-                ("sfm-dev/custom", &fixture.files),
+                CatalogOutputs {
+                    key: "release-looking/custom",
+                    artifacts: &fixture.files,
+                    omitted: &BTreeSet::new(),
+                },
+                CatalogOutputs {
+                    key: "sfm-dev/custom",
+                    artifacts: &fixture.files,
+                    omitted: &BTreeSet::new(),
+                },
             ],
         )
         .unwrap();

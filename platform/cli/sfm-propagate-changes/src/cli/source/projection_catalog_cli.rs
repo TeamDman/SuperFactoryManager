@@ -10,9 +10,11 @@ use crate::source_projection::core_catalog::CoreCatalog as LoadedCatalog;
 use crate::source_projection::core_catalog::read_bounded_catalog_input;
 use crate::source_projection::core_catalog::read_bounded_input;
 use crate::source_projection::core_features::FEATURE_DEFINITIONS_PATH;
+use crate::source_projection::core_file_inventory::CoreFileInventory;
 use crate::source_projection::core_inputs::CORE_METADATA_PATH;
 use crate::source_projection::core_inputs::CoreProjectInputs;
 use crate::source_projection::core_inputs::MAX_CORE_METADATA_BYTES;
+use crate::source_projection::core_inputs::render_core_input;
 use crate::source_projection::core_inputs::select_core_inputs;
 use crate::source_projection::projection_definitions::CATALOG_PATH;
 use crate::source_projection::promotion::validate_relative_path;
@@ -20,11 +22,9 @@ use crate::source_projection::provenance::sha256;
 use crate::source_projection::render_java_source;
 use eyre::Result;
 use eyre::WrapErr;
-use eyre::ensure;
 use facet::Facet;
 use figue::{self as args};
 use std::collections::BTreeMap;
-use std::collections::BTreeSet;
 use std::path::Path;
 use std::path::PathBuf;
 use std::str::from_utf8;
@@ -60,7 +60,7 @@ pub struct SourceRenderArgs {
     /// Exact nested projection key, such as sfm-dev/mc-1.19.2.
     #[facet(args::named)]
     pub projection: String,
-    /// Core-relative Java source or explicitly selected non-Java text template.
+    /// Core-relative Java source or selected project text template, such as settings.gradle.
     #[facet(args::named)]
     pub file: String,
 }
@@ -149,8 +149,7 @@ impl SourceRenderArgs {
     ///
     /// # Errors
     ///
-    /// Non-Java inputs must be selected and explicitly marked as templates in
-    /// core project metadata; disabled or opaque assets are not previewed.
+    /// Non-Java inputs must be selected text templates.
     /// Rejects invalid inputs/keys, unsafe or missing files, oversized
     /// source bytes, malformed directives, and unknown context references.
     pub(super) fn invoke_in(self, invocation_dir: &Path) -> Result<CliOutput> {
@@ -187,18 +186,23 @@ fn show_report(args: &SourceShowArgs, invocation_dir: &Path) -> Result<SourceSho
 
 fn render_report(args: &SourceRenderArgs, invocation_dir: &Path) -> Result<SourceRenderReport> {
     validate_relative_path(&args.file)?;
-    ensure!(
-        args.file.starts_with("src/"),
-        "source render accepts only core-relative src/... files"
-    );
     let loaded = load_catalog(&args.repo_root, invocation_dir)?;
     let context = loaded.context(&args.projection)?;
-    let java = Path::new(&args.file)
-        .extension()
-        .and_then(|value| value.to_str())
-        == Some("java");
-    let project_inputs_sha256 = if java {
-        None
+    let java = args.file.starts_with("src/")
+        && Path::new(&args.file)
+            .extension()
+            .and_then(|value| value.to_str())
+            == Some("java");
+    let source_path = format!("{CORE_ROOT}/{}", args.file);
+    let (source, rendered, project_inputs_sha256) = if java {
+        let source = read_bounded_catalog_input(&loaded.repo_root, &source_path)?;
+        let text = from_utf8(&source).wrap_err("core source template is not UTF-8")?;
+        let (bom, text) = text
+            .strip_prefix('\u{feff}')
+            .map_or(("", text), |body| ("\u{feff}", body));
+        let body = render_java_source(text, &context)
+            .wrap_err_with(|| format!("could not render core source template `{}`", args.file))?;
+        (source, format!("{bom}{body}"), None)
     } else {
         let bytes = read_bounded_input(
             &loaded.repo_root,
@@ -209,23 +213,35 @@ fn render_report(args: &SourceRenderArgs, invocation_dir: &Path) -> Result<Sourc
             from_utf8(&bytes).wrap_err("core project metadata is not UTF-8")?,
             &loaded.feature_registry,
         )?;
-        // Explicit non-Java rules suffice: no source inventory or asset body
-        // is traversed/read to preview this single selected text template.
-        let selected = select_core_inputs(&metadata, &context, &BTreeSet::default())?;
-        ensure!(
-            selected
-                .inputs
-                .values()
-                .any(|input| input.input == args.file && input.template),
-            "non-Java source preview requires a selected explicit text-template rule"
-        );
-        Some(sha256(&bytes))
+        // A declared rule can refuse an inactive or opaque input without
+        // opening its file. Selected text still checks its guards when rendered.
+        let inventory = if metadata.source_rules.contains_key(&args.file)
+            || metadata.project_files.contains_key(&args.file)
+        {
+            CoreFileInventory::default()
+        } else {
+            CoreFileInventory::discover_paths(
+                &loaded.repo_root.join(CORE_ROOT),
+                [args.file.clone()],
+            )?
+        };
+        let selected = select_core_inputs(&metadata, &context, &inventory)?;
+        let (output, input) = selected
+            .inputs
+            .iter()
+            .find(|(_, input)| input.input == args.file && input.template)
+            .ok_or_else(|| {
+                eyre::eyre!(
+                    "non-Java source preview requires a selected text template: {}",
+                    args.file
+                )
+            })?;
+        let source = read_bounded_catalog_input(&loaded.repo_root, &source_path)?;
+        let artifact = render_core_input(output, input, source, &context)?;
+        let rendered =
+            String::from_utf8(artifact.output_bytes).wrap_err("rendered text is not UTF-8")?;
+        (artifact.source_bytes, rendered, Some(sha256(&bytes)))
     };
-    let source_path = format!("{CORE_ROOT}/{}", args.file);
-    let source = read_bounded_catalog_input(&loaded.repo_root, &source_path)?;
-    let source_text = from_utf8(&source).wrap_err("core source template is not UTF-8")?;
-    let rendered = render_java_source(source_text, &context)
-        .wrap_err_with(|| format!("could not render core source template `{}`", args.file))?;
     Ok(SourceRenderReport {
         schema: "sfm:source_projection_render@1".to_owned(),
         scope: if java {
@@ -292,6 +308,7 @@ mod tests {
     use crate::source_projection::core_inputs::BuildTargetMetadata;
     use crate::source_projection::core_inputs::InputPredicate;
     use crate::source_projection::core_inputs::InputVariant;
+    use std::collections::BTreeSet;
     use std::fs;
     #[cfg(unix)]
     use std::os::unix::fs::symlink;
@@ -470,6 +487,42 @@ mod tests {
     }
 
     #[test]
+    fn root_text_preview_obeys_file_membership() {
+        let fixture = Fixture::new();
+        write_text_rule(&fixture, true, &[]);
+        let path = "optional.ps1";
+        fixture.write(
+            &format!("{CORE_ROOT}/{path}"),
+            b"{% project_file_if features.beta %}\nwrite-output 1\n",
+        );
+        let mut args = fixture.render_args("dev/example");
+        args.file = path.to_owned();
+        assert_eq!(
+            render_report(&args, fixture.temp.path())
+                .unwrap()
+                .rendered_content,
+            "write-output 1\n"
+        );
+        args.projection = "release/example".to_owned();
+        assert!(render_report(&args, fixture.temp.path()).is_err());
+    }
+
+    #[test]
+    fn standalone_java_preview_checks_the_guard_after_a_byte_order_mark() {
+        let fixture = Fixture::new();
+        fixture.write(
+            &format!("{CORE_ROOT}/{JAVA_PATH}"),
+            "\u{feff}{% project_file_if features.beta %}\r\nclass Example {}\r\n".as_bytes(),
+        );
+        let included =
+            render_report(&fixture.render_args("dev/example"), fixture.temp.path()).unwrap();
+        assert_eq!(included.rendered_content, "\u{feff}class Example {}\r\n");
+        assert!(
+            render_report(&fixture.render_args("release/example"), fixture.temp.path()).is_err()
+        );
+    }
+
+    #[test]
     fn non_java_preview_uses_explicit_selected_template_without_writes() {
         let fixture = Fixture::new();
         let json = write_text_rule(&fixture, true, &["beta"]);
@@ -502,25 +555,40 @@ mod tests {
         let error = render_report(&args, fixture.temp.path())
             .unwrap_err()
             .to_string();
-        assert!(
-            error.contains("selected explicit text-template rule"),
-            "{error}"
-        );
+        assert!(error.contains("selected text template"), "{error}");
         write_text_rule(&fixture, false, &[]);
         let error = render_report(&args, fixture.temp.path())
             .unwrap_err()
             .to_string();
-        assert!(
-            error.contains("selected explicit text-template rule"),
-            "{error}"
-        );
+        assert!(error.contains("selected text template"), "{error}");
         args.file = "src/main/resources/opaque.png".to_owned();
         fixture.write(&format!("{CORE_ROOT}/{}", args.file), b"\xff");
         assert!(
             render_report(&args, fixture.temp.path())
                 .unwrap_err()
                 .to_string()
-                .contains("selected explicit text-template rule")
+                .contains("selected text template")
+        );
+    }
+
+    #[test]
+    fn selected_manifest_text_still_obeys_its_file_guard() {
+        let fixture = Fixture::new();
+        write_text_rule(&fixture, true, &[]);
+        let path = "src/main/antlr/proof/Proof.g4";
+        fixture.write(
+            &format!("{CORE_ROOT}/{path}"),
+            b"{% project_file_if features.beta %}\ngrammar Proof;\n",
+        );
+        let mut args = fixture.render_args("release/example");
+        args.file = path.to_owned();
+        assert!(render_report(&args, fixture.temp.path()).is_err());
+        args.projection = "dev/example".to_owned();
+        assert_eq!(
+            render_report(&args, fixture.temp.path())
+                .unwrap()
+                .rendered_content,
+            "grammar Proof;\n"
         );
     }
 

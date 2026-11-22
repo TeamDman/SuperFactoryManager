@@ -876,9 +876,8 @@ mod tests {
                 if let SourceProviderV3::PlatformPipeline(provider) = provider {
                     provider.derived_checks.catalog_projection = Some(owner.clone());
                     provider.derived_checks.source_jar_sha256 = None;
-                    provider.derived_checks.tree_cache_path = PathBuf::from(
-                        "$sfm-cache/sources/platform/fixture/shared.filetree",
-                    );
+                    provider.derived_checks.tree_cache_path =
+                        PathBuf::from("$sfm-cache/sources/platform/fixture/shared.filetree");
                     provider.derived_checks.source_payload_sha256 =
                         Some(format!("sha256:{}", "1".repeat(64)));
                     provider.derived_checks.source_binding_sha256 =

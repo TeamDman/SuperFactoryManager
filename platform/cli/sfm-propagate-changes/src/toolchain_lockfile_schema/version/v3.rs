@@ -364,6 +364,30 @@ pub(crate) struct WeakArtifactValidationV3 {
 }
 
 impl ArtifactLockfileV3 {
+    pub(crate) fn minecraft_version(&self) -> eyre::Result<&str> {
+        let mut versions = self
+            .dependencies
+            .iter()
+            .filter(|dependency| dependency.id == self.platform.minecraft_dependency)
+            .flat_map(|dependency| &dependency.components)
+            .filter_map(|component| match &component.declaration.acquisition {
+                ComponentAcquisitionV3::Toolchain(toolchain)
+                    if toolchain.kind == ToolchainComponentKindV3::Minecraft =>
+                {
+                    Some(toolchain.requested_version.as_str())
+                }
+                _ => None,
+            });
+        let version = versions.next().ok_or_else(|| {
+            eyre::eyre!("Minecraft platform dependency has no Minecraft toolchain component")
+        })?;
+        eyre::ensure!(
+            versions.all(|other| other == version),
+            "Minecraft platform dependency requests conflicting Minecraft versions"
+        );
+        Ok(version)
+    }
+
     pub(crate) fn validate(&self) -> eyre::Result<()> {
         if self.schema_version != SCHEMA_VERSION {
             eyre::bail!(

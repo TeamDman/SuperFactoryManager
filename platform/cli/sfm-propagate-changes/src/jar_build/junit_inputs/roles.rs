@@ -15,6 +15,8 @@ use crate::source_projection::core_inputs::CORE_ROOT;
 use crate::source_projection::core_inputs::CoreSelection;
 use crate::source_projection::core_inputs::render_core_input;
 use crate::source_projection::core_inputs::validate_collection_selection;
+use crate::source_projection::frozen_recipe_project::BUILD_GRADLE_TEMPLATE;
+use crate::source_projection::frozen_recipe_project::REVIEWED_BUILD_GRADLE;
 use std::collections::BTreeSet;
 use std::str::from_utf8;
 
@@ -56,6 +58,9 @@ pub(super) fn check(
             .filter(|w| w.source_path == role.path)
             .collect();
         let checked = match witnesses.as_slice() {
+            [] if role.path == REVIEWED_BUILD_GRADLE => {
+                build_gradle_role(report, repo, role, &selection, &context)
+            }
             [] => exact_role(report, repo, role, &selection),
             [witness] => exclusion_role(report, repo, role, witness, &selection, &context),
             _ => Err(eyre::eyre!("duplicate source-exclusion authored path")),
@@ -79,6 +84,48 @@ pub(super) fn check(
         "source exclusion is not an explicit recipe role"
     );
     Ok((selection_identity, bindings))
+}
+
+fn build_gradle_role(
+    report: &mut PreflightReport,
+    repo: &Path,
+    role: &RoleInput,
+    selection: &CoreSelection,
+    context: &ProjectionContext,
+) -> eyre::Result<RoleBinding> {
+    let input = selection
+        .inputs
+        .get("build.gradle")
+        .ok_or_else(|| eyre::eyre!("missing projected build.gradle"))?;
+    eyre::ensure!(
+        input.input == "build.gradle"
+            && input.template
+            && selection
+                .inputs
+                .values()
+                .filter(|candidate| candidate.input == input.input)
+                .count()
+                == 1,
+        "released build.gradle must be rendered from the uniquely selected root template"
+    );
+    let source = read_input(report, repo, BUILD_GRADLE_TEMPLATE, MAX_METADATA_BYTES)?;
+    let artifact = render_core_input("build.gradle", input, source, context)?;
+    let projected_sha256 = sha256(&artifact.output_bytes);
+    eyre::ensure!(
+        projected_sha256 == role.sha256,
+        "rendered build.gradle differs from its release recipe"
+    );
+    Ok(RoleBinding {
+        authored_input: artifact.source_path,
+        selected_output: Some("build.gradle".to_owned()),
+        declared_template: true,
+        authored_sha256: sha256(&artifact.source_bytes),
+        authored_bytes: artifact.source_bytes.len() as u64,
+        projected_sha256,
+        projected_bytes: artifact.output_bytes.len() as u64,
+        recipe_role_sha256: role.sha256.clone(),
+        binding_kind: "current_selected_build_gradle".to_owned(),
+    })
 }
 
 fn exact_role(

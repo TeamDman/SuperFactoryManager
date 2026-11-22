@@ -190,6 +190,7 @@ fn java_cache_identity_changes_with_verified_archive_digest() {
     java.java_trust_sha256 = Some("sha256:b".to_owned());
     assert_ne!(java.cache_identity(), first_store);
 }
+use super::ArtifactAuditOptions;
 use super::ArtifactAuditSeverity;
 use super::ArtifactId;
 use super::ArtifactLockEntry;
@@ -241,6 +242,7 @@ use super::apply_game_test_filter_property;
 use super::artifact_lock_path;
 use super::artifact_portability_audit;
 use super::audit_artifact_lockfile;
+use super::audit_artifacts_for_target;
 use super::build_artifact_lockfile;
 use super::build_cache_lock_path;
 use super::cargo_source_build_target_dir;
@@ -3606,7 +3608,7 @@ fn artifact_audit_verifies_sfm_cache_lockfile_artifact() {
         &lockfile_path,
         &minecraft_dir,
         &common_cache,
-        "1.19.2",
+        Some("1.19.2"),
         false,
         &CancellationToken::new(),
     )
@@ -3621,12 +3623,53 @@ fn artifact_audit_verifies_sfm_cache_lockfile_artifact() {
 }
 
 #[test]
+fn artifact_audit_reads_a_catalog_lock_without_flat_gradle_properties() -> eyre::Result<()> {
+    let fixture = TestDir::new("catalog-artifact-audit");
+    let minecraft_dir = fixture.path.join("platform/minecraft");
+    fs::create_dir_all(&minecraft_dir)?;
+    fs::write(minecraft_dir.join("projections.json"), b"{}")?;
+    let target = WorktreeTarget::from_parts(
+        BranchName::from("main"),
+        WorktreePath::from(fixture.path.clone()),
+    )?;
+    let options = ArtifactAuditOptions {
+        app_home: AppHome(fixture.path.join("app")),
+        cache_home: CacheHome(fixture.path.join("cache")),
+        branch: BranchQuery::parse("main")?,
+        report_json: None,
+        require_portable_artifacts: false,
+        error_action: ErrorAction::Bail,
+        parallelism: Parallelism::Sequential,
+    };
+    let audit = || audit_artifacts_for_target(&options, &target, &CancellationToken::new());
+    let missing = audit()?.report;
+    assert_eq!(
+        missing.issues[0].kind,
+        ArtifactAuditIssueKind::LockfileMissing
+    );
+    write_test_artifact_lockfile(
+        &minecraft_dir.join("sfm-toolchain.lock.json"),
+        vec![],
+        vec![],
+    );
+    assert!(audit()?.report.passed);
+    Ok(())
+}
+
+#[test]
 fn artifact_audit_reader_accepts_checked_in_schema_v4_lockfile() {
     let lockfile_path =
         PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../minecraft/sfm-toolchain.lock.json");
-    let lockfile = read_optional_artifact_lockfile(&lockfile_path, "1.19.2")
+    let lockfile = read_optional_artifact_lockfile(&lockfile_path, None)
         .expect("schema-v4 lockfile should parse")
         .expect("checked-in lockfile should exist");
+    assert_eq!(lockfile.minecraft_version, "1.19.2");
+    assert!(
+        read_optional_artifact_lockfile(&lockfile_path, Some("1.20"))
+            .unwrap_err()
+            .to_string()
+            .contains("this plan is for 1.20")
+    );
 
     assert_eq!(
         lockfile.schema_version,
@@ -3695,7 +3738,7 @@ fn artifact_audit_warns_or_fails_for_explicit_sources() {
         &lockfile_path,
         &minecraft_dir,
         &common_cache,
-        "1.19.2",
+        Some("1.19.2"),
         false,
         &CancellationToken::new(),
     )
@@ -3718,7 +3761,7 @@ fn artifact_audit_warns_or_fails_for_explicit_sources() {
         &lockfile_path,
         &minecraft_dir,
         &common_cache,
-        "1.19.2",
+        Some("1.19.2"),
         true,
         &CancellationToken::new(),
     )
@@ -3733,6 +3776,17 @@ fn artifact_audit_warns_or_fails_for_explicit_sources() {
         "{:?}",
         strict_report.issues
     );
+}
+
+#[test]
+fn explicit_jar_paths_can_be_compared_without_flat_properties() -> eyre::Result<()> {
+    let checkout = tempfile::tempdir()?;
+    let gradle = checkout.path().join("gradle.jar");
+    let rust = checkout.path().join("rust.jar");
+    let paths = super::resolve_compare_paths(checkout.path(), Some(&gradle), Some(&rust))?;
+    assert_eq!(paths.gradle_jar, gradle);
+    assert_eq!(paths.rust_jar, rust);
+    Ok(())
 }
 
 #[test]

@@ -39,7 +39,9 @@ def main():
     args.output.mkdir(parents=True, exist_ok=False)
     baseline = args.output / 'baseline-render-inputs'
     for path in ['platform/minecraft/projections.json', CORE + 'feature-definitions.json'] + [CORE + p for p in FILES]:
-        destination = baseline / path
+        # Recreate the historical registry at the path the current renderer reads.
+        destination = baseline / ('platform/minecraft/feature-definitions.json'
+                                  if path == CORE + 'feature-definitions.json' else path)
         destination.parent.mkdir(parents=True, exist_ok=True)
         destination.write_bytes(subprocess.check_output(['git', 'show', BEFORE + ':' + path], cwd=args.repo_root))
     catalog = json.loads((args.repo_root / 'platform/minecraft/projections.json').read_text())

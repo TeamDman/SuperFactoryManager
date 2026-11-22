@@ -14,6 +14,7 @@ use super::context::ProjectionContext;
 use super::core_catalog::CoreCatalog;
 use super::core_catalog::MAX_CATALOG_INPUT_BYTES;
 use super::core_features::FEATURE_DEFINITIONS_PATH;
+use super::core_file_inventory::CoreFileInventory;
 use super::core_inputs::BuildTargetMetadata;
 use super::core_inputs::CORE_METADATA_PATH;
 use super::core_inputs::CORE_ROOT;
@@ -24,6 +25,7 @@ use super::core_inputs::MAX_CORE_PROJECTION_BYTES;
 use super::core_inputs::collect_core_artifacts;
 use super::core_inputs::discover_core_source_files;
 use super::named_root::catalog_projection_root;
+use super::named_root::catalog_selection_root;
 pub(crate) use super::preparation_progress::ProjectionPreparationPhase;
 use super::projection_definitions::CATALOG_PATH;
 use super::projection_environment::ProjectionEnvironment;
@@ -32,7 +34,10 @@ use super::provenance::sha256;
 use super::sync::CatalogProjectionIdentity;
 use super::sync::ProjectedArtifact;
 use super::sync::SyncMode;
+use super::sync::existing_omitted_outputs;
+#[cfg(test)]
 use super::sync::sync_catalog_projection;
+use super::sync::sync_catalog_selection;
 use super::sync::validate_catalog_artifacts;
 use eyre::Result;
 use eyre::WrapErr;
@@ -99,7 +104,7 @@ pub struct CollectedCatalogProject {
     identity: CatalogProjectionIdentity,
     metadata_bytes: Arc<[u8]>,
     core: PathBuf,
-    source_inventory: BTreeSet<String>,
+    source_inventory: CoreFileInventory,
     selection: CoreSelection,
     artifacts: BTreeMap<String, ProjectedArtifact>,
 }
@@ -193,18 +198,25 @@ impl CollectedCatalogProject {
             "development_preparation",
         );
         self.recheck_authored_snapshot()?;
-        let root = catalog_projection_root(
+        let root = catalog_selection_root(
             &self.loaded.repo_root,
             &self.loaded.catalog,
             &self.identity.projection_key,
             &self.artifacts,
+            &self.selection.omitted_paths,
         )?;
         let sync_phase = ProjectionPreparationPhase::start(
             &self.identity.projection_key,
             "development_output_sync",
         );
-        let report =
-            sync_catalog_projection(&root, &self.identity, &self.artifacts, SyncMode::Apply)?;
+        let report = sync_catalog_selection(
+            &root,
+            &self.identity,
+            &self.artifacts,
+            &self.selection.omitted_paths,
+            SyncMode::Apply,
+            Some(&self.source_inventory),
+        )?;
         tracing::info!(
             projection_key = self.identity.projection_key,
             created_files = report.created.len(),
@@ -232,18 +244,25 @@ impl CollectedCatalogProject {
             &self.identity.projection_key,
             "development_preparation",
         );
-        let root = catalog_projection_root(
+        let root = catalog_selection_root(
             &self.loaded.repo_root,
             &self.loaded.catalog,
             &self.identity.projection_key,
             &self.artifacts,
+            &self.selection.omitted_paths,
         )?;
         let sync_phase = ProjectionPreparationPhase::start(
             &self.identity.projection_key,
             "development_output_sync",
         );
-        let report =
-            sync_catalog_projection(&root, &self.identity, &self.artifacts, SyncMode::Apply)?;
+        let report = sync_catalog_selection(
+            &root,
+            &self.identity,
+            &self.artifacts,
+            &self.selection.omitted_paths,
+            SyncMode::Apply,
+            Some(&self.source_inventory),
+        )?;
         tracing::info!(
             projection_key = self.identity.projection_key,
             created_files = report.created.len(),
@@ -369,10 +388,25 @@ impl CollectedCatalogProject {
             );
         }
         read_phase.complete();
-        let source_inventory = inspect_generated_sources(&project_root, &self.artifacts)?;
+        let source_inventory = self.inspect_generated_inventory(&project_root)?;
         self.recheck_authored_snapshot()?;
         phase.complete();
         Ok((project_root, source_inventory))
+    }
+
+    fn inspect_generated_inventory(&self, root: &Path) -> Result<BTreeSet<String>> {
+        let outside_source = self
+            .selection
+            .omitted_paths
+            .iter()
+            .filter(|path| !path.starts_with("src/"));
+        let present = existing_omitted_outputs(root, outside_source)?;
+        ensure!(
+            present.is_empty(),
+            "catalog project contains omitted outputs: [{}]",
+            present.join(", ")
+        );
+        inspect_generated_sources(root, &self.artifacts)
     }
 
     fn finish_ownership(
@@ -418,7 +452,7 @@ impl CollectedCatalogProject {
             catalog_sha256: self.loaded.catalog_sha256().to_owned(),
             feature_definitions_sha256: self.loaded.feature_definitions_sha256().to_owned(),
             project_inputs_sha256: sha256(&self.metadata_bytes),
-            authored_source_inventory_sha256: inventory_digest(&self.source_inventory)?,
+            authored_source_inventory_sha256: self.source_inventory.identity()?,
             generated_source_inventory_sha256: inventory_digest(source_inventory)?,
             files,
         };
@@ -763,7 +797,7 @@ impl CatalogOwnedProject {
         // duplicate entry scans do not make the filesystem snapshot atomic.
         self.collected.recheck_authored_snapshot()?;
         ensure!(
-            inventory_digest(&inspect_generated_sources(&root, self.artifacts())?)?
+            inventory_digest(&self.collected.inspect_generated_inventory(&root)?)?
                 == self.receipt.generated_source_inventory_sha256,
             "checked catalog generated membership changed during recheck"
         );
@@ -910,7 +944,7 @@ pub(crate) fn collect_catalog_project_from_metadata(
     let inventory_phase =
         ProjectionPreparationPhase::start(projection_key, "discover_authored_source_inventory");
     let source_inventory = discover_core_source_files(&core)?;
-    inventory_phase.complete_with_counts(source_inventory.len(), 0);
+    inventory_phase.complete_with_counts(source_inventory.paths.len(), 0);
     let selection_phase =
         ProjectionPreparationPhase::start(projection_key, "select_projection_inputs");
     let selection = metadata.select(&context, &source_inventory)?;
@@ -1388,7 +1422,7 @@ pub(crate) mod tests {
                 )
                 .unwrap(),
             );
-            fs::write(core.join("feature-definitions.json"), definitions).unwrap();
+            fs::write(temp.path().join(FEATURE_DEFINITIONS_PATH), definitions).unwrap();
             let mut entries = Vec::new();
             let mut metadata = CoreProjectInputs {
                 schema_version: 1,

@@ -1,3 +1,5 @@
+{% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
+{% project_file_if features.game_puppet_runtime and features.packet_values and features.item_inspection and features.tooltip_mode_override and features.canvas_text_editor and features.editor_document_panels and features.command_palette %}
 <#
 File-only driver for sfm:in_world_packet_inspection. Use the fresh directory
 reported by ready.json. This proves rendered item art, alternate tooltip mode

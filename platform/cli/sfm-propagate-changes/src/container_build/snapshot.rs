@@ -2,6 +2,9 @@ use super::artifact::put_bytes;
 use super::context_manifest::ContextManifest;
 use crate::source_projection::catalog_owned_project::CatalogOwnedProject;
 use crate::source_projection::core_catalog::read_bounded_input;
+use crate::source_projection::core_features::FEATURE_DEFINITIONS_PATH;
+use crate::source_projection::core_inputs::CORE_METADATA_PATH;
+use crate::source_projection::projection_definitions::CATALOG_PATH;
 use crate::source_projection::provenance::sha256;
 use eyre::ensure;
 use std::collections::BTreeMap;
@@ -81,11 +84,7 @@ pub(super) fn inputs(
             }
         }
     }
-    for relative in [
-        "platform/minecraft/projections.json",
-        "platform/minecraft/core-liquid-template/project-inputs.json",
-        "platform/minecraft/core-liquid-template/feature-definitions.json",
-    ] {
+    for relative in [CATALOG_PATH, CORE_METADATA_PATH, FEATURE_DEFINITIONS_PATH] {
         let bytes = read_bounded_input(project.repo_root(), relative, 16 * 1024 * 1024)?;
         inputs.insert(format!("snapshot/{relative}"), (bytes, owner.clone()));
     }

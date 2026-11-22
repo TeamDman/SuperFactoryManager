@@ -1,11 +1,28 @@
+param(
+    [ValidateNotNullOrEmpty()]
+    [string]$ReleaseTag
+)
+
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
 
-$repo_root = Get-Content $env:APPDATA\teamdman\sfm-propagate-changes\config\repo_root.txt
 $repo = "TeamDman/SuperFactoryManager"
-$gradleProperties = "$repo_root/platform/minecraft/gradle.properties"
-$modVersion = (Select-String -Path $gradleProperties -Pattern '^mod_version=(.+)$').Matches[0].Groups[1].Value.Trim()
-$milestoneTitle = "v$modVersion"
+$tagArgs = @()
+if ($ReleaseTag) {
+    $tagArgs = @('--', $ReleaseTag)
+}
+$releaseJson = gh release view --repo $repo --json 'name,isDraft' @tagArgs
+if ($LASTEXITCODE -ne 0) {
+    throw "Could not read the GitHub release for $repo."
+}
+$release = $releaseJson | ConvertFrom-Json
+if ($release.isDraft) {
+    throw "Publish the GitHub release before cleaning up its milestone."
+}
+$milestoneTitle = $release.name
+if ($milestoneTitle -cnotmatch '^v[0-9]') {
+    throw "Expected a GitHub release titled v<mod version>, found '$milestoneTitle'."
+}
 
 Write-Host "Preparing milestone $milestoneTitle for $repo"
 $milestones = gh api "repos/$repo/milestones?state=open" --paginate | ConvertFrom-Json

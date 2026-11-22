@@ -97,7 +97,10 @@ impl FrozenFileDependencyContract {
         if entry.hash.to_string() == "blake3:549fcd37165645ee461a70f536ae47e1fadd45e8"
             && git.commit == "e76bef6ade844985e98d8799d139c905fba28c10"
             && build.environment.len() == 1
-            && build.environment.get("VOX_JAVA_BUILD_JDK").map(String::as_str)
+            && build
+                .environment
+                .get("VOX_JAVA_BUILD_JDK")
+                .map(String::as_str)
                 == Some("Eclipse Adoptium|21.0.8+9-LTS")
         {
             return Some(Self {
@@ -220,20 +223,29 @@ mod tests {
                     invalid.source_build.as_mut().unwrap().environment.clear();
                 }
                 4 => {
-                    invalid.source_build.as_mut().unwrap().environment.insert(
-                        "VOX_JAVA_BUILD_JDK".to_owned(), "different SDK".to_owned(),
-                    );
+                    invalid
+                        .source_build
+                        .as_mut()
+                        .unwrap()
+                        .environment
+                        .insert("VOX_JAVA_BUILD_JDK".to_owned(), "different SDK".to_owned());
                 }
                 5 => {
-                    invalid.source_build.as_mut().unwrap().tasks.push("extra".to_owned());
+                    invalid
+                        .source_build
+                        .as_mut()
+                        .unwrap()
+                        .tasks
+                        .push("extra".to_owned());
                 }
                 6 => {
-                    invalid.source_build.as_mut().unwrap().output_path = PathBuf::from("different.jar");
+                    invalid.source_build.as_mut().unwrap().output_path =
+                        PathBuf::from("different.jar");
                 }
                 7 => {
-                    invalid.hash = ContentHash::parse(
-                        "blake3:0000000000000000000000000000000000000000",
-                    ).unwrap();
+                    invalid.hash =
+                        ContentHash::parse("blake3:0000000000000000000000000000000000000000")
+                            .unwrap();
                 }
                 _ => unreachable!(),
             }
@@ -257,15 +269,22 @@ mod tests {
         let mut repaired = original.clone();
         repaired.source_git.as_mut().unwrap().commit =
             "e76bef6ade844985e98d8799d139c905fba28c10".to_owned();
-        repaired.hash = ContentHash::parse("blake3:549fcd37165645ee461a70f536ae47e1fadd45e8").unwrap();
+        repaired.hash =
+            ContentHash::parse("blake3:549fcd37165645ee461a70f536ae47e1fadd45e8").unwrap();
         assert!(FrozenFileDependencyContract::for_artifact(&repaired).is_none());
         repaired.source_build.as_mut().unwrap().environment.insert(
-            "VOX_JAVA_BUILD_JDK".to_owned(), "Eclipse Adoptium|21.0.8+9-LTS".to_owned());
+            "VOX_JAVA_BUILD_JDK".to_owned(),
+            "Eclipse Adoptium|21.0.8+9-LTS".to_owned(),
+        );
         let repaired_contract = FrozenFileDependencyContract::for_artifact(&repaired)
             .expect("exact reviewed repair recipe");
         assert!(repaired_contract.verify_bytes(b"different bytes").is_err());
-        repaired.source_build.as_mut().unwrap().environment.insert(
-            "EXTRA".to_owned(), "unreviewed".to_owned());
+        repaired
+            .source_build
+            .as_mut()
+            .unwrap()
+            .environment
+            .insert("EXTRA".to_owned(), "unreviewed".to_owned());
         assert!(FrozenFileDependencyContract::for_artifact(&repaired).is_none());
         entry.source_git.as_mut().expect("git").commit = "different".to_owned();
         assert!(FrozenFileDependencyContract::for_artifact(&entry).is_none());

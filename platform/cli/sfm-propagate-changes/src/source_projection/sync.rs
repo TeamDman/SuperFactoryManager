@@ -1,5 +1,6 @@
 //! Deterministic, fail-closed writes for one projected source root.
 
+use super::core_file_inventory::CoreFileInventory;
 use super::core_inputs::CORE_ROOT;
 use super::projection_definitions::ProjectionDefinitions;
 use super::projection_environment::ProjectionEnvironment;
@@ -138,6 +139,7 @@ pub enum SyncMode {
 pub struct SyncReport {
     pub created: Vec<String>,
     pub updated: Vec<String>,
+    pub removed: Vec<String>,
     pub unchanged: Vec<String>,
     pub manifest_changed: bool,
 }
@@ -145,7 +147,10 @@ pub struct SyncReport {
 impl SyncReport {
     #[must_use]
     pub fn needs_write(&self) -> bool {
-        self.manifest_changed || !self.created.is_empty() || !self.updated.is_empty()
+        self.manifest_changed
+            || !self.created.is_empty()
+            || !self.updated.is_empty()
+            || !self.removed.is_empty()
     }
 }
 
@@ -205,6 +210,25 @@ pub fn sync_catalog_projection(
     artifacts: &BTreeMap<String, ProjectedArtifact>,
     mode: SyncMode,
 ) -> Result<SyncReport> {
+    sync_catalog_selection(
+        destination_root,
+        identity,
+        artifacts,
+        &BTreeSet::new(),
+        mode,
+        None,
+    )
+}
+
+/// Synchronize selected files and remove only outputs explicitly omitted by this context.
+pub(crate) fn sync_catalog_selection(
+    destination_root: &Path,
+    identity: &CatalogProjectionIdentity,
+    artifacts: &BTreeMap<String, ProjectedArtifact>,
+    omitted: &BTreeSet<String>,
+    mode: SyncMode,
+    inventory: Option<&CoreFileInventory>,
+) -> Result<SyncReport> {
     validate_catalog_artifacts(artifacts)?;
     identity.validate()?;
     let destination_root = absolute_root(destination_root)?;
@@ -218,7 +242,8 @@ pub fn sync_catalog_projection(
             None => report.created.push(path.clone()),
         }
     }
-    let stale_generated = stale_catalog_java(&destination_root, artifacts)?;
+    report.removed = existing_omitted_outputs(&destination_root, omitted.iter())?;
+    let stale_generated = stale_catalog_java(&destination_root, artifacts, omitted)?;
     ensure!(
         stale_generated.is_empty(),
         "obsolete generated Java files are outside the selected catalog output; preserve or reconcile explicitly: [{}]",
@@ -227,7 +252,10 @@ pub fn sync_catalog_projection(
     if mode == SyncMode::Check {
         ensure!(
             !report.needs_write(),
-            "generated project differs from selected core inputs; use source project manifest"
+            "generated project differs from selected core inputs: create [{}], update [{}], remove [{}]",
+            report.created.join(", "),
+            report.updated.join(", "),
+            report.removed.join(", ")
         );
         return Ok(report);
     }
@@ -247,18 +275,24 @@ pub fn sync_catalog_projection(
         key: identity.projection_key.clone(),
         root: destination_root.clone(),
         artifacts: artifacts.clone(),
-        removed: BTreeSet::new(),
+        removed: report.removed.iter().cloned().collect(),
     };
-    super::manifestation::manifest_selected(repo, &[projection], &None, mode == SyncMode::DryRun)?;
+    super::manifestation::manifest_with_inventory(
+        repo,
+        &[projection],
+        &None,
+        mode == SyncMode::DryRun,
+        inventory,
+    )?;
     Ok(report)
 }
 
 /// Catalog projections have no prior-output manifest. Report only Java files
-/// carrying our generated banner; never infer ownership from location alone or
-/// delete a file during synchronization.
+/// carrying our generated banner outside both selected and explicitly omitted paths.
 fn stale_catalog_java(
     destination_root: &Path,
     artifacts: &BTreeMap<String, ProjectedArtifact>,
+    omitted: &BTreeSet<String>,
 ) -> Result<Vec<String>> {
     let source = destination_root.join("src");
     if !source.try_exists()? {
@@ -280,7 +314,7 @@ fn stale_catalog_java(
             .to_str()
             .ok_or_else(|| eyre::eyre!("catalog Java path is not UTF-8"))?
             .replace('\\', "/");
-        if artifacts.contains_key(&relative) {
+        if artifacts.contains_key(&relative) || omitted.contains(&relative) {
             continue;
         }
         let mut prefix = Vec::new();
@@ -293,6 +327,33 @@ fn stale_catalog_java(
     }
     stale.sort();
     Ok(stale)
+}
+
+/// Check only known output paths. Missing outputs need no file reads.
+pub(super) fn existing_omitted_outputs<'a>(
+    root: &Path,
+    omitted: impl IntoIterator<Item = &'a String>,
+) -> Result<Vec<String>> {
+    let mut existing = Vec::new();
+    for path in omitted {
+        validate_catalog_output(path)?;
+        match fs::symlink_metadata(root.join(path)) {
+            Err(error) if error.kind() == ErrorKind::NotFound => {}
+            Err(error) => {
+                return Err(error)
+                    .wrap_err_with(|| format!("cannot inspect omitted output '{path}'"));
+            }
+            Ok(metadata) => {
+                inspect_output_parents(root, path)?;
+                ensure!(
+                    metadata.is_file() && !is_reparse(&metadata),
+                    "omitted output '{path}' is not a regular file"
+                );
+                existing.push(path.clone());
+            }
+        }
+    }
+    Ok(existing)
 }
 
 fn sync_owned_projection(

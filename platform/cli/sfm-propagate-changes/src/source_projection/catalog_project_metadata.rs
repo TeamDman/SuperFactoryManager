@@ -2,13 +2,13 @@ use super::catalog_owned_project::collect_catalog_project_from_metadata;
 use super::catalog_owned_project::read_checked;
 use super::context::ProjectionContext;
 use super::core_catalog::CoreCatalog;
+use super::core_file_inventory::CoreFileInventory;
 use super::core_inputs::CORE_METADATA_PATH;
 use super::core_inputs::CoreProjectInputs;
 use super::core_inputs::CoreSelection;
 use super::core_inputs::MAX_CORE_METADATA_BYTES;
 use super::projection_environment::ProjectionEnvironment;
 use eyre::Result;
-use std::collections::BTreeSet;
 use std::str::from_utf8;
 use std::sync::Arc;
 
@@ -37,7 +37,7 @@ impl CatalogProjectMetadata {
     pub(super) fn select(
         &self,
         context: &ProjectionContext,
-        source_inventory: &BTreeSet<String>,
+        source_inventory: &CoreFileInventory,
     ) -> Result<CoreSelection> {
         self.inputs
             .select_from_validated_metadata(context, source_inventory)

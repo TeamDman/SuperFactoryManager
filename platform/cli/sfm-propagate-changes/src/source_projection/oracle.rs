@@ -6,6 +6,7 @@ use super::candidate_lock::checked_directory;
 use super::candidate_lock::checked_file;
 use super::context::ProjectionContext;
 use super::core_catalog::CoreCatalog;
+use super::core_file_inventory::CoreFileInventory;
 use super::core_inputs::CORE_METADATA_PATH;
 use super::core_inputs::CORE_ROOT;
 use super::core_inputs::CoreInputSnapshot;
@@ -542,7 +543,7 @@ fn status_with_inspections(
 fn compare_context(
     catalog: &CoreCatalog,
     selector: &ValidatedCoreInputs<'_>,
-    inventory: &BTreeSet<String>,
+    inventory: &CoreFileInventory,
     git: &OracleGitRepository,
     binding: &OracleBinding,
     policy: &ComparisonPolicy,

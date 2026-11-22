@@ -1,3 +1,5 @@
+{% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
+{% project_file_if features.client_program_signing and features.game_puppet_runtime and features.client_frame_render and features.canvas_text_editor and features.editor_document_panels %}
 <#
 Run only against the ready.json directory of sfm:client_program_consent_and_signing.
 The game creates a fresh private world and an isolated run-local key directory.

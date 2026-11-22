@@ -14,8 +14,8 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 CORE = ROOT / 'platform/minecraft/core-liquid-template'
 CATALOG = json.loads((ROOT / 'platform/minecraft/projections.json').read_text())
-FEATURES = json.loads((CORE / 'feature-definitions.json').read_text())
-INPUTS = json.loads(re.sub(r',\s*([}\]])', r'\1', (CORE / 'project-inputs.json').read_text()))
+FEATURES = json.loads((CORE.parent / 'feature-definitions.json').read_text())
+INPUTS = json.loads(re.sub(r',\s*([}\]])', r'\1', (CORE.parent / 'project-inputs.json').read_text()))
 BASE = 'e2ba833b2b235835d69475b641e24b22bfd9551a'
 LOCAL_ISOLATION_WITNESS = 'ba81a01fd93147b6595c90a841af2aebc71eb789'
 # Native builds and GameTests leave ignored state beside the authored project.

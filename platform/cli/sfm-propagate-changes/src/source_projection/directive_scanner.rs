@@ -16,6 +16,7 @@ pub(crate) enum ScannedSource<'a> {
 
 #[derive(Debug, Default, PartialEq, Eq)]
 pub(crate) struct ScannedTemplate {
+    pub(super) file_conditions: Vec<ProjectFileCondition>,
     pub(crate) references: Vec<super::source_reference::SourceReference>,
     pub(crate) skeleton: String,
     pub(crate) chunks: Vec<String>,
@@ -52,8 +53,15 @@ impl ControlBlock {
     }
 }
 
+#[derive(Clone, Debug, Eq, facet::Facet, PartialEq)]
+pub(super) struct ProjectFileCondition {
+    pub(super) expression: String,
+    pub(super) unless: bool,
+}
+
 #[derive(Debug)]
 enum Directive<'a> {
+    ProjectFile(ProjectFileCondition),
     Reference(super::source_reference::SourceReference),
     If(&'a str),
     Elsif(&'a str),
@@ -76,12 +84,19 @@ pub(crate) fn scan(source: &str) -> eyre::Result<ScannedSource<'_>> {
     let mut raw = String::new();
     let mut blocks: Vec<ControlBlock> = Vec::new();
     let mut projected = false;
+    let mut in_file_header = true;
 
     for (index, line) in source.split_inclusive('\n').enumerate() {
         let line_number = index + 1;
         let body = line.strip_suffix('\n').unwrap_or(line);
         let body = body.strip_suffix('\r').unwrap_or(body);
         let trimmed = body.trim();
+        let file_condition = is_project_file_condition(trimmed);
+        eyre::ensure!(
+            !file_condition || (in_file_header && body.starts_with("{%")),
+            "line {line_number}: file membership must be a leading directive at the start of the line"
+        );
+        in_file_header &= file_condition;
 
         if trimmed.starts_with("\\{%") {
             ensure_case_branch(&blocks, line_number, "literal text")?;
@@ -130,6 +145,10 @@ fn push_directive(
     line: usize,
 ) -> eyre::Result<()> {
     match directive {
+        Directive::ProjectFile(condition) => {
+            record_condition(template, &condition.expression, line);
+            template.file_conditions.push(condition);
+        }
         Directive::Reference(reference) => {
             ensure_case_branch(blocks, line, "reference")?;
             let index = template.references.len();
@@ -265,6 +284,16 @@ fn parse_directive(line: &str, line_number: usize) -> eyre::Result<Directive<'_>
         .trim();
     let parts: Vec<&str> = body.split_whitespace().collect();
     match parts.as_slice() {
+        [
+            kind @ ("project_file_if" | "project_file_unless"),
+            conditions @ ..,
+        ] => {
+            validate_condition_alternatives(conditions, line_number)?;
+            Ok(Directive::ProjectFile(ProjectFileCondition {
+                expression: body[kind.len()..].trim().to_owned(),
+                unless: *kind == "project_file_unless",
+            }))
+        }
         [kind @ ("issue" | "pr" | "discussion"), number] => Ok(Directive::Reference(
             super::source_reference::SourceReference::parse(kind, None, number)?,
         )),
@@ -309,6 +338,24 @@ fn parse_directive(line: &str, line_number: usize) -> eyre::Result<Directive<'_>
             line_number,
         )?)),
         _ => eyre::bail!("line {line_number}: unsupported template directive: {body}"),
+    }
+}
+
+pub(super) fn is_project_file_condition(line: &str) -> bool {
+    line.strip_prefix("{%")
+        .and_then(|body| body.split_whitespace().next())
+        .is_some_and(|name| matches!(name, "project_file_if" | "project_file_unless"))
+}
+
+pub(super) fn project_file_condition(
+    line: &str,
+    line_number: usize,
+) -> eyre::Result<ProjectFileCondition> {
+    match parse_directive(line.trim_end(), line_number)? {
+        Directive::ProjectFile(condition) => Ok(condition),
+        _ => Err(eyre::eyre!(
+            "line {line_number}: expected a file membership directive"
+        )),
     }
 }
 

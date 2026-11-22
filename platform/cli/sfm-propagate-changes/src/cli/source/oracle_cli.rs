@@ -122,7 +122,7 @@ pub struct SourceOracleSeedArgs {
     /// Missing project-relative output path to seed.
     #[facet(args::named)]
     pub file: String,
-    /// Optional exact core-relative input path; otherwise src/... or build/shared/... .
+    /// Exact core-relative input path. Defaults to the project output path.
     #[facet(default, args::named)]
     pub input: Option<String>,
     /// Additional missing output alias for the same bytes. Repeat for more aliases.

@@ -142,8 +142,8 @@ def main():
     finally:
         receipt['authored_input_sha256'] = {str(p.relative_to(root)): sha(p.read_bytes())
             for p in [root / 'platform/minecraft/projections.json',
-                      root / 'platform/minecraft/core-liquid-template/feature-definitions.json',
-                      root / 'platform/minecraft/core-liquid-template/project-inputs.json',
+                      root / 'platform/minecraft/feature-definitions.json',
+                      root / 'platform/minecraft/project-inputs.json',
                       root / 'platform/minecraft/core-liquid-template' / SEARCH,
                       root / 'platform/minecraft/core-liquid-template/src/main/java/ca/teamdman/sfm/client/screen/SFMScreenRenderUtils.java',
                       root / 'platform/minecraft/core-liquid-template/src/main/java/ca/teamdman/sfm/common/registry/registration/SFMGlobalBlockCapabilityProviders.java']}

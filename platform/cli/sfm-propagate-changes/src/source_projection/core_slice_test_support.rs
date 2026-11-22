@@ -10,6 +10,7 @@ use super::candidate_lock::checked_file;
 use super::context::ProjectionContext;
 use super::core_catalog::CoreCatalog;
 use super::core_features::CoreFeatureDefinition;
+use super::core_file_inventory::CoreFileInventory;
 use super::core_inputs::CORE_METADATA_PATH;
 use super::core_inputs::CORE_ROOT;
 use super::core_inputs::CoreProjectInputs;
@@ -53,7 +54,7 @@ pub(super) struct CoreTestFixture {
 struct TestSelectionSnapshot {
     context_json: String,
     metadata: CoreProjectInputs,
-    inventory: BTreeSet<String>,
+    inventory: CoreFileInventory,
     selection: CoreSelection,
 }
 
@@ -90,7 +91,7 @@ impl CoreTestFixture {
     pub(super) fn selection_for_assertion(
         &self,
         context: &ProjectionContext,
-        inventory: &BTreeSet<String>,
+        inventory: &CoreFileInventory,
     ) -> Result<Ref<'_, CoreSelection>> {
         let context_json = facet_json::to_string(context)?;
         let hit = self
@@ -327,7 +328,9 @@ fn fixture_selection_reuses_only_complete_equal_inputs() -> Result<()> {
         &select_core_inputs(&fixture.metadata, &on, &inventory)?
     );
     let mut added = inventory.clone();
-    added.insert("src/main/resources/selection-cache-probe.txt".into());
+    added
+        .paths
+        .insert("src/main/resources/selection-cache-probe.txt".into());
     assert_eq!(
         &*fixture.selection_for_assertion(&on, &added)?,
         &select_core_inputs(&fixture.metadata, &on, &added)?
@@ -356,7 +359,7 @@ fn fixture_selection_never_hides_changed_metadata_or_invalid_inputs() -> Result<
     );
     fixture.metadata.schema_version = original_schema;
     let mut bad_inventory = inventory.clone();
-    bad_inventory.insert("src/CON.java".into());
+    bad_inventory.paths.insert("src/CON.java".into());
     assert!(
         fixture
             .selection_for_assertion(&context, &bad_inventory)

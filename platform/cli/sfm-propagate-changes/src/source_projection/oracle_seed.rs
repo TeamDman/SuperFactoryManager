@@ -132,20 +132,11 @@ pub fn seed_missing(
     );
 
     let outputs = request_outputs(request)?;
-    let input = request.input.map_or_else(
-        || {
-            if request.file.starts_with("src/") {
-                request.file.to_owned()
-            } else {
-                format!("build/shared/{}", request.file)
-            }
-        },
-        str::to_owned,
-    );
+    let input = request.input.unwrap_or(request.file).to_owned();
     ProjectionName::validate(&input)?;
     ensure!(
-        !input.starts_with("src/") || outputs.contains(&input),
-        "A source input must have an explicit same-path output; otherwise core/src discovery would add an unintended output"
+        !super::core_file_inventory::is_discoverable(&input) || outputs.contains(&input),
+        "A discoverable input must have an explicit same-path output; otherwise discovery would add an unintended output"
     );
     let core = checked_directory(&catalog.repo_root.join(CORE_ROOT))?;
     ensure_absent(&core, &input)?;
@@ -299,8 +290,8 @@ pub fn seed_missing(
     }
     proposed.validate(&catalog.feature_registry)?;
     let mut prospective_inventory = inventory.clone();
-    if input.starts_with("src/") {
-        prospective_inventory.insert(input.clone());
+    if super::core_file_inventory::is_discoverable(&input) {
+        prospective_inventory.paths.insert(input.clone());
     }
     for witness in &witnesses {
         cancellation.bail_if_cancelled()?;
@@ -338,7 +329,7 @@ pub fn seed_missing(
         binding_identity: sha256(&binding_bytes),
         catalog_identity: catalog.catalog_sha256().to_owned(),
         feature_registry_identity: catalog.feature_definitions_sha256().to_owned(),
-        source_inventory_identity: sha256(facet_json::to_string(&inventory)?.as_bytes()),
+        source_inventory_identity: inventory.identity()?,
         metadata_preimage_identity: sha256(&metadata_before),
         metadata_proposal_identity: sha256(&metadata_after),
         proposed_rules,
@@ -369,8 +360,7 @@ pub fn seed_missing(
         let current_core = checked_directory(&catalog.repo_root.join(CORE_ROOT))?;
         let current_inventory = discover_core_source_files(&current_core)?;
         ensure!(
-            sha256(facet_json::to_string(&current_inventory)?.as_bytes())
-                == report.source_inventory_identity,
+            current_inventory.identity()? == report.source_inventory_identity,
             "Core source membership changed during seed preflight; preview again"
         );
         for binding in &bindings.bindings {
@@ -615,9 +605,12 @@ fn apply_prepared(
     );
     cancellation.bail_if_cancelled()?;
     create_parents(&core, &prepared.input)?;
-    // Temporary files remain outside core/src, so production discovery cannot
-    // mistake staged bytes for an additional source output.
-    let mut source = tempfile::NamedTempFile::new_in(&core)?;
+    // Keep staged files outside the mirrored tree, on the destination volume.
+    let metadata_path = checked_file(repo_root, CORE_METADATA_PATH)?;
+    let stage = metadata_path
+        .parent()
+        .ok_or_else(|| eyre::eyre!("core metadata has no parent"))?;
+    let mut source = tempfile::NamedTempFile::new_in(stage)?;
     source.write_all(&prepared.bytes)?;
     #[cfg(unix)]
     {
@@ -631,8 +624,7 @@ fn apply_prepared(
         "Unsupported seed mode"
     );
     source.as_file().sync_all()?;
-    let metadata_path = checked_file(repo_root, CORE_METADATA_PATH)?;
-    let mut metadata = tempfile::NamedTempFile::new_in(&core)?;
+    let mut metadata = tempfile::NamedTempFile::new_in(stage)?;
     metadata.write_all(&prepared.metadata_after)?;
     metadata
         .as_file()
@@ -645,7 +637,7 @@ fn apply_prepared(
             == prepared.metadata_before,
         "Core metadata changed during seed preparation; refusing apply"
     );
-    // Install membership before a core/src input can become discoverable. If
+    // Install membership before a same-path input can become discoverable. If
     // input publication fails, generation reports the missing input instead of
     // silently applying the shared-source default to omitted targets.
     checked_directory(&core)?;
@@ -683,6 +675,7 @@ mod tests {
     use super::super::core_inputs::BuildTargetMetadata;
     use super::super::core_inputs::SelectedCoreInput;
     use super::*;
+    use crate::source_projection::core_file_inventory::CoreFileInventory;
 
     #[test]
     fn metadata_insert_preserves_other_bytes_and_handles_escaped_root_key() {
@@ -760,7 +753,7 @@ mod tests {
                 },
             }],
         );
-        let inventory = BTreeSet::from([output.clone()]);
+        let inventory = CoreFileInventory::from_paths([output.clone()]);
         for (target, present) in [("1.19.2", true), ("1.19.4", false)] {
             let mut flags = SUPPORTED_TARGETS
                 .iter()
@@ -776,7 +769,7 @@ mod tests {
                 features: BTreeMap::new(),
                 targets: flags,
             };
-            let before = select_core_inputs(&metadata, &context, &BTreeSet::new()).unwrap();
+            let before = select_core_inputs(&metadata, &context, &Default::default()).unwrap();
             let after = select_core_inputs(&proposed, &context, &inventory).unwrap();
             verify_selection(
                 &before.inputs,

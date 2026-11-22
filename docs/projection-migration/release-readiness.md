@@ -18,7 +18,7 @@ upstream Minecraft `1.21`. A key's spelling does not determine its context.
 
 Every row declares feature set A, exactly in this catalog order:
 `recipe_namespace`, `release_version_4_35_0`, `quantity_sensitive_extraction_progress`.
-The [feature registry](../../platform/minecraft/core-liquid-template/feature-definitions.json)
+The [feature registry](../../platform/minecraft/feature-definitions.json)
 declares all 3 features for all 10 targets, with no prerequisites.
 
 | Exact projection key | Target | Upstream | Environment | Release flag | Features |

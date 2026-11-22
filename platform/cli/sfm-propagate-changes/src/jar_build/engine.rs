@@ -61,6 +61,7 @@ use crate::source_archive::extracted_tree_matches_archive;
 use crate::source_archive::matches_catalog_source_identity;
 use crate::source_git::materialize_source_build_checkout;
 use crate::source_projection;
+use crate::source_projection::projection_definitions::CATALOG_PATH;
 use crate::source_projection::released_native_inputs::ReleasedExactByteRequirement;
 use crate::terminal_output::stdout_line;
 use crate::toolchain_lockfile_schema;
@@ -1633,7 +1634,11 @@ fn compare_target(
     options: &CompareOptions,
     target: &WorktreeTarget,
 ) -> eyre::Result<TargetJarCompareReport> {
-    let paths = resolve_compare_paths(options, target)?;
+    let paths = resolve_compare_paths(
+        target.worktree_path.as_path(),
+        options.gradle_jar.as_deref(),
+        options.rust_jar.as_deref(),
+    )?;
     let report = compare_jars(&paths.gradle_jar, &paths.rust_jar, options.strict_manifest)?;
     Ok(TargetJarCompareReport {
         branch_name: target.branch.clone(),
@@ -1902,16 +1907,23 @@ fn audit_artifacts_for_target(
 ) -> eyre::Result<TargetArtifactAuditReport> {
     let worktree_path = target.worktree_path.as_path().to_path_buf();
     let minecraft_dir = worktree_path.join("platform").join("minecraft");
-    let properties_path = minecraft_dir.join("gradle.properties");
-    let properties = read_properties(&properties_path)?;
-    let minecraft_version = required_property(&properties, "minecraft_version")?;
+    let expected_version = if worktree_path.join(CATALOG_PATH).is_file() {
+        None
+    } else {
+        Some(target.mc_version.as_deref().ok_or_else(|| {
+            eyre::eyre!(
+                "Missing minecraft_version in {}",
+                minecraft_dir.join("gradle.properties").display()
+            )
+        })?)
+    };
     let lockfile_path = minecraft_dir.join("sfm-toolchain.lock.json");
     let common_cache_dir = common_toolchain_cache_dir(&options.cache_home);
     let report = audit_artifact_lockfile(
         &lockfile_path,
         &minecraft_dir,
         &common_cache_dir,
-        minecraft_version,
+        expected_version,
         options.require_portable_artifacts,
         cancellation_token,
     )?;
@@ -1927,12 +1939,12 @@ fn audit_artifact_lockfile(
     lockfile_path: &Path,
     minecraft_dir: &Path,
     common_cache_dir: &Path,
-    minecraft_version: &str,
+    expected_version: Option<&str>,
     require_portable_artifacts: bool,
     cancellation_token: &CancellationToken,
 ) -> eyre::Result<ArtifactAuditReport> {
     let mut report = ArtifactAuditReport::new(lockfile_path.to_path_buf());
-    let Some(lockfile) = read_optional_artifact_lockfile(lockfile_path, minecraft_version)? else {
+    let Some(lockfile) = read_optional_artifact_lockfile(lockfile_path, expected_version)? else {
         report.push_error(
             ArtifactAuditIssueKind::LockfileMissing,
             None,

@@ -1631,7 +1631,7 @@ pub(super) mod tests {
         let selection = select_core_inputs(
             metadata,
             &catalog.context(&format!("sfm-4.34.0/mc-{target}"))?,
-            &BTreeSet::new(),
+            &Default::default(),
         )?;
         let mut fixture = Fixture::new_for_target(target);
         for filename in [
@@ -1659,6 +1659,14 @@ pub(super) mod tests {
         )?;
         let mut roles = Vec::new();
         for input in std::iter::once(&recipe.source_lock).chain(recipe.role_input_hashes.iter()) {
+            if input.path == crate::source_projection::frozen_recipe_project::REVIEWED_BUILD_GRADLE
+            {
+                roles.push((
+                    "build.gradle".to_owned(), "build.gradle".to_owned(),
+                    crate::source_projection::core_release_project_role_fixtures::release_build_gradle(target)?, true
+                ));
+                continue;
+            }
             let source = input
                 .path
                 .strip_prefix(&format!("{CORE_ROOT}/"))

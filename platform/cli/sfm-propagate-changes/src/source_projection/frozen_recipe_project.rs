@@ -40,6 +40,11 @@ const REVIEW_SHA256: &str =
 const MAX_REVIEW_BYTES: usize = 512 * 1024;
 const LOCK_OUTPUT: &str = "sfm-toolchain.lock.json";
 const ROLE_INPUT_COUNT: usize = 13;
+/// This path keys the original released-native recipe and its immutable digest.
+pub(crate) const REVIEWED_BUILD_GRADLE: &str =
+    "platform/minecraft/core-liquid-template/build/standard/build.gradle";
+pub(crate) const BUILD_GRADLE_TEMPLATE: &str =
+    "platform/minecraft/core-liquid-template/build.gradle";
 
 /// Portable evidence for a prepared recipe, not a compiler or runtime permit.
 #[derive(Clone, Debug, Eq, Facet, PartialEq)]
@@ -506,14 +511,25 @@ pub(crate) fn select_frozen_recipe_for_project(project: &CatalogOwnedProject) ->
         .map_err(|error| eyre::eyre!(error))
 }
 
-/// Keep all recipe roles exact. Only the version-properties role may select
-/// another core-owned raw input, with a byte proof of mod_version-only change.
+/// Resolve a recipe witness to selected bytes. The root build script now has
+/// one template for both Gradle profiles. Its release body must still satisfy
+/// the original raw digest checked by the caller; the receipt also binds the
+/// authored template. Version properties retain their mod_version-only proof.
 fn selected_frozen_role<'a>(
     project: &'a CatalogOwnedProject,
     path: &str,
     target: &str,
     minecraft_version: &str,
 ) -> Result<(super::catalog_owned_project::CatalogOwnedInput<'a>, Vec<u8>)> {
+    if path == REVIEWED_BUILD_GRADLE {
+        let input = project.authored_input(BUILD_GRADLE_TEMPLATE)?;
+        ensure!(
+            input.output_path() == "build.gradle" && input.declared_template(),
+            "released build.gradle must be rendered from the selected root template"
+        );
+        let bytes = input.output_bytes().to_vec();
+        return Ok((input, bytes));
+    }
     let properties_path = format!(
         "{}/build/versions/{target}/gradle.properties",
         super::core_inputs::CORE_ROOT
@@ -801,7 +817,11 @@ pub(crate) mod tests {
             load().expect("load immutable frozen recipe fixture inputs")
         });
         let context = catalog.context(&format!("sfm-4.34.0/mc-{}", recipe.target))?;
-        let mut selection = select_core_inputs(metadata, &context, &BTreeSet::new())?;
+        let inventory = super::super::core_file_inventory::CoreFileInventory::discover_paths(
+            &repo.join(CORE_ROOT),
+            ["build.gradle".to_owned()],
+        )?;
+        let mut selection = select_core_inputs(metadata, &context, &inventory)?;
         if recipe.target == "26.1.2" {
             let lock = selection.inputs.get_mut(LOCK_OUTPUT).ok_or_else(|| {
                 eyre::eyre!("historical 26.1.2 fixture lacks selected lock output")
@@ -867,6 +887,15 @@ pub(crate) mod tests {
                 .iter()
                 .map(|witness| witness.path.as_str()),
         ) {
+            if source_path == REVIEWED_BUILD_GRADLE {
+                roles.push((
+                    "build.gradle",
+                    "build.gradle",
+                    projected[source_path].as_slice(),
+                    true,
+                ));
+                continue;
+            }
             let core_relative = source_path
                 .strip_prefix(&format!("{CORE_ROOT}/"))
                 .ok_or_else(|| eyre::eyre!("frozen fixture input must remain core-owned"))?;
@@ -1224,6 +1253,48 @@ pub(crate) mod tests {
                 assert!(outputs.contains("gradle.properties"));
             }
         }
+        Ok(())
+    }
+
+    #[test]
+    fn canonical_build_gradle_must_render_the_original_recipe_body() -> Result<()> {
+        let recipe = primary_recipe()?;
+        let mut fixture = fixture_for(&recipe)?;
+        let key = Fixture::key(slot(&recipe)?, "release");
+        let collected = fixture.collect(&key)?;
+        let original = std::str::from_utf8(&collected.artifacts()["build.gradle"].output_bytes)?;
+        let template =
+            format!("{{% if features.review_toggle %}}\n// dev only\n{{% endif %}}\n{original}");
+        fixture.set_project_file_for(
+            &recipe.target,
+            "build.gradle",
+            "build.gradle",
+            template.as_bytes(),
+            true,
+        )?;
+        fixture.publish(&key);
+        let prepared = prepare(&fixture, &key, &recipe)?;
+        let binding = &prepared.receipt().role_bindings[REVIEWED_BUILD_GRADLE];
+        assert_eq!(binding.authored_input, BUILD_GRADLE_TEMPLATE);
+        assert_eq!(binding.authored_sha256, sha256(template.as_bytes()));
+        assert_eq!(binding.raw_sha256, sha256(original.as_bytes()));
+
+        let mut fixture = fixture_for(&recipe)?;
+        let changed = format!("{template}// active edit\n");
+        fixture.set_project_file_for(
+            &recipe.target,
+            "build.gradle",
+            "build.gradle",
+            changed.as_bytes(),
+            true,
+        )?;
+        fixture.publish(&key);
+        assert!(
+            prepare(&fixture, &key, &recipe)
+                .unwrap_err()
+                .to_string()
+                .contains("frozen selected role bytes differ")
+        );
         Ok(())
     }
 

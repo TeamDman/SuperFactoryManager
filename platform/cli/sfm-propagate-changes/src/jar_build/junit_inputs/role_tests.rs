@@ -38,6 +38,12 @@ fn current_all_ten_rendered_role_bindings_match_original_pins() -> eyre::Result<
         );
         for binding in bindings {
             assert_eq!(binding.projected_sha256, binding.recipe_role_sha256);
+            if binding.selected_output.as_deref() == Some("build.gradle") {
+                assert_eq!(binding.binding_kind, "current_selected_build_gradle");
+                assert!(binding.declared_template);
+                assert_ne!(binding.authored_sha256, binding.projected_sha256);
+                continue;
+            }
             if binding.authored_sha256 != binding.projected_sha256 {
                 assert!(binding.declared_template);
                 assert!(matches!(

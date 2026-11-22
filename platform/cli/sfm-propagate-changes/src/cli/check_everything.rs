@@ -6,7 +6,10 @@ use crate::cancellation::CancellationToken;
 use crate::cli::output::CliOutput;
 use crate::jar_build::java_trust::JavaTrust;
 use crate::source_projection::core_catalog::CoreCatalog;
+use crate::source_projection::core_features::FEATURE_DEFINITIONS_PATH;
+use crate::source_projection::core_inputs::CORE_METADATA_PATH;
 use crate::source_projection::projection_definition::ProjectionDefinition;
+use crate::source_projection::projection_definitions::CATALOG_PATH;
 use eyre::Context;
 use eyre::ensure;
 use facet::Facet;
@@ -1106,13 +1109,11 @@ fn input_state(
         );
     }
     for (name, path) in [
+        ("catalog", ctx.root.join(CATALOG_PATH)),
+        ("project_inputs", ctx.root.join(CORE_METADATA_PATH)),
         (
-            "catalog",
-            ctx.root.join("platform/minecraft/projections.json"),
-        ),
-        (
-            "project_inputs",
-            ctx.root.join(core).join("project-inputs.json"),
+            "feature_definitions",
+            ctx.root.join(FEATURE_DEFINITIONS_PATH),
         ),
         ("lock", project.join("sfm-toolchain.lock.json")),
         ("cli", ctx.exe.clone()),

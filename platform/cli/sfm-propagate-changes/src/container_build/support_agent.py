@@ -15,6 +15,8 @@ import time
 
 CLI = '/opt/sfm/cargo/bin/sfm-propagate-changes'
 CATALOG = 'platform/minecraft/projections.json'
+PROJECT_INPUTS = 'platform/minecraft/project-inputs.json'
+FEATURE_DEFINITIONS = 'platform/minecraft/feature-definitions.json'
 CORE = 'platform/minecraft/core-liquid-template'
 CONFIGURATION = 'platform/minecraft/build-configuration'
 FORGE_LINUX = {'1.19.2', '1.19.4', '1.20', '1.20.1'}
@@ -269,7 +271,7 @@ def main():
             raise ValueError('JVM environment override refused')
     catalog = load(args.source / CATALOG)
     # Canonical metadata permits trailing commas; decode only its strict target map.
-    metadata = (args.source / CORE / 'project-inputs.json').read_text()
+    metadata = (args.source / PROJECT_INPUTS).read_text()
     target_start = re.search(r'"targets"\s*:\s*', metadata).end()
     targets = json.JSONDecoder().raw_decode(metadata[target_start:])[0]
     readiness_path = args.source / 'support-readiness.json'
@@ -318,6 +320,8 @@ def main():
             (root / '.home').mkdir()
             (root / 'platform/minecraft').mkdir(parents=True)
             shutil.copytree(args.source / CORE, root / CORE)
+            for metadata_path in (PROJECT_INPUTS, FEATURE_DEFINITIONS):
+                shutil.copyfile(args.source / metadata_path, root / metadata_path)
             shutil.copytree(args.source / CONFIGURATION, root / CONFIGURATION)
             selected = args.projection
             if args.op == 'generate':
