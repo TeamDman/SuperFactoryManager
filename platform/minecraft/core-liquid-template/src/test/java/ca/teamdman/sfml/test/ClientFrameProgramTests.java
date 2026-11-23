@@ -1,3 +1,5 @@
+{% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
+{% project_file_if features.client_frame_language and features.client_frame_render %}
 package ca.teamdman.sfml.test;
 
 import ca.teamdman.sfm.client.program.ClientManagerTargetBindings;

@@ -289,10 +289,6 @@ fn directory_links_are_rejected() {
 
 #[test]
 fn projection_adapter_uses_current_catalog_rendering_and_binds_authored_inputs() {
-    use crate::source_projection::core_inputs::BuildTargetMetadata;
-    use crate::source_projection::core_inputs::CoreProjectInputs;
-    use crate::source_projection::core_inputs::InputPredicate;
-    use crate::source_projection::core_inputs::InputVariant;
     let temp = tempfile::tempdir().unwrap();
     let repo = temp.path().join("repo");
     let core = repo.join("platform/minecraft/core-liquid-template");
@@ -305,18 +301,6 @@ fn projection_adapter_uses_current_catalog_rendering_and_binds_authored_inputs()
     );
     write(&core, "src/main/java/Example.java",
         b"{% if targets.mc_1_19_2 %}\nclass Example { int value = 1; }\n{% else %}\nclass Example {}\n{% endif %}\n");
-    let mut metadata = CoreProjectInputs {
-        schema_version: 1,
-        targets: BTreeMap::from([(
-            "1.19.2".into(),
-            BuildTargetMetadata {
-                java_major: 17,
-                loader: "forge".into(),
-            },
-        )]),
-        source_rules: BTreeMap::new(),
-        project_files: BTreeMap::new(),
-    };
     for output in [
         "build.gradle",
         "settings.gradle",
@@ -327,7 +311,6 @@ fn projection_adapter_uses_current_catalog_rendering_and_binds_authored_inputs()
         "gradle/wrapper/gradle-wrapper.properties",
         "gradle/wrapper/gradle-wrapper.jar",
     ] {
-        let input = format!("build/common/{output}");
         let bytes: &[u8] = match output {
             "gradle.properties" => b"minecraft_version=1.19.2\nmod_version=fixture\n",
             "settings.gradle" => b"rootProject.name = 'sfm-1.19.2'\n",
@@ -337,22 +320,8 @@ fn projection_adapter_uses_current_catalog_rendering_and_binds_authored_inputs()
             "gradle/wrapper/gradle-wrapper.jar" => b"\0\xffwrapper",
             _ => b"fixture\n",
         };
-        write(&core, &input, bytes);
-        metadata.project_files.insert(
-            output.into(),
-            vec![InputVariant {
-                reference_template: None,
-                input,
-                when: InputPredicate::default(),
-                template: false,
-            }],
-        );
+        write(&core, output, bytes);
     }
-    write(
-        &repo,
-        crate::source_projection::core_inputs::CORE_METADATA_PATH,
-        (facet_json::to_string(&metadata).unwrap() + &" ".repeat(1024 * 1024 + 1)).as_bytes(),
-    );
     let selected = ComparisonInput::Projection {
         repository: repo.to_str().unwrap().to_owned(),
         projection: "fixture/release".into(),

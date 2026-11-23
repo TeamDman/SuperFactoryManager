@@ -1,0 +1,65 @@
+{% project_file_path_if targets.mc_1_21_0 and features.recipe_namespace or targets.mc_1_21_1 and features.recipe_namespace or targets.mc_26_1_2 and features.recipe_namespace 'src/generated/resources/data/sfm/advancement/recipes/misc/uncraft_tunnelled_manager.json' %}
+{% project_file_path_if targets.mc_1_19_2 and features.recipe_namespace 'src/generated/resources/data/sfm/advancements/recipes/sfm/uncraft_tunnelled_manager.json' %}
+{% project_file_path_if targets.mc_1_21_0 and !features.recipe_namespace or targets.mc_1_21_1 and !features.recipe_namespace or targets.mc_26_1_2 and !features.recipe_namespace 'src/generated/resources/data/minecraft/advancement/recipes/misc/uncraft_tunnelled_manager.json' %}
+{% project_file_path_if targets.mc_1_19_2 and !features.recipe_namespace 'src/generated/resources/data/minecraft/advancements/recipes/sfm/uncraft_tunnelled_manager.json' %}
+{% project_file_path_unless targets.mc_1_19_2 or targets.mc_1_21_0 or targets.mc_1_21_1 or targets.mc_26_1_2 or features.recipe_namespace 'src/generated/resources/data/minecraft/advancements/recipes/misc/uncraft_tunnelled_manager.json' %}
+{% if features.recipe_namespace %}
+{% issue 527 %}
+{% issue 621 %}
+{% endif %}
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_manager": {
+      "conditions": {
+        "items": [
+          {
+{% if targets.mc_1_21_0 or targets.mc_1_21_1 or targets.mc_26_1_2 %}
+            "items": "sfm:tunnelled_manager"
+{% else %}
+            "items": [
+              "sfm:tunnelled_manager"
+            ]
+{% endif %}
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_the_recipe": {
+      "conditions": {
+{% if features.recipe_namespace %}
+        "recipe": "sfm:uncraft_tunnelled_manager"
+{% else %}
+        "recipe": "minecraft:uncraft_tunnelled_manager"
+{% endif %}
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    }
+  },
+  "requirements": [
+    [
+{% if targets.mc_1_19_2 or targets.mc_1_19_4 or targets.mc_1_20 or targets.mc_1_20_1 %}
+      "has_manager",
+      "has_the_recipe"
+{% else %}
+      "has_the_recipe",
+      "has_manager"
+{% endif %}
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+{% if features.recipe_namespace %}
+      "sfm:uncraft_tunnelled_manager"
+{% else %}
+      "minecraft:uncraft_tunnelled_manager"
+{% endif %}
+    ]
+{% if targets.mc_1_20 or targets.mc_1_20_1 or targets.mc_1_20_2 %}
+  },
+  "sends_telemetry_event": false
+{% else %}
+  }
+{% endif %}
+}

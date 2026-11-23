@@ -44,7 +44,7 @@ const BUILD_CONFIGURATION_PATH: &str = "platform/minecraft/build-configuration/n
 const HISTORICAL_2612_CONFIGURATION_PATH: &str =
     "platform/minecraft/build-configuration/nfrt-historical-2612.json";
 const HISTORICAL_2612_CONFIGURATION_SHA256: &str =
-    "sha256:16ac2432916e33f32bc4f0038e06fabed9fec41bca4bd8e84961bd0c7f04b20b";
+    "sha256:2e9ac0f42f3ecc416dc7c8939eb1b54444a671886f5bace9d2ccb0b365f194df";
 const MAX_CONTRACT_BYTES: usize = 4 * 1024 * 1024;
 const MAX_TOTAL_INPUT_BYTES: usize = 1024 * 1024 * 1024;
 const MAX_INPUTS: usize = 8192;
@@ -1537,14 +1537,12 @@ fn validate_invocation_id(value: &str) -> Result<()> {
 #[cfg(test)]
 pub(super) mod tests {
     use super::*;
-    use crate::source_projection::candidate_lock::checked_file;
     use crate::source_projection::catalog_owned_project::tests::Fixture;
     use crate::source_projection::core_catalog::CoreCatalog;
-    use crate::source_projection::core_inputs::CORE_METADATA_PATH;
-    use crate::source_projection::core_inputs::CORE_ROOT;
-    use crate::source_projection::core_inputs::CoreProjectInputs;
-    use crate::source_projection::core_inputs::select_core_inputs;
+    use crate::source_projection::core_inputs::MAX_CORE_FILE_BYTES;
+    use crate::source_projection::core_inputs::authored_input_selector;
     use crate::source_projection::projection_definition::SUPPORTED_TARGETS;
+    use crate::source_projection::sfm_repo_path::read_bounded_input;
 
     const RECIPES: &str =
         include_str!("../../../../../docs/tasks/sfm-core-released-native-adapter-review.json");
@@ -1567,22 +1565,6 @@ pub(super) mod tests {
         path: String,
     }
 
-    fn read_bounded(path: &Path, limit: u64) -> Result<Vec<u8>> {
-        let mut raw = Vec::new();
-        std::fs::File::open(path)?
-            .take(
-                limit
-                    .checked_add(1)
-                    .ok_or_else(|| eyre::eyre!("fixture byte limit overflow"))?,
-            )
-            .read_to_end(&mut raw)?;
-        ensure!(
-            u64::try_from(raw.len())? <= limit,
-            "fixture exceeds bounded bytes"
-        );
-        Ok(raw)
-    }
-
     pub(in crate::jar_build) fn project_fixture(
         target: &str,
         environment: &str,
@@ -1601,44 +1583,24 @@ pub(super) mod tests {
             sha256(RECIPES.as_bytes()) == RECIPES_SHA256,
             "recipe fixture changed"
         );
-        let recipe = facet_json::from_str::<FixtureRecipes>(RECIPES)?
-            .targets
-            .into_iter()
-            .find(|row| row.target == target)
-            .ok_or_else(|| eyre::eyre!("fixture recipe missing"))?;
+        let recipe = facet_json::from_str::<FixtureRecipes>(
+            &crate::source_projection::released_native_inputs::historical_configuration()?,
+        )?
+        .targets
+        .into_iter()
+        .find(|row| row.target == target)
+        .ok_or_else(|| eyre::eyre!("fixture recipe missing"))?;
         let repository = Path::new(env!("CARGO_MANIFEST_DIR"))
             .ancestors()
             .nth(3)
             .ok_or_else(|| eyre::eyre!("fixture repository missing"))?;
-        // Only immutable workspace setup is shared. Every caller still owns
-        // its temporary project, witness callback and production checks.
-        static INPUTS: std::sync::OnceLock<(CoreCatalog, CoreProjectInputs)> =
-            std::sync::OnceLock::new();
-        let (catalog, metadata) = INPUTS.get_or_init(|| {
-            let load = || -> Result<_> {
-                let catalog = CoreCatalog::load(repository, repository)?;
-                let metadata = CoreProjectInputs::from_json(
-                    std::str::from_utf8(&read_bounded(
-                        &checked_file(repository, CORE_METADATA_PATH)?,
-                        8 * 1024 * 1024,
-                    )?)?,
-                    &catalog.feature_registry,
-                )?;
-                Ok((catalog, metadata))
-            };
-            load().expect("load immutable NeoForm fixture inputs")
-        });
-        let selection = select_core_inputs(
-            metadata,
-            &catalog.context(&format!("sfm-4.34.0/mc-{target}"))?,
-            &Default::default(),
-        )?;
+        let catalog = CoreCatalog::load(repository, repository)?;
         let mut fixture = Fixture::new_for_target(target);
         for filename in [
             "nfrt-child-identities.json",
             "nfrt-source-library-identities.json",
         ] {
-            let relative = format!("{CORE_ROOT}/build/supplements/{filename}");
+            let relative = format!("platform/minecraft/build-configuration/supplements/{filename}");
             let destination = fixture.repository().join(&relative);
             std::fs::create_dir_all(destination.parent().unwrap())?;
             std::fs::copy(repository.join(relative), destination)?;
@@ -1657,43 +1619,11 @@ pub(super) mod tests {
             repository.join(BUILD_CONFIGURATION_PATH),
             &nfrt_configuration_path,
         )?;
-        let mut roles = Vec::new();
-        for input in std::iter::once(&recipe.source_lock).chain(recipe.role_input_hashes.iter()) {
-            if input.path == crate::source_projection::frozen_recipe_project::REVIEWED_BUILD_GRADLE
-            {
-                roles.push((
-                    "build.gradle".to_owned(), "build.gradle".to_owned(),
-                    crate::source_projection::core_release_project_role_fixtures::release_build_gradle(target)?, true
-                ));
-                continue;
-            }
-            let source = input
-                .path
-                .strip_prefix(&format!("{CORE_ROOT}/"))
-                .ok_or_else(|| eyre::eyre!("fixture input not core owned"))?;
-            let selected = selection
-                .inputs
-                .iter()
-                .filter(|(_, row)| row.input == source)
-                .collect::<Vec<_>>();
-            ensure!(
-                selected.len() == 1,
-                "fixture role must have one selected output: {}",
-                input.path
-            );
-            roles.push((
-                selected[0].0.clone(),
-                source.to_owned(),
-                read_bounded(&checked_file(repository, &input.path)?, 1024 * 1024)?,
-                selected[0].1.template,
-            ));
+        for role in std::iter::once(&recipe.source_lock).chain(&recipe.role_input_hashes) {
+            let output = authored_input_selector(&role.path)?;
+            let bytes = read_bounded_input(repository, &role.path, MAX_CORE_FILE_BYTES)?;
+            fixture.set_project_file_for(target, output, output, &bytes, false)?;
         }
-        fixture.set_project_files_for(
-            target,
-            roles.iter().map(|(output, input, bytes, template)| {
-                (output.as_str(), input.as_str(), bytes.as_slice(), *template)
-            }),
-        )?;
         let slot = SUPPORTED_TARGETS
             .iter()
             .position(|(id, _)| *id == target)

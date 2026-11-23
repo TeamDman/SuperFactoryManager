@@ -1,3 +1,5 @@
+{% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
+{% project_file_if features.java_symbols or features.release_review %}
 package ca.teamdman.sfm.common.util;
 
 /** Spelling adapters at native-process boundaries; performs no filesystem access. */

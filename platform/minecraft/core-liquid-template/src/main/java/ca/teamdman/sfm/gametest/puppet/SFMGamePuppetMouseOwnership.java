@@ -1,3 +1,4 @@
+{% project_file_if features.game_puppet_runtime %}
 package ca.teamdman.sfm.gametest.puppet;
 
 /** Per-client mouse policy for declarative game puppets. Each client has its own JVM. */

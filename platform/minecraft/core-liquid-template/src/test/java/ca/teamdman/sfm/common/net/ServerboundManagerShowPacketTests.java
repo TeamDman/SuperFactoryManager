@@ -1,3 +1,4 @@
+{% project_file_if targets.mc_1_19_2 and features.manager_operator_queries and features.packet_direction_validation %}
 package ca.teamdman.sfm.common.net;
 
 import io.netty.buffer.Unpooled;

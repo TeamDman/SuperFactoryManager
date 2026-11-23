@@ -389,13 +389,9 @@ fn reviewed_real_authority_and_all_ten_static_recipes() -> eyre::Result<()> {
     let config: super::configuration::Configuration = facet_json::from_slice(&raw)?;
     assert_eq!(pins.len(), 24);
     assert_eq!(config.targets.len(), 10);
+    let selected_roles = super::role_selection::RoleSelection::load(&mut report, repo, &config)?;
     for recipe in config.targets {
-        let raw = read_pinned(
-            &mut report,
-            repo,
-            &recipe.source_lock.path,
-            &recipe.source_lock.sha256,
-        )?;
+        let raw = super::roles::checked_source_lock(&mut report, repo, &recipe, &selected_roles)?;
         let lock: SourceLock = facet_json::from_slice(&raw)?;
         let mut selected = pins.clone();
         roots::validate_target(&mut report, &recipe, &lock, &mut selected)?;

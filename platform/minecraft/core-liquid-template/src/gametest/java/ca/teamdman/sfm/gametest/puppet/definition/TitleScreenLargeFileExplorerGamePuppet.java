@@ -1,3 +1,5 @@
+{% project_file_unless targets.mc_1_19_2 or targets.mc_1_19_4 %}
+{% project_file_if features.game_puppet_runtime and features.legacy_file_explorer %}
 package ca.teamdman.sfm.gametest.puppet.definition;
 
 import ca.teamdman.sfm.gametest.puppet.SFMFileExplorerLargeFixtureSource;

@@ -1,3 +1,5 @@
+{% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
+{% project_file_if features.multiplayer_packets %}
 package ca.teamdman.sfm.common.net.multiplayer;
 
 import ca.teamdman.sfm.common.net.SFMPacketInventoryAddress;

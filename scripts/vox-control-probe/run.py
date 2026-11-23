@@ -21,7 +21,7 @@ jar = args.runtime_jar.resolve()
 assert hashlib.sha256(jar.read_bytes()).hexdigest() == 'be441a57e11d4981d283306fe471874e625bf2f423c83a91ce8f44dde623d062'
 classes = out / 'classes'
 classes.mkdir()
-sources = sorted((root / 'platform/minecraft/core-liquid-template/src/main/java/ca/teamdman/sfm/client/control/generated').glob('*.java'))
+sources = sorted((root / 'platform/minecraft/projections/sfm-dev/mc-1.19.2/src/main/java/ca/teamdman/sfm/client/control/generated').glob('*.java'))
 sources.append(Path(__file__).with_name('ControlServer.java').resolve())
 subprocess.run([str(args.java_home / 'bin/javac'), '--release', '17', '-Xlint:all', '-Werror', '-cp', str(jar), '-d', str(classes), *map(str, sources)], check=True, timeout=60)
 env = os.environ.copy()

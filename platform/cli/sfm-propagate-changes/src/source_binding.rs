@@ -16,7 +16,7 @@ use std::path::PathBuf;
 use std::str::from_utf8;
 
 const BINDING_PATH: &str =
-    "platform/minecraft/core-liquid-template/build/supplements/neoform-1211-shared-source.json";
+    "platform/minecraft/build-configuration/supplements/neoform-1211-shared-source.json";
 const PROJECT_KEYS: [&str; 2] = [
     "sfm-4.35.0-extended/mc-1.21.1",
     "sfm-4.35.0-issue610/mc-1.21.1",
@@ -282,7 +282,7 @@ mod tests {
         "../../../minecraft/projections/sfm-4.35.0-extended/mc-1.21.1/sfm-toolchain.lock.json"
     );
     const BINDING: &str = include_str!(
-        "../../../minecraft/core-liquid-template/build/supplements/neoform-1211-shared-source.json"
+        "../../../minecraft/build-configuration/supplements/neoform-1211-shared-source.json"
     );
 
     fn fixture() -> eyre::Result<(tempfile::TempDir, ArtifactLockfileV3)> {

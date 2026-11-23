@@ -1,3 +1,4 @@
+{% project_file_if features.client_manager or features.computercraft %}
 package ca.teamdman.sfm.common.label;
 
 {% if features.computercraft %}

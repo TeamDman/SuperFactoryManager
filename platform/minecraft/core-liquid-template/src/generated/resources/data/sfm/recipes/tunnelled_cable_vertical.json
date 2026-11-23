@@ -1,0 +1,54 @@
+{% project_file_path_if targets.mc_1_21_0 and features.recipe_namespace or targets.mc_1_21_1 and features.recipe_namespace or targets.mc_26_1_2 and features.recipe_namespace 'src/generated/resources/data/sfm/recipe/tunnelled_cable_vertical.json' %}
+{% project_file_path_if targets.mc_1_21_0 and !features.recipe_namespace or targets.mc_1_21_1 and !features.recipe_namespace or targets.mc_26_1_2 and !features.recipe_namespace 'src/generated/resources/data/minecraft/recipe/tunnelled_cable_vertical.json' %}
+{% project_file_path_unless targets.mc_1_21_0 or targets.mc_1_21_1 or targets.mc_26_1_2 or features.recipe_namespace 'src/generated/resources/data/minecraft/recipes/tunnelled_cable_vertical.json' %}
+{% if features.recipe_namespace %}
+{% issue 527 %}
+{% issue 621 %}
+{% endif %}
+{
+  "type": "minecraft:crafting_shaped",
+{% if targets.mc_1_19_4 or targets.mc_1_20 or targets.mc_1_20_1 or targets.mc_1_20_2 or targets.mc_1_20_3 or targets.mc_1_20_4 or targets.mc_1_21_0 or targets.mc_1_21_1 or targets.mc_26_1_2 %}
+  "category": "misc",
+{% endif %}
+  "key": {
+{% if targets.mc_26_1_2 %}
+    "A": "#c:fences",
+    "B": "sfm:cable"
+{% elsif targets.mc_1_21_0 or targets.mc_1_21_1 %}
+    "A": {
+      "tag": "c:fences"
+    },
+    "B": {
+      "item": "sfm:cable"
+    }
+{% else %}
+    "A": {
+      "tag": "forge:fences"
+    },
+    "B": {
+      "item": "sfm:cable"
+    }
+{% endif %}
+  },
+  "pattern": [
+    "A A",
+    "ABA",
+    "A A"
+  ],
+  "result": {
+{% if targets.mc_26_1_2 %}
+    "id": "sfm:tunnelled_cable"
+  }
+{% elsif targets.mc_1_21_0 or targets.mc_1_21_1 %}
+    "count": 1,
+    "id": "sfm:tunnelled_cable"
+  }
+{% elsif targets.mc_1_19_2 or targets.mc_1_20_3 or targets.mc_1_20_4 %}
+    "item": "sfm:tunnelled_cable"
+  }
+{% else %}
+    "item": "sfm:tunnelled_cable"
+  },
+  "show_notification": true
+{% endif %}
+}

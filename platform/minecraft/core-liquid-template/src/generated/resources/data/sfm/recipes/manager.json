@@ -1,0 +1,55 @@
+{% project_file_path_if targets.mc_1_21_0 or targets.mc_1_21_1 or targets.mc_26_1_2 'src/generated/resources/data/sfm/recipe/manager.json' %}
+{
+  "type": "minecraft:crafting_shaped",
+{% if targets.mc_1_19_4 or targets.mc_1_20 or targets.mc_1_20_1 or targets.mc_1_20_2 or targets.mc_1_20_3 or targets.mc_1_20_4 or targets.mc_1_21_0 or targets.mc_1_21_1 or targets.mc_26_1_2 %}
+  "category": "misc",
+{% endif %}
+  "key": {
+{% if targets.mc_26_1_2 %}
+    "A": "#c:chests",
+    "B": "sfm:cable",
+    "C": "minecraft:repeater"
+{% elsif targets.mc_1_21_0 or targets.mc_1_21_1 %}
+    "A": {
+      "tag": "c:chests"
+    },
+    "B": {
+      "item": "sfm:cable"
+    },
+    "C": {
+      "item": "minecraft:repeater"
+    }
+{% else %}
+    "A": {
+      "tag": "forge:chests"
+    },
+    "B": {
+      "item": "sfm:cable"
+    },
+    "C": {
+      "item": "minecraft:repeater"
+    }
+{% endif %}
+  },
+  "pattern": [
+    "ABA",
+    "BCB",
+    "ABA"
+  ],
+  "result": {
+{% if targets.mc_26_1_2 %}
+    "id": "sfm:manager"
+  }
+{% elsif targets.mc_1_21_0 or targets.mc_1_21_1 %}
+    "count": 1,
+    "id": "sfm:manager"
+  }
+{% elsif targets.mc_1_19_2 or targets.mc_1_20_3 or targets.mc_1_20_4 %}
+    "item": "sfm:manager"
+  }
+{% else %}
+    "item": "sfm:manager"
+  },
+  "show_notification": true
+{% endif %}
+}

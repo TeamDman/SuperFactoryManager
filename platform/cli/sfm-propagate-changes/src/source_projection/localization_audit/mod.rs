@@ -371,10 +371,10 @@ mod tests {
 #[cfg(test)]
 mod release_selection_tests {
     use super::super::core_catalog::CoreCatalog;
-    use super::super::core_inputs::CORE_METADATA_PATH;
     use super::super::core_inputs::CORE_ROOT;
     use super::super::core_inputs::CoreProjectInputs;
     use super::super::core_inputs::discover_core_source_files;
+    use super::super::core_inputs::render_core_input;
     use super::super::core_inputs::select_core_inputs;
     use super::*;
 
@@ -386,11 +386,7 @@ mod release_selection_tests {
             .unwrap();
         let loaded = CoreCatalog::load(repo, repo).unwrap();
         let core = repo.join(CORE_ROOT);
-        let metadata = CoreProjectInputs::from_json(
-            &std::fs::read_to_string(repo.join(CORE_METADATA_PATH)).unwrap(),
-            &loaded.feature_registry,
-        )
-        .unwrap();
+        let metadata = CoreProjectInputs::for_catalog(&loaded).unwrap();
         let inventory = discover_core_source_files(&core).unwrap();
         for (target, _) in super::super::projection_definition::SUPPORTED_TARGETS {
             let baseline = loaded.context(&format!("sfm-4.34.0/mc-{target}")).unwrap();
@@ -399,29 +395,27 @@ mod release_selection_tests {
             let new = select_core_inputs(&metadata, &release, &inventory).unwrap();
             let portuguese = "src/main/resources/assets/sfm/lang/pt_br.json";
             let french = "src/main/resources/assets/sfm/lang/fr_fr.json";
-            let old_path = &old.inputs[portuguese].input;
-            assert!(old_path.starts_with("assets/versioned/"), "{target}");
+            assert_eq!(old.inputs[portuguese].input, portuguese);
+            assert_eq!(new.inputs[portuguese].input, portuguese);
             assert!(
                 !old.inputs.contains_key(french),
                 "baseline gained French: {target}"
             );
             assert!(
-                new.inputs[portuguese]
-                    .input
-                    .starts_with("assets/features/release_version_4_35_0/localization/")
-            );
-            assert!(
                 new.inputs.contains_key(french),
                 "release lacks French: {target}"
             );
-            let existing = facet_json::from_str::<BTreeMap<String, String>>(
-                &std::fs::read_to_string(core.join(old_path)).unwrap(),
-            )
-            .unwrap();
-            let merged = facet_json::from_str::<BTreeMap<String, String>>(
-                &std::fs::read_to_string(core.join(&new.inputs[portuguese].input)).unwrap(),
-            )
-            .unwrap();
+            let template = std::fs::read(core.join(portuguese)).unwrap();
+            let render = |selection, context| {
+                let artifact =
+                    render_core_input(portuguese, selection, template.clone(), context).unwrap();
+                facet_json::from_str::<BTreeMap<String, String>>(
+                    from_utf8(&artifact.output_bytes).unwrap(),
+                )
+                .unwrap()
+            };
+            let existing = render(&old.inputs[portuguese], &baseline);
+            let merged = render(&new.inputs[portuguese], &release);
             for (key, value) in existing {
                 assert_eq!(
                     merged.get(&key),

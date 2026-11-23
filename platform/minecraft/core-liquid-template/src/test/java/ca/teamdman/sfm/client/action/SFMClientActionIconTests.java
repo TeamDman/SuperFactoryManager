@@ -1,3 +1,5 @@
+{% project_file_if features.client_actions and features.developer_tools %}
+{% project_file_if features.workspace_panel_actions or targets.mc_1_20 or targets.mc_1_20_1 or targets.mc_1_20_2 or targets.mc_1_20_3 or targets.mc_1_20_4 or targets.mc_1_21_0 or targets.mc_1_21_1 or targets.mc_26_1_2 %}
 package ca.teamdman.sfm.client.action;
 
 {% if features.workspace_panel_actions %}

@@ -32,10 +32,6 @@ out
 build
 .gradle
 
-# Authored Gradle templates, not disposable build output.
-!/platform/minecraft/core-liquid-template/build/
-!/platform/minecraft/core-liquid-template/build/**
-
 # Rust
 
 target/
@@ -48,8 +44,8 @@ eclipse
 ## Generated locally by the ANTLR IDE/tooling; the grammar itself remains tracked.
 /platform/minecraft/src/main/antlr/sfml/.antlr/
 /platform/minecraft/.sfm-source-promotion-stage-*/
-# Catalog-selected datagen indexes in src/generated/resources/.cache are source
-# inputs. Preserve their release copies; do not ignore this directory globally.
+# Minecraft datagen writes its local bookkeeping alongside generated resources.
+/platform/minecraft/projections/**/src/generated/resources/.cache/
 # Named development projections are local generated projects, not release sources.
 /platform/minecraft/projections/sfm-dev/
 # Exact local development-minus-echo acceptance projection.

@@ -1,3 +1,5 @@
+{% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
+{% project_file_if features.workspace_notifications and features.workspace_toast_actions and features.workspace_toast_path_actions %}
 package ca.teamdman.sfm.client.screen.workspace;
 
 import ca.teamdman.sfm.client.action.SFMClientActionContext;

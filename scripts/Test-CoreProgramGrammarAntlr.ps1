@@ -96,7 +96,7 @@ try {
     if ($taskPublicCatalog.Count -ne 20) { throw 'Expected exact twenty public catalog contexts' }
     $taskLocks = @{
         '4.9.1' = @{relative='platform/minecraft/sfm-toolchain.lock.json';coordinates=@('org.antlr:antlr4:4.9.1','org.antlr:antlr-runtime:3.5.2','org.antlr:antlr4-runtime:4.9.1','org.antlr:ST4:4.3','org.abego.treelayout:org.abego.treelayout.core:1.0.3','org.glassfish:javax.json:1.0.4')}
-        '4.13.1' = @{relative='platform/minecraft/core-liquid-template/build/lockfiles/26.1.2/schema-2.json';coordinates=@('org.antlr:antlr4:4.13.1','org.antlr:antlr4-runtime:4.13.1','org.antlr:antlr-runtime:3.5.3','org.antlr:ST4:4.3.4','org.abego.treelayout:org.abego.treelayout.core:1.0.3','com.ibm.icu:icu4j:72.1')}
+        '4.13.1' = @{relative='platform/minecraft/projections/sfm-4.35.0/mc-26.1.2/sfm-toolchain.lock.json';coordinates=@('org.antlr:antlr4:4.13.1','org.antlr:antlr4-runtime:4.13.1','org.antlr:antlr-runtime:3.5.3','org.antlr:ST4:4.3.4','org.abego.treelayout:org.abego.treelayout.core:1.0.3','com.ibm.icu:icu4j:72.1')}
     }
     $taskToolEvidence = [Collections.Generic.List[object]]::new()
     $taskVerifiedCoordinates = @{}

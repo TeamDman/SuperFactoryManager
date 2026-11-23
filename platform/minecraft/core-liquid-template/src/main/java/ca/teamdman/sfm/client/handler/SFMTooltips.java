@@ -1,3 +1,4 @@
+{% project_file_if targets.mc_26_1_2 %}
 package ca.teamdman.sfm.client.handler;
 
 import ca.teamdman.sfm.common.block.*;

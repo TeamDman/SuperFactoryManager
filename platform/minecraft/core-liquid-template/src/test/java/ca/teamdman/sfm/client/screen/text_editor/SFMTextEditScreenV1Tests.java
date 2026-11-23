@@ -1,3 +1,5 @@
+{% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
+{% project_file_if features.editor_v1_adaptive_layout and features.editor_v1_event_modifiers %}
 package ca.teamdman.sfm.client.screen.text_editor;
 
 import org.junit.jupiter.api.Test;

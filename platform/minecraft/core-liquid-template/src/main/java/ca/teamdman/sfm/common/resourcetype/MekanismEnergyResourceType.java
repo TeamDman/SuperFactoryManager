@@ -1,4 +1,9 @@
+{% project_file_path_unless targets.mc_1_19_2 or targets.mc_1_19_4 or targets.mc_1_20 or targets.mc_1_20_1 'src/main/java/ca/teamdman/sfm/common/resourcetype/exclude/MekanismEnergyResourceType.java' %}
+{% if targets.mc_1_19_2 or targets.mc_1_19_4 or targets.mc_1_20 or targets.mc_1_20_1 %}
 package ca.teamdman.sfm.common.resourcetype;
+{% else %}
+package ca.teamdman.sfm.common.resourcetype.exclude;
+{% endif %}
 
 import ca.teamdman.sfm.common.block.BufferBlock;
 import ca.teamdman.sfm.common.blockentity.BufferBlockEntityContents;
@@ -11,9 +16,23 @@ import mekanism.api.energy.IStrictEnergyHandler;
 import mekanism.api.math.FloatingLong;
 import mekanism.common.capabilities.energy.BasicEnergyContainer;
 import net.minecraft.core.Direction;
+{% if targets.mc_1_21_1 %}
 import net.minecraft.resources.ResourceLocation;
 import net.minecraftforge.common.capabilities.CapabilityManager;
 import net.minecraftforge.common.capabilities.CapabilityToken;
+import org.jetbrains.annotations.NotNull;
+{% elsif targets.mc_26_1_2 %}
+import net.minecraft.resources.Identifier;
+import net.minecraftforge.common.capabilities.CapabilityManager;
+import net.minecraftforge.common.capabilities.CapabilityToken;
+import org.jetbrains.annotations.NotNull;
+{% elsif targets.mc_1_20_3 or targets.mc_1_20_4 or targets.mc_1_21_0 %}
+import net.minecraft.resources.ResourceLocation;
+{% else %}
+import net.minecraft.resources.ResourceLocation;
+import net.minecraftforge.common.capabilities.CapabilityManager;
+import net.minecraftforge.common.capabilities.CapabilityToken;
+{% endif %}
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
@@ -133,12 +152,20 @@ public class MekanismEnergyResourceType extends ScalarResourceType<FloatingLong,
     }
 
     @Override
+{% if targets.mc_1_21_1 or targets.mc_26_1_2 %}
+    public boolean matchesCapabilityHandler(@NotNull Object o) {
+{% else %}
     public boolean matchesCapabilityHandler(Object o) {
+{% endif %}
         return o instanceof IStrictEnergyHandler;
     }
 
     @Override
+{% if targets.mc_26_1_2 %}
+    public Stream<Identifier> getTagsForStack(FloatingLong floatingLong) {
+{% else %}
     public Stream<ResourceLocation> getTagsForStack(FloatingLong floatingLong) {
+{% endif %}
         return Stream.empty();
     }
 

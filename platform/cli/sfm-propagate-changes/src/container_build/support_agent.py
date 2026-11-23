@@ -15,7 +15,6 @@ import time
 
 CLI = '/opt/sfm/cargo/bin/sfm-propagate-changes'
 CATALOG = 'platform/minecraft/projections.json'
-PROJECT_INPUTS = 'platform/minecraft/project-inputs.json'
 FEATURE_DEFINITIONS = 'platform/minecraft/feature-definitions.json'
 CORE = 'platform/minecraft/core-liquid-template'
 CONFIGURATION = 'platform/minecraft/build-configuration'
@@ -270,16 +269,18 @@ def main():
         if os.environ.get(key):
             raise ValueError('JVM environment override refused')
     catalog = load(args.source / CATALOG)
-    # Canonical metadata permits trailing commas; decode only its strict target map.
-    metadata = (args.source / PROJECT_INPUTS).read_text()
-    target_start = re.search(r'"targets"\s*:\s*', metadata).end()
-    targets = json.JSONDecoder().raw_decode(metadata[target_start:])[0]
+    recipes = load(args.source / CONFIGURATION / 'released-native.json')['targets']
+    targets = {row['minecraft_version']: {
+        'target': row['target'],
+        'java_major': row['platform']['java_major'],
+        'loader': 'forge' if row['platform']['kind'] == 'forge_gradle_forge' else 'neoforge',
+    } for row in recipes}
     readiness_path = args.source / 'support-readiness.json'
     readiness = {r['projection']: r for r in load(readiness_path)} if readiness_path.exists() else {}
     if args.op == 'list':
         print(json.dumps({'schema': 'sfm:agent_catalog@1', 'projections': [
-            {'projection': key, **entry, **targets[key.split('/mc-')[1]],
-             'linux_native_adapter': key.split('/mc-')[1] in SUPPORTED_LINUX,
+            {'projection': key, **entry, **targets[entry['minecraft_version']],
+             'linux_native_adapter': targets[entry['minecraft_version']]['target'] in SUPPORTED_LINUX,
              'dependency_snapshot': readiness.get(key, {'cache_ready': False, 'missing': ['catalog cache snapshot not provided']}),
              'runtime_validated': False} for key, entry in sorted(catalog.items())]}, indent=2))
         return 0
@@ -320,14 +321,13 @@ def main():
             (root / '.home').mkdir()
             (root / 'platform/minecraft').mkdir(parents=True)
             shutil.copytree(args.source / CORE, root / CORE)
-            for metadata_path in (PROJECT_INPUTS, FEATURE_DEFINITIONS):
-                shutil.copyfile(args.source / metadata_path, root / metadata_path)
+            shutil.copyfile(args.source / FEATURE_DEFINITIONS, root / FEATURE_DEFINITIONS)
             shutil.copytree(args.source / CONFIGURATION, root / CONFIGURATION)
             selected = args.projection
             if args.op == 'generate':
                 if not re.fullmatch(r'[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}', args.name):
                     raise ValueError('unsafe derivative name')
-                target = selected.split('/mc-')[1]
+                target = targets[catalog[selected]['minecraft_version']]['target']
                 selected = 'agent-' + args.name + '/mc-' + target
                 if selected in catalog:
                     raise ValueError('derivative collides with existing catalog entry')
@@ -338,10 +338,10 @@ def main():
             (root / '.gitignore').write_text(''.join('/platform/minecraft/projections/' + k + '/\n'
                 for k, v in catalog.items() if v['environment'] == 'dev') + '/.home/\n/agent-*\n')
             command(['git', 'init', '-q', root.as_posix()], root, root / 'agent-git.log')
-            target = selected.split('/mc-')[1]
+            target = targets[catalog[selected]['minecraft_version']]['target']
             state = {'schema': 'sfm:agent_session@1', 'projection': selected,
                      'base_projection': args.projection, 'target': target,
-                     'java_major': targets[target]['java_major'],
+                     'java_major': targets[catalog[selected]['minecraft_version']]['java_major'],
                      'tool_java_major': 17 if target in FORGE_LINUX else (25 if target == '26.1.2' else 21), 'generated': False,
                      'catalog_sha256': hashlib.sha256((args.source / CATALOG).read_bytes()).hexdigest(),
                      'built': False, 'runtime_validated': False, 'operations': []}

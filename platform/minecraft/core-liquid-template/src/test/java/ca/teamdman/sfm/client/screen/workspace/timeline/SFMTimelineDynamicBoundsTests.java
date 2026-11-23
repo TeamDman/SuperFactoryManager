@@ -1,3 +1,5 @@
+{% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
+{% project_file_if features.client_theme and features.timeline_dynamic_bounds and features.timeline_panels %}
 package ca.teamdman.sfm.client.screen.workspace.timeline;
 
 import ca.teamdman.sfm.client.screen.workspace.SFMScreenPanelBounds;

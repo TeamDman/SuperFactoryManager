@@ -109,7 +109,7 @@ FROM developer AS support-agent
 USER root
 COPY --from=agent-sdks /opt/sfm/jdks/ /opt/sfm/jdks/
 COPY --chown=0:0 snapshot/platform/minecraft/core-liquid-template/ /opt/sfm/catalog/platform/minecraft/core-liquid-template/
-COPY --chown=0:0 snapshot/platform/minecraft/projections.json snapshot/platform/minecraft/project-inputs.json snapshot/platform/minecraft/feature-definitions.json /opt/sfm/catalog/platform/minecraft/
+COPY --chown=0:0 snapshot/platform/minecraft/projections.json snapshot/platform/minecraft/feature-definitions.json /opt/sfm/catalog/platform/minecraft/
 COPY --chown=0:0 snapshot/platform/minecraft/build-configuration/ /opt/sfm/catalog/platform/minecraft/build-configuration/
 COPY --chown=0:0 snapshot/support-readiness.json /opt/sfm/catalog/support-readiness.json
 COPY --chown=0:0 support_agent.py /opt/sfm/support_agent.py

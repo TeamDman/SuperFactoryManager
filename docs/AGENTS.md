@@ -8,8 +8,8 @@ The current checkout uses one authored
 [`core-liquid-template`](../platform/minecraft/core-liquid-template/) tree and an
 explicit [`projections.json`](../platform/minecraft/projections.json) catalog.
 Generated Java and resources belong to a selected projection under
-`platform/minecraft/projections/<projection-key>/`. Edit the core templates and
-selection rules, then generate and review the affected projections. Do not create
+`platform/minecraft/projections/<projection-key>/`. Edit the core templates and their in-file
+directives, then generate and review the affected projections. Do not create
 or restore a flat `platform/minecraft/src` tree.
 
 From the repository root:

@@ -1,3 +1,5 @@
+{% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
+{% project_file_if features.client_actions and features.multiplayer_packets and features.packet_actions %}
 package ca.teamdman.sfm.client.action;
 
 import ca.teamdman.sfm.client.net.SFMMultiplayerClientRuntime;

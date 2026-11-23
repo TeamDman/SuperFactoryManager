@@ -1,3 +1,5 @@
+{% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
+{% project_file_if features.editor_documents and features.java_symbols and features.workspace_panels %}
 package ca.teamdman.sfm.client.symbol;
 
 import ca.teamdman.sfm.client.context.SFMContextContribution;

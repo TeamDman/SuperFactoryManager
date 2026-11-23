@@ -2,6 +2,7 @@ use super::configuration::Configuration;
 use super::role_selection::RoleSelection;
 use super::target_recipe::TargetRecipe;
 use super::*;
+use crate::source_projection::core_inputs::CORE_ROOT;
 
 fn repo() -> &'static Path {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -22,9 +23,9 @@ fn configuration(report: &mut PreflightReport) -> eyre::Result<Configuration> {
 #[test]
 fn current_all_ten_rendered_role_bindings_match_original_pins() -> eyre::Result<()> {
     let mut report = preflight::empty_report();
-    let selected = RoleSelection::load(&mut report, repo())?;
     let config = configuration(&mut report)?;
-    let mut raw_differs = 0;
+    let selected = RoleSelection::load(&mut report, repo(), &config)?;
+    let core_prefix = format!("{CORE_ROOT}/");
     for recipe in &config.targets {
         let (selection_identity, bindings) = roles::check(&mut report, repo(), recipe, &selected)?;
         assert!(!selection_identity.is_empty());
@@ -37,7 +38,14 @@ fn current_all_ten_rendered_role_bindings_match_original_pins() -> eyre::Result<
             3
         );
         for binding in bindings {
-            assert_eq!(binding.projected_sha256, binding.recipe_role_sha256);
+            if binding.selected_output.as_deref() == Some("gradle.properties") {
+                assert_ne!(binding.projected_sha256, binding.recipe_role_sha256);
+            } else {
+                assert_eq!(binding.projected_sha256, binding.recipe_role_sha256);
+            }
+            if let Some(path) = binding.authored_input.strip_prefix(core_prefix.as_str()) {
+                assert_eq!(binding.selected_output.as_deref(), Some(path));
+            }
             if binding.selected_output.as_deref() == Some("build.gradle") {
                 assert_eq!(binding.binding_kind, "current_selected_build_gradle");
                 assert!(binding.declared_template);
@@ -46,15 +54,9 @@ fn current_all_ten_rendered_role_bindings_match_original_pins() -> eyre::Result<
             }
             if binding.authored_sha256 != binding.projected_sha256 {
                 assert!(binding.declared_template);
-                assert!(matches!(
-                    recipe.target.as_str(),
-                    "1.20.2" | "1.20.3" | "26.1.2"
-                ));
-                raw_differs += 1;
             }
         }
     }
-    assert_eq!(raw_differs, 6);
     assert!(report.issues.is_empty(), "{:?}", report.issues);
     Ok(())
 }
@@ -62,8 +64,9 @@ fn current_all_ten_rendered_role_bindings_match_original_pins() -> eyre::Result<
 #[test]
 fn rendered_role_rejects_wrong_pin_context_path_output_mode_and_duplicate() -> eyre::Result<()> {
     let mut report = preflight::empty_report();
-    let selected = RoleSelection::load(&mut report, repo())?;
-    let recipe: TargetRecipe = configuration(&mut report)?
+    let config = configuration(&mut report)?;
+    let selected = RoleSelection::load(&mut report, repo(), &config)?;
+    let recipe: TargetRecipe = config
         .targets
         .into_iter()
         .find(|r| r.target == "1.20.2")
@@ -168,8 +171,9 @@ fn unchanged_rendered_pin_still_rejects_raw_template_change_after_admission() ->
     use std::sync::atomic::AtomicUsize;
     use std::sync::atomic::Ordering;
     let mut report = preflight::empty_report();
-    let selected = RoleSelection::load(&mut report, repo())?;
-    let recipe: TargetRecipe = configuration(&mut report)?
+    let config = configuration(&mut report)?;
+    let selected = RoleSelection::load(&mut report, repo(), &config)?;
+    let recipe: TargetRecipe = config
         .targets
         .into_iter()
         .find(|r| r.target == "1.20.2")

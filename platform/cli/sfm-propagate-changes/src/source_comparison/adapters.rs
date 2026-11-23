@@ -3,13 +3,10 @@ use super::identity::InputIdentity;
 use super::input::ComparisonInput;
 use super::snapshot::ComparisonSnapshot;
 use crate::cancellation::CancellationToken;
-use crate::source_projection;
 use crate::source_projection::candidate_lock::checked_directory;
 use crate::source_projection::candidate_lock::checked_file;
 use crate::source_projection::candidate_lock::is_reparse;
 use crate::source_projection::core_catalog::CoreCatalog;
-use crate::source_projection::core_catalog::read_bounded_input;
-use crate::source_projection::core_inputs::CORE_METADATA_PATH;
 use crate::source_projection::core_inputs::CoreProjectInputs;
 use crate::source_projection::core_inputs::collect_core_artifacts;
 use crate::source_projection::core_inputs::discover_core_source_files;
@@ -25,7 +22,6 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::io::Read as _;
 use std::path::Path;
-use std::str::from_utf8;
 const MAX_FILE_BYTES: u64 = 64 * 1024 * 1024;
 const MAX_TOTAL_BYTES: usize = 512 * 1024 * 1024;
 const MAX_FILES: usize = 100_000;
@@ -290,13 +286,7 @@ fn projection_files(
 ) -> Result<BTreeMap<String, ComparisonFile>> {
     let catalog = CoreCatalog::load(Path::new(repository), Path::new("."))?;
     let context = catalog.context(projection)?;
-    let metadata_bytes = read_bounded_input(
-        &catalog.repo_root,
-        CORE_METADATA_PATH,
-        source_projection::core_inputs::MAX_CORE_METADATA_BYTES,
-    )?;
-    let metadata =
-        CoreProjectInputs::from_json(from_utf8(&metadata_bytes)?, &catalog.feature_registry)?;
+    let metadata = CoreProjectInputs::for_catalog(&catalog)?;
     let core = catalog
         .repo_root
         .join("platform/minecraft/core-liquid-template");
@@ -307,7 +297,7 @@ fn projection_files(
         "feature_definitions_sha256".into(),
         catalog.feature_definitions_sha256().to_owned(),
     );
-    evidence.insert("project_inputs_sha256".into(), sha256(&metadata_bytes));
+    evidence.insert("project_inputs_sha256".into(), inventory.identity()?);
     evidence.insert(
         "context_identity".into(),
         catalog.catalog.context_identity(projection)?,

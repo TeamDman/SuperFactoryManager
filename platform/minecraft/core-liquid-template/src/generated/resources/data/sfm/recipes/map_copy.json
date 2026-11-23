@@ -1,5 +1,21 @@
+{% project_file_path_if targets.mc_1_21_0 or targets.mc_1_21_1 or targets.mc_26_1_2 'src/generated/resources/data/sfm/recipe/map_copy.json' %}
 {
   "type": "sfm:printing_press",
+{% if targets.mc_26_1_2 %}
+  "form": "minecraft:filled_map",
+  "ink": "#c:dyes/black",
+  "paper": "minecraft:map"
+{% elsif targets.mc_1_21_0 or targets.mc_1_21_1 %}
+  "form": {
+    "item": "minecraft:filled_map"
+  },
+  "ink": {
+    "tag": "c:dyes/black"
+  },
+  "paper": {
+    "item": "minecraft:map"
+  }
+{% else %}
   "form": {
     "item": "minecraft:filled_map"
   },
@@ -9,4 +25,5 @@
   "paper": {
     "item": "minecraft:map"
   }
+{% endif %}
 }

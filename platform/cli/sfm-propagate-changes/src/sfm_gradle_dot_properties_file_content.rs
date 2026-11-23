@@ -87,8 +87,6 @@ mod tests {
     use super::*;
     use crate::gradle_dot_properties_file_content::test_content;
     use crate::mod_id::ModId;
-    use std::fs;
-    use std::path::Path;
     #[test]
     fn sfm_document_rejects_each_wrong_identity_but_generic_helpers_accept_valid_metadata()
     -> Result<()> {
@@ -151,18 +149,13 @@ mod tests {
         Ok(())
     }
     #[test]
-    fn every_authored_properties_file_has_sfm_identity() -> Result<()> {
-        let template =
-            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../minecraft/core-liquid-template");
-        let mut count = 0;
-        for entry in walkdir::WalkDir::new(template).follow_links(false) {
-            let entry = entry?;
-            if entry.file_type().is_file() && entry.file_name() == "gradle.properties" {
-                SfmGradleDotPropertiesFileContent::from_bytes(&fs::read(entry.path())?)?;
-                count += 1;
-            }
+    fn all_projections_have_valid_properties() -> Result<()> {
+        for (key, bytes) in
+            crate::source_projection::core_release_project_role_fixtures::all_project_properties()?
+        {
+            SfmGradleDotPropertiesFileContent::from_bytes(&bytes)
+                .map_err(|error| eyre::eyre!("{key}: {error}"))?;
         }
-        assert_eq!(count, 31);
         Ok(())
     }
 }

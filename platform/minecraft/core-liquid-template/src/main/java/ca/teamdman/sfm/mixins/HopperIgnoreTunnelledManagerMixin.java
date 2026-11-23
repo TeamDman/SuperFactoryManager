@@ -1,3 +1,4 @@
+{% project_file_if targets.mc_26_1_2 %}
 package ca.teamdman.sfm.mixins;
 
 import ca.teamdman.sfm.common.block.TunnelledManagerBlock;

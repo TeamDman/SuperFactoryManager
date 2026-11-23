@@ -1,3 +1,4 @@
+{% project_file_if features.structured_action_results %}
 package ca.teamdman.sfm.client.action;
 
 import com.google.gson.JsonElement;

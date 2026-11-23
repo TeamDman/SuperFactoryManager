@@ -1,3 +1,4 @@
+{% project_file_if features.client_overlay_input or features.game_puppet_runtime or features.pointer_modifier_ingress %}
 package ca.teamdman.sfm.mixins;
 
 {% if features.client_overlay_input and features.client_overlay_scenes and features.workspace_panels %}

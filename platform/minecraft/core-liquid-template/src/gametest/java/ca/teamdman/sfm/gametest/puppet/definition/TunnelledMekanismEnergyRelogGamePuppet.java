@@ -1,3 +1,4 @@
+{% project_file_if targets.mc_1_19_2 and features.game_puppet_runtime and features.mekanism_energy_provider_recovery_tests %}
 package ca.teamdman.sfm.gametest.puppet.definition;
 
 import ca.teamdman.sfm.gametest.puppet.SFMGamePuppet;

@@ -46,7 +46,7 @@ pub(super) fn export(
             "sha256:41ee3807912c5202a927654f257ef634432ccbd30f677e010a49e8018114a688",
         ),
     ] {
-        let relative = format!("platform/minecraft/core-liquid-template/build/supplements/{name}");
+        let relative = format!("platform/minecraft/build-configuration/supplements/{name}");
         let raw = read_bounded_input(root, &relative, 128 * 1024)?;
         ensure!(
             sha256(&raw) == pin,

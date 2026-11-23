@@ -1,3 +1,5 @@
+{% project_file_unless targets.mc_1_19_2 or targets.mc_1_19_4 %}
+{% project_file_if features.legacy_source_review %}
 package ca.teamdman.sfm.client.screen.review;
 
 import org.junit.jupiter.api.Test;

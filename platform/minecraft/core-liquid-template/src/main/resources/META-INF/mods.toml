@@ -1,3 +1,4 @@
+{% project_file_unless targets.mc_1_21_0 or targets.mc_1_21_1 or targets.mc_26_1_2 %}
 # This is an example mods.toml file. It contains the data relating to the loading mods.
 # There are several mandatory fields (#mandatory), and many more that are optional (#optional).
 # The overall format is standard TOML format, v0.5.0.

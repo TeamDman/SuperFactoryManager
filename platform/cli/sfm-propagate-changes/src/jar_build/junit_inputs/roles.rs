@@ -4,19 +4,19 @@ use super::PreflightReport;
 use super::exclusion_witness::ExclusionWitness;
 use super::issue;
 use super::read_input;
-use super::read_pinned;
 use super::role_binding::RoleBinding;
 use super::role_input::RoleInput;
 use super::role_selection::RoleSelection;
 use super::sha256;
 use super::target_recipe::TargetRecipe;
 use crate::source_projection::context::ProjectionContext;
-use crate::source_projection::core_inputs::CORE_ROOT;
 use crate::source_projection::core_inputs::CoreSelection;
+use crate::source_projection::core_inputs::authored_input_path;
+use crate::source_projection::core_inputs::authored_input_selector;
 use crate::source_projection::core_inputs::render_core_input;
 use crate::source_projection::core_inputs::validate_collection_selection;
 use crate::source_projection::frozen_recipe_project::BUILD_GRADLE_TEMPLATE;
-use crate::source_projection::frozen_recipe_project::REVIEWED_BUILD_GRADLE;
+use crate::source_projection::frozen_recipe_project::frozen_recipe_metadata::reviewed_properties;
 use std::collections::BTreeSet;
 use std::str::from_utf8;
 
@@ -58,10 +58,10 @@ pub(super) fn check(
             .filter(|w| w.source_path == role.path)
             .collect();
         let checked = match witnesses.as_slice() {
-            [] if role.path == REVIEWED_BUILD_GRADLE => {
+            [] if role.path == BUILD_GRADLE_TEMPLATE => {
                 build_gradle_role(report, repo, role, &selection, &context)
             }
-            [] => exact_role(report, repo, role, &selection),
+            [] => exact_role(report, repo, role, &selection, &context),
             [witness] => exclusion_role(report, repo, role, witness, &selection, &context),
             _ => Err(eyre::eyre!("duplicate source-exclusion authored path")),
         };
@@ -133,29 +133,65 @@ fn exact_role(
     repo: &Path,
     role: &RoleInput,
     selection: &CoreSelection,
+    context: &ProjectionContext,
 ) -> eyre::Result<RoleBinding> {
-    let selected: Vec<_> = selection
+    let output = authored_input_selector(&role.path)?;
+    let selected = selection
         .inputs
-        .iter()
-        .filter(|(_, input)| format!("{CORE_ROOT}/{}", input.input) == role.path)
-        .collect();
+        .get(output)
+        .ok_or_else(|| eyre::eyre!("recipe role is not selected: {output}"))?;
     eyre::ensure!(
-        selected.len() <= 1 && selected.iter().all(|(_, input)| !input.template),
-        "unreviewed template or ambiguous selected input outside exact source-exclusion roles: {}",
-        role.path
+        selected.input == output,
+        "recipe role has a different author"
     );
-    let raw = read_pinned(report, repo, &role.path, &role.sha256)?;
+    let raw = read_input(report, repo, &role.path, MAX_METADATA_BYTES)?;
+    let artifact = render_core_input(output, selected, raw, context)?;
+    let projected_sha256 = sha256(&artifact.output_bytes);
+    let reviewed = if output == "gradle.properties" {
+        reviewed_properties(&artifact.output_bytes).map_err(|error| eyre::eyre!(error))?
+    } else {
+        artifact.output_bytes.clone()
+    };
+    eyre::ensure!(
+        sha256(&reviewed) == role.sha256,
+        "projected recipe role differs from release: {output}"
+    );
     Ok(RoleBinding {
         authored_input: role.path.clone(),
-        selected_output: selected.first().map(|(output, _)| (*output).clone()),
-        declared_template: false,
-        authored_sha256: sha256(&raw),
-        authored_bytes: raw.len() as u64,
-        projected_sha256: sha256(&raw),
-        projected_bytes: raw.len() as u64,
+        selected_output: Some(output.to_owned()),
+        declared_template: selected.template,
+        authored_sha256: sha256(&artifact.source_bytes),
+        authored_bytes: artifact.source_bytes.len() as u64,
+        projected_sha256,
+        projected_bytes: artifact.output_bytes.len() as u64,
         recipe_role_sha256: role.sha256.clone(),
-        binding_kind: "exact_recipe_input".to_owned(),
+        binding_kind: "current_selected_recipe_input".to_owned(),
     })
+}
+
+pub(super) fn checked_source_lock(
+    report: &mut PreflightReport,
+    repo: &Path,
+    recipe: &TargetRecipe,
+    selected_roles: &RoleSelection,
+) -> eyre::Result<Vec<u8>> {
+    let (context, selection, _) = selected_roles.for_target(&recipe.target)?;
+    let output = "sfm-toolchain.lock.json";
+    let selected = selection
+        .inputs
+        .get(output)
+        .ok_or_else(|| eyre::eyre!("missing selected toolchain lock"))?;
+    eyre::ensure!(
+        authored_input_path(&selected.input) == recipe.source_lock.path,
+        "unreviewed selected lock input"
+    );
+    let raw = read_input(report, repo, &recipe.source_lock.path, MAX_METADATA_BYTES)?;
+    let artifact = render_core_input(output, selected, raw, &context)?;
+    eyre::ensure!(
+        sha256(&artifact.output_bytes) == recipe.source_lock.sha256,
+        "rendered source lock differs from its reviewed digest"
+    );
+    Ok(artifact.output_bytes)
 }
 
 pub(super) fn exclusion_role(
@@ -182,7 +218,7 @@ pub(super) fn exclusion_role(
     let matches: Vec<_> = selection
         .inputs
         .iter()
-        .filter(|(_, input)| format!("{CORE_ROOT}/{}", input.input) == role.path)
+        .filter(|(_, input)| authored_input_path(&input.input) == role.path)
         .collect();
     eyre::ensure!(
         matches.len() == 1 && matches[0].0 == &witness.output,
@@ -192,9 +228,7 @@ pub(super) fn exclusion_role(
     let (output, input) = matches[0];
     if input.template {
         eyre::ensure!(
-            ["standard", "shared"]
-                .into_iter()
-                .any(|layout| role.path == format!("{CORE_ROOT}/build/{layout}/{output}")),
+            input.input == *output,
             "template rendering is not permitted outside exact frozen source-exclusion paths"
         );
     }

@@ -1,3 +1,4 @@
+{% project_file_if targets.mc_1_19_2 and features.client_action_listing %}
 package ca.teamdman.sfm.client.action;
 
 import ca.teamdman.sfm.client.registry.SFMClientActions;

@@ -68,25 +68,12 @@ fn trace(args: &SourceTraceArgs) -> Result<SourceTraceReport> {
 mod tests {
     use super::*;
     use crate::source_projection::core_catalog::write_project_catalog_fixture;
-    use crate::source_projection::core_inputs::CORE_METADATA_PATH;
     use crate::source_projection::core_inputs::CORE_ROOT;
     use std::fs;
 
     fn fixture() -> (tempfile::TempDir, SourceTraceArgs) {
         let temp = tempfile::tempdir().unwrap();
         let root = write_project_catalog_fixture(temp.path(), "custom/nested", "1.19.2").unwrap();
-        fs::write(
-            temp.path().join(CORE_METADATA_PATH),
-            r#"{
-            "schema_version":1,
-            "targets":{"1.19.2":{"java_major":17,"loader":"forge"}},
-            "source_rules":{},"project_files":{}
-        }"#,
-        )
-        .unwrap();
-        let mut metadata = fs::read(temp.path().join(CORE_METADATA_PATH)).unwrap();
-        metadata.resize(1024 * 1024 + 1, b' ');
-        fs::write(temp.path().join(CORE_METADATA_PATH), metadata).unwrap();
         let source = temp
             .path()
             .join(CORE_ROOT)

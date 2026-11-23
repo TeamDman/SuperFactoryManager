@@ -1,3 +1,7 @@
+{% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 or targets.mc_1_21_1 %}
+{% project_file_if features.client_actions or targets.mc_1_21_1 %}
+{% project_file_if features.inspection_workspace or !targets.mc_1_21_1 %}
+{% project_file_if features.explorer_compaction or features.explorer_search or features.file_explorer or features.registry_explorer or targets.mc_1_21_1 %}
 package ca.teamdman.sfm.client.action;
 
 import ca.teamdman.sfm.client.explorer.SFMEntitySelector;

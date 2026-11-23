@@ -1,3 +1,5 @@
+{% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
+{% project_file_if features.client_actions and features.gametest_sides and features.packet_values and features.tooltip_mode_override %}
 package ca.teamdman.sfm.gametest.tests.general;
 
 import ca.teamdman.sfm.client.action.SFMClientActionContext;

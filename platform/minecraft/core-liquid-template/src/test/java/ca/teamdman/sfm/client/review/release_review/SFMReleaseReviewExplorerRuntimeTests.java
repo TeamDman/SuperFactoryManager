@@ -1,3 +1,7 @@
+{% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
+{% project_file_if features.editor_documents and features.editor_search and features.file_explorer and features.release_review %}
+{% project_file_if features.review_sessions %}
+{% project_file_if features.command_history or features.typed_command_palette %}
 package ca.teamdman.sfm.client.review.release_review;
 
 import ca.teamdman.sfm.client.explorer.SFMPath;

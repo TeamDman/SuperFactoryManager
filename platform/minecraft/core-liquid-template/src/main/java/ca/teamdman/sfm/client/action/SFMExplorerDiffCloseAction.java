@@ -1,3 +1,4 @@
+{% project_file_if targets.mc_1_21_1 and features.inspection_workspace %}
 package ca.teamdman.sfm.client.action;
 
 import ca.teamdman.sfm.client.inspection.SFMInspectionPresetReopen;

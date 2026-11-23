@@ -1,3 +1,5 @@
+{% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
+{% project_file_if features.explorer_compaction %}
 package ca.teamdman.sfm.client.search;
 
 import ca.teamdman.sfm.common.localization.*;

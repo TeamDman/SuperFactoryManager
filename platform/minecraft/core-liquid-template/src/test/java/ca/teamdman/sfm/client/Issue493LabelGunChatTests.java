@@ -1,3 +1,4 @@
+{% project_file_if features.extended_release_regressions and features.release_version_4_35_0 %}
 package ca.teamdman.sfm.client;
 
 import ca.teamdman.sfm.common.config.SFMConfig;

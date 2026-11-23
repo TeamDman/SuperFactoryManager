@@ -1,3 +1,5 @@
+{% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
+{% project_file_if features.review_sessions and features.trajectory_panels %}
 package ca.teamdman.sfm.client.review.session;
 
 import ca.teamdman.sfm.client.history.SFMCandidateHistoryContract;

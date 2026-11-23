@@ -1,3 +1,7 @@
+{% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
+{% project_file_if features.client_program_consent and features.terminal_frame_metadata and features.terminal_keyboard_input %}
+{% project_file_if features.touch_display_terminal_mount %}
+{% project_file_if features.terminal_properties or features.terminal_remote or features.terminal_vox_runtime %}
 package ca.teamdman.sfm.client.terminal;
 
 import ca.teamdman.sfm.client.raster.TouchDisplayRasterFrame;

@@ -244,7 +244,7 @@ pub(super) fn render_java_artifact_with(
         .wrap_err_with(|| format!("Java source '{output_path}' is not UTF-8"))?;
     let rendered = render(source, context)
         .wrap_err_with(|| format!("cannot project Java source '{output_path}'"))?;
-    let line_ending = preferred_line_ending(source);
+    let line_ending = preferred_line_ending(&rendered);
     artifact.output_bytes =
         Vec::with_capacity(bom.len() + GENERATED_BANNER.len() + line_ending.len() + rendered.len());
     artifact.output_bytes.extend_from_slice(bom);
@@ -463,7 +463,7 @@ mod tests {
         .unwrap();
         fs::write(
             root.path().join("main/java/Feature.java"),
-            b"{% if features.touch_display %}\nclass Feature {}\n{% endif %}\n",
+            b"{% if features.touch_display %}\nclass Feature {}\r\n{% endif %}\n",
         )
         .unwrap();
         fs::write(
@@ -480,7 +480,7 @@ mod tests {
         );
         assert_eq!(
             artifacts["src/main/java/Feature.java"].output_bytes,
-            format!("{GENERATED_BANNER}\nclass Feature {{}}\n").into_bytes()
+            format!("{GENERATED_BANNER}\r\nclass Feature {{}}\r\n").into_bytes()
         );
         assert_eq!(
             artifacts["src/main/resources/bytes.dat"].output_bytes,

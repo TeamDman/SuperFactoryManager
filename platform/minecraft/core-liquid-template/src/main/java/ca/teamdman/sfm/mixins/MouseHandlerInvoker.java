@@ -1,3 +1,6 @@
+{% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 or targets.mc_1_21_1 %}
+{% project_file_if features.game_puppet_runtime or targets.mc_1_21_1 %}
+{% project_file_if features.issue_610_visual_evidence or !targets.mc_1_21_1 %}
 package ca.teamdman.sfm.mixins;
 
 import ca.teamdman.sfm.common.util.MCVersionDependentBehaviour;

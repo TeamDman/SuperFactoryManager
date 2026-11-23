@@ -1,3 +1,5 @@
+{% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
+{% project_file_if features.tooltip_mode_override %}
 package ca.teamdman.sfm.client.tooltip;
 
 import ca.teamdman.sfm.common.event_bus.SFMSubscribeEvent;

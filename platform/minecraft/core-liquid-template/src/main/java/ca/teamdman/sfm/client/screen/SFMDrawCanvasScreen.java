@@ -1,3 +1,4 @@
+{% project_file_if features.canvas_text_editor %}
 package ca.teamdman.sfm.client.screen;
 
 import ca.teamdman.sfm.SFM;

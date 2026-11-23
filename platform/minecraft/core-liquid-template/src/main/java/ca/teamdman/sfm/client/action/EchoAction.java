@@ -1,3 +1,4 @@
+{% project_file_if features.echo_action %}
 package ca.teamdman.sfm.client.action;
 
 import ca.teamdman.sfm.common.localization.LocalizationEntry;

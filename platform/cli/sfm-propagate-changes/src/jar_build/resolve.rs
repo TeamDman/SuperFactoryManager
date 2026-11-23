@@ -141,7 +141,7 @@ mod historical_retained_consumer_tests {
         fixture.set_project_file_for(
             "26.1.2",
             "sfm-toolchain.lock.json",
-            "build/lockfiles/26.1.2/schema-2-historical-4.34.0.json",
+            "sfm-toolchain.lock.json",
             include_bytes!("../source_projection/fixtures/released-2612-original-schema2.json"),
             false,
         )?;
@@ -2137,10 +2137,10 @@ fn find_local_cached_artifact(coordinate: &MavenCoordinate) -> Option<LocalCache
 #[cfg(test)]
 mod prepared_resolver_proposal_tests {
     use super::*;
-    use crate::source_projection::candidate_lock::checked_file;
     use crate::source_projection::provenance::sha256;
     use crate::source_projection::released_native_inputs::ReleasedBundlePolicy;
     use crate::source_projection::released_native_inputs::ReleasedNativeRequest;
+    use crate::source_projection::released_native_inputs::historical_configuration;
     use crate::source_projection::released_native_inputs::prepare_released_native_inputs;
     use crate::toolchain_lockfile_schema::ToolchainLockfileDocument;
     use crate::toolchain_lockfile_schema::parse_document;
@@ -2211,18 +2211,7 @@ mod prepared_resolver_proposal_tests {
     }
 
     fn fixture(target: &str) -> eyre::Result<Fixture> {
-        let repository = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .ancestors()
-            .nth(3)
-            .ok_or_else(|| eyre::eyre!("CLI crate must be below repository"))?;
-        let review = read_bounded(
-            &checked_file(
-                repository,
-                "docs/tasks/sfm-core-released-native-adapter-review.json",
-            )?,
-            512 * 1024,
-        )?;
-        let recipe = facet_json::from_str::<Recipes>(std::str::from_utf8(&review)?)?
+        let recipe = facet_json::from_str::<Recipes>(&historical_configuration()?)?
             .targets
             .into_iter()
             .find(|recipe| recipe.target == target)
@@ -2232,10 +2221,11 @@ mod prepared_resolver_proposal_tests {
             include_bytes!("../source_projection/fixtures/released-2612-original-schema2.json")
                 .to_vec()
         } else {
-            read_bounded(
-                &checked_file(repository, &recipe.source_lock.path)?,
-                1024 * 1024,
-            )?
+            crate::source_projection::core_release_project_role_fixtures::projected_test_lock(
+                &recipe.target,
+                2,
+            )
+            .to_vec()
         };
         eyre::ensure!(
             raw.len() == recipe.source_lock.bytes

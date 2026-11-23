@@ -1,0 +1,59 @@
+{% project_file_path_if targets.mc_1_21_0 or targets.mc_1_21_1 or targets.mc_26_1_2 'src/generated/resources/data/sfm/recipe/cable.json' %}
+{
+  "type": "minecraft:crafting_shaped",
+{% if targets.mc_1_19_4 or targets.mc_1_20 or targets.mc_1_20_1 or targets.mc_1_20_2 or targets.mc_1_20_3 or targets.mc_1_20_4 or targets.mc_1_21_0 or targets.mc_1_21_1 or targets.mc_26_1_2 %}
+  "category": "misc",
+{% endif %}
+  "key": {
+{% if targets.mc_26_1_2 %}
+    "B": "minecraft:iron_bars",
+    "C": "#c:chests",
+    "D": "#c:dyes/black",
+    "G": "minecraft:light_weighted_pressure_plate"
+{% elsif targets.mc_1_21_0 or targets.mc_1_21_1 %}
+    "B": {
+      "item": "minecraft:iron_bars"
+    },
+    "C": {
+      "tag": "c:chests"
+    },
+    "D": {
+      "tag": "c:dyes/black"
+    },
+    "G": {
+      "item": "minecraft:light_weighted_pressure_plate"
+    }
+{% else %}
+    "B": {
+      "item": "minecraft:iron_bars"
+    },
+    "C": {
+      "tag": "forge:chests"
+    },
+    "D": {
+      "tag": "forge:dyes/black"
+    },
+    "G": {
+      "item": "minecraft:light_weighted_pressure_plate"
+    }
+{% endif %}
+  },
+  "pattern": [
+    "DGD",
+    "BCB",
+    "DGD"
+  ],
+  "result": {
+    "count": 16,
+{% if targets.mc_1_19_2 or targets.mc_1_20_3 or targets.mc_1_20_4 %}
+    "item": "sfm:cable"
+  }
+{% elsif targets.mc_1_21_0 or targets.mc_1_21_1 or targets.mc_26_1_2 %}
+    "id": "sfm:cable"
+  }
+{% else %}
+    "item": "sfm:cable"
+  },
+  "show_notification": true
+{% endif %}
+}

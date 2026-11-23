@@ -459,7 +459,7 @@ impl ForgePreparationInputs {
         expected: &str,
     ) -> Result<bool> {
         let selected = project.selected_input("sfm-toolchain.lock.json")?;
-        let bytes = selected.require_exact_copy()?;
+        let bytes = selected.output_bytes();
         let source = ForgePreparationInputRequest::new(
             "selected-lock:authored",
             project.repo_root().join(selected.source_path()),
@@ -470,11 +470,18 @@ impl ForgePreparationInputs {
             project.project_root().join(selected.output_path()),
         )
         .retained(MAX_SMALL_BYTES);
-        for request in [source, output] {
+        for (request, retained, digest) in [
+            (
+                source,
+                selected.source_bytes(),
+                sha256(selected.source_bytes()),
+            ),
+            (output, bytes, expected.to_owned()),
+        ] {
             let Some(current) = self.capture_one(context, &request)? else {
                 return Ok(false);
             };
-            validate_selected_lock(&current, bytes, expected)?;
+            validate_selected_lock(&current, retained, &digest)?;
         }
         // Keep both exact lock copies held and checked throughout production.
         // The lock's unrelated records are not transformation inputs; the

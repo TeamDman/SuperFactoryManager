@@ -1,3 +1,4 @@
+{% project_file_if features.terminal_focus_gestures %}
 package ca.teamdman.sfm.client.terminal;
 
 /**

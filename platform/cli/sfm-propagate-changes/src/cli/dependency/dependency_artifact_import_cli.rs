@@ -9,8 +9,10 @@ use crate::paths::InvocationDirectory;
 use crate::payload_fetcher::write_payload_atomically;
 use crate::source_projection::catalog_owned_project::CatalogOwnedProject;
 use crate::source_projection::catalog_owned_project::collect_catalog_project;
-use crate::source_projection::core_inputs::CORE_ROOT;
+use crate::source_projection::context::ProjectionContext;
+use crate::source_projection::core_catalog::CoreCatalog;
 use crate::source_projection::projection_environment::ProjectionEnvironment;
+use crate::source_projection::render_java_source;
 use crate::source_projection::sfm_repo_path::SfmRepoPath;
 use crate::terminal_output::stdout_line;
 use crate::toolchain_lockfile_schema::ToolchainLockfileDocument;
@@ -24,7 +26,6 @@ use eyre::ensure;
 use facet::Facet;
 use figue as args;
 use sha2::Digest as _;
-use std::ffi::OsStr;
 use std::fs;
 use std::path::Component;
 use std::path::Path;
@@ -127,19 +128,34 @@ fn checked_development_lock(
         "new source-built pins may only update a development projection"
     );
     let selected = project.selected_input("sfm-toolchain.lock.json")?;
-    selected.require_exact_copy()?;
     ensure!(
-        dedicated_development_lock(selected.source_path()),
-        "manual pin update requires a dedicated development authored lock; refusing a source shared with release projections"
+        selected.output_bytes() == inventory.original_input.as_bytes()
+            && selected.source_path()
+                == "platform/minecraft/core-liquid-template/sfm-toolchain.lock.json",
+        "selected lock differs from the canonical lock template or emitted project lock"
     );
+    let receipt = project.receipt();
+    let catalog = CoreCatalog::load(&repo_root, &repo_root)?;
+    let key_selects_pin = |features: &[String]| {
+        ["developer_tools", "locked_dependency_projection"]
+            .iter()
+            .all(|name| features.iter().any(|f| f == name))
+    };
     ensure!(
-        Path::new(selected.source_path()).starts_with(Path::new(CORE_ROOT)),
-        "selected authored lock lies outside the core source root"
+        key_selects_pin(&catalog.catalog.entry(&key)?.features),
+        "manual pin updates require the locked development tools"
     );
-    ensure!(
-        selected.source_bytes() == inventory.original_input.as_bytes(),
-        "selected authored and emitted locks differ"
-    );
+    for entry in catalog
+        .catalog
+        .0
+        .values()
+        .filter(|entry| entry.environment == ProjectionEnvironment::Release)
+    {
+        ensure!(
+            entry.target_id()? != receipt.target_id || !key_selects_pin(&entry.features),
+            "a release projection shares the requested development pin"
+        );
+    }
     let projected = project
         .artifacts()
         .get("sfm-toolchain.lock.json")
@@ -164,7 +180,7 @@ fn repin_source_build(
     let authored = project.repo_root().join(selected.source_path());
     let original_authored = fs::read_to_string(&authored)?;
     ensure!(
-        original_authored == inventory.original_input,
+        original_authored.as_bytes() == selected.source_bytes(),
         "authored lock changed since selected project validation"
     );
 
@@ -210,7 +226,8 @@ fn repin_source_build(
     let new_path = PathBuf::from(format!(
         "$sfm-cache/producer-outputs/{receipt_pin}/{filename}"
     ));
-    let ToolchainLockfileDocument::V4(mut updated_document) = parse_document(&original_authored)?
+    let ToolchainLockfileDocument::V4(mut updated_document) =
+        parse_document(&inventory.original_input)?
     else {
         eyre::bail!("development authored lock update requires schema 4");
     };
@@ -238,9 +255,16 @@ fn repin_source_build(
         &new_path,
         &receipt_pin,
     )?;
+    let authored_update = update_lock_template(
+        &original_authored,
+        &inventory.original_input,
+        &updated_source,
+        project.context(),
+        &project.receipt().target_id,
+    )?;
     let report = admit_exact_source_build(&updated_inventory, args, cancellation)?;
     cancellation.bail_if_cancelled()?;
-    write_lockfile_atomically(&authored, &original_authored, updated_source.as_bytes())?;
+    write_lockfile_atomically(&authored, &original_authored, authored_update.as_bytes())?;
     Ok(report)
 }
 
@@ -308,14 +332,85 @@ fn validated_sha256(value: &str) -> eyre::Result<String> {
     Ok(normalized)
 }
 
-fn dedicated_development_lock(source_path: &str) -> bool {
-    Path::new(source_path)
-        .file_name()
-        .and_then(|name| name.to_str())
-        .is_some_and(|name| {
-            name.starts_with("schema-4-dev-")
-                && Path::new(name).extension() == Some(OsStr::new("json"))
-        })
+/// Map emitted JSON lines back to the active lines of the template so a repin can
+/// edit only the fields that changed, even when their surrounding JSON is shared.
+fn update_lock_template(
+    template: &str,
+    old: &str,
+    updated: &str,
+    context: &ProjectionContext,
+    target: &str,
+) -> eyre::Result<String> {
+    use std::fmt::Write as _;
+
+    let guard = format!(
+        "{{% if targets.mc_{} and features.developer_tools and features.locked_dependency_projection %}}\n",
+        target.replace('.', "_")
+    );
+    let old_lines: Vec<_> = old.split_inclusive('\n').collect();
+    let new_lines: Vec<_> = updated.split_inclusive('\n').collect();
+    let mut result = String::new();
+    if old_lines.len() == new_lines.len() {
+        let mut numbered = String::new();
+        for (i, line) in template.split_inclusive('\n').enumerate() {
+            if line.trim_start().starts_with("{%") {
+                numbered.push_str(line);
+            } else {
+                writeln!(numbered, "{i}")?;
+            }
+        }
+        let active = render_java_source(&numbered, context)?;
+        let indices = active
+            .lines()
+            .map(str::parse::<usize>)
+            .collect::<Result<Vec<_>, _>>()?;
+        ensure!(
+            indices.len() == old_lines.len(),
+            "lock template line mapping changed"
+        );
+        let mut changes = indices
+            .into_iter()
+            .zip(old_lines.into_iter().zip(new_lines))
+            .filter(|(_, (before, after))| before != after)
+            .peekable();
+        let mut prior = "";
+        for (index, line) in template.split_inclusive('\n').enumerate() {
+            if let Some((_, (before, after))) = changes.next_if(|(i, _)| *i == index) {
+                ensure!(
+                    line == before,
+                    "emitted lock line differs from its selected source"
+                );
+                if prior.trim_end() == guard.trim_end() {
+                    result.push_str(after);
+                } else {
+                    write!(
+                        result,
+                        "{guard}{after}{{% else %}}\n{before}{{% endif %}}\n"
+                    )?;
+                }
+            } else {
+                result.push_str(line);
+            }
+            prior = line;
+        }
+    } else {
+        // A differently formatted input can span a different number of lines.
+        // Keep the original authored branch intact for every other context.
+        let existing = format!("{guard}{old}{{% else %}}\n");
+        if let Some(rest) = template.strip_prefix(&existing) {
+            write!(result, "{guard}{updated}{{% else %}}\n{rest}")?;
+        } else {
+            write!(
+                result,
+                "{guard}{updated}{{% else %}}\n{template}{{% endif %}}\n"
+            )?;
+        }
+    }
+    ensure!(
+        render_java_source(&result, context)? == updated,
+        "repinned template differs from reviewed lock"
+    );
+    Ok(result)
 }
 
 fn admit_exact_source_build(
@@ -868,16 +963,28 @@ mod tests {
     }
 
     #[test]
-    fn repin_requires_a_dedicated_development_authored_lock() {
-        assert!(dedicated_development_lock(
-            "build/lockfiles/26.1.2/schema-4-dev-ae2-runtime.json"
-        ));
-        assert!(!dedicated_development_lock(
-            "build/lockfiles/26.1.2/schema-4.json"
-        ));
-        assert!(!dedicated_development_lock(
-            "build/lockfiles/26.1.2/schema-2-historical-4.34.0.json"
-        ));
+    fn repin_preserves_the_shared_value_for_other_projections() {
+        let mut context = crate::source_projection::context::ProjectionContext {
+            minecraft_version: "26.1.2".into(),
+            preset: "dev".into(),
+            environment: "dev".into(),
+            projection_key: "dev".into(),
+            targets: [("mc_26_1_2".into(), true)].into(),
+            features: [
+                ("developer_tools".into(), true),
+                ("locked_dependency_projection".into(), true),
+            ]
+            .into(),
+        };
+        let old = "{\n  \"pin\": \"old\"\n}\n";
+        let new = old.replace("old", "new");
+        let template = update_lock_template(old, old, &new, &context, "26.1.2").unwrap();
+        let next = old.replace("old", "next");
+        let template = update_lock_template(&template, &new, &next, &context, "26.1.2").unwrap();
+        assert_eq!(template.matches("{% if").count(), 1);
+        assert_eq!(render_java_source(&template, &context).unwrap(), next);
+        context.features.insert("developer_tools".into(), false);
+        assert_eq!(render_java_source(&template, &context).unwrap(), old);
     }
 
     #[test]

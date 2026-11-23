@@ -1,3 +1,4 @@
+{% project_file_if targets.mc_1_21_1 and features.issue_610_progress_tests %}
 package ca.teamdman.sfm.gametest.tests.compat.justdirethings;
 
 import ca.teamdman.sfm.SFM;

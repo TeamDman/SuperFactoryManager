@@ -1,3 +1,5 @@
+{% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
+{% project_file_if features.multiplayer_packets or features.packet_transport_private or features.touch_display %}
 package ca.teamdman.sfm.common.net;
 
 import net.minecraft.core.Direction;

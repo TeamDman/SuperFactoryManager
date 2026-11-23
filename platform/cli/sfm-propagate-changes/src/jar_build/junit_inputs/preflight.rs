@@ -102,7 +102,7 @@ fn check_targets(
     selected: Option<&[String]>,
     cancel: &CancellationToken,
 ) -> eyre::Result<()> {
-    let selected_roles = match super::role_selection::RoleSelection::load(report, repo) {
+    let selected_roles = match super::role_selection::RoleSelection::load(report, repo, config) {
         Ok(selected) => selected,
         Err(error) => {
             issue(
@@ -155,12 +155,7 @@ fn check_target(
     common: &[TestPin],
     selected_roles: &super::role_selection::RoleSelection,
 ) -> eyre::Result<()> {
-    let raw = match read_pinned(
-        report,
-        repo,
-        &recipe.source_lock.path,
-        &recipe.source_lock.sha256,
-    ) {
+    let raw = match super::roles::checked_source_lock(report, repo, recipe, selected_roles) {
         Ok(raw) => raw,
         Err(error) => {
             issue(

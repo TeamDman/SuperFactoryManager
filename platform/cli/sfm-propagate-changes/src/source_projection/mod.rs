@@ -143,7 +143,8 @@ impl PreparedSource {
     fn render(&self, context: &ProjectionContext) -> Result<String> {
         if let Self::Template { scanned, .. } = self {
             ensure!(
-                core_file_inventory::file_is_selected(&scanned.file_conditions, context)?,
+                core_file_inventory::evaluate_file_directives(&scanned.file_directives, context)?
+                    .included,
                 "file omitted by its membership directives for this projection"
             );
         }
@@ -194,9 +195,22 @@ impl PreparedSource {
                 }),
             );
         }
-        let rendered = compiled
+        let mut rendered = compiled
             .render(&globals)
             .wrap_err("could not render source projection directives")?;
+        let crlf = template.handles_crlf && rendered.pop() == Some('1');
+        if template.handles_final_newline {
+            let trim = rendered.pop() == Some('1');
+            if trim && !references_only && rendered.ends_with('\n') {
+                rendered.pop();
+                if rendered.ends_with('\r') {
+                    rendered.pop();
+                }
+            }
+        }
+        if crlf && !references_only {
+            rendered = rendered.replace("\r\n", "\n").replace('\n', "\r\n");
+        }
         Ok(rendered)
     }
 }

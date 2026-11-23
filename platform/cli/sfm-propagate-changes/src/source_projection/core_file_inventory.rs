@@ -2,26 +2,27 @@
 
 use super::context::ProjectionContext;
 use super::core_inputs::MAX_CORE_FILE_BYTES;
-use super::directive_scanner::ProjectFileCondition;
-use super::directive_scanner::is_project_file_condition;
-use super::directive_scanner::project_file_condition;
+use super::directive_scanner::ProjectFileDirective;
+use super::directive_scanner::is_file_header;
+use super::directive_scanner::is_project_file_directive;
+use super::directive_scanner::project_file_directive;
 use eyre::Result;
 use eyre::WrapErr;
 use eyre::ensure;
 use facet::Facet;
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
-use std::fs::File;
 use std::io::BufRead as _;
 use std::io::BufReader;
-use std::io::Read as _;
+use std::io::Read;
 use std::path::Path;
 use std::str::from_utf8;
 
 #[derive(Clone, Debug, Default, Eq, Facet, PartialEq)]
 pub struct CoreFileInventory {
     pub(crate) paths: BTreeSet<String>,
-    file_conditions: BTreeMap<String, Vec<ProjectFileCondition>>,
+    file_directives: BTreeMap<String, Vec<ProjectFileDirective>>,
+    path_owners: BTreeMap<String, String>,
     text_templates: BTreeSet<String>,
 }
 
@@ -47,10 +48,6 @@ impl CoreFileInventory {
         let mut inventory = Self::default();
         for relative in paths {
             super::core_inputs::validate_output_path(&relative)?;
-            ensure!(
-                is_discoverable(&relative),
-                "private variant is not a project path: {relative}"
-            );
             let path = super::candidate_lock::checked_file(&root, &relative)?;
             let file = super::core_inputs::open_core_file(&path, &relative)?;
             inventory.discover_file(relative, file)?;
@@ -58,21 +55,32 @@ impl CoreFileInventory {
         Ok(inventory)
     }
 
-    pub(super) fn identity(&self) -> Result<String> {
+    pub(crate) fn identity(&self) -> Result<String> {
         Ok(super::provenance::sha256(
             facet_json::to_string(self)?.as_bytes(),
         ))
     }
 
-    pub(super) fn discover_file(&mut self, path: String, file: File) -> Result<()> {
+    /// Inspect an in-memory proposal using the same rules as file discovery.
+    pub(super) fn with_template(&self, path: &str, bytes: &[u8]) -> Result<Self> {
+        super::core_inputs::validate_output_path(path)?;
+        let mut inventory = self.clone();
+        inventory.file_directives.remove(path);
+        inventory.text_templates.remove(path);
+        inventory.path_owners.retain(|_, owner| owner != path);
+        inventory.discover_file(path.to_owned(), bytes)?;
+        Ok(inventory)
+    }
+
+    pub(super) fn discover_file(&mut self, path: String, file: impl Read) -> Result<()> {
         let mut reader = BufReader::new(file.take(MAX_CORE_FILE_BYTES + 1));
-        let mut conditions = Vec::new();
+        let mut directives = Vec::new();
         if Path::new(&path)
             .extension()
             .is_some_and(|ext| ext.eq_ignore_ascii_case("java"))
         {
             // Java bodies already enter the renderer. Only leading file
-            // conditions contribute new information to discovery.
+            // directives contribute new information to discovery.
             let mut header_bytes = 0;
             loop {
                 let prefix = reader.fill_buf()?;
@@ -90,10 +98,10 @@ impl CoreFileInventory {
                 ensure!(header_bytes <= MAX_CORE_FILE_BYTES, "oversized file header");
                 let Ok(text) = from_utf8(&line) else { break };
                 let text = text.trim_start_matches('\u{feff}');
-                if !is_project_file_condition(text) {
+                if !is_project_file_directive(text) {
                     break;
                 }
-                conditions.push(project_file_condition(text, conditions.len() + 1)?);
+                directives.push(project_file_directive(text, directives.len() + 1)?);
             }
         } else if !reader.fill_buf()?.contains(&0) {
             let mut body = Vec::new();
@@ -108,57 +116,75 @@ impl CoreFileInventory {
                 let text = text.strip_prefix('\u{feff}').unwrap_or(text);
                 for (i, line) in text
                     .lines()
-                    .take_while(|line| is_project_file_condition(line))
+                    .take_while(|line| is_file_header(line))
                     .enumerate()
+                    .filter(|(_, line)| is_project_file_directive(line))
                 {
-                    conditions.push(project_file_condition(line, i + 1)?);
+                    directives.push(project_file_directive(line, i + 1)?);
                 }
-                if text.lines().any(|line| {
-                    let line = line.trim_start();
-                    line.starts_with("{%") || line.starts_with("\\{%")
-                }) {
+                if super::directive_scanner::contains_directive(text) {
                     self.text_templates.insert(path.clone());
                 }
             }
         }
-        if !conditions.is_empty() {
-            self.file_conditions.insert(path.clone(), conditions);
+        for output in directives
+            .iter()
+            .filter_map(|directive| directive.output.as_ref())
+        {
+            if let Some(previous) = self.path_owners.insert(output.clone(), path.clone()) {
+                ensure!(
+                    previous == path,
+                    "project files `{previous}` and `{path}` both claim output `{output}`"
+                );
+            }
+        }
+        if !directives.is_empty() {
+            self.file_directives.insert(path.clone(), directives);
         }
         self.paths.insert(path);
         Ok(())
     }
 
-    pub(super) fn includes(&self, input: &str, context: &ProjectionContext) -> Result<bool> {
-        self.file_conditions
-            .get(input)
-            .map_or(Ok(true), |conditions| {
-                file_is_selected(conditions, context)
-                    .wrap_err_with(|| format!("invalid membership in `{input}`"))
-            })
+    pub(super) fn file_decision(
+        &self,
+        input: &str,
+        context: &ProjectionContext,
+    ) -> Result<FileDecision<'_>> {
+        evaluate_file_directives(
+            self.file_directives.get(input).map_or(&[], Vec::as_slice),
+            context,
+        )
+        .wrap_err_with(|| format!("invalid file directives in `{input}`"))
+    }
+
+    pub(crate) fn path_rule_owner(&self, output: &str) -> Option<&str> {
+        self.path_owners.get(output).map(String::as_str)
+    }
+
+    pub(super) fn path_rule_outputs(&self) -> impl Iterator<Item = (&str, &str)> {
+        self.path_owners
+            .iter()
+            .map(|(output, input)| (output.as_str(), input.as_str()))
     }
 
     pub(super) fn is_template(&self, input: &str) -> bool {
-        self.text_templates.contains(input) || self.file_conditions.contains_key(input)
-    }
-
-    pub(super) fn has_file_condition(&self, input: &str) -> bool {
-        self.file_conditions.contains_key(input)
+        self.text_templates.contains(input) || self.file_directives.contains_key(input)
     }
 }
 
-/// Legacy variant stores are outside the mirrored project tree.
-pub(super) fn is_discoverable(path: &str) -> bool {
-    !matches!(path.split('/').next(), Some("build" | "assets"))
+pub(super) struct FileDecision<'a> {
+    pub(super) included: bool,
+    pub(super) output: Option<&'a str>,
 }
 
-/// The directive scanner has validated each expression. liquid-lib evaluates
-/// each `and` group before `or`. Check all names even in an inactive group.
-pub(super) fn file_is_selected(
-    conditions: &[ProjectFileCondition],
+/// Check every registered name, including inactive groups and omitted files.
+pub(super) fn evaluate_file_directives<'a>(
+    directives: &'a [ProjectFileDirective],
     context: &ProjectionContext,
-) -> Result<bool> {
+) -> Result<FileDecision<'a>> {
     let mut included = true;
-    for condition in conditions {
+    let mut output = None;
+    for condition in directives {
         let mut any_group = false;
         let mut group = true;
         for token in condition.expression.split_whitespace() {
@@ -168,10 +194,23 @@ pub(super) fn file_is_selected(
                     any_group |= group;
                     group = true;
                 }
-                name => group &= context.condition(name)?,
+                name => {
+                    let positive = name.strip_prefix('!');
+                    group &= context.condition(positive.unwrap_or(name))? != positive.is_some();
+                }
             }
         }
-        included &= (any_group || group) != condition.unless;
+        let matched = (any_group || group) != condition.unless;
+        if let Some(destination) = condition.output.as_deref() {
+            if matched {
+                ensure!(
+                    output.replace(destination).is_none(),
+                    "more than one project file path directive matches this projection"
+                );
+            }
+        } else {
+            included &= matched;
+        }
     }
-    Ok(included)
+    Ok(FileDecision { included, output })
 }

@@ -1,3 +1,4 @@
+{% project_file_if targets.mc_1_19_2 and features.manager_menu_request_validation %}
 package ca.teamdman.sfm.gametest.tests.general;
 
 import ca.teamdman.sfm.common.blockentity.ManagerBlockEntity;

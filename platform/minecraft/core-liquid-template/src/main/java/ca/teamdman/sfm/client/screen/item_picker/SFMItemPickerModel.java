@@ -1,3 +1,4 @@
+{% project_file_if features.item_picker %}
 package ca.teamdman.sfm.client.screen.item_picker;
 
 import ca.teamdman.sfm.client.presentation.SFMItemIcon;

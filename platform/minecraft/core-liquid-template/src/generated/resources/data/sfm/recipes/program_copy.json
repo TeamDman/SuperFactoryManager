@@ -1,5 +1,21 @@
+{% project_file_path_if targets.mc_1_21_0 or targets.mc_1_21_1 or targets.mc_26_1_2 'src/generated/resources/data/sfm/recipe/program_copy.json' %}
 {
   "type": "sfm:printing_press",
+{% if targets.mc_26_1_2 %}
+  "form": "sfm:disk",
+  "ink": "#c:dyes/black",
+  "paper": "sfm:disk"
+{% elsif targets.mc_1_21_0 or targets.mc_1_21_1 %}
+  "form": {
+    "item": "sfm:disk"
+  },
+  "ink": {
+    "tag": "c:dyes/black"
+  },
+  "paper": {
+    "item": "sfm:disk"
+  }
+{% else %}
   "form": {
     "item": "sfm:disk"
   },
@@ -9,4 +25,5 @@
   "paper": {
     "item": "sfm:disk"
   }
+{% endif %}
 }

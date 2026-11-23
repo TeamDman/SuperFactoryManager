@@ -1,3 +1,4 @@
+{% project_file_if features.issue_610_portable_fixture %}
 package ca.teamdman.sfm.common.capability;
 
 import ca.teamdman.sfm.common.blockentity.TestBarrelBlockEntity;

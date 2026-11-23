@@ -1,3 +1,5 @@
+{% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
+{% project_file_if features.client_frame_render or features.touch_display_terminal_mount %}
 package ca.teamdman.sfm.client.raster;
 
 import ca.teamdman.sfm.common.util.MCVersionDependentBehaviour;

@@ -1,0 +1,49 @@
+{% project_file_path_if targets.mc_1_21_0 or targets.mc_1_21_1 or targets.mc_26_1_2 'src/generated/resources/data/sfm/recipe/network_tool.json' %}
+{
+  "type": "minecraft:crafting_shaped",
+{% if targets.mc_1_19_4 or targets.mc_1_20 or targets.mc_1_20_1 or targets.mc_1_20_2 or targets.mc_1_20_3 or targets.mc_1_20_4 or targets.mc_1_21_0 or targets.mc_1_21_1 or targets.mc_26_1_2 %}
+  "category": "misc",
+{% endif %}
+  "key": {
+{% if targets.mc_26_1_2 %}
+    "C": "#minecraft:signs",
+    "L": "minecraft:redstone_lamp",
+    "P": "minecraft:heavy_weighted_pressure_plate",
+    "S": "minecraft:iron_ingot"
+{% else %}
+    "C": {
+      "tag": "minecraft:signs"
+    },
+    "L": {
+      "item": "minecraft:redstone_lamp"
+    },
+    "P": {
+      "item": "minecraft:heavy_weighted_pressure_plate"
+    },
+    "S": {
+      "item": "minecraft:iron_ingot"
+    }
+{% endif %}
+  },
+  "pattern": [
+    " LC",
+    " SP",
+    "S  "
+  ],
+  "result": {
+{% if targets.mc_26_1_2 %}
+    "id": "sfm:network_tool"
+  }
+{% elsif targets.mc_1_21_0 or targets.mc_1_21_1 %}
+    "count": 1,
+    "id": "sfm:network_tool"
+  }
+{% elsif targets.mc_1_19_2 or targets.mc_1_20_3 or targets.mc_1_20_4 %}
+    "item": "sfm:network_tool"
+  }
+{% else %}
+    "item": "sfm:network_tool"
+  },
+  "show_notification": true
+{% endif %}
+}

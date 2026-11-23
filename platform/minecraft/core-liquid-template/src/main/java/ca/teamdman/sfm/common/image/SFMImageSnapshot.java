@@ -1,3 +1,5 @@
+{% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
+{% project_file_if features.image_resources %}
 package ca.teamdman.sfm.common.image;
 
 import javax.imageio.ImageIO;

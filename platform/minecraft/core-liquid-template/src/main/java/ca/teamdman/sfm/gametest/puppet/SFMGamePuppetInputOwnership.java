@@ -1,3 +1,4 @@
+{% project_file_if targets.mc_1_19_2 and features.client_automation_pause_restore and features.game_puppet_runtime %}
 package ca.teamdman.sfm.gametest.puppet;
 
 import java.util.Objects;

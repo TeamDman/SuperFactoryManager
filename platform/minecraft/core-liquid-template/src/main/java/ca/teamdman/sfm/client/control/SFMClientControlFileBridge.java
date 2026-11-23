@@ -1,3 +1,4 @@
+{% project_file_if features.client_action_services %}
 package ca.teamdman.sfm.client.control;
 
 import com.google.gson.JsonArray;

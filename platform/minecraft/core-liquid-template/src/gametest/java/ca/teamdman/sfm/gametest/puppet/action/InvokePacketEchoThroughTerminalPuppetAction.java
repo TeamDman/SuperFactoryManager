@@ -1,3 +1,9 @@
+{% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
+{% project_file_if features.client_actions and features.game_puppet_runtime and features.multiplayer_packets %}
+{% project_file_if features.packet_terminal_worker_tests and features.packet_transport_private and features.packet_values %}
+{% project_file_if features.terminal_repl_actions and features.workspace_panels and features.workspace_widget_hosts %}
+{% project_file_if features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% project_file_if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
 package ca.teamdman.sfm.gametest.puppet.action;
 
 import ca.teamdman.sfm.gametest.puppet.ISFMGamePuppetRuntime;

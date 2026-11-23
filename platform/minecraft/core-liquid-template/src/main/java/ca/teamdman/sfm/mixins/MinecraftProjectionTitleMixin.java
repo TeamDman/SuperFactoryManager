@@ -1,3 +1,4 @@
+{% project_file_if targets.mc_1_21_1 and features.inspection_workspace %}
 package ca.teamdman.sfm.mixins;
 
 import net.minecraft.client.Minecraft;

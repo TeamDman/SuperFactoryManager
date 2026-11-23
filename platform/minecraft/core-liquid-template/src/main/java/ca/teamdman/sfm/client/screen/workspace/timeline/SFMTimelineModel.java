@@ -1,3 +1,4 @@
+{% project_file_if features.timeline_panels %}
 package ca.teamdman.sfm.client.screen.workspace.timeline;
 
 /** Pure deterministic playback state with related semantic-keyframe and elapsed-tick coordinates. */

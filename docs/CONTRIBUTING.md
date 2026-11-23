@@ -8,7 +8,7 @@ You are welcome to submit stuff, but **there's no guarantee your submissions wil
 To get started, you are going to want to create a dir for SFM where you will clone the repo once and subsequently set up adjacent workdirs.
 See [AGENTS.md](./AGENTS.md) for additional context on how my personal setup looks like. I use Windows for my support tooling but it's not mandatory.
 
-The [IntelliJ code style](../platform/minecraft/core-liquid-template/intellij-java-code-style.xml) is also available as `codestyles/Default.xml` in every generated project.
+In IntelliJ IDEA, open **Settings → Editor → Code Style** and choose **Import Scheme → IntelliJ IDEA code style XML** from the scheme menu. Select the [SFM Java code style](../platform/intellij-idea/intellij-java-code-style.xml).
 
 When opening IntelliJ, I recommend you open the [platform/minecraft](../platform/minecraft/) dir instead of the top-level of the repo.
 

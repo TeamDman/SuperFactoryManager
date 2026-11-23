@@ -1,3 +1,5 @@
+{% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
+{% project_file_if features.client_program_actions and features.client_program_reads %}
 package ca.teamdman.sfm.client.program;
 
 {% if features.client_inbox %}

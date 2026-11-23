@@ -1,3 +1,7 @@
+{% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
+{% project_file_if features.canvas_text_editor and features.client_actions and features.editor_document_panels %}
+{% project_file_if features.explorer_navigation and features.workspace_directional_opening and features.workspace_panel_actions %}
+{% project_file_if features.workspace_panel_reopening %}
 package ca.teamdman.sfm.client.action;
 
 import ca.teamdman.sfm.client.explorer.SFMPathExpression;

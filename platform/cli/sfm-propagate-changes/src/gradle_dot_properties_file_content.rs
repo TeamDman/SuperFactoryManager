@@ -104,8 +104,6 @@ mod tests {
     use crate::semver_version_bound::SemverVersionBound;
     use chrono::NaiveDate;
     use eyre::Result;
-    use std::fs;
-    use std::path::Path;
 
     const METADATA: &str = "mod_id=sfm\nmod_version=4.35.0\nminecraft_version=1.21\n";
 
@@ -316,29 +314,18 @@ mod tests {
     }
 
     #[test]
-    fn every_authored_project_properties_file_has_the_named_schema() -> Result<()> {
-        let root = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../minecraft/core-liquid-template/build");
-        let mut parsed = 0;
-        for entry in walkdir::WalkDir::new(root).follow_links(false) {
-            let entry = entry?;
-            if !entry.file_type().is_file() || entry.file_name() != "gradle.properties" {
-                continue;
-            }
-            let bytes = fs::read(entry.path())?;
+    fn all_projections_have_valid_properties() -> Result<()> {
+        for (key, bytes) in
+            crate::source_projection::core_release_project_role_fixtures::all_project_properties()?
+        {
             let properties = GradleDotPropertiesFileContent::from_bytes(&bytes)
-                .map_err(|error| eyre::eyre!("{}: {error}", entry.path().display()))?;
+                .map_err(|error| eyre::eyre!("{key}: {error}"))?;
             assert_eq!(properties.mod_id.as_str(), "sfm");
             assert_eq!(
                 properties.mod_description.as_str(),
                 "Adds a certain magical factory manager to the game.\nAutomation is within your grasp!"
             );
-            parsed += 1;
         }
-        assert_eq!(
-            parsed, 31,
-            "selected and review-only authored property corpus"
-        );
         Ok(())
     }
 }

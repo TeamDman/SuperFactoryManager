@@ -1,3 +1,4 @@
+{% project_file_unless targets.mc_26_1_2 %}
 package ca.teamdman.sfm.client.render;
 
 

@@ -1,3 +1,4 @@
+{% project_file_if features.client_theme and features.workspace_panels %}
 package ca.teamdman.sfm.client.screen.color;
 
 {% if features.single_line_input %}

@@ -16,7 +16,10 @@ pub(crate) enum ScannedSource<'a> {
 
 #[derive(Debug, Default, PartialEq, Eq)]
 pub(crate) struct ScannedTemplate {
-    pub(super) file_conditions: Vec<ProjectFileCondition>,
+    pub(super) file_directives: Vec<ProjectFileDirective>,
+    pub(super) base64_output: bool,
+    pub(super) handles_final_newline: bool,
+    pub(super) handles_crlf: bool,
     pub(crate) references: Vec<super::source_reference::SourceReference>,
     pub(crate) skeleton: String,
     pub(crate) chunks: Vec<String>,
@@ -54,14 +57,18 @@ impl ControlBlock {
 }
 
 #[derive(Clone, Debug, Eq, facet::Facet, PartialEq)]
-pub(super) struct ProjectFileCondition {
+pub(super) struct ProjectFileDirective {
     pub(super) expression: String,
     pub(super) unless: bool,
+    pub(super) output: Option<String>,
 }
 
 #[derive(Debug)]
 enum Directive<'a> {
-    ProjectFile(ProjectFileCondition),
+    Base64Output,
+    NoFinalNewline,
+    Crlf,
+    ProjectFile(ProjectFileDirective),
     Reference(super::source_reference::SourceReference),
     If(&'a str),
     Elsif(&'a str),
@@ -91,10 +98,10 @@ pub(crate) fn scan(source: &str) -> eyre::Result<ScannedSource<'_>> {
         let body = line.strip_suffix('\n').unwrap_or(line);
         let body = body.strip_suffix('\r').unwrap_or(body);
         let trimmed = body.trim();
-        let file_condition = is_project_file_condition(trimmed);
+        let file_condition = is_file_header(trimmed);
         eyre::ensure!(
             !file_condition || (in_file_header && body.starts_with("{%")),
-            "line {line_number}: file membership must be a leading directive at the start of the line"
+            "line {line_number}: file directives must be leading directives at the start of the line"
         );
         in_file_header &= file_condition;
 
@@ -135,6 +142,16 @@ pub(crate) fn scan(source: &str) -> eyre::Result<ScannedSource<'_>> {
         return Ok(ScannedSource::Identity(source));
     }
     flush_chunk(&mut template.skeleton, &mut template.chunks, &mut raw)?;
+    if template.handles_final_newline {
+        template
+            .skeleton
+            .push_str("{% if __sfm_trim_eof %}1{% else %}0{% endif %}");
+    }
+    if template.handles_crlf {
+        template
+            .skeleton
+            .push_str("{% if __sfm_crlf %}1{% else %}0{% endif %}");
+    }
     Ok(ScannedSource::Template(template))
 }
 
@@ -145,9 +162,28 @@ fn push_directive(
     line: usize,
 ) -> eyre::Result<()> {
     match directive {
+        Directive::Crlf => {
+            ensure_case_branch(blocks, line, "line_endings")?;
+            template.handles_crlf = true;
+            template.skeleton.push_str("{% assign __sfm_crlf = true %}");
+        }
+        Directive::NoFinalNewline => {
+            ensure_case_branch(blocks, line, "no_final_newline")?;
+            template.handles_final_newline = true;
+            template
+                .skeleton
+                .push_str("{% assign __sfm_trim_eof = true %}");
+        }
+        Directive::Base64Output => {
+            eyre::ensure!(
+                !template.base64_output,
+                "line {line}: duplicate project_file_encoding"
+            );
+            template.base64_output = true;
+        }
         Directive::ProjectFile(condition) => {
             record_condition(template, &condition.expression, line);
-            template.file_conditions.push(condition);
+            template.file_directives.push(condition);
         }
         Directive::Reference(reference) => {
             ensure_case_branch(blocks, line, "reference")?;
@@ -220,7 +256,7 @@ fn record_condition(template: &mut ScannedTemplate, condition: &str, line: usize
     for name in condition.split_whitespace().step_by(2) {
         template
             .referenced_conditions
-            .entry(name.to_owned())
+            .entry(name.strip_prefix('!').unwrap_or(name).to_owned())
             .or_insert(line);
     }
 }
@@ -284,14 +320,54 @@ fn parse_directive(line: &str, line_number: usize) -> eyre::Result<Directive<'_>
         .trim();
     let parts: Vec<&str> = body.split_whitespace().collect();
     match parts.as_slice() {
+        ["line_endings", "crlf"] => Ok(Directive::Crlf),
+        ["no_final_newline"] => Ok(Directive::NoFinalNewline),
+        ["project_file_encoding", "base64"] => Ok(Directive::Base64Output),
         [
             kind @ ("project_file_if" | "project_file_unless"),
             conditions @ ..,
         ] => {
-            validate_condition_alternatives(conditions, line_number)?;
-            Ok(Directive::ProjectFile(ProjectFileCondition {
+            validate_file_conditions(conditions, line_number)?;
+            Ok(Directive::ProjectFile(ProjectFileDirective {
                 expression: body[kind.len()..].trim().to_owned(),
                 unless: *kind == "project_file_unless",
+                output: None,
+            }))
+        }
+        [
+            kind @ ("project_file_path_if" | "project_file_path_unless"),
+            ..,
+        ] => {
+            let arguments = body[kind.len()..].trim();
+            let (index, quote) = arguments
+                .char_indices()
+                .find(|(_, ch)| matches!(ch, '\'' | '"'))
+                .ok_or_else(|| {
+                    eyre::eyre!(
+                        "line {line_number}: file path directive requires a quoted output path"
+                    )
+                })?;
+            let condition = &arguments[..index];
+            eyre::ensure!(
+                condition.ends_with(char::is_whitespace),
+                "line {line_number}: separate the condition and quoted output path"
+            );
+            let expression = condition.trim_end();
+            validate_file_conditions(
+                &expression.split_whitespace().collect::<Vec<_>>(),
+                line_number,
+            )?;
+            let path = arguments[index + 1..]
+                .strip_suffix(quote)
+                .filter(|path| !path.contains(quote))
+                .ok_or_else(|| {
+                    eyre::eyre!("line {line_number}: expected one quoted output path")
+                })?;
+            super::core_inputs::validate_output_path(path)?;
+            Ok(Directive::ProjectFile(ProjectFileDirective {
+                expression: expression.to_owned(),
+                unless: *kind == "project_file_path_unless",
+                output: Some(path.to_owned()),
             }))
         }
         [kind @ ("issue" | "pr" | "discussion"), number] => Ok(Directive::Reference(
@@ -300,23 +376,14 @@ fn parse_directive(line: &str, line_number: usize) -> eyre::Result<Directive<'_>
         [kind @ ("issue" | "pr" | "discussion"), scope, number] => Ok(Directive::Reference(
             super::source_reference::SourceReference::parse(kind, Some(scope), number)?,
         )),
-        ["if", conditions @ ..] => {
+        [kind @ ("if" | "elsif"), conditions @ ..] => {
             validate_condition_alternatives(conditions, line_number)?;
-            let condition = body
-                .strip_prefix("if")
-                .ok_or_else(|| eyre::eyre!("line {line_number}: if directive prefix is missing"))?
-                .trim();
-            Ok(Directive::If(condition))
-        }
-        ["elsif", conditions @ ..] => {
-            validate_condition_alternatives(conditions, line_number)?;
-            let condition = body
-                .strip_prefix("elsif")
-                .ok_or_else(|| {
-                    eyre::eyre!("line {line_number}: elsif directive prefix is missing")
-                })?
-                .trim();
-            Ok(Directive::Elsif(condition))
+            let condition = body[kind.len()..].trim();
+            Ok(if *kind == "if" {
+                Directive::If(condition)
+            } else {
+                Directive::Elsif(condition)
+            })
         }
         ["else"] => Ok(Directive::Else),
         ["endif"] => Ok(Directive::Endif),
@@ -341,20 +408,43 @@ fn parse_directive(line: &str, line_number: usize) -> eyre::Result<Directive<'_>
     }
 }
 
-pub(super) fn is_project_file_condition(line: &str) -> bool {
-    line.strip_prefix("{%")
-        .and_then(|body| body.split_whitespace().next())
-        .is_some_and(|name| matches!(name, "project_file_if" | "project_file_unless"))
+pub(super) fn contains_directive(text: &str) -> bool {
+    text.trim_start_matches('\u{feff}').lines().any(|line| {
+        let line = line.trim_start();
+        line.starts_with("{%") || line.starts_with("\\{%")
+    })
 }
 
-pub(super) fn project_file_condition(
+pub(super) fn is_file_header(line: &str) -> bool {
+    is_project_file_directive(line)
+        || line
+            .strip_prefix("{%")
+            .and_then(|body| body.split_whitespace().next())
+            == Some("project_file_encoding")
+}
+
+pub(super) fn is_project_file_directive(line: &str) -> bool {
+    line.strip_prefix("{%")
+        .and_then(|body| body.split_whitespace().next())
+        .is_some_and(|name| {
+            matches!(
+                name,
+                "project_file_if"
+                    | "project_file_unless"
+                    | "project_file_path_if"
+                    | "project_file_path_unless"
+            )
+        })
+}
+
+pub(super) fn project_file_directive(
     line: &str,
     line_number: usize,
-) -> eyre::Result<ProjectFileCondition> {
+) -> eyre::Result<ProjectFileDirective> {
     match parse_directive(line.trim_end(), line_number)? {
         Directive::ProjectFile(condition) => Ok(condition),
         _ => Err(eyre::eyre!(
-            "line {line_number}: expected a file membership directive"
+            "line {line_number}: expected a project file directive"
         )),
     }
 }
@@ -394,6 +484,20 @@ fn parse_when_values(mut input: &str, line: usize) -> eyre::Result<Vec<&str>> {
             eyre::bail!("line {line}: when alternatives must be separated by comma or 'or'");
         };
     }
+}
+
+fn validate_file_conditions(parts: &[&str], line: usize) -> eyre::Result<()> {
+    let operands = parts
+        .iter()
+        .map(|part| part.strip_prefix('!').unwrap_or(part))
+        .collect::<Vec<_>>();
+    for operator in parts.iter().skip(1).step_by(2) {
+        eyre::ensure!(
+            !operator.starts_with('!'),
+            "line {line}: cannot negate a Boolean operator"
+        );
+    }
+    validate_condition_alternatives(&operands, line)
 }
 
 fn validate_condition_alternatives(parts: &[&str], line: usize) -> eyre::Result<()> {

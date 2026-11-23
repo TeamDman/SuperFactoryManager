@@ -1,3 +1,4 @@
+{% project_file_if features.client_action_help %}
 package ca.teamdman.sfm.client.action;
 
 import ca.teamdman.sfm.client.screen.SFMScreenChangeHelpers;

@@ -1,0 +1,32 @@
+{% project_file_path_if targets.mc_1_21_0 and features.recipe_namespace or targets.mc_1_21_1 and features.recipe_namespace or targets.mc_26_1_2 and features.recipe_namespace 'src/generated/resources/data/sfm/recipe/uncraft_tunnelled_manager.json' %}
+{% project_file_path_if targets.mc_1_21_0 and !features.recipe_namespace or targets.mc_1_21_1 and !features.recipe_namespace or targets.mc_26_1_2 and !features.recipe_namespace 'src/generated/resources/data/minecraft/recipe/uncraft_tunnelled_manager.json' %}
+{% project_file_path_unless targets.mc_1_21_0 or targets.mc_1_21_1 or targets.mc_26_1_2 or features.recipe_namespace 'src/generated/resources/data/minecraft/recipes/uncraft_tunnelled_manager.json' %}
+{% if features.recipe_namespace %}
+{% issue 527 %}
+{% issue 621 %}
+{% endif %}
+{
+  "type": "minecraft:crafting_shapeless",
+{% if targets.mc_1_19_4 or targets.mc_1_20 or targets.mc_1_20_1 or targets.mc_1_20_2 or targets.mc_1_20_3 or targets.mc_1_20_4 or targets.mc_1_21_0 or targets.mc_1_21_1 or targets.mc_26_1_2 %}
+  "category": "misc",
+{% endif %}
+  "ingredients": [
+{% if targets.mc_26_1_2 %}
+    "sfm:tunnelled_manager"
+{% else %}
+    {
+      "item": "sfm:tunnelled_manager"
+    }
+{% endif %}
+  ],
+  "result": {
+{% if targets.mc_26_1_2 %}
+    "id": "sfm:manager"
+{% elsif targets.mc_1_21_0 or targets.mc_1_21_1 %}
+    "count": 1,
+    "id": "sfm:manager"
+{% else %}
+    "item": "sfm:manager"
+{% endif %}
+  }
+}

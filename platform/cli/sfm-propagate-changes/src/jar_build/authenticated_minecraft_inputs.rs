@@ -848,9 +848,14 @@ mod tests {
         std::fs::File::open(path)?
             .take(u64::try_from(MAX_PARENT_BYTES)? + 1)
             .read_to_end(&mut raw)?;
-        let document = crate::toolchain_lockfile_schema::parse_document(include_str!(
-            "../../../../minecraft/core-liquid-template/build/lockfiles/1.19.2/schema-2.json"
-        ))?;
+        let document = crate::toolchain_lockfile_schema::parse_document(
+            std::str::from_utf8(
+                crate::source_projection::core_release_project_role_fixtures::projected_test_lock(
+                    "1.19.2", 2,
+                ),
+            )
+            .unwrap(),
+        )?;
         let crate::toolchain_lockfile_schema::ToolchainLockfileDocument::V2 {
             lockfile: lock, ..
         } = document

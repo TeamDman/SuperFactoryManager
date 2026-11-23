@@ -1,3 +1,5 @@
+{% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
+{% project_file_if features.ae2_mekanism_bank_tests %}
 package ca.teamdman.sfm.gametest.tests.compat.multiple;
 
 import appeng.api.config.Actionable;

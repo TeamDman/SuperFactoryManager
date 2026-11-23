@@ -1,3 +1,5 @@
+{% project_file_unless targets.mc_1_19_2 or targets.mc_1_19_4 %}
+{% project_file_if features.workspace_legacy_open_action %}
 package ca.teamdman.sfm.client.action;
 
 import ca.teamdman.sfm.client.registry.SFMClientScreenTypes;

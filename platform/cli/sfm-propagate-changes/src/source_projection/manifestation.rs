@@ -2,9 +2,7 @@
 
 use super::SourceRenderCache;
 use super::core_catalog::CoreCatalog;
-use super::core_catalog::read_bounded_input;
 use super::core_file_inventory::CoreFileInventory;
-use super::core_inputs::CORE_METADATA_PATH;
 use super::core_inputs::CORE_ROOT;
 use super::core_inputs::CoreInputSnapshot;
 use super::core_inputs::CoreProjectInputs;
@@ -244,12 +242,7 @@ pub(crate) fn render_output(
     output: &str,
 ) -> Result<ProjectedArtifact> {
     ProjectionName::validate(output)?;
-    let bytes = read_bounded_input(
-        &loaded.repo_root,
-        CORE_METADATA_PATH,
-        super::core_inputs::MAX_CORE_METADATA_BYTES,
-    )?;
-    let metadata = CoreProjectInputs::from_json(from_utf8(&bytes)?, &loaded.feature_registry)?;
+    let metadata = CoreProjectInputs::for_catalog(loaded)?;
     let core = loaded.repo_root.join(CORE_ROOT);
     let context = loaded.context(key)?;
     let inventory = discover_core_source_files(&core)?;
@@ -284,12 +277,7 @@ pub(crate) fn render_selected(
     validate_selectors(files)?;
     validate_selectors(projections)?;
     let loaded = CoreCatalog::load(repo_root, invocation_dir)?;
-    let bytes = read_bounded_input(
-        &loaded.repo_root,
-        CORE_METADATA_PATH,
-        super::core_inputs::MAX_CORE_METADATA_BYTES,
-    )?;
-    let metadata = CoreProjectInputs::from_json(from_utf8(&bytes)?, &loaded.feature_registry)?;
+    let metadata = CoreProjectInputs::for_catalog(&loaded)?;
     let core = loaded.repo_root.join(CORE_ROOT);
     let selector = metadata.validated_selector(&loaded.feature_registry)?;
     let inventory = discover_core_source_files(&core)?;
@@ -308,50 +296,20 @@ pub(crate) fn render_selected(
         matched_projections.insert(key.clone());
         let context = loaded.context(key)?;
         let mut selection = selector.select_with_snapshot(&context, &inventory, &mut snapshot)?;
-        let removed = selection
-            .omitted_paths
-            .iter()
-            .filter(|output| {
-                let candidates = metadata
-                    .source_rules
-                    .get(*output)
-                    .or_else(|| metadata.project_files.get(*output));
-                if let Some(candidates) = candidates {
-                    let mut matched = false;
-                    for candidate in candidates {
-                        if matches_selector(files, &candidate.input) {
-                            matched_files.insert(candidate.input.clone());
-                            matched = true;
-                        }
-                    }
-                    matched
-                } else if matches_selector(files, output) {
-                    matched_files.insert((*output).clone());
-                    true
-                } else {
-                    false
-                }
-            })
-            .cloned()
-            .collect();
-        retain_reference_inputs(&mut selection, files, &mut matched_files);
+        let removed = selected_omissions(&selection, &inventory, files, &mut matched_files);
+        selection
+            .inputs
+            .retain(|_, input| match_input(files, &input.input, &mut matched_files));
         validate_collection_selection_with_snapshot(&selection, &context, &mut snapshot)?;
         snapshot.preload(&core, &selection)?;
         let mut artifacts = BTreeMap::new();
         for (output, input) in &selection.inputs {
             cancellation.bail_if_cancelled()?;
             let bytes = snapshot.read(&core, &input.input)?;
-            let mut artifact =
+            let artifact =
                 render_core_input_with(output, input, bytes, &context, |source, context| {
                     template_cache.render(source, context)
                 })?;
-            super::core_inputs::attach_reference_template_with_snapshot(
-                &core,
-                input,
-                &context,
-                &mut artifact,
-                Some(&mut snapshot),
-            )?;
             artifacts.insert(output.clone(), artifact);
         }
         if selects_all(files) {
@@ -379,27 +337,29 @@ pub(crate) fn render_selected(
     Ok((loaded.repo_root.into(), inventory, rendered))
 }
 
-fn retain_reference_inputs(
-    selection: &mut super::core_inputs::CoreSelection,
+fn selected_omissions(
+    selection: &super::core_inputs::CoreSelection,
+    inventory: &CoreFileInventory,
     files: &[String],
     matched_files: &mut BTreeSet<String>,
-) {
-    selection.inputs.retain(|_, input| {
-        let selected = matches_selector(files, &input.input)
-            || input
-                .reference_template
-                .as_deref()
-                .is_some_and(|path| matches_selector(files, path));
-        if selected {
-            matched_files.insert(input.input.clone());
-            if let Some(path) = &input.reference_template
-                && matches_selector(files, path)
-            {
-                matched_files.insert(path.clone());
-            }
-        }
-        selected
-    });
+) -> BTreeSet<String> {
+    selection
+        .omitted_paths
+        .iter()
+        .filter(|output| {
+            let author = inventory.path_rule_owner(output).unwrap_or(output);
+            match_input(files, author, matched_files)
+        })
+        .cloned()
+        .collect()
+}
+
+fn match_input(files: &[String], input: &str, matched_files: &mut BTreeSet<String>) -> bool {
+    if !matches_selector(files, input) {
+        return false;
+    }
+    matched_files.insert(input.to_owned());
+    true
 }
 
 fn selects_all(selectors: &[String]) -> bool {
@@ -551,11 +511,6 @@ mod tests {
         }"#,
         )
         .unwrap();
-        std::fs::write(repo.path().join(CORE_METADATA_PATH), r#"{
-            "schema_version":1,
-            "targets":{"1.19.2":{"java_major":17,"loader":"forge"},"1.19.4":{"java_major":17,"loader":"forge"}},
-            "source_rules":{},"project_files":{}
-        }"#).unwrap();
         let core = repo.path().join(CORE_ROOT);
         std::fs::create_dir_all(core.join("src/main/java")).unwrap();
         std::fs::write(core.join("src/main/java/A.java"), "class A {}\n").unwrap();
@@ -582,6 +537,92 @@ mod tests {
         assert_eq!(one.len(), 1);
         assert_eq!(one[0].key, "b");
         assert_eq!(one[0].artifacts, all[1].artifacts);
+    }
+
+    #[test]
+    fn manifest_scopes_inactive_destinations_to_their_authored_file() -> Result<()> {
+        let repo = tempfile::tempdir()?;
+        let project = repo.path().join("platform/minecraft/projections/example");
+        std::fs::create_dir_all(&project)?;
+        std::fs::write(
+            repo.path().join(CATALOG_PATH),
+            r#"{"example":{"minecraft_version":"1.19.2","environment":"dev","features":[]}}"#,
+        )?;
+        std::fs::write(
+            repo.path()
+                .join("platform/minecraft/feature-definitions.json"),
+            "{}",
+        )?;
+        git(repo.path(), &["init", "--quiet"]);
+        std::fs::write(
+            repo.path().join(".gitignore"),
+            "/platform/minecraft/projections/\n",
+        )?;
+        let core = repo.path().join(CORE_ROOT);
+        std::fs::create_dir_all(&core)?;
+        std::fs::write(
+            core.join("recipe.json"),
+            "{% project_file_path_if targets.mc_1_19_2 'old/recipe.json' %}\n{}",
+        )?;
+        std::fs::write(
+            core.join("other.json"),
+            "{% project_file_path_if targets.mc_1_19_2 'old/other.json' %}\n{}",
+        )?;
+        std::fs::write(project.join("recipe.json"), "{}")?;
+        std::fs::write(project.join("other.json"), "local")?;
+        let (root, inventory, rendered) = render_selected(
+            repo.path(),
+            repo.path(),
+            &["recipe.json".into()],
+            &[],
+            &CancellationToken::new(),
+        )?;
+        assert_eq!(rendered[0].removed, BTreeSet::from(["recipe.json".into()]));
+        manifest_with_inventory(&root, &rendered, &None, false, Some(&inventory))?;
+        assert_eq!(std::fs::read(project.join("old/recipe.json"))?, b"{}");
+        assert!(!project.join("recipe.json").exists());
+        assert_eq!(std::fs::read(project.join("other.json"))?, b"local");
+        assert!(!project.join("old/other.json").exists());
+
+        std::fs::write(
+            core.join("recipe.json"),
+            "{% project_file_path_if targets.mc_1_19_4 'old/recipe.json' %}\n{}",
+        )?;
+        let (root, inventory, rendered) = render_selected(
+            repo.path(),
+            repo.path(),
+            &["recipe.json".into()],
+            &[],
+            &CancellationToken::new(),
+        )?;
+        assert_eq!(
+            rendered[0].removed,
+            BTreeSet::from(["old/recipe.json".into()])
+        );
+        manifest_with_inventory(&root, &rendered, &None, false, Some(&inventory))?;
+        assert_eq!(std::fs::read(project.join("recipe.json"))?, b"{}");
+        assert!(!project.join("old/recipe.json").exists());
+
+        std::fs::write(
+            core.join("recipe.json"),
+            "{% project_file_if targets.mc_1_19_4 %}\n{% project_file_path_if targets.mc_1_19_4 'old/recipe.json' %}\n{}",
+        )?;
+        let (root, inventory, rendered) = render_selected(
+            repo.path(),
+            repo.path(),
+            &["recipe.json".into()],
+            &[],
+            &CancellationToken::new(),
+        )?;
+        assert!(rendered[0].artifacts.is_empty());
+        assert_eq!(
+            rendered[0].removed,
+            BTreeSet::from(["recipe.json".into(), "old/recipe.json".into()])
+        );
+        manifest_with_inventory(&root, &rendered, &None, false, Some(&inventory))?;
+        assert!(!project.join("recipe.json").exists());
+        assert_eq!(std::fs::read(project.join("other.json"))?, b"local");
+        Ok(())
     }
 
     #[test]

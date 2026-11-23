@@ -1,0 +1,12 @@
+# Paths are relative to src/main/java.
+ca/teamdman/sfm/common/block/BatteryBlock.java
+ca/teamdman/sfm/common/blockentity/BatteryBlockEntity.java
+ca/teamdman/sfm/common/capability/ae2/EnergyAcceptorBlockCapabilityProvider.java
+ca/teamdman/sfm/common/capability/ae2/InterfaceCapabilityProvider.java
+{% if targets.mc_1_21_0 or targets.mc_1_21_1 or targets.mc_26_1_2 %}
+{% if features.locked_dependency_projection %}
+ca/teamdman/sfm/common/compat/computercraft/**
+{% endif %}
+{% endif %}
+ca/teamdman/sfm/common/resourcetype/exclude/**
+ca/teamdman/sfm/common/resourcetype/MekanismEnergyResourceType.java

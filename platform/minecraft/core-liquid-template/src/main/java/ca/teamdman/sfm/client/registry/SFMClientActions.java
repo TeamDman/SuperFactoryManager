@@ -1,3 +1,4 @@
+{% project_file_if features.client_actions %}
 package ca.teamdman.sfm.client.registry;
 
 import ca.teamdman.sfm.SFM;

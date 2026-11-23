@@ -1,3 +1,5 @@
+{% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
+{% project_file_if features.client_inbox or features.multiplayer_packets or features.packet_transport_private %}
 package ca.teamdman.sfm.common.net;
 
 import ca.teamdman.sfm.common.value.SFMValue;

@@ -1,0 +1,63 @@
+{% project_file_path_if targets.mc_1_21_0 and features.recipe_namespace or targets.mc_1_21_1 and features.recipe_namespace or targets.mc_26_1_2 and features.recipe_namespace 'src/generated/resources/data/sfm/advancement/recipes/misc/tunnelled_manager_vertical.json' %}
+{% project_file_path_if targets.mc_1_19_2 and features.recipe_namespace 'src/generated/resources/data/sfm/advancements/recipes/sfm/tunnelled_manager_vertical.json' %}
+{% project_file_path_if targets.mc_1_21_0 and !features.recipe_namespace or targets.mc_1_21_1 and !features.recipe_namespace or targets.mc_26_1_2 and !features.recipe_namespace 'src/generated/resources/data/minecraft/advancement/recipes/misc/tunnelled_manager_vertical.json' %}
+{% project_file_path_if targets.mc_1_19_2 and !features.recipe_namespace 'src/generated/resources/data/minecraft/advancements/recipes/sfm/tunnelled_manager_vertical.json' %}
+{% project_file_path_unless targets.mc_1_19_2 or targets.mc_1_21_0 or targets.mc_1_21_1 or targets.mc_26_1_2 or features.recipe_namespace 'src/generated/resources/data/minecraft/advancements/recipes/misc/tunnelled_manager_vertical.json' %}
+{% if features.recipe_namespace %}
+{% issue 527 %}
+{% issue 621 %}
+{% endif %}
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_ink": {
+      "conditions": {
+        "items": [
+          {
+{% if targets.mc_1_21_0 or targets.mc_1_21_1 or targets.mc_26_1_2 %}
+            "items": "#c:dyes/black"
+{% else %}
+            "tag": "forge:dyes/black"
+{% endif %}
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_the_recipe": {
+      "conditions": {
+{% if features.recipe_namespace %}
+        "recipe": "sfm:tunnelled_manager_vertical"
+{% else %}
+        "recipe": "minecraft:tunnelled_manager_vertical"
+{% endif %}
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    }
+  },
+  "requirements": [
+    [
+{% if targets.mc_1_19_2 or targets.mc_1_19_4 or targets.mc_1_20 or targets.mc_1_20_1 %}
+      "has_ink",
+      "has_the_recipe"
+{% else %}
+      "has_the_recipe",
+      "has_ink"
+{% endif %}
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+{% if features.recipe_namespace %}
+      "sfm:tunnelled_manager_vertical"
+{% else %}
+      "minecraft:tunnelled_manager_vertical"
+{% endif %}
+    ]
+{% if targets.mc_1_20 or targets.mc_1_20_1 or targets.mc_1_20_2 %}
+  },
+  "sends_telemetry_event": false
+{% else %}
+  }
+{% endif %}
+}

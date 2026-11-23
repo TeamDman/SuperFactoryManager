@@ -1,3 +1,4 @@
+{% project_file_unless targets.mc_1_19_2 or targets.mc_1_19_4 or targets.mc_1_20 %}
 
 
 @ParametersAreNonnullByDefault

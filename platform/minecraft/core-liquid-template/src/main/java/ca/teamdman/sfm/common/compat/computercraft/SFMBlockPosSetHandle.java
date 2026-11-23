@@ -1,3 +1,4 @@
+{% project_file_if features.computercraft %}
 package ca.teamdman.sfm.common.compat.computercraft;
 
 import ca.teamdman.sfm.common.util.BlockPosSet;

@@ -1,9 +1,4 @@
 use super::context::ProjectionContext;
-use super::core_inputs::CoreInputSnapshot;
-use super::core_inputs::SelectedCoreInput;
-use super::core_inputs::attach_reference_template;
-use super::core_inputs::attach_reference_template_with_snapshot;
-use super::core_inputs::render_core_input;
 use super::reference_annotations::associations;
 use super::source_reference::SourceReference;
 use super::source_reference_kind::SourceReferenceKind;
@@ -84,48 +79,6 @@ fn literal_issue_requires_positive_bounded_integer_and_valid_context() {
             "{source}"
         );
     }
-}
-#[test]
-fn json_path_companion_is_zero_output_and_context_specific() {
-    let temp = tempfile::tempdir().unwrap();
-    let raw=b"{% if features.change %}\n{% issue 621 %}\n{% issue 527 %}\n{% issue 527 %}\n{% endif %}\n";
-    std::fs::write(temp.path().join("issues.liquid"), raw).unwrap();
-    let input = SelectedCoreInput {
-        input: "raw.json".into(),
-        template: false,
-        reference_template: Some("issues.liquid".into()),
-    };
-    for (enabled, expected) in [(true, vec![527, 621]), (false, vec![])] {
-        let c = context(enabled);
-        let bytes = b"{\"type\":\"sfm:disk_reset\"}\r\n".to_vec();
-        let mut artifact =
-            render_core_input("src/data/sfm/disk_reset.json", &input, bytes.clone(), &c).unwrap();
-        attach_reference_template(temp.path(), &input, &c, &mut artifact).unwrap();
-        assert_eq!(artifact.output_bytes, bytes);
-        assert_eq!(
-            artifact
-                .related_references
-                .unwrap()
-                .references
-                .iter()
-                .map(|reference| reference.number)
-                .collect::<Vec<_>>(),
-            expected
-        );
-    }
-    std::fs::write(
-        temp.path().join("issues.liquid"),
-        b"not-zero-output\n{% issue 621 %}\n",
-    )
-    .unwrap();
-    let mut artifact = render_core_input(
-        "src/data/sfm/disk_reset.json",
-        &input,
-        b"{}".to_vec(),
-        &context(true),
-    )
-    .unwrap();
-    assert!(attach_reference_template(temp.path(), &input, &context(true), &mut artifact).is_err());
 }
 #[test]
 fn real_energy_and_recipe_markers_preserve_both_feature_outputs() {
@@ -248,66 +201,4 @@ fn references_reject_unsafe_scopes_invalid_kinds_and_duplicate_metadata() {
     metadata.validate().unwrap_err();
     facet_json::from_str::<super::source_reference_kind::SourceReferenceKind>("\"commit\"")
         .unwrap_err();
-}
-
-#[test]
-fn companion_snapshot_retains_invocation_bytes_and_resolved_guard_evidence() {
-    let temp = tempfile::tempdir().unwrap();
-    let core = temp.path().join("platform/minecraft/core-liquid-template");
-    std::fs::create_dir_all(core.join("src")).unwrap();
-    let path = "refs.liquid";
-    std::fs::write(
-        core.join(path),
-        "{% if features.change %}\n{% issue 610 %}\n{% endif %}\n",
-    )
-    .unwrap();
-    let input = SelectedCoreInput {
-        input: "raw.json".into(),
-        template: false,
-        reference_template: Some(path.into()),
-    };
-    let mut snapshot = CoreInputSnapshot::default();
-    let mut first = render_core_input(
-        "src/data/sfm/disk_reset.json",
-        &input,
-        b"{}".to_vec(),
-        &context(true),
-    )
-    .unwrap();
-    attach_reference_template_with_snapshot(
-        &core,
-        &input,
-        &context(true),
-        &mut first,
-        Some(&mut snapshot),
-    )
-    .unwrap();
-    let expected = first.related_references.unwrap();
-    assert_eq!(expected.conditions["features.change"], true);
-    std::fs::write(core.join(path), "{% issue 621 %}\n").unwrap();
-    let mut reused = render_core_input(
-        "src/data/sfm/disk_reset.json",
-        &input,
-        b"{}".to_vec(),
-        &context(true),
-    )
-    .unwrap();
-    attach_reference_template_with_snapshot(
-        &core,
-        &input,
-        &context(true),
-        &mut reused,
-        Some(&mut snapshot),
-    )
-    .unwrap();
-    assert_eq!(reused.related_references.unwrap(), expected);
-    let mut fresh = render_core_input(
-        "src/data/sfm/disk_reset.json",
-        &input,
-        b"{}".to_vec(),
-        &context(true),
-    )
-    .unwrap();
-    attach_reference_template(&core, &input, &context(true), &mut fresh).unwrap();
-    assert_eq!(fresh.related_references.unwrap().references[0].number, 621);
 }

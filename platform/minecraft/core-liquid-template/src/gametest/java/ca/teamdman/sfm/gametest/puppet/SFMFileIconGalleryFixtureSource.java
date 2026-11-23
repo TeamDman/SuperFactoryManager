@@ -1,3 +1,4 @@
+{% project_file_if features.file_explorer or features.legacy_file_explorer %}
 package ca.teamdman.sfm.gametest.puppet;
 
 import ca.teamdman.sfm.client.screen.file_explorer.SFMFileExplorerEntry;

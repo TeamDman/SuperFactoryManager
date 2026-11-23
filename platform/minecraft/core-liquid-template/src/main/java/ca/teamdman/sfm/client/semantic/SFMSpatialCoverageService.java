@@ -1,3 +1,5 @@
+{% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
+{% project_file_if features.spatial_coverage %}
 package ca.teamdman.sfm.client.semantic;
 
 import java.util.ArrayList;

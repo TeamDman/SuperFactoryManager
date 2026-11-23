@@ -1,3 +1,4 @@
+{% project_file_if features.client_smoke_harness %}
 package ca.teamdman.sfm.client.handler;
 
 import ca.teamdman.sfm.SFM;

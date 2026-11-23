@@ -1,0 +1,83 @@
+{% project_file_path_if targets.mc_1_21_0 or targets.mc_1_21_1 or targets.mc_26_1_2 'src/generated/resources/data/sfm/recipe/disk.json' %}
+{
+  "type": "minecraft:crafting_shaped",
+{% if targets.mc_1_19_4 or targets.mc_1_20 or targets.mc_1_20_1 or targets.mc_1_20_2 or targets.mc_1_20_3 or targets.mc_1_20_4 or targets.mc_1_21_0 or targets.mc_1_21_1 or targets.mc_26_1_2 %}
+  "category": "misc",
+{% endif %}
+  "key": {
+{% if targets.mc_26_1_2 %}
+    "R": "minecraft:redstone_block",
+    "a": "#c:dyes/red",
+    "b": "#c:dyes/green",
+    "c": "#c:dyes/blue",
+    "d": "minecraft:repeater",
+    "e": "minecraft:redstone",
+    "p": "minecraft:paper"
+{% elsif targets.mc_1_21_0 or targets.mc_1_21_1 %}
+    "R": {
+      "item": "minecraft:redstone_block"
+    },
+    "a": {
+      "tag": "c:dyes/red"
+    },
+    "b": {
+      "tag": "c:dyes/green"
+    },
+    "c": {
+      "tag": "c:dyes/blue"
+    },
+    "d": {
+      "item": "minecraft:repeater"
+    },
+    "e": {
+      "item": "minecraft:redstone"
+    },
+    "p": {
+      "item": "minecraft:paper"
+    }
+{% else %}
+    "R": {
+      "item": "minecraft:redstone_block"
+    },
+    "a": {
+      "tag": "forge:dyes/red"
+    },
+    "b": {
+      "tag": "forge:dyes/green"
+    },
+    "c": {
+      "tag": "forge:dyes/blue"
+    },
+    "d": {
+      "item": "minecraft:repeater"
+    },
+    "e": {
+      "item": "minecraft:redstone"
+    },
+    "p": {
+      "item": "minecraft:paper"
+    }
+{% endif %}
+  },
+  "pattern": [
+    "pbp",
+    "aRc",
+    "ede"
+  ],
+  "result": {
+{% if targets.mc_26_1_2 %}
+    "id": "sfm:disk"
+  }
+{% elsif targets.mc_1_21_0 or targets.mc_1_21_1 %}
+    "count": 1,
+    "id": "sfm:disk"
+  }
+{% elsif targets.mc_1_19_2 or targets.mc_1_20_3 or targets.mc_1_20_4 %}
+    "item": "sfm:disk"
+  }
+{% else %}
+    "item": "sfm:disk"
+  },
+  "show_notification": true
+{% endif %}
+}

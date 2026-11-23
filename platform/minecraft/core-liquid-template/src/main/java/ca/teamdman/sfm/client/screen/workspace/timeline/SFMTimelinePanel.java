@@ -1,3 +1,4 @@
+{% project_file_if features.client_theme and features.timeline_panels %}
 package ca.teamdman.sfm.client.screen.workspace.timeline;
 
 import ca.teamdman.sfm.client.screen.SFMFontUtils;

@@ -11,11 +11,9 @@ use super::context::ProjectionContext;
 use super::core_catalog::CoreCatalog;
 use super::core_features::CoreFeatureDefinition;
 use super::core_file_inventory::CoreFileInventory;
-use super::core_inputs::CORE_METADATA_PATH;
 use super::core_inputs::CORE_ROOT;
 use super::core_inputs::CoreProjectInputs;
 use super::core_inputs::CoreSelection;
-use super::core_inputs::MAX_CORE_METADATA_BYTES;
 use super::core_inputs::select_core_inputs;
 use super::provenance::sha256;
 use super::release_baseline::frozen_git_command;
@@ -43,7 +41,6 @@ const MAX_BLOB_TOTAL_BYTES: u64 = 16 * 1024 * 1024;
 const MAX_BLOB_COUNT: usize = 128;
 
 pub(super) struct CoreTestFixture {
-    pub repository: PathBuf,
     pub core: PathBuf,
     pub metadata: CoreProjectInputs,
     pub features: SfmProjectionFeatureRegistry,
@@ -65,17 +62,10 @@ impl CoreTestFixture {
             .nth(3)
             .ok_or_else(|| eyre::eyre!("CLI crate must be three levels below the repository"))?;
         let catalog = CoreCatalog::load(repository, repository)?;
-        let repository = catalog.repo_root.to_path_buf();
-        let core = checked_directory(&repository.join(CORE_ROOT))?;
-        let metadata_path = checked_file(&repository, CORE_METADATA_PATH)?;
-        let metadata_bytes = read_bounded(&metadata_path, MAX_CORE_METADATA_BYTES)?;
-        let metadata = CoreProjectInputs::from_json(
-            std::str::from_utf8(&metadata_bytes)?,
-            &catalog.feature_registry,
-        )?;
+        let core = checked_directory(&catalog.repo_root.join(CORE_ROOT))?;
+        let metadata = CoreProjectInputs::for_catalog(&catalog)?;
         let features = catalog.feature_registry.clone();
         Ok(Self {
-            repository,
             core,
             metadata,
             features,
@@ -345,8 +335,7 @@ fn fixture_selection_never_hides_changed_metadata_or_invalid_inputs() -> Result<
     let inventory = super::core_inputs::discover_core_source_files(&fixture.core)?;
     let context = fixture.context("1.19.2", &[])?;
     drop(fixture.selection_for_assertion(&context, &inventory)?);
-    let original_schema = fixture.metadata.schema_version;
-    fixture.metadata.schema_version = u32::MAX;
+    let original = fixture.metadata.targets.remove("1.19.2").unwrap();
     assert!(
         fixture
             .selection_for_assertion(&context, &inventory)
@@ -357,7 +346,7 @@ fn fixture_selection_never_hides_changed_metadata_or_invalid_inputs() -> Result<
             .selection_for_assertion(&context, &inventory)
             .is_err()
     );
-    fixture.metadata.schema_version = original_schema;
+    fixture.metadata.targets.insert("1.19.2".into(), original);
     let mut bad_inventory = inventory.clone();
     bad_inventory.paths.insert("src/CON.java".into());
     assert!(
@@ -752,59 +741,74 @@ fn demo_instrumentation_and_project_search_require_explicit_features() -> Result
 #[test]
 fn historical_2612_lock_is_isolated_from_all_runnable_catalog_contexts() -> Result<()> {
     let fixture = CoreTestFixture::load()?;
-    let historical = "build/lockfiles/26.1.2/schema-2-historical-4.34.0.json";
-    let bytes = read_bounded(&fixture.core.join(historical), 1024 * 1024)?;
-    assert_eq!(bytes.len(), 50_153);
+    let historical = include_bytes!("fixtures/released-2612-original-schema2.json");
+    assert_eq!(historical.len(), 50_153);
     assert_eq!(
-        sha256(&bytes),
+        sha256(historical),
         "sha256:475d2e71d7d640d6520a62e109e647308f5fff309bc8d57b02b45ce0c1aac0de"
     );
-    assert_eq!(
-        bytes,
-        include_bytes!("fixtures/released-2612-original-schema2.json")
-    );
-    let inventory = super::core_inputs::discover_core_source_files(&fixture.core)?;
+    let path = "sfm-toolchain.lock.json";
+    let inventory = CoreFileInventory::discover_paths(&fixture.core, [path.to_owned()])?;
+    let source = fs::read_to_string(checked_file(&fixture.core, path)?)?;
+    let mut cache = super::SourceRenderCache::default();
+    let mut render = |context: &ProjectionContext| -> Result<String> {
+        let selection = fixture.selection_for_assertion(context, &inventory)?;
+        assert_eq!(selection.inputs[path].input, path);
+        cache.render(&source, context)
+    };
     let mut historical_keys = Vec::new();
     for (key, entry) in &fixture.catalog.catalog.0 {
         let context = fixture.catalog.context(key)?;
-        let selection = fixture.selection_for_assertion(&context, &inventory)?;
-        let lock = &selection.inputs["sfm-toolchain.lock.json"];
-        let expected = if key == "sfm-4.34.0/mc-26.1.2" {
-            historical.to_owned()
-        } else if key == "sfm-dev/mc-1.21.0" {
-            "build/lockfiles/1.21.0/schema-4-dev-catalog-source.json".to_owned()
-        } else if key == "sfm-dev/mc-1.21.1" {
-            "build/lockfiles/1.21.1/schema-4-dev-catalog-source.json".to_owned()
-        } else if key == "sfm-dev/mc-26.1.2" {
-            "build/lockfiles/26.1.2/schema-4-dev-ae2-runtime.json".to_owned()
-        } else {
-            let schema = if context.features["locked_dependency_projection"] {
-                4
-            } else {
-                2
-            };
-            format!(
-                "build/lockfiles/{}/schema-{schema}.json",
-                entry.target_id()?
-            )
-        };
-        assert_eq!(lock.input, expected, "{key}");
-        assert!(
-            !lock.template,
-            "historical locks must remain exact copies: {key}"
-        );
-        if lock.input == historical {
+        let bytes = render(&context)?;
+        if bytes.as_bytes() == historical {
             historical_keys.push(key.as_str());
+            continue;
         }
+        let expected = match key.as_str() {
+            "sfm-dev/mc-1.21.0" => {
+                "sha256:544aec8a496f97c6642b799ebee0dea2ae7623c905cd0f3e575d4feaa1544ad8".into()
+            }
+            "sfm-dev/mc-1.21.1" => {
+                "sha256:6fc9882b837993f4bb9ed4f220a25ae013bbb3fa86a5da7d4a3be5f89be48c38".into()
+            }
+            "sfm-dev/mc-26.1.2" => {
+                "sha256:f4bd972c4817222a518c3edf5009a425ea92f2e7dfae038568b0991267cbbf4c".into()
+            }
+            _ => {
+                let schema = if context.features["locked_dependency_projection"] {
+                    4
+                } else {
+                    2
+                };
+                sha256(
+                    super::core_release_project_role_fixtures::projected_test_lock(
+                        entry.target_id()?,
+                        schema,
+                    ),
+                )
+            }
+        };
+        assert_eq!(sha256(bytes.as_bytes()), expected, "{key}");
     }
     assert_eq!(fixture.catalog.catalog.0.len(), 74);
     assert_eq!(historical_keys, ["sfm-4.34.0/mc-26.1.2"]);
-    // Exercise all four predicate combinations, not just current named entries.
     for (locked, release, expected) in [
-        (false, false, historical),
-        (false, true, "build/lockfiles/26.1.2/schema-2.json"),
-        (true, false, "build/lockfiles/26.1.2/schema-4.json"),
-        (true, true, "build/lockfiles/26.1.2/schema-4.json"),
+        (false, false, historical.as_slice()),
+        (
+            false,
+            true,
+            super::core_release_project_role_fixtures::projected_test_lock("26.1.2", 2),
+        ),
+        (
+            true,
+            false,
+            super::core_release_project_role_fixtures::projected_test_lock("26.1.2", 4),
+        ),
+        (
+            true,
+            true,
+            super::core_release_project_role_fixtures::projected_test_lock("26.1.2", 4),
+        ),
     ] {
         let mut context = fixture.catalog.context("sfm-4.34.0/mc-26.1.2")?;
         context
@@ -813,8 +817,7 @@ fn historical_2612_lock_is_isolated_from_all_runnable_catalog_contexts() -> Resu
         context
             .features
             .insert("release_version_4_35_0".into(), release);
-        let selection = fixture.selection_for_assertion(&context, &inventory)?;
-        assert_eq!(selection.inputs["sfm-toolchain.lock.json"].input, expected);
+        assert_eq!(sha256(render(&context)?.as_bytes()), sha256(expected));
     }
     Ok(())
 }

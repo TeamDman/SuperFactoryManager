@@ -1,3 +1,4 @@
+{% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 or targets.mc_1_20 or targets.mc_1_20_1 or targets.mc_1_20_2 %}
 package ca.teamdman.sfm.common.recipe;
 
 import ca.teamdman.sfm.common.registry.registration.SFMRecipeSerializers;

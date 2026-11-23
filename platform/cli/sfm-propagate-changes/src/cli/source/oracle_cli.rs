@@ -122,13 +122,13 @@ pub struct SourceOracleSeedArgs {
     /// Missing project-relative output path to seed.
     #[facet(args::named)]
     pub file: String,
-    /// Exact core-relative input path. Defaults to the project output path.
+    /// Canonical source path, if supplied. Must be one of the requested output paths.
     #[facet(default, args::named)]
     pub input: Option<String>,
-    /// Additional missing output alias for the same bytes. Repeat for more aliases.
+    /// Additional canonical file witnessed with the same bytes and membership.
     #[facet(default, args::named)]
     pub also_output: Vec<String>,
-    /// Explicitly publish the reviewed membership rules and create-only source.
+    /// Create the reviewed core templates with their membership guards.
     #[facet(default = false, args::named)]
     pub apply: bool,
     /// Exact `plan_identity` from the preview; required when applying.

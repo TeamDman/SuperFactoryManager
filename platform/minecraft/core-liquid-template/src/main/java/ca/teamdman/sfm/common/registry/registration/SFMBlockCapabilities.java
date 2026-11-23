@@ -1,18 +1,28 @@
+{% project_file_if targets.mc_1_20_3 or targets.mc_1_20_4 or targets.mc_1_21_0 or targets.mc_1_21_1 or targets.mc_26_1_2 %}
+{% project_file_path_if targets.mc_1_20_3 or targets.mc_1_20_4 'src/main/java/ca/teamdman/sfm/common/registry/SFMBlockCapabilities.java' %}
+{% if targets.mc_1_20_3 or targets.mc_1_20_4 %}
+package ca.teamdman.sfm.common.registry;
+{% else %}
 package ca.teamdman.sfm.common.registry.registration;
+{% endif %}
 
 import ca.teamdman.sfm.common.capability.BufferBlockCapabilityProvider;
 {% if features.release_version_4_35_0 %}
 import ca.teamdman.sfm.common.capability.TunnelledBlockCapabilityRelayOwner;
 {% endif %}
-{% case minecraft_version %}
-{% when '1.21', '1.21.1' %}
+{% if targets.mc_1_20_3 or targets.mc_1_20_4 or targets.mc_1_21_0 or targets.mc_1_21_1 %}
 import ca.teamdman.sfm.common.capability.CauldronBlockCapabilityProvider;
-{% when '26.1.2' %}
-{% endcase %}
+{% endif %}
 import ca.teamdman.sfm.common.capability.SFMBlockCapabilityKind;
 import ca.teamdman.sfm.common.capability.SFMWellKnownCapabilities;
 import ca.teamdman.sfm.common.event_bus.SFMSubscribeEvent;
+{% if targets.mc_1_20_3 or targets.mc_1_20_4 %}
+import ca.teamdman.sfm.common.registry.registration.SFMBlockEntities;
+import ca.teamdman.sfm.common.registry.registration.SFMBlocks;
+import ca.teamdman.sfm.common.registry.registration.SFMResourceTypes;
+{% else %}
 import ca.teamdman.sfm.common.registry.SFMRegistryObject;
+{% endif %}
 import ca.teamdman.sfm.common.resourcetype.ResourceType;
 import ca.teamdman.sfm.common.util.MCVersionDependentBehaviour;
 import net.minecraft.core.BlockPos;
@@ -22,11 +32,9 @@ import net.minecraft.server.level.ServerLevel;
 {% endif %}
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
-{% case minecraft_version %}
-{% when '1.21', '1.21.1' %}
+{% if targets.mc_1_20_3 or targets.mc_1_20_4 or targets.mc_1_21_0 or targets.mc_1_21_1 %}
 import net.minecraft.world.level.block.Blocks;
-{% when '26.1.2' %}
-{% endcase %}
+{% endif %}
 import net.minecraft.world.level.block.entity.BarrelBlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -34,15 +42,14 @@ import net.neoforged.neoforge.capabilities.BlockCapability;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.capabilities.IBlockCapabilityProvider;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
-{% case minecraft_version %}
-{% when '1.21', '1.21.1' %}
-import net.neoforged.neoforge.items.IItemHandler;
-import net.neoforged.neoforge.items.wrapper.InvWrapper;
-{% when '26.1.2' %}
+{% if targets.mc_26_1_2 %}
 import net.neoforged.neoforge.transfer.ResourceHandler;
 import net.neoforged.neoforge.transfer.item.ItemResource;
 import net.neoforged.neoforge.transfer.item.VanillaContainerWrapper;
-{% endcase %}
+{% else %}
+import net.neoforged.neoforge.items.IItemHandler;
+import net.neoforged.neoforge.items.wrapper.InvWrapper;
+{% endif %}
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
@@ -55,42 +62,38 @@ public class SFMBlockCapabilities {
     private static void registerCapabilities(RegisterCapabilitiesEvent event) {
 
         event.registerBlockEntity(
-{% case minecraft_version %}
-{% when '1.21', '1.21.1' %}
-                Capabilities.ItemHandler.BLOCK,
-{% when '26.1.2' %}
+{% if targets.mc_26_1_2 %}
                 Capabilities.Item.BLOCK,
-{% endcase %}
+{% else %}
+                Capabilities.ItemHandler.BLOCK,
+{% endif %}
                 SFMBlockEntities.PRINTING_PRESS.get(),
                 (blockEntity, direction) -> blockEntity.INVENTORY
         );
 
         event.registerBlockEntity(
-{% case minecraft_version %}
-{% when '1.21', '1.21.1' %}
-                Capabilities.FluidHandler.BLOCK,
-{% when '26.1.2' %}
+{% if targets.mc_26_1_2 %}
                 Capabilities.Fluid.BLOCK,
-{% endcase %}
+{% else %}
+                Capabilities.FluidHandler.BLOCK,
+{% endif %}
                 SFMBlockEntities.WATER_TANK.get(),
                 (blockEntity, direction) -> blockEntity.TANK
         );
 
         event.registerBlock(
-{% case minecraft_version %}
-{% when '1.21', '1.21.1' %}
-                Capabilities.ItemHandler.BLOCK,
-{% when '26.1.2' %}
+{% if targets.mc_26_1_2 %}
                 Capabilities.Item.BLOCK,
-{% endcase %}
+{% else %}
+                Capabilities.ItemHandler.BLOCK,
+{% endif %}
                 new IBlockCapabilityProvider<>() {
                     @Override
-{% case minecraft_version %}
-{% when '1.21', '1.21.1' %}
-                    public @Nullable IItemHandler getCapability(
-{% when '26.1.2' %}
+{% if targets.mc_26_1_2 %}
                     public @Nullable ResourceHandler<ItemResource> getCapability(
-{% endcase %}
+{% else %}
+                    public @Nullable IItemHandler getCapability(
+{% endif %}
                             Level level,
                             BlockPos pos,
                             BlockState state,
@@ -99,8 +102,9 @@ public class SFMBlockCapabilities {
                     ) {
 
                         if (blockEntity instanceof BarrelBlockEntity bbe) {
-{% case minecraft_version %}
-{% when '1.21', '1.21.1' %}
+{% if targets.mc_26_1_2 %}
+                            return VanillaContainerWrapper.of(bbe);
+{% else %}
                             return new InvWrapper(bbe);
                         }
                         return null;
@@ -123,9 +127,7 @@ public class SFMBlockCapabilities {
 
                         if (blockEntity instanceof BarrelBlockEntity bbe) {
                             return new InvWrapper(bbe);
-{% when '26.1.2' %}
-                            return VanillaContainerWrapper.of(bbe);
-{% endcase %}
+{% endif %}
                         }
                         return null;
                     }
@@ -134,34 +136,31 @@ public class SFMBlockCapabilities {
         );
 
         event.registerBlockEntity(
-{% case minecraft_version %}
-{% when '1.21', '1.21.1' %}
-                Capabilities.FluidHandler.BLOCK,
-{% when '26.1.2' %}
+{% if targets.mc_26_1_2 %}
                 Capabilities.Fluid.BLOCK,
-{% endcase %}
+{% else %}
+                Capabilities.FluidHandler.BLOCK,
+{% endif %}
                 SFMBlockEntities.TEST_BARREL_TANK.get(),
                 (blockEntity, direction) -> blockEntity.getTank()
         );
 
-{% case minecraft_version %}
-{% when '1.21', '1.21.1' %}
-        event.registerBlock(
-                Capabilities.FluidHandler.BLOCK,
-{% when '26.1.2' %}
+{% if targets.mc_26_1_2 %}
 /*        event.registerBlock(
                 Capabilities.Fluid.BLOCK,
-{% endcase %}
+{% else %}
+        event.registerBlock(
+                Capabilities.FluidHandler.BLOCK,
+{% endif %}
                 new CauldronBlockCapabilityProvider(),
                 Blocks.CAULDRON,
                 Blocks.LAVA_CAULDRON,
                 Blocks.WATER_CAULDRON
-{% case minecraft_version %}
-{% when '1.21', '1.21.1' %}
-        );
-{% when '26.1.2' %}
+{% if targets.mc_26_1_2 %}
         );*/
-{% endcase %}
+{% else %}
+        );
+{% endif %}
 
         event.registerBlockEntity(
                 SFMWellKnownCapabilities.ITEM_HANDLER.capabilityKind(),

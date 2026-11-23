@@ -1,3 +1,4 @@
+{% project_file_path_if targets.mc_1_21_0 or targets.mc_1_21_1 or targets.mc_26_1_2 'src/generated/resources/data/minecraft/tags/block/mineable/pickaxe.json' %}
 {
   "values": [
     "sfm:cable",
@@ -13,13 +14,22 @@
     "sfm:tunnelled_fancy_cable",
     "sfm:tunnelled_fancy_cable_facade",
     "sfm:manager",
+{% if targets.mc_1_19_2 or targets.mc_1_19_4 or targets.mc_1_20 or targets.mc_1_20_1 or targets.mc_1_20_2 or targets.mc_1_20_3 or targets.mc_1_20_4 %}
 {% if features.client_manager %}
     "sfm:client_manager",
 {% endif %}
+{% endif %}
     "sfm:tunnelled_manager",
+{% if targets.mc_1_19_2 or targets.mc_1_19_4 or targets.mc_1_20 or targets.mc_1_20_1 or targets.mc_1_20_2 or targets.mc_1_20_3 or targets.mc_1_20_4 %}
 {% if features.touch_display %}
     "sfm:touch_display",
 {% endif %}
+{% endif %}
     "sfm:printing_press"
   ]
+{% if targets.mc_1_21_0 or targets.mc_1_21_1 or targets.mc_26_1_2 %}
+{% no_final_newline %}
 }
+{% else %}
+}
+{% endif %}

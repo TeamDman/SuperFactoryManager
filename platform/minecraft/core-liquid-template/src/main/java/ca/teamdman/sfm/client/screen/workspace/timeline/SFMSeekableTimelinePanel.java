@@ -1,3 +1,5 @@
+{% project_file_if features.workspace_panels %}
+{% project_file_if features.review_sessions or features.route_comparison or features.timeline_panels or features.trajectory_panels %}
 package ca.teamdman.sfm.client.screen.workspace.timeline;
 
 import ca.teamdman.sfm.client.screen.workspace.SFMScreenPanel;

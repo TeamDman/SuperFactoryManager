@@ -3,7 +3,7 @@ use super::context_manifest::ContextManifest;
 use crate::source_projection::catalog_owned_project::CatalogOwnedProject;
 use crate::source_projection::core_catalog::read_bounded_input;
 use crate::source_projection::core_features::FEATURE_DEFINITIONS_PATH;
-use crate::source_projection::core_inputs::CORE_METADATA_PATH;
+use crate::source_projection::core_inputs::CORE_ROOT;
 use crate::source_projection::projection_definitions::CATALOG_PATH;
 use crate::source_projection::provenance::sha256;
 use eyre::ensure;
@@ -84,7 +84,7 @@ pub(super) fn inputs(
             }
         }
     }
-    for relative in [CATALOG_PATH, CORE_METADATA_PATH, FEATURE_DEFINITIONS_PATH] {
+    for relative in [CATALOG_PATH, FEATURE_DEFINITIONS_PATH] {
         let bytes = read_bounded_input(project.repo_root(), relative, 16 * 1024 * 1024)?;
         inputs.insert(format!("snapshot/{relative}"), (bytes, owner.clone()));
     }
@@ -134,10 +134,13 @@ pub(super) fn export_catalog(
     report: &mut ContextManifest,
     max_bytes: u64,
 ) -> eyre::Result<()> {
-    let core = "platform/minecraft/core-liquid-template";
-    for entry in walkdir::WalkDir::new(root.join(core))
-        .follow_links(false)
-        .max_depth(32)
+    for entry in [CORE_ROOT, "platform/minecraft/build-configuration"]
+        .into_iter()
+        .flat_map(|relative| {
+            walkdir::WalkDir::new(root.join(relative))
+                .follow_links(false)
+                .max_depth(32)
+        })
     {
         let entry = entry?;
         ensure!(
@@ -152,22 +155,6 @@ pub(super) fn export_catalog(
                 .ok_or_else(|| eyre::eyre!("non-Unicode catalog input"))?
                 .replace('\\', "/");
             let bytes = read_bounded_input(root, &relative, 16 * 1024 * 1024)?;
-            put_bytes(
-                stage,
-                &format!("snapshot/{relative}"),
-                &bytes,
-                &sha256(&bytes),
-                report,
-                max_bytes,
-            )?;
-        }
-    }
-    for relative in [
-        "platform/minecraft/build-configuration/nfrt.json",
-        "platform/minecraft/build-configuration/released-native.json",
-    ] {
-        if root.join(relative).exists() {
-            let bytes = read_bounded_input(root, relative, 1024 * 1024)?;
             put_bytes(
                 stage,
                 &format!("snapshot/{relative}"),

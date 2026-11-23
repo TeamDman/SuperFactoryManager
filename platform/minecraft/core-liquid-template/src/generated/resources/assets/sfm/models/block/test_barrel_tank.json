@@ -1,0 +1,11 @@
+{
+  "parent": "minecraft:block/cube_all",
+  "textures": {
+{% if targets.mc_26_1_2 %}
+    "all": "sfm:block/test_barrel_tank"
+{% else %}
+    "all": "sfm:block/test_barrel_tank",
+    "particle": "#all"
+{% endif %}
+  }
+}

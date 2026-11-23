@@ -1,3 +1,4 @@
+{% project_file_if targets.mc_26_1_2 %}
 package ca.teamdman.sfm.client.render;
 
 import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;

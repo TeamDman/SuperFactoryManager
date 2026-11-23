@@ -62,12 +62,13 @@ use test_pin::TestPin;
 
 // Immutable authority for the already-reviewed JUnit closure; live development
 // runtime upgrades must not rewrite its historical receipt or change its bytes.
-const SOURCE: &str = "platform/minecraft/core-liquid-template/build/lockfiles/1.19.2/schema-4.test-dependency-authority.json";
-const PROVENANCE: &str = "platform/minecraft/core-liquid-template/build/lockfiles/1.19.2/schema-4.test-dependency-provenance.json";
+const SOURCE: &str =
+    "platform/minecraft/build-configuration/provenance/forge-1.19.2-test-dependency-authority.json";
+const PROVENANCE: &str = "platform/minecraft/build-configuration/provenance/forge-1.19.2-test-dependency-provenance.json";
 const CONFIGURATION: &str = "platform/minecraft/build-configuration/released-native.json";
 const SOURCE_SHA: &str = "198c141c2e45ed29a90935e84565e10f861aa0895233bb9b4a10cb8d2c109d41";
 const PROVENANCE_SHA: &str = "d279856aa66ac537c3b7f27497b567697af8d4c07fd089b2f85dc66ac5a4b93f";
-const CONFIGURATION_SHA: &str = "9d0520814c0cefb04245e0989201aa5773a48e2ab0879271d699ad7d47946c17";
+const CONFIGURATION_SHA: &str = "6a582b4235ea486b01a962f304bca7576014abad000d5cf7b9dd2a10263dd64e";
 const MAX_METADATA_BYTES: u64 = 8 * 1024 * 1024;
 const MAX_ARTIFACT_BYTES: u64 = 64 * 1024 * 1024;
 const MAX_TOTAL_BYTES: u64 = 512 * 1024 * 1024;

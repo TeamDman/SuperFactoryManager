@@ -1,3 +1,6 @@
+{% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
+{% project_file_if features.client_actions and features.editor_overlay_push and features.screen_diagnostics %}
+{% project_file_if features.workspace_panel_actions %}
 package ca.teamdman.sfm.client.action;
 
 import ca.teamdman.sfm.SFM;

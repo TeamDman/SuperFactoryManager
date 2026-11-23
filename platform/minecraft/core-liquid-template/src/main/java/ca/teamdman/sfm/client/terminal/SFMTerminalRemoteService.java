@@ -1,3 +1,5 @@
+{% project_file_if features.terminal_remote or features.terminal_vox_runtime or targets.mc_1_19_2 or targets.mc_1_19_4 %}
+{% project_file_if features.terminal_properties or features.terminal_remote or features.terminal_vox_runtime or targets.mc_1_20 or targets.mc_1_20_1 or targets.mc_1_20_2 or targets.mc_1_20_3 or targets.mc_1_20_4 or targets.mc_1_21_0 or targets.mc_1_21_1 or targets.mc_26_1_2 %}
 package ca.teamdman.sfm.client.terminal;
 
 import java.util.Optional;

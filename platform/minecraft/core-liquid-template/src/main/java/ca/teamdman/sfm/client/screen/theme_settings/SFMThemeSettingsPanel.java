@@ -1,3 +1,4 @@
+{% project_file_if features.client_theme and features.workspace_panels %}
 package ca.teamdman.sfm.client.screen.theme_settings;
 
 import ca.teamdman.sfm.client.presentation.SFMItemIconRenderer;

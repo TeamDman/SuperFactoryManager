@@ -1,3 +1,6 @@
+{% project_file_if features.release_review or features.review_sessions or targets.mc_1_20 or targets.mc_1_20_1 or targets.mc_1_20_2 or targets.mc_1_20_3 or targets.mc_1_20_4 or targets.mc_1_21_0 or targets.mc_1_21_1 or targets.mc_26_1_2 %}
+{% project_file_if features.legacy_comment_review or features.legacy_repository_review or features.legacy_source_review or targets.mc_1_19_2 or targets.mc_1_19_4 or targets.mc_1_21_1 %}
+{% project_file_if features.inspection_workspace or features.legacy_comment_review or features.legacy_repository_review or features.legacy_source_review or !targets.mc_1_21_1 %}
 package ca.teamdman.sfm.client.review.session;
 
 import java.util.List;

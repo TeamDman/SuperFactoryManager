@@ -2,7 +2,7 @@
 
 ## Use the core Liquid workflow
 
-The authored source is `platform/minecraft/core-liquid-template/`. The catalog is `platform/minecraft/projections.json`. Generated projects live under `platform/minecraft/projections/<projection-key>/`. Java files in the core use Liquid syntax without a `.liquid` extension. Edit these templates, not a release-baseline overlay.
+Each projected file is authored under `platform/minecraft/core-liquid-template/`. Its contents and leading directives describe how it varies by target and feature. The catalog is `platform/minecraft/projections.json`. Generated projects live under `platform/minecraft/projections/<projection-key>/`. Java files in the core use Liquid syntax without a `.liquid` extension. Edit these templates, not a release-baseline overlay.
 
 The catalog selects the Minecraft version and fine-grained features explicitly. A key's spelling does not select behavior. For example, `sfm-4.34.0/mc-1.19.2` reproduces the pinned previous release; `sfm-dev/mc-1.19.2` reproduces that version's pinned unpublished development state. Development features differ across versions. They are not all replaced with the 1.19.2 feature set.
 
@@ -27,7 +27,9 @@ sfm-propagate-changes --output-format json source project check --repo-root . --
 
 ### Put a project file in the template
 
-Use the path you want the generated project to have. For example, edit `core-liquid-template/settings.gradle` to change `settings.gradle` in a projection. The template's existing `build/` and `assets/` directories hold private variants selected by `project-inputs.json`.
+Use the path you want the generated project to have. For example, edit `core-liquid-template/settings.gradle` to change `settings.gradle` in a projection. Gradle creates `build/` when someone builds a generated project. Minecraft resources belong at their actual output paths, such as `src/main/resources/assets/sfm/`.
+
+Open the corresponding file in the template to edit a Gradle property, a Java class, or a resource. The same rule applies to `gradle/wrapper/gradle-wrapper.jar`. Its first line, `{% project_file_encoding base64 %}`, tells the renderer to decode the selected body into the binary JAR. A binary shared by every target can live at its ordinary path as raw bytes.
 
 To generate a text file only in certain contexts, place `project_file_if` on its first line. Use more leading guards when all conditions must hold. The following guards select a launcher on two Minecraft targets when its runtime is enabled.
 
@@ -36,11 +38,21 @@ To generate a text file only in certain contexts, place `project_file_if` on its
 {% project_file_if features.game_puppet_runtime %}
 ```
 
-A false `project_file_if` omits the entire file. Use `project_file_unless` to omit it when a condition is true. Guard lines disappear from the output. Use ordinary `if` or `case` blocks for differences inside the file. An empty rendered body still produces a file when its guards pass. Binary variants and aliases can still use explicit selection rules.
+A false `project_file_if` omits the entire file. Use `project_file_unless` to omit it when a condition is true. Guard lines disappear from the output. Use ordinary `if` or `case` blocks for differences inside the file. An empty rendered body still produces a file when its guards pass. Use `{% no_final_newline %}` inside a branch when that version of the file ends without a newline. Use `{% line_endings crlf %}` inside a branch when that version needs Windows line endings.
+
+When the same logical file changes location between projections, put it at its usual output path in the template. Use a leading `project_file_path_if` or `project_file_path_unless` to select a different project-relative destination. For example, a template at `src/generated/resources/data/minecraft/recipe/example.json` can switch to the `sfm` namespace when a projection enables it.
+
+```liquid
+{% project_file_path_if features.recipe_namespace 'src/generated/resources/data/sfm/recipe/example.json' %}
+```
+
+The default destination is the template's own path. Each condition takes one quoted destination. At most one destination condition may match in a projection. Membership guards can still omit the file altogether. Select the authored file with `manifest --file` to refresh its active destination and remove stale copies at the other declared destinations. The [disk reset recipe](../platform/minecraft/core-liquid-template/src/generated/resources/data/sfm/recipes/disk_reset.json) also handles Minecraft's change from `recipes/` to `recipe/`.
+
+Import the shared [IntelliJ Java code style](../platform/intellij-idea/intellij-java-code-style.xml) into the IDE once. The project generator does not distribute the scheme.
 
 ### Refresh selected files
 
-Use `manifest` to refresh specific core-relative input files in one or more projects. Repeat either option to select several. Omit an option, or pass a quoted `'*'`, to select all. `manifest --dry-run` previews the same selection. `sync` updates a whole named project, and `check` verifies it without writing. All three account for files that the current feature selection explicitly omits.
+Use `manifest` to refresh specific input files in one or more projects. Pass a path relative to the template root. Repeat either option to select several. Omit an option, or pass a quoted `'*'`, to select all. `manifest --dry-run` previews the same selection. `sync` updates a whole named project, and `check` verifies it without writing. All three account for files that the current feature selection explicitly omits.
 
 ```powershell
 sfm-propagate-changes source project manifest --repo-root . --file src/main/java/ca/teamdman/sfm/SFM.java --projection sfm-dev/mc-1.19.2
@@ -55,7 +67,7 @@ Bare `--allow-dirty` permits replacing dirty outputs within the selected write s
 ### Hydrate contributor changes before merging
 
 1. Keep the contributor's generated-file PR available for review. Do not merge it into the canonical branch yet.
-2. Create a hydration PR that includes the original contribution and applies its intent to the core templates and selection rules.
+2. Create a hydration PR that includes the original contribution and applies its intent to the core templates.
 3. Verify the affected enabled and disabled feature contexts. Manifest their outputs, using a scoped dirty override only when needed.
 4. Review the generated diff against the original contribution. Merge the hydration PR only when the core and outputs agree.
 
@@ -245,7 +257,7 @@ remains enabled.
 
 ### Review one feature at a time
 
-`platform/minecraft/feature-definitions.json` declares the available features, their supported targets and their prerequisites. `projections.json` chooses which features each named project enables. `project-inputs.json` holds target metadata and the remaining explicit mappings for historical inputs, resources and aliases.
+`platform/minecraft/feature-definitions.json` declares the available features, their supported targets and their prerequisites. `projections.json` chooses which features each named project enables. The file at each project-relative path in the core declares its own membership.
 
 1. Add a separate development entry in `platform/minecraft/projections.json`, using a nested key under `sfm-dev/`. Copy the relevant version's context, then change its explicit feature list. Keep the existing 20 oracle contexts unchanged.
 2. Run `source show`, `source project dry-run`, `sync` and `check` with the new exact key. Unknown flags, unsupported targets and missing prerequisites fail validation; do not widen prerequisites simply to silence a failure.
@@ -367,8 +379,8 @@ The twenty-project static audit verifies required scripts, wrapper entry points 
 
 The flat `platform/minecraft/src` tree and its root Gradle project were retired.
 Current tooling reads the Liquid core or an explicitly selected rendered
-projection. Root properties/toolchain metadata retained by compatibility tests
-is not a current release input.
+projection. The platform toolchain lock supports worktree-based commands. Each
+projection supplies its own Gradle properties.
 
 The snapshot-era `development-baselines`, `development-overlays`, `release-baselines`, `mc-version` and `projection-resources` trees have been retired. The old root `source-projection.json` is retained only as a test fixture. Current commands use `projections.json` and the Liquid core.
 

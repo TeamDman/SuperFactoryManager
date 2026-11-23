@@ -1,3 +1,8 @@
+{% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
+{% project_file_if features.client_actions and features.release_review and features.workspace_panels %}
+{% project_file_if features.workspace_lifecycle or features.workspace_notifications or features.workspace_panel_actions %}
+{% project_file_if features.workspace_focus_tracking or features.workspace_notifications or features.workspace_panel_actions or features.workspace_panel_reopening %}
+{% project_file_if features.workspace_focus_tracking or features.workspace_panel_actions or features.workspace_panel_reopening or features.workspace_toast_path_actions %}
 package ca.teamdman.sfm.client.action;
 
 import ca.teamdman.sfm.client.explorer.SFMPath;

@@ -1,3 +1,5 @@
+{% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
+{% project_file_if features.client_manager and features.game_puppet_runtime and features.multiplayer_packets and features.touch_display %}
 package ca.teamdman.sfm.gametest;
 
 import ca.teamdman.sfm.common.event_bus.SFMSubscribeEvent;

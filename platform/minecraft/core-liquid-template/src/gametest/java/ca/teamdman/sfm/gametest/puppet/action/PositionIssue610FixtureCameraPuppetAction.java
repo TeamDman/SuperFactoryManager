@@ -1,3 +1,4 @@
+{% project_file_if targets.mc_1_21_1 and features.game_puppet_runtime and features.issue_610_visual_evidence %}
 package ca.teamdman.sfm.gametest.puppet.action;
 
 import ca.teamdman.sfm.gametest.puppet.ISFMGamePuppetRuntime;

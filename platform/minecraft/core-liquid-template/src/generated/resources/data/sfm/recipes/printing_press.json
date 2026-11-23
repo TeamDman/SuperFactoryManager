@@ -1,0 +1,76 @@
+{% project_file_path_if targets.mc_1_21_0 or targets.mc_1_21_1 or targets.mc_26_1_2 'src/generated/resources/data/sfm/recipe/printing_press.json' %}
+{
+  "type": "minecraft:crafting_shaped",
+{% if targets.mc_1_19_4 or targets.mc_1_20 or targets.mc_1_20_1 or targets.mc_1_20_2 or targets.mc_1_20_3 or targets.mc_1_20_4 or targets.mc_1_21_0 or targets.mc_1_21_1 or targets.mc_26_1_2 %}
+  "category": "misc",
+{% endif %}
+  "key": {
+{% if targets.mc_26_1_2 %}
+    "a": "minecraft:anvil",
+    "g": "minecraft:iron_bars",
+    "i": "#c:dyes/black",
+    "p": "minecraft:light_weighted_pressure_plate",
+    "s": "minecraft:stone",
+    "x": "minecraft:piston"
+{% elsif targets.mc_1_21_0 or targets.mc_1_21_1 %}
+    "a": {
+      "item": "minecraft:anvil"
+    },
+    "g": {
+      "item": "minecraft:iron_bars"
+    },
+    "i": {
+      "tag": "c:dyes/black"
+    },
+    "p": {
+      "item": "minecraft:light_weighted_pressure_plate"
+    },
+    "s": {
+      "item": "minecraft:stone"
+    },
+    "x": {
+      "item": "minecraft:piston"
+    }
+{% else %}
+    "a": {
+      "item": "minecraft:anvil"
+    },
+    "g": {
+      "item": "minecraft:iron_bars"
+    },
+    "i": {
+      "tag": "forge:dyes/black"
+    },
+    "p": {
+      "item": "minecraft:light_weighted_pressure_plate"
+    },
+    "s": {
+      "item": "minecraft:stone"
+    },
+    "x": {
+      "item": "minecraft:piston"
+    }
+{% endif %}
+  },
+  "pattern": [
+    "pip",
+    "sas",
+    "gxg"
+  ],
+  "result": {
+{% if targets.mc_26_1_2 %}
+    "id": "sfm:printing_press"
+  }
+{% elsif targets.mc_1_21_0 or targets.mc_1_21_1 %}
+    "count": 1,
+    "id": "sfm:printing_press"
+  }
+{% elsif targets.mc_1_19_2 or targets.mc_1_20_3 or targets.mc_1_20_4 %}
+    "item": "sfm:printing_press"
+  }
+{% else %}
+    "item": "sfm:printing_press"
+  },
+  "show_notification": true
+{% endif %}
+}

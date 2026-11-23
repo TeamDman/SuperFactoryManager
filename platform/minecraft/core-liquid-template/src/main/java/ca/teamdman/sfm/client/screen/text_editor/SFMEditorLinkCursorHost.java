@@ -1,3 +1,5 @@
+{% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
+{% project_file_if features.canvas_text_editor and features.editor_document_panels and features.java_symbols %}
 package ca.teamdman.sfm.client.screen.text_editor;
 
 import org.lwjgl.glfw.GLFW;

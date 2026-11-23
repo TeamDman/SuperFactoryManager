@@ -1,0 +1,11 @@
+{
+{% if targets.mc_26_1_2 %}
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "sfm:item/form"
+  }
+{% else %}
+  "parent": "minecraft:builtin/entity",
+  "gui_light": "front"
+{% endif %}
+}

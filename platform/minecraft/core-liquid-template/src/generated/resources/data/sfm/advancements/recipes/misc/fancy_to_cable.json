@@ -1,0 +1,90 @@
+{% project_file_path_if targets.mc_26_1_2 and !features.recipe_namespace 'src/generated/resources/data/minecraft/advancement/recipes/misc/fancy_to_cable.json' %}
+{% project_file_path_if targets.mc_1_21_0 or targets.mc_1_21_1 or targets.mc_26_1_2 and features.recipe_namespace 'src/generated/resources/data/sfm/advancement/recipes/misc/fancy_to_cable.json' %}
+{% project_file_path_if targets.mc_1_19_2 'src/generated/resources/data/sfm/advancements/recipes/sfm/fancy_to_cable.json' %}
+{% if features.recipe_namespace %}
+{% if targets.mc_26_1_2 %}
+{% issue 527 %}
+{% issue 621 %}
+{% endif %}
+{% endif %}
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_chest": {
+      "conditions": {
+        "items": [
+          {
+{% if targets.mc_1_21_0 or targets.mc_1_21_1 or targets.mc_26_1_2 %}
+            "items": "#c:chests"
+{% else %}
+            "tag": "forge:chests"
+{% endif %}
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_iron_ingot": {
+      "conditions": {
+        "items": [
+          {
+{% if targets.mc_1_21_0 or targets.mc_1_21_1 or targets.mc_26_1_2 %}
+            "items": "minecraft:iron_ingot"
+{% else %}
+            "items": [
+              "minecraft:iron_ingot"
+            ]
+{% endif %}
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_the_recipe": {
+      "conditions": {
+{% if features.recipe_namespace %}
+        "recipe": "sfm:fancy_to_cable"
+{% else %}
+{% if targets.mc_26_1_2 %}
+        "recipe": "minecraft:fancy_to_cable"
+{% else %}
+        "recipe": "sfm:fancy_to_cable"
+{% endif %}
+{% endif %}
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    }
+  },
+  "requirements": [
+    [
+{% if targets.mc_1_20_2 or targets.mc_1_20_3 or targets.mc_1_20_4 or targets.mc_1_21_0 or targets.mc_1_21_1 or targets.mc_26_1_2 %}
+      "has_the_recipe",
+{% endif %}
+      "has_iron_ingot",
+{% if targets.mc_1_19_2 or targets.mc_1_19_4 or targets.mc_1_20 or targets.mc_1_20_1 %}
+      "has_chest",
+      "has_the_recipe"
+{% else %}
+      "has_chest"
+{% endif %}
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+{% if features.recipe_namespace %}
+      "sfm:fancy_to_cable"
+{% else %}
+{% if targets.mc_26_1_2 %}
+      "minecraft:fancy_to_cable"
+{% else %}
+      "sfm:fancy_to_cable"
+{% endif %}
+{% endif %}
+    ]
+{% if targets.mc_1_20 or targets.mc_1_20_1 or targets.mc_1_20_2 %}
+  },
+  "sends_telemetry_event": false
+{% else %}
+  }
+{% endif %}
+}

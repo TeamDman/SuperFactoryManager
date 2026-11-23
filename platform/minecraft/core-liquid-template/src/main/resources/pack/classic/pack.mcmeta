@@ -1,0 +1,52 @@
+{
+{% if targets.mc_1_19_2 %}
+{% no_final_newline %}
+  "pack": {
+    "pack_format": 9,
+    "description": "Classic SFM Textures"
+  }
+}
+{% elsif targets.mc_1_19_4 %}
+{% no_final_newline %}
+  "pack": {
+    "pack_format": 13,
+    "description": "Classic SFM Textures"
+  }
+}
+{% elsif targets.mc_1_20_2 %}
+{% no_final_newline %}
+  "pack": {
+    "pack_format": 18,
+    "description": "Classic SFM Textures"
+  }
+}
+{% elsif targets.mc_26_1_2 %}
+  "pack": {
+    "pack_format": 84,
+    "min_format": 84,
+    "max_format": 84,
+    "description": "Classic SFM Textures"
+  }
+}
+{% elsif targets.mc_1_20 or targets.mc_1_20_1 %}
+{% no_final_newline %}
+  "pack": {
+    "pack_format": 15,
+    "description": "Classic SFM Textures"
+  }
+}
+{% elsif targets.mc_1_20_3 or targets.mc_1_20_4 %}
+{% no_final_newline %}
+  "pack": {
+    "pack_format": 22,
+    "description": "Classic SFM Textures"
+  }
+}
+{% else %}
+{% no_final_newline %}
+  "pack": {
+    "pack_format": 34,
+    "description": "Classic SFM Textures"
+  }
+}
+{% endif %}

@@ -1,0 +1,50 @@
+{% project_file_path_if targets.mc_1_21_0 or targets.mc_1_21_1 or targets.mc_26_1_2 'src/generated/resources/data/sfm/advancement/recipes/misc/disk.json' %}
+{% project_file_path_if targets.mc_1_19_2 'src/generated/resources/data/sfm/advancements/recipes/sfm/disk.json' %}
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_redstone": {
+      "conditions": {
+        "items": [
+          {
+{% if targets.mc_1_21_0 or targets.mc_1_21_1 or targets.mc_26_1_2 %}
+            "items": "minecraft:redstone"
+{% else %}
+            "items": [
+              "minecraft:redstone"
+            ]
+{% endif %}
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_the_recipe": {
+      "conditions": {
+        "recipe": "sfm:disk"
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    }
+  },
+  "requirements": [
+    [
+{% if targets.mc_1_19_2 or targets.mc_1_19_4 or targets.mc_1_20 or targets.mc_1_20_1 %}
+      "has_redstone",
+      "has_the_recipe"
+{% else %}
+      "has_the_recipe",
+      "has_redstone"
+{% endif %}
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "sfm:disk"
+    ]
+{% if targets.mc_1_20 or targets.mc_1_20_1 or targets.mc_1_20_2 %}
+  },
+  "sends_telemetry_event": false
+{% else %}
+  }
+{% endif %}
+}

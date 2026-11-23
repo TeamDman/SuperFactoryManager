@@ -1,3 +1,5 @@
+{% project_file_if features.canvas_text_editor or features.client_theme or features.timeline_panels %}
+{% project_file_if features.canvas_text_editor or features.timeline_panels or features.workspace_panels %}
 package ca.teamdman.sfm.client.screen;
 
 {% case minecraft_version %}

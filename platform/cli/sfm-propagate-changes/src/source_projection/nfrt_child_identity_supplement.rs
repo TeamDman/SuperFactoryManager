@@ -28,18 +28,18 @@ use std::str::from_utf8;
 use std::sync::Arc;
 
 const MANIFEST_PATH: &str =
-    "platform/minecraft/core-liquid-template/build/supplements/nfrt-child-identities.json";
+    "platform/minecraft/build-configuration/supplements/nfrt-child-identities.json";
 const SOURCE_LIBRARIES_PATH: &str =
-    "platform/minecraft/core-liquid-template/build/supplements/nfrt-source-library-identities.json";
+    "platform/minecraft/build-configuration/supplements/nfrt-source-library-identities.json";
 #[cfg(test)]
 const MANIFEST: &str = include_str!(
-    "../../../../../platform/minecraft/core-liquid-template/build/supplements/nfrt-child-identities.json"
+    "../../../../../platform/minecraft/build-configuration/supplements/nfrt-child-identities.json"
 );
 const MANIFEST_SHA256: &str =
     "sha256:eabeb220e2cdfa3f3701e67a401472bd8a2f3adc696c9f300ef494a5ec4b81b2";
 #[cfg(test)]
 const SOURCE_LIBRARIES: &str = include_str!(
-    "../../../../../platform/minecraft/core-liquid-template/build/supplements/nfrt-source-library-identities.json"
+    "../../../../../platform/minecraft/build-configuration/supplements/nfrt-source-library-identities.json"
 );
 const SOURCE_LIBRARIES_SHA256: &str =
     "sha256:41ee3807912c5202a927654f257ef634432ccbd30f677e010a49e8018114a688";
@@ -1123,8 +1123,6 @@ fn refuse_refresh(refresh: bool) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::source_projection::candidate_lock::checked_file;
-    use crate::source_projection::core_slice_test_support::read_bounded;
     use crate::source_projection::released_native_inputs::ReleasedNativeRequest;
     use crate::source_projection::released_native_inputs::prepare_released_native_inputs;
     use std::cell::Cell;
@@ -1180,23 +1178,22 @@ mod tests {
             sha256(RECIPE_REVIEW.as_bytes()) == RECIPE_REVIEW_SHA256,
             "original recipe fixture changed"
         );
-        let recipe = facet_json::from_str::<Recipes>(RECIPE_REVIEW)?
-            .targets
-            .into_iter()
-            .find(|recipe| recipe.target == target)
-            .ok_or_else(|| eyre::eyre!("unknown fixture target"))?;
-        let repository = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .ancestors()
-            .nth(3)
-            .ok_or_else(|| eyre::eyre!("CLI fixture repository missing"))?;
+        let recipe = facet_json::from_str::<Recipes>(
+            &super::super::released_native_inputs::historical_configuration()?,
+        )?
+        .targets
+        .into_iter()
+        .find(|recipe| recipe.target == target)
+        .ok_or_else(|| eyre::eyre!("unknown fixture target"))?;
         // The historical weak-byte refusal must retain its originally reviewed lock.
         let raw = if target == "26.1.2" {
             include_bytes!("fixtures/released-2612-original-schema2.json").to_vec()
         } else {
-            read_bounded(
-                &checked_file(repository, &recipe.source_lock.path)?,
-                1024 * 1024,
-            )?
+            crate::source_projection::core_release_project_role_fixtures::projected_test_lock(
+                &recipe.target,
+                2,
+            )
+            .to_vec()
         };
         let roles = super::super::core_release_project_role_fixtures::release_project_role_outputs(
             &recipe.target,

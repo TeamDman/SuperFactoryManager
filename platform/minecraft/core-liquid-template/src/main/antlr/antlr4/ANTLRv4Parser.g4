@@ -1,3 +1,4 @@
+{% project_file_if features.canvas_text_editor %}
 /*
  * [The "BSD license"]
  *  Copyright (c) 2012-2014 Terence Parr

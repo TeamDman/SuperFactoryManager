@@ -62,7 +62,7 @@ impl TestArgs {
         homes: &InvocationHomes,
     ) -> eyre::Result<CliOutput> {
         if let TestCommand::Preflight(args) = self.command {
-            return args.invoke(&cancellation_token, homes.cache_home()?);
+            return args.invoke(&cancellation_token, invocation_dir, homes.cache_home()?);
         }
         let app_home = homes.app_home();
         match self.command {

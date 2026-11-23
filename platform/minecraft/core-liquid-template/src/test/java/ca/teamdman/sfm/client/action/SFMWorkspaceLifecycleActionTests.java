@@ -1,3 +1,7 @@
+{% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
+{% project_file_if features.client_actions and features.workspace_lifecycle and features.workspace_panel_actions %}
+{% project_file_if features.workspace_panel_reopening and features.workspace_panels and features.workspace_stack_controls %}
+{% project_file_if features.typed_command_palette or features.workspace_panel_entry_controls %}
 package ca.teamdman.sfm.client.action;
 
 {% if features.typed_command_palette %}

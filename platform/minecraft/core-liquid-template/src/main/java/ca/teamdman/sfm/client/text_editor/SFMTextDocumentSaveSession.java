@@ -1,3 +1,5 @@
+{% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
+{% project_file_if features.editor_async_save %}
 package ca.teamdman.sfm.client.text_editor;
 
 import ca.teamdman.sfm.common.localization.LocalizationEntry;

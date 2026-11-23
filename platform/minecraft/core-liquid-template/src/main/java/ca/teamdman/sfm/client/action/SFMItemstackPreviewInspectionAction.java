@@ -1,3 +1,10 @@
+{% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
+{% project_file_if features.client_actions and features.theme_preview_rules %}
+{% project_file_if features.canvas_text_editor or features.clipboard_action_commands %}
+{% project_file_if features.clipboard_action_commands or features.editor_document_panels %}
+{% project_file_if features.clipboard_action_commands or features.workspace_panel_actions %}
+{% project_file_if features.clipboard_action_commands or features.workspace_panel_reopening %}
+{% project_file_if features.clipboard_action_commands or features.workspace_stack_controls %}
 package ca.teamdman.sfm.client.action;
 
 import ca.teamdman.sfm.client.theme.preview.*;

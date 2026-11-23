@@ -27,15 +27,15 @@ fn fixture(
 ) -> eyre::Result<(Fixture, BuildPlan)> {
     let (raw, slot, loader): (&[u8], usize, &str) = match version {
         "1.20.3" => (
-            include_bytes!(
-                "../../../../../minecraft/core-liquid-template/build/lockfiles/1.20.3/schema-4.json"
+            crate::source_projection::core_release_project_role_fixtures::projected_test_lock(
+                "1.20.3", 4,
             ),
             5,
             "20.3.8-beta",
         ),
         "1.20.4" => (
-            include_bytes!(
-                "../../../../../minecraft/core-liquid-template/build/lockfiles/1.20.4/schema-4.json"
+            crate::source_projection::core_release_project_role_fixtures::projected_test_lock(
+                "1.20.4", 4,
             ),
             6,
             "20.4.231",
@@ -55,13 +55,13 @@ fn fixture(
         [
             (
                 "sfm-toolchain.lock.json",
-                "build/proof/lock.json",
+                "sfm-toolchain.lock.json",
                 raw.as_bytes(),
                 false,
             ),
             (
                 "gradle.properties",
-                "build/proof/properties",
+                "gradle.properties",
                 properties.as_bytes(),
                 false,
             ),

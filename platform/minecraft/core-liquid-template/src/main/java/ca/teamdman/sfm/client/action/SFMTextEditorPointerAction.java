@@ -1,3 +1,5 @@
+{% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
+{% project_file_if features.client_actions and features.editor_pointer_actions %}
 package ca.teamdman.sfm.client.action;
 
 {% if features.canvas_text_editor %}

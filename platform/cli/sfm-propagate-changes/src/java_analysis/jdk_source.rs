@@ -1278,9 +1278,14 @@ mod tests {
 
     #[test]
     fn generated_legacy_release_lockfile_uses_selected_exact_jdk_home() {
-        assert_unpinned_lockfile_uses_selected_home(include_str!(
-            "../../../../minecraft/core-liquid-template/build/lockfiles/1.21.0/schema-2.json"
-        ));
+        assert_unpinned_lockfile_uses_selected_home(
+            std::str::from_utf8(
+                crate::source_projection::core_release_project_role_fixtures::projected_test_lock(
+                    "1.21.0", 2,
+                ),
+            )
+            .unwrap(),
+        );
     }
 
     #[test]
@@ -1338,9 +1343,12 @@ mod tests {
         std::fs::create_dir_all(&selected_home).expect("selected JDK home");
         std::fs::write(
             project_root.join("sfm-toolchain.lock.json"),
-            include_str!(
-                "../../../../minecraft/core-liquid-template/build/lockfiles/1.21.0/schema-2.json"
-            ),
+            std::str::from_utf8(
+                crate::source_projection::core_release_project_role_fixtures::projected_test_lock(
+                    "1.21.0", 2,
+                ),
+            )
+            .unwrap(),
         )
         .expect("real release lockfile");
         let error = JdkSourceDomain::resolve_generated_project_with_java_selection(

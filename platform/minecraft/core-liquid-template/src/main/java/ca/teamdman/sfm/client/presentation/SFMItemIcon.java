@@ -1,3 +1,4 @@
+{% project_file_if features.client_actions or features.client_theme or features.file_explorer or features.legacy_file_explorer %}
 package ca.teamdman.sfm.client.presentation;
 
 {% case minecraft_version %}

@@ -1,3 +1,5 @@
+{% project_file_unless targets.mc_1_19_2 or targets.mc_1_19_4 %}
+{% project_file_if features.workspace_legacy_open_action and features.workspace_panels %}
 package ca.teamdman.sfm.client.action;
 
 {% case minecraft_version %}

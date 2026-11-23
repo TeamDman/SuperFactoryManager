@@ -1,3 +1,10 @@
+{% project_file_if features.file_explorer or targets.mc_1_20 or targets.mc_1_20_1 or targets.mc_1_20_2 or targets.mc_1_20_3 or targets.mc_1_20_4 or targets.mc_1_21_0 or targets.mc_1_21_1 or targets.mc_26_1_2 %}
+{% project_file_if features.game_puppet_runtime %}
+{% project_file_if features.icon_rules or targets.mc_1_20 or targets.mc_1_20_1 or targets.mc_1_20_2 or targets.mc_1_20_3 or targets.mc_1_20_4 or targets.mc_1_21_0 or targets.mc_1_21_1 or targets.mc_26_1_2 %}
+{% project_file_if features.legacy_file_explorer or targets.mc_1_19_2 or targets.mc_1_19_4 %}
+{% project_file_if features.workspace_panels %}
+{% project_file_if features.client_actions or features.client_theme %}
+{% project_file_if features.client_theme or features.command_palette %}
 package ca.teamdman.sfm.gametest.puppet.action;
 
 {% case minecraft_version %}

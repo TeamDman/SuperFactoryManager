@@ -2,7 +2,6 @@
 use eyre::Result;
 use eyre::ensure;
 use sfm_propagate_changes::source_projection::core_catalog::CoreCatalog;
-use sfm_propagate_changes::source_projection::core_inputs::CORE_METADATA_PATH;
 use sfm_propagate_changes::source_projection::core_inputs::CORE_ROOT;
 use sfm_propagate_changes::source_projection::core_inputs::CoreProjectInputs;
 use sfm_propagate_changes::source_projection::core_inputs::collect_core_artifacts;
@@ -42,10 +41,7 @@ fn main() -> Result<()> {
     let repo = Path::new(&args[0]);
     let loaded = CoreCatalog::load(repo, repo)?;
     let context = loaded.context(&args[1])?;
-    let metadata = CoreProjectInputs::from_json(
-        &fs::read_to_string(repo.join(CORE_METADATA_PATH))?,
-        &loaded.feature_registry,
-    )?;
+    let metadata = CoreProjectInputs::for_catalog(&loaded)?;
     let core = repo.join(CORE_ROOT);
     let selection = select_core_inputs(&metadata, &context, &discover_core_source_files(&core)?)?;
     let artifacts = collect_core_artifacts(&core, &selection, &context)?;

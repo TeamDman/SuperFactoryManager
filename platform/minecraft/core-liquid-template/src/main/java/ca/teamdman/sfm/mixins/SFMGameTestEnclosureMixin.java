@@ -1,3 +1,5 @@
+{% project_file_if targets.mc_1_21_0 or targets.mc_1_21_1 or targets.mc_26_1_2 %}
+{% project_file_if features.game_puppet_runtime %}
 package ca.teamdman.sfm.mixins;
 
 import ca.teamdman.sfm.SFM;

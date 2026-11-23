@@ -1,3 +1,5 @@
+{% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
+{% project_file_if features.context_actions or features.editor_documents or features.java_symbols %}
 package ca.teamdman.sfm.client.context;
 
 import ca.teamdman.sfm.client.explorer.SFMPath;

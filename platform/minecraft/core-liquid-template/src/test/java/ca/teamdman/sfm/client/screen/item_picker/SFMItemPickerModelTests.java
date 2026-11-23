@@ -1,3 +1,4 @@
+{% project_file_if features.item_picker and features.workspace_panels %}
 package ca.teamdman.sfm.client.screen.item_picker;
 
 {% case minecraft_version %}

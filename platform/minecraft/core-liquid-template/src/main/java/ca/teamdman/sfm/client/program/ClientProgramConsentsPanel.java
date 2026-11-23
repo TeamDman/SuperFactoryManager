@@ -1,3 +1,6 @@
+{% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
+{% project_file_if features.client_actions and features.client_program_consent and features.confirmation_review_callbacks %}
+{% project_file_if features.workspace_panel_lookup and features.workspace_panels and features.workspace_widget_hosts %}
 package ca.teamdman.sfm.client.program;
 
 import ca.teamdman.sfm.client.screen.SFMConfirmationScreen;

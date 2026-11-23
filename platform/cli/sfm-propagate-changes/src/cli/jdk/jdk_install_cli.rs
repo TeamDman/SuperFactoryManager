@@ -75,7 +75,7 @@ impl JdkInstallArgs {
         let (repo_root, key) = SfmRepoPath::for_projection(&project_root)?;
         let project = collect_catalog_project(&repo_root, invocation_dir, &key)?.check_current()?;
         let selected = project.selected_input("sfm-toolchain.lock.json")?;
-        let raw = selected.require_exact_copy()?;
+        let raw = selected.output_bytes();
         let pins = read_jdk_pins(from_utf8(raw)?)?
             .ok_or_else(|| eyre::eyre!("selected project has no pinned SDK catalog"))?;
         let platform =

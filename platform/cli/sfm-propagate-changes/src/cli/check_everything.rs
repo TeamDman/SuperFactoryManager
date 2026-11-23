@@ -7,7 +7,7 @@ use crate::cli::output::CliOutput;
 use crate::jar_build::java_trust::JavaTrust;
 use crate::source_projection::core_catalog::CoreCatalog;
 use crate::source_projection::core_features::FEATURE_DEFINITIONS_PATH;
-use crate::source_projection::core_inputs::CORE_METADATA_PATH;
+use crate::source_projection::core_inputs::CORE_ROOT;
 use crate::source_projection::projection_definition::ProjectionDefinition;
 use crate::source_projection::projection_definitions::CATALOG_PATH;
 use eyre::Context;
@@ -681,15 +681,14 @@ fn sync_authoring_stable(
     before: &BTreeMap<String, String>,
     after: &BTreeMap<String, String>,
 ) -> eyre::Result<bool> {
-    let core = "platform/minecraft/core-liquid-template";
-    Ok(["core_tree", "catalog", "project_inputs", "cli"]
+    Ok(["core_tree", "catalog", "feature_definitions", "cli"]
         .iter()
         .all(|name| before.get(*name) == after.get(*name))
         && hash_bytes(&git_bytes(
             &ctx.root,
-            &["diff", "--binary", "HEAD", "--", core],
+            &["diff", "--binary", "HEAD", "--", CORE_ROOT],
         )?) == before["sync_core_diff"]
-        && hash_untracked(&ctx.root, &[core])? == before["sync_core_untracked"])
+        && hash_untracked(&ctx.root, &[CORE_ROOT])? == before["sync_core_untracked"])
 }
 
 fn invalidation(dir: &Path, inputs: &BTreeMap<String, String>) -> eyre::Result<String> {
@@ -1072,27 +1071,34 @@ fn input_state(
 ) -> eyre::Result<BTreeMap<String, String>> {
     let mut fingerprints = BTreeMap::new();
     fingerprints.insert("java_trust".to_owned(), JavaTrust::environment_identity()?);
-    let core = "platform/minecraft/core-liquid-template";
     let project_relative = project
         .strip_prefix(&ctx.root)?
         .to_string_lossy()
         .replace('\\', "/");
     fingerprints.insert(
         "core_tree".to_owned(),
-        git(&ctx.root, &["rev-parse", &format!("HEAD:{core}")])?
-            .trim()
-            .to_owned(),
+        hash_bytes(&git_bytes(
+            &ctx.root,
+            &["ls-tree", "HEAD", "--", CORE_ROOT],
+        )?),
     );
     fingerprints.insert(
         "source_diff".to_owned(),
         hash_bytes(&git_bytes(
             &ctx.root,
-            &["diff", "--binary", "HEAD", "--", core, &project_relative],
+            &[
+                "diff",
+                "--binary",
+                "HEAD",
+                "--",
+                CORE_ROOT,
+                &project_relative,
+            ],
         )?),
     );
     fingerprints.insert(
         "untracked".to_owned(),
-        hash_untracked(&ctx.root, &[core, &project_relative])?,
+        hash_untracked(&ctx.root, &[CORE_ROOT, &project_relative])?,
     );
     fingerprints.insert("project_source".to_owned(), hash_project_sources(project)?);
     if stage == Stage::Sync {
@@ -1100,17 +1106,16 @@ fn input_state(
             "sync_core_diff".to_owned(),
             hash_bytes(&git_bytes(
                 &ctx.root,
-                &["diff", "--binary", "HEAD", "--", core],
+                &["diff", "--binary", "HEAD", "--", CORE_ROOT],
             )?),
         );
         fingerprints.insert(
             "sync_core_untracked".to_owned(),
-            hash_untracked(&ctx.root, &[core])?,
+            hash_untracked(&ctx.root, &[CORE_ROOT])?,
         );
     }
     for (name, path) in [
         ("catalog", ctx.root.join(CATALOG_PATH)),
-        ("project_inputs", ctx.root.join(CORE_METADATA_PATH)),
         (
             "feature_definitions",
             ctx.root.join(FEATURE_DEFINITIONS_PATH),

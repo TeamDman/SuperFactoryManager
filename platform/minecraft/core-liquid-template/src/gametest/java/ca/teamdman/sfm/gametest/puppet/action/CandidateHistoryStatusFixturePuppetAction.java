@@ -1,3 +1,7 @@
+{% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
+{% project_file_if features.game_puppet_runtime and features.timeline_panels and features.timeline_wrapper_transparency %}
+{% project_file_if features.trajectory_panels and features.workspace_panels %}
+{% project_file_if features.workspace_focus_tracking or features.workspace_panel_actions %}
 package ca.teamdman.sfm.gametest.puppet.action;
 
 import ca.teamdman.sfm.client.history.SFMCandidateHistoryContract;

@@ -1,3 +1,4 @@
+{% project_file_if features.terminal_properties or features.terminal_remote or features.terminal_vox_runtime or features.touch_display_terminal_mount %}
 package ca.teamdman.sfm.client.terminal;
 
 import java.util.Arrays;

@@ -207,80 +207,80 @@ mod development_project_tests {
                 "1.20.2",
                 "1.20.2",
                 "20.2.86",
-                include_bytes!(
-                    "../../../../minecraft/core-liquid-template/build/lockfiles/1.20.2/schema-4.json"
+                crate::source_projection::core_release_project_role_fixtures::projected_test_lock(
+                    "1.20.2", 4,
                 ),
             ),
             (
                 "1.20.3",
                 "1.20.3",
                 "20.3.8-beta",
-                include_bytes!(
-                    "../../../../minecraft/core-liquid-template/build/lockfiles/1.20.3/schema-4.json"
+                crate::source_projection::core_release_project_role_fixtures::projected_test_lock(
+                    "1.20.3", 4,
                 ),
             ),
             (
                 "1.20.4",
                 "1.20.4",
                 "20.4.231",
-                include_bytes!(
-                    "../../../../minecraft/core-liquid-template/build/lockfiles/1.20.4/schema-4.json"
+                crate::source_projection::core_release_project_role_fixtures::projected_test_lock(
+                    "1.20.4", 4,
                 ),
             ),
             (
                 "1.21.0",
                 "1.21",
                 "21.0.143",
-                include_bytes!(
-                    "../../../../minecraft/core-liquid-template/build/lockfiles/1.21.0/schema-4.json"
+                crate::source_projection::core_release_project_role_fixtures::projected_test_lock(
+                    "1.21.0", 4,
                 ),
             ),
             (
                 "1.21.1",
                 "1.21.1",
                 "21.1.206",
-                include_bytes!(
-                    "../../../../minecraft/core-liquid-template/build/lockfiles/1.21.1/schema-4.json"
+                crate::source_projection::core_release_project_role_fixtures::projected_test_lock(
+                    "1.21.1", 4,
                 ),
             ),
             (
                 "26.1.2",
                 "26.1.2",
                 "26.1.2.72",
-                include_bytes!(
-                    "../../../../minecraft/core-liquid-template/build/lockfiles/26.1.2/schema-4.json"
+                crate::source_projection::core_release_project_role_fixtures::projected_test_lock(
+                    "26.1.2", 4,
                 ),
             ),
         ];
         let mut fixture = Fixture::new();
         let supplement_root = fixture
             .repository()
-            .join("platform/minecraft/core-liquid-template/build/supplements");
+            .join("platform/minecraft/build-configuration/supplements");
         std::fs::create_dir_all(&supplement_root)?;
         std::fs::write(
             supplement_root.join("nfrt-child-identities.json"),
             include_bytes!(
-                "../../../../minecraft/core-liquid-template/build/supplements/nfrt-child-identities.json"
+                "../../../../minecraft/build-configuration/supplements/nfrt-child-identities.json"
             ),
         )?;
         std::fs::write(
             supplement_root.join("nfrt-source-library-identities.json"),
             include_bytes!(
-                "../../../../minecraft/core-liquid-template/build/supplements/nfrt-source-library-identities.json"
+                "../../../../minecraft/build-configuration/supplements/nfrt-source-library-identities.json"
             ),
         )?;
         for (index, (target, minecraft, loader, raw)) in cases.into_iter().enumerate() {
             fixture.set_project_file_for(
                 target,
                 "sfm-toolchain.lock.json",
-                &format!("build/proof/{target}/lock.json"),
+                "sfm-toolchain.lock.json",
                 raw,
                 false,
             )?;
             fixture.set_project_file_for(
                 target,
                 "gradle.properties",
-                &format!("build/proof/{target}/gradle.properties"),
+                "gradle.properties",
                 format!(
                     "minecraft_version={minecraft}\nneo_version={loader}\nmod_version=4.34.0\n"
                 )
@@ -327,22 +327,22 @@ mod development_project_tests {
             (
                 "1.19.4",
                 "45.0.42",
-                include_bytes!(
-                    "../../../../minecraft/core-liquid-template/build/lockfiles/1.19.4/schema-4.json"
+                crate::source_projection::core_release_project_role_fixtures::projected_test_lock(
+                    "1.19.4", 4,
                 ),
             ),
             (
                 "1.20",
                 "46.0.10",
-                include_bytes!(
-                    "../../../../minecraft/core-liquid-template/build/lockfiles/1.20/schema-4.json"
+                crate::source_projection::core_release_project_role_fixtures::projected_test_lock(
+                    "1.20", 4,
                 ),
             ),
             (
                 "1.20.1",
                 "47.1.65",
-                include_bytes!(
-                    "../../../../minecraft/core-liquid-template/build/lockfiles/1.20.1/schema-4.json"
+                crate::source_projection::core_release_project_role_fixtures::projected_test_lock(
+                    "1.20.1", 4,
                 ),
             ),
         ];
@@ -351,14 +351,14 @@ mod development_project_tests {
             fixture.set_project_file_for(
                 target,
                 "sfm-toolchain.lock.json",
-                &format!("build/proof/{target}/dev-lock.json"),
+                "sfm-toolchain.lock.json",
                 lock,
                 false,
             )?;
             fixture.set_project_file_for(
                 target,
                 "gradle.properties",
-                &format!("build/proof/{target}/gradle.properties"),
+                "gradle.properties",
                 format!(
                     "minecraft_version={target}\nneo_version={loader_version}\nmod_version=4.34.0\n"
                 )
@@ -386,14 +386,14 @@ mod development_project_tests {
     #[test]
     fn checked_development_owner_keeps_profile_cache_and_mutation_guards() -> eyre::Result<()> {
         let fixture = Fixture::new();
-        let raw = include_bytes!(
-            "../../../../minecraft/core-liquid-template/build/lockfiles/1.19.2/schema-4.json"
+        let raw = crate::source_projection::core_release_project_role_fixtures::projected_test_lock(
+            "1.19.2", 4,
         );
         let mut fixture = fixture;
         fixture.set_project_file_for(
             "1.19.2",
             "sfm-toolchain.lock.json",
-            "build/proof/dev-lock.json",
+            "sfm-toolchain.lock.json",
             raw,
             false,
         )?;
@@ -429,9 +429,9 @@ mod development_project_tests {
         fixture.set_project_file_for(
             "1.19.2",
             "sfm-toolchain.lock.json",
-            "build/proof/dev-lock.json",
-            include_bytes!(
-                "../../../../minecraft/core-liquid-template/build/lockfiles/1.19.2/schema-4.json"
+            "sfm-toolchain.lock.json",
+            crate::source_projection::core_release_project_role_fixtures::projected_test_lock(
+                "1.19.2", 4,
             ),
             false,
         )?;

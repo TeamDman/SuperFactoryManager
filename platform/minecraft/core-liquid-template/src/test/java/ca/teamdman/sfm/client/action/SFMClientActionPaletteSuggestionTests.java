@@ -1,3 +1,4 @@
+{% project_file_if features.client_actions and features.command_palette %}
 package ca.teamdman.sfm.client.action;
 
 {% case minecraft_version %}

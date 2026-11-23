@@ -1,3 +1,10 @@
+{% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
+{% project_file_if features.canvas_text_editor and features.command_palette and features.context_actions %}
+{% project_file_if features.editor_document_panels and features.editor_documents and features.file_explorer %}
+{% project_file_if features.game_puppet_runtime and features.java_symbols and features.release_review %}
+{% project_file_if features.workspace_panel_reopening and features.workspace_panels %}
+{% project_file_if features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% project_file_if features.screen_diagnostics or features.workspace_panel_measurement or features.workspace_panel_metadata or features.workspace_widget_hosts %}
 package ca.teamdman.sfm.gametest.puppet.definition;
 
 import ca.teamdman.sfm.client.screen.workspace.SFMScreenMultiplexer;

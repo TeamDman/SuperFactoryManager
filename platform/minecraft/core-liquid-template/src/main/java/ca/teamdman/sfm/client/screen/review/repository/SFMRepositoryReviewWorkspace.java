@@ -1,3 +1,6 @@
+{% project_file_unless targets.mc_1_19_2 or targets.mc_1_19_4 %}
+{% project_file_if features.client_theme and features.legacy_file_explorer and features.legacy_repository_review %}
+{% project_file_if features.workspace_panels %}
 package ca.teamdman.sfm.client.screen.review.repository;
 import ca.teamdman.sfm.client.review.repository.SFMRepositoryReviewRepository;
 import ca.teamdman.sfm.client.screen.workspace.SFMScreenMultiplexer;

@@ -1,3 +1,4 @@
+{% project_file_if targets.mc_1_19_2 and features.gametest_sides and features.manager_operator_queries %}
 package ca.teamdman.sfm.common.net;
 
 import ca.teamdman.sfm.SFM;

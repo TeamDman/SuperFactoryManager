@@ -45,25 +45,35 @@ def main():
         destination.parent.mkdir(parents=True, exist_ok=True)
         destination.write_bytes(subprocess.check_output(['git', 'show', BEFORE + ':' + path], cwd=args.repo_root))
     catalog = json.loads((args.repo_root / 'platform/minecraft/projections.json').read_text())
-    keys = sorted(k for k, value in catalog.items() if value['environment'] == 'dev')
+    prior_catalog = json.loads((baseline / 'platform/minecraft/projections.json').read_bytes())
+    keys = sorted(k for k, value in prior_catalog.items() if value['environment'] == 'dev')
+    assert all(k in catalog for k in keys)
     assert len(keys) == 34
     receipt = {'status': 'running', 'baseline': BEFORE,
                'cli_sha256': sha(args.cli.read_bytes()), 'compiled': False,
-               'scope': 'canonical Java render bytes; actual file membership is covered by the Rust catalog test',
+               'scope': 'rendered Java and guarded file omissions in the historical development catalog',
                'renders': {}}
     target = args.output / 'receipt.json'
     target.write_text(json.dumps(receipt, indent=2) + '\n')
 
-    def render(root, key, path):
-        data = subprocess.check_output([str(args.cli), 'source', 'render', '--repo-root', str(root),
-                                        '--projection', key, '--file', path], timeout=30)
-        return json.loads(data)['rendered_content'].encode()
+    def render(root, key, path, omitted=False):
+        command = [str(args.cli), 'source', 'render', '--repo-root', str(root),
+                   '--projection', key, '--file', path]
+        result = subprocess.run(command, capture_output=True, timeout=30)
+        if omitted:
+            assert result.returncode and b'source preview requires a selected file:' in result.stderr, (key, path, result.stderr)
+            return None
+        result.check_returncode()
+        return json.loads(result.stdout)['rendered_content'].encode()
 
     def check(pair):
         key, path = pair
+        features = set(catalog[key]['features'])
+        if path in FILES[1:3] and 'game_puppet_runtime' not in features:
+            render(args.repo_root, key, path, omitted=True)
+            return key + '/' + path, {'omitted': True}
         old = render(baseline, key, path)
         new = render(args.repo_root, key, path)
-        features = set(catalog[key]['features'])
         exact = old == new
         inactive = ((path.endswith('/SFMScreenRenderUtils.java') and 'inspection_workspace' not in features)
                     or (path.endswith('/SFMGlobalBlockCapabilityProviders.java') and 'issue_610_portable_fixture' not in features))

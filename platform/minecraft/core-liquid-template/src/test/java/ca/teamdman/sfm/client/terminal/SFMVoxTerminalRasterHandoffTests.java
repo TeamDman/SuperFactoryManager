@@ -1,3 +1,5 @@
+{% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
+{% project_file_if features.terminal_vox_runtime %}
 package ca.teamdman.sfm.client.terminal;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

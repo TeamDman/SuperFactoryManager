@@ -47,7 +47,7 @@ pub(crate) fn execute(
             .check_current()?;
     let raw_lock = project
         .selected_input("sfm-toolchain.lock.json")?
-        .require_exact_copy()?
+        .output_bytes()
         .to_vec();
     if request.toolchain_lock.is_some() || !request.prepare_only {
         ensure!(
@@ -817,8 +817,10 @@ fn export_supported_catalog_cache(
         let raw = project.output_bytes("sfm-toolchain.lock.json")?.to_vec();
         let selected = &project.artifacts()["sfm-toolchain.lock.json"];
         ensure!(
-            selected.source_bytes == raw && selected.source_path.contains("/build/lockfiles/"),
-            "support cache lock must be an exact core lock copy"
+            selected.overlay.is_none()
+                && selected.source_path
+                    == "platform/minecraft/core-liquid-template/sfm-toolchain.lock.json",
+            "support cache expects the lock from the canonical toolchain lock template"
         );
         let identity = sha256(&raw);
         let gaps = if let Some(previous) = locks.get(&identity) {

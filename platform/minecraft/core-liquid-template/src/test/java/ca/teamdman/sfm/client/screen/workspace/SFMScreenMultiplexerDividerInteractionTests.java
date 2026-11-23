@@ -1,3 +1,5 @@
+{% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
+{% project_file_if features.workspace_dividers and features.workspace_panels %}
 package ca.teamdman.sfm.client.screen.workspace;
 
 import org.junit.jupiter.api.Test;

@@ -1,3 +1,4 @@
+{% project_file_if features.keyboard_profiles %}
 package ca.teamdman.sfm.client.screen;
 
 import ca.teamdman.sfm.client.action.SFMClientActionContext;

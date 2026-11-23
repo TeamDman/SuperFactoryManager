@@ -1,3 +1,5 @@
+{% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
+{% project_file_if features.context_actions and features.release_review %}
 package ca.teamdman.sfm.client.context;
 
 {% if features.editor_documents %}

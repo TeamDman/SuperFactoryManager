@@ -1,3 +1,4 @@
+{% project_file_if features.command_palette %}
 package ca.teamdman.sfm.client.screen;
 
 {% case minecraft_version %}

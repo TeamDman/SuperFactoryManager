@@ -1,3 +1,4 @@
+{% project_file_if features.client_theme or features.command_palette or features.file_explorer or features.legacy_file_explorer %}
 package ca.teamdman.sfm.client.presentation;
 
 {% if features.item_icon_context_safety %}

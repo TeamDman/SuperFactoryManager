@@ -1,3 +1,5 @@
+{% project_file_if targets.mc_1_19_2 and features.client_manager_gui and features.client_program_signing %}
+{% project_file_if features.game_puppet_runtime and features.gametest_static_names %}
 package ca.teamdman.sfm.gametest.puppet.definition;
 
 import ca.teamdman.sfm.gametest.SFMGameTestDefinition;

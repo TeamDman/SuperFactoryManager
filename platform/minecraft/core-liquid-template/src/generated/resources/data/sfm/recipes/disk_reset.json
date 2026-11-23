@@ -1,0 +1,15 @@
+{% project_file_path_unless features.recipe_namespace or targets.mc_1_21_0 or targets.mc_1_21_1 or targets.mc_26_1_2 'src/generated/resources/data/minecraft/recipes/disk_reset.json' %}
+{% project_file_path_unless features.recipe_namespace or targets.mc_1_19_2 or targets.mc_1_19_4 or targets.mc_1_20 or targets.mc_1_20_1 or targets.mc_1_20_2 or targets.mc_1_20_3 or targets.mc_1_20_4 'src/generated/resources/data/minecraft/recipe/disk_reset.json' %}
+{% project_file_path_if features.recipe_namespace and targets.mc_1_21_0 or features.recipe_namespace and targets.mc_1_21_1 or features.recipe_namespace and targets.mc_26_1_2 'src/generated/resources/data/sfm/recipe/disk_reset.json' %}
+{% if features.recipe_namespace %}
+{% issue 527 %}
+{% issue 621 %}
+{% endif %}
+{
+{% if targets.mc_1_19_2 or targets.mc_26_1_2 %}
+  "type": "sfm:disk_reset"
+{% else %}
+  "type": "sfm:disk_reset",
+  "category": "misc"
+{% endif %}
+}

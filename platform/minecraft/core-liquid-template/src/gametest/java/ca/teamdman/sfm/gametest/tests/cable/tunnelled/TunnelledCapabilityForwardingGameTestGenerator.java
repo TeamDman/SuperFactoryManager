@@ -1,3 +1,4 @@
+{% project_file_if features.extended_release_regressions %}
 package ca.teamdman.sfm.gametest.tests.cable.tunnelled;
 
 import ca.teamdman.sfm.common.capability.SFMBlockCapabilityDiscovery;

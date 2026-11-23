@@ -53,8 +53,6 @@ impl CatalogReleaseFixture {
         } else {
             "mods.toml"
         };
-        // Resources belong to the fixture's existing src/... source rule;
-        // project_files is reserved for non-source build inputs.
         let loader_metadata = fixture
             .repository()
             .join(CORE_ROOT)
@@ -109,7 +107,7 @@ impl CatalogReleaseFixture {
         self.owned.set_project_file_for(
             &self.target,
             "gradle.properties",
-            "build/release-fixture/gradle.properties",
+            "gradle.properties",
             bytes.as_bytes(),
             false,
         )

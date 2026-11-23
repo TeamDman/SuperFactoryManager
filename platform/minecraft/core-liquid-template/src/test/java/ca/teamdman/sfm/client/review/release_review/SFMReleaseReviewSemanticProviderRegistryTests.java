@@ -1,3 +1,6 @@
+{% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
+{% project_file_if features.editor_documents and features.release_review %}
+{% project_file_if features.client_actions or features.workspace_panels %}
 package ca.teamdman.sfm.client.review.release_review;
 
 import ca.teamdman.sfm.client.action.SFMClientActionContext;

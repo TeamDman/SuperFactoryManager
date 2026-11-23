@@ -1,3 +1,5 @@
+{% project_file_unless targets.mc_1_19_2 or targets.mc_1_19_4 %}
+{% project_file_if features.legacy_repository_review %}
 package ca.teamdman.sfm.client.review.repository;
 
 import java.util.List;

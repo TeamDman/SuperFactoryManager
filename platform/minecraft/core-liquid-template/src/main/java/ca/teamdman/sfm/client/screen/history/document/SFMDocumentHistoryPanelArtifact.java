@@ -1,3 +1,5 @@
+{% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
+{% project_file_if features.document_history and features.workspace_panels %}
 package ca.teamdman.sfm.client.screen.history.document;
 
 import ca.teamdman.sfm.client.history.canvas.SFMHistoryCanvasLayout;

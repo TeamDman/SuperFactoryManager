@@ -35,16 +35,12 @@ fn mod_version_span(properties: &[u8]) -> Result<Range<usize>, String> {
     found.ok_or_else(|| "project properties have no literal mod_version".to_owned())
 }
 
-/// Require every byte other than the `mod_version` value to retain its pin.
-pub(super) fn prove_mod_version_only(pinned: &[u8], projected: &[u8]) -> Result<(), String> {
-    let old = mod_version_span(pinned)?;
-    let new = mod_version_span(projected)?;
-    if pinned[..old.start] != projected[..new.start] || pinned[old.end..] != projected[new.end..] {
-        return Err(
-            "selected properties change more than mod_version in the frozen role".to_owned(),
-        );
-    }
-    Ok(())
+/// Restore the one version property pinned in the original 4.34.0 build recipes.
+pub(crate) fn reviewed_properties(projected: &[u8]) -> Result<Vec<u8>, String> {
+    let span = mod_version_span(projected)?;
+    let mut reviewed = projected.to_vec();
+    reviewed.splice(span, b"4.34.0".iter().copied());
+    Ok(reviewed)
 }
 
 /// Identity of a reviewed dependency recipe; the recipe name is opaque here.
@@ -95,14 +91,14 @@ mod tests {
 
     #[test]
     fn original_properties_remain_exactly_admitted() {
-        assert!(prove_mod_version_only(ORIGINAL, ORIGINAL).is_ok());
+        assert_eq!(reviewed_properties(ORIGINAL).unwrap(), ORIGINAL);
         assert_eq!(mod_version(ORIGINAL).unwrap(), "4.34.0");
     }
 
     #[test]
     fn new_mod_version_reuses_unchanged_dependency_evidence() {
         let new = changed("mod_version=4.34.0", "mod_version=4.35.0");
-        assert!(prove_mod_version_only(ORIGINAL, &new).is_ok());
+        assert_eq!(reviewed_properties(&new).unwrap(), ORIGINAL);
         assert_eq!(mod_version(&new).unwrap(), "4.35.0");
         assert_ne!(new, ORIGINAL);
     }
@@ -111,9 +107,9 @@ mod tests {
     fn different_length_version_preserves_crlf_and_no_final_newline() {
         let original = b"neo_version=43.4.0\r\nmod_version=4.34.0";
         let new = b"neo_version=43.4.0\r\nmod_version=4.350.0-rc.1+proof";
-        assert!(prove_mod_version_only(original, new).is_ok());
+        assert_eq!(reviewed_properties(new).unwrap(), original);
         assert!(
-            prove_mod_version_only(original, b"neo_version=43.4.0\nmod_version=4.350.0").is_err()
+            reviewed_properties(b"neo_version=43.4.0\nmod_version=4.350.0").unwrap() != original
         );
     }
 
@@ -126,13 +122,13 @@ mod tests {
             ("# frozen", "# another input"),
         ] {
             assert!(
-                prove_mod_version_only(ORIGINAL, &changed(old, new)).is_err(),
+                reviewed_properties(&changed(old, new)).unwrap() != ORIGINAL,
                 "{old}"
             );
         }
         let mut appended = ORIGINAL.to_vec();
         appended.extend_from_slice(b"extra_property=true\n");
-        assert!(prove_mod_version_only(ORIGINAL, &appended).is_err());
+        assert_ne!(reviewed_properties(&appended).unwrap(), ORIGINAL);
     }
 
     #[test]
@@ -144,7 +140,7 @@ mod tests {
             b"mod_version=4.35.0\\\ncontinued\n",
             b"mod_version=4.35.0 value\n",
         ] {
-            assert!(prove_mod_version_only(ORIGINAL, value).is_err());
+            assert!(reviewed_properties(value).is_err());
         }
     }
 

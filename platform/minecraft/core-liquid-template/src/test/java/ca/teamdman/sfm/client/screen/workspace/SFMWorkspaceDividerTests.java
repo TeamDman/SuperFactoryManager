@@ -1,3 +1,6 @@
+{% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
+{% project_file_if features.workspace_directional_resize and features.workspace_dividers and features.workspace_panels %}
+{% project_file_if features.workspace_stack_controls %}
 package ca.teamdman.sfm.client.screen.workspace;
 
 import org.junit.jupiter.api.Test;

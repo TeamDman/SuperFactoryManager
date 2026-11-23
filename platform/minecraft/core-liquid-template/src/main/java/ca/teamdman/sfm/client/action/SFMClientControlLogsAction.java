@@ -1,3 +1,4 @@
+{% project_file_if targets.mc_1_19_2 and features.client_actions and features.client_log_read_actions %}
 package ca.teamdman.sfm.client.action;
 
 import ca.teamdman.sfm.client.control.SFMClientControlLogBuffer;

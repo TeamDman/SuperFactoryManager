@@ -493,7 +493,7 @@ fn parse_configuration(configuration: &str) -> Result<ReviewDocument> {
                     && document.targets[0].minecraft_version == "26.1.2"
                     && document.targets[0].recipe_id == HISTORICAL_2612_CONSUMER_RECIPE
                     && document.targets[0].source_lock.path
-                        == "platform/minecraft/core-liquid-template/build/lockfiles/26.1.2/schema-2-historical-4.34.0.json"
+                        == "platform/minecraft/core-liquid-template/sfm-toolchain.lock.json"
                     && document.targets[0].source_lock.sha256
                         == "475d2e71d7d640d6520a62e109e647308f5fff309bc8d57b02b45ce0c1aac0de",
                 "historical 26.1.2 consumer recipe changed its selected original lock"
@@ -504,22 +504,56 @@ fn parse_configuration(configuration: &str) -> Result<ReviewDocument> {
     Ok(document)
 }
 
-// Temporary historical-test adapter; production receives checkout-owned inputs.
 #[cfg(test)]
-fn historical_configuration() -> String {
-    REVIEW.replace(
-        "sfm:core_released_native_adapter_review@1",
-        "sfm:released_native_build_configuration@1",
-    )
+pub(super) fn mirrored_role_paths() -> Result<BTreeSet<String>> {
+    use super::core_inputs::CORE_ROOT;
+    let configuration =
+        include_str!("../../../../minecraft/build-configuration/released-native.json");
+    let prefix = format!("{CORE_ROOT}/");
+    Ok(parse_configuration(configuration)?
+        .targets
+        .into_iter()
+        .flat_map(|target| target.role_input_hashes)
+        .filter_map(|role| role.path.strip_prefix(&prefix).map(str::to_owned))
+        .chain(std::iter::once("sfm-toolchain.lock.json".to_owned()))
+        .collect())
 }
 
+// Preserve the historical review's hashes and lock identities while resolving its old file names.
 #[cfg(test)]
-fn frozen_review() -> Result<ReviewDocument> {
+pub(crate) fn historical_configuration() -> Result<String> {
+    use super::core_inputs::CORE_ROOT;
     ensure!(
         sha256(REVIEW.as_bytes()) == REVIEW_SHA256,
         "historical fixture changed"
     );
-    parse_configuration(&historical_configuration())
+    let legacy_path =
+        regex::Regex::new(r#""platform/minecraft/core-liquid-template/build/([^"]+)""#)?;
+    let configuration = legacy_path.replace_all(REVIEW, |captures: &regex::Captures<'_>| {
+        let selector = &captures[1];
+        let output = if selector.starts_with("lockfiles/") {
+            "sfm-toolchain.lock.json"
+        } else if selector.ends_with("/gradle.properties") {
+            "gradle.properties"
+        } else if let Some((_, gradle_path)) = selector.split_once("/gradle/") {
+            return format!(r#""{CORE_ROOT}/gradle/{gradle_path}""#);
+        } else {
+            selector
+                .strip_prefix("shared/")
+                .or_else(|| selector.strip_prefix("standard/"))
+                .unwrap_or(selector)
+        };
+        format!(r#""{CORE_ROOT}/{output}""#)
+    });
+    Ok(configuration.replace(
+        "sfm:core_released_native_adapter_review@1",
+        "sfm:released_native_build_configuration@1",
+    ))
+}
+
+#[cfg(test)]
+fn frozen_review() -> Result<ReviewDocument> {
+    parse_configuration(&historical_configuration()?)
 }
 
 #[cfg(test)]
@@ -529,7 +563,7 @@ pub fn review_released_native_inputs(
     role_input_bytes: &BTreeMap<String, Vec<u8>>,
 ) -> Result<ReleasedNativeInputReview> {
     review_released_native_inputs_from_configuration(
-        &historical_configuration(),
+        &historical_configuration()?,
         request,
         raw_lock,
         role_input_bytes,
@@ -679,10 +713,7 @@ fn check_platform(
             ),
         "released platform needs a genuine schema-2 recipe, not an invented SDK/profile"
     );
-    let path = format!(
-        "platform/minecraft/core-liquid-template/build/versions/{}/gradle.properties",
-        recipe.target
-    );
+    let path = super::core_inputs::authored_input_path("gradle.properties");
     let properties = properties_map(&inputs[&path])?;
     ensure!(
         properties.get("minecraft_version") == Some(&recipe.minecraft_version),
@@ -1126,19 +1157,11 @@ fn check_cache_placeholder(path: &str) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::source_projection::candidate_lock::checked_file;
     use crate::source_projection::core_slice_test_support::read_bounded;
     use crate::source_projection::prepared_dependency_inputs::PreparedDependencyInputs;
     use std::path::Path;
 
     type Fixture = (Vec<u8>, BTreeMap<String, Vec<u8>>);
-
-    fn fixture_repository() -> Result<&'static Path> {
-        Path::new(env!("CARGO_MANIFEST_DIR"))
-            .ancestors()
-            .nth(3)
-            .ok_or_else(|| eyre::eyre!("CLI crate must be below repository"))
-    }
 
     fn fixture_lock_bytes(recipe: &ReviewedRecipe) -> Result<Vec<u8>> {
         // Historical review tests retain the original weak-identity lock;
@@ -1146,9 +1169,12 @@ mod tests {
         if recipe.target == "26.1.2" {
             return Ok(include_bytes!("fixtures/released-2612-original-schema2.json").to_vec());
         }
-        read_bounded(
-            &checked_file(fixture_repository()?, &recipe.source_lock.path)?,
-            MAX_LOCK_BYTES as u64,
+        Ok(
+            super::super::core_release_project_role_fixtures::projected_test_lock(
+                &recipe.target,
+                2,
+            )
+            .to_vec(),
         )
     }
 

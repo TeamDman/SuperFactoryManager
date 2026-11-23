@@ -1,3 +1,5 @@
+{% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 or targets.mc_1_20 or targets.mc_1_20_1 %}
+{% project_file_if features.computercraft %}
 package ca.teamdman.sfm.gametest.tests.compat.computercraft;
 
 import ca.teamdman.sfm.gametest.SFMGameTest;

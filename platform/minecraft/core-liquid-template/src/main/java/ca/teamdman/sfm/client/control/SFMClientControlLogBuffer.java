@@ -1,3 +1,5 @@
+{% project_file_if targets.mc_1_19_2 %}
+{% project_file_if features.client_control_cli or features.client_log_read_actions %}
 package ca.teamdman.sfm.client.control;
 
 import org.apache.logging.log4j.Level;

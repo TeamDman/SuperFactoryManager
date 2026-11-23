@@ -1,5 +1,21 @@
+{% project_file_path_if targets.mc_1_21_0 or targets.mc_1_21_1 or targets.mc_26_1_2 'src/generated/resources/data/sfm/recipe/written_book_copy.json' %}
 {
   "type": "sfm:printing_press",
+{% if targets.mc_26_1_2 %}
+  "form": "minecraft:written_book",
+  "ink": "#c:dyes/black",
+  "paper": "minecraft:book"
+{% elsif targets.mc_1_21_0 or targets.mc_1_21_1 %}
+  "form": {
+    "item": "minecraft:written_book"
+  },
+  "ink": {
+    "tag": "c:dyes/black"
+  },
+  "paper": {
+    "item": "minecraft:book"
+  }
+{% else %}
   "form": {
     "item": "minecraft:written_book"
   },
@@ -9,4 +25,5 @@
   "paper": {
     "item": "minecraft:book"
   }
+{% endif %}
 }

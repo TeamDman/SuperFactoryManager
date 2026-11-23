@@ -1,3 +1,4 @@
+{% project_file_if features.developer_tools %}
 package ca.teamdman.sfm.client.screen;
 
 import ca.teamdman.sfm.client.screen.text_editor.ISFMTextEditScreen;

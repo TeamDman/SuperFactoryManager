@@ -415,13 +415,8 @@ mod named_pinned_sdk_selection_tests {
 #[cfg(test)]
 mod named_forge_compile_cohort_tests {
     use super::*;
-    use crate::source_projection::candidate_lock::checked_file;
     use crate::source_projection::catalog_owned_project::tests::Fixture;
-    use crate::source_projection::core_catalog::CoreCatalog;
-    use crate::source_projection::core_inputs::CORE_METADATA_PATH;
-    use crate::source_projection::core_inputs::CORE_ROOT;
-    use crate::source_projection::core_inputs::CoreProjectInputs;
-    use crate::source_projection::core_inputs::select_core_inputs;
+    use crate::source_projection::core_inputs::authored_input_selector;
     use crate::source_projection::frozen_recipe_project::prepare_frozen_recipe_project;
     use crate::source_projection::projection_definition::SUPPORTED_TARGETS;
 
@@ -448,26 +443,6 @@ mod named_forge_compile_cohort_tests {
     const REVIEW_SHA256: &str =
         "sha256:8b927a2b978715a6fc6ae1d0fd828a8a46b729a41a43a54897ca5e6cac313e21";
     const TARGETS: [&str; 4] = ["1.19.2", "1.19.4", "1.20", "1.20.1"];
-    fn read_bounded(path: &Path, limit: u64) -> eyre::Result<Vec<u8>> {
-        use std::io::Read;
-        eyre::ensure!(
-            limit > 0 && limit <= 16 * 1024 * 1024,
-            "invalid fixture read bound"
-        );
-        let file = fs::File::open(path)?;
-        let metadata = file.metadata()?;
-        eyre::ensure!(
-            metadata.is_file() && metadata.len() <= limit,
-            "fixture exceeds its read bound"
-        );
-        let mut bytes = Vec::new();
-        file.take(limit + 1).read_to_end(&mut bytes)?;
-        eyre::ensure!(
-            bytes.len() as u64 <= limit,
-            "fixture grew beyond its read bound"
-        );
-        Ok(bytes)
-    }
     const TOOL_IDS: [&str; 8] = [
         "tool-installer-tools-1-2",
         "tool-installer-tools-1-3",
@@ -526,76 +501,44 @@ mod named_forge_compile_cohort_tests {
             crate::source_projection::provenance::sha256(REVIEW.as_bytes()) == REVIEW_SHA256,
             "review golden changed"
         );
-        let recipe = facet_json::from_str::<Review>(REVIEW)?
-            .targets
-            .into_iter()
-            .find(|row| row.target == target)
-            .ok_or_else(|| eyre::eyre!("reviewed target missing"))?;
+        let recipe = facet_json::from_str::<Review>(
+            &crate::source_projection::released_native_inputs::historical_configuration()?,
+        )?
+        .targets
+        .into_iter()
+        .find(|row| row.target == target)
+        .ok_or_else(|| eyre::eyre!("reviewed target missing"))?;
         let repository = Path::new(env!("CARGO_MANIFEST_DIR"))
             .ancestors()
             .nth(3)
             .ok_or_else(|| eyre::eyre!("CLI crate must be below repository"))?;
         // This test module only reads these authored inputs. Share their parsed
         // snapshot, not any of the mutable temporary projects created below.
-        static INPUTS: std::sync::OnceLock<(CoreCatalog, CoreProjectInputs)> =
-            std::sync::OnceLock::new();
-        let (catalog, metadata) = INPUTS.get_or_init(|| {
-            let load = || -> eyre::Result<_> {
-                let catalog = CoreCatalog::load(repository, repository)?;
-                let metadata = CoreProjectInputs::from_json(
-                    std::str::from_utf8(&read_bounded(
-                        &checked_file(repository, CORE_METADATA_PATH)?,
-                        8 * 1024 * 1024,
-                    )?)?,
-                    &catalog.feature_registry,
-                )?;
-                Ok((catalog, metadata))
-            };
-            load().expect("load immutable named Forge fixture inputs")
-        });
-        let context = catalog.context(&format!("sfm-4.34.0/mc-{target}"))?;
-        let selection = select_core_inputs(metadata, &context, &Default::default())?;
         let mut fixture = Fixture::new_for_target(target);
         let configuration =
             crate::source_projection::released_native_inputs::BUILD_CONFIGURATION_PATH;
         let destination = fixture.repository().join(configuration);
         fs::create_dir_all(destination.parent().unwrap())?;
         fs::copy(repository.join(configuration), destination)?;
-        let raw_lock = read_bounded(
-            &checked_file(repository, &recipe.source_lock.path)?,
-            1024 * 1024,
-        )?;
+        let raw_lock =
+            crate::source_projection::core_release_project_role_fixtures::projected_test_lock(
+                target, 2,
+            )
+            .to_vec();
+        let wanted = std::iter::once(recipe.source_lock.path.clone())
+            .chain(
+                recipe
+                    .role_input_hashes
+                    .iter()
+                    .map(|role| role.path.clone()),
+            )
+            .collect();
+        let rendered = crate::source_projection::core_release_project_role_fixtures::release_project_role_outputs(target, &wanted)?;
         let mut roles = Vec::new();
-        for source_path in std::iter::once(recipe.source_lock.path.as_str())
-            .chain(recipe.role_input_hashes.iter().map(|row| row.path.as_str()))
-        {
-            if source_path == crate::source_projection::frozen_recipe_project::REVIEWED_BUILD_GRADLE
-            {
-                roles.push((
-                    "build.gradle".to_owned(), "build.gradle".to_owned(),
-                    crate::source_projection::core_release_project_role_fixtures::release_build_gradle(target)?, true
-                ));
-                continue;
-            }
-            let core_relative = source_path
-                .strip_prefix(&format!("{CORE_ROOT}/"))
-                .ok_or_else(|| eyre::eyre!("frozen fixture role is not core owned"))?;
-            let selected = selection
-                .inputs
-                .iter()
-                .filter(|(_, input)| input.input == core_relative)
-                .collect::<Vec<_>>();
-            eyre::ensure!(
-                selected.len() == 1 && !selected[0].1.template,
-                "frozen fixture role must be one exact-copy selected input"
-            );
-            let bytes = read_bounded(&checked_file(repository, source_path)?, 1024 * 1024)?;
-            roles.push((
-                selected[0].0.clone(),
-                core_relative.to_owned(),
-                bytes,
-                false,
-            ));
+        for (source, bytes) in rendered {
+            let output = authored_input_selector(&source)?.to_owned();
+            let template = output == "build.gradle";
+            roles.push((output.clone(), output, bytes, template));
         }
         fixture.set_project_files_for(
             target,

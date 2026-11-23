@@ -1,3 +1,5 @@
+{% project_file_if targets.mc_1_19_2 and features.client_actions %}
+{% project_file_if features.client_action_listing or features.client_log_read_actions %}
 package ca.teamdman.sfm.client.action;
 
 import org.junit.jupiter.api.Test;

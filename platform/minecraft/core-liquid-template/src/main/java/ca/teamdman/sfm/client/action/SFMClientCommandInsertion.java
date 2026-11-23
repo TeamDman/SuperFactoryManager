@@ -1,3 +1,4 @@
+{% project_file_if features.keyboard_profiles %}
 package ca.teamdman.sfm.client.action;
 
 import com.mojang.brigadier.ParseResults;

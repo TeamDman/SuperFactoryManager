@@ -1,3 +1,5 @@
+{% project_file_if targets.mc_1_21_0 or targets.mc_1_21_1 %}
+{% project_file_if features.game_puppet_runtime %}
 package ca.teamdman.sfm.gametest;
 
 import net.minecraft.gametest.framework.TestFunction;

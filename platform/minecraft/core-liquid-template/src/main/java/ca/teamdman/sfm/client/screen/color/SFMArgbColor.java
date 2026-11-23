@@ -1,3 +1,4 @@
+{% project_file_if features.client_theme %}
 package ca.teamdman.sfm.client.screen.color;
 
 import java.util.Locale;

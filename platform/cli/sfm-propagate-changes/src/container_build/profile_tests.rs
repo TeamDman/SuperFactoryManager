@@ -58,22 +58,27 @@ fn config_seed_changes_invalidate_cli_source_identity() -> eyre::Result<()> {
 fn support_catalog_exports_unselected_authored_inputs_only() -> eyre::Result<()> {
     let root = tempfile::tempdir()?;
     let stage = tempfile::tempdir()?;
-    let core = root
-        .path()
-        .join("platform/minecraft/core-liquid-template/assets/features/other");
-    std::fs::create_dir_all(&core)?;
-    std::fs::write(core.join("unused.txt"), b"derivative-only source")?;
+    let paths = [
+        "platform/minecraft/core-liquid-template/build.gradle",
+        "platform/minecraft/core-liquid-template/src/main/resources/unused.txt",
+        "platform/minecraft/build-configuration/supplements/fixture.json",
+    ];
+    for relative in paths {
+        let path = root.path().join(relative);
+        std::fs::create_dir_all(path.parent().unwrap())?;
+        std::fs::write(path, relative)?;
+    }
     std::fs::create_dir_all(root.path().join("private-cache"))?;
     std::fs::write(root.path().join("private-cache/token"), b"excluded")?;
     let mut report = super::tests::report();
     snapshot::export_catalog(root.path(), stage.path(), &mut report, 1024)?;
-    assert_eq!(report.files.len(), 1);
-    assert_eq!(
-        std::fs::read(stage.path().join(
-            "snapshot/platform/minecraft/core-liquid-template/assets/features/other/unused.txt"
-        ))?,
-        b"derivative-only source"
-    );
-    assert!(!stage.path().join("private-cache").exists());
+    assert_eq!(report.files.len(), paths.len());
+    for relative in paths {
+        assert_eq!(
+            std::fs::read(stage.path().join("snapshot").join(relative))?,
+            relative.as_bytes()
+        );
+    }
+    assert!(!stage.path().join("snapshot/private-cache").exists());
     Ok(())
 }

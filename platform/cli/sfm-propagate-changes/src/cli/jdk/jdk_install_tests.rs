@@ -31,9 +31,11 @@ with tarfile.open(fileobj=b,mode='w:gz') as t:
 sys.stdout.buffer.write(b.getvalue())"#]).output()?;
     assert!(made.status.success());
     let sha = format!("{:x}", sha2::Sha512::digest(&made.stdout));
-    let original = include_str!(
-        "../../../../../minecraft/core-liquid-template/build/lockfiles/26.1.2/schema-4.json"
-    );
+    let original = std::str::from_utf8(
+        crate::source_projection::core_release_project_role_fixtures::projected_test_lock(
+            "26.1.2", 4,
+        ),
+    )?;
     let pins = read_jdk_pins(original)?.expect("fixture pins");
     let old_sha = &pins[0]
         .artifacts
@@ -46,7 +48,7 @@ sys.stdout.buffer.write(b.getvalue())"#]).output()?;
     fixture.set_project_file_for(
         "26.1.2",
         "sfm-toolchain.lock.json",
-        "build/proof/sdk-pin.json",
+        "sfm-toolchain.lock.json",
         lock.as_bytes(),
         false,
     )?;
@@ -91,9 +93,9 @@ fn sdk_only_install_checks_source_pin_root_rate_and_cancellation_before_cache_ef
     fixture.set_project_file_for(
         "26.1.2",
         "sfm-toolchain.lock.json",
-        "build/proof/sdk-pin.json",
-        include_bytes!(
-            "../../../../../minecraft/core-liquid-template/build/lockfiles/26.1.2/schema-4.json"
+        "sfm-toolchain.lock.json",
+        crate::source_projection::core_release_project_role_fixtures::projected_test_lock(
+            "26.1.2", 4,
         ),
         false,
     )?;
@@ -140,8 +142,8 @@ fn sdk_only_install_checks_source_pin_root_rate_and_cancellation_before_cache_ef
     assert!(!args.cache_root.exists());
     std::fs::write(
         project.join("sfm-toolchain.lock.json"),
-        include_bytes!(
-            "../../../../../minecraft/core-liquid-template/build/lockfiles/26.1.2/schema-4.json"
+        crate::source_projection::core_release_project_role_fixtures::projected_test_lock(
+            "26.1.2", 4,
         ),
     )?;
     args.cache_root = fixture.repository().join("must-not-create-sdk");

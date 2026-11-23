@@ -5105,18 +5105,27 @@ fn catalog_release_packaging_resource_context(plan: &BuildPlan) -> ExecutionCont
 }
 
 #[test]
-fn catalog_release_packaging_fixture_rejects_source_resource_as_project_role() -> eyre::Result<()> {
-    let (mut fixture, _, _, _) = super::named_forge_compile_cohort_tests::fixture("1.20")?;
-    let error = fixture
-        .set_project_file_for(
-            "1.20",
-            "src/main/resources/assets/sfm/grammar/already-owned.g4",
-            "build/fixture/package/1.20/already-owned.g4",
-            b"this is an explicitly owned ordinary resource, not synthesized grammar\n",
-            false,
-        )
-        .expect_err("source ownership must not be bypassed by a packaging fixture");
-    assert!(format!("{error:#}").contains("must not shadow source rules"));
+fn catalog_release_packaging_rejects_two_sources_for_one_owned_resource() -> eyre::Result<()> {
+    use crate::source_projection::catalog_owned_project::tests::Fixture;
+    use crate::source_projection::core_inputs::CORE_ROOT;
+    let (mut fixture, slot, _, _) = super::named_forge_compile_cohort_tests::fixture("1.20")?;
+    let output = "src/main/resources/assets/sfm/grammar/already-owned.g4";
+    let bytes = b"ordinary owned grammar resource\n";
+    fixture.set_project_file_for("1.20", output, output, bytes, false)?;
+    let key = Fixture::key(slot, "release");
+    assert_eq!(
+        fixture.collect(&key)?.artifacts()[output].output_bytes,
+        bytes
+    );
+    let conflicting = format!("{{% project_file_path_if targets.mc_1_20 '{output}' %}}\n");
+    fs::write(
+        fixture
+            .repository()
+            .join(CORE_ROOT)
+            .join("duplicate-grammar.g4"),
+        conflicting,
+    )?;
+    assert!(fixture.collect(&key).is_err());
     Ok(())
 }
 
@@ -6561,9 +6570,9 @@ fn puppet_preview_fingerprint_tracks_development_rendering_and_rejects_stale_own
     fixture.set_project_file_for(
         "1.19.2",
         "sfm-toolchain.lock.json",
-        "build/proof/dev-lock.json",
-        include_bytes!(
-            "../../../../minecraft/core-liquid-template/build/lockfiles/1.19.2/schema-4.json"
+        "sfm-toolchain.lock.json",
+        crate::source_projection::core_release_project_role_fixtures::projected_test_lock(
+            "1.19.2", 4,
         ),
         false,
     )?;

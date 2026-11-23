@@ -7,12 +7,10 @@ use super::candidate_lock::checked_file;
 use super::context::ProjectionContext;
 use super::core_catalog::CoreCatalog;
 use super::core_file_inventory::CoreFileInventory;
-use super::core_inputs::CORE_METADATA_PATH;
 use super::core_inputs::CORE_ROOT;
 use super::core_inputs::CoreInputSnapshot;
 use super::core_inputs::CoreProjectInputs;
 use super::core_inputs::CoreSelection;
-use super::core_inputs::MAX_CORE_METADATA_BYTES;
 use super::core_inputs::ValidatedCoreInputs;
 use super::core_inputs::add_to_budget;
 use super::core_inputs::checked_core_root;
@@ -293,7 +291,8 @@ pub fn freeze(
                     "Released tag {reference} moved away from its reviewed commit {expected}"
                 );
             }
-            let files = git.files_at_commit_filtered(&revision.commit, PREFIX, in_scope)?;
+            let files =
+                git.files_at_commit_filtered(&revision.commit, PREFIX, in_pinned_inventory)?;
             bindings.push(OracleBinding {
                 projection,
                 target_id: target.into(),
@@ -444,13 +443,7 @@ fn status_with_inspections(
     let catalog = CoreCatalog::load(repo_root, invocation_dir)?;
     let bytes = read_bounded(&catalog.repo_root, ORACLES_PATH, MAX_BINDINGS_BYTES)?;
     let bindings = parse_bindings(&bytes)?;
-    let metadata_bytes = read_bounded(
-        &catalog.repo_root,
-        CORE_METADATA_PATH,
-        MAX_CORE_METADATA_BYTES,
-    )?;
-    let metadata =
-        CoreProjectInputs::from_json(from_utf8(&metadata_bytes)?, &catalog.feature_registry)?;
+    let metadata = CoreProjectInputs::for_catalog(&catalog)?;
     let selector = metadata.validated_selector(&catalog.feature_registry)?;
     let git = OracleGitRepository::open(&catalog.repo_root)?;
     let core = catalog.repo_root.join(CORE_ROOT);
@@ -513,7 +506,7 @@ fn status_with_inspections(
         binding_identity: sha256(&bytes),
         catalog_identity: catalog.catalog_sha256().to_owned(),
         feature_registry_identity: catalog.feature_definitions_sha256().to_owned(),
-        project_inputs_identity: sha256(&metadata_bytes),
+        project_inputs_identity: inventory.identity()?,
         required_contexts: bindings.bindings.len(),
         compared_contexts: contexts.len(),
         complete_coverage,
@@ -624,7 +617,11 @@ fn compare_context(
         }
         let expected = {
             let _span = tracing::info_span!("oracle_git_inventory").entered();
-            git.files_at_commit_filtered(&binding.commit, &binding.source_prefix, in_scope)?
+            git.files_at_commit_filtered(
+                &binding.commit,
+                &binding.source_prefix,
+                in_pinned_inventory,
+            )?
         };
         ensure!(
             expected.len() == binding.expected_files
@@ -718,7 +715,7 @@ fn indexed_inventory(
         let inventory = ValidatedGitInventory::new(git.describe_at_commit_filtered(
             &binding.commit,
             &binding.source_prefix,
-            in_scope,
+            in_pinned_inventory,
         )?)?;
         index
             .state
@@ -734,7 +731,7 @@ fn indexed_inventory(
                 .descriptor()
                 .files
                 .keys()
-                .all(|path| in_scope(path)),
+                .all(|path| in_pinned_inventory(path)),
         "Pinned oracle inventory changed or binding scope is invalid"
     );
     git.verify_validated_inventory(&binding.commit, &binding.source_prefix, &inventory)?;
@@ -761,6 +758,7 @@ fn compare_cells(
     let paths = request
         .expected
         .keys()
+        .filter(|path| in_scope(path))
         .chain(request.selection.inputs.keys())
         .collect::<BTreeSet<_>>();
     let mut result = CellResult {
@@ -1177,14 +1175,7 @@ pub fn diff(
         git.files_at_commit_filtered(&binding.commit, &binding.source_prefix, |path| {
             path == file && in_scope(path)
         })?;
-    let metadata = CoreProjectInputs::from_json(
-        from_utf8(&read_bounded(
-            &catalog.repo_root,
-            CORE_METADATA_PATH,
-            MAX_CORE_METADATA_BYTES,
-        )?)?,
-        &catalog.feature_registry,
-    )?;
+    let metadata = CoreProjectInputs::for_catalog(&catalog)?;
     let context = catalog.context(projection)?;
     let inventory = discover_core_source_files(&catalog.repo_root.join(CORE_ROOT))?;
     let selection = select_core_inputs(&metadata, &context, &inventory)?;
@@ -1289,6 +1280,15 @@ fn validate_bindings(bindings: &OracleBindings) -> Result<()> {
 }
 
 pub(super) fn in_scope(path: &str) -> bool {
+    in_pinned_inventory(path)
+        && !matches!(
+            path,
+            "codestyles/Default.xml" | "intellij-java-code-style.xml"
+        )
+}
+
+// The original inventory hashes include the two IntelliJ scheme copies.
+fn in_pinned_inventory(path: &str) -> bool {
     if path.starts_with("src/generated/resources/.cache/") {
         return false;
     }
@@ -1309,7 +1309,13 @@ pub(super) fn in_scope(path: &str) -> bool {
 }
 
 fn scope_exclusions() -> Vec<String> {
-    vec!["src/generated/resources/.cache/** (datagen cache bookkeeping)".into(), "all top-level directories except src, gradle, codestyles (includes build/cache/world/IDE and historical/projection roots)".into(), "dot-prefixed project-root metadata and .gitignore/.gitattributes".into(), "projections.json, projection-oracles.json, source-projection.json, source-projection-candidate.json (generation/comparison metadata)".into()]
+    vec![
+        "src/generated/resources/.cache/** (datagen cache bookkeeping)".into(),
+        "all top-level directories except src, gradle, codestyles (includes build/cache/world/IDE and historical/projection roots)".into(),
+        "dot-prefixed project-root metadata and .gitignore/.gitattributes".into(),
+        "projections.json, projection-oracles.json, source-projection.json, source-projection-candidate.json (generation/comparison metadata)".into(),
+        "codestyles/Default.xml, intellij-java-code-style.xml (shared IntelliJ import)".into(),
+    ]
 }
 
 pub(super) fn read_bounded(root: &Path, relative: &str, limit: u64) -> Result<Vec<u8>> {
@@ -1634,7 +1640,7 @@ mod tests {
         fixture.write("src/main/java/A.java", b"class A {}\n");
         let mut context = context("1.19.2", false);
         let original = fixture.prepare(&context)?;
-        let expected = original
+        let mut expected = original
             .iter()
             .map(|(path, artifact)| {
                 let bytes = artifact
@@ -1653,6 +1659,7 @@ mod tests {
                 )
             })
             .collect::<BTreeMap<_, _>>();
+        expected.insert("codestyles/Default.xml".into(), git(b"<code_scheme/>"));
         let mut binding = bindings_fixture().bindings[10].clone();
         let descriptors = expected
             .iter()
@@ -1784,9 +1791,7 @@ mod tests {
                 _ => {}
             }
             if round == 1 {
-                let build = fixture
-                    .core
-                    .join(selection.inputs["build.gradle"].input.as_str());
+                let build = fixture.core.join(&selection.inputs["build.gradle"].input);
                 let timestamp = fs::metadata(&build)?.modified()?;
                 let mut content = fs::read(&build)?;
                 content.extend_from_slice(b"\n// realistic build input edit\n");
@@ -2181,6 +2186,10 @@ mod tests {
         let before = BTreeMap::from([
             ("src/main/resources/fixture.json".into(), git(b"{}\n")),
             (
+                "intellij-java-code-style.xml".into(),
+                git(b"<code_scheme/>"),
+            ),
+            (
                 "src/generated/resources/.cache/old-state".into(),
                 git(b"old cache"),
             ),
@@ -2249,6 +2258,10 @@ mod tests {
             "codestyles/style.xml",
         ] {
             assert!(in_scope(path), "{path}");
+        }
+        for path in ["codestyles/Default.xml", "intellij-java-code-style.xml"] {
+            assert!(in_pinned_inventory(path), "{path}");
+            assert!(!in_scope(path), "{path}");
         }
         for path in [
             "build/output.jar",

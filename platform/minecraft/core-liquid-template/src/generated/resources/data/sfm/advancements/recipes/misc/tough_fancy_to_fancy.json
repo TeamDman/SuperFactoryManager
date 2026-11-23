@@ -1,0 +1,73 @@
+{% project_file_path_if targets.mc_26_1_2 and !features.recipe_namespace 'src/generated/resources/data/minecraft/advancement/recipes/misc/tough_fancy_to_fancy.json' %}
+{% project_file_path_if targets.mc_1_21_0 or targets.mc_1_21_1 or targets.mc_26_1_2 and features.recipe_namespace 'src/generated/resources/data/sfm/advancement/recipes/misc/tough_fancy_to_fancy.json' %}
+{% project_file_path_if targets.mc_1_19_2 'src/generated/resources/data/sfm/advancements/recipes/sfm/tough_fancy_to_fancy.json' %}
+{% if features.recipe_namespace %}
+{% if targets.mc_26_1_2 %}
+{% issue 527 %}
+{% issue 621 %}
+{% endif %}
+{% endif %}
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_the_recipe": {
+      "conditions": {
+{% if features.recipe_namespace %}
+        "recipe": "sfm:tough_fancy_to_fancy"
+{% else %}
+{% if targets.mc_26_1_2 %}
+        "recipe": "minecraft:tough_fancy_to_fancy"
+{% else %}
+        "recipe": "sfm:tough_fancy_to_fancy"
+{% endif %}
+{% endif %}
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    },
+    "has_tough_fancy_cable": {
+      "conditions": {
+        "items": [
+          {
+{% if targets.mc_1_21_0 or targets.mc_1_21_1 or targets.mc_26_1_2 %}
+            "items": "sfm:tough_fancy_cable"
+{% else %}
+            "items": [
+              "sfm:tough_fancy_cable"
+            ]
+{% endif %}
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    }
+  },
+  "requirements": [
+    [
+{% if targets.mc_1_19_2 or targets.mc_1_19_4 or targets.mc_1_20 or targets.mc_1_20_1 %}
+      "has_tough_fancy_cable",
+      "has_the_recipe"
+{% else %}
+      "has_the_recipe",
+      "has_tough_fancy_cable"
+{% endif %}
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+{% if features.recipe_namespace %}
+      "sfm:tough_fancy_to_fancy"
+{% else %}
+{% if targets.mc_26_1_2 %}
+      "minecraft:tough_fancy_to_fancy"
+{% else %}
+      "sfm:tough_fancy_to_fancy"
+{% endif %}
+{% endif %}
+    ]
+{% if targets.mc_1_20 or targets.mc_1_20_1 or targets.mc_1_20_2 %}
+  },
+  "sends_telemetry_event": false
+{% else %}
+  }
+{% endif %}
+}

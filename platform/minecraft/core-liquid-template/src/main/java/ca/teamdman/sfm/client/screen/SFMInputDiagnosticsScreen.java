@@ -1,3 +1,4 @@
+{% project_file_if features.input_diagnostics_screen %}
 package ca.teamdman.sfm.client.screen;
 
 import ca.teamdman.sfm.client.screen.widget.SFMButtonBuilder;

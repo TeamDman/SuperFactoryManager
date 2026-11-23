@@ -217,104 +217,13 @@ pub fn propose_named_nfrt_adapter(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::source_projection::candidate_lock::checked_file;
     use crate::source_projection::catalog_owned_project::tests::Fixture;
-    use crate::source_projection::core_catalog::CoreCatalog;
-    use crate::source_projection::core_inputs::CORE_METADATA_PATH;
-    use crate::source_projection::core_inputs::CORE_ROOT;
-    use crate::source_projection::core_inputs::CoreProjectInputs;
-    use crate::source_projection::core_inputs::select_core_inputs;
-    use crate::source_projection::core_slice_test_support::read_bounded;
     use crate::source_projection::frozen_recipe_project::prepare_frozen_recipe_project;
-    use crate::source_projection::projection_definition::SUPPORTED_TARGETS;
+    use crate::source_projection::frozen_recipe_project::tests::fixture_for_target as fixture;
     use std::cell::Cell;
     use std::collections::BTreeMap;
     use std::collections::BTreeSet;
-    use std::path::Path;
     use std::sync::Arc;
-
-    const REVIEW: &str =
-        include_str!("../../../../../docs/tasks/sfm-core-released-native-adapter-review.json");
-    const REVIEW_SHA256: &str =
-        "sha256:8b927a2b978715a6fc6ae1d0fd828a8a46b729a41a43a54897ca5e6cac313e21";
-
-    #[derive(Facet)]
-    struct Review {
-        targets: Vec<Recipe>,
-    }
-
-    #[derive(Facet)]
-    struct Recipe {
-        target: String,
-        recipe_id: String,
-        source_lock: Input,
-        role_input_hashes: Vec<Input>,
-    }
-
-    #[derive(Facet)]
-    struct Input {
-        path: String,
-    }
-
-    fn fixture(target: &str) -> Result<(Fixture, usize, String)> {
-        ensure!(
-            sha256(REVIEW.as_bytes()) == REVIEW_SHA256,
-            "recipe fixture changed"
-        );
-        let recipe = facet_json::from_str::<Review>(REVIEW)?
-            .targets
-            .into_iter()
-            .find(|recipe| recipe.target == target)
-            .ok_or_else(|| eyre::eyre!("fixture target missing"))?;
-        let repository = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .ancestors()
-            .nth(3)
-            .ok_or_else(|| eyre::eyre!("fixture repository missing"))?;
-        let catalog = CoreCatalog::load(repository, repository)?;
-        let metadata = CoreProjectInputs::from_json(
-            std::str::from_utf8(&read_bounded(
-                &checked_file(repository, CORE_METADATA_PATH)?,
-                8 * 1024 * 1024,
-            )?)?,
-            &catalog.feature_registry,
-        )?;
-        let context = catalog.context(&format!("sfm-4.34.0/mc-{target}"))?;
-        let selection = select_core_inputs(&metadata, &context, &Default::default())?;
-        let mut fixture = Fixture::new();
-        for input in std::iter::once(&recipe.source_lock).chain(recipe.role_input_hashes.iter()) {
-            if input.path == crate::source_projection::frozen_recipe_project::REVIEWED_BUILD_GRADLE
-            {
-                fixture.set_project_file_for(target, "build.gradle", "build.gradle",
-                    &crate::source_projection::core_release_project_role_fixtures::release_build_gradle(target)?, true)?;
-                continue;
-            }
-            let source = input
-                .path
-                .strip_prefix(&format!("{CORE_ROOT}/"))
-                .ok_or_else(|| eyre::eyre!("fixture role is not core owned"))?;
-            let selected = selection
-                .inputs
-                .iter()
-                .filter(|(_, candidate)| candidate.input == source)
-                .collect::<Vec<_>>();
-            ensure!(
-                selected.len() == 1 && !selected[0].1.template,
-                "fixture role is not an exact selected copy"
-            );
-            fixture.set_project_file_for(
-                target,
-                selected[0].0,
-                source,
-                &read_bounded(&checked_file(repository, &input.path)?, 1024 * 1024)?,
-                false,
-            )?;
-        }
-        let slot = SUPPORTED_TARGETS
-            .iter()
-            .position(|(candidate, _)| *candidate == target)
-            .ok_or_else(|| eyre::eyre!("fixture slot missing"))?;
-        Ok((fixture, slot, recipe.recipe_id))
-    }
 
     fn project(
         fixture: &Fixture,

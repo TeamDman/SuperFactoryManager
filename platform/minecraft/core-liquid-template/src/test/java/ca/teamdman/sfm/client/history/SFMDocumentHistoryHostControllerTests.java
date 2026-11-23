@@ -1,3 +1,5 @@
+{% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
+{% project_file_if features.document_history or features.single_line_input %}
 package ca.teamdman.sfm.client.history;
 
 import ca.teamdman.sfm.client.history.document.SFMDocumentHistoryContract;

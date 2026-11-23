@@ -1,3 +1,6 @@
+{% project_file_unless targets.mc_1_19_2 or targets.mc_1_19_4 %}
+{% project_file_if features.client_theme and features.command_palette and features.game_puppet_runtime %}
+{% project_file_if features.legacy_file_explorer and features.legacy_repository_review and features.repository_review_bundle_actions %}
 package ca.teamdman.sfm.gametest.puppet.definition;
 
 import ca.teamdman.sfm.client.screen.workspace.SFMScreenMultiplexer;

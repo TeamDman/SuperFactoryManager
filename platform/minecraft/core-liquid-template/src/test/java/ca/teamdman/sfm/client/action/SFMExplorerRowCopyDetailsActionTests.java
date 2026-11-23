@@ -1,3 +1,5 @@
+{% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
+{% project_file_if features.client_actions and features.clipboard_action_commands %}
 package ca.teamdman.sfm.client.action;
 
 {% if features.command_palette or features.workspace_panel_actions or features.workspace_toast_actions %}

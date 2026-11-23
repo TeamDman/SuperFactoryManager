@@ -1,0 +1,84 @@
+{% project_file_path_if targets.mc_1_21_0 and features.recipe_namespace or targets.mc_1_21_1 and features.recipe_namespace or targets.mc_26_1_2 and features.recipe_namespace 'src/generated/resources/data/sfm/advancement/recipes/misc/tough_cable_vertical.json' %}
+{% project_file_path_if targets.mc_1_19_2 and features.recipe_namespace 'src/generated/resources/data/sfm/advancements/recipes/sfm/tough_cable_vertical.json' %}
+{% project_file_path_if targets.mc_1_21_0 and !features.recipe_namespace or targets.mc_1_21_1 and !features.recipe_namespace or targets.mc_26_1_2 and !features.recipe_namespace 'src/generated/resources/data/minecraft/advancement/recipes/misc/tough_cable_vertical.json' %}
+{% project_file_path_if targets.mc_1_19_2 and !features.recipe_namespace 'src/generated/resources/data/minecraft/advancements/recipes/sfm/tough_cable_vertical.json' %}
+{% project_file_path_unless targets.mc_1_19_2 or targets.mc_1_21_0 or targets.mc_1_21_1 or targets.mc_26_1_2 or features.recipe_namespace 'src/generated/resources/data/minecraft/advancements/recipes/misc/tough_cable_vertical.json' %}
+{% if features.recipe_namespace %}
+{% issue 527 %}
+{% issue 621 %}
+{% endif %}
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_fancy_cable": {
+      "conditions": {
+        "items": [
+          {
+{% if targets.mc_1_21_0 or targets.mc_1_21_1 or targets.mc_26_1_2 %}
+            "items": "sfm:fancy_cable"
+{% else %}
+            "items": [
+              "sfm:fancy_cable"
+            ]
+{% endif %}
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_obsidian": {
+      "conditions": {
+        "items": [
+          {
+{% if targets.mc_1_21_0 or targets.mc_1_21_1 or targets.mc_26_1_2 %}
+            "items": "minecraft:obsidian"
+{% else %}
+            "items": [
+              "minecraft:obsidian"
+            ]
+{% endif %}
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_the_recipe": {
+      "conditions": {
+{% if features.recipe_namespace %}
+        "recipe": "sfm:tough_cable_vertical"
+{% else %}
+        "recipe": "minecraft:tough_cable_vertical"
+{% endif %}
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    }
+  },
+  "requirements": [
+    [
+{% if targets.mc_1_20_2 or targets.mc_1_20_3 or targets.mc_1_20_4 or targets.mc_1_21_0 or targets.mc_1_21_1 or targets.mc_26_1_2 %}
+      "has_the_recipe",
+{% endif %}
+      "has_obsidian",
+{% if targets.mc_1_19_2 or targets.mc_1_19_4 or targets.mc_1_20 or targets.mc_1_20_1 %}
+      "has_fancy_cable",
+      "has_the_recipe"
+{% else %}
+      "has_fancy_cable"
+{% endif %}
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+{% if features.recipe_namespace %}
+      "sfm:tough_cable_vertical"
+{% else %}
+      "minecraft:tough_cable_vertical"
+{% endif %}
+    ]
+{% if targets.mc_1_20 or targets.mc_1_20_1 or targets.mc_1_20_2 %}
+  },
+  "sends_telemetry_event": false
+{% else %}
+  }
+{% endif %}
+}

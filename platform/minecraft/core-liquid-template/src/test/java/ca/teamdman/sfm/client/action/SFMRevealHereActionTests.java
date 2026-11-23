@@ -1,3 +1,7 @@
+{% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
+{% project_file_if features.client_actions and features.editor_document_panels and features.explorer_navigation %}
+{% project_file_if features.registry_explorer and features.workspace_focus_tracking and features.workspace_panel_actions %}
+{% project_file_if features.workspace_panel_reopening %}
 package ca.teamdman.sfm.client.action;
 
 import ca.teamdman.sfm.client.explorer.SFMChildRelationRepository;

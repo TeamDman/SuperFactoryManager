@@ -1,0 +1,50 @@
+{% project_file_path_if targets.mc_1_21_0 or targets.mc_1_21_1 or targets.mc_26_1_2 'src/generated/resources/data/sfm/advancement/recipes/misc/water_tank.json' %}
+{% project_file_path_if targets.mc_1_19_2 'src/generated/resources/data/sfm/advancements/recipes/sfm/water_tank.json' %}
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_the_recipe": {
+      "conditions": {
+        "recipe": "sfm:water_tank"
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    },
+    "has_water": {
+      "conditions": {
+        "items": [
+          {
+{% if targets.mc_1_21_0 or targets.mc_1_21_1 or targets.mc_26_1_2 %}
+            "items": "minecraft:water_bucket"
+{% else %}
+            "items": [
+              "minecraft:water_bucket"
+            ]
+{% endif %}
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    }
+  },
+  "requirements": [
+    [
+{% if targets.mc_1_19_2 or targets.mc_1_19_4 or targets.mc_1_20 or targets.mc_1_20_1 %}
+      "has_water",
+      "has_the_recipe"
+{% else %}
+      "has_the_recipe",
+      "has_water"
+{% endif %}
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "sfm:water_tank"
+    ]
+{% if targets.mc_1_20 or targets.mc_1_20_1 or targets.mc_1_20_2 %}
+  },
+  "sends_telemetry_event": false
+{% else %}
+  }
+{% endif %}
+}

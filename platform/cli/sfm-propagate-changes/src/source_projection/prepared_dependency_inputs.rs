@@ -668,18 +668,13 @@ fn framed_identity(parts: &[&[u8]]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::source_projection::candidate_lock::checked_file;
-    use crate::source_projection::core_slice_test_support::read_bounded;
     use crate::source_projection::released_native_inputs::ReleasedNativeRequest;
+    use crate::source_projection::released_native_inputs::historical_configuration;
     use crate::source_projection::released_native_inputs::prepare_released_native_inputs;
     use crate::source_projection::released_native_inputs::review_released_native_inputs;
     use crate::toolchain_lockfile_schema::ToolchainLockfileDocument;
     use crate::toolchain_lockfile_schema::parse_document;
     use std::cell::Cell;
-    use std::path::Path;
-
-    const FIXTURE_REVIEW: &str =
-        include_str!("../../../../../docs/tasks/sfm-core-released-native-adapter-review.json");
 
     #[derive(Debug, Facet)]
     struct Fixtures {
@@ -716,7 +711,7 @@ mod tests {
     type Fixture = (Vec<u8>, BTreeMap<String, Vec<u8>>);
 
     fn recipes() -> Result<Vec<Recipe>> {
-        Ok(facet_json::from_str::<Fixtures>(FIXTURE_REVIEW)?.targets)
+        Ok(facet_json::from_str::<Fixtures>(&historical_configuration()?)?.targets)
     }
 
     fn recipe(target: &str) -> Result<Recipe> {
@@ -726,23 +721,16 @@ mod tests {
             .ok_or_else(|| eyre::eyre!("fixture target missing"))
     }
 
-    fn fixture_repository() -> Result<&'static Path> {
-        Path::new(env!("CARGO_MANIFEST_DIR"))
-            .ancestors()
-            .nth(3)
-            .ok_or_else(|| eyre::eyre!("CLI crate must be below repository"))
-    }
-
     fn fixture_lock_bytes(recipe: &Recipe) -> Result<Vec<u8>> {
-        let repository = fixture_repository()?;
         // Keep the historical weak-identity fixture independent of production provenance updates.
         let raw = if recipe.target == "26.1.2" {
             include_bytes!("fixtures/released-2612-original-schema2.json").to_vec()
         } else {
-            read_bounded(
-                &checked_file(repository, &recipe.source_lock.path)?,
-                1024 * 1024,
-            )?
+            crate::source_projection::core_release_project_role_fixtures::projected_test_lock(
+                &recipe.target,
+                2,
+            )
+            .to_vec()
         };
         ensure!(
             raw.len() == recipe.source_lock.bytes

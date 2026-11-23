@@ -24,13 +24,13 @@ try {
         !(Test-Path -LiteralPath (Join-Path $checkout '.git'))) {
         throw 'Pinned Gradle Java requires a supported catalog projection inside its checkout'
     }
-    $targetId = $targetName.Substring(3)
-    $catalog = Get-Content -LiteralPath (Join-Path $checkout 'platform\minecraft\project-inputs.json') -Raw | ConvertFrom-Json
-    $target = $catalog.targets.PSObject.Properties[$targetId].Value
-    if (!$target -or $target.java_major -notin @(17,21,25)) {
-        throw 'The selected projection has no supported Java major in the core catalog'
-    }
-    $major = [int]$target.java_major
+{% if targets.mc_26_1_2 %}
+    $major = 25
+{% elsif targets.mc_1_21_0 or targets.mc_1_21_1 %}
+    $major = 21
+{% else %}
+    $major = 17
+{% endif %}
 {% endif %}
     $lockPath = Join-Path $ProjectRoot 'sfm-toolchain.lock.json'
     $lock = Get-Content -LiteralPath $lockPath -Raw | ConvertFrom-Json

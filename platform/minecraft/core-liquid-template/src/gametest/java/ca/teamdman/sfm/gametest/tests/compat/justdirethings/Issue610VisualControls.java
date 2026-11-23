@@ -1,3 +1,6 @@
+{% project_file_if features.issue_610_portable_fixture or targets.mc_1_21_1 %}
+{% project_file_if !features.issue_610_visual_evidence or targets.mc_1_21_1 %}
+{% project_file_if features.issue_610_portable_fixture or features.issue_610_visual_evidence or !targets.mc_1_21_1 %}
 package ca.teamdman.sfm.gametest.tests.compat.justdirethings;
 
 /** Pure scheduling only: callers press real buttons and report observed results. */

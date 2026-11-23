@@ -7,11 +7,12 @@
 //! roles. Both identities remain independent of any legacy branch name.
 
 #[path = "frozen_recipe_metadata.rs"]
-mod frozen_recipe_metadata;
+pub(crate) mod frozen_recipe_metadata;
 
 use super::catalog_owned_project::CatalogOwnedProject;
 use super::catalog_owned_project::CatalogOwnedProjectReceipt;
 use super::core_catalog::read_bounded_catalog_input;
+use super::core_inputs::authored_input_path;
 use super::prepared_dependency_inputs::PreparedDependencyInputs;
 use super::prepared_dependency_inputs::PreparedDependencyReceipt;
 use super::provenance::sha256;
@@ -20,6 +21,8 @@ use super::released_native_inputs::HISTORICAL_2612_CONSUMER_PATH;
 use super::released_native_inputs::HISTORICAL_2612_CONSUMER_RECIPE;
 use super::released_native_inputs::ReleasedNativeReceipt;
 use super::released_native_inputs::ReleasedNativeRequest;
+#[cfg(test)]
+use super::released_native_inputs::historical_configuration;
 use super::released_native_inputs::review_released_native_inputs_from_configuration;
 use eyre::Result;
 use eyre::WrapErr;
@@ -30,19 +33,9 @@ use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 use std::str::from_utf8;
 use std::sync::Arc;
-
-#[cfg(test)]
-const REVIEW: &str =
-    include_str!("../../../../../docs/tasks/sfm-core-released-native-adapter-review.json");
-#[cfg(test)]
-const REVIEW_SHA256: &str =
-    "sha256:8b927a2b978715a6fc6ae1d0fd828a8a46b729a41a43a54897ca5e6cac313e21";
 const MAX_REVIEW_BYTES: usize = 512 * 1024;
 const LOCK_OUTPUT: &str = "sfm-toolchain.lock.json";
 const ROLE_INPUT_COUNT: usize = 13;
-/// This path keys the original released-native recipe and its immutable digest.
-pub(crate) const REVIEWED_BUILD_GRADLE: &str =
-    "platform/minecraft/core-liquid-template/build/standard/build.gradle";
 pub(crate) const BUILD_GRADLE_TEMPLATE: &str =
     "platform/minecraft/core-liquid-template/build.gradle";
 
@@ -272,7 +265,7 @@ impl FrozenRecipeProject {
             "frozen recipe lost its checked catalog ownership receipt"
         );
         let lock = self.project.selected_input(LOCK_OUTPUT)?;
-        let raw = lock.require_exact_copy()?;
+        let raw = lock.output_bytes();
         self.dependencies.verify_source_lock_bytes(raw, false)?;
         ensure!(
             binding(&lock, raw) == self.receipt.source_lock_binding,
@@ -280,7 +273,7 @@ impl FrozenRecipeProject {
         );
         let properties = self.project.selected_input("gradle.properties")?;
         ensure!(
-            frozen_recipe_metadata::mod_version(properties.require_exact_copy()?)
+            frozen_recipe_metadata::mod_version(properties.output_bytes())
                 .map_err(|error| eyre::eyre!(error))?
                 == self.receipt.project_mod_version,
             "frozen recipe selected project mod_version changed"
@@ -289,7 +282,6 @@ impl FrozenRecipeProject {
             let (input, bytes) = selected_frozen_role(
                 &self.project,
                 path,
-                &self.receipt.ownership.target_id,
                 &self.receipt.ownership.minecraft_version,
             )?;
             ensure!(
@@ -366,7 +358,7 @@ pub(crate) fn prepare_frozen_recipe_project_with_witness_loader(
         lock.source_path() == recipe.source_lock.path,
         "frozen source lock is not the selected reviewed authored input"
     );
-    let raw_lock = lock.require_exact_copy()?;
+    let raw_lock = lock.output_bytes();
     ensure!(
         sha256(raw_lock) == format!("sha256:{}", recipe.source_lock.sha256),
         "frozen selected source-lock bytes differ from the reviewed recipe"
@@ -394,7 +386,7 @@ pub(crate) fn prepare_frozen_recipe_project_with_witness_loader(
     let dependencies = Arc::new(PreparedDependencyInputs::from_released(released, false)?);
     let selected_properties = project.selected_input("gradle.properties")?;
     let project_mod_version =
-        frozen_recipe_metadata::mod_version(selected_properties.require_exact_copy()?)
+        frozen_recipe_metadata::mod_version(selected_properties.output_bytes())
             .map_err(|error| eyre::eyre!(error))?
             .to_owned();
     let receipt = FrozenRecipeProjectReceipt {
@@ -449,12 +441,8 @@ fn prepare_frozen_roles(
     let mut role_bytes = BTreeMap::new();
     let mut role_bindings = BTreeMap::new();
     for witness in &recipe.role_input_hashes {
-        let (input, bytes) = selected_frozen_role(
-            project,
-            &witness.path,
-            &recipe.target,
-            &recipe.minecraft_version,
-        )?;
+        let (input, bytes) =
+            selected_frozen_role(project, &witness.path, &recipe.minecraft_version)?;
         ensure!(
             sha256(&bytes) == format!("sha256:{}", witness.sha256),
             "frozen selected role bytes differ from the reviewed recipe: {}",
@@ -479,7 +467,7 @@ pub(crate) fn select_frozen_recipe_for_project(project: &CatalogOwnedProject) ->
         recipes.extend(recipe_index_from_configuration(from_utf8(&bytes)?)?.targets);
     }
     let lock = project.selected_input(LOCK_OUTPUT)?;
-    let lock_sha256 = sha256(lock.require_exact_copy()?);
+    let lock_sha256 = sha256(lock.output_bytes());
     let reviewed = recipes
         .iter()
         .map(|recipe| {
@@ -518,33 +506,17 @@ pub(crate) fn select_frozen_recipe_for_project(project: &CatalogOwnedProject) ->
 fn selected_frozen_role<'a>(
     project: &'a CatalogOwnedProject,
     path: &str,
-    target: &str,
     minecraft_version: &str,
 ) -> Result<(super::catalog_owned_project::CatalogOwnedInput<'a>, Vec<u8>)> {
-    if path == REVIEWED_BUILD_GRADLE {
-        let input = project.authored_input(BUILD_GRADLE_TEMPLATE)?;
+    if path == authored_input_path("gradle.properties") {
+        let input = project.authored_input(path)?;
         ensure!(
-            input.output_path() == "build.gradle" && input.declared_template(),
-            "released build.gradle must be rendered from the selected root template"
+            input.output_path() == "gradle.properties",
+            "recipe properties must use their canonical output"
         );
-        let bytes = input.output_bytes().to_vec();
-        return Ok((input, bytes));
-    }
-    let properties_path = format!(
-        "{}/build/versions/{target}/gradle.properties",
-        super::core_inputs::CORE_ROOT
-    );
-    if path == properties_path {
-        let input = project.selected_input("gradle.properties")?;
-        if input.source_path() != path {
-            let projected = input.require_exact_copy()?;
-            // The exact reviewed path and checksum remain dependency evidence;
-            // reading it grants no arbitrary role, output, or cache fallback.
-            let pinned = read_bounded_catalog_input(project.repo_root(), path)?;
-            frozen_recipe_metadata::prove_mod_version_only(&pinned, projected)
-                .map_err(|error| eyre::eyre!(error))?;
-            return Ok((input, pinned));
-        }
+        let reviewed = frozen_recipe_metadata::reviewed_properties(input.output_bytes())
+            .map_err(|error| eyre::eyre!(error))?;
+        return Ok((input, reviewed));
     }
     let input = project.authored_input(path)?;
     let bytes = frozen_role_bytes(&input, minecraft_version)?.to_vec();
@@ -566,27 +538,14 @@ fn binding(
     }
 }
 
-// Only the three reviewed exclusion roles may be templates. Their projected
-// bytes must still match the original recipe pin at preparation, and the
-// receipt binds source bytes, output bytes and mode for every later recheck.
+// Bind the reviewed output to the source that produced it.
 fn frozen_role_bytes<'a>(
     input: &'a super::catalog_owned_project::CatalogOwnedInput<'_>,
     minecraft_version: &str,
 ) -> Result<&'a [u8]> {
-    if !input.declared_template() {
-        return input.require_exact_copy();
-    }
-    let allowed = ["main", "test", "gametest"].into_iter().any(|source_set| {
-        let output = format!("gradle/source-excludes/{minecraft_version}/{source_set}-java.txt");
-        input.output_path() == output
-            && ["standard", "shared"].into_iter().any(|layout| {
-                input.source_path()
-                    == format!("{}/build/{layout}/{output}", super::core_inputs::CORE_ROOT)
-            })
-    });
     ensure!(
-        allowed,
-        "selected role input declares template rendering outside exact frozen source-exclusion roles: {}",
+        input.source_path() == authored_input_path(input.output_path()),
+        "recipe role for {minecraft_version} must use its canonical template: {}",
         input.output_path()
     );
     Ok(input.output_bytes())
@@ -651,7 +610,7 @@ fn recipe_index_from_configuration(configuration: &str) -> Result<RecipeIndex> {
                     && index.targets[0].minecraft_version == "26.1.2"
                     && index.targets[0].recipe_id == HISTORICAL_2612_CONSUMER_RECIPE
                     && index.targets[0].source_lock.path
-                        == "platform/minecraft/core-liquid-template/build/lockfiles/26.1.2/schema-2-historical-4.34.0.json"
+                        == "platform/minecraft/core-liquid-template/sfm-toolchain.lock.json"
                     && index.targets[0].source_lock.sha256
                         == "475d2e71d7d640d6520a62e109e647308f5fff309bc8d57b02b45ce0c1aac0de",
                 "historical frozen recipe changed its selected original lock"
@@ -681,14 +640,7 @@ fn recipe_index_from_configuration(configuration: &str) -> Result<RecipeIndex> {
 
 #[cfg(test)]
 fn recipe_index() -> Result<RecipeIndex> {
-    ensure!(
-        sha256(REVIEW.as_bytes()) == REVIEW_SHA256,
-        "historical fixture changed"
-    );
-    recipe_index_from_configuration(&REVIEW.replace(
-        "sfm:core_released_native_adapter_review@1",
-        "sfm:released_native_build_configuration@1",
-    ))
+    recipe_index_from_configuration(&historical_configuration()?)
 }
 
 #[cfg(test)]
@@ -721,16 +673,14 @@ fn refuse_refresh(refresh: bool) -> Result<()> {
 
 #[cfg(test)]
 pub(crate) mod tests {
-    use super::super::sfm_projection_feature_registry::SfmProjectionFeatureRegistry;
     use super::*;
-    use crate::source_projection::candidate_lock::checked_file;
     use crate::source_projection::catalog_owned_project::source_check_observation;
     use crate::source_projection::catalog_owned_project::tests::Fixture;
     use crate::source_projection::core_catalog::CoreCatalog;
     use crate::source_projection::core_features::FEATURE_DEFINITIONS_PATH;
-    use crate::source_projection::core_inputs::CORE_METADATA_PATH;
     use crate::source_projection::core_inputs::CORE_ROOT;
     use crate::source_projection::core_inputs::CoreProjectInputs;
+    use crate::source_projection::core_inputs::authored_input_selector;
     use crate::source_projection::core_inputs::select_core_inputs;
     use crate::source_projection::core_slice_test_support::read_bounded;
     use crate::source_projection::nfrt_project_owner::NfrtProjectOwner;
@@ -772,7 +722,7 @@ pub(crate) mod tests {
             .ok_or_else(|| eyre::eyre!("recipe fixture target is absent"))?;
         let lock = project.selected_input(LOCK_OUTPUT)?;
         row.source_lock.path = lock.source_path().to_owned();
-        row.source_lock.sha256 = sha256(lock.require_exact_copy()?)
+        row.source_lock.sha256 = sha256(lock.output_bytes())
             .strip_prefix("sha256:")
             .ok_or_else(|| eyre::eyre!("fixture lock hash is not SHA-256"))?
             .to_owned();
@@ -793,8 +743,7 @@ pub(crate) mod tests {
 
     // Reuse the shared isolated 20-context ownership fixture, then replace
     // only the selected target's lock and thirteen roles with frozen bytes.
-    // Output names come from real selectors. The 26.1.2 historical recipe below
-    // intentionally reconstructs its former lock-path binding inside this fixture.
+    // The historical 26.1.2 fixture supplies its original lock bytes.
     #[tracing::instrument(name = "frozen_recipe.fixture", skip_all)]
     fn fixture_for(recipe: &FrozenRecipeIndexRow) -> Result<Fixture> {
         let repo = repository()?;
@@ -805,38 +754,22 @@ pub(crate) mod tests {
         let (catalog, metadata) = INPUTS.get_or_init(|| {
             let load = || -> Result<_> {
                 let catalog = CoreCatalog::load(repo, repo)?;
-                let metadata = CoreProjectInputs::from_json(
-                    std::str::from_utf8(&read_bounded(
-                        &checked_file(repo, CORE_METADATA_PATH)?,
-                        8 * 1024 * 1024,
-                    )?)?,
-                    &catalog.feature_registry,
-                )?;
+                let metadata = CoreProjectInputs::for_catalog(&catalog)?;
                 Ok((catalog, metadata))
             };
             load().expect("load immutable frozen recipe fixture inputs")
         });
         let context = catalog.context(&format!("sfm-4.34.0/mc-{}", recipe.target))?;
+        let template_prefix = format!("{CORE_ROOT}/");
+        let mirrored = recipe
+            .role_input_hashes
+            .iter()
+            .filter_map(|role| role.path.strip_prefix(&template_prefix).map(str::to_owned));
         let inventory = super::super::core_file_inventory::CoreFileInventory::discover_paths(
             &repo.join(CORE_ROOT),
-            ["build.gradle".to_owned()],
+            mirrored.chain(std::iter::once(LOCK_OUTPUT.to_owned())),
         )?;
-        let mut selection = select_core_inputs(metadata, &context, &inventory)?;
-        if recipe.target == "26.1.2" {
-            let lock = selection.inputs.get_mut(LOCK_OUTPUT).ok_or_else(|| {
-                eyre::eyre!("historical 26.1.2 fixture lacks selected lock output")
-            })?;
-            ensure!(
-                lock.input == "build/lockfiles/26.1.2/schema-2-historical-4.34.0.json",
-                "real historical 26.1.2 selector changed"
-            );
-            lock.input = recipe
-                .source_lock
-                .path
-                .strip_prefix(&format!("{CORE_ROOT}/"))
-                .ok_or_else(|| eyre::eyre!("historical recipe lock must be core-owned"))?
-                .to_owned();
-        }
+        let selection = select_core_inputs(metadata, &context, &inventory)?;
         let wanted = std::iter::once(recipe.source_lock.path.clone())
             .chain(
                 recipe
@@ -867,13 +800,7 @@ pub(crate) mod tests {
         )?;
         // Only the isolated fixture receives the historical review configuration.
         // Production configuration and its stronger lock/producer admission remain untouched.
-        fs::write(
-            &configuration_path,
-            REVIEW.replace(
-                "sfm:core_released_native_adapter_review@1",
-                "sfm:released_native_build_configuration@1",
-            ),
-        )?;
+        fs::write(configuration_path, historical_configuration()?)?;
         let historical_configuration_path =
             fixture.repository().join(HISTORICAL_2612_CONSUMER_PATH);
         fs::copy(
@@ -887,7 +814,7 @@ pub(crate) mod tests {
                 .iter()
                 .map(|witness| witness.path.as_str()),
         ) {
-            if source_path == REVIEWED_BUILD_GRADLE {
+            if source_path == BUILD_GRADLE_TEMPLATE {
                 roles.push((
                     "build.gradle",
                     "build.gradle",
@@ -896,9 +823,7 @@ pub(crate) mod tests {
                 ));
                 continue;
             }
-            let core_relative = source_path
-                .strip_prefix(&format!("{CORE_ROOT}/"))
-                .ok_or_else(|| eyre::eyre!("frozen fixture input must remain core-owned"))?;
+            let core_relative = authored_input_selector(source_path)?;
             let selected = selection
                 .inputs
                 .iter()
@@ -1172,43 +1097,19 @@ pub(crate) mod tests {
             let recipe = primary_recipe()?;
             let fixture = fixture_for(&recipe)?;
             let key = Fixture::key(slot(&recipe)?, "release");
-            let metadata_path = fixture.repository().join(CORE_METADATA_PATH);
-            let mut metadata = CoreProjectInputs::from_json(
-                &fs::read_to_string(&metadata_path)?,
-                &SfmProjectionFeatureRegistry::test_registry(["review_toggle"]),
-            )?;
             let canonical = format!("gradle/source-excludes/1.19.2/{source_set}-java.txt");
-            let variants = metadata.project_files.get_mut(&canonical).unwrap();
-            let mut relocated = variants
-                .iter()
-                .find(|variant| variant.when.targets.contains(&recipe.target))
-                .unwrap()
-                .clone();
-            for variant in variants.iter_mut() {
-                variant
-                    .when
-                    .targets
-                    .retain(|target| target != &recipe.target);
-            }
-            variants.retain(|variant| !variant.when.targets.is_empty());
-            if variants.is_empty() {
-                metadata.project_files.remove(&canonical);
-            }
-            relocated.when.targets = vec![recipe.target.clone()];
+            let path = fixture.repository().join(authored_input_path(&canonical));
             let relocated_output = format!("gradle/relocated-{source_set}-exclusions.txt");
-            metadata
-                .project_files
-                .insert(relocated_output.clone(), vec![relocated]);
-            fs::write(&metadata_path, facet_json::to_string_pretty(&metadata)?)?;
+            let mut template =
+                format!("{{% project_file_path_if targets.mc_1_19_2 '{relocated_output}' %}}\n")
+                    .into_bytes();
+            template.extend(fs::read(&path)?);
+            fs::write(path, template)?;
             let root = fixture.publish(&key);
-            let prepared = prepare(&fixture, &key, &recipe)?;
             assert!(!root.join(&canonical).exists());
             assert!(root.join(&relocated_output).is_file());
             let before = snapshot(&root)?;
-            assert!(
-                prepared.source_exclusion_policy(source_set).is_err(),
-                "a recipe map key cannot authorize an unowned fingerprint path",
-            );
+            assert!(prepare(&fixture, &key, &recipe).is_err());
             assert_eq!(snapshot(&root)?, before);
         }
         Ok(())
@@ -1274,7 +1175,7 @@ pub(crate) mod tests {
         )?;
         fixture.publish(&key);
         let prepared = prepare(&fixture, &key, &recipe)?;
-        let binding = &prepared.receipt().role_bindings[REVIEWED_BUILD_GRADLE];
+        let binding = &prepared.receipt().role_bindings[BUILD_GRADLE_TEMPLATE];
         assert_eq!(binding.authored_input, BUILD_GRADLE_TEMPLATE);
         assert_eq!(binding.authored_sha256, sha256(template.as_bytes()));
         assert_eq!(binding.raw_sha256, sha256(original.as_bytes()));
@@ -1310,11 +1211,7 @@ pub(crate) mod tests {
         );
         let collected = fixture.collect(&key)?;
         let artifact = &collected.artifacts()[&output];
-        let source = artifact
-            .source_path
-            .strip_prefix(&format!("{CORE_ROOT}/"))
-            .ok_or_else(|| eyre::eyre!("exclusion fixture is not core-owned"))?
-            .to_owned();
+        let source = authored_input_selector(&artifact.source_path)?.to_owned();
         let raw = std::str::from_utf8(&artifact.output_bytes)?.to_owned();
         // Both branches deliberately produce exactly the original pinned body.
         // This tests rendered ownership, not an altered recipe or permissive pin.
@@ -1330,7 +1227,7 @@ pub(crate) mod tests {
         let root = fixture.publish(&key);
         assert_eq!(fs::read(root.join(&output))?, raw.as_bytes());
         let prepared = prepare(&fixture, &key, &recipe)?;
-        let binding = &prepared.receipt().role_bindings[&format!("{CORE_ROOT}/{source}")];
+        let binding = &prepared.receipt().role_bindings[&authored_input_path(&source)];
         assert!(binding.declared_template);
         assert_eq!(binding.raw_sha256, sha256(raw.as_bytes()));
         assert_eq!(binding.authored_sha256, sha256(template.as_bytes()));
@@ -1342,7 +1239,7 @@ pub(crate) mod tests {
         // is unchanged. The selected output remains its original exact bytes.
         let changed_inactive = template.replacen(&raw, &format!("# inactive edit\n{raw}"), 1);
         fs::write(
-            fixture.repository().join(CORE_ROOT).join(&source),
+            fixture.repository().join(authored_input_path(&source)),
             changed_inactive.as_bytes(),
         )?;
         assert!(prepared.recheck(false).is_err());
@@ -1415,17 +1312,16 @@ pub(crate) mod tests {
             select_frozen_recipe_for_project(original.project())?,
             recipe.recipe_id
         );
-        let pinned_path = format!(
-            "{CORE_ROOT}/build/versions/{}/gradle.properties",
-            recipe.target
-        );
-        let pinned = fs::read(fixture.repository().join(&pinned_path))?;
+        let pinned_path = authored_input_path("gradle.properties");
+        let pinned = fixture.collect(&key)?.artifacts()["gradle.properties"]
+            .output_bytes
+            .clone();
         let projected =
             std::str::from_utf8(&pinned)?.replace("mod_version=4.34.0", "mod_version=4.35.0");
         fixture.set_project_file_for(
             &recipe.target,
             "gradle.properties",
-            "build/features/new_release/gradle.properties",
+            "gradle.properties",
             projected.as_bytes(),
             false,
         )?;
@@ -1448,14 +1344,10 @@ pub(crate) mod tests {
         );
         let role = &prepared.receipt().role_bindings[&pinned_path];
         assert_eq!(role.output, "gradle.properties");
-        assert!(
-            role.authored_input
-                .ends_with("build/features/new_release/gradle.properties")
-        );
+        assert_eq!(role.authored_input, pinned_path);
         assert_eq!(role.raw_sha256, sha256(&pinned));
         assert_ne!(role.authored_sha256, role.raw_sha256);
         prepared.recheck(false)?;
-        // The unselected original remains pinned evidence on every recheck.
         fs::write(
             fixture.repository().join(&pinned_path),
             b"changed frozen dependency role",
@@ -1469,18 +1361,16 @@ pub(crate) mod tests {
         let recipe = primary_recipe()?;
         let mut fixture = fixture_for(&recipe)?;
         let key = Fixture::key(slot(&recipe)?, "release");
-        let pinned_path = format!(
-            "{CORE_ROOT}/build/versions/{}/gradle.properties",
-            recipe.target
-        );
-        let pinned = fs::read(fixture.repository().join(&pinned_path))?;
+        let pinned = fixture.collect(&key)?.artifacts()["gradle.properties"]
+            .output_bytes
+            .clone();
         let projected = std::str::from_utf8(&pinned)?
             .replace("mod_version=4.34.0", "mod_version=4.35.0")
             .replace("neo_version=43.4.0", "neo_version=43.4.1");
         fixture.set_project_file_for(
             &recipe.target,
             "gradle.properties",
-            "build/features/new_release/gradle.properties",
+            "gradle.properties",
             projected.as_bytes(),
             false,
         )?;
@@ -1489,16 +1379,12 @@ pub(crate) mod tests {
             prepare(&fixture, &key, &recipe)
                 .unwrap_err()
                 .to_string()
-                .contains("more than mod_version")
+                .contains("differ from the reviewed recipe")
         );
         let raw = fs::read(fixture.repository().join(&recipe.source_lock.path))?;
         let mut changed_lock = raw;
         changed_lock.push(b' ');
-        let lock_input = recipe
-            .source_lock
-            .path
-            .strip_prefix(&format!("{CORE_ROOT}/"))
-            .ok_or_else(|| eyre::eyre!("fixture lock must be core-owned"))?;
+        let lock_input = authored_input_selector(&recipe.source_lock.path)?;
         fixture.set_project_file_for(
             &recipe.target,
             LOCK_OUTPUT,
@@ -1519,54 +1405,50 @@ pub(crate) mod tests {
         Ok(())
     }
 
+    fn relocate_role_author(
+        fixture: &Fixture,
+        output: &str,
+        alternate: &str,
+        body: &[u8],
+    ) -> Result<()> {
+        let original = fixture.repository().join(authored_input_path(output));
+        fs::remove_file(original)?;
+        let mut template =
+            format!("{{% project_file_path_if targets.mc_1_19_2 '{output}' %}}\n").into_bytes();
+        template.extend_from_slice(body);
+        fs::write(
+            fixture.repository().join(authored_input_path(alternate)),
+            template,
+        )?;
+        Ok(())
+    }
+
     #[test]
     fn matching_raw_role_hash_is_not_a_selected_source_binding() -> Result<()> {
         let recipe = primary_recipe()?;
-        let mut fixture = fixture_for(&recipe)?;
+        let fixture = fixture_for(&recipe)?;
         let key = Fixture::key(slot(&recipe)?, "release");
         let witness = &recipe.role_input_hashes[0];
-        let initial = fixture.collect(&key)?;
-        let matches = initial
-            .artifacts()
-            .iter()
-            .filter(|(_, artifact)| artifact.source_path == witness.path)
-            .collect::<Vec<_>>();
-        assert_eq!(matches.len(), 1);
-        let output = matches[0].0.clone();
-        let bytes = matches[0].1.source_bytes.clone();
-        fixture.set_project_file_for(
-            &recipe.target,
-            &output,
-            "build/unreviewed/matching-role.gradle",
-            &bytes,
-            false,
-        )?;
+        let output = authored_input_selector(&witness.path)?;
+        let raw = fixture.collect(&key)?.artifacts()[output]
+            .output_bytes
+            .clone();
+        assert_eq!(sha256(&raw), format!("sha256:{}", witness.sha256));
+        relocate_role_author(&fixture, output, "unreviewed-role.gradle", &raw)?;
         fixture.publish(&key);
-        let error = prepare(&fixture, &key, &recipe).unwrap_err().to_string();
-        assert!(
-            error.contains("reviewed authored role is not selected"),
-            "{error}"
-        );
-        assert_eq!(
-            sha256(&fs::read(fixture.repository().join(&witness.path))?),
-            format!("sha256:{}", witness.sha256)
-        );
+        assert!(prepare(&fixture, &key, &recipe).is_err());
         Ok(())
     }
 
     #[test]
     fn selected_lock_requires_original_authored_path_not_only_equal_bytes() -> Result<()> {
         let recipe = primary_recipe()?;
-        let mut fixture = fixture_for(&recipe)?;
+        let fixture = fixture_for(&recipe)?;
         let key = Fixture::key(slot(&recipe)?, "release");
-        let raw = fs::read(fixture.repository().join(&recipe.source_lock.path))?;
-        fixture.set_project_file_for(
-            &recipe.target,
-            LOCK_OUTPUT,
-            "build/unreviewed/equal-lock.json",
-            &raw,
-            false,
-        )?;
+        let raw = fixture.collect(&key)?.artifacts()[LOCK_OUTPUT]
+            .output_bytes
+            .clone();
+        relocate_role_author(&fixture, LOCK_OUTPUT, "unreviewed-lock.json", &raw)?;
         fixture.publish(&key);
         let error = prepare(&fixture, &key, &recipe).unwrap_err().to_string();
         assert!(
@@ -1588,7 +1470,7 @@ pub(crate) mod tests {
         fixture.set_project_file_for(
             &recipe.target,
             LOCK_OUTPUT,
-            "build/lockfiles/26.1.2/schema-2-historical-4.34.0.json",
+            LOCK_OUTPUT,
             include_bytes!("fixtures/released-2612-original-schema2.json"),
             false,
         )?;
@@ -1599,10 +1481,7 @@ pub(crate) mod tests {
         )?;
         let root = fixture.publish(&key);
         let error = prepare(&fixture, &key, &recipe).unwrap_err().to_string();
-        assert!(
-            error.contains("not the selected reviewed authored input"),
-            "{error}"
-        );
+        assert!(error.contains("source-lock bytes differ"), "{error}");
         assert_eq!(
             fs::read(root.join(LOCK_OUTPUT))?,
             include_bytes!("fixtures/released-2612-original-schema2.json")
@@ -1623,9 +1502,13 @@ pub(crate) mod tests {
         fixture.set_project_file_for(
             &recipe.target,
             LOCK_OUTPUT,
-            "build/lockfiles/26.1.2/schema-2-historical-4.34.0.json",
+            LOCK_OUTPUT,
             include_bytes!("fixtures/released-2612-original-schema2.json"),
             false,
+        )?;
+        fs::copy(
+            repository()?.join(BUILD_CONFIGURATION_PATH),
+            fixture.repository().join(BUILD_CONFIGURATION_PATH),
         )?;
         fixture.publish(&key);
         let selected = fixture.collect(&key)?.check_current()?;
@@ -1658,7 +1541,7 @@ pub(crate) mod tests {
         fixture.set_project_file_for(
             &recipe.target,
             LOCK_OUTPUT,
-            "build/lockfiles/26.1.2/schema-2-historical-4.34.0.json",
+            LOCK_OUTPUT,
             include_bytes!("fixtures/released-2612-original-schema2.json"),
             false,
         )?;
@@ -1713,74 +1596,53 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn rendered_roles_and_duplicate_selected_role_outputs_are_refused() -> Result<()> {
+    fn changed_rendered_role_and_conflicting_output_are_refused() -> Result<()> {
         let recipe = primary_recipe()?;
         let key = Fixture::key(slot(&recipe)?, "release");
-        for rendered in [true, false] {
-            let mut fixture = fixture_for(&recipe)?;
-            let initial = fixture.collect(&key)?;
-            let witness = &recipe.role_input_hashes[0];
-            let (output, artifact) = initial
-                .artifacts()
-                .iter()
-                .find(|(_, artifact)| artifact.source_path == witness.path)
-                .ok_or_else(|| eyre::eyre!("fixture role is absent"))?;
-            let output = output.clone();
-            let core_relative = artifact
-                .source_path
-                .strip_prefix(&format!("{CORE_ROOT}/"))
-                .ok_or_else(|| eyre::eyre!("fixture role must be core-owned"))?
-                .to_owned();
-            let mut bytes = artifact.source_bytes.clone();
-            if rendered {
-                bytes.extend_from_slice(
-                    b"\n{% if features.review_toggle %}\n// optional fixture line\n{% endif %}\n",
-                );
-            }
-            fixture.set_project_file_for(
-                &recipe.target,
-                if rendered {
-                    &output
-                } else {
-                    "gradle/duplicate-role.gradle"
-                },
-                &core_relative,
-                &bytes,
-                rendered,
-            )?;
-            fixture.publish(&key);
-            let error = prepare(&fixture, &key, &recipe).unwrap_err().to_string();
-            let expected = if rendered {
-                "selected role input declares template rendering"
-            } else {
-                "reviewed authored role has ambiguous selected outputs"
-            };
-            assert!(error.contains(expected), "{error}");
-        }
+        let fixture = fixture_for(&recipe)?;
+        let witness = &recipe.role_input_hashes[0];
+        let output = authored_input_selector(&witness.path)?;
+        let mut raw = fixture.collect(&key)?.artifacts()[output]
+            .output_bytes
+            .clone();
+        raw.extend_from_slice(b"\n{% if targets.mc_1_19_2 %}\n// changed role\n{% endif %}\n");
+        fs::write(fixture.repository().join(&witness.path), &raw)?;
+        fixture.publish(&key);
+        assert!(
+            prepare(&fixture, &key, &recipe)
+                .unwrap_err()
+                .to_string()
+                .contains("role bytes differ")
+        );
+        let conflicting = format!("{{% project_file_path_if targets.mc_1_19_2 '{output}' %}}\n");
+        fs::write(
+            fixture
+                .repository()
+                .join(authored_input_path("duplicate-role.gradle")),
+            conflicting,
+        )?;
+        assert!(fixture.collect(&key).is_err());
         Ok(())
     }
 
     #[test]
-    fn template_enabled_lock_is_refused_even_when_rendered_bytes_are_identical() -> Result<()> {
+    fn rendered_lock_is_admitted_with_both_source_and_projected_identities() -> Result<()> {
         let recipe = primary_recipe()?;
         let mut fixture = fixture_for(&recipe)?;
         let key = Fixture::key(slot(&recipe)?, "release");
-        let initial = fixture.collect(&key)?;
-        let artifact = &initial.artifacts()[LOCK_OUTPUT];
-        let source = artifact
-            .source_path
-            .strip_prefix(&format!("{CORE_ROOT}/"))
-            .ok_or_else(|| eyre::eyre!("fixture lock must be core-owned"))?
-            .to_owned();
-        let raw = artifact.source_bytes.clone();
-        fixture.set_project_file_for(&recipe.target, LOCK_OUTPUT, &source, &raw, true)?;
+        let raw = fixture.collect(&key)?.artifacts()[LOCK_OUTPUT]
+            .output_bytes
+            .clone();
+        let mut template = b"{% if features.review_toggle %}\n{% endif %}\n".to_vec();
+        template.extend_from_slice(&raw);
+        fixture.set_project_file_for(&recipe.target, LOCK_OUTPUT, LOCK_OUTPUT, &template, true)?;
         let root = fixture.publish(&key);
         assert_eq!(fs::read(root.join(LOCK_OUTPUT))?, raw);
-        let error = prepare(&fixture, &key, &recipe).unwrap_err().to_string();
-        assert!(
-            error.contains("selected role input declares template rendering"),
-            "{error}"
-        );
+        let prepared = prepare(&fixture, &key, &recipe)?;
+        let binding = &prepared.receipt().source_lock_binding;
+        assert!(binding.declared_template);
+        assert_eq!(binding.authored_sha256, sha256(&template));
+        assert_eq!(binding.raw_sha256, sha256(&raw));
         Ok(())
     }
 
@@ -1802,9 +1664,7 @@ pub(crate) mod tests {
                 .find(|(_, artifact)| artifact.source_path == source)
                 .ok_or_else(|| eyre::eyre!("fixture role is absent"))?;
             let output = output.clone();
-            let core_relative = source
-                .strip_prefix(&format!("{CORE_ROOT}/"))
-                .ok_or_else(|| eyre::eyre!("fixture role must be core-owned"))?;
+            let core_relative = authored_input_selector(source)?;
             let mut bytes = artifact.source_bytes.clone();
             // Valid JSON whitespace changes raw source identity without
             // changing parsed schema semantics. Gradle permits whitespace too.
@@ -2017,7 +1877,6 @@ pub(crate) mod tests {
         for relative in [
             CATALOG_PATH,
             FEATURE_DEFINITIONS_PATH,
-            CORE_METADATA_PATH,
             BUILD_CONFIGURATION_PATH,
         ] {
             let path = fixture.repository().join(relative);
@@ -2123,28 +1982,26 @@ pub(crate) mod tests {
         let recipe = primary_recipe()?;
         let mut fixture = fixture_for(&recipe)?;
         let key = Fixture::key(slot(&recipe)?, "release");
-        let pinned_path = format!(
-            "{CORE_ROOT}/build/versions/{}/gradle.properties",
-            recipe.target
-        );
-        let pinned = fs::read(fixture.repository().join(&pinned_path))?;
+        let pinned_path = authored_input_path("gradle.properties");
+        let pinned = fixture.collect(&key)?.artifacts()["gradle.properties"]
+            .output_bytes
+            .clone();
         let projected =
             std::str::from_utf8(&pinned)?.replace("mod_version=4.34.0", "mod_version=4.35.0");
         fixture.set_project_file_for(
             &recipe.target,
             "gradle.properties",
-            "build/features/new_release/gradle.properties",
+            "gradle.properties",
             projected.as_bytes(),
             false,
         )?;
         let root = fixture.publish(&key);
         let prepared = prepare(&fixture, &key, &recipe)?;
         let binding = &prepared.receipt().role_bindings[&pinned_path];
-        assert_ne!(binding.authored_input, pinned_path);
+        assert_eq!(binding.authored_input, pinned_path);
         assert_eq!(binding.raw_sha256, sha256(&pinned));
         assert_eq!(prepared.receipt().project_mod_version, "4.35.0");
         prepared.recheck_retained_authority()?;
-        // This path is deliberately no longer selected; it remains original evidence.
         let mut changed = pinned;
         changed.extend_from_slice(b" \n");
         fs::write(fixture.repository().join(&pinned_path), changed)?;

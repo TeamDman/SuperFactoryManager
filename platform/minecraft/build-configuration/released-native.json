@@ -6,7 +6,7 @@
       "minecraft_version": "1.19.2",
       "recipe_id": "sfm:released-native-inputs/4.34.0/1.19.2@1",
       "source_lock": {
-        "path": "platform/minecraft/core-liquid-template/build/lockfiles/1.19.2/schema-2.json",
+        "path": "platform/minecraft/core-liquid-template/sfm-toolchain.lock.json",
         "sha256": "4e25ec4540fb6feecba27836c90ec7eab6a0109bc21f193ef358c64f558567ae",
         "bytes": 80281,
         "schema_version": 2,
@@ -18,74 +18,74 @@
       },
       "role_input_hashes": [
         {
-          "path": "platform/minecraft/core-liquid-template/build/standard/gradle/dependencies/1.19.2/dependencies.gradle",
+          "path": "platform/minecraft/core-liquid-template/gradle/dependencies/1.19.2/dependencies.gradle",
           "sha256": "ba512ab98fa1a210e84ca5d95c3f091d29ca7ee293bcd63985887d970ccb2a15"
         },
         {
-          "path": "platform/minecraft/core-liquid-template/build/shared/gradle/java-toolchain/1.19.2/java-toolchain.gradle",
+          "path": "platform/minecraft/core-liquid-template/gradle/java-toolchain/1.19.2/java-toolchain.gradle",
           "sha256": "3845c1eb6137449ab52e6f57fa6e05cfb22bcef6ba79bd74b711cf0bdee9bef4"
         },
         {
-          "path": "platform/minecraft/core-liquid-template/build/versions/1.19.2/gradle.properties",
+          "path": "platform/minecraft/core-liquid-template/gradle.properties",
           "sha256": "02f53c75edfe8c90cd97281e26bc53c6e6d2d563361a6279f2117061371a53a6"
         },
         {
           "output": "build.gradle",
-          "path": "platform/minecraft/core-liquid-template/build/standard/build.gradle",
+          "path": "platform/minecraft/core-liquid-template/build.gradle",
           "sha256": "4626b12e807f3d529a8f3d309e2f19cb8dcdba62c9069f594f16e3c23131c10c",
           "template": false
         },
         {
           "output": "gradle/versioned-dependencies.gradle",
-          "path": "platform/minecraft/core-liquid-template/build/standard/gradle/versioned-dependencies.gradle",
+          "path": "platform/minecraft/core-liquid-template/gradle/versioned-dependencies.gradle",
           "sha256": "a4d328e0d175fb50cb906308c1379ccd33c04435905e39dd86e07511071befdc",
           "template": false
         },
         {
           "output": "gradle/jar-jar.gradle",
-          "path": "platform/minecraft/core-liquid-template/build/standard/gradle/jar-jar.gradle",
+          "path": "platform/minecraft/core-liquid-template/gradle/jar-jar.gradle",
           "sha256": "60ff7b77b5c8276f3218e461dd88c4cdfeec2cf10ed369cd5c4f560c41c6492b",
           "template": false
         },
         {
           "output": "gradle/source-excludes.gradle",
-          "path": "platform/minecraft/core-liquid-template/build/standard/gradle/source-excludes.gradle",
+          "path": "platform/minecraft/core-liquid-template/gradle/source-excludes.gradle",
           "sha256": "06015014613771f782c3ce863d1346c79189490138eb776a470f0069ec172f44",
           "template": false
         },
         {
           "output": "gradle/source-sets.gradle",
-          "path": "platform/minecraft/core-liquid-template/build/shared/gradle/source-sets.gradle",
+          "path": "platform/minecraft/core-liquid-template/gradle/source-sets.gradle",
           "sha256": "7a6a9548ab6f22d9d0eff1c0ac1a1f62550c60847f8d5c6aeba3da1cca0f7ebc",
           "template": false
         },
         {
           "output": "gradle/plugins/1.19.2/plugins.gradle",
-          "path": "platform/minecraft/core-liquid-template/build/shared/gradle/plugins/1.19.2/plugins.gradle",
+          "path": "platform/minecraft/core-liquid-template/gradle/plugins/1.19.2/plugins.gradle",
           "sha256": "47ad43b1f11ae3b5d548c8753d8b3bad8fa59217a89b6428fc1a9460e722aa6e",
           "template": false
         },
         {
           "output": "gradle/plugins/1.19.2/plugin-classpath.txt",
-          "path": "platform/minecraft/core-liquid-template/build/shared/gradle/plugins/1.19.2/plugin-classpath.txt",
+          "path": "platform/minecraft/core-liquid-template/gradle/plugins/1.19.2/plugin-classpath.txt",
           "sha256": "c19b9df7e3e3520882e539de17c8675712ef09f05cc012285425ae9a311d7908",
           "template": false
         },
         {
           "output": "gradle/source-excludes/1.19.2/main-java.txt",
-          "path": "platform/minecraft/core-liquid-template/build/shared/gradle/source-excludes/1.19.2/main-java.txt",
+          "path": "platform/minecraft/core-liquid-template/gradle/source-excludes/1.19.2/main-java.txt",
           "sha256": "41900325a5b7ed8a4d1a40697090608167cf5ac7c3255908c70ad8ff74413af1",
           "template": false
         },
         {
           "output": "gradle/source-excludes/1.19.2/test-java.txt",
-          "path": "platform/minecraft/core-liquid-template/build/shared/gradle/source-excludes/1.19.2/test-java.txt",
+          "path": "platform/minecraft/core-liquid-template/gradle/source-excludes/1.19.2/test-java.txt",
           "sha256": "508f1ee47e8566c162994dfb062d5fa8114cddcd3462918e008468d3b94307ef",
           "template": false
         },
         {
           "output": "gradle/source-excludes/1.19.2/gametest-java.txt",
-          "path": "platform/minecraft/core-liquid-template/build/shared/gradle/source-excludes/1.19.2/gametest-java.txt",
+          "path": "platform/minecraft/core-liquid-template/gradle/source-excludes/1.19.2/gametest-java.txt",
           "sha256": "62ec7cd13895c22491fcde963ea649f87c15fff9fec375225876abff4600e5dc",
           "template": false
         }
@@ -1979,7 +1979,7 @@
       "source_excludes": [
         {
           "output": "gradle/source-excludes/1.19.2/main-java.txt",
-          "source_path": "platform/minecraft/core-liquid-template/build/shared/gradle/source-excludes/1.19.2/main-java.txt",
+          "source_path": "platform/minecraft/core-liquid-template/gradle/source-excludes/1.19.2/main-java.txt",
           "sha256": "41900325a5b7ed8a4d1a40697090608167cf5ac7c3255908c70ad8ff74413af1",
           "patterns": [
             "ca/teamdman/sfm/common/block/BatteryBlock.java",
@@ -1989,13 +1989,13 @@
         },
         {
           "output": "gradle/source-excludes/1.19.2/test-java.txt",
-          "source_path": "platform/minecraft/core-liquid-template/build/shared/gradle/source-excludes/1.19.2/test-java.txt",
+          "source_path": "platform/minecraft/core-liquid-template/gradle/source-excludes/1.19.2/test-java.txt",
           "sha256": "508f1ee47e8566c162994dfb062d5fa8114cddcd3462918e008468d3b94307ef",
           "patterns": []
         },
         {
           "output": "gradle/source-excludes/1.19.2/gametest-java.txt",
-          "source_path": "platform/minecraft/core-liquid-template/build/shared/gradle/source-excludes/1.19.2/gametest-java.txt",
+          "source_path": "platform/minecraft/core-liquid-template/gradle/source-excludes/1.19.2/gametest-java.txt",
           "sha256": "62ec7cd13895c22491fcde963ea649f87c15fff9fec375225876abff4600e5dc",
           "patterns": []
         }
@@ -2006,7 +2006,7 @@
       "minecraft_version": "1.19.4",
       "recipe_id": "sfm:released-native-inputs/4.34.0/1.19.4@1",
       "source_lock": {
-        "path": "platform/minecraft/core-liquid-template/build/lockfiles/1.19.4/schema-2.json",
+        "path": "platform/minecraft/core-liquid-template/sfm-toolchain.lock.json",
         "sha256": "ab0ad620449f524ffeaaee7db21ca4f967e34a728a1a90c51823d5eb9d0c6616",
         "bytes": 42571,
         "schema_version": 2,
@@ -2018,74 +2018,74 @@
       },
       "role_input_hashes": [
         {
-          "path": "platform/minecraft/core-liquid-template/build/shared/gradle/dependencies/1.19.4/dependencies.gradle",
+          "path": "platform/minecraft/core-liquid-template/gradle/dependencies/1.19.4/dependencies.gradle",
           "sha256": "4616e22a8e710822eabb993fe8180a28534a991fa05ec5173ca425be4172a8bc"
         },
         {
-          "path": "platform/minecraft/core-liquid-template/build/shared/gradle/java-toolchain/1.19.4/java-toolchain.gradle",
+          "path": "platform/minecraft/core-liquid-template/gradle/java-toolchain/1.19.4/java-toolchain.gradle",
           "sha256": "3845c1eb6137449ab52e6f57fa6e05cfb22bcef6ba79bd74b711cf0bdee9bef4"
         },
         {
-          "path": "platform/minecraft/core-liquid-template/build/versions/1.19.4/gradle.properties",
+          "path": "platform/minecraft/core-liquid-template/gradle.properties",
           "sha256": "8522a2dd2ff213c71846eac6bec55e19aeb68354764599059b2458ec3c4f22d8"
         },
         {
           "output": "build.gradle",
-          "path": "platform/minecraft/core-liquid-template/build/standard/build.gradle",
+          "path": "platform/minecraft/core-liquid-template/build.gradle",
           "sha256": "4626b12e807f3d529a8f3d309e2f19cb8dcdba62c9069f594f16e3c23131c10c",
           "template": false
         },
         {
           "output": "gradle/versioned-dependencies.gradle",
-          "path": "platform/minecraft/core-liquid-template/build/standard/gradle/versioned-dependencies.gradle",
+          "path": "platform/minecraft/core-liquid-template/gradle/versioned-dependencies.gradle",
           "sha256": "a4d328e0d175fb50cb906308c1379ccd33c04435905e39dd86e07511071befdc",
           "template": false
         },
         {
           "output": "gradle/jar-jar.gradle",
-          "path": "platform/minecraft/core-liquid-template/build/standard/gradle/jar-jar.gradle",
+          "path": "platform/minecraft/core-liquid-template/gradle/jar-jar.gradle",
           "sha256": "60ff7b77b5c8276f3218e461dd88c4cdfeec2cf10ed369cd5c4f560c41c6492b",
           "template": false
         },
         {
           "output": "gradle/source-excludes.gradle",
-          "path": "platform/minecraft/core-liquid-template/build/standard/gradle/source-excludes.gradle",
+          "path": "platform/minecraft/core-liquid-template/gradle/source-excludes.gradle",
           "sha256": "06015014613771f782c3ce863d1346c79189490138eb776a470f0069ec172f44",
           "template": false
         },
         {
           "output": "gradle/source-sets.gradle",
-          "path": "platform/minecraft/core-liquid-template/build/shared/gradle/source-sets.gradle",
+          "path": "platform/minecraft/core-liquid-template/gradle/source-sets.gradle",
           "sha256": "7a6a9548ab6f22d9d0eff1c0ac1a1f62550c60847f8d5c6aeba3da1cca0f7ebc",
           "template": false
         },
         {
           "output": "gradle/plugins/1.19.4/plugins.gradle",
-          "path": "platform/minecraft/core-liquid-template/build/shared/gradle/plugins/1.19.4/plugins.gradle",
+          "path": "platform/minecraft/core-liquid-template/gradle/plugins/1.19.4/plugins.gradle",
           "sha256": "47ad43b1f11ae3b5d548c8753d8b3bad8fa59217a89b6428fc1a9460e722aa6e",
           "template": false
         },
         {
           "output": "gradle/plugins/1.19.4/plugin-classpath.txt",
-          "path": "platform/minecraft/core-liquid-template/build/shared/gradle/plugins/1.19.4/plugin-classpath.txt",
+          "path": "platform/minecraft/core-liquid-template/gradle/plugins/1.19.4/plugin-classpath.txt",
           "sha256": "c19b9df7e3e3520882e539de17c8675712ef09f05cc012285425ae9a311d7908",
           "template": false
         },
         {
           "output": "gradle/source-excludes/1.19.4/main-java.txt",
-          "path": "platform/minecraft/core-liquid-template/build/shared/gradle/source-excludes/1.19.4/main-java.txt",
+          "path": "platform/minecraft/core-liquid-template/gradle/source-excludes/1.19.4/main-java.txt",
           "sha256": "321ba2a3863b8f27c18e466933dc59eb0531b9ad41160d95f56fa81b6657c081",
           "template": false
         },
         {
           "output": "gradle/source-excludes/1.19.4/test-java.txt",
-          "path": "platform/minecraft/core-liquid-template/build/shared/gradle/source-excludes/1.19.4/test-java.txt",
+          "path": "platform/minecraft/core-liquid-template/gradle/source-excludes/1.19.4/test-java.txt",
           "sha256": "508f1ee47e8566c162994dfb062d5fa8114cddcd3462918e008468d3b94307ef",
           "template": false
         },
         {
           "output": "gradle/source-excludes/1.19.4/gametest-java.txt",
-          "path": "platform/minecraft/core-liquid-template/build/standard/gradle/source-excludes/1.19.4/gametest-java.txt",
+          "path": "platform/minecraft/core-liquid-template/gradle/source-excludes/1.19.4/gametest-java.txt",
           "sha256": "d6d3874d9d90ca50eaf6bf7d14c062587c9eb46d5118cccd4979c5699dad3f14",
           "template": false
         }
@@ -2963,7 +2963,7 @@
       "source_excludes": [
         {
           "output": "gradle/source-excludes/1.19.4/main-java.txt",
-          "source_path": "platform/minecraft/core-liquid-template/build/shared/gradle/source-excludes/1.19.4/main-java.txt",
+          "source_path": "platform/minecraft/core-liquid-template/gradle/source-excludes/1.19.4/main-java.txt",
           "sha256": "321ba2a3863b8f27c18e466933dc59eb0531b9ad41160d95f56fa81b6657c081",
           "patterns": [
             "ca/teamdman/sfm/common/block/BatteryBlock.java",
@@ -2981,13 +2981,13 @@
         },
         {
           "output": "gradle/source-excludes/1.19.4/test-java.txt",
-          "source_path": "platform/minecraft/core-liquid-template/build/shared/gradle/source-excludes/1.19.4/test-java.txt",
+          "source_path": "platform/minecraft/core-liquid-template/gradle/source-excludes/1.19.4/test-java.txt",
           "sha256": "508f1ee47e8566c162994dfb062d5fa8114cddcd3462918e008468d3b94307ef",
           "patterns": []
         },
         {
           "output": "gradle/source-excludes/1.19.4/gametest-java.txt",
-          "source_path": "platform/minecraft/core-liquid-template/build/standard/gradle/source-excludes/1.19.4/gametest-java.txt",
+          "source_path": "platform/minecraft/core-liquid-template/gradle/source-excludes/1.19.4/gametest-java.txt",
           "sha256": "d6d3874d9d90ca50eaf6bf7d14c062587c9eb46d5118cccd4979c5699dad3f14",
           "patterns": [
             "ca/teamdman/sfm/gametest/tests/compat/**"
@@ -3000,7 +3000,7 @@
       "minecraft_version": "1.20",
       "recipe_id": "sfm:released-native-inputs/4.34.0/1.20@1",
       "source_lock": {
-        "path": "platform/minecraft/core-liquid-template/build/lockfiles/1.20/schema-2.json",
+        "path": "platform/minecraft/core-liquid-template/sfm-toolchain.lock.json",
         "sha256": "687924ae50658639c45b17b167c25e6186cd384dd00ef0120484b5dade67b01c",
         "bytes": 43036,
         "schema_version": 2,
@@ -3012,74 +3012,74 @@
       },
       "role_input_hashes": [
         {
-          "path": "platform/minecraft/core-liquid-template/build/shared/gradle/dependencies/1.20/dependencies.gradle",
+          "path": "platform/minecraft/core-liquid-template/gradle/dependencies/1.20/dependencies.gradle",
           "sha256": "ff7a957de7aa97bfcb475937b87fe2f703b73451cf858e97c884a0d30752756f"
         },
         {
-          "path": "platform/minecraft/core-liquid-template/build/shared/gradle/java-toolchain/1.20/java-toolchain.gradle",
+          "path": "platform/minecraft/core-liquid-template/gradle/java-toolchain/1.20/java-toolchain.gradle",
           "sha256": "3845c1eb6137449ab52e6f57fa6e05cfb22bcef6ba79bd74b711cf0bdee9bef4"
         },
         {
-          "path": "platform/minecraft/core-liquid-template/build/versions/1.20/gradle.properties",
+          "path": "platform/minecraft/core-liquid-template/gradle.properties",
           "sha256": "1d208eafa475f46e40352dadef527af49871752f79e4b91dd72d8d31c2e8f273"
         },
         {
           "output": "build.gradle",
-          "path": "platform/minecraft/core-liquid-template/build/standard/build.gradle",
+          "path": "platform/minecraft/core-liquid-template/build.gradle",
           "sha256": "4626b12e807f3d529a8f3d309e2f19cb8dcdba62c9069f594f16e3c23131c10c",
           "template": false
         },
         {
           "output": "gradle/versioned-dependencies.gradle",
-          "path": "platform/minecraft/core-liquid-template/build/standard/gradle/versioned-dependencies.gradle",
+          "path": "platform/minecraft/core-liquid-template/gradle/versioned-dependencies.gradle",
           "sha256": "a4d328e0d175fb50cb906308c1379ccd33c04435905e39dd86e07511071befdc",
           "template": false
         },
         {
           "output": "gradle/jar-jar.gradle",
-          "path": "platform/minecraft/core-liquid-template/build/standard/gradle/jar-jar.gradle",
+          "path": "platform/minecraft/core-liquid-template/gradle/jar-jar.gradle",
           "sha256": "60ff7b77b5c8276f3218e461dd88c4cdfeec2cf10ed369cd5c4f560c41c6492b",
           "template": false
         },
         {
           "output": "gradle/source-excludes.gradle",
-          "path": "platform/minecraft/core-liquid-template/build/standard/gradle/source-excludes.gradle",
+          "path": "platform/minecraft/core-liquid-template/gradle/source-excludes.gradle",
           "sha256": "06015014613771f782c3ce863d1346c79189490138eb776a470f0069ec172f44",
           "template": false
         },
         {
           "output": "gradle/source-sets.gradle",
-          "path": "platform/minecraft/core-liquid-template/build/shared/gradle/source-sets.gradle",
+          "path": "platform/minecraft/core-liquid-template/gradle/source-sets.gradle",
           "sha256": "7a6a9548ab6f22d9d0eff1c0ac1a1f62550c60847f8d5c6aeba3da1cca0f7ebc",
           "template": false
         },
         {
           "output": "gradle/plugins/1.20/plugins.gradle",
-          "path": "platform/minecraft/core-liquid-template/build/shared/gradle/plugins/1.20/plugins.gradle",
+          "path": "platform/minecraft/core-liquid-template/gradle/plugins/1.20/plugins.gradle",
           "sha256": "47ad43b1f11ae3b5d548c8753d8b3bad8fa59217a89b6428fc1a9460e722aa6e",
           "template": false
         },
         {
           "output": "gradle/plugins/1.20/plugin-classpath.txt",
-          "path": "platform/minecraft/core-liquid-template/build/shared/gradle/plugins/1.20/plugin-classpath.txt",
+          "path": "platform/minecraft/core-liquid-template/gradle/plugins/1.20/plugin-classpath.txt",
           "sha256": "5c0c5b34d987e663cac441dc4e7fe2cd44f5a50de6ba5471e362d177aca9580e",
           "template": false
         },
         {
           "output": "gradle/source-excludes/1.20/main-java.txt",
-          "path": "platform/minecraft/core-liquid-template/build/shared/gradle/source-excludes/1.20/main-java.txt",
+          "path": "platform/minecraft/core-liquid-template/gradle/source-excludes/1.20/main-java.txt",
           "sha256": "321ba2a3863b8f27c18e466933dc59eb0531b9ad41160d95f56fa81b6657c081",
           "template": false
         },
         {
           "output": "gradle/source-excludes/1.20/test-java.txt",
-          "path": "platform/minecraft/core-liquid-template/build/shared/gradle/source-excludes/1.20/test-java.txt",
+          "path": "platform/minecraft/core-liquid-template/gradle/source-excludes/1.20/test-java.txt",
           "sha256": "508f1ee47e8566c162994dfb062d5fa8114cddcd3462918e008468d3b94307ef",
           "template": false
         },
         {
           "output": "gradle/source-excludes/1.20/gametest-java.txt",
-          "path": "platform/minecraft/core-liquid-template/build/standard/gradle/source-excludes/1.20/gametest-java.txt",
+          "path": "platform/minecraft/core-liquid-template/gradle/source-excludes/1.20/gametest-java.txt",
           "sha256": "6706e990b58468cd070546c5b9ed2ccb3f3621ec7fcdc34751dc1a0d332d2d3c",
           "template": false
         }
@@ -3966,7 +3966,7 @@
       "source_excludes": [
         {
           "output": "gradle/source-excludes/1.20/main-java.txt",
-          "source_path": "platform/minecraft/core-liquid-template/build/shared/gradle/source-excludes/1.20/main-java.txt",
+          "source_path": "platform/minecraft/core-liquid-template/gradle/source-excludes/1.20/main-java.txt",
           "sha256": "321ba2a3863b8f27c18e466933dc59eb0531b9ad41160d95f56fa81b6657c081",
           "patterns": [
             "ca/teamdman/sfm/common/block/BatteryBlock.java",
@@ -3984,13 +3984,13 @@
         },
         {
           "output": "gradle/source-excludes/1.20/test-java.txt",
-          "source_path": "platform/minecraft/core-liquid-template/build/shared/gradle/source-excludes/1.20/test-java.txt",
+          "source_path": "platform/minecraft/core-liquid-template/gradle/source-excludes/1.20/test-java.txt",
           "sha256": "508f1ee47e8566c162994dfb062d5fa8114cddcd3462918e008468d3b94307ef",
           "patterns": []
         },
         {
           "output": "gradle/source-excludes/1.20/gametest-java.txt",
-          "source_path": "platform/minecraft/core-liquid-template/build/standard/gradle/source-excludes/1.20/gametest-java.txt",
+          "source_path": "platform/minecraft/core-liquid-template/gradle/source-excludes/1.20/gametest-java.txt",
           "sha256": "6706e990b58468cd070546c5b9ed2ccb3f3621ec7fcdc34751dc1a0d332d2d3c",
           "patterns": [
             "ca/teamdman/sfm/gametest/tests/ai/**",
@@ -4004,7 +4004,7 @@
       "minecraft_version": "1.20.1",
       "recipe_id": "sfm:released-native-inputs/4.34.0/1.20.1@1",
       "source_lock": {
-        "path": "platform/minecraft/core-liquid-template/build/lockfiles/1.20.1/schema-2.json",
+        "path": "platform/minecraft/core-liquid-template/sfm-toolchain.lock.json",
         "sha256": "7bf92855b47d5a407f03e80cc34234aedcd7312708b8a06818c840cc0dc82c8a",
         "bytes": 50991,
         "schema_version": 2,
@@ -4016,74 +4016,74 @@
       },
       "role_input_hashes": [
         {
-          "path": "platform/minecraft/core-liquid-template/build/shared/gradle/dependencies/1.20.1/dependencies.gradle",
+          "path": "platform/minecraft/core-liquid-template/gradle/dependencies/1.20.1/dependencies.gradle",
           "sha256": "a58739a5cdfe172b8fc5988214e602c72749778a8ec3292f440515330e0debd2"
         },
         {
-          "path": "platform/minecraft/core-liquid-template/build/shared/gradle/java-toolchain/1.20.1/java-toolchain.gradle",
+          "path": "platform/minecraft/core-liquid-template/gradle/java-toolchain/1.20.1/java-toolchain.gradle",
           "sha256": "3845c1eb6137449ab52e6f57fa6e05cfb22bcef6ba79bd74b711cf0bdee9bef4"
         },
         {
-          "path": "platform/minecraft/core-liquid-template/build/versions/1.20.1/gradle.properties",
+          "path": "platform/minecraft/core-liquid-template/gradle.properties",
           "sha256": "40b2ae66e277cb48217d64589b89000d9fe328c8d5739229b5cc9c90722aedb7"
         },
         {
           "output": "build.gradle",
-          "path": "platform/minecraft/core-liquid-template/build/standard/build.gradle",
+          "path": "platform/minecraft/core-liquid-template/build.gradle",
           "sha256": "4626b12e807f3d529a8f3d309e2f19cb8dcdba62c9069f594f16e3c23131c10c",
           "template": false
         },
         {
           "output": "gradle/versioned-dependencies.gradle",
-          "path": "platform/minecraft/core-liquid-template/build/standard/gradle/versioned-dependencies.gradle",
+          "path": "platform/minecraft/core-liquid-template/gradle/versioned-dependencies.gradle",
           "sha256": "a4d328e0d175fb50cb906308c1379ccd33c04435905e39dd86e07511071befdc",
           "template": false
         },
         {
           "output": "gradle/jar-jar.gradle",
-          "path": "platform/minecraft/core-liquid-template/build/standard/gradle/jar-jar.gradle",
+          "path": "platform/minecraft/core-liquid-template/gradle/jar-jar.gradle",
           "sha256": "60ff7b77b5c8276f3218e461dd88c4cdfeec2cf10ed369cd5c4f560c41c6492b",
           "template": false
         },
         {
           "output": "gradle/source-excludes.gradle",
-          "path": "platform/minecraft/core-liquid-template/build/standard/gradle/source-excludes.gradle",
+          "path": "platform/minecraft/core-liquid-template/gradle/source-excludes.gradle",
           "sha256": "06015014613771f782c3ce863d1346c79189490138eb776a470f0069ec172f44",
           "template": false
         },
         {
           "output": "gradle/source-sets.gradle",
-          "path": "platform/minecraft/core-liquid-template/build/shared/gradle/source-sets.gradle",
+          "path": "platform/minecraft/core-liquid-template/gradle/source-sets.gradle",
           "sha256": "7a6a9548ab6f22d9d0eff1c0ac1a1f62550c60847f8d5c6aeba3da1cca0f7ebc",
           "template": false
         },
         {
           "output": "gradle/plugins/1.20.1/plugins.gradle",
-          "path": "platform/minecraft/core-liquid-template/build/shared/gradle/plugins/1.20.1/plugins.gradle",
+          "path": "platform/minecraft/core-liquid-template/gradle/plugins/1.20.1/plugins.gradle",
           "sha256": "ee5970972aff9fb2e084edfe17da42a753743546db5213f86652396a4a921592",
           "template": false
         },
         {
           "output": "gradle/plugins/1.20.1/plugin-classpath.txt",
-          "path": "platform/minecraft/core-liquid-template/build/shared/gradle/plugins/1.20.1/plugin-classpath.txt",
+          "path": "platform/minecraft/core-liquid-template/gradle/plugins/1.20.1/plugin-classpath.txt",
           "sha256": "3ef07dd997113ad4ba4887d75415ab05a1b9a5be8e92e6f1ef3e82c68f7f7c9e",
           "template": false
         },
         {
           "output": "gradle/source-excludes/1.20.1/main-java.txt",
-          "path": "platform/minecraft/core-liquid-template/build/shared/gradle/source-excludes/1.20.1/main-java.txt",
+          "path": "platform/minecraft/core-liquid-template/gradle/source-excludes/1.20.1/main-java.txt",
           "sha256": "3ca48a26efe8dd26943da56cec11a519aee20ef666268dfa56ad05939194c97d",
           "template": false
         },
         {
           "output": "gradle/source-excludes/1.20.1/test-java.txt",
-          "path": "platform/minecraft/core-liquid-template/build/shared/gradle/source-excludes/1.20.1/test-java.txt",
+          "path": "platform/minecraft/core-liquid-template/gradle/source-excludes/1.20.1/test-java.txt",
           "sha256": "71d84593e72f7663042ba95d4ed309f0130755d20b6e23c6ef5cb997e3d75507",
           "template": false
         },
         {
           "output": "gradle/source-excludes/1.20.1/gametest-java.txt",
-          "path": "platform/minecraft/core-liquid-template/build/standard/gradle/source-excludes/1.20.1/gametest-java.txt",
+          "path": "platform/minecraft/core-liquid-template/gradle/source-excludes/1.20.1/gametest-java.txt",
           "sha256": "7bdeea453266d11ab8689696c9405e73d53baa4fc9bb788c89b1d2881bccfd57",
           "template": false
         }
@@ -5156,7 +5156,7 @@
       "source_excludes": [
         {
           "output": "gradle/source-excludes/1.20.1/main-java.txt",
-          "source_path": "platform/minecraft/core-liquid-template/build/shared/gradle/source-excludes/1.20.1/main-java.txt",
+          "source_path": "platform/minecraft/core-liquid-template/gradle/source-excludes/1.20.1/main-java.txt",
           "sha256": "3ca48a26efe8dd26943da56cec11a519aee20ef666268dfa56ad05939194c97d",
           "patterns": [
             "ca/teamdman/sfm/common/block/BatteryBlock.java",
@@ -5167,7 +5167,7 @@
         },
         {
           "output": "gradle/source-excludes/1.20.1/test-java.txt",
-          "source_path": "platform/minecraft/core-liquid-template/build/shared/gradle/source-excludes/1.20.1/test-java.txt",
+          "source_path": "platform/minecraft/core-liquid-template/gradle/source-excludes/1.20.1/test-java.txt",
           "sha256": "71d84593e72f7663042ba95d4ed309f0130755d20b6e23c6ef5cb997e3d75507",
           "patterns": [
             "ca/teamdman/sfm/package-info.java"
@@ -5175,7 +5175,7 @@
         },
         {
           "output": "gradle/source-excludes/1.20.1/gametest-java.txt",
-          "source_path": "platform/minecraft/core-liquid-template/build/standard/gradle/source-excludes/1.20.1/gametest-java.txt",
+          "source_path": "platform/minecraft/core-liquid-template/gradle/source-excludes/1.20.1/gametest-java.txt",
           "sha256": "7bdeea453266d11ab8689696c9405e73d53baa4fc9bb788c89b1d2881bccfd57",
           "patterns": [
             "ca/teamdman/sfm/gametest/tests/ai/**",
@@ -5193,7 +5193,7 @@
       "minecraft_version": "1.20.2",
       "recipe_id": "sfm:released-native-inputs/4.34.0/1.20.2@1",
       "source_lock": {
-        "path": "platform/minecraft/core-liquid-template/build/lockfiles/1.20.2/schema-2.json",
+        "path": "platform/minecraft/core-liquid-template/sfm-toolchain.lock.json",
         "sha256": "df4fd41c7bde7b3c622e68e92c0fa3c6f7eee8895be847ff57f11a3a5503bdd9",
         "bytes": 48109,
         "schema_version": 2,
@@ -5205,74 +5205,74 @@
       },
       "role_input_hashes": [
         {
-          "path": "platform/minecraft/core-liquid-template/build/shared/gradle/dependencies/1.20.2/dependencies.gradle",
+          "path": "platform/minecraft/core-liquid-template/gradle/dependencies/1.20.2/dependencies.gradle",
           "sha256": "4ce09638c5d35530ed030d8cb6087cda4741a2dd4e9963c101cab19a098d55ee"
         },
         {
-          "path": "platform/minecraft/core-liquid-template/build/shared/gradle/java-toolchain/1.20.2/java-toolchain.gradle",
+          "path": "platform/minecraft/core-liquid-template/gradle/java-toolchain/1.20.2/java-toolchain.gradle",
           "sha256": "3845c1eb6137449ab52e6f57fa6e05cfb22bcef6ba79bd74b711cf0bdee9bef4"
         },
         {
-          "path": "platform/minecraft/core-liquid-template/build/versions/1.20.2/gradle.properties",
+          "path": "platform/minecraft/core-liquid-template/gradle.properties",
           "sha256": "459c51a03aad83ce872014c6579a35ff2fd93bfcce2bdeeadec881f5bbeed360"
         },
         {
           "output": "build.gradle",
-          "path": "platform/minecraft/core-liquid-template/build/standard/build.gradle",
+          "path": "platform/minecraft/core-liquid-template/build.gradle",
           "sha256": "4626b12e807f3d529a8f3d309e2f19cb8dcdba62c9069f594f16e3c23131c10c",
           "template": false
         },
         {
           "output": "gradle/versioned-dependencies.gradle",
-          "path": "platform/minecraft/core-liquid-template/build/standard/gradle/versioned-dependencies.gradle",
+          "path": "platform/minecraft/core-liquid-template/gradle/versioned-dependencies.gradle",
           "sha256": "a4d328e0d175fb50cb906308c1379ccd33c04435905e39dd86e07511071befdc",
           "template": false
         },
         {
           "output": "gradle/jar-jar.gradle",
-          "path": "platform/minecraft/core-liquid-template/build/standard/gradle/jar-jar.gradle",
+          "path": "platform/minecraft/core-liquid-template/gradle/jar-jar.gradle",
           "sha256": "60ff7b77b5c8276f3218e461dd88c4cdfeec2cf10ed369cd5c4f560c41c6492b",
           "template": false
         },
         {
           "output": "gradle/source-excludes.gradle",
-          "path": "platform/minecraft/core-liquid-template/build/standard/gradle/source-excludes.gradle",
+          "path": "platform/minecraft/core-liquid-template/gradle/source-excludes.gradle",
           "sha256": "06015014613771f782c3ce863d1346c79189490138eb776a470f0069ec172f44",
           "template": false
         },
         {
           "output": "gradle/source-sets.gradle",
-          "path": "platform/minecraft/core-liquid-template/build/shared/gradle/source-sets.gradle",
+          "path": "platform/minecraft/core-liquid-template/gradle/source-sets.gradle",
           "sha256": "7a6a9548ab6f22d9d0eff1c0ac1a1f62550c60847f8d5c6aeba3da1cca0f7ebc",
           "template": false
         },
         {
           "output": "gradle/plugins/1.20.2/plugins.gradle",
-          "path": "platform/minecraft/core-liquid-template/build/shared/gradle/plugins/1.20.2/plugins.gradle",
+          "path": "platform/minecraft/core-liquid-template/gradle/plugins/1.20.2/plugins.gradle",
           "sha256": "b446a63c115f690a0fa1a33fd33b62d2c4fda76eda48b5d953baa3c86ef7f57a",
           "template": false
         },
         {
           "output": "gradle/plugins/1.20.2/plugin-classpath.txt",
-          "path": "platform/minecraft/core-liquid-template/build/shared/gradle/plugins/1.20.2/plugin-classpath.txt",
+          "path": "platform/minecraft/core-liquid-template/gradle/plugins/1.20.2/plugin-classpath.txt",
           "sha256": "5810ba170c57b155353c6740fa96e2f6db4e8b050dcc14e004df49d29a5be94d",
           "template": false
         },
         {
           "output": "gradle/source-excludes/1.20.2/main-java.txt",
-          "path": "platform/minecraft/core-liquid-template/build/standard/gradle/source-excludes/1.20.2/main-java.txt",
+          "path": "platform/minecraft/core-liquid-template/gradle/source-excludes/1.20.2/main-java.txt",
           "sha256": "e39b435291af490b1e39fadcd226a99e7a32808a921826ea72d3b384e6f25579",
           "template": false
         },
         {
           "output": "gradle/source-excludes/1.20.2/test-java.txt",
-          "path": "platform/minecraft/core-liquid-template/build/shared/gradle/source-excludes/1.20.2/test-java.txt",
+          "path": "platform/minecraft/core-liquid-template/gradle/source-excludes/1.20.2/test-java.txt",
           "sha256": "71d84593e72f7663042ba95d4ed309f0130755d20b6e23c6ef5cb997e3d75507",
           "template": false
         },
         {
           "output": "gradle/source-excludes/1.20.2/gametest-java.txt",
-          "path": "platform/minecraft/core-liquid-template/build/standard/gradle/source-excludes/1.20.2/gametest-java.txt",
+          "path": "platform/minecraft/core-liquid-template/gradle/source-excludes/1.20.2/gametest-java.txt",
           "sha256": "1849acde16b5ec29bcfc07989001bf7cdc514257061cba772be90a936415d915",
           "template": false
         }
@@ -6212,7 +6212,7 @@
       "source_excludes": [
         {
           "output": "gradle/source-excludes/1.20.2/main-java.txt",
-          "source_path": "platform/minecraft/core-liquid-template/build/standard/gradle/source-excludes/1.20.2/main-java.txt",
+          "source_path": "platform/minecraft/core-liquid-template/gradle/source-excludes/1.20.2/main-java.txt",
           "sha256": "e39b435291af490b1e39fadcd226a99e7a32808a921826ea72d3b384e6f25579",
           "patterns": [
             "ca/teamdman/sfm/client/jei/**",
@@ -6227,7 +6227,7 @@
         },
         {
           "output": "gradle/source-excludes/1.20.2/test-java.txt",
-          "source_path": "platform/minecraft/core-liquid-template/build/shared/gradle/source-excludes/1.20.2/test-java.txt",
+          "source_path": "platform/minecraft/core-liquid-template/gradle/source-excludes/1.20.2/test-java.txt",
           "sha256": "71d84593e72f7663042ba95d4ed309f0130755d20b6e23c6ef5cb997e3d75507",
           "patterns": [
             "ca/teamdman/sfm/package-info.java"
@@ -6235,7 +6235,7 @@
         },
         {
           "output": "gradle/source-excludes/1.20.2/gametest-java.txt",
-          "source_path": "platform/minecraft/core-liquid-template/build/standard/gradle/source-excludes/1.20.2/gametest-java.txt",
+          "source_path": "platform/minecraft/core-liquid-template/gradle/source-excludes/1.20.2/gametest-java.txt",
           "sha256": "1849acde16b5ec29bcfc07989001bf7cdc514257061cba772be90a936415d915",
           "patterns": [
             "ca/teamdman/sfm/gametest/tests/ai/**",
@@ -6254,7 +6254,7 @@
       "minecraft_version": "1.20.3",
       "recipe_id": "sfm:released-native-inputs/4.34.0/1.20.3@1",
       "source_lock": {
-        "path": "platform/minecraft/core-liquid-template/build/lockfiles/1.20.3/schema-2.json",
+        "path": "platform/minecraft/core-liquid-template/sfm-toolchain.lock.json",
         "sha256": "fd21086bbb41c797325c5fbacfe38c7861b0179f8901fd799526a2b01d21186d",
         "bytes": 48169,
         "schema_version": 2,
@@ -6266,74 +6266,74 @@
       },
       "role_input_hashes": [
         {
-          "path": "platform/minecraft/core-liquid-template/build/shared/gradle/dependencies/1.20.3/dependencies.gradle",
+          "path": "platform/minecraft/core-liquid-template/gradle/dependencies/1.20.3/dependencies.gradle",
           "sha256": "4ce09638c5d35530ed030d8cb6087cda4741a2dd4e9963c101cab19a098d55ee"
         },
         {
-          "path": "platform/minecraft/core-liquid-template/build/shared/gradle/java-toolchain/1.20.3/java-toolchain.gradle",
+          "path": "platform/minecraft/core-liquid-template/gradle/java-toolchain/1.20.3/java-toolchain.gradle",
           "sha256": "3845c1eb6137449ab52e6f57fa6e05cfb22bcef6ba79bd74b711cf0bdee9bef4"
         },
         {
-          "path": "platform/minecraft/core-liquid-template/build/versions/1.20.3/gradle.properties",
+          "path": "platform/minecraft/core-liquid-template/gradle.properties",
           "sha256": "bd15e449edaac65434697ab44d6bcaa877ad466d3afeb90b45f6e8106e417e15"
         },
         {
           "output": "build.gradle",
-          "path": "platform/minecraft/core-liquid-template/build/standard/build.gradle",
+          "path": "platform/minecraft/core-liquid-template/build.gradle",
           "sha256": "4626b12e807f3d529a8f3d309e2f19cb8dcdba62c9069f594f16e3c23131c10c",
           "template": false
         },
         {
           "output": "gradle/versioned-dependencies.gradle",
-          "path": "platform/minecraft/core-liquid-template/build/standard/gradle/versioned-dependencies.gradle",
+          "path": "platform/minecraft/core-liquid-template/gradle/versioned-dependencies.gradle",
           "sha256": "a4d328e0d175fb50cb906308c1379ccd33c04435905e39dd86e07511071befdc",
           "template": false
         },
         {
           "output": "gradle/jar-jar.gradle",
-          "path": "platform/minecraft/core-liquid-template/build/standard/gradle/jar-jar.gradle",
+          "path": "platform/minecraft/core-liquid-template/gradle/jar-jar.gradle",
           "sha256": "60ff7b77b5c8276f3218e461dd88c4cdfeec2cf10ed369cd5c4f560c41c6492b",
           "template": false
         },
         {
           "output": "gradle/source-excludes.gradle",
-          "path": "platform/minecraft/core-liquid-template/build/standard/gradle/source-excludes.gradle",
+          "path": "platform/minecraft/core-liquid-template/gradle/source-excludes.gradle",
           "sha256": "06015014613771f782c3ce863d1346c79189490138eb776a470f0069ec172f44",
           "template": false
         },
         {
           "output": "gradle/source-sets.gradle",
-          "path": "platform/minecraft/core-liquid-template/build/shared/gradle/source-sets.gradle",
+          "path": "platform/minecraft/core-liquid-template/gradle/source-sets.gradle",
           "sha256": "7a6a9548ab6f22d9d0eff1c0ac1a1f62550c60847f8d5c6aeba3da1cca0f7ebc",
           "template": false
         },
         {
           "output": "gradle/plugins/1.20.3/plugins.gradle",
-          "path": "platform/minecraft/core-liquid-template/build/shared/gradle/plugins/1.20.3/plugins.gradle",
+          "path": "platform/minecraft/core-liquid-template/gradle/plugins/1.20.3/plugins.gradle",
           "sha256": "b446a63c115f690a0fa1a33fd33b62d2c4fda76eda48b5d953baa3c86ef7f57a",
           "template": false
         },
         {
           "output": "gradle/plugins/1.20.3/plugin-classpath.txt",
-          "path": "platform/minecraft/core-liquid-template/build/shared/gradle/plugins/1.20.3/plugin-classpath.txt",
+          "path": "platform/minecraft/core-liquid-template/gradle/plugins/1.20.3/plugin-classpath.txt",
           "sha256": "5810ba170c57b155353c6740fa96e2f6db4e8b050dcc14e004df49d29a5be94d",
           "template": false
         },
         {
           "output": "gradle/source-excludes/1.20.3/main-java.txt",
-          "path": "platform/minecraft/core-liquid-template/build/standard/gradle/source-excludes/1.20.3/main-java.txt",
+          "path": "platform/minecraft/core-liquid-template/gradle/source-excludes/1.20.3/main-java.txt",
           "sha256": "e39b435291af490b1e39fadcd226a99e7a32808a921826ea72d3b384e6f25579",
           "template": false
         },
         {
           "output": "gradle/source-excludes/1.20.3/test-java.txt",
-          "path": "platform/minecraft/core-liquid-template/build/shared/gradle/source-excludes/1.20.3/test-java.txt",
+          "path": "platform/minecraft/core-liquid-template/gradle/source-excludes/1.20.3/test-java.txt",
           "sha256": "71d84593e72f7663042ba95d4ed309f0130755d20b6e23c6ef5cb997e3d75507",
           "template": false
         },
         {
           "output": "gradle/source-excludes/1.20.3/gametest-java.txt",
-          "path": "platform/minecraft/core-liquid-template/build/standard/gradle/source-excludes/1.20.3/gametest-java.txt",
+          "path": "platform/minecraft/core-liquid-template/gradle/source-excludes/1.20.3/gametest-java.txt",
           "sha256": "1849acde16b5ec29bcfc07989001bf7cdc514257061cba772be90a936415d915",
           "template": false
         }
@@ -7273,7 +7273,7 @@
       "source_excludes": [
         {
           "output": "gradle/source-excludes/1.20.3/main-java.txt",
-          "source_path": "platform/minecraft/core-liquid-template/build/standard/gradle/source-excludes/1.20.3/main-java.txt",
+          "source_path": "platform/minecraft/core-liquid-template/gradle/source-excludes/1.20.3/main-java.txt",
           "sha256": "e39b435291af490b1e39fadcd226a99e7a32808a921826ea72d3b384e6f25579",
           "patterns": [
             "ca/teamdman/sfm/client/jei/**",
@@ -7288,7 +7288,7 @@
         },
         {
           "output": "gradle/source-excludes/1.20.3/test-java.txt",
-          "source_path": "platform/minecraft/core-liquid-template/build/shared/gradle/source-excludes/1.20.3/test-java.txt",
+          "source_path": "platform/minecraft/core-liquid-template/gradle/source-excludes/1.20.3/test-java.txt",
           "sha256": "71d84593e72f7663042ba95d4ed309f0130755d20b6e23c6ef5cb997e3d75507",
           "patterns": [
             "ca/teamdman/sfm/package-info.java"
@@ -7296,7 +7296,7 @@
         },
         {
           "output": "gradle/source-excludes/1.20.3/gametest-java.txt",
-          "source_path": "platform/minecraft/core-liquid-template/build/standard/gradle/source-excludes/1.20.3/gametest-java.txt",
+          "source_path": "platform/minecraft/core-liquid-template/gradle/source-excludes/1.20.3/gametest-java.txt",
           "sha256": "1849acde16b5ec29bcfc07989001bf7cdc514257061cba772be90a936415d915",
           "patterns": [
             "ca/teamdman/sfm/gametest/tests/ai/**",
@@ -7315,7 +7315,7 @@
       "minecraft_version": "1.20.4",
       "recipe_id": "sfm:released-native-inputs/4.34.0/1.20.4@1",
       "source_lock": {
-        "path": "platform/minecraft/core-liquid-template/build/lockfiles/1.20.4/schema-2.json",
+        "path": "platform/minecraft/core-liquid-template/sfm-toolchain.lock.json",
         "sha256": "565fbfedcb830c76cb1ba9791cc70e16f4eec9cea9229ffc707b58cc93487406",
         "bytes": 48012,
         "schema_version": 2,
@@ -7327,74 +7327,74 @@
       },
       "role_input_hashes": [
         {
-          "path": "platform/minecraft/core-liquid-template/build/shared/gradle/dependencies/1.20.4/dependencies.gradle",
+          "path": "platform/minecraft/core-liquid-template/gradle/dependencies/1.20.4/dependencies.gradle",
           "sha256": "262becb4a15c8681fa10dd421090a254fdce9fec9d8c2d85fd2649e9682b58da"
         },
         {
-          "path": "platform/minecraft/core-liquid-template/build/shared/gradle/java-toolchain/1.20.4/java-toolchain.gradle",
+          "path": "platform/minecraft/core-liquid-template/gradle/java-toolchain/1.20.4/java-toolchain.gradle",
           "sha256": "3845c1eb6137449ab52e6f57fa6e05cfb22bcef6ba79bd74b711cf0bdee9bef4"
         },
         {
-          "path": "platform/minecraft/core-liquid-template/build/versions/1.20.4/gradle.properties",
+          "path": "platform/minecraft/core-liquid-template/gradle.properties",
           "sha256": "8ca598f64f2b832fef43792bcd087d4c4f1af14914572c5d35182ce466b7f71b"
         },
         {
           "output": "build.gradle",
-          "path": "platform/minecraft/core-liquid-template/build/standard/build.gradle",
+          "path": "platform/minecraft/core-liquid-template/build.gradle",
           "sha256": "4626b12e807f3d529a8f3d309e2f19cb8dcdba62c9069f594f16e3c23131c10c",
           "template": false
         },
         {
           "output": "gradle/versioned-dependencies.gradle",
-          "path": "platform/minecraft/core-liquid-template/build/standard/gradle/versioned-dependencies.gradle",
+          "path": "platform/minecraft/core-liquid-template/gradle/versioned-dependencies.gradle",
           "sha256": "a4d328e0d175fb50cb906308c1379ccd33c04435905e39dd86e07511071befdc",
           "template": false
         },
         {
           "output": "gradle/jar-jar.gradle",
-          "path": "platform/minecraft/core-liquid-template/build/standard/gradle/jar-jar.gradle",
+          "path": "platform/minecraft/core-liquid-template/gradle/jar-jar.gradle",
           "sha256": "60ff7b77b5c8276f3218e461dd88c4cdfeec2cf10ed369cd5c4f560c41c6492b",
           "template": false
         },
         {
           "output": "gradle/source-excludes.gradle",
-          "path": "platform/minecraft/core-liquid-template/build/standard/gradle/source-excludes.gradle",
+          "path": "platform/minecraft/core-liquid-template/gradle/source-excludes.gradle",
           "sha256": "06015014613771f782c3ce863d1346c79189490138eb776a470f0069ec172f44",
           "template": false
         },
         {
           "output": "gradle/source-sets.gradle",
-          "path": "platform/minecraft/core-liquid-template/build/shared/gradle/source-sets.gradle",
+          "path": "platform/minecraft/core-liquid-template/gradle/source-sets.gradle",
           "sha256": "7a6a9548ab6f22d9d0eff1c0ac1a1f62550c60847f8d5c6aeba3da1cca0f7ebc",
           "template": false
         },
         {
           "output": "gradle/plugins/1.20.4/plugins.gradle",
-          "path": "platform/minecraft/core-liquid-template/build/shared/gradle/plugins/1.20.4/plugins.gradle",
+          "path": "platform/minecraft/core-liquid-template/gradle/plugins/1.20.4/plugins.gradle",
           "sha256": "b446a63c115f690a0fa1a33fd33b62d2c4fda76eda48b5d953baa3c86ef7f57a",
           "template": false
         },
         {
           "output": "gradle/plugins/1.20.4/plugin-classpath.txt",
-          "path": "platform/minecraft/core-liquid-template/build/shared/gradle/plugins/1.20.4/plugin-classpath.txt",
+          "path": "platform/minecraft/core-liquid-template/gradle/plugins/1.20.4/plugin-classpath.txt",
           "sha256": "5810ba170c57b155353c6740fa96e2f6db4e8b050dcc14e004df49d29a5be94d",
           "template": false
         },
         {
           "output": "gradle/source-excludes/1.20.4/main-java.txt",
-          "path": "platform/minecraft/core-liquid-template/build/shared/gradle/source-excludes/1.20.4/main-java.txt",
+          "path": "platform/minecraft/core-liquid-template/gradle/source-excludes/1.20.4/main-java.txt",
           "sha256": "58667f2cda9fd471b72aae8ae5dcff55656849a8db8ba4945d303d601a67c20a",
           "template": false
         },
         {
           "output": "gradle/source-excludes/1.20.4/test-java.txt",
-          "path": "platform/minecraft/core-liquid-template/build/shared/gradle/source-excludes/1.20.4/test-java.txt",
+          "path": "platform/minecraft/core-liquid-template/gradle/source-excludes/1.20.4/test-java.txt",
           "sha256": "71d84593e72f7663042ba95d4ed309f0130755d20b6e23c6ef5cb997e3d75507",
           "template": false
         },
         {
           "output": "gradle/source-excludes/1.20.4/gametest-java.txt",
-          "path": "platform/minecraft/core-liquid-template/build/versions/1.20.4/gradle/source-excludes/1.20.4/gametest-java.txt",
+          "path": "platform/minecraft/core-liquid-template/gradle/source-excludes/1.20.4/gametest-java.txt",
           "sha256": "1849acde16b5ec29bcfc07989001bf7cdc514257061cba772be90a936415d915",
           "template": false
         }
@@ -8361,7 +8361,7 @@
       "source_excludes": [
         {
           "output": "gradle/source-excludes/1.20.4/main-java.txt",
-          "source_path": "platform/minecraft/core-liquid-template/build/shared/gradle/source-excludes/1.20.4/main-java.txt",
+          "source_path": "platform/minecraft/core-liquid-template/gradle/source-excludes/1.20.4/main-java.txt",
           "sha256": "58667f2cda9fd471b72aae8ae5dcff55656849a8db8ba4945d303d601a67c20a",
           "patterns": [
             "ca/teamdman/sfm/client/jei/**",
@@ -8375,7 +8375,7 @@
         },
         {
           "output": "gradle/source-excludes/1.20.4/test-java.txt",
-          "source_path": "platform/minecraft/core-liquid-template/build/shared/gradle/source-excludes/1.20.4/test-java.txt",
+          "source_path": "platform/minecraft/core-liquid-template/gradle/source-excludes/1.20.4/test-java.txt",
           "sha256": "71d84593e72f7663042ba95d4ed309f0130755d20b6e23c6ef5cb997e3d75507",
           "patterns": [
             "ca/teamdman/sfm/package-info.java"
@@ -8383,7 +8383,7 @@
         },
         {
           "output": "gradle/source-excludes/1.20.4/gametest-java.txt",
-          "source_path": "platform/minecraft/core-liquid-template/build/versions/1.20.4/gradle/source-excludes/1.20.4/gametest-java.txt",
+          "source_path": "platform/minecraft/core-liquid-template/gradle/source-excludes/1.20.4/gametest-java.txt",
           "sha256": "1849acde16b5ec29bcfc07989001bf7cdc514257061cba772be90a936415d915",
           "patterns": [
             "ca/teamdman/sfm/gametest/tests/ai/**",
@@ -8402,7 +8402,7 @@
       "minecraft_version": "1.21",
       "recipe_id": "sfm:released-native-inputs/4.34.0/1.21.0@1",
       "source_lock": {
-        "path": "platform/minecraft/core-liquid-template/build/lockfiles/1.21.0/schema-2.json",
+        "path": "platform/minecraft/core-liquid-template/sfm-toolchain.lock.json",
         "sha256": "2b6930878897d7cf1db94badbd98ba58f0fe21cca61e3656c298421c3cea32c4",
         "bytes": 51096,
         "schema_version": 2,
@@ -8414,74 +8414,74 @@
       },
       "role_input_hashes": [
         {
-          "path": "platform/minecraft/core-liquid-template/build/shared/gradle/dependencies/1.21/dependencies.gradle",
+          "path": "platform/minecraft/core-liquid-template/gradle/dependencies/1.21/dependencies.gradle",
           "sha256": "2a4c8da5de1ac10a042dd9bf3e0270d7bf6aeaa9a9105286936312fe7a7f8fc2"
         },
         {
-          "path": "platform/minecraft/core-liquid-template/build/shared/gradle/java-toolchain/1.21/java-toolchain.gradle",
+          "path": "platform/minecraft/core-liquid-template/gradle/java-toolchain/1.21/java-toolchain.gradle",
           "sha256": "72fb86a3f5acd45877d6c7c183a679d9ba8eb75318d5ea631199309c4e8acb77"
         },
         {
-          "path": "platform/minecraft/core-liquid-template/build/versions/1.21.0/gradle.properties",
+          "path": "platform/minecraft/core-liquid-template/gradle.properties",
           "sha256": "bb3939d8c1a8242e2cc837398fee6993ed2e9341d6f6f586392692e00a4d1427"
         },
         {
           "output": "build.gradle",
-          "path": "platform/minecraft/core-liquid-template/build/standard/build.gradle",
+          "path": "platform/minecraft/core-liquid-template/build.gradle",
           "sha256": "4626b12e807f3d529a8f3d309e2f19cb8dcdba62c9069f594f16e3c23131c10c",
           "template": false
         },
         {
           "output": "gradle/versioned-dependencies.gradle",
-          "path": "platform/minecraft/core-liquid-template/build/standard/gradle/versioned-dependencies.gradle",
+          "path": "platform/minecraft/core-liquid-template/gradle/versioned-dependencies.gradle",
           "sha256": "a4d328e0d175fb50cb906308c1379ccd33c04435905e39dd86e07511071befdc",
           "template": false
         },
         {
           "output": "gradle/jar-jar.gradle",
-          "path": "platform/minecraft/core-liquid-template/build/standard/gradle/jar-jar.gradle",
+          "path": "platform/minecraft/core-liquid-template/gradle/jar-jar.gradle",
           "sha256": "60ff7b77b5c8276f3218e461dd88c4cdfeec2cf10ed369cd5c4f560c41c6492b",
           "template": false
         },
         {
           "output": "gradle/source-excludes.gradle",
-          "path": "platform/minecraft/core-liquid-template/build/standard/gradle/source-excludes.gradle",
+          "path": "platform/minecraft/core-liquid-template/gradle/source-excludes.gradle",
           "sha256": "06015014613771f782c3ce863d1346c79189490138eb776a470f0069ec172f44",
           "template": false
         },
         {
           "output": "gradle/source-sets.gradle",
-          "path": "platform/minecraft/core-liquid-template/build/shared/gradle/source-sets.gradle",
+          "path": "platform/minecraft/core-liquid-template/gradle/source-sets.gradle",
           "sha256": "7a6a9548ab6f22d9d0eff1c0ac1a1f62550c60847f8d5c6aeba3da1cca0f7ebc",
           "template": false
         },
         {
           "output": "gradle/plugins/1.21/plugins.gradle",
-          "path": "platform/minecraft/core-liquid-template/build/shared/gradle/plugins/1.21/plugins.gradle",
+          "path": "platform/minecraft/core-liquid-template/gradle/plugins/1.21/plugins.gradle",
           "sha256": "b446a63c115f690a0fa1a33fd33b62d2c4fda76eda48b5d953baa3c86ef7f57a",
           "template": false
         },
         {
           "output": "gradle/plugins/1.21/plugin-classpath.txt",
-          "path": "platform/minecraft/core-liquid-template/build/shared/gradle/plugins/1.21/plugin-classpath.txt",
+          "path": "platform/minecraft/core-liquid-template/gradle/plugins/1.21/plugin-classpath.txt",
           "sha256": "11856d393a65ccce3e1ae131eb994e08b590b054ac71336ef181ca0f41470705",
           "template": false
         },
         {
           "output": "gradle/source-excludes/1.21/main-java.txt",
-          "path": "platform/minecraft/core-liquid-template/build/standard/gradle/source-excludes/1.21/main-java.txt",
+          "path": "platform/minecraft/core-liquid-template/gradle/source-excludes/1.21/main-java.txt",
           "sha256": "e1ceebbc2143b3ce7531b156bc09bef19e122f3424bbb00b3722661ea6303869",
           "template": false
         },
         {
           "output": "gradle/source-excludes/1.21/test-java.txt",
-          "path": "platform/minecraft/core-liquid-template/build/shared/gradle/source-excludes/1.21/test-java.txt",
+          "path": "platform/minecraft/core-liquid-template/gradle/source-excludes/1.21/test-java.txt",
           "sha256": "71d84593e72f7663042ba95d4ed309f0130755d20b6e23c6ef5cb997e3d75507",
           "template": false
         },
         {
           "output": "gradle/source-excludes/1.21/gametest-java.txt",
-          "path": "platform/minecraft/core-liquid-template/build/versions/1.21.0/gradle/source-excludes/1.21/gametest-java.txt",
+          "path": "platform/minecraft/core-liquid-template/gradle/source-excludes/1.21/gametest-java.txt",
           "sha256": "1849acde16b5ec29bcfc07989001bf7cdc514257061cba772be90a936415d915",
           "template": false
         }
@@ -9493,7 +9493,7 @@
       "source_excludes": [
         {
           "output": "gradle/source-excludes/1.21/main-java.txt",
-          "source_path": "platform/minecraft/core-liquid-template/build/standard/gradle/source-excludes/1.21/main-java.txt",
+          "source_path": "platform/minecraft/core-liquid-template/gradle/source-excludes/1.21/main-java.txt",
           "sha256": "e1ceebbc2143b3ce7531b156bc09bef19e122f3424bbb00b3722661ea6303869",
           "patterns": [
             "ca/teamdman/sfm/common/block/BatteryBlock.java",
@@ -9506,7 +9506,7 @@
         },
         {
           "output": "gradle/source-excludes/1.21/test-java.txt",
-          "source_path": "platform/minecraft/core-liquid-template/build/shared/gradle/source-excludes/1.21/test-java.txt",
+          "source_path": "platform/minecraft/core-liquid-template/gradle/source-excludes/1.21/test-java.txt",
           "sha256": "71d84593e72f7663042ba95d4ed309f0130755d20b6e23c6ef5cb997e3d75507",
           "patterns": [
             "ca/teamdman/sfm/package-info.java"
@@ -9514,7 +9514,7 @@
         },
         {
           "output": "gradle/source-excludes/1.21/gametest-java.txt",
-          "source_path": "platform/minecraft/core-liquid-template/build/versions/1.21.0/gradle/source-excludes/1.21/gametest-java.txt",
+          "source_path": "platform/minecraft/core-liquid-template/gradle/source-excludes/1.21/gametest-java.txt",
           "sha256": "1849acde16b5ec29bcfc07989001bf7cdc514257061cba772be90a936415d915",
           "patterns": [
             "ca/teamdman/sfm/gametest/tests/ai/**",
@@ -9533,7 +9533,7 @@
       "minecraft_version": "1.21.1",
       "recipe_id": "sfm:released-native-inputs/4.34.0/1.21.1@1",
       "source_lock": {
-        "path": "platform/minecraft/core-liquid-template/build/lockfiles/1.21.1/schema-2.json",
+        "path": "platform/minecraft/core-liquid-template/sfm-toolchain.lock.json",
         "sha256": "2e06a563528734c0b3cb8396d8f151e2f69e782ef19721568906157380b2a876",
         "bytes": 57844,
         "schema_version": 2,
@@ -9545,74 +9545,74 @@
       },
       "role_input_hashes": [
         {
-          "path": "platform/minecraft/core-liquid-template/build/shared/gradle/dependencies/1.21.1/dependencies.gradle",
+          "path": "platform/minecraft/core-liquid-template/gradle/dependencies/1.21.1/dependencies.gradle",
           "sha256": "32b7770156300780f06ddb471b2176c5c9bb7b309128fe2321be6af34806c5f5"
         },
         {
-          "path": "platform/minecraft/core-liquid-template/build/shared/gradle/java-toolchain/1.21.1/java-toolchain.gradle",
+          "path": "platform/minecraft/core-liquid-template/gradle/java-toolchain/1.21.1/java-toolchain.gradle",
           "sha256": "72fb86a3f5acd45877d6c7c183a679d9ba8eb75318d5ea631199309c4e8acb77"
         },
         {
-          "path": "platform/minecraft/core-liquid-template/build/versions/1.21.1/gradle.properties",
+          "path": "platform/minecraft/core-liquid-template/gradle.properties",
           "sha256": "b6bca01e511acec52de8cfa4e33b5ac7210e74f5a243ce444d06ac761a9b3026"
         },
         {
           "output": "build.gradle",
-          "path": "platform/minecraft/core-liquid-template/build/standard/build.gradle",
+          "path": "platform/minecraft/core-liquid-template/build.gradle",
           "sha256": "4626b12e807f3d529a8f3d309e2f19cb8dcdba62c9069f594f16e3c23131c10c",
           "template": false
         },
         {
           "output": "gradle/versioned-dependencies.gradle",
-          "path": "platform/minecraft/core-liquid-template/build/standard/gradle/versioned-dependencies.gradle",
+          "path": "platform/minecraft/core-liquid-template/gradle/versioned-dependencies.gradle",
           "sha256": "a4d328e0d175fb50cb906308c1379ccd33c04435905e39dd86e07511071befdc",
           "template": false
         },
         {
           "output": "gradle/jar-jar.gradle",
-          "path": "platform/minecraft/core-liquid-template/build/standard/gradle/jar-jar.gradle",
+          "path": "platform/minecraft/core-liquid-template/gradle/jar-jar.gradle",
           "sha256": "60ff7b77b5c8276f3218e461dd88c4cdfeec2cf10ed369cd5c4f560c41c6492b",
           "template": false
         },
         {
           "output": "gradle/source-excludes.gradle",
-          "path": "platform/minecraft/core-liquid-template/build/standard/gradle/source-excludes.gradle",
+          "path": "platform/minecraft/core-liquid-template/gradle/source-excludes.gradle",
           "sha256": "06015014613771f782c3ce863d1346c79189490138eb776a470f0069ec172f44",
           "template": false
         },
         {
           "output": "gradle/source-sets.gradle",
-          "path": "platform/minecraft/core-liquid-template/build/shared/gradle/source-sets.gradle",
+          "path": "platform/minecraft/core-liquid-template/gradle/source-sets.gradle",
           "sha256": "7a6a9548ab6f22d9d0eff1c0ac1a1f62550c60847f8d5c6aeba3da1cca0f7ebc",
           "template": false
         },
         {
           "output": "gradle/plugins/1.21.1/plugins.gradle",
-          "path": "platform/minecraft/core-liquid-template/build/shared/gradle/plugins/1.21.1/plugins.gradle",
+          "path": "platform/minecraft/core-liquid-template/gradle/plugins/1.21.1/plugins.gradle",
           "sha256": "b446a63c115f690a0fa1a33fd33b62d2c4fda76eda48b5d953baa3c86ef7f57a",
           "template": false
         },
         {
           "output": "gradle/plugins/1.21.1/plugin-classpath.txt",
-          "path": "platform/minecraft/core-liquid-template/build/shared/gradle/plugins/1.21.1/plugin-classpath.txt",
+          "path": "platform/minecraft/core-liquid-template/gradle/plugins/1.21.1/plugin-classpath.txt",
           "sha256": "eb589a87504e32198ef209f65a4073e49fd00a1d8f6c71cc14b5201e49116a4b",
           "template": false
         },
         {
           "output": "gradle/source-excludes/1.21.1/main-java.txt",
-          "path": "platform/minecraft/core-liquid-template/build/shared/gradle/source-excludes/1.21.1/main-java.txt",
+          "path": "platform/minecraft/core-liquid-template/gradle/source-excludes/1.21.1/main-java.txt",
           "sha256": "21903d1bafa6ef7467e3fa24d43d86b3c5830d57267f7ef22a273afcf7411321",
           "template": false
         },
         {
           "output": "gradle/source-excludes/1.21.1/test-java.txt",
-          "path": "platform/minecraft/core-liquid-template/build/shared/gradle/source-excludes/1.21.1/test-java.txt",
+          "path": "platform/minecraft/core-liquid-template/gradle/source-excludes/1.21.1/test-java.txt",
           "sha256": "71d84593e72f7663042ba95d4ed309f0130755d20b6e23c6ef5cb997e3d75507",
           "template": false
         },
         {
           "output": "gradle/source-excludes/1.21.1/gametest-java.txt",
-          "path": "platform/minecraft/core-liquid-template/build/standard/gradle/source-excludes/1.21.1/gametest-java.txt",
+          "path": "platform/minecraft/core-liquid-template/gradle/source-excludes/1.21.1/gametest-java.txt",
           "sha256": "69da955ba551b7b114c5c4dbb93690a82d55137d831c7fa85ea03dfd746ab0aa",
           "template": false
         }
@@ -10792,7 +10792,7 @@
       "source_excludes": [
         {
           "output": "gradle/source-excludes/1.21.1/main-java.txt",
-          "source_path": "platform/minecraft/core-liquid-template/build/shared/gradle/source-excludes/1.21.1/main-java.txt",
+          "source_path": "platform/minecraft/core-liquid-template/gradle/source-excludes/1.21.1/main-java.txt",
           "sha256": "21903d1bafa6ef7467e3fa24d43d86b3c5830d57267f7ef22a273afcf7411321",
           "patterns": [
             "ca/teamdman/sfm/common/block/BatteryBlock.java",
@@ -10808,7 +10808,7 @@
         },
         {
           "output": "gradle/source-excludes/1.21.1/test-java.txt",
-          "source_path": "platform/minecraft/core-liquid-template/build/shared/gradle/source-excludes/1.21.1/test-java.txt",
+          "source_path": "platform/minecraft/core-liquid-template/gradle/source-excludes/1.21.1/test-java.txt",
           "sha256": "71d84593e72f7663042ba95d4ed309f0130755d20b6e23c6ef5cb997e3d75507",
           "patterns": [
             "ca/teamdman/sfm/package-info.java"
@@ -10816,7 +10816,7 @@
         },
         {
           "output": "gradle/source-excludes/1.21.1/gametest-java.txt",
-          "source_path": "platform/minecraft/core-liquid-template/build/standard/gradle/source-excludes/1.21.1/gametest-java.txt",
+          "source_path": "platform/minecraft/core-liquid-template/gradle/source-excludes/1.21.1/gametest-java.txt",
           "sha256": "69da955ba551b7b114c5c4dbb93690a82d55137d831c7fa85ea03dfd746ab0aa",
           "patterns": [
             "ca/teamdman/sfm/gametest/tests/ai/**",
@@ -10833,7 +10833,7 @@
       "minecraft_version": "26.1.2",
       "recipe_id": "sfm:released-native-inputs/4.34.0/26.1.2@1",
       "source_lock": {
-        "path": "platform/minecraft/core-liquid-template/build/lockfiles/26.1.2/schema-2.json",
+        "path": "platform/minecraft/core-liquid-template/sfm-toolchain.lock.json",
         "sha256": "2f4fbd00de200a7ba089d3dc5c19994de1ffb00b7b1a9ae56afc045a9de7f37f",
         "bytes": 50479,
         "schema_version": 2,
@@ -10845,74 +10845,74 @@
       },
       "role_input_hashes": [
         {
-          "path": "platform/minecraft/core-liquid-template/build/shared/gradle/dependencies/26.1.2/dependencies.gradle",
+          "path": "platform/minecraft/core-liquid-template/gradle/dependencies/26.1.2/dependencies.gradle",
           "sha256": "33660b4bd8411aa631249098282c5cd388ed5653d6c98110ae735cfff7258d5a"
         },
         {
-          "path": "platform/minecraft/core-liquid-template/build/shared/gradle/java-toolchain/26.1.2/java-toolchain.gradle",
+          "path": "platform/minecraft/core-liquid-template/gradle/java-toolchain/26.1.2/java-toolchain.gradle",
           "sha256": "489ef737adda0dc09f41eaf0ef8b682cf8c27f45573dcb040e4d5133bcd7e0d2"
         },
         {
-          "path": "platform/minecraft/core-liquid-template/build/versions/26.1.2/gradle.properties",
+          "path": "platform/minecraft/core-liquid-template/gradle.properties",
           "sha256": "4881a420613baa66342e9f8c11564e709fe00fda78f463af3a8b9c4384bfb982"
         },
         {
           "output": "build.gradle",
-          "path": "platform/minecraft/core-liquid-template/build/standard/build.gradle",
+          "path": "platform/minecraft/core-liquid-template/build.gradle",
           "sha256": "4626b12e807f3d529a8f3d309e2f19cb8dcdba62c9069f594f16e3c23131c10c",
           "template": false
         },
         {
           "output": "gradle/versioned-dependencies.gradle",
-          "path": "platform/minecraft/core-liquid-template/build/standard/gradle/versioned-dependencies.gradle",
+          "path": "platform/minecraft/core-liquid-template/gradle/versioned-dependencies.gradle",
           "sha256": "a4d328e0d175fb50cb906308c1379ccd33c04435905e39dd86e07511071befdc",
           "template": false
         },
         {
           "output": "gradle/jar-jar.gradle",
-          "path": "platform/minecraft/core-liquid-template/build/standard/gradle/jar-jar.gradle",
+          "path": "platform/minecraft/core-liquid-template/gradle/jar-jar.gradle",
           "sha256": "60ff7b77b5c8276f3218e461dd88c4cdfeec2cf10ed369cd5c4f560c41c6492b",
           "template": false
         },
         {
           "output": "gradle/source-excludes.gradle",
-          "path": "platform/minecraft/core-liquid-template/build/standard/gradle/source-excludes.gradle",
+          "path": "platform/minecraft/core-liquid-template/gradle/source-excludes.gradle",
           "sha256": "06015014613771f782c3ce863d1346c79189490138eb776a470f0069ec172f44",
           "template": false
         },
         {
           "output": "gradle/source-sets.gradle",
-          "path": "platform/minecraft/core-liquid-template/build/shared/gradle/source-sets.gradle",
+          "path": "platform/minecraft/core-liquid-template/gradle/source-sets.gradle",
           "sha256": "7a6a9548ab6f22d9d0eff1c0ac1a1f62550c60847f8d5c6aeba3da1cca0f7ebc",
           "template": false
         },
         {
           "output": "gradle/plugins/26.1.2/plugins.gradle",
-          "path": "platform/minecraft/core-liquid-template/build/shared/gradle/plugins/26.1.2/plugins.gradle",
+          "path": "platform/minecraft/core-liquid-template/gradle/plugins/26.1.2/plugins.gradle",
           "sha256": "b446a63c115f690a0fa1a33fd33b62d2c4fda76eda48b5d953baa3c86ef7f57a",
           "template": false
         },
         {
           "output": "gradle/plugins/26.1.2/plugin-classpath.txt",
-          "path": "platform/minecraft/core-liquid-template/build/shared/gradle/plugins/26.1.2/plugin-classpath.txt",
+          "path": "platform/minecraft/core-liquid-template/gradle/plugins/26.1.2/plugin-classpath.txt",
           "sha256": "45987936a6391303e74f1cfaeb08f8e33d8a16a561a1257d6b410a00a3fca07c",
           "template": false
         },
         {
           "output": "gradle/source-excludes/26.1.2/main-java.txt",
-          "path": "platform/minecraft/core-liquid-template/build/standard/gradle/source-excludes/26.1.2/main-java.txt",
+          "path": "platform/minecraft/core-liquid-template/gradle/source-excludes/26.1.2/main-java.txt",
           "sha256": "21475e558752bd40526f3053d47cf69d3b21846e20d57b21e8078a98498bbf43",
           "template": false
         },
         {
           "output": "gradle/source-excludes/26.1.2/test-java.txt",
-          "path": "platform/minecraft/core-liquid-template/build/shared/gradle/source-excludes/26.1.2/test-java.txt",
+          "path": "platform/minecraft/core-liquid-template/gradle/source-excludes/26.1.2/test-java.txt",
           "sha256": "71d84593e72f7663042ba95d4ed309f0130755d20b6e23c6ef5cb997e3d75507",
           "template": false
         },
         {
           "output": "gradle/source-excludes/26.1.2/gametest-java.txt",
-          "path": "platform/minecraft/core-liquid-template/build/standard/gradle/source-excludes/26.1.2/gametest-java.txt",
+          "path": "platform/minecraft/core-liquid-template/gradle/source-excludes/26.1.2/gametest-java.txt",
           "sha256": "9c99958a854fca51f2e65027d892bccedfeb8dfe1870361abf1436cebad7ed16",
           "template": false
         }
@@ -11943,7 +11943,7 @@
       "source_excludes": [
         {
           "output": "gradle/source-excludes/26.1.2/main-java.txt",
-          "source_path": "platform/minecraft/core-liquid-template/build/standard/gradle/source-excludes/26.1.2/main-java.txt",
+          "source_path": "platform/minecraft/core-liquid-template/gradle/source-excludes/26.1.2/main-java.txt",
           "sha256": "21475e558752bd40526f3053d47cf69d3b21846e20d57b21e8078a98498bbf43",
           "patterns": [
             "ca/teamdman/sfm/common/resourcetype/exclude/**",
@@ -11958,7 +11958,7 @@
         },
         {
           "output": "gradle/source-excludes/26.1.2/test-java.txt",
-          "source_path": "platform/minecraft/core-liquid-template/build/shared/gradle/source-excludes/26.1.2/test-java.txt",
+          "source_path": "platform/minecraft/core-liquid-template/gradle/source-excludes/26.1.2/test-java.txt",
           "sha256": "71d84593e72f7663042ba95d4ed309f0130755d20b6e23c6ef5cb997e3d75507",
           "patterns": [
             "ca/teamdman/sfm/package-info.java"
@@ -11966,7 +11966,7 @@
         },
         {
           "output": "gradle/source-excludes/26.1.2/gametest-java.txt",
-          "source_path": "platform/minecraft/core-liquid-template/build/standard/gradle/source-excludes/26.1.2/gametest-java.txt",
+          "source_path": "platform/minecraft/core-liquid-template/gradle/source-excludes/26.1.2/gametest-java.txt",
           "sha256": "9c99958a854fca51f2e65027d892bccedfeb8dfe1870361abf1436cebad7ed16",
           "patterns": [
             "ca/teamdman/sfm/gametest/tests/ai/**",

@@ -505,12 +505,8 @@ mod tests {
     use super::*;
     use crate::source_projection::core_catalog::CoreCatalog;
     use crate::source_projection::core_features::FEATURE_DEFINITIONS_PATH;
-    use crate::source_projection::core_inputs::BuildTargetMetadata;
-    use crate::source_projection::core_inputs::CORE_METADATA_PATH;
     use crate::source_projection::core_inputs::CORE_ROOT;
     use crate::source_projection::core_inputs::CoreProjectInputs;
-    use crate::source_projection::core_inputs::InputPredicate;
-    use crate::source_projection::core_inputs::InputVariant;
     use crate::source_projection::core_inputs::collect_core_artifacts;
     use crate::source_projection::core_inputs::discover_core_source_files;
     use crate::source_projection::core_inputs::select_core_inputs;
@@ -526,12 +522,14 @@ mod tests {
     use std::os::unix::fs::symlink;
     use std::process::Command;
 
-    const RAW_V4: &str = include_str!(
-        "../../../../minecraft/core-liquid-template/build/lockfiles/1.19.2/schema-4.json"
-    );
-    const RAW_V2: &str = include_str!(
-        "../../../../minecraft/core-liquid-template/build/lockfiles/1.19.2/schema-2.json"
-    );
+    fn lock_text(schema: u8) -> &'static str {
+        std::str::from_utf8(
+            crate::source_projection::core_release_project_role_fixtures::projected_test_lock(
+                "1.19.2", schema,
+            ),
+        )
+        .unwrap()
+    }
     const KEY: &str = "released/nested";
 
     struct Fixture {
@@ -570,18 +568,6 @@ mod tests {
             .unwrap();
             fs::write(temp.path().join(CATALOG_PATH), format!(r#"{{"{key}":{{"minecraft_version":"1.19.2","environment":"{environment}","features":[]}}}}"#)).unwrap();
             fs::write(core.join("src/main/java/Shared.java"), b"class Shared {}\n").unwrap();
-            let mut metadata = CoreProjectInputs {
-                schema_version: 1,
-                targets: BTreeMap::from([(
-                    "1.19.2".to_owned(),
-                    BuildTargetMetadata {
-                        java_major: 17,
-                        loader: "forge".to_owned(),
-                    },
-                )]),
-                source_rules: BTreeMap::new(),
-                project_files: BTreeMap::new(),
-            };
             for (output, bytes) in [
                 ("build.gradle", &b"// fixture\n"[..]),
                 ("settings.gradle", &b"rootProject.name = 'sfm-1.19.2'\n"[..]),
@@ -598,26 +584,12 @@ mod tests {
                 ),
                 ("gradle/wrapper/gradle-wrapper.jar", &b"\x00\xffwrapper"[..]),
             ] {
-                let input = format!("build/common/{output}");
-                let path = core.join(&input);
+                let path = core.join(output);
                 fs::create_dir_all(path.parent().unwrap()).unwrap();
                 fs::write(path, bytes).unwrap();
-                metadata.project_files.insert(
-                    output.to_owned(),
-                    vec![InputVariant {
-                        reference_template: None,
-                        input,
-                        when: InputPredicate::default(),
-                        template: false,
-                    }],
-                );
             }
-            fs::write(
-                temp.path().join(CORE_METADATA_PATH),
-                facet_json::to_string_pretty(&metadata).unwrap(),
-            )
-            .unwrap();
             let catalog = CoreCatalog::load(temp.path(), temp.path()).unwrap();
+            let metadata = CoreProjectInputs::for_catalog(&catalog).unwrap();
             let context = catalog.context(key).unwrap();
             let inventory = discover_core_source_files(&core).unwrap();
             let selection = select_core_inputs(&metadata, &context, &inventory).unwrap();
@@ -650,7 +622,7 @@ mod tests {
     }
 
     fn v4() -> ArtifactLockfileV4 {
-        let ToolchainLockfileDocument::V4(lock) = parse_document(RAW_V4).unwrap() else {
+        let ToolchainLockfileDocument::V4(lock) = parse_document(lock_text(4)).unwrap() else {
             panic!("v4 fixture")
         };
         lock
@@ -701,7 +673,7 @@ mod tests {
 
     #[test]
     fn checked_owner_target_matches_full_preflight_and_rejects_later_edits() -> Result<()> {
-        let fixture = Fixture::new(RAW_V4, "ignored/nested", "dev");
+        let fixture = Fixture::new(lock_text(4), "ignored/nested", "dev");
         fixture.publish();
         let checked = collect_catalog_project(
             fixture.temp.path(),
@@ -725,7 +697,7 @@ mod tests {
 
     #[test]
     fn schema_two_refusal_precedes_named_check_or_cache_creation() {
-        let fixture = Fixture::new(RAW_V2, KEY, "release");
+        let fixture = Fixture::new(lock_text(2), KEY, "release");
         let error = fixture.check().unwrap_err().to_string();
         assert!(error.contains("genuine released-input adapter"), "{error}");
         assert!(!fixture.root.exists());
@@ -756,7 +728,7 @@ mod tests {
 
     #[test]
     fn explicit_profile_mismatch_and_missing_profile_fail_without_writes() {
-        let fixture = Fixture::new(RAW_V4, KEY, "release");
+        let fixture = Fixture::new(lock_text(4), KEY, "release");
         assert!(
             preflight_native_project(fixture.temp.path(), fixture.temp.path(), KEY, "gradle")
                 .unwrap_err()
@@ -803,13 +775,12 @@ mod tests {
 
     #[test]
     fn replacement_lock_alone_cannot_change_the_selected_platform() {
-        let fixture = Fixture::new(RAW_V4, KEY, "release");
+        let fixture = Fixture::new(lock_text(4), KEY, "release");
         fs::write(
             fixture
                 .temp
                 .path()
-                .join(CORE_ROOT)
-                .join("build/common/gradle.properties"),
+                .join(format!("{CORE_ROOT}/gradle.properties")),
             b"minecraft_version=1.19.2\nneo_version=43.3.0\n",
         )
         .unwrap();
@@ -845,7 +816,7 @@ mod tests {
     #[test]
     fn exact_current_release_and_ignored_dev_are_read_only_preflight_targets() {
         for (key, environment) in [(KEY, "release"), ("ignored/nested", "dev")] {
-            let fixture = Fixture::new(RAW_V4, key, environment);
+            let fixture = Fixture::new(lock_text(4), key, environment);
             assert!(fixture.check().is_err());
             assert!(!fixture.root.exists());
             fixture.publish();
@@ -870,7 +841,7 @@ mod tests {
 
     #[test]
     fn unknown_unsafe_key_and_parent_traversal_are_not_target_aliases() {
-        let fixture = Fixture::new(RAW_V4, KEY, "release");
+        let fixture = Fixture::new(lock_text(4), KEY, "release");
         for key in ["unknown", "../escape", "released/nested/child"] {
             assert!(
                 preflight_native_project(
@@ -898,12 +869,12 @@ mod tests {
     fn recheck_rejects_changed_source_metadata_registry_catalog_and_outputs() {
         for path in [
             format!("{CORE_ROOT}/src/main/java/Shared.java"),
-            CORE_METADATA_PATH.to_owned(),
+            format!("{CORE_ROOT}/gradle.properties"),
             FEATURE_DEFINITIONS_PATH.to_owned(),
             CATALOG_PATH.to_owned(),
             format!("platform/minecraft/projections/{KEY}/src/main/java/Shared.java"),
         ] {
-            let fixture = Fixture::new(RAW_V4, KEY, "release");
+            let fixture = Fixture::new(lock_text(4), KEY, "release");
             fixture.publish();
             let target = fixture.check().unwrap();
             let changed = fixture.temp.path().join(path);
@@ -918,7 +889,7 @@ mod tests {
 
     #[test]
     fn cache_identity_includes_exact_context_profile_lock_and_provenance() {
-        let fixture = Fixture::new(RAW_V4, KEY, "release");
+        let fixture = Fixture::new(lock_text(4), KEY, "release");
         fixture.publish();
         let target = fixture.check().unwrap();
         let original = target.receipt.cache_identity().unwrap();
@@ -947,7 +918,7 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn projection_and_cache_symlink_ancestors_are_refused() {
-        let fixture = Fixture::new(RAW_V4, KEY, "release");
+        let fixture = Fixture::new(lock_text(4), KEY, "release");
         let external = tempfile::tempdir().unwrap();
         symlink(
             external.path(),
@@ -956,7 +927,7 @@ mod tests {
         .unwrap();
         assert!(fixture.check().is_err());
         assert!(!external.path().join("released").exists());
-        let fixture = Fixture::new(RAW_V4, KEY, "release");
+        let fixture = Fixture::new(lock_text(4), KEY, "release");
         fixture.publish();
         symlink(external.path(), fixture.root.join("build")).unwrap();
         assert!(fixture.check().is_err());
@@ -988,7 +959,7 @@ mod tests {
             .prefix("sfm native external ")
             .tempdir()
             .unwrap();
-        let fixture = Fixture::new(RAW_V4, KEY, "release");
+        let fixture = Fixture::new(lock_text(4), KEY, "release");
         let path = junction(
             &fixture.temp.path().join("platform/minecraft"),
             "projections",
@@ -997,7 +968,7 @@ mod tests {
         assert!(fixture.check().is_err());
         fs::remove_dir(path).unwrap();
         assert!(fs::read_dir(external.path()).unwrap().next().is_none());
-        let fixture = Fixture::new(RAW_V4, KEY, "release");
+        let fixture = Fixture::new(lock_text(4), KEY, "release");
         fixture.publish();
         let path = junction(&fixture.root, "build", external.path());
         assert!(fixture.check().is_err());
@@ -1014,7 +985,7 @@ mod tests {
                 "src/gametest/resources/injected.txt",
                 "src/unregistered/input.custom",
             ] {
-                let fixture = Fixture::new(RAW_V4, key, environment);
+                let fixture = Fixture::new(lock_text(4), key, environment);
                 fixture.publish();
                 let target = fixture.check().unwrap();
                 let manifest_before =

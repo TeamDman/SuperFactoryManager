@@ -1,3 +1,6 @@
+{% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
+{% project_file_if features.client_actions and features.route_comparison and features.workspace_panel_reopening %}
+{% project_file_if features.workspace_panels %}
 package ca.teamdman.sfm.client.screen.workspace;
 
 import ca.teamdman.sfm.SFM;

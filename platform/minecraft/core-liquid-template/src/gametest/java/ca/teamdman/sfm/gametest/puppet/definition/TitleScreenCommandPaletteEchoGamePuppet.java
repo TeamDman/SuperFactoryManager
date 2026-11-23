@@ -1,3 +1,4 @@
+{% project_file_if features.command_palette and features.echo_action and features.game_puppet_runtime %}
 package ca.teamdman.sfm.gametest.puppet.definition;
 
 import ca.teamdman.sfm.gametest.puppet.SFMGamePuppet;

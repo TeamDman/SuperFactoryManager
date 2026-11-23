@@ -19,7 +19,7 @@ pluginManagement {
                         'Repository toolchain data requires a catalog project inside the SFM checkout')
             }
             def manifestFile = checkout.resolve(
-                    'platform/minecraft/core-liquid-template/build/supplements/gradle-plugin-bootstrap-26.1.2.json')
+                    'platform/minecraft/build-configuration/supplements/gradle-plugin-bootstrap-26.1.2.json')
             if (!java.nio.file.Files.isRegularFile(manifestFile)) {
                 throw new GradleException('Missing approved Gradle bootstrap manifest: ' + manifestFile)
             }
@@ -33,7 +33,7 @@ pluginManagement {
                 throw new GradleException('Unexpected approved Gradle bootstrap manifest identity')
             }
             def projectManifestFile = checkout.resolve(
-                    'platform/minecraft/core-liquid-template/build/supplements/gradle-project-bootstrap-26.1.2.json')
+                    'platform/minecraft/build-configuration/supplements/gradle-project-bootstrap-26.1.2.json')
             if (!java.nio.file.Files.isRegularFile(projectManifestFile)) {
                 throw new GradleException('Missing approved Gradle project manifest: ' + projectManifestFile)
             }
@@ -48,7 +48,7 @@ pluginManagement {
                 throw new GradleException('Unexpected approved Gradle project manifest identity')
             }
             def jarManifestFile = checkout.resolve(
-                    'platform/minecraft/core-liquid-template/build/supplements/gradle-project-jars-26.1.2.json')
+                    'platform/minecraft/build-configuration/supplements/gradle-project-jars-26.1.2.json')
             if (!java.nio.file.Files.isRegularFile(jarManifestFile)) {
                 throw new GradleException('Missing approved Gradle project JAR manifest: ' + jarManifestFile)
             }
@@ -253,15 +253,17 @@ if (lockedMinecraftMetadata == 'true') {
             String.format('%02x', it & 0xff)
         }.join()
     }
-    def lockPath = checkout.resolve(
-            'platform/minecraft/core-liquid-template/build/lockfiles/26.1.2/schema-4.json')
+    def lockPath = settingsDir.toPath().resolve('sfm-toolchain.lock.json')
     if (!java.nio.file.Files.isRegularFile(lockPath, java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
         throw new GradleException('Missing selected 26.1.2 source lock')
     }
     def lockBytes = java.nio.file.Files.readAllBytes(lockPath)
-    if (sha256(lockBytes) != '65a43c04b74680e5343b1bfbf504e0b592ed6b23b26e5bc437c97596a143e329') {
+{% if features.developer_tools %}
+{% else %}
+    if (sha256(lockBytes) != 'aed72eccd2ccde205c2fc59c2f56c5b4adb974a98656d7a543715afb8314113e') {
         throw new GradleException('Selected 26.1.2 source lock changed')
     }
+{% endif %}
     def lock = new groovy.json.JsonSlurper().parseText(new String(lockBytes, utf8))
     def selectedUrl = 'https://piston-meta.mojang.com/v1/packages/' +
             'ee044d53f31fdcbfa31be3684ad321d44c81c3a5/26.1.2.json'

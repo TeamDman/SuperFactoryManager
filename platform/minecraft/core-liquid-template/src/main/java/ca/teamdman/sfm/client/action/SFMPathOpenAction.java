@@ -1,3 +1,7 @@
+{% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 or targets.mc_1_21_1 %}
+{% project_file_if features.client_actions or targets.mc_1_21_1 %}
+{% project_file_if features.inspection_workspace or !targets.mc_1_21_1 %}
+{% project_file_if features.file_explorer or features.java_symbols or features.release_review or features.workspace_counterfactuals or targets.mc_1_21_1 %}
 package ca.teamdman.sfm.client.action;
 
 {% if features.inspection_workspace or features.canvas_text_editor and features.editor_document_panels and features.workspace_panel_actions and features.workspace_panel_reopening %}

@@ -1,3 +1,4 @@
+{% project_file_if targets.mc_1_21_1 or targets.mc_26_1_2 %}
 package ca.teamdman.sfm.common.resourcetype;
 
 import ca.teamdman.sfm.common.blockentity.BufferBlockEntityContents;

@@ -9,14 +9,11 @@ use super::candidate_lock::is_within;
 use super::context::ProjectionContext;
 use super::core_catalog::CoreCatalog;
 use super::core_file_inventory::CoreFileInventory;
-use super::core_inputs::CORE_METADATA_PATH;
 use super::core_inputs::CORE_ROOT;
 use super::core_inputs::CoreProjectInputs;
-use super::core_inputs::InputPredicate;
-use super::core_inputs::InputVariant;
 use super::core_inputs::MAX_CORE_FILE_BYTES;
-use super::core_inputs::MAX_CORE_METADATA_BYTES;
 use super::core_inputs::MAX_CORE_PROJECTION_BYTES;
+use super::core_inputs::authored_input_path;
 use super::core_inputs::collect_core_artifacts;
 use super::core_inputs::discover_core_source_files;
 use super::core_inputs::select_core_inputs;
@@ -78,7 +75,6 @@ pub struct OracleDraftReview {
     pub binding_identity: String,
     pub catalog_identity: String,
     pub feature_registry_identity: String,
-    pub metadata_identity: String,
     pub source_inventory_identity: String,
     pub regions: Option<RegionReviewReport>,
     pub decisions: BTreeMap<String, ReviewedRegionOwnership>,
@@ -113,7 +109,7 @@ pub struct OracleDraftReport {
     pub validated_projections: Vec<String>,
     pub supporting_input_identity: Option<String>,
     pub proposed_input: String,
-    pub proposed_variants: Vec<InputVariant>,
+    pub membership_guards: Vec<String>,
     pub witnesses: Vec<OracleDraftWitness>,
     pub ownership_review: OracleDraftReview,
     pub diagnostics: Vec<String>,
@@ -156,13 +152,7 @@ pub fn draft(
         checked_destination(request.output_dir, invocation_dir, &catalog.repo_root, &git)?;
     let binding_bytes = read_bounded(&catalog.repo_root, ORACLES_PATH, 1024 * 1024)?;
     let bindings = parse_bindings(&binding_bytes)?;
-    let metadata_bytes = read_bounded(
-        &catalog.repo_root,
-        CORE_METADATA_PATH,
-        MAX_CORE_METADATA_BYTES,
-    )?;
-    let metadata =
-        CoreProjectInputs::from_json(from_utf8(&metadata_bytes)?, &catalog.feature_registry)?;
+    let metadata = CoreProjectInputs::for_catalog(&catalog)?;
     let core = checked_directory(&catalog.repo_root.join(CORE_ROOT))?;
     let inventory = discover_core_source_files(&core)?;
     let mut prepared = read_witnesses(&catalog, &bindings, &git, request, cancellation)?;
@@ -207,14 +197,12 @@ pub fn draft(
         binding_identity: sha256(&binding_bytes),
         catalog_identity: catalog.catalog_sha256().to_owned(),
         feature_registry_identity: catalog.feature_definitions_sha256().to_owned(),
-        metadata_identity: sha256(&metadata_bytes),
         source_inventory_identity: inventory.identity()?,
         regions,
         decisions: BTreeMap::new(),
     };
-    // An explicit candidate input avoids rewriting a currently shared input alias.
-    let input = format!("draft/{}", request.file);
-    let mut proposed_variants = Vec::new();
+    let input = request.file.to_owned();
+    let mut membership_guards = Vec::new();
     let mut validated_projections = Vec::new();
     let mut supporting_inputs = BTreeMap::new();
     if let Some(path) = request.review {
@@ -246,36 +234,23 @@ pub fn draft(
                 (context.minecraft_version.clone(), witness.target_id.clone())
             })
             .collect::<BTreeMap<_, _>>();
-        membership_variants(
-            &consolidated.membership.decision,
-            &version_targets,
-            &input,
-            &mut proposed_variants,
-            InputPredicate::default(),
-        )?;
+        membership_guards =
+            draft_membership_guards(&consolidated.membership.decision, &version_targets)?;
+        let template = format!("{}{}", membership_guards.concat(), template);
         supporting_inputs = validate_candidate(
-            &core,
+            &catalog.repo_root,
             &metadata,
             &inventory,
             &prepared,
             request.file,
             &input,
             &template,
-            &proposed_variants,
             &bindings,
             cancellation,
         )?;
         prepared
             .files
             .insert(format!("candidate/{input}"), template.into_bytes());
-        prepared.files.insert(
-            "candidate-membership.json".into(),
-            facet_json::to_string_pretty(&BTreeMap::from([(
-                request.file.to_owned(),
-                proposed_variants.clone(),
-            )]))?
-            .into_bytes(),
-        );
         validated_projections = prepared
             .variants
             .iter()
@@ -317,7 +292,7 @@ pub fn draft(
             None
         },
         proposed_input: input,
-        proposed_variants,
+        membership_guards,
         witnesses: prepared.evidence,
         ownership_review: review,
         diagnostics,
@@ -336,14 +311,17 @@ pub fn draft(
         &bindings,
         &git,
         &binding_bytes,
-        &metadata_bytes,
         &inventory,
         cancellation,
     )?;
     for (relative, identity) in supporting_inputs {
         cancellation.bail_if_cancelled()?;
         ensure!(
-            sha256(&read_bounded(&core, &relative, MAX_CORE_FILE_BYTES)?) == identity,
+            sha256(&read_bounded(
+                &catalog.repo_root,
+                &relative,
+                MAX_CORE_FILE_BYTES
+            )?) == identity,
             "Supporting authored input {relative} changed during draft validation; rerun before claiming a current candidate"
         );
     }
@@ -561,10 +539,9 @@ fn validate_review(approved: &OracleDraftReview, expected: &OracleDraftReview) -
             && approved.binding_identity == expected.binding_identity
             && approved.catalog_identity == expected.catalog_identity
             && approved.feature_registry_identity == expected.feature_registry_identity
-            && approved.metadata_identity == expected.metadata_identity
             && approved.source_inventory_identity == expected.source_inventory_identity
             && approved.regions == expected.regions,
-        "Stale or modified draft review: catalog, registry, metadata, inventory, witnesses or region evidence changed; regenerate ownership review"
+        "Stale or modified draft review: catalog, registry, inventory, witnesses or region evidence changed; regenerate ownership review"
     );
     Ok(())
 }
@@ -588,64 +565,64 @@ fn read_review(path: &Path, invocation_dir: &Path) -> Result<OracleDraftReview> 
     facet_json::from_str(from_utf8(&bytes)?).wrap_err("Cannot parse draft ownership review")
 }
 
-fn membership_variants(
+fn draft_membership_guards(
     rule: &SelectionRule<bool>,
     version_targets: &BTreeMap<String, String>,
-    input: &str,
-    variants: &mut Vec<InputVariant>,
-    predicate: InputPredicate,
+) -> Result<Vec<String>> {
+    let target_flag = |id: &str| format!("targets.mc_{}", id.replace('.', "_"));
+    let targets = version_targets
+        .values()
+        .map(|target| target_flag(target))
+        .collect::<Vec<_>>();
+    let mut guards = vec![format!(
+        "{{% project_file_if {} %}}\n",
+        targets.join(" or ")
+    )];
+    for (version, target) in version_targets {
+        let mut conditions = vec![target_flag(target)];
+        exclude_absent_cases(rule, version, &mut conditions, &mut guards)?;
+    }
+    Ok(guards)
+}
+
+fn exclude_absent_cases(
+    rule: &SelectionRule<bool>,
+    version: &str,
+    conditions: &mut Vec<String>,
+    guards: &mut Vec<String>,
 ) -> Result<()> {
     match rule {
-        SelectionRule::Value(false) => {}
-        SelectionRule::Value(true) => {
+        SelectionRule::Value(true) => {}
+        SelectionRule::Value(false) => {
             ensure!(
-                variants.len() < MAX_MEMBERSHIP_VARIANTS,
+                guards.len() < MAX_MEMBERSHIP_VARIANTS,
                 "Draft membership exceeds the bounded rule count"
             );
-            let mut predicate = predicate;
-            if predicate.targets.is_empty() {
-                predicate.targets = version_targets.values().cloned().collect();
-            }
-            variants.push(InputVariant {
-                reference_template: None,
-                input: input.into(),
-                when: predicate,
-                template: true,
-            });
+            guards.push(format!(
+                "{{% project_file_unless {} %}}\n",
+                conditions.join(" and ")
+            ));
         }
         SelectionRule::Feature {
             feature,
             enabled,
             disabled,
         } => {
-            let mut on = predicate.clone();
-            on.all_features.push(feature.clone());
-            membership_variants(enabled, version_targets, input, variants, on)?;
-            let mut off = predicate;
-            off.none_features.push(feature.clone());
-            membership_variants(disabled, version_targets, input, variants, off)?;
+            conditions.push(format!("features.{feature}"));
+            exclude_absent_cases(enabled, version, conditions, guards)?;
+            conditions.pop();
+            conditions.push(format!("!features.{feature}"));
+            exclude_absent_cases(disabled, version, conditions, guards)?;
+            conditions.pop();
         }
         SelectionRule::MinecraftVersion { cases } => {
-            for case in cases {
-                let mut selected = predicate.clone();
-                let targets = case
-                    .minecraft_versions
-                    .iter()
-                    .map(|version| {
-                        version_targets.get(version).cloned().ok_or_else(|| {
-                            eyre::eyre!("Unmapped witnessed Minecraft version {version}")
-                        })
-                    })
-                    .collect::<Result<Vec<_>>>()?;
-                selected.targets = targets
-                    .into_iter()
-                    .filter(|target| {
-                        predicate.targets.is_empty() || predicate.targets.contains(target)
-                    })
-                    .collect();
-                if !selected.targets.is_empty() {
-                    membership_variants(&case.rule, version_targets, input, variants, selected)?;
-                }
+            if let Some(case) = cases
+                .iter()
+                .find(|case| case.minecraft_versions.iter().any(|v| v == version))
+            {
+                exclude_absent_cases(&case.rule, version, conditions, guards)?;
+            } else {
+                exclude_absent_cases(&SelectionRule::Value(false), version, conditions, guards)?;
             }
         }
     }
@@ -654,29 +631,20 @@ fn membership_variants(
 
 #[expect(
     clippy::too_many_arguments,
-    clippy::too_many_lines,
     reason = "Validation binds the candidate to its complete witnessed matrix and current core selection"
 )]
 fn validate_candidate(
-    core: &Path,
+    repository: &Path,
     metadata: &CoreProjectInputs,
     inventory: &CoreFileInventory,
     witnesses: &PreparedWitnesses,
     file: &str,
     input: &str,
     template: &str,
-    variants: &[InputVariant],
     bindings: &OracleBindings,
     cancellation: &CancellationToken,
 ) -> Result<BTreeMap<String, String>> {
-    let mut proposed = metadata.clone();
-    if file.starts_with("src/") {
-        proposed.source_rules.insert(file.into(), variants.to_vec());
-    } else {
-        proposed
-            .project_files
-            .insert(file.into(), variants.to_vec());
-    }
+    let proposed_inventory = inventory.with_template(input, template.as_bytes())?;
     // Use the production collector's required fixed layout. Copy only selected
     // authored inputs; oracle blobs are not used as supporting project inputs.
     let scratch = tempfile::tempdir()?;
@@ -698,7 +666,7 @@ fn validate_candidate(
             .find(|row| row.projection == witness.id)
             .ok_or_else(|| eyre::eyre!("Missing selected witness binding {}", witness.id))?;
         let before = select_core_inputs(metadata, context, inventory)?;
-        let selected = select_core_inputs(&proposed, context, inventory)?;
+        let selected = select_core_inputs(metadata, context, &proposed_inventory)?;
         ensure!(
             before
                 .inputs
@@ -729,17 +697,18 @@ fn validate_candidate(
                     .filter(|(output, _)| output.as_str() != file)),
             "Draft would change unrelated selected outputs"
         );
-        for chosen in selected.inputs.values() {
-            if !copied.insert(chosen.input.clone()) {
+        for selector in selected.inputs.values().map(|chosen| chosen.input.as_str()) {
+            let path = authored_input_path(selector);
+            if !copied.insert(path.clone()) {
                 continue;
             }
-            let bytes = if chosen.input == input {
+            let bytes = if selector == input {
                 template.as_bytes().to_vec()
             } else {
-                read_bounded(core, &chosen.input, MAX_CORE_FILE_BYTES)?
+                read_bounded(repository, &path, MAX_CORE_FILE_BYTES)?
             };
-            if chosen.input != input {
-                support_identities.insert(chosen.input.clone(), sha256(&bytes));
+            if selector != input {
+                support_identities.insert(path.clone(), sha256(&bytes));
             }
             total = total
                 .checked_add(bytes.len() as u64)
@@ -748,7 +717,7 @@ fn validate_candidate(
                 total <= MAX_CORE_PROJECTION_BYTES,
                 "Draft validation exceeds the selected input byte budget"
             );
-            create_scratch_file(&scratch_root, &chosen.input, &bytes)?;
+            create_scratch_file(scratch.path(), &path, &bytes)?;
         }
         let rendered =
             collect_core_artifacts(&scratch_root, &selected, context).wrap_err_with(|| {
@@ -784,7 +753,6 @@ fn ensure_current(
     bindings: &OracleBindings,
     git: &OracleGitRepository,
     binding_bytes: &[u8],
-    metadata_bytes: &[u8],
     inventory: &CoreFileInventory,
     cancellation: &CancellationToken,
 ) -> Result<()> {
@@ -799,12 +767,7 @@ fn ensure_current(
         "Oracle bindings changed during drafting"
     );
     ensure!(
-        read_bounded(
-            &catalog.repo_root,
-            CORE_METADATA_PATH,
-            MAX_CORE_METADATA_BYTES
-        )? == metadata_bytes
-            && discover_core_source_files(&catalog.repo_root.join(CORE_ROOT))? == *inventory,
+        discover_core_source_files(&catalog.repo_root.join(CORE_ROOT))? == *inventory,
         "Core membership metadata or source inventory changed during drafting"
     );
     for binding in &bindings.bindings {
@@ -1055,20 +1018,16 @@ mod tests {
             enabled: Box::new(SelectionRule::Value(true)),
             disabled: Box::new(SelectionRule::Value(false)),
         };
-        let mut variants = Vec::new();
-        membership_variants(
-            &rule,
-            &BTreeMap::from([("1.21".into(), "1.21.0".into())]),
-            "draft/src/A.java",
-            &mut variants,
-            InputPredicate::default(),
-        )
-        .unwrap();
-        assert_eq!(variants.len(), 1);
-        assert_eq!(variants[0].when.targets, ["1.21.0"]);
-        assert_eq!(variants[0].when.all_features, ["fix"]);
-        assert!(variants[0].when.none_features.is_empty());
-        assert!(variants[0].template);
+        let guards =
+            draft_membership_guards(&rule, &BTreeMap::from([("1.21".into(), "1.21.0".into())]))
+                .unwrap();
+        assert_eq!(
+            guards,
+            [
+                "{% project_file_if targets.mc_1_21_0 %}\n",
+                "{% project_file_unless targets.mc_1_21_0 and !features.fix %}\n"
+            ]
+        );
     }
 
     #[test]
@@ -1080,7 +1039,6 @@ mod tests {
             binding_identity: "pins".into(),
             catalog_identity: "catalog".into(),
             feature_registry_identity: "features".into(),
-            metadata_identity: "metadata".into(),
             source_inventory_identity: "inventory".into(),
             regions: None,
             decisions: BTreeMap::new(),

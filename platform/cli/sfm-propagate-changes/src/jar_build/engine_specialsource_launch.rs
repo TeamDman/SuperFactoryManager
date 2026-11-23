@@ -1027,26 +1027,26 @@ mod reviewed_specialsource_launch_tests {
         let witnesses: [(&str, &[u8]); 4] = [
             (
                 SPECIALSOURCE_RELEASE_1192_KEY,
-                include_bytes!(
-                    "../../../../minecraft/core-liquid-template/build/lockfiles/1.19.2/schema-2.json"
+                crate::source_projection::core_release_project_role_fixtures::projected_test_lock(
+                    "1.19.2", 2,
                 ),
             ),
             (
                 SPECIALSOURCE_RELEASE_1194_KEY,
-                include_bytes!(
-                    "../../../../minecraft/core-liquid-template/build/lockfiles/1.19.4/schema-2.json"
+                crate::source_projection::core_release_project_role_fixtures::projected_test_lock(
+                    "1.19.4", 2,
                 ),
             ),
             (
                 SPECIALSOURCE_RELEASE_120_KEY,
-                include_bytes!(
-                    "../../../../minecraft/core-liquid-template/build/lockfiles/1.20/schema-2.json"
+                crate::source_projection::core_release_project_role_fixtures::projected_test_lock(
+                    "1.20", 2,
                 ),
             ),
             (
                 SPECIALSOURCE_RELEASE_1201_KEY,
-                include_bytes!(
-                    "../../../../minecraft/core-liquid-template/build/lockfiles/1.20.1/schema-2.json"
+                crate::source_projection::core_release_project_role_fixtures::projected_test_lock(
+                    "1.20.1", 2,
                 ),
             ),
         ];

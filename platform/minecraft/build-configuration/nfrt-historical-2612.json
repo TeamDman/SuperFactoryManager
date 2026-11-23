@@ -6,7 +6,7 @@
       "minecraft_version": "26.1.2",
       "recipe_id": "sfm:released-native-inputs/4.34.0/26.1.2@historical-retained1",
       "source_lock": {
-        "path": "platform/minecraft/core-liquid-template/build/lockfiles/26.1.2/schema-2-historical-4.34.0.json",
+        "path": "platform/minecraft/core-liquid-template/sfm-toolchain.lock.json",
         "sha256": "475d2e71d7d640d6520a62e109e647308f5fff309bc8d57b02b45ce0c1aac0de",
         "bytes": 50153,
         "schema_version": 2,

@@ -1,3 +1,4 @@
+{% project_file_if features.terminal_remote or features.terminal_vox_runtime %}
 package ca.teamdman.sfm.client.terminal;
 
 {% case minecraft_version %}

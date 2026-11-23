@@ -122,48 +122,48 @@ mod tests {
                 "1.20.2",
                 "1.20.2",
                 "20.2.86",
-                include_bytes!(
-                    "../../../../minecraft/core-liquid-template/build/lockfiles/1.20.2/schema-4.json"
+                crate::source_projection::core_release_project_role_fixtures::projected_test_lock(
+                    "1.20.2", 4,
                 ),
             ),
             (
                 "1.20.3",
                 "1.20.3",
                 "20.3.8-beta",
-                include_bytes!(
-                    "../../../../minecraft/core-liquid-template/build/lockfiles/1.20.3/schema-4.json"
+                crate::source_projection::core_release_project_role_fixtures::projected_test_lock(
+                    "1.20.3", 4,
                 ),
             ),
             (
                 "1.20.4",
                 "1.20.4",
                 "20.4.231",
-                include_bytes!(
-                    "../../../../minecraft/core-liquid-template/build/lockfiles/1.20.4/schema-4.json"
+                crate::source_projection::core_release_project_role_fixtures::projected_test_lock(
+                    "1.20.4", 4,
                 ),
             ),
             (
                 "1.21.0",
                 "1.21",
                 "21.0.143",
-                include_bytes!(
-                    "../../../../minecraft/core-liquid-template/build/lockfiles/1.21.0/schema-4.json"
+                crate::source_projection::core_release_project_role_fixtures::projected_test_lock(
+                    "1.21.0", 4,
                 ),
             ),
             (
                 "1.21.1",
                 "1.21.1",
                 "21.1.206",
-                include_bytes!(
-                    "../../../../minecraft/core-liquid-template/build/lockfiles/1.21.1/schema-4.json"
+                crate::source_projection::core_release_project_role_fixtures::projected_test_lock(
+                    "1.21.1", 4,
                 ),
             ),
             (
                 "26.1.2",
                 "26.1.2",
                 "26.1.2.72",
-                include_bytes!(
-                    "../../../../minecraft/core-liquid-template/build/lockfiles/26.1.2/schema-4.json"
+                crate::source_projection::core_release_project_role_fixtures::projected_test_lock(
+                    "26.1.2", 4,
                 ),
             ),
         ];
@@ -182,14 +182,14 @@ mod tests {
             fixture.set_project_file_for(
                 target,
                 "sfm-toolchain.lock.json",
-                &format!("build/proof/{target}/neoform-lock.json"),
+                "sfm-toolchain.lock.json",
                 raw,
                 false,
             )?;
             fixture.set_project_file_for(
                 target,
                 "gradle.properties",
-                &format!("build/proof/{target}/neoform.properties"),
+                "gradle.properties",
                 format!(
                     "minecraft_version={minecraft}\nneo_version={loader}\nmod_version=4.34.0\n"
                 )
@@ -309,20 +309,20 @@ mod tests {
     #[test]
     fn captured_development_source_keeps_profile_identity_and_rejects_later_edits() -> Result<()> {
         let mut fixture = Fixture::new();
-        let raw = include_bytes!(
-            "../../../../minecraft/core-liquid-template/build/lockfiles/1.20.2/schema-4.json"
+        let raw = crate::source_projection::core_release_project_role_fixtures::projected_test_lock(
+            "1.20.2", 4,
         );
         fixture.set_project_file_for(
             "1.20.2",
             "sfm-toolchain.lock.json",
-            "build/proof/dev-neoform-lock.json",
+            "sfm-toolchain.lock.json",
             raw,
             false,
         )?;
         fixture.set_project_file_for(
             "1.20.2",
             "gradle.properties",
-            "build/proof/dev-neoform.properties",
+            "gradle.properties",
             b"minecraft_version=1.20.2\nneo_version=20.2.86\nmod_version=4.34.0\n",
             false,
         )?;

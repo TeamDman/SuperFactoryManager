@@ -1,0 +1,33 @@
+{% project_file_path_if targets.mc_26_1_2 and !features.recipe_namespace 'src/generated/resources/data/minecraft/recipe/tough_fancy_to_fancy.json' %}
+{% project_file_path_if targets.mc_1_21_0 or targets.mc_1_21_1 or targets.mc_26_1_2 and features.recipe_namespace 'src/generated/resources/data/sfm/recipe/tough_fancy_to_fancy.json' %}
+{% if features.recipe_namespace %}
+{% if targets.mc_26_1_2 %}
+{% issue 527 %}
+{% issue 621 %}
+{% endif %}
+{% endif %}
+{
+  "type": "minecraft:crafting_shapeless",
+{% if targets.mc_1_19_4 or targets.mc_1_20 or targets.mc_1_20_1 or targets.mc_1_20_2 or targets.mc_1_20_3 or targets.mc_1_20_4 or targets.mc_1_21_0 or targets.mc_1_21_1 or targets.mc_26_1_2 %}
+  "category": "misc",
+{% endif %}
+  "ingredients": [
+{% if targets.mc_26_1_2 %}
+    "sfm:tough_fancy_cable"
+{% else %}
+    {
+      "item": "sfm:tough_fancy_cable"
+    }
+{% endif %}
+  ],
+  "result": {
+{% if targets.mc_26_1_2 %}
+    "id": "sfm:fancy_cable"
+{% elsif targets.mc_1_21_0 or targets.mc_1_21_1 %}
+    "count": 1,
+    "id": "sfm:fancy_cable"
+{% else %}
+    "item": "sfm:fancy_cable"
+{% endif %}
+  }
+}

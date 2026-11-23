@@ -1,3 +1,4 @@
+{% project_file_if features.workspace_panels %}
 package ca.teamdman.sfm.client.screen.workspace;
 {% if features.workspace_panel_measurement or features.workspace_panel_lookup %}
 

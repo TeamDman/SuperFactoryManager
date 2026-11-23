@@ -1,3 +1,5 @@
+{% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
+{% project_file_if features.java_symbols %}
 package ca.teamdman.sfm.client.screen.text_editor;
 
 import ca.teamdman.sfm.client.symbol.SFMSymbolHoverIdentity;

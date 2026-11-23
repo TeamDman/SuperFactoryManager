@@ -1,0 +1,26 @@
+{% project_file_path_if targets.mc_1_21_0 or targets.mc_1_21_1 or targets.mc_26_1_2 'src/generated/resources/data/sfm/loot_table/blocks/tough_fancy_cable_facade.json' %}
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "bonus_rolls": 0.0,
+      "conditions": [
+        {
+          "condition": "minecraft:survives_explosion"
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "sfm:tough_fancy_cable"
+        }
+      ],
+      "rolls": 1.0
+    }
+{% if targets.mc_1_19_2 or targets.mc_1_19_4 %}
+  ]
+{% else %}
+  ],
+  "random_sequence": "sfm:blocks/tough_fancy_cable_facade"
+{% endif %}
+}

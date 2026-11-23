@@ -1,0 +1,86 @@
+{
+  "parent": "minecraft:block/block",
+  "elements": [
+    {
+      "faces": {
+        "down": {
+          "rotation": 90,
+          "texture": "#cable",
+          "uv": [
+            0.0,
+            0.0,
+            5.0,
+            6.0
+          ]
+        },
+        "east": {
+          "texture": "#cable",
+          "uv": [
+            0.0,
+            0.0,
+            5.0,
+            6.0
+          ]
+        },
+        "north": {
+          "texture": "#cable",
+          "uv": [
+            9.0,
+            1.0,
+            15.0,
+            7.0
+          ]
+        },
+        "south": {
+          "texture": "#cable",
+          "uv": [
+            9.0,
+            1.0,
+            15.0,
+            7.0
+          ]
+        },
+        "up": {
+          "rotation": 90,
+          "texture": "#cable",
+          "uv": [
+            0.0,
+            0.0,
+            5.0,
+            6.0
+          ]
+        },
+        "west": {
+          "texture": "#cable",
+          "uv": [
+            0.0,
+            0.0,
+            5.0,
+            6.0
+          ]
+        }
+      },
+      "from": [
+        5,
+        5,
+        0
+      ],
+{% if targets.mc_1_19_2 or targets.mc_1_19_4 or targets.mc_1_20 or targets.mc_1_20_1 or targets.mc_1_20_2 or targets.mc_1_20_3 or targets.mc_1_20_4 or targets.mc_1_21_0 or targets.mc_1_21_1 %}
+      "shade": false,
+{% endif %}
+      "to": [
+        11,
+        11,
+        5
+      ]
+    }
+  ],
+  "textures": {
+{% if targets.mc_26_1_2 %}
+    "cable": "sfm:block/fancy_cable",
+    "particle": "sfm:block/fancy_cable"
+{% else %}
+    "cable": "sfm:block/fancy_cable"
+{% endif %}
+  }
+}

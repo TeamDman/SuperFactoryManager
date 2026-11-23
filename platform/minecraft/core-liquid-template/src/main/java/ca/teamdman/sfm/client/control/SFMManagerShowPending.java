@@ -1,3 +1,4 @@
+{% project_file_if targets.mc_1_19_2 and features.client_control_cli and features.manager_operator_queries %}
 package ca.teamdman.sfm.client.control;
 
 import ca.teamdman.sfm.common.net.ClientboundManagerShowPacket;

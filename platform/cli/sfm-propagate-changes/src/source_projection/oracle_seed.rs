@@ -4,18 +4,13 @@
 //! into production or invents feature ownership to hide an ambiguous witness.
 
 use super::candidate_lock::checked_directory;
-use super::candidate_lock::checked_file;
 use super::core_catalog::CoreCatalog;
-use super::core_inputs::CORE_METADATA_PATH;
 use super::core_inputs::CORE_ROOT;
 use super::core_inputs::CoreProjectInputs;
-use super::core_inputs::InputPredicate;
-use super::core_inputs::InputVariant;
 use super::core_inputs::MAX_CORE_FILE_BYTES;
-use super::core_inputs::MAX_CORE_METADATA_BYTES;
 use super::core_inputs::discover_core_source_files;
+use super::core_inputs::render_core_input;
 use super::core_inputs::select_core_inputs;
-use super::inputs::render_java_artifact;
 use super::oracle::ORACLES_PATH;
 use super::oracle::in_scope;
 use super::oracle::parse_bindings;
@@ -25,8 +20,9 @@ use super::oracle_git::OracleGitRepository;
 use super::projection_definition::SUPPORTED_TARGETS;
 use super::projection_name::ProjectionName;
 use super::provenance::sha256;
-use super::sync::ProjectedArtifact;
 use crate::cancellation::CancellationToken;
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
 use eyre::Result;
 use eyre::WrapErr;
 use eyre::ensure;
@@ -46,7 +42,7 @@ use std::str::from_utf8;
 
 const MAX_OUTPUTS: usize = 8;
 
-/// Aliases are explicit additional output paths for the same newly authored input.
+/// Additional outputs must be present alongside the primary file in the pinned releases.
 #[derive(Clone, Debug)]
 pub struct OracleSeedRequest<'a> {
     pub projection: &'a str,
@@ -85,18 +81,8 @@ pub struct OracleSeedReport {
     pub catalog_identity: String,
     pub feature_registry_identity: String,
     pub source_inventory_identity: String,
-    pub metadata_preimage_identity: String,
-    pub metadata_proposal_identity: String,
-    pub proposed_rules: BTreeMap<String, Vec<InputVariant>>,
+    pub authored_template_identity: String,
     pub witnesses: Vec<OracleSeedWitness>,
-}
-
-struct PreparedSeed {
-    input: String,
-    bytes: Vec<u8>,
-    mode: u32,
-    metadata_before: Vec<u8>,
-    metadata_after: Vec<u8>,
 }
 
 /// Preview a missing core input and its explicit membership rules. Apply requires
@@ -135,26 +121,19 @@ pub fn seed_missing(
     let input = request.input.unwrap_or(request.file).to_owned();
     ProjectionName::validate(&input)?;
     ensure!(
-        !super::core_file_inventory::is_discoverable(&input) || outputs.contains(&input),
-        "A discoverable input must have an explicit same-path output; otherwise discovery would add an unintended output"
+        outputs.contains(&input),
+        "Seed inputs must use one of their projected paths"
     );
     let core = checked_directory(&catalog.repo_root.join(CORE_ROOT))?;
-    ensure_absent(&core, &input)?;
-    let metadata_before = read_bounded(
-        &catalog.repo_root,
-        CORE_METADATA_PATH,
-        MAX_CORE_METADATA_BYTES,
-    )?;
-    let metadata =
-        CoreProjectInputs::from_json(from_utf8(&metadata_before)?, &catalog.feature_registry)?;
+    let metadata = CoreProjectInputs::for_catalog(&catalog)?;
+    let inventory = discover_core_source_files(&core)?;
     for output in &outputs {
+        ensure_absent(&core, output)?;
         ensure!(
-            !metadata.source_rules.contains_key(output)
-                && !metadata.project_files.contains_key(output),
-            "Core output {output} already has an authored rule; preserve its owner and review that rule before seeding"
+            inventory.path_rule_owner(output).is_none(),
+            "Another template owns {output}"
         );
     }
-    let inventory = discover_core_source_files(&core)?;
     let git = OracleGitRepository::open(&catalog.repo_root)?;
     let anchor_files = git.files_at_commit_filtered(
         &witness_binding.commit,
@@ -215,27 +194,6 @@ pub fn seed_missing(
                     "Oracle variants differ for {output} in {}; use a conditional draft instead of automatic seeding",
                     binding.projection
                 );
-                let mut artifact = ProjectedArtifact {
-                    related_references: None,
-                    source_path: format!("{CORE_ROOT}/{input}"),
-                    source_bytes: anchor.bytes.clone(),
-                    output_bytes: anchor.bytes.clone(),
-                    overlay: None,
-                };
-                let context = catalog.context(&binding.projection)?;
-                render_java_artifact(output, &mut artifact, &context)?;
-                let compared = compare_project_bytes(
-                    output,
-                    &binding.target_id,
-                    &file.bytes,
-                    &artifact.output_bytes,
-                    &bindings.comparison_policy,
-                );
-                ensure!(
-                    compared.normalized_equal && compared.diagnostics.is_empty(),
-                    "Real renderer cannot reproduce the seed witness for {output} in {}",
-                    binding.projection
-                );
             }
         }
         if let Some(previous) = membership.insert(binding.target_id.clone(), present) {
@@ -263,57 +221,38 @@ pub fn seed_missing(
         !targets.is_empty(),
         "Seed has no witnessed target membership"
     );
-    let variant = InputVariant {
-        reference_template: None,
-        input: input.clone(),
-        template: false,
-        when: InputPredicate {
-            targets: targets.clone(),
-            ..InputPredicate::default()
-        },
-    };
-    let proposed_rules = outputs
-        .iter()
-        .map(|output| (output.clone(), vec![variant.clone()]))
-        .collect::<BTreeMap<_, _>>();
-    let mut proposed = metadata.clone();
-    for (output, variants) in &proposed_rules {
-        if output.starts_with("src/") {
-            proposed
-                .source_rules
-                .insert(output.clone(), variants.clone());
-        } else {
-            proposed
-                .project_files
-                .insert(output.clone(), variants.clone());
-        }
-    }
-    proposed.validate(&catalog.feature_registry)?;
-    let mut prospective_inventory = inventory.clone();
-    if super::core_file_inventory::is_discoverable(&input) {
-        prospective_inventory.paths.insert(input.clone());
+    let bytes = seed_template(&anchor.bytes, &targets)?;
+    let mut prospective = inventory.clone();
+    for output in &outputs {
+        prospective = prospective.with_template(output, &bytes)?;
     }
     for witness in &witnesses {
         cancellation.bail_if_cancelled()?;
         let context = catalog.context(&witness.projection)?;
         let before = select_core_inputs(&metadata, &context, &inventory)?;
-        let after = select_core_inputs(&proposed, &context, &prospective_inventory)?;
-        verify_selection(
-            &before.inputs,
-            &after.inputs,
-            &outputs,
-            &input,
-            witness.present,
-        )?;
+        let after = select_core_inputs(&metadata, &context, &prospective)?;
+        verify_selection(&before.inputs, &after.inputs, &outputs, witness.present)?;
+        if witness.present {
+            for output in &outputs {
+                let artifact =
+                    render_core_input(output, &after.inputs[output], bytes.clone(), &context)?;
+                let compared = compare_project_bytes(
+                    output,
+                    &witness.target_id,
+                    &anchor.bytes,
+                    &artifact.output_bytes,
+                    &bindings.comparison_policy,
+                );
+                ensure!(
+                    compared.normalized_equal && compared.diagnostics.is_empty(),
+                    "Seed template does not reproduce {output} in {}",
+                    witness.projection
+                );
+            }
+        }
     }
-    let metadata_after = append_rules(&metadata_before, &proposed_rules)?;
-    ensure!(
-        CoreProjectInputs::from_json(from_utf8(&metadata_after)?, &catalog.feature_registry)?
-            == proposed,
-        "Minimal metadata edit does not match the reviewed typed proposal"
-    );
     let mut report = OracleSeedReport {
-        schema: "sfm:projection_oracle_seed@1".into(),
+        schema: "sfm:projection_oracle_seed@2".into(),
         operation: "preview".into(),
         plan_identity: String::new(),
         writes_performed: false,
@@ -330,9 +269,7 @@ pub fn seed_missing(
         catalog_identity: catalog.catalog_sha256().to_owned(),
         feature_registry_identity: catalog.feature_definitions_sha256().to_owned(),
         source_inventory_identity: inventory.identity()?,
-        metadata_preimage_identity: sha256(&metadata_before),
-        metadata_proposal_identity: sha256(&metadata_after),
-        proposed_rules,
+        authored_template_identity: sha256(&bytes),
         witnesses,
     };
     report.plan_identity = sha256(facet_json::to_string(&report)?.as_bytes());
@@ -372,14 +309,7 @@ pub fn seed_missing(
                 binding.reference
             );
         }
-        let prepared = PreparedSeed {
-            input,
-            bytes: anchor.bytes.clone(),
-            mode: anchor.mode,
-            metadata_before,
-            metadata_after,
-        };
-        apply_prepared(&catalog.repo_root, &prepared, cancellation)?;
+        publish_templates(&core, &report.outputs, &bytes, anchor.mode, cancellation)?;
         report.operation = "apply".into();
         report.writes_performed = true;
     }
@@ -412,7 +342,6 @@ fn verify_selection(
     before: &BTreeMap<String, super::core_inputs::SelectedCoreInput>,
     after: &BTreeMap<String, super::core_inputs::SelectedCoreInput>,
     outputs: &[String],
-    input: &str,
     present: bool,
 ) -> Result<()> {
     for output in outputs {
@@ -426,7 +355,7 @@ fn verify_selection(
         );
         if let Some(selected) = after.get(output) {
             ensure!(
-                selected.input == input && !selected.template,
+                selected.input == *output,
                 "Seed output {output} selects a different authored input"
             );
         }
@@ -443,95 +372,30 @@ fn verify_selection(
     Ok(())
 }
 
-/// Preserve every byte outside the newly inserted explicit rule entries.
-fn append_rules(before: &[u8], rules: &BTreeMap<String, Vec<InputVariant>>) -> Result<Vec<u8>> {
-    let mut text = from_utf8(before)?.to_owned();
-    for (section, source) in [("source_rules", true), ("project_files", false)] {
-        let additions = rules
-            .iter()
-            .filter(|(output, _)| output.starts_with("src/") == source)
-            .map(|(output, variants)| {
-                Ok(format!(
-                    "    {}: {}",
-                    facet_json::to_string(output)?,
-                    facet_json::to_string(variants)?
-                ))
-            })
-            .collect::<Result<Vec<_>>>()?;
-        if additions.is_empty() {
-            continue;
-        }
-        let at = root_object_insertion(&text, section)?;
-        let populated = !text[at..].trim_start().starts_with('}');
-        let insertion = format!(
-            "\n{}{}",
-            additions.join(",\n"),
-            if populated { "," } else { "\n  " }
-        );
-        text.insert_str(at, &insertion);
+/// Include the guard in the bytes published by the create-only transaction.
+fn seed_template(source: &[u8], targets: &[String]) -> Result<Vec<u8>> {
+    if targets.len() == SUPPORTED_TARGETS.len() {
+        return Ok(source.to_vec());
     }
+    let names = targets
+        .iter()
+        .map(|target| format!("targets.mc_{}", target.replace('.', "_")))
+        .collect::<Vec<_>>();
+    let guard = format!("{{% project_file_if {} %}}\n", names.join(" or "));
+    let bytes = if from_utf8(source).is_ok() && !source.contains(&0) {
+        let (bom, body) = source
+            .strip_prefix(b"\xef\xbb\xbf")
+            .map_or((&[][..], source), |s| (&b"\xef\xbb\xbf"[..], s));
+        [bom, guard.as_bytes(), body].concat()
+    } else {
+        let encoded = STANDARD.encode(source);
+        format!("{guard}{{% project_file_encoding base64 %}}\n{encoded}\n").into_bytes()
+    };
     ensure!(
-        u64::try_from(text.len())? <= MAX_CORE_METADATA_BYTES,
-        "Seed metadata proposal exceeds its byte limit"
+        u64::try_from(bytes.len())? <= MAX_CORE_FILE_BYTES,
+        "Guarded seed exceeds the core file limit"
     );
-    Ok(text.into_bytes())
-}
-
-fn root_object_insertion(text: &str, wanted: &str) -> Result<usize> {
-    let bytes = text.as_bytes();
-    let mut at = 0;
-    let mut depth = 0;
-    while at < bytes.len() {
-        match bytes[at] {
-            b'{' | b'[' => {
-                depth += 1;
-                at += 1;
-            }
-            b'}' | b']' => {
-                depth -= 1;
-                at += 1;
-            }
-            b'"' => {
-                let start = at;
-                at += 1;
-                while at < bytes.len() {
-                    if bytes[at] == b'\\' {
-                        at += 2;
-                    } else if bytes[at] == b'"' {
-                        at += 1;
-                        break;
-                    } else {
-                        at += 1;
-                    }
-                }
-                if depth != 1 {
-                    continue;
-                }
-                let name: String = facet_json::from_str(&text[start..at])?;
-                if name != wanted {
-                    continue;
-                }
-                while bytes.get(at).is_some_and(u8::is_ascii_whitespace) {
-                    at += 1;
-                }
-                ensure!(
-                    bytes.get(at) == Some(&b':'),
-                    "Metadata section {wanted} is not a property"
-                );
-                at += 1;
-                while bytes.get(at).is_some_and(u8::is_ascii_whitespace) {
-                    at += 1;
-                }
-                ensure!(
-                    bytes.get(at) == Some(&b'{'),
-                    "Metadata section {wanted} is not an object"
-                );
-                return Ok(at + 1);
-            }
-            _ => at += 1,
-        }
-    }
-    eyre::bail!("Metadata has no root {wanted} object")
+    Ok(bytes)
 }
 
 fn ensure_absent(core: &Path, relative: &str) -> Result<PathBuf> {
@@ -591,265 +455,82 @@ fn create_parents(core: &Path, relative: &str) -> Result<()> {
     Ok(())
 }
 
-fn apply_prepared(
-    repo_root: &Path,
-    prepared: &PreparedSeed,
+fn publish_templates(
+    core: &Path,
+    outputs: &[String],
+    bytes: &[u8],
+    mode: u32,
     cancellation: &CancellationToken,
 ) -> Result<()> {
-    let core = checked_directory(&repo_root.join(CORE_ROOT))?;
-    ensure_absent(&core, &prepared.input)?;
     ensure!(
-        read_bounded(repo_root, CORE_METADATA_PATH, MAX_CORE_METADATA_BYTES)?
-            == prepared.metadata_before,
-        "Core metadata changed since seed preview; refusing the entire apply set"
-    );
-    cancellation.bail_if_cancelled()?;
-    create_parents(&core, &prepared.input)?;
-    // Keep staged files outside the mirrored tree, on the destination volume.
-    let metadata_path = checked_file(repo_root, CORE_METADATA_PATH)?;
-    let stage = metadata_path
-        .parent()
-        .ok_or_else(|| eyre::eyre!("core metadata has no parent"))?;
-    let mut source = tempfile::NamedTempFile::new_in(stage)?;
-    source.write_all(&prepared.bytes)?;
-    #[cfg(unix)]
-    {
-        source
-            .as_file()
-            .set_permissions(fs::Permissions::from_mode(prepared.mode & 0o777))?;
-    }
-    #[cfg(not(unix))]
-    ensure!(
-        matches!(prepared.mode, 0o100_644 | 0o100_755),
+        matches!(mode, 0o100_644 | 0o100_755),
         "Unsupported seed mode"
     );
-    source.as_file().sync_all()?;
-    let mut metadata = tempfile::NamedTempFile::new_in(stage)?;
-    metadata.write_all(&prepared.metadata_after)?;
-    metadata
-        .as_file()
-        .set_permissions(fs::metadata(&metadata_path)?.permissions())?;
-    metadata.as_file().sync_all()?;
+    let stage = core
+        .parent()
+        .ok_or_else(|| eyre::eyre!("core has no parent directory"))?;
+    let mut pending = Vec::new();
+    for output in outputs {
+        cancellation.bail_if_cancelled()?;
+        ensure_absent(core, output)?;
+        create_parents(core, output)?;
+        let mut file = tempfile::NamedTempFile::new_in(stage)?;
+        file.write_all(bytes)?;
+        #[cfg(unix)]
+        file.as_file()
+            .set_permissions(fs::Permissions::from_mode(mode & 0o777))?;
+        file.as_file().sync_all()?;
+        pending.push((output, file));
+    }
     cancellation.bail_if_cancelled()?;
-    let destination = ensure_absent(&core, &prepared.input)?;
-    ensure!(
-        read_bounded(repo_root, CORE_METADATA_PATH, MAX_CORE_METADATA_BYTES)?
-            == prepared.metadata_before,
-        "Core metadata changed during seed preparation; refusing apply"
-    );
-    // Install membership before a same-path input can become discoverable. If
-    // input publication fails, generation reports the missing input instead of
-    // silently applying the shared-source default to omitted targets.
-    checked_directory(&core)?;
-    ensure!(
-        checked_file(repo_root, CORE_METADATA_PATH)? == metadata_path,
-        "Core metadata path changed during seed apply"
-    );
-    metadata
-        .persist(&metadata_path)
-        .map_err(|error| error.error)?;
-    let create_input = (|| -> Result<()> {
-        checked_directory(&core)?;
-        ensure!(
-            ensure_absent(&core, &prepared.input)? == destination,
-            "Core seed destination changed during apply"
-        );
-        ensure!(
-            read_bounded(repo_root, CORE_METADATA_PATH, MAX_CORE_METADATA_BYTES)?
-                == prepared.metadata_after,
-            "Core membership metadata changed before input publication"
-        );
-        source
-            .persist_noclobber(&destination)
-            .map_err(|error| error.error)?;
-        Ok(())
-    })();
-    create_input.wrap_err_with(|| format!(
-        "Membership metadata was applied but creation of {} failed; retain existing contributor inputs and review this incomplete apply; no destructive rollback was performed",
-        prepared.input))
+    for (output, file) in pending {
+        let destination = ensure_absent(core, output)?;
+        file.persist_noclobber(destination).map_err(|err| err.error)
+            .wrap_err_with(|| format!("could not create {output}; completed seeds already contain their membership guards"))?;
+    }
+    Ok(())
 }
 
 #[cfg(test)]
 mod tests {
-    use super::super::context::ProjectionContext;
-    use super::super::core_inputs::BuildTargetMetadata;
-    use super::super::core_inputs::SelectedCoreInput;
     use super::*;
-    use crate::source_projection::core_file_inventory::CoreFileInventory;
 
     #[test]
-    fn metadata_insert_preserves_other_bytes_and_handles_escaped_root_key() {
-        let before = b"{\"schema_version\":1,\"source_rules\":{},\"project_\\u0066iles\":{\"existing\":[]},\"untouched\":\"literal project_files\"}";
-        let variant = InputVariant {
-            reference_template: None,
-            input: "build/shared/code.xml".into(),
-            template: false,
-            when: InputPredicate {
-                targets: vec!["1.19.2".into()],
-                ..InputPredicate::default()
-            },
-        };
-        let rules = BTreeMap::from([("code.xml".into(), vec![variant])]);
-        let after = String::from_utf8(append_rules(before, &rules).unwrap()).unwrap();
-        assert!(
-            after.starts_with(
-                "{\"schema_version\":1,\"source_rules\":{},\"project_\\u0066iles\":{\n"
-            )
-        );
-        assert!(after.ends_with("\"existing\":[]},\"untouched\":\"literal project_files\"}"));
-        assert!(after.contains("\"targets\":[\"1.19.2\"]"));
-        assert!(!after.ends_with('\n'));
-    }
-
-    #[test]
-    fn prospective_selection_rejects_source_default_leak_and_unrelated_change() {
-        let before = BTreeMap::new();
-        let outputs = vec!["src/A.java".into()];
-        let selected = SelectedCoreInput {
-            reference_template: None,
-            input: "src/A.java".into(),
-            template: false,
-        };
-        let after = BTreeMap::from([("src/A.java".into(), selected.clone())]);
-        assert!(verify_selection(&before, &after, &outputs, "src/A.java", false).is_err());
-        verify_selection(&before, &after, &outputs, "src/A.java", true).unwrap();
-        let after = BTreeMap::from([
-            ("src/A.java".into(), selected.clone()),
-            ("src/leaked.java".into(), selected),
-        ]);
-        assert!(verify_selection(&before, &after, &outputs, "src/A.java", true).is_err());
-    }
-
-    #[test]
-    fn actual_selector_keeps_unwitnessed_target_omitted_after_source_creation() {
-        let metadata = CoreProjectInputs {
-            schema_version: 1,
-            targets: ["1.19.2", "1.19.4"]
-                .into_iter()
-                .map(|target| {
-                    (
-                        target.into(),
-                        BuildTargetMetadata {
-                            java_major: 17,
-                            loader: "forge".into(),
-                        },
-                    )
-                })
-                .collect(),
-            source_rules: BTreeMap::new(),
-            project_files: BTreeMap::new(),
-        };
-        let output = "src/main/java/proof/Shared.java".to_owned();
-        let mut proposed = metadata.clone();
-        proposed.source_rules.insert(
-            output.clone(),
-            vec![InputVariant {
-                reference_template: None,
-                input: output.clone(),
-                template: false,
-                when: InputPredicate {
-                    targets: vec!["1.19.2".into()],
-                    ..InputPredicate::default()
-                },
-            }],
-        );
-        let inventory = CoreFileInventory::from_paths([output.clone()]);
-        for (target, present) in [("1.19.2", true), ("1.19.4", false)] {
-            let mut flags = SUPPORTED_TARGETS
-                .iter()
-                .map(|(id, _)| (format!("mc_{}", id.replace('.', "_")), *id == target))
-                .collect::<BTreeMap<_, _>>();
-            flags.insert("forge".into(), true);
-            flags.insert("neoforge".into(), false);
-            let context = ProjectionContext {
-                minecraft_version: target.into(),
-                preset: "fixture".into(),
-                environment: "release".into(),
-                projection_key: "fixture".into(),
-                features: BTreeMap::new(),
-                targets: flags,
-            };
-            let before = select_core_inputs(&metadata, &context, &Default::default()).unwrap();
-            let after = select_core_inputs(&proposed, &context, &inventory).unwrap();
-            verify_selection(
-                &before.inputs,
-                &after.inputs,
-                std::slice::from_ref(&output),
-                &output,
-                present,
-            )
-            .unwrap();
-            if !present {
-                let leaked = select_core_inputs(&metadata, &context, &inventory).unwrap();
-                assert!(
-                    verify_selection(
-                        &before.inputs,
-                        &leaked.inputs,
-                        std::slice::from_ref(&output),
-                        &output,
-                        false
-                    )
-                    .is_err()
-                );
-            }
-        }
-    }
-
-    #[test]
-    fn create_only_apply_preserves_binary_and_no_final_newline_then_refuses_retry() {
+    fn seed_publishes_guarded_bytes_without_overwriting_existing_inputs() {
         let temp = tempfile::tempdir().unwrap();
-        let core = temp.path().join(CORE_ROOT);
-        fs::create_dir_all(&core).unwrap();
-        let metadata = temp.path().join(CORE_METADATA_PATH);
-        fs::write(&metadata, b"before").unwrap();
-        let prepared = PreparedSeed {
-            input: "build/shared/exact.bin".into(),
-            bytes: vec![0, 255, b'>'],
-            mode: 0o100_644,
-            metadata_before: b"before".to_vec(),
-            metadata_after: b"after".to_vec(),
-        };
-        apply_prepared(temp.path(), &prepared, &CancellationToken::default()).unwrap();
+        let core = temp.path().join("core");
+        fs::create_dir(&core).unwrap();
+        let bytes = seed_template(b"first\r\nlast", &["1.19.2".into()]).unwrap();
         assert_eq!(
-            fs::read(core.join(&prepared.input)).unwrap(),
-            [0, 255, b'>']
+            bytes,
+            b"{% project_file_if targets.mc_1_19_2 %}\nfirst\r\nlast"
         );
-        assert_eq!(fs::read(&metadata).unwrap(), b"after");
-        assert!(apply_prepared(temp.path(), &prepared, &CancellationToken::default()).is_err());
-        assert_eq!(
-            fs::read(core.join(&prepared.input)).unwrap(),
-            [0, 255, b'>']
-        );
-    }
-
-    #[test]
-    fn stale_metadata_refuses_before_creating_input_or_parent() {
-        let temp = tempfile::tempdir().unwrap();
-        let core = temp.path().join(CORE_ROOT);
-        fs::create_dir_all(&core).unwrap();
-        fs::write(
-            temp.path().join(CORE_METADATA_PATH),
-            b"changed by contributor",
+        let outputs = vec!["data/first.txt".into(), "data/second.txt".into()];
+        publish_templates(
+            &core,
+            &outputs,
+            &bytes,
+            0o100_644,
+            &CancellationToken::new(),
         )
         .unwrap();
-        let prepared = PreparedSeed {
-            input: "new/seed.xml".into(),
-            bytes: b"raw>".to_vec(),
-            mode: 0o100_644,
-            metadata_before: b"old".to_vec(),
-            metadata_after: b"new".to_vec(),
-        };
-        assert!(apply_prepared(temp.path(), &prepared, &CancellationToken::default()).is_err());
-        assert!(!core.join("new").exists());
-        assert_eq!(
-            fs::read(temp.path().join(CORE_METADATA_PATH)).unwrap(),
-            b"changed by contributor"
+        assert_eq!(fs::read(core.join(&outputs[1])).unwrap(), bytes);
+        assert!(
+            publish_templates(
+                &core,
+                &outputs,
+                b"other",
+                0o100_644,
+                &CancellationToken::new()
+            )
+            .is_err()
         );
+        assert_eq!(fs::read(core.join(&outputs[0])).unwrap(), bytes);
     }
 
     #[test]
     fn aliases_are_explicit_and_excluded_datagen_cache_cannot_be_seeded() {
-        let aliases = vec!["codestyles/Default.xml".into()];
+        let aliases = vec!["gradle/code.xml".into()];
         let request = OracleSeedRequest {
             projection: "sfm-4.34.0/mc-1.19.2",
             file: "code.xml",
@@ -860,7 +541,7 @@ mod tests {
         };
         assert_eq!(
             request_outputs(&request).unwrap(),
-            ["code.xml", "codestyles/Default.xml"]
+            ["code.xml", "gradle/code.xml"]
         );
         let request = OracleSeedRequest {
             file: "src/generated/resources/.cache/123",

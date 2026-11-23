@@ -2,6 +2,7 @@
 
 use super::core_file_inventory::CoreFileInventory;
 use super::core_inputs::CORE_ROOT;
+use super::core_inputs::authored_input_selector;
 use super::projection_definitions::ProjectionDefinitions;
 use super::projection_environment::ProjectionEnvironment;
 use super::projection_name::ProjectionName;
@@ -869,10 +870,7 @@ fn validate_catalog_case_components<'a>(paths: impl IntoIterator<Item = &'a str>
 fn validate_catalog_source(source_path: &str, overlay: Option<&str>) -> Result<()> {
     ProjectionName::validate(source_path)?;
     ensure!(
-        source_path
-            .strip_prefix(CORE_ROOT)
-            .is_some_and(|tail| tail.starts_with('/') && tail.len() > 1)
-            && overlay.is_none(),
+        authored_input_selector(source_path).is_ok() && overlay.is_none(),
         "catalog artifact provenance must be core-owned without a historical overlay"
     );
     Ok(())
@@ -898,7 +896,27 @@ fn validate_previous_manifest(manifest: &ProjectionProvenance) -> Result<()> {
         );
         validate_relative_path(&file.source_path)?;
         if manifest.catalog.is_some() {
-            validate_catalog_source(&file.source_path, file.overlay.as_deref())?;
+            // Previously generated receipts can name an archived input. The source path
+            // is only provenance here; output ownership is validated independently.
+            let historical = [CORE_ROOT, "platform/minecraft/projection-variants"]
+                .iter()
+                .any(|root| {
+                    file.source_path
+                        .strip_prefix(root)
+                        .and_then(|rest| rest.strip_prefix('/'))
+                        .is_some_and(|path| {
+                            path.starts_with("assets/") || path.starts_with("build/")
+                        })
+                });
+            if historical {
+                ProjectionName::validate(&file.source_path)?;
+                ensure!(
+                    file.overlay.is_none(),
+                    "catalog artifact has a historical overlay"
+                );
+            } else {
+                validate_catalog_source(&file.source_path, file.overlay.as_deref())?;
+            }
         }
         validate_digest(&file.source_sha256)?;
         validate_digest(&file.output_sha256)?;

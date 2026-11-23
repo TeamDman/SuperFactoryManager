@@ -1,15 +1,14 @@
 //! Core-owned membership and project-file selection for named projections.
 //!
-//! The public catalog chooses Minecraft version and explicit feature names.
-//! This metadata only describes authored inputs and supported build targets;
-//! it cannot choose a projection key, output root, historical tree, or preset.
-//! Membership is resolved before selected file bytes are read or rendered.
+//! Each canonical template owns its output path, inclusion guards and body.
+//! The catalog supplies the Minecraft version and enabled features for those guards.
 
 use super::candidate_lock::checked_directory;
 use super::candidate_lock::checked_file;
 use super::candidate_lock::is_reparse;
 use super::context::ProjectionContext;
 use super::core_file_inventory::CoreFileInventory;
+use super::core_file_inventory::evaluate_file_directives;
 use super::core_network_layout::NETWORK_REGISTRATION_PATH;
 use super::core_network_layout::validate_network_context;
 use super::directive_scanner::ScannedSource;
@@ -22,6 +21,8 @@ use super::render_java_source;
 use super::sfm_projection_feature_registry::SfmProjectionFeatureRegistry;
 use super::sync::MANIFEST_FILE;
 use super::sync::ProjectedArtifact;
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD as BASE64;
 use eyre::Result;
 use eyre::WrapErr;
 use eyre::ensure;
@@ -34,7 +35,6 @@ use std::collections::BTreeSet;
 use std::collections::HashSet;
 use std::fs;
 use std::io::Read as _;
-use std::iter::once;
 #[cfg(target_os = "linux")]
 use std::os::unix::fs::OpenOptionsExt as _;
 #[cfg(windows)]
@@ -48,8 +48,20 @@ use walkdir::WalkDir;
 use windows::Win32::Storage::FileSystem::FILE_FLAG_OPEN_REPARSE_POINT;
 
 pub const CORE_ROOT: &str = "platform/minecraft/core-liquid-template";
-pub const CORE_METADATA_PATH: &str = "platform/minecraft/project-inputs.json";
-pub const MAX_CORE_METADATA_BYTES: u64 = 8 * 1024 * 1024;
+/// Every projected file is authored inside the canonical tree.
+pub(crate) fn authored_input_path(selector: &str) -> String {
+    format!("{CORE_ROOT}/{selector}")
+}
+
+pub(crate) fn authored_input_selector(path: &str) -> Result<&str> {
+    let selector = path
+        .strip_prefix(CORE_ROOT)
+        .and_then(|tail| tail.strip_prefix('/'))
+        .ok_or_else(|| eyre::eyre!("path is outside the core template: {path}"))?;
+    validate_output_path(selector)?;
+    Ok(selector)
+}
+
 pub const MAX_CORE_FILE_BYTES: u64 = 16 * 1024 * 1024;
 pub const MAX_CORE_PROJECTION_BYTES: u64 = 512 * 1024 * 1024;
 
@@ -67,13 +79,7 @@ const REQUIRED_PROJECT_FILES: &[&str] = &[
 #[derive(Clone, Debug, Eq, Facet, PartialEq)]
 #[facet(deny_unknown_fields)]
 pub struct CoreProjectInputs {
-    pub schema_version: u32,
     pub targets: BTreeMap<String, BuildTargetMetadata>,
-    /// Sparse rules for canonical src/... output paths. Unmentioned files in
-    /// core/src are shared. A rule replaces that default; no match omits it.
-    pub source_rules: BTreeMap<String, Vec<InputVariant>>,
-    /// Overrides for outputs still supplied by private variants or aliases.
-    pub project_files: BTreeMap<String, Vec<InputVariant>>,
 }
 
 #[derive(Clone, Debug, Eq, Facet, PartialEq)]
@@ -83,41 +89,9 @@ pub struct BuildTargetMetadata {
     pub loader: String,
 }
 
-#[derive(Clone, Debug, Eq, Facet, PartialEq)]
-#[facet(deny_unknown_fields)]
-pub struct InputVariant {
-    /// Zero-output reference-only companion beside an exact membership/path rule.
-    #[facet(default, skip_serializing_if = Option::is_none)]
-    pub reference_template: Option<String>,
-    /// Exact, portable path below core-liquid-template; never repository-root
-    /// paths, globs, Git objects, or paths outside the core authoring boundary.
-    pub input: String,
-    #[facet(default)]
-    pub when: InputPredicate,
-    /// Opt in to controlled rendering for non-Java text. Every Java output is
-    /// rendered regardless of this flag; binary assets remain exact by default.
-    #[facet(default)]
-    pub template: bool,
-}
-
-#[derive(Clone, Debug, Default, Eq, Facet, PartialEq)]
-#[facet(deny_unknown_fields)]
-pub struct InputPredicate {
-    /// Stable matrix IDs. An empty list does not constrain the target.
-    #[facet(default)]
-    pub targets: Vec<String>,
-    #[facet(default)]
-    pub all_features: Vec<String>,
-    /// At least one must be enabled when this list is nonempty.
-    #[facet(default)]
-    pub any_features: Vec<String>,
-    #[facet(default)]
-    pub none_features: Vec<String>,
-}
-
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct SelectedCoreInput {
-    pub reference_template: Option<String>,
+    pub(super) redirected: bool,
     pub input: String,
     pub template: bool,
 }
@@ -134,48 +108,41 @@ pub struct CoreSelection {
 }
 
 impl CoreProjectInputs {
-    /// Parse bounded, typed authoring metadata without consulting a filesystem.
+    /// Derive the loader and Java version for the targets declared in the catalog.
+    /// File selection comes from the project-shaped source tree.
     ///
     /// # Errors
     ///
-    /// Rejects unsupported schemas, duplicate JSON fields/path keys, unknown
-    /// fields/flags/targets, unsafe paths, and contradictory membership rules.
-    #[tracing::instrument(name = "core_inputs.parse", skip_all)]
-    pub fn from_json(input: &str, registry: &SfmProjectionFeatureRegistry) -> Result<Self> {
-        ensure!(
-            input.len() as u64 <= MAX_CORE_METADATA_BYTES,
-            "core project metadata exceeds the {MAX_CORE_METADATA_BYTES}-byte limit"
-        );
-        reject_duplicate_object_keys(input)?;
-        let metadata: Self =
-            facet_json::from_str(input).wrap_err("could not parse core project inputs")?;
-        metadata.validate(registry)?;
-        Ok(metadata)
+    /// Rejects an unsupported Minecraft version.
+    pub fn for_catalog(catalog: &super::core_catalog::CoreCatalog) -> Result<Self> {
+        let targets = catalog
+            .catalog
+            .0
+            .values()
+            .map(|entry| {
+                let target = entry.target_id()?;
+                let (loader, java_major) = expected_build_target(target);
+                Ok((
+                    target.to_owned(),
+                    BuildTargetMetadata {
+                        java_major,
+                        loader: loader.to_owned(),
+                    },
+                ))
+            })
+            .collect::<Result<_>>()?;
+        Ok(Self { targets })
     }
 
-    /// Validate authoring paths and registered predicate names independently of
-    /// which catalog entry will select them. Inactive typoed rules still fail.
+    /// Verify the loader and Java version for each supported build target.
     ///
     /// # Errors
     ///
-    /// Rejects unsupported versions, loaders or JDK lines, invalid predicates,
-    /// nonportable paths, case aliases, and file/directory output collisions.
-    #[cfg_attr(
-        feature = "tracy",
-        tracing::instrument(level = "info", skip_all, name = "oracle_validate_metadata")
-    )]
-    pub fn validate(&self, registry: &SfmProjectionFeatureRegistry) -> Result<()> {
-        self.validate_with(|feature| registry.contains(feature))
-    }
-
-    fn validate_with(&self, is_registered: impl Fn(&str) -> bool) -> Result<()> {
-        ensure!(
-            self.schema_version == 1,
-            "unsupported core project-input schema"
-        );
+    /// Rejects an empty target set, an unknown target, or incompatible build requirements.
+    pub fn validate(&self) -> Result<()> {
         ensure!(
             !self.targets.is_empty(),
-            "core project inputs declare no build targets"
+            "catalog declares no build targets"
         );
         for (id, target) in &self.targets {
             ensure!(supported_target(id), "unsupported core build target `{id}`");
@@ -185,37 +152,11 @@ impl CoreProjectInputs {
                 "core target `{id}` requires loader `{loader}` and Java {java_major}"
             );
         }
-        let mut outputs = BTreeSet::new();
-        let mut inputs = BTreeSet::new();
-        for (output, variants) in &self.source_rules {
-            validate_output_path(output)?;
-            ensure!(
-                output.starts_with("src/"),
-                "source rule `{output}` must use a src/... output"
-            );
-            outputs.insert(output.as_str());
-            validate_variants(output, variants, &is_registered, &mut inputs)?;
-        }
-        for (output, variants) in &self.project_files {
-            validate_output_path(output)?;
-            ensure!(
-                !output.starts_with("src/"),
-                "project file `{output}` must not shadow source rules"
-            );
-            ensure!(
-                outputs.insert(output.as_str()),
-                "duplicate core output `{output}`"
-            );
-            validate_variants(output, variants, &is_registered, &mut inputs)?;
-        }
-        validate_path_collisions(outputs.iter().copied(), "core output")?;
-        validate_path_collisions(inputs.iter().copied(), "core input")?;
         Ok(())
     }
 }
 
 /// Discover same-path files and read file membership headers once for all contexts.
-/// The legacy build and asset variant stores remain private authoring inputs.
 ///
 /// # Errors
 ///
@@ -231,14 +172,6 @@ pub fn discover_core_source_files(core_root: &Path) -> Result<CoreFileInventory>
         .follow_links(false)
         .sort_by_file_name()
         .min_depth(1)
-        .into_iter()
-        .filter_entry(|entry| {
-            entry.depth() != 1
-                || entry
-                    .file_name()
-                    .to_str()
-                    .is_none_or(super::core_file_inventory::is_discoverable)
-        })
     {
         let entry = entry.wrap_err("cannot enumerate core source names")?;
         // WalkDir visits parents before children without following links. Check
@@ -275,19 +208,17 @@ pub fn discover_core_source_files(core_root: &Path) -> Result<CoreFileInventory>
     Ok(inventory)
 }
 
-/// Resolve source membership and project variants using only Minecraft and
-/// explicit flags. This function performs no reads or output writes.
+/// Evaluate the file headers in an inventory against a resolved catalog context.
 ///
 /// # Errors
 ///
-/// Rejects inconsistent context booleans, unknown predicate names, multiple
-/// matching variants, unsafe inventories, and colliding selected output paths.
+/// Rejects invalid contexts, unknown flags, ambiguous redirects and colliding paths.
 pub fn select_core_inputs(
     metadata: &CoreProjectInputs,
     context: &ProjectionContext,
     source_inventory: &CoreFileInventory,
 ) -> Result<CoreSelection> {
-    metadata.validate_with(|feature| context.features.contains_key(feature))?;
+    metadata.validate()?;
     select_validated_core_inputs(metadata, context, source_inventory, None)
 }
 
@@ -303,7 +234,7 @@ impl CoreProjectInputs {
         &'a self,
         registry: &'a SfmProjectionFeatureRegistry,
     ) -> Result<ValidatedCoreInputs<'a>> {
-        self.validate(registry)?;
+        self.validate()?;
         Ok(ValidatedCoreInputs {
             metadata: self,
             registry,
@@ -375,56 +306,27 @@ fn select_validated_core_inputs(
     validate_target_flags(context, target_id, &build_target.loader)?;
     let mut selected = BTreeMap::new();
     let mut omitted_paths = BTreeSet::new();
+    for (destination, owner) in source_inventory.path_rule_outputs() {
+        ensure!(
+            destination == owner || !source_inventory.paths.contains(destination),
+            "path directive in `{owner}` claims an existing output `{destination}`"
+        );
+        omitted_paths.insert(destination.to_owned());
+    }
     for output in &source_inventory.paths {
         validate_output_path(output)?;
-        if !metadata.source_rules.contains_key(output)
-            && !metadata.project_files.contains_key(output)
-        {
-            if !source_inventory.includes(output, context)? {
-                omitted_paths.insert(output.clone());
-                continue;
-            }
-            selected.insert(
-                output.clone(),
-                SelectedCoreInput {
-                    reference_template: None,
-                    input: output.clone(),
-                    template: source_inventory.is_template(output),
-                },
-            );
-        }
-    }
-    for (output, variants) in metadata.source_rules.iter().chain(&metadata.project_files) {
-        let mut matches = variants
-            .iter()
-            .filter(|variant| variant.when.matches(target_id, &context.features));
-        let chosen = matches.next();
-        ensure!(
-            matches.next().is_none(),
-            "core output `{output}` has more than one matching input variant"
-        );
-        if let Some(variant) = chosen {
-            if !source_inventory.includes(&variant.input, context)? {
-                omitted_paths.insert(output.clone());
-                continue;
-            }
-            ensure!(
-                selected
-                    .insert(
-                        output.clone(),
-                        SelectedCoreInput {
-                            reference_template: variant.reference_template.clone(),
-                            input: variant.input.clone(),
-                            template: variant.template
-                                || source_inventory.has_file_condition(&variant.input)
-                        }
-                    )
-                    .is_none(),
-                "core output `{output}` is selected more than once"
-            );
-        } else {
-            omitted_paths.insert(output.clone());
-        }
+        select_project_file(
+            output,
+            SelectedCoreInput {
+                redirected: false,
+                input: output.clone(),
+                template: source_inventory.is_template(output),
+            },
+            source_inventory,
+            context,
+            &mut selected,
+            &mut omitted_paths,
+        )?;
     }
     validate_path_collisions_reusing(
         selected.keys().chain(&omitted_paths).map(String::as_str),
@@ -445,6 +347,30 @@ fn select_validated_core_inputs(
         feature_flags: context.features.clone(),
         target_flags: context.targets.clone(),
     })
+}
+
+fn select_project_file(
+    default_output: &str,
+    mut input: SelectedCoreInput,
+    inventory: &CoreFileInventory,
+    context: &ProjectionContext,
+    selected: &mut BTreeMap<String, SelectedCoreInput>,
+    omitted: &mut BTreeSet<String>,
+) -> Result<()> {
+    let decision = inventory.file_decision(&input.input, context)?;
+    let destination = decision.output.unwrap_or(default_output);
+    if !decision.included || destination != default_output {
+        omitted.insert(default_output.to_owned());
+    }
+    if decision.included {
+        input.redirected = destination != default_output;
+        ensure!(
+            selected.insert(destination.to_owned(), input).is_none(),
+            "core output `{destination}` is selected more than once"
+        );
+        omitted.remove(destination);
+    }
+    Ok(())
 }
 
 /// Read only selected core-owned inputs and produce ordinary project artifacts.
@@ -491,9 +417,7 @@ impl CoreInputSnapshot {
         let missing = selection
             .inputs
             .values()
-            .flat_map(|selected| {
-                once(selected.input.as_str()).chain(selected.reference_template.as_deref())
-            })
+            .map(|selected| selected.input.as_str())
             .filter(|input| !self.files.contains_key(*input) && seen.insert(*input))
             .collect::<Vec<_>>();
         // At most sixty-four bounded file buffers are in flight (1 GiB), never
@@ -600,7 +524,7 @@ fn collect_core_artifacts_impl(
     let mut total_bytes = 0;
     for (output, selected) in &selection.inputs {
         validate_output_path(output)?;
-        validate_input_path(&selected.input)?;
+        validate_output_path(&selected.input)?;
         let bytes = {
             #[cfg(feature = "tracy")]
             let _span = tracing::info_span!("oracle_acquire_core_input").entered();
@@ -610,14 +534,7 @@ fn collect_core_artifacts_impl(
             }
         };
         total_bytes = add_to_budget(total_bytes, bytes.len() as u64)?;
-        let mut artifact = render_core_input(output, selected, bytes, context)?;
-        attach_reference_template_with_snapshot(
-            &root,
-            selected,
-            context,
-            &mut artifact,
-            snapshot.as_deref_mut(),
-        )?;
+        let artifact = render_core_input(output, selected, bytes, context)?;
         total_bytes = add_to_budget(total_bytes, artifact.output_bytes.len() as u64)?;
         ensure!(
             artifacts.insert(output.clone(), artifact).is_none(),
@@ -708,7 +625,7 @@ pub(super) fn render_core_input_with(
     mut render: impl FnMut(&str, &ProjectionContext) -> Result<String>,
 ) -> Result<ProjectedArtifact> {
     validate_output_path(output)?;
-    validate_input_path(&selected.input)?;
+    validate_output_path(&selected.input)?;
     ensure!(
         bytes.len() as u64 <= MAX_CORE_FILE_BYTES,
         "core input exceeds byte limit"
@@ -716,17 +633,28 @@ pub(super) fn render_core_input_with(
     let java = is_java(output);
     let mut artifact = ProjectedArtifact {
         related_references: None,
-        source_path: format!("{CORE_ROOT}/{}", selected.input),
+        source_path: authored_input_path(&selected.input),
         output_bytes: bytes.clone(),
         source_bytes: bytes,
         overlay: None,
     };
+    if !java
+        && !selected.template
+        && let Ok(text) = from_utf8(&artifact.source_bytes)
+        && !text.contains('\0')
+    {
+        ensure!(
+            !super::directive_scanner::contains_directive(text),
+            "template directives appeared after file selection: {}",
+            selected.input
+        );
+    }
     if java || selected.template {
         #[cfg(feature = "tracy")]
         let _span = tracing::info_span!("oracle_render_core_template").entered();
         let source = from_utf8(&artifact.source_bytes)
             .wrap_err_with(|| format!("core template `{}` is not UTF-8", selected.input))?;
-        validate_core_template_selectors(source, output)?;
+        let base64_output = validate_core_template_selectors(source, selected, output, context)?;
         if java {
             super::inputs::render_java_artifact_with(output, &mut artifact, context, &mut render)?;
         } else {
@@ -735,16 +663,20 @@ pub(super) fn render_core_input_with(
                 .map_or(("", source), |body| ("\u{feff}", body));
             let rendered = render(body, context)
                 .wrap_err_with(|| format!("cannot render core text `{}`", selected.input))?;
-            artifact.output_bytes = Vec::with_capacity(bom.len() + rendered.len());
-            artifact.output_bytes.extend_from_slice(bom.as_bytes());
-            artifact.output_bytes.extend_from_slice(rendered.as_bytes());
+            if base64_output {
+                let encoded = rendered
+                    .bytes()
+                    .filter(|b| !b.is_ascii_whitespace())
+                    .collect::<Vec<_>>();
+                artifact.output_bytes = BASE64
+                    .decode(encoded)
+                    .wrap_err_with(|| format!("invalid base64 output in {}", selected.input))?;
+            } else {
+                artifact.output_bytes = Vec::with_capacity(bom.len() + rendered.len());
+                artifact.output_bytes.extend_from_slice(bom.as_bytes());
+                artifact.output_bytes.extend_from_slice(rendered.as_bytes());
+            }
         }
-    }
-    if output == "gradlew.bat"
-        && context.features.get("locked_dependency_projection") == Some(&true)
-        && selected.input.starts_with("build/versions/")
-    {
-        artifact.output_bytes = pinned_gradle_wrapper(&artifact.source_bytes)?;
     }
     if java || selected.template {
         let source = from_utf8(&artifact.source_bytes)?.trim_start_matches('\u{feff}');
@@ -758,81 +690,8 @@ pub(super) fn render_core_input_with(
     Ok(artifact)
 }
 
-fn pinned_gradle_wrapper(source: &[u8]) -> Result<Vec<u8>> {
-    const ANCHOR: &str = "@rem Find java.exe";
-    const BOOTSTRAP: &str = "@rem Select the exact lock-pinned JBRSDK from the guarded checkout cache.\n@rem This setlocal scope does not change the user environment.\nset \"JAVA_HOME=\"\nwhere pwsh.exe >NUL 2>&1\nif %ERRORLEVEL% neq 0 (\n  echo ERROR: PowerShell 7 ^(pwsh.exe^) is required to verify the pinned SFM JBRSDK. 1>&2\n  goto fail\n)\nfor /f \"usebackq delims=\" %%i in (`pwsh.exe -NoProfile -File \"%APP_HOME%\\gradle\\sfm-pinned-jbr.ps1\"`) do set \"JAVA_HOME=%%i\"\nif not defined JAVA_HOME (\n  echo ERROR: SFM could not verify the pinned JBRSDK for this projection. 1>&2\n  goto fail\n)\n";
-    let source = from_utf8(source).wrap_err("Gradle wrapper is not UTF-8")?;
-    ensure!(
-        source.matches(ANCHOR).count() == 1 && !source.contains("sfm-pinned-jbr.ps1"),
-        "locked Gradle wrapper has an unexpected Java launcher shape"
-    );
-    let newline = if source.contains("\r\n") {
-        "\r\n"
-    } else {
-        "\n"
-    };
-    let insertion = BOOTSTRAP.replace('\n', newline);
-    Ok(source
-        .replacen(ANCHOR, &format!("{insertion}{ANCHOR}"), 1)
-        .into_bytes())
-}
-
-#[cfg(test)]
-pub(super) fn attach_reference_template(
-    root: &Path,
-    selected: &SelectedCoreInput,
-    context: &ProjectionContext,
-    artifact: &mut ProjectedArtifact,
-) -> Result<()> {
-    attach_reference_template_with_snapshot(root, selected, context, artifact, None)
-}
-
-pub(super) fn attach_reference_template_with_snapshot(
-    root: &Path,
-    selected: &SelectedCoreInput,
-    context: &ProjectionContext,
-    artifact: &mut ProjectedArtifact,
-    snapshot: Option<&mut CoreInputSnapshot>,
-) -> Result<()> {
-    if let Some(path) = &selected.reference_template {
-        let raw = match snapshot {
-            Some(snapshot) => snapshot.read(root, path)?,
-            None => read_selected_input(root, path)?,
-        };
-        ensure!(raw.len() <= 64 * 1024, "reference companion exceeds 64 KiB");
-        let source = from_utf8(&raw)?;
-        ensure!(
-            super::render_java_source(source, context)?.is_empty(),
-            "reference companion must emit zero bytes"
-        );
-        let mut declarations = super::reference_annotations::associations(
-            source,
-            &format!("{CORE_ROOT}/{path}"),
-            &raw,
-            context,
-        )?;
-        if let Some(existing) = &artifact.related_references {
-            declarations
-                .references
-                .extend(existing.references.iter().cloned());
-            declarations.references.sort_unstable();
-            declarations.references.dedup();
-            let mut identities = BTreeSet::new();
-            declarations
-                .references
-                .retain(|reference| identities.insert(reference.identity()));
-            declarations.conditions.extend(existing.conditions.clone());
-            declarations
-                .declarations
-                .extend(existing.declarations.clone());
-        }
-        artifact.related_references = Some(declarations);
-    }
-    Ok(())
-}
-
 /// Resolve and render a complete standalone project from a checked core tree.
-/// Registry validation remains caller-owned; no legacy metadata is consulted.
+/// The caller supplies a validated feature registry.
 ///
 /// # Errors
 ///
@@ -843,7 +702,7 @@ pub fn prepare_core_artifacts(
     context: &ProjectionContext,
     registry: &SfmProjectionFeatureRegistry,
 ) -> Result<BTreeMap<String, ProjectedArtifact>> {
-    metadata.validate(registry)?;
+    metadata.validate()?;
     ensure!(
         context
             .features
@@ -855,84 +714,6 @@ pub fn prepare_core_artifacts(
     let inventory = discover_core_source_files(core_root)?;
     let selected = select_validated_core_inputs(metadata, context, &inventory, None)?;
     collect_core_artifacts(core_root, &selected, context)
-}
-
-impl InputPredicate {
-    fn validate(&self, is_registered: &impl Fn(&str) -> bool) -> Result<()> {
-        let mut targets = BTreeSet::new();
-        for target in &self.targets {
-            ensure!(
-                supported_target(target),
-                "unknown core predicate target `{target}`"
-            );
-            ensure!(
-                targets.insert(target),
-                "duplicate core predicate target `{target}`"
-            );
-        }
-        for (name, features) in [
-            ("all_features", &self.all_features),
-            ("any_features", &self.any_features),
-            ("none_features", &self.none_features),
-        ] {
-            let mut declared = BTreeSet::new();
-            for feature in features {
-                ensure!(
-                    is_registered(feature),
-                    "unknown core predicate feature `{feature}`"
-                );
-                ensure!(
-                    declared.insert(feature),
-                    "duplicate `{name}` feature `{feature}`"
-                );
-            }
-        }
-        ensure!(
-            !self
-                .all_features
-                .iter()
-                .any(|feature| self.none_features.contains(feature)),
-            "core predicate requires a feature to be both enabled and disabled"
-        );
-        ensure!(
-            self.any_features.is_empty()
-                || self
-                    .any_features
-                    .iter()
-                    .any(|feature| !self.none_features.contains(feature)),
-            "core predicate forbids every any_features alternative"
-        );
-        Ok(())
-    }
-
-    fn matches(&self, target: &str, features: &BTreeMap<String, bool>) -> bool {
-        (self.targets.is_empty() || self.targets.iter().any(|candidate| candidate == target))
-            && self.all_features.iter().all(|feature| features[feature])
-            && (self.any_features.is_empty()
-                || self.any_features.iter().any(|feature| features[feature]))
-            && self.none_features.iter().all(|feature| !features[feature])
-    }
-}
-
-fn validate_variants<'a>(
-    output: &str,
-    variants: &'a [InputVariant],
-    is_registered: &impl Fn(&str) -> bool,
-    inputs: &mut BTreeSet<&'a str>,
-) -> Result<()> {
-    for variant in variants {
-        validate_input_path(&variant.input)?;
-        if let Some(path) = &variant.reference_template {
-            validate_input_path(path)?;
-            inputs.insert(path);
-        }
-        variant
-            .when
-            .validate(is_registered)
-            .wrap_err_with(|| format!("core output `{output}`"))?;
-        inputs.insert(&variant.input);
-    }
-    Ok(())
 }
 
 fn supported_target(target: &str) -> bool {
@@ -986,20 +767,6 @@ pub(super) fn checked_core_root(root: &Path) -> Result<PathBuf> {
         "core source root must use the fixed platform/minecraft/core-liquid-template layout"
     );
     checked_directory(root)
-}
-
-fn validate_input_path(path: &str) -> Result<()> {
-    ProjectionName::validate(path)?;
-    ensure!(
-        !path.split('/').any(|part| [".git", ".gradle", ".idea"]
-            .iter()
-            .any(|name| part.eq_ignore_ascii_case(name)))
-            && !path.split('/').next().is_some_and(
-                |part| part.eq_ignore_ascii_case("run") || part.eq_ignore_ascii_case("target")
-            ),
-        "core input `{path}` names runtime, Git or IDE state"
-    );
-    Ok(())
 }
 
 pub(super) fn validate_output_path(path: &str) -> Result<()> {
@@ -1210,76 +977,46 @@ fn is_java(path: &str) -> bool {
         .is_some_and(|extension| extension.eq_ignore_ascii_case("java"))
 }
 
-fn validate_core_template_selectors(source: &str, path: &str) -> Result<()> {
+fn validate_core_template_selectors(
+    source: &str,
+    selected: &SelectedCoreInput,
+    path: &str,
+    context: &ProjectionContext,
+) -> Result<bool> {
     // Java's BOM is preserved by render_java_artifact and must not hide the
     // first whole-line directive from this same parsed-selector inspection.
     let source = source.strip_prefix('\u{feff}').unwrap_or(source);
-    if let ScannedSource::Template(template) = scan(source)? {
+    let scanned = scan(source)?;
+    let directives = match &scanned {
+        ScannedSource::Identity(_) => &[][..],
+        ScannedSource::Template(template) => template.file_directives.as_slice(),
+    };
+    if selected.redirected
+        || directives
+            .iter()
+            .any(|directive| directive.output.is_some())
+    {
+        let input = &selected.input;
+        let decision = evaluate_file_directives(directives, context)?;
+        ensure!(
+            decision.output.unwrap_or(input) == path,
+            "file path directives in `{input}` disagree with the selected output `{path}`"
+        );
+    }
+    if let ScannedSource::Template(template) = scanned {
+        ensure!(
+            !template.base64_output || !is_java(path),
+            "Java sources cannot use binary output encoding"
+        );
         for (selector, line) in template.referenced_selectors {
             ensure!(
                 selector == "minecraft_version",
                 "core template `{path}` line {line}: production selection may only case on minecraft_version, not `{selector}`; use explicit feature flags"
             );
         }
+        return Ok(template.base64_output);
     }
-    Ok(())
-}
-
-/// Every JSON object, not just the root map, needs duplicate-name refusal:
-/// Facet map insertion can otherwise replace an authored path silently.
-fn reject_duplicate_object_keys(input: &str) -> Result<()> {
-    let bytes = input.as_bytes();
-    let mut position = 0;
-    let mut containers: Vec<Option<BTreeSet<String>>> = Vec::new();
-    while position < bytes.len() {
-        match bytes[position] {
-            b'{' => {
-                containers.push(Some(BTreeSet::new()));
-                position += 1;
-            }
-            b'[' => {
-                containers.push(None);
-                position += 1;
-            }
-            b'}' | b']' => {
-                containers.pop();
-                position += 1;
-            }
-            b'"' => {
-                let start = position;
-                position += 1;
-                let mut closed = false;
-                while position < bytes.len() {
-                    match bytes[position] {
-                        b'\\' => position = (position + 2).min(bytes.len()),
-                        b'"' => {
-                            position += 1;
-                            closed = true;
-                            break;
-                        }
-                        _ => position += 1,
-                    }
-                }
-                let mut next = position;
-                while next < bytes.len() && bytes[next].is_ascii_whitespace() {
-                    next += 1;
-                }
-                if closed
-                    && bytes.get(next) == Some(&b':')
-                    && let Some(Some(keys)) = containers.last_mut()
-                {
-                    let key: String = facet_json::from_str(&input[start..position])
-                        .wrap_err("invalid core metadata object key")?;
-                    ensure!(
-                        keys.insert(key.clone()),
-                        "duplicate core metadata key `{key}`"
-                    );
-                }
-            }
-            _ => position += 1,
-        }
-    }
-    Ok(())
+    Ok(false)
 }
 
 #[cfg(test)]
@@ -1315,18 +1052,8 @@ pub(super) mod tests {
         }
     }
 
-    fn variant(input: &str) -> InputVariant {
-        InputVariant {
-            reference_template: None,
-            input: input.to_owned(),
-            when: InputPredicate::default(),
-            template: false,
-        }
-    }
-
     fn metadata() -> CoreProjectInputs {
         CoreProjectInputs {
-            schema_version: 1,
             targets: SUPPORTED_TARGETS
                 .iter()
                 .map(|(id, _)| {
@@ -1340,8 +1067,6 @@ pub(super) mod tests {
                     )
                 })
                 .collect(),
-            source_rules: BTreeMap::new(),
-            project_files: BTreeMap::new(),
         }
     }
 
@@ -1357,13 +1082,12 @@ pub(super) mod tests {
             let core = temp.path().join(CORE_ROOT);
             fs::create_dir_all(core.join("src/main/java")).unwrap();
             fs::write(core.join("src/main/java/Shared.java"), b"class Shared {}\n").unwrap();
-            let mut fixture = Self {
+            let fixture = Self {
                 _temp: temp,
                 core,
                 metadata: metadata(),
             };
             for output in REQUIRED_PROJECT_FILES {
-                let input = format!("build/common/{output}");
                 let bytes: &[u8] = match *output {
                     "gradle.properties" => b"minecraft_version=1.19.2\nmod_version=4.34.0\n",
                     "settings.gradle" => b"rootProject.name = 'sfm-1.19.2'\n",
@@ -1373,11 +1097,7 @@ pub(super) mod tests {
                     "gradle/wrapper/gradle-wrapper.jar" => b"\0\xff\x01wrapper",
                     _ => b"fixture\n",
                 };
-                fixture.write(&input, bytes);
-                fixture
-                    .metadata
-                    .project_files
-                    .insert((*output).to_owned(), vec![variant(&input)]);
+                fixture.write(output, bytes);
             }
             fixture
         }
@@ -1450,21 +1170,9 @@ pub(super) mod tests {
 
     #[test]
     fn invocation_snapshot_preserves_renderer_results_across_contexts() {
-        let mut fixture = Fixture::new();
-        fixture.write("build/common/gradle.properties", b"{% case minecraft_version %}\n{% when \"1.19.2\" %}\nminecraft_version=1.19.2\n{% else %}\nminecraft_version=1.19.4\n{% endcase %}\nmod_version=4.34.0\n");
-        fixture
-            .metadata
-            .project_files
-            .get_mut("gradle.properties")
-            .unwrap()[0]
-            .template = true;
-        fixture.write("build/common/settings.gradle", b"{% case minecraft_version %}\n{% when \"1.19.2\" %}\nrootProject.name = 'sfm-1.19.2'\n{% else %}\nrootProject.name = 'sfm-1.19.4'\n{% endcase %}\n");
-        fixture
-            .metadata
-            .project_files
-            .get_mut("settings.gradle")
-            .unwrap()[0]
-            .template = true;
+        let fixture = Fixture::new();
+        fixture.write("gradle.properties", b"{% case minecraft_version %}\n{% when \"1.19.2\" %}\nminecraft_version=1.19.2\n{% else %}\nminecraft_version=1.19.4\n{% endcase %}\nmod_version=4.34.0\n");
+        fixture.write("settings.gradle", b"{% case minecraft_version %}\n{% when \"1.19.2\" %}\nrootProject.name = 'sfm-1.19.2'\n{% else %}\nrootProject.name = 'sfm-1.19.4'\n{% endcase %}\n");
         let inventory = discover_core_source_files(&fixture.core).unwrap();
         let mut snapshot = CoreInputSnapshot::default();
         for target in ["1.19.2", "1.19.4"] {
@@ -1548,7 +1256,7 @@ pub(super) mod tests {
             selection.inputs.insert(
                 path.clone(),
                 SelectedCoreInput {
-                    reference_template: None,
+                    redirected: false,
                     input: path,
                     template: true,
                 },
@@ -1578,7 +1286,7 @@ pub(super) mod tests {
             (
                 "src/01Missing.java".into(),
                 SelectedCoreInput {
-                    reference_template: None,
+                    redirected: false,
                     input: "fragments/z-first-missing.java".into(),
                     template: true,
                 },
@@ -1586,7 +1294,7 @@ pub(super) mod tests {
             (
                 "src/02Missing.java".into(),
                 SelectedCoreInput {
-                    reference_template: None,
+                    redirected: false,
                     input: "fragments/a-second-missing.java".into(),
                     template: true,
                 },
@@ -1677,11 +1385,9 @@ pub(super) mod tests {
             files["gradle/wrapper/gradle-wrapper.jar"].source_bytes,
             files["gradle/wrapper/gradle-wrapper.jar"].output_bytes
         );
-        assert!(
-            files
-                .values()
-                .all(|file| file.source_path.starts_with(CORE_ROOT) && file.overlay.is_none())
-        );
+        assert!(files.values().all(
+            |file| authored_input_selector(&file.source_path).is_ok() && file.overlay.is_none()
+        ));
         assert_eq!(
             fs::read(fixture.core.join("src/main/java/Shared.java")).unwrap(),
             before
@@ -1690,47 +1396,46 @@ pub(super) mod tests {
     }
 
     #[test]
-    fn disabled_source_and_asset_membership_is_decided_before_reads_and_rendering() {
-        let mut fixture = Fixture::new();
-        fixture.write("src/main/java/Disabled.java", b"{% malformed forever %}\n");
-        let mut disabled = variant("src/main/java/Disabled.java");
-        disabled.when.all_features.push("alpha".to_owned());
-        fixture
-            .metadata
-            .source_rules
-            .insert("src/main/java/Disabled.java".to_owned(), vec![disabled]);
-        let mut missing = variant("assets/missing.png");
-        missing.when.all_features.push("alpha".to_owned());
-        fixture.metadata.source_rules.insert(
-            "src/main/resources/assets/example.png".to_owned(),
-            vec![missing],
+    fn disabled_sources_skip_the_body_but_validate_membership() {
+        let fixture = Fixture::new();
+        let path = "src/main/java/Disabled.java";
+        fixture.write(
+            path,
+            b"{% project_file_if features.alpha %}\n{% malformed forever %}\n",
         );
-        let files = fixture.prepare(&context("1.19.2", false)).unwrap();
-        assert!(!files.contains_key("src/main/java/Disabled.java"));
-        assert!(!files.contains_key("src/main/resources/assets/example.png"));
+        assert!(
+            !fixture
+                .prepare(&context("1.19.2", false))
+                .unwrap()
+                .contains_key(path)
+        );
         assert!(fixture.prepare(&context("1.19.2", true)).is_err());
     }
 
     #[test]
-    fn explicit_fragment_replaces_shared_default_without_rendering_the_replaced_file() {
-        let mut fixture = Fixture::new();
-        fixture.write("src/main/java/Shared.java", b"{% bad ignored primary %}\n");
-        fixture.write("build/fragments/Shared.java", b"{% case minecraft_version %}\n{% when \"1.19.2\", \"1.19.4\" %}\nclass Shared { int old; }\n{% else %}\nclass Shared { int newer; }\n{% endcase %}\n");
-        fixture.metadata.source_rules.insert(
-            "src/main/java/Shared.java".to_owned(),
-            vec![variant("build/fragments/Shared.java")],
+    fn binary_encoding_and_line_endings_follow_the_selected_branch() {
+        let fixture = Fixture::new();
+        fixture.write("bin/payload.bin", b"{% project_file_encoding base64 %}\n{% project_file_unless !targets.mc_1_19_2 %}\n{% if features.alpha %}\nAP9B\n{% else %}\nQUJD\n{% endif %}\n");
+        fixture.write(
+            "format.txt",
+            b"{% if features.alpha %}\n{% no_final_newline %}\n{% line_endings crlf %}\n{% endif %}\nfirst\nsecond\r\nend\r\n",
         );
-        let files = fixture.prepare(&context("1.19.2", false)).unwrap();
-        assert!(
-            std::str::from_utf8(&files["src/main/java/Shared.java"].output_bytes)
-                .unwrap()
-                .contains("int old")
-        );
-        assert_eq!(
-            files["src/main/java/Shared.java"].source_path,
-            format!("{CORE_ROOT}/build/fragments/Shared.java")
-        );
-        assert!(!files.contains_key("build/fragments/Shared.java"));
+        for (on, binary, text) in [
+            (
+                true,
+                b"\0\xffA".as_slice(),
+                b"first\r\nsecond\r\nend".as_slice(),
+            ),
+            (
+                false,
+                b"ABC".as_slice(),
+                b"first\nsecond\r\nend\r\n".as_slice(),
+            ),
+        ] {
+            let files = fixture.prepare(&context("1.19.2", on)).unwrap();
+            assert_eq!(files["bin/payload.bin"].output_bytes, binary);
+            assert_eq!(files["format.txt"].output_bytes, text);
+        }
     }
 
     #[test]
@@ -1796,6 +1501,128 @@ pub(super) mod tests {
     }
 
     #[test]
+    fn conditional_file_paths_keep_provenance_and_omit_unused_destinations() {
+        let fixture = Fixture::new();
+        let author = "resources/recipe/reset.json";
+        let old = "resources/old recipes/reset.json";
+        let custom = "resources/custom/reset.json";
+        let source = b"\xef\xbb\xbf{% project_file_path_if features.alpha 'resources/custom/reset.json' %}\r\n{% project_file_if targets.mc_1_19_2 or targets.mc_1_20_1 %}\r\n{% project_file_path_unless features.alpha or targets.mc_1_19_2 \"resources/old recipes/reset.json\" %}\r\n{\r\n}";
+        fixture.write(author, source);
+        let inventory = discover_core_source_files(&fixture.core).unwrap();
+        assert_eq!(inventory.path_rule_owner(old), Some(author));
+        for (version, alpha, output) in [
+            ("1.19.2", true, Some(custom)),
+            ("1.19.2", false, Some(author)),
+            ("1.20.1", false, Some(old)),
+            ("1.19.4", true, None),
+        ] {
+            let context = context(version, alpha);
+            let selection = select_core_inputs(&fixture.metadata, &context, &inventory).unwrap();
+            for path in [author, old, custom] {
+                assert_eq!(selection.inputs.contains_key(path), output == Some(path));
+                assert_eq!(selection.omitted_paths.contains(path), output != Some(path));
+            }
+            if let Some(output) = output {
+                let selected = &selection.inputs[output];
+                assert_eq!(selected.input, author);
+                let artifact =
+                    render_core_input(output, selected, source.to_vec(), &context).unwrap();
+                assert_eq!(artifact.source_path, authored_input_path(author));
+                assert_eq!(artifact.source_bytes, source);
+                assert_eq!(artifact.output_bytes, b"\xef\xbb\xbf{\r\n}");
+            }
+        }
+    }
+
+    #[test]
+    fn conditional_file_paths_refuse_ambiguous_or_unsafe_destinations() {
+        let fixture = Fixture::new();
+        let author = "relocatable.txt";
+        let context = context("1.19.2", true);
+        fixture.write(author, b"{% project_file_path_if features.alpha 'two.txt' %}\n{% project_file_path_if targets.mc_1_19_2 'three.txt' %}\n");
+        let inventory = discover_core_source_files(&fixture.core).unwrap();
+        let error = select_core_inputs(&fixture.metadata, &context, &inventory).unwrap_err();
+        assert!(format!("{error:#}").contains("more than one project file path"));
+        for output in ["../escape", "build/unsafe.txt", "aux/file"] {
+            fixture.write(
+                author,
+                format!("{{% project_file_path_if features.beta '{output}' %}}").as_bytes(),
+            );
+            assert!(
+                discover_core_source_files(&fixture.core).is_err(),
+                "{output}"
+            );
+        }
+        fixture.write(
+            author,
+            b"{% project_file_path_if features.beta 'settings.gradle' %}",
+        );
+        let inventory = discover_core_source_files(&fixture.core).unwrap();
+        let error = select_core_inputs(&fixture.metadata, &context, &inventory).unwrap_err();
+        assert!(format!("{error:#}").contains("claims an existing output"));
+        for (other, expected) in [
+            ("EXISTING/file", "collide by case"),
+            ("existing", "conflicts with an ancestor file"),
+            ("existing/file", "claims an existing output"),
+        ] {
+            fixture.write(
+                author,
+                format!("{{% project_file_path_if features.beta '{other}' %}}").as_bytes(),
+            );
+            fixture.write("existing/file", b"unrelated");
+            let inventory = discover_core_source_files(&fixture.core).unwrap();
+            let error = select_core_inputs(&fixture.metadata, &context, &inventory).unwrap_err();
+            assert!(format!("{error:#}").contains(expected), "{error:#}");
+        }
+        fixture.write(
+            author,
+            b"{% project_file_path_if features.alpha 'shared.txt' %}",
+        );
+        fixture.write(
+            "second.txt",
+            b"{% project_file_path_unless features.alpha 'shared.txt' %}",
+        );
+        let error = discover_core_source_files(&fixture.core).unwrap_err();
+        assert!(format!("{error:#}").contains("both claim output"));
+    }
+
+    #[test]
+    fn conditional_file_paths_recheck_source_at_render_and_refuse_private_variants() {
+        let fixture = Fixture::new();
+        let context = context("1.19.2", true);
+        let author = "canonical.txt";
+        let target = "alternate.txt";
+        let original = b"{% project_file_path_if features.alpha 'alternate.txt' %}\noriginal";
+        fixture.write(author, original);
+        let inventory = discover_core_source_files(&fixture.core).unwrap();
+        let selection = select_core_inputs(&fixture.metadata, &context, &inventory).unwrap();
+        for changed in [
+            b"ordinary".as_slice(),
+            b"{% if features.alpha %}\nordinary\n{% endif %}",
+            b"{% project_file_path_if features.beta 'alternate.txt' %}\ndifferent",
+            b"{% project_file_path_if features.alpha 'elsewhere.txt' %}\ndifferent",
+        ] {
+            assert!(
+                render_core_input(
+                    target,
+                    &selection.inputs[target],
+                    changed.to_vec(),
+                    &context
+                )
+                .is_err()
+            );
+        }
+        for template in [true, false] {
+            let private = SelectedCoreInput {
+                redirected: false,
+                input: "build/one.txt".into(),
+                template,
+            };
+            assert!(render_core_input(target, &private, original.to_vec(), &context).is_err());
+        }
+    }
+
+    #[test]
     fn an_inactive_file_guard_still_validates_every_condition_name() {
         let fixture = Fixture::new();
         fixture.write(
@@ -1809,95 +1636,11 @@ pub(super) mod tests {
     }
 
     #[test]
-    fn selected_java_always_renders_while_non_java_text_requires_opt_in() {
-        let mut fixture = Fixture::new();
-        fixture.write("src/main/java/Shared.java", b"{% if features.alpha %}\nclass Enabled {}\n{% else %}\nclass Disabled {}\n{% endif %}\n");
-        fixture.write(
-            "build/plain.txt",
-            b"{% if features.alpha %}\nliteral text\n{% endif %}\n",
-        );
-        fixture
-            .metadata
-            .project_files
-            .insert("plain.txt".to_owned(), vec![variant("build/plain.txt")]);
-        let mut templated = variant("build/plain.txt");
-        templated.template = true;
-        fixture
-            .metadata
-            .project_files
-            .insert("rendered.txt".to_owned(), vec![templated]);
-        let files = fixture.prepare(&context("1.19.2", true)).unwrap();
-        assert!(
-            std::str::from_utf8(&files["src/main/java/Shared.java"].output_bytes)
-                .unwrap()
-                .contains("class Enabled {}")
-        );
-        assert_eq!(
-            files["plain.txt"].output_bytes,
-            files["plain.txt"].source_bytes
-        );
-        assert_eq!(files["rendered.txt"].output_bytes, b"literal text\n");
-    }
-
-    #[test]
-    fn locked_wrapper_selects_pinned_java_without_changing_plain_bytes() {
-        let selected = SelectedCoreInput {
-            reference_template: None,
-            input: "build/versions/1.21.1/gradlew.bat".to_owned(),
-            template: false,
-        };
-        let source = b"@echo off\r\n@rem Find java.exe\r\nset JAVA_EXE=java.exe\r\n".to_vec();
-        let plain = render_core_input(
-            "gradlew.bat",
-            &selected,
-            source.clone(),
-            &context("1.21.1", false),
-        )
-        .unwrap();
-        assert_eq!(plain.output_bytes, source);
-        let mut locked_context = context("1.21.1", false);
-        locked_context
-            .features
-            .insert("locked_dependency_projection".to_owned(), true);
-        let locked =
-            render_core_input("gradlew.bat", &selected, source.clone(), &locked_context).unwrap();
-        assert_eq!(locked.source_bytes, source);
-        assert!(
-            std::str::from_utf8(&locked.output_bytes)
-                .unwrap()
-                .contains("pwsh.exe -NoProfile -File")
-        );
-        assert!(locked.output_bytes.windows(2).any(|pair| pair == b"\r\n"));
-        assert!(
-            render_core_input(
-                "gradlew.bat",
-                &selected,
-                b"unexpected wrapper".to_vec(),
-                &locked_context
-            )
-            .is_err()
-        );
-        let old_overlay = SelectedCoreInput {
-            input: "build/features/locked_dependency_projection/1.19.2/gradlew.bat".to_owned(),
-            ..selected
-        };
-        let old = render_core_input("gradlew.bat", &old_overlay, source.clone(), &locked_context)
-            .unwrap();
-        assert_eq!(old.output_bytes, source);
-    }
-
-    #[test]
     fn java_and_opted_in_text_preserve_bom_without_hiding_initial_directives() {
-        let mut fixture = Fixture::new();
+        let fixture = Fixture::new();
         let source = "\u{feff}{% if features.alpha %}\nclass Enabled {}\n{% else %}\nclass Disabled {}\n{% endif %}\n";
         fixture.write("src/main/java/Shared.java", source.as_bytes());
-        fixture.write("build/bom.txt", source.as_bytes());
-        let mut text = variant("build/bom.txt");
-        text.template = true;
-        fixture
-            .metadata
-            .project_files
-            .insert("bom.txt".to_owned(), vec![text]);
+        fixture.write("bom.txt", source.as_bytes());
         let files = fixture.prepare(&context("1.19.2", true)).unwrap();
         let java = std::str::from_utf8(&files["src/main/java/Shared.java"].output_bytes).unwrap();
         assert!(java.starts_with("\u{feff}// GENERATED"));
@@ -1942,89 +1685,6 @@ pub(super) mod tests {
         for selector in ["environment", "preset", "projection_key"] {
             fixture.write("src/main/java/Shared.java", format!("{{% case   {selector} %}}\n{{% when \"dev\" %}}\nclass Forbidden {{}}\n{{% else %}}\nclass Other {{}}\n{{% endcase %}}\n").as_bytes());
             assert!(fixture.prepare(&dev).is_err(), "accepted {selector}");
-        }
-    }
-
-    #[test]
-    fn any_all_none_and_target_predicates_resolve_without_environment_inference() {
-        let mut declared = metadata();
-        let mut input = variant("fragments/Conditional.java");
-        input.when.targets = vec!["1.19.2".to_owned()];
-        input.when.all_features = vec!["alpha".to_owned()];
-        input.when.any_features = vec!["alpha".to_owned(), "beta".to_owned()];
-        input.when.none_features = vec!["beta".to_owned()];
-        declared
-            .source_rules
-            .insert("src/main/java/Conditional.java".to_owned(), vec![input]);
-        let empty = CoreFileInventory::default();
-        assert!(
-            select_core_inputs(&declared, &context("1.19.2", true), &empty)
-                .unwrap()
-                .inputs
-                .contains_key("src/main/java/Conditional.java")
-        );
-        assert!(
-            select_core_inputs(&declared, &context("1.19.2", false), &empty)
-                .unwrap()
-                .omitted_paths
-                .contains("src/main/java/Conditional.java")
-        );
-        assert!(
-            select_core_inputs(&declared, &context("1.20.1", true), &empty)
-                .unwrap()
-                .inputs
-                .is_empty()
-        );
-    }
-
-    #[test]
-    fn multiple_matching_variants_fail_instead_of_last_writer_wins() {
-        let mut declared = metadata();
-        declared.source_rules.insert(
-            "src/main/java/Duplicate.java".to_owned(),
-            vec![variant("fragments/One.java"), variant("fragments/Two.java")],
-        );
-        assert!(
-            select_core_inputs(
-                &declared,
-                &context("1.19.2", false),
-                &CoreFileInventory::default()
-            )
-            .is_err()
-        );
-    }
-
-    #[test]
-    fn unknown_targets_features_duplicates_and_contradictory_predicates_fail_even_inactive() {
-        for bad in [
-            "target",
-            "feature",
-            "duplicates",
-            "contradiction",
-            "any_forbidden",
-        ] {
-            let mut declared = metadata();
-            let mut input = variant("fragments/One.java");
-            match bad {
-                "target" => input.when.targets = vec!["1.21".to_owned()],
-                "feature" => input.when.all_features = vec!["misspelled".to_owned()],
-                "duplicates" => {
-                    input.when.none_features = vec!["alpha".to_owned(), "alpha".to_owned()]
-                }
-                "contradiction" => {
-                    input.when.all_features = vec!["alpha".to_owned()];
-                    input.when.none_features = vec!["alpha".to_owned()];
-                }
-                "any_forbidden" => {
-                    input.when.any_features = vec!["alpha".to_owned()];
-                    input.when.none_features = vec!["alpha".to_owned()];
-                }
-                _ => unreachable!(),
-            }
-            declared
-                .source_rules
-                .insert("src/main/java/One.java".to_owned(), vec![input]);
-            assert!(declared.validate(&registry()).is_err(), "accepted {bad}");
         }
     }
 
@@ -2182,54 +1842,21 @@ pub(super) mod tests {
             ".git/config",
             "run/options.txt",
         ] {
-            let mut declared = metadata();
-            declared
-                .source_rules
-                .insert("src/main/java/One.java".to_owned(), vec![variant(bad)]);
-            assert!(
-                declared.validate(&registry()).is_err(),
-                "accepted input {bad}"
-            );
+            assert!(validate_output_path(bad).is_err(), "accepted {bad}");
         }
         for outputs in [
             ["src/main/java/A.java", "src/main/java/a.java"],
             ["src/main/java/A", "src/main/java/A/B.java"],
             ["src/Main/java/A.java", "src/main/java/B.java"],
         ] {
-            let mut declared = metadata();
-            for output in outputs {
-                declared
-                    .source_rules
-                    .insert(output.to_owned(), vec![variant("fragments/One.java")]);
-            }
             assert!(
-                declared.validate(&registry()).is_err(),
+                validate_path_collisions(outputs.into_iter(), "output").is_err(),
                 "accepted {outputs:?}"
             );
         }
-        let mut declared = metadata();
-        declared
-            .project_files
-            .insert(MANIFEST_FILE.to_owned(), vec![variant("build/input")]);
-        assert!(declared.validate(&registry()).is_err());
-        validate_input_path("src/main/java/example/run/target/Build.java").unwrap();
+        assert!(validate_output_path(MANIFEST_FILE).is_err());
+        validate_output_path("src/main/java/example/run/target/Build.java").unwrap();
         validate_output_path("src/main/java/example/build/run/Target.java").unwrap();
-    }
-
-    #[test]
-    fn typed_metadata_rejects_environment_fields_duplicates_and_unsupported_schema() {
-        let json = facet_json::to_string(&metadata()).unwrap();
-        CoreProjectInputs::from_json(&json, &registry()).unwrap();
-        for invalid in [
-            json.replacen("\"schema_version\":1", "\"schema_version\":2", 1),
-            json.replacen("\"schema_version\":1", "\"schema_version\":1,\"schema_version\":1", 1),
-            json.replacen("\"source_rules\":{}", "\"source_rules\":{\"src/A.java\":[{\"input\":\"src/A.java\",\"when\":{\"environments\":[\"dev\"]}}]}", 1),
-            json.replacen("\"source_rules\":{}", "\"source_rules\":{\"src/A.java\":[],\"src/\\u0041.java\":[]}", 1),
-            json.replacen("\"source_rules\":{}", "\"source_rules\":{\"src/A.java\":[{\"input\":\"src/A.java\",\"snapshot\":\"old\"}]}", 1),
-        ] {
-            assert!(CoreProjectInputs::from_json(&invalid, &registry()).is_err(), "accepted {invalid}");
-        }
-        assert!(CoreProjectInputs::from_json("not JSON", &registry()).is_err());
     }
 
     #[test]
@@ -2249,10 +1876,10 @@ pub(super) mod tests {
         }
         let mut bad = declared.clone();
         bad.targets.get_mut("1.20.1").unwrap().loader = "forge".to_owned();
-        assert!(bad.validate(&registry()).is_err());
+        assert!(bad.validate().is_err());
         bad = declared.clone();
         bad.targets.get_mut("26.1.2").unwrap().java_major = 21;
-        assert!(bad.validate(&registry()).is_err());
+        assert!(bad.validate().is_err());
         let mut wrong = context("1.19.2", false);
         wrong.targets.insert("mc_26_1_2".to_owned(), true);
         assert!(select_core_inputs(&declared, &wrong, &CoreFileInventory::default()).is_err());
@@ -2260,54 +1887,35 @@ pub(super) mod tests {
 
     #[test]
     fn collection_rejects_changed_context_missing_wrappers_and_wrong_project_version() {
-        let mut fixture = Fixture::new();
+        let fixture = Fixture::new();
         let initial = context("1.19.2", false);
         let inventory = discover_core_source_files(&fixture.core).unwrap();
         let selection = select_core_inputs(&fixture.metadata, &initial, &inventory).unwrap();
         assert!(
             collect_core_artifacts(&fixture.core, &selection, &context("1.19.2", true)).is_err()
         );
-        fixture.metadata.project_files.remove("gradlew.bat");
+        fs::remove_file(fixture.core.join("gradlew.bat")).unwrap();
         assert!(fixture.prepare(&initial).is_err());
-        fixture.metadata.project_files.insert(
-            "gradlew.bat".to_owned(),
-            vec![variant("build/common/gradlew.bat")],
-        );
-        fixture.write(
-            "build/common/gradle.properties",
-            b"minecraft_version=26.1.2\n",
-        );
+        fixture.write("gradlew.bat", b"fixture\n");
+        fixture.write("gradle.properties", b"minecraft_version=26.1.2\n");
         assert!(fixture.prepare(&initial).is_err());
-        fixture.write(
-            "build/common/gradle.properties",
-            b"minecraft_version=1.19.2\n",
-        );
-        fixture.write(
-            "build/common/settings.gradle",
-            b"rootProject.name = 'wrong-name'\n",
-        );
+        fixture.write("gradle.properties", b"minecraft_version=1.19.2\n");
+        fixture.write("settings.gradle", b"rootProject.name = 'wrong-name'\n");
         assert!(fixture.prepare(&initial).is_err());
     }
 
     #[test]
     fn reads_and_aggregate_byte_budget_are_bounded_without_large_allocations() {
         let fixture = Fixture::new();
-        let path = fixture.core.join("build/oversized.bin");
+        let path = fixture.core.join("oversized.bin");
         let file = fs::File::create(&path).unwrap();
         file.set_len(MAX_CORE_FILE_BYTES + 1).unwrap();
-        assert!(read_selected_input(&fixture.core, "build/oversized.bin").is_err());
+        assert!(read_selected_input(&fixture.core, "oversized.bin").is_err());
         assert!(add_to_budget(MAX_CORE_PROJECTION_BYTES, 1).is_err());
         assert!(add_to_budget(u64::MAX, 1).is_err());
         assert_eq!(
             add_to_budget(MAX_CORE_PROJECTION_BYTES - 1, 1).unwrap(),
             MAX_CORE_PROJECTION_BYTES
-        );
-        assert!(
-            CoreProjectInputs::from_json(
-                &" ".repeat(usize::try_from(MAX_CORE_METADATA_BYTES + 1).unwrap()),
-                &registry()
-            )
-            .is_err()
         );
     }
 

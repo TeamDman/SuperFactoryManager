@@ -1,3 +1,6 @@
+{% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
+{% project_file_if features.client_frame_language and features.client_frame_render and features.client_manager %}
+{% project_file_if features.game_puppet_runtime and features.touch_display and features.touch_display_terminal_mount %}
 package ca.teamdman.sfm.gametest.puppet.action;
 
 import ca.teamdman.sfm.client.program.ClientManagerFrameRuntime;

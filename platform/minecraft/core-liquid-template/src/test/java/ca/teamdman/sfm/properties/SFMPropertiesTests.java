@@ -1,3 +1,4 @@
+{% project_file_if features.client_program_signing or features.client_properties %}
 package ca.teamdman.sfm.properties;
 
 import org.junit.jupiter.api.Test;

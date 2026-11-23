@@ -1,3 +1,6 @@
+{% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 or targets.mc_1_21_1 %}
+{% project_file_if features.inspection_workspace or !targets.mc_1_21_1 %}
+{% project_file_if features.client_control_cli or features.editor_search or features.explorer_compaction or features.explorer_navigation or features.explorer_search or features.file_explorer or features.java_symbols or features.registry_explorer or features.release_review or features.workspace_counterfactuals or targets.mc_1_21_1 %}
 /* SPDX-License-Identifier: MPL-2.0
  * Generated from nucleo 8c16d47cdfa9607d3e44df5f81c635c6f43c65ee by generate_tables.py.
  * Nucleo case-fold data: Unicode 15.0.0; Rust character categories: Unicode 17.0.0.

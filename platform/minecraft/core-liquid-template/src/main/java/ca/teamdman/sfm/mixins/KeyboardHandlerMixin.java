@@ -1,3 +1,5 @@
+{% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
+{% project_file_if features.client_overlay_input or features.keyboard_profiles %}
 package ca.teamdman.sfm.mixins;
 
 {% if features.keyboard_profiles %}

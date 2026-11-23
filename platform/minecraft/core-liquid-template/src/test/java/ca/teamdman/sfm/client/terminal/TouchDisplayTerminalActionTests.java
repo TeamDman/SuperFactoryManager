@@ -1,3 +1,6 @@
+{% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
+{% project_file_if features.client_frame_render and features.client_inbox and features.client_program_actions %}
+{% project_file_if features.client_program_reads and features.touch_display and features.touch_display_terminal_mount %}
 package ca.teamdman.sfm.client.terminal;
 
 import ca.teamdman.sfm.client.action.*;

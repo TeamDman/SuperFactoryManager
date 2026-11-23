@@ -18,7 +18,9 @@ platform/cli/sfm-propagate-changes/tests/java_analysis/scenarios/definition_at_p
 # Source projection hashes describe exact bytes, including witnessed CRLF and
 # wrapper/asset bytes. Do not let a contributor's autocrlf setting rewrite them.
 platform/minecraft/core-liquid-template/** -text whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol
-platform/minecraft/project-inputs.json -text whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol
+# Frozen native inputs retain the exact reviewed bytes across checkouts.
+platform/minecraft/build-configuration/supplements/** -text
+platform/minecraft/build-configuration/provenance/** -text
 platform/minecraft/feature-definitions.json -text whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol
 platform/minecraft/projections/** -text whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol
 
@@ -61,4 +63,4 @@ platform/minecraft/core-liquid-template/src/main/java/ca/teamdman/sfm/common/blo
 platform/minecraft/core-liquid-template/src/main/resources/assets/sfm/template_programs/a_simple_program.sfml whitespace=blank-at-eol,-blank-at-eof,space-before-tab,cr-at-eol
 platform/minecraft/core-liquid-template/src/test/java/ca/teamdman/benchmark/SampleBenchmark.java whitespace=blank-at-eol,-blank-at-eof,space-before-tab,cr-at-eol
 platform/minecraft/core-liquid-template/src/test/java/ca/teamdman/sfml/test/SFMLTimerTriggerTests.java whitespace=-blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol
-platform/minecraft/core-liquid-template/build/versions/1.20/gradlew whitespace=-blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol
+platform/minecraft/core-liquid-template/gradlew whitespace=-blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol

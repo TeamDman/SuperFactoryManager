@@ -1,3 +1,7 @@
+{% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
+{% project_file_if features.client_actions and features.terminal_frame_metadata and features.workspace_panels %}
+{% project_file_if features.workspace_widget_hosts %}
+{% project_file_if features.terminal_remote or features.terminal_vox_runtime %}
 package ca.teamdman.sfm.client.terminal;
 
 import org.junit.jupiter.api.Test;

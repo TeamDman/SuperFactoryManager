@@ -1,3 +1,8 @@
+{% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
+{% project_file_if features.command_palette and features.editor_document_panels and features.game_puppet_runtime %}
+{% project_file_if features.timeline_panels and features.timeline_wrapper_transparency and features.trajectory_panels %}
+{% project_file_if features.workspace_directional_opening and features.workspace_panel_actions and features.workspace_panel_lookup %}
+{% project_file_if features.workspace_panel_reopening and features.workspace_panels %}
 package ca.teamdman.sfm.gametest.puppet;
 
 import com.github.javaparser.StaticJavaParser;

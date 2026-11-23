@@ -1,4 +1,10 @@
+{% project_file_unless targets.mc_26_1_2 %}
+{% project_file_path_if targets.mc_1_20_2 or targets.mc_1_20_3 'src/main/java/ca/teamdman/sfm/common/resourcetype/exclude/SlurryResourceType.java' %}
+{% if targets.mc_1_20_2 or targets.mc_1_20_3 %}
+package ca.teamdman.sfm.common.resourcetype.exclude;
+{% else %}
 package ca.teamdman.sfm.common.resourcetype;
+{% endif %}
 
 import ca.teamdman.sfm.common.block.BufferBlock;
 import ca.teamdman.sfm.common.blockentity.BufferBlockEntityContents;
@@ -11,31 +17,30 @@ import mekanism.api.chemical.ChemicalTankBuilder;
 import mekanism.api.chemical.slurry.ISlurryHandler;
 import mekanism.api.chemical.slurry.Slurry;
 import mekanism.api.chemical.slurry.SlurryStack;
-{% case minecraft_version %}
-{% when '1.19.2', '1.19.4', '1.20', '1.20.1' %}
-{% when '1.20.4', '1.21', '1.21.1' %}
+{% if targets.mc_1_20_4 or targets.mc_1_21_0 or targets.mc_1_21_1 %}
 import mekanism.common.capabilities.Capabilities;
-{% endcase %}
+{% endif %}
 import mekanism.common.lib.transmitter.TransmissionType;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
-{% case minecraft_version %}
-{% when '1.19.2', '1.19.4', '1.20', '1.20.1' %}
+{% if targets.mc_1_20_2 or targets.mc_1_20_3 %}
+import net.neoforged.neoforge.common.capabilities.CapabilityManager;
+import net.neoforged.neoforge.common.capabilities.CapabilityToken;
+
+{% elsif targets.mc_1_19_2 or targets.mc_1_19_4 or targets.mc_1_20 or targets.mc_1_20_1 %}
 import net.minecraftforge.common.capabilities.CapabilityManager;
 import net.minecraftforge.common.capabilities.CapabilityToken;
-{% when '1.20.4', '1.21', '1.21.1' %}
-{% endcase %}
+{% endif %}
 import java.util.stream.Stream;
 
 public class SlurryResourceType extends RegistryBackedResourceType<SlurryStack, Slurry, ISlurryHandler> {
     public static final SFMBlockCapabilityKind<ISlurryHandler> CAP = new SFMBlockCapabilityKind<>(
-{% case minecraft_version %}
-{% when '1.19.2', '1.19.4', '1.20', '1.20.1' %}
+{% if targets.mc_1_20_4 or targets.mc_1_21_0 or targets.mc_1_21_1 %}
+            Capabilities.SLURRY.block()
+{% else %}
             CapabilityManager.get(new CapabilityToken<>() {
             })
-{% when '1.20.4', '1.21', '1.21.1' %}
-            Capabilities.SLURRY.block()
-{% endcase %}
+{% endif %}
     );
 
     public SlurryResourceType() {
@@ -131,32 +136,29 @@ public class SlurryResourceType extends RegistryBackedResourceType<SlurryStack, 
 
     @Override
     public Stream<ResourceLocation> getTagsForStack(SlurryStack slurryStack) {
-{% case minecraft_version %}
-{% when '1.19.2', '1.19.4', '1.20', '1.20.1', '1.20.4' %}
-        return slurryStack.getType().getTags().map(TagKey::location);
-{% when '1.21', '1.21.1' %}
+{% if targets.mc_1_21_0 or targets.mc_1_21_1 %}
         return slurryStack.getChemical().getTags().map(TagKey::location);
-{% endcase %}
+{% else %}
+        return slurryStack.getType().getTags().map(TagKey::location);
+{% endif %}
     }
 
     @Override
     public SFMRegistryWrapper<Slurry> getRegistry() {
-{% case minecraft_version %}
-{% when '1.19.2', '1.19.4', '1.20', '1.20.1' %}
-        return new SFMRegistryWrapper<>(MekanismAPI.slurryRegistry());
-{% when '1.20.4', '1.21', '1.21.1' %}
+{% if targets.mc_1_20_4 or targets.mc_1_21_0 or targets.mc_1_21_1 %}
         return new SFMRegistryWrapper<>(MekanismAPI.SLURRY_REGISTRY);
-{% endcase %}
+{% else %}
+        return new SFMRegistryWrapper<>(MekanismAPI.slurryRegistry());
+{% endif %}
     }
 
     @Override
     public Slurry getItem(SlurryStack stack) {
-{% case minecraft_version %}
-{% when '1.19.2', '1.19.4', '1.20', '1.20.1', '1.20.4' %}
-        return stack.getType();
-{% when '1.21', '1.21.1' %}
+{% if targets.mc_1_21_0 or targets.mc_1_21_1 %}
         return stack.getChemical();
-{% endcase %}
+{% else %}
+        return stack.getType();
+{% endif %}
     }
 
     @Override

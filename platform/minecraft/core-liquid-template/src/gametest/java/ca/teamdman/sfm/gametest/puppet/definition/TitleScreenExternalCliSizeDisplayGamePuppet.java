@@ -1,3 +1,7 @@
+{% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
+{% project_file_if features.client_control_cli and features.game_puppet_runtime and features.screen_diagnostics %}
+{% project_file_if features.workspace_focus_tracking and features.workspace_panel_actions and features.workspace_panel_measurement %}
+{% project_file_if features.workspace_panel_metadata and features.workspace_panels and features.workspace_stack_controls %}
 package ca.teamdman.sfm.gametest.puppet.definition;
 
 import ca.teamdman.sfm.client.screen.workspace.SFMScreenMultiplexer;

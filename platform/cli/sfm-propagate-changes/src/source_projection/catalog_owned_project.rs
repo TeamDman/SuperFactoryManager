@@ -16,11 +16,9 @@ use super::core_catalog::MAX_CATALOG_INPUT_BYTES;
 use super::core_features::FEATURE_DEFINITIONS_PATH;
 use super::core_file_inventory::CoreFileInventory;
 use super::core_inputs::BuildTargetMetadata;
-use super::core_inputs::CORE_METADATA_PATH;
 use super::core_inputs::CORE_ROOT;
 use super::core_inputs::CoreSelection;
 use super::core_inputs::MAX_CORE_FILE_BYTES;
-use super::core_inputs::MAX_CORE_METADATA_BYTES;
 use super::core_inputs::MAX_CORE_PROJECTION_BYTES;
 use super::core_inputs::collect_core_artifacts;
 use super::core_inputs::discover_core_source_files;
@@ -102,7 +100,6 @@ pub struct CollectedCatalogProject {
     loaded: Arc<CoreCatalog>,
     context: ProjectionContext,
     identity: CatalogProjectionIdentity,
-    metadata_bytes: Arc<[u8]>,
     core: PathBuf,
     source_inventory: CoreFileInventory,
     selection: CoreSelection,
@@ -451,7 +448,7 @@ impl CollectedCatalogProject {
             )?,
             catalog_sha256: self.loaded.catalog_sha256().to_owned(),
             feature_definitions_sha256: self.loaded.feature_definitions_sha256().to_owned(),
-            project_inputs_sha256: sha256(&self.metadata_bytes),
+            project_inputs_sha256: self.source_inventory.identity()?,
             authored_source_inventory_sha256: self.source_inventory.identity()?,
             generated_source_inventory_sha256: inventory_digest(source_inventory)?,
             files,
@@ -505,14 +502,6 @@ impl CollectedCatalogProject {
                     )?
                     .as_slice()
                     == self.loaded.feature_definitions_bytes()
-                && reader
-                    .read(
-                        &self.loaded.repo_root,
-                        CORE_METADATA_PATH,
-                        MAX_CORE_METADATA_BYTES
-                    )?
-                    .as_slice()
-                    == self.metadata_bytes.as_ref()
                 && discover_core_source_files(&self.core)? == self.source_inventory,
             "catalog authored metadata or source inventory changed during collection"
         );
@@ -541,6 +530,10 @@ impl CollectedCatalogProject {
 }
 
 impl CatalogOwnedProject {
+    pub(crate) fn context(&self) -> &ProjectionContext {
+        self.collected.context()
+    }
+
     #[must_use]
     pub fn receipt(&self) -> &CatalogOwnedProjectReceipt {
         &self.receipt
@@ -643,15 +636,7 @@ impl CatalogOwnedProject {
                         MAX_CATALOG_INPUT_BYTES
                     )?
                     .as_slice()
-                    == self.collected.loaded.feature_definitions_bytes()
-                && reader
-                    .read(
-                        self.repo_root(),
-                        CORE_METADATA_PATH,
-                        MAX_CORE_METADATA_BYTES
-                    )?
-                    .as_slice()
-                    == self.collected.metadata_bytes.as_ref(),
+                    == self.collected.loaded.feature_definitions_bytes(),
             "retained authority catalog context metadata changed"
         );
         // Keep the existing current destination and Git ownership policy. It
@@ -937,7 +922,6 @@ pub(crate) fn collect_catalog_project_from_metadata(
         projection_key,
         catalog_entries = loaded.catalog.0.len(),
         registered_features = loaded.feature_registry.names().len(),
-        project_inputs_bytes = metadata.bytes.len(),
         "Projection catalog metadata validated"
     );
     let core = checked_directory(&loaded.repo_root.join(CORE_ROOT))?;
@@ -972,7 +956,6 @@ pub(crate) fn collect_catalog_project_from_metadata(
         loaded: Arc::clone(loaded),
         context,
         identity,
-        metadata_bytes: Arc::clone(&metadata.bytes),
         core,
         source_inventory,
         selection,
@@ -1099,7 +1082,8 @@ fn add_budget(total: &mut u64, bytes: usize) -> Result<()> {
     feature = "tracy",
     tracing::instrument(name = "catalog.read_checked", level = "info", skip_all)
 )]
-pub(super) fn read_checked(root: &Path, relative: &str, limit: u64) -> Result<Vec<u8>> {
+#[cfg(test)]
+fn read_checked(root: &Path, relative: &str, limit: u64) -> Result<Vec<u8>> {
     CheckedInputReader::default().read(root, relative, limit)
 }
 
@@ -1280,96 +1264,32 @@ fn portable_path(path: &Path) -> Result<String> {
 
 #[cfg(test)]
 pub(crate) mod tests {
-    use super::super::core_inputs::CoreProjectInputs;
-    use super::super::core_inputs::InputPredicate;
-    use super::super::core_inputs::InputVariant;
+    use super::super::core_inputs::authored_input_path;
+    use super::super::core_release_project_role_fixtures::projected_test_lock;
     use super::super::projection_definition::SUPPORTED_TARGETS;
     use super::super::projection_definitions::ProjectionDefinitions;
     use super::super::reference_associations::ReferenceAssociations;
     use super::super::sfm_projection_feature_registry::SfmProjectionFeatureRegistry;
     use super::*;
     use std::cell::RefCell;
+    use std::io::Write as _;
     #[cfg(unix)]
     use std::os::unix::fs::symlink;
     use std::process::Command;
     use std::rc::Rc;
 
-    const LOCKS: [(&str, &[u8]); 10] = [
-        (
-            "1.19.2",
-            include_bytes!(
-                "../../../../minecraft/core-liquid-template/build/lockfiles/1.19.2/schema-2.json"
-            ),
-        ),
-        (
-            "1.19.4",
-            include_bytes!(
-                "../../../../minecraft/core-liquid-template/build/lockfiles/1.19.4/schema-2.json"
-            ),
-        ),
-        (
-            "1.20",
-            include_bytes!(
-                "../../../../minecraft/core-liquid-template/build/lockfiles/1.20/schema-2.json"
-            ),
-        ),
-        (
-            "1.20.1",
-            include_bytes!(
-                "../../../../minecraft/core-liquid-template/build/lockfiles/1.20.1/schema-2.json"
-            ),
-        ),
-        (
-            "1.20.2",
-            include_bytes!(
-                "../../../../minecraft/core-liquid-template/build/lockfiles/1.20.2/schema-2.json"
-            ),
-        ),
-        (
-            "1.20.3",
-            include_bytes!(
-                "../../../../minecraft/core-liquid-template/build/lockfiles/1.20.3/schema-2.json"
-            ),
-        ),
-        (
-            "1.20.4",
-            include_bytes!(
-                "../../../../minecraft/core-liquid-template/build/lockfiles/1.20.4/schema-2.json"
-            ),
-        ),
-        (
-            "1.21.0",
-            include_bytes!(
-                "../../../../minecraft/core-liquid-template/build/lockfiles/1.21.0/schema-2.json"
-            ),
-        ),
-        (
-            "1.21.1",
-            include_bytes!(
-                "../../../../minecraft/core-liquid-template/build/lockfiles/1.21.1/schema-2.json"
-            ),
-        ),
-        (
-            "26.1.2",
-            include_bytes!(
-                "../../../../minecraft/core-liquid-template/build/lockfiles/26.1.2/schema-2.json"
-            ),
-        ),
-    ];
-    const RAW_V4: &[u8] = include_bytes!(
-        "../../../../minecraft/core-liquid-template/build/lockfiles/1.19.2/schema-4.json"
-    );
     const JAVA: &str = "src/main/java/Shared.java";
-    const ROLE_INPUT: &str = "build/roles/active.gradle";
+    const ROLE_INPUT: &str = ROLE_OUTPUT;
     const ROLE_OUTPUT: &str = "gradle/active-role.gradle";
-    const INACTIVE_ROLE: &str = "build/roles/inactive.gradle";
-    const RENDERED_ROLE: &str = "build/roles/rendered.gradle";
+    const INACTIVE_ROLE: &str = "gradle/inactive-role.gradle";
+    const RENDERED_ROLE: &str = RENDERED_OUTPUT;
     const RENDERED_OUTPUT: &str = "gradle/rendered-role.gradle";
     const ROLE_BYTES: &[u8] = b"// immutable role\r\n";
 
     pub(crate) struct Fixture {
         temp: tempfile::TempDir,
-        metadata: CoreProjectInputs,
+        targets: Vec<String>,
+        roles: BTreeMap<String, BTreeMap<String, Vec<u8>>>,
     }
     impl Fixture {
         pub(crate) fn new() -> Self {
@@ -1424,49 +1344,22 @@ pub(crate) mod tests {
             );
             fs::write(temp.path().join(FEATURE_DEFINITIONS_PATH), definitions).unwrap();
             let mut entries = Vec::new();
-            let mut metadata = CoreProjectInputs {
-                schema_version: 1,
-                targets: BTreeMap::new(),
-                source_rules: BTreeMap::new(),
-                project_files: BTreeMap::new(),
-            };
+            let mut targets = Vec::new();
+            let mut roles = BTreeMap::<String, BTreeMap<String, Vec<u8>>>::new();
             for (slot, (target, actual)) in SUPPORTED_TARGETS.iter().enumerate() {
                 if selected_target.is_some_and(|selected| selected != *target) {
                     continue;
                 }
-                let loader = if matches!(*target, "1.19.2" | "1.19.4" | "1.20") {
-                    "forge"
-                } else {
-                    "neoforge"
-                };
-                let java_major = if *target == "26.1.2" {
-                    25
-                } else if matches!(*target, "1.21.0" | "1.21.1") {
-                    21
-                } else {
-                    17
-                };
-                metadata.targets.insert(
-                    (*target).to_owned(),
-                    BuildTargetMetadata {
-                        java_major,
-                        loader: loader.to_owned(),
-                    },
-                );
+                targets.push((*target).to_owned());
                 for environment in ["release", "dev"] {
                     let key = Self::key(slot, environment);
                     entries.push(format!(
                         r#""{key}":{{"minecraft_version":"{actual}","environment":"{environment}","features":[]}}"#
                     ));
                 }
-                let predicate = InputPredicate {
-                    targets: vec![(*target).to_owned()],
-                    ..Default::default()
-                };
-                for (output, name, bytes) in [
+                for (output, bytes) in [
                     (
                         "gradle.properties",
-                        "properties",
                         format!(
                             "minecraft_version={actual}\nneo_version=43.4.0\nmod_version=4.34.0\n"
                         )
@@ -1474,33 +1367,22 @@ pub(crate) mod tests {
                     ),
                     (
                         "settings.gradle",
-                        "settings",
                         format!("rootProject.name = 'sfm-{target}'\n").into_bytes(),
                     ),
                     (
                         "sfm-toolchain.lock.json",
-                        "lock",
-                        LOCKS
-                            .iter()
-                            .find(|row| row.0 == *target)
-                            .unwrap()
-                            .1
-                            .to_vec(),
+                        projected_test_lock(target, 2).to_vec(),
                     ),
                 ] {
-                    let input = format!("build/fixture/{target}/{name}");
-                    Self::insert(
-                        &core,
-                        &mut metadata,
-                        output,
-                        &input,
-                        &bytes,
-                        predicate.clone(),
-                        false,
-                    );
+                    roles
+                        .entry(output.to_owned())
+                        .or_default()
+                        .insert((*target).to_owned(), bytes);
                 }
             }
             for (output, bytes) in [
+                (ROLE_OUTPUT, ROLE_BYTES),
+                (RENDERED_OUTPUT, &b"{% if features.review_toggle %}\n// enabled\n{% endif %}\n// rendered role\n"[..]),
                 ("build.gradle", &b"// no executable fixture build\n"[..]),
                 ("gradlew", &b"fixture wrapper\n"[..]),
                 ("gradlew.bat", &b"fixture wrapper\r\n"[..]),
@@ -1510,49 +1392,24 @@ pub(crate) mod tests {
                 ),
                 ("gradle/wrapper/gradle-wrapper.jar", &[0, 255, 42][..]),
             ] {
-                let input = format!("build/fixture/shared/{output}");
-                Self::insert(
-                    &core,
-                    &mut metadata,
-                    output,
-                    &input,
-                    bytes,
-                    InputPredicate::default(),
-                    false,
-                );
+                for target in &targets {
+                    roles.entry(output.to_owned()).or_default().insert(target.clone(), bytes.to_vec());
+                }
             }
-            Self::insert(
-                &core,
-                &mut metadata,
-                ROLE_OUTPUT,
-                ROLE_INPUT,
-                ROLE_BYTES,
-                InputPredicate::default(),
-                false,
-            );
-            let inactive = core.join(INACTIVE_ROLE);
-            fs::create_dir_all(inactive.parent().unwrap()).unwrap();
-            fs::write(inactive, ROLE_BYTES).unwrap();
-            Self::insert(
-                &core,
-                &mut metadata,
-                RENDERED_OUTPUT,
-                RENDERED_ROLE,
-                b"{% if features.review_toggle %}\n// enabled\n{% endif %}\n// rendered role\n",
-                InputPredicate::default(),
-                true,
-            );
             fs::write(
                 temp.path().join(CATALOG_PATH),
                 format!("{{{}}}", entries.join(",")),
             )
             .unwrap();
-            fs::write(
-                temp.path().join(CORE_METADATA_PATH),
-                facet_json::to_string_pretty(&metadata).unwrap(),
-            )
-            .unwrap();
-            Self { temp, metadata }
+            let fixture = Self {
+                temp,
+                targets,
+                roles,
+            };
+            for output in fixture.roles.keys() {
+                fixture.write_role(output).unwrap();
+            }
+            fixture
         }
         pub(crate) fn key(slot: usize, environment: &str) -> String {
             if environment == "dev" {
@@ -1582,31 +1439,39 @@ pub(crate) mod tests {
             .unwrap();
             root
         }
-        fn insert(
-            core: &Path,
-            metadata: &mut CoreProjectInputs,
-            output: &str,
-            input: &str,
-            bytes: &[u8],
-            when: InputPredicate,
-            template: bool,
-        ) {
-            let path = core.join(input);
-            fs::create_dir_all(path.parent().unwrap()).unwrap();
-            fs::write(path, bytes).unwrap();
-            metadata
-                .project_files
-                .entry(output.to_owned())
-                .or_default()
-                .push(InputVariant {
-                    reference_template: None,
-                    input: input.to_owned(),
-                    when,
-                    template,
-                });
+        fn write_role(&self, output: &str) -> Result<()> {
+            let bodies = &self.roles[output];
+            let mut template = Vec::new();
+            if bodies.len() < self.targets.len() {
+                let conditions = bodies
+                    .keys()
+                    .map(|target| format!("targets.mc_{}", target.replace('.', "_")))
+                    .collect::<Vec<_>>()
+                    .join(" or ");
+                writeln!(template, "{{% project_file_if {conditions} %}}")?;
+            }
+            let first = bodies.values().next().unwrap();
+            if bodies.values().all(|body| body == first) {
+                template.extend(first);
+            } else {
+                for (target, bytes) in bodies {
+                    let flag = target.replace('.', "_");
+                    writeln!(template, "{{% if targets.mc_{flag} %}}")?;
+                    template.extend(bytes);
+                    if !bytes.ends_with(b"\n") {
+                        writeln!(template, "\n{{% no_final_newline %}}")?;
+                    }
+                    writeln!(template, "{{% endif %}}")?;
+                }
+            }
+            let path = self.source(output);
+            fs::create_dir_all(path.parent().unwrap())?;
+            fs::write(path, template)?;
+            Ok(())
         }
+
         fn source(&self, relative: &str) -> PathBuf {
-            self.temp.path().join(CORE_ROOT).join(relative)
+            self.temp.path().join(authored_input_path(relative))
         }
         pub(crate) fn repository(&self) -> &Path {
             self.temp.path()
@@ -1659,7 +1524,7 @@ pub(crate) mod tests {
             Ok(())
         }
         /// Replace only one target's selected project role in this temp fixture.
-        /// The input is core-relative; other target variants remain unchanged.
+        /// The fixture authors the override at its canonical output path.
         pub(crate) fn set_project_file_for(
             &mut self,
             target: &str,
@@ -1671,8 +1536,7 @@ pub(crate) mod tests {
             self.set_project_files_for(target, [(output, input, bytes, template)])
         }
 
-        /// Assemble a fixture transaction, validating and serializing its
-        /// metadata once rather than once per imported file.
+        /// Import the canonical roles selected by a fixture target.
         pub(crate) fn set_project_files_for<'a>(
             &mut self,
             target: &str,
@@ -1682,67 +1546,18 @@ pub(crate) mod tests {
                 SUPPORTED_TARGETS.iter().any(|(id, _)| *id == target),
                 "fixture override has an unknown target"
             );
-            for (output, input, bytes, template) in files {
+            for (output, input, bytes, _template) in files {
                 ProjectionName::validate(output)?;
-                ProjectionName::validate(input)?;
-                let reused_elsewhere =
-                    self.metadata
-                        .project_files
-                        .values()
-                        .flatten()
-                        .any(|variant| {
-                            variant.input == input
-                                && (variant.when.targets.is_empty()
-                                    || variant.when.targets.iter().any(|id| id != target))
-                        });
-                if reused_elsewhere {
-                    ensure!(
-                        fs::read(self.source(input))? == bytes,
-                        "fixture target override would change another target's authored bytes"
-                    );
-                }
-                let variants = self
-                    .metadata
-                    .project_files
-                    .entry(output.to_owned())
-                    .or_default();
-                for variant in variants.iter_mut() {
-                    ensure!(
-                        variant.when.all_features.is_empty()
-                            && variant.when.any_features.is_empty()
-                            && variant.when.none_features.is_empty(),
-                        "fixture override cannot rewrite a feature-dependent role"
-                    );
-                    if variant.when.targets.is_empty() {
-                        variant.when.targets = SUPPORTED_TARGETS
-                            .iter()
-                            .map(|(id, _)| (*id).to_owned())
-                            .collect();
-                    }
-                    variant.when.targets.retain(|id| id != target);
-                }
-                variants.retain(|variant| !variant.when.targets.is_empty());
-                Self::insert(
-                    &self.temp.path().join(CORE_ROOT),
-                    &mut self.metadata,
-                    output,
-                    input,
-                    bytes,
-                    InputPredicate {
-                        targets: vec![target.to_owned()],
-                        ..Default::default()
-                    },
-                    template,
+                ensure!(
+                    input == output,
+                    "fixture roles use their canonical source path"
                 );
+                self.roles
+                    .entry(output.to_owned())
+                    .or_default()
+                    .insert(target.to_owned(), bytes.to_vec());
+                self.write_role(output)?;
             }
-            self.metadata
-                .validate(&SfmProjectionFeatureRegistry::test_registry([
-                    "review_toggle",
-                ]))?;
-            fs::write(
-                self.temp.path().join(CORE_METADATA_PATH),
-                facet_json::to_string_pretty(&self.metadata)?,
-            )?;
             Ok(())
         }
         fn root(&self, key: &str) -> PathBuf {
@@ -1860,7 +1675,7 @@ pub(crate) mod tests {
             assert_eq!(collected.identity().target_id, *target);
             assert_eq!(collected.context().minecraft_version, *actual);
             assert!(!collected.context().features["review_toggle"]);
-            let lock = LOCKS.iter().find(|row| row.0 == *target).unwrap().1;
+            let lock = projected_test_lock(target, 2);
             assert_eq!(collected.output_bytes("sfm-toolchain.lock.json")?, lock);
             assert!(collected.check_current().is_err());
             assert!(!fixture.root(&key).exists());
@@ -1966,7 +1781,7 @@ pub(crate) mod tests {
         let key = Fixture::key(0, "release");
         fixture.publish(&key);
         let checked = fixture.collect(&key)?.check_current()?;
-        let source_path = format!("{CORE_ROOT}/{ROLE_INPUT}");
+        let source_path = authored_input_path(ROLE_INPUT);
         let role = checked.exact_authored_input(&source_path)?;
         assert_eq!(role.output_path(), ROLE_OUTPUT);
         assert_eq!(role.source_path(), source_path);
@@ -1974,16 +1789,16 @@ pub(crate) mod tests {
         assert!(!role.declared_template());
         assert!(!checked.receipt().files[ROLE_OUTPUT].declared_template);
         assert_eq!(role.source_bytes(), role.output_bytes());
-        let inactive = fs::read(fixture.source(INACTIVE_ROLE))?;
-        assert_eq!(sha256(&inactive), sha256(role.source_bytes()));
+        let inactive = ROLE_BYTES;
+        assert_eq!(sha256(inactive), sha256(role.source_bytes()));
         assert!(
             checked
-                .exact_authored_input(&format!("{CORE_ROOT}/{INACTIVE_ROLE}"))
+                .exact_authored_input(&authored_input_path(INACTIVE_ROLE))
                 .is_err()
         );
         assert!(
             checked
-                .exact_authored_input(&format!("{CORE_ROOT}/{RENDERED_ROLE}"))
+                .exact_authored_input(&authored_input_path(RENDERED_ROLE))
                 .is_err()
         );
         assert!(
@@ -2010,22 +1825,22 @@ pub(crate) mod tests {
     fn unchanged_template_enabled_role_is_not_an_exact_copy_contract() -> Result<()> {
         let mut fixture = Fixture::new_for_target("1.19.2");
         let key = Fixture::key(0, "release");
-        let input = "build/roles/unchanged-template.gradle";
         let output = "gradle/unchanged-template.gradle";
-        let bytes = b"// no Liquid directives, but template mode is explicitly enabled\n";
+        let input = output;
+        let bytes = b"{% project_file_if targets.mc_1_19_2 %}\n// selected role\n";
         fixture.set_project_file_for("1.19.2", output, input, bytes, true)?;
         fixture.publish(&key);
         let checked = fixture.collect(&key)?.check_current()?;
         let view = checked.selected_input(output)?;
         assert_eq!(view.source_bytes(), bytes);
-        assert_eq!(view.output_bytes(), bytes);
+        assert_eq!(view.output_bytes(), b"// selected role\n");
         assert!(view.declared_template());
         assert!(checked.receipt().files[output].declared_template);
         let error = view.require_exact_copy().unwrap_err();
         assert!(error.to_string().contains("declares template rendering"));
         assert!(
             checked
-                .exact_authored_input(&format!("{CORE_ROOT}/{input}"))
+                .exact_authored_input(&authored_input_path(input))
                 .is_err()
         );
         checked.recheck()?;
@@ -2047,7 +1862,7 @@ pub(crate) mod tests {
             .insert("gradle/forged-alias.gradle".to_owned(), artifact);
         assert!(
             checked
-                .exact_authored_input(&format!("{CORE_ROOT}/{ROLE_INPUT}"))
+                .exact_authored_input(&authored_input_path(ROLE_INPUT))
                 .is_err()
         );
         Ok(())
@@ -2294,10 +2109,9 @@ pub(crate) mod tests {
     fn collection_and_checked_handle_refuse_changed_snapshots_without_writes() -> Result<()> {
         for relative in [
             format!("{CORE_ROOT}/{JAVA}"),
-            CORE_METADATA_PATH.to_owned(),
             FEATURE_DEFINITIONS_PATH.to_owned(),
             CATALOG_PATH.to_owned(),
-            format!("{CORE_ROOT}/{ROLE_INPUT}"),
+            authored_input_path(ROLE_INPUT),
         ] {
             let fixture = Fixture::new_for_target("1.19.2");
             let key = Fixture::key(0, "release");
@@ -2406,9 +2220,12 @@ pub(crate) mod tests {
 
     #[test]
     fn opaque_lock_bytes_and_original_native_v4_receipt_are_not_rewritten() -> Result<()> {
-        let fixture = Fixture::new();
+        let fixture = Fixture::new_for_target("1.19.2");
         let key = Fixture::key(0, "release");
-        fs::write(fixture.source("build/fixture/1.19.2/lock"), RAW_V4)?;
+        fs::write(
+            fixture.source("sfm-toolchain.lock.json"),
+            projected_test_lock("1.19.2", 4),
+        )?;
         let root = fixture.publish(&key);
         let old = super::super::native_project_target::preflight_native_project(
             fixture.temp.path(),
@@ -2423,10 +2240,11 @@ pub(crate) mod tests {
             checked
                 .selected_input("sfm-toolchain.lock.json")?
                 .require_exact_copy()?,
-            RAW_V4
+            projected_test_lock("1.19.2", 4)
         );
-        let document =
-            crate::toolchain_lockfile_schema::parse_document(std::str::from_utf8(RAW_V4)?)?;
+        let document = crate::toolchain_lockfile_schema::parse_document(std::str::from_utf8(
+            projected_test_lock("1.19.2", 4),
+        )?)?;
         let crate::toolchain_lockfile_schema::ToolchainLockfileDocument::V4(lock) = document else {
             eyre::bail!("the V4 fixture must remain a genuine declared-profile lock");
         };
@@ -2509,7 +2327,7 @@ pub(crate) mod tests {
         fixture.set_project_file_for(
             "1.19.2",
             ROLE_OUTPUT,
-            "build/roles/only-1.19.2.gradle",
+            ROLE_OUTPUT,
             b"// target-scoped replacement\n",
             false,
         )?;
@@ -2532,8 +2350,8 @@ pub(crate) mod tests {
                 .set_project_file_for(
                     "1.19.2",
                     ROLE_OUTPUT,
-                    ROLE_INPUT,
-                    b"// must not mutate another target\n",
+                    "different.gradle",
+                    b"// mismatched source\n",
                     false,
                 )
                 .is_err()

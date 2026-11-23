@@ -1,3 +1,5 @@
+{% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
+{% project_file_if features.client_actions and features.theme_preview_rules %}
 package ca.teamdman.sfm.client.theme.preview;
 
 import ca.teamdman.sfm.client.presentation.SFMItemIcon;

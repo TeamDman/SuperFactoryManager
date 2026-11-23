@@ -1,3 +1,10 @@
+{% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 or targets.mc_1_21_1 %}
+{% project_file_if features.client_actions or targets.mc_1_21_1 %}
+{% project_file_if features.editor_documents or targets.mc_1_21_1 %}
+{% project_file_if features.file_explorer or targets.mc_1_21_1 %}
+{% project_file_if features.inspection_workspace or !targets.mc_1_21_1 %}
+{% project_file_if features.release_review or targets.mc_1_21_1 %}
+{% project_file_if features.workspace_panels or targets.mc_1_21_1 %}
 package ca.teamdman.sfm.client.inspection;
 
 import ca.teamdman.sfm.client.action.*;

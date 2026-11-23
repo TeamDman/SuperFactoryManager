@@ -5,10 +5,9 @@ use crate::cli::output::CliOutput;
 use crate::source_projection::core_catalog::CoreCatalog;
 use crate::source_projection::core_catalog::read_bounded_catalog_input;
 use crate::source_projection::core_features::FEATURE_DEFINITIONS_PATH;
-use crate::source_projection::core_inputs::CORE_METADATA_PATH;
 use crate::source_projection::core_inputs::CORE_ROOT;
 use crate::source_projection::core_inputs::CoreProjectInputs;
-use crate::source_projection::core_inputs::MAX_CORE_METADATA_BYTES;
+use crate::source_projection::core_inputs::authored_input_path;
 use crate::source_projection::core_inputs::discover_core_source_files;
 use crate::source_projection::core_inputs::select_core_inputs;
 use crate::source_projection::oracle::ORACLES_PATH;
@@ -258,13 +257,7 @@ fn verify(
             && keys.iter().collect::<BTreeSet<_>>().len() == keys.len(),
         "select 1 to 32 unique projections"
     );
-    let metadata_bytes = super::simplify_cli::read(
-        &catalog.repo_root,
-        CORE_METADATA_PATH,
-        usize::try_from(MAX_CORE_METADATA_BYTES)?,
-    )?;
-    let metadata =
-        CoreProjectInputs::from_json(from_utf8(&metadata_bytes)?, &catalog.feature_registry)?;
+    let metadata = CoreProjectInputs::for_catalog(&catalog)?;
     let git = OracleGitRepository::open(&catalog.repo_root)?;
     let (bindings, oracle_bindings_sha256) = if let Some(commit) = &args.baseline_commit {
         git.resolve_commit(commit)?;
@@ -316,7 +309,7 @@ fn verify(
             let oracle =
                 oracle.ok_or_else(|| eyre::eyre!("selected file absent from pinned oracle"))?;
             row.oracle_blob = Some(oracle.oid);
-            let template_path = format!("{CORE_ROOT}/{}", selected.input);
+            let template_path = authored_input_path(&selected.input);
             if !sources.contains_key(&template_path) {
                 sources.insert(
                     template_path.clone(),
@@ -382,7 +375,7 @@ fn verify(
         file: args.file.clone(),
         catalog_sha256: catalog.catalog_sha256().to_owned(),
         feature_definitions_sha256: catalog.feature_definitions_sha256().to_owned(),
-        project_inputs_sha256: sha256(&metadata_bytes),
+        project_inputs_sha256: inventory.identity()?,
         oracle_bindings_sha256,
         all_oracles_verified,
         simplification_complete: all_oracles_verified && candidate_pairs.is_empty(),
@@ -558,11 +551,6 @@ mod tests {
             CATALOG_PATH,
             br#"{"a":{"minecraft_version":"1.19.2","environment":"release","features":[]}}"#,
         );
-        write(root, CORE_METADATA_PATH, br#"{"schema_version":1,"targets":{"1.19.2":{"java_major":17,"loader":"forge"}},"source_rules":{},"project_files":{}}"#);
-        // Real core membership metadata exceeds the catalog's 1 MiB budget.
-        let mut metadata = fs::read(root.join(CORE_METADATA_PATH)).unwrap();
-        metadata.resize(1024 * 1024 + 1, b' ');
-        write(root, CORE_METADATA_PATH, &metadata);
         write(root, &format!("{CORE_ROOT}/{FILE}"), b"class A {\n}\n");
         let catalog = CoreCatalog::load(root, root).unwrap();
         let prefix = catalog
@@ -671,17 +659,11 @@ mod tests {
                 .unwrap()
                 .contains("absent from pinned oracle")
         );
-        let mut metadata: CoreProjectInputs = facet_json::from_str(
-            std::str::from_utf8(&fs::read(root.join(CORE_METADATA_PATH)).unwrap()).unwrap(),
-        )
-        .unwrap();
-        metadata
-            .source_rules
-            .insert(historical.file.clone(), vec![]);
         write(
             root,
-            CORE_METADATA_PATH,
-            facet_json::to_string(&metadata).unwrap().as_bytes(),
+            &format!("{CORE_ROOT}/{}", historical.file),
+            b"{% project_file_unless targets.mc_1_19_2 %}
+class Missing {}",
         );
         let report = verify(&historical, &CancellationToken::new(), root).unwrap();
         assert!(report.all_oracles_verified);

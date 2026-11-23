@@ -35,10 +35,8 @@ use crate::source_projection::candidate_lock::checked_file;
 use crate::source_projection::catalog_owned_project::collect_catalog_project;
 use crate::source_projection::catalog_owned_project::collect_development_invocation;
 use crate::source_projection::core_catalog::CoreCatalog;
-use crate::source_projection::core_inputs::CORE_METADATA_PATH;
 use crate::source_projection::core_inputs::CORE_ROOT;
 use crate::source_projection::core_inputs::CoreProjectInputs;
-use crate::source_projection::core_inputs::MAX_CORE_METADATA_BYTES;
 use crate::source_projection::core_inputs::collect_core_artifacts;
 use crate::source_projection::core_inputs::discover_core_source_files;
 use crate::source_projection::core_inputs::select_core_inputs;
@@ -61,8 +59,8 @@ use eyre::ensure;
 use facet::Facet;
 use figue::{self as args};
 use std::collections::BTreeMap;
+#[cfg(test)]
 use std::fs;
-use std::io::Read as _;
 use std::path::Path;
 use std::path::PathBuf;
 use std::process::Command;
@@ -82,7 +80,7 @@ pub struct CoreProjectArgs {
 #[derive(Debug, Facet)]
 #[repr(u8)]
 pub enum CoreProjectCommand {
-    /// Render selected core files into selected projections using Git dirty protection.
+    /// Render selected authored files into selected projections using Git dirty protection.
     Manifest(CoreManifestArgs),
     /// Preview core-owned generation and conflict checks without writing.
     DryRun(CoreProjectSelectionArgs),
@@ -106,7 +104,7 @@ pub enum CoreProjectCommand {
 pub struct CoreManifestArgs {
     #[facet(args::named)]
     pub repo_root: PathBuf,
-    /// Repeat for exact core-relative paths; omitted or * means all files.
+    /// Repeat for paths relative to the core template. Omit or use * for all files.
     #[facet(default, args::named)]
     pub file: Vec<String>,
     /// Repeat for exact projection keys; omitted or * means all projections.
@@ -636,9 +634,7 @@ fn select_native_sdk(
     cancellation: &CancellationToken,
 ) -> Result<NativeSdkSelection> {
     let entry = selected.catalog.entry(&args.project.projection)?;
-    let metadata_bytes = read_project_metadata(&selected.repo_root)?;
-    let metadata =
-        CoreProjectInputs::from_json(from_utf8(&metadata_bytes)?, &selected.feature_registry)?;
+    let metadata = CoreProjectInputs::for_catalog(selected)?;
     let compiler_major = metadata
         .targets
         .get(entry.target_id()?)
@@ -685,9 +681,7 @@ fn resolve_native_sdk_home(
         return preflight_native_sdk_home(explicit, invocation_dir);
     }
     let entry = selected.catalog.entry(&args.project.projection)?;
-    let metadata_bytes = read_project_metadata(&selected.repo_root)?;
-    let metadata =
-        CoreProjectInputs::from_json(from_utf8(&metadata_bytes)?, &selected.feature_registry)?;
+    let metadata = CoreProjectInputs::for_catalog(selected)?;
     let compiler_major = metadata
         .targets
         .get(entry.target_id()?)
@@ -897,13 +891,12 @@ fn invoke_gradle(
     let entry = loaded.catalog.entry(&args.project.projection)?;
     let target = entry.target_id()?;
     let project_root = loaded.repo_root.join(&report.project_dir);
-    let metadata_bytes = read_project_metadata(&loaded.repo_root)?;
+    let inventory = discover_core_source_files(&loaded.repo_root.join(CORE_ROOT))?;
     ensure!(
-        sha256(&metadata_bytes) == report.project_inputs_sha256,
-        "core build metadata changed after generation"
+        inventory.identity()? == report.project_inputs_sha256,
+        "authored membership changed after generation"
     );
-    let metadata =
-        CoreProjectInputs::from_json(from_utf8(&metadata_bytes)?, &loaded.feature_registry)?;
+    let metadata = CoreProjectInputs::for_catalog(&loaded)?;
     let java_major = u32::from(
         metadata
             .targets
@@ -979,11 +972,7 @@ fn project_report(
             ProjectionEnvironment::Dev => SyncMode::Apply,
         },
     };
-    let metadata_bytes = read_project_metadata(&loaded.repo_root)?;
-    let metadata = CoreProjectInputs::from_json(
-        from_utf8(&metadata_bytes).wrap_err("core project metadata is not UTF-8")?,
-        &loaded.feature_registry,
-    )?;
+    let metadata = CoreProjectInputs::for_catalog(&loaded)?;
     let core = loaded.repo_root.join(CORE_ROOT);
     let inventory = discover_core_source_files(&core)?;
     let selection = select_core_inputs(&metadata, &context, &inventory)?;
@@ -1032,7 +1021,7 @@ fn project_report(
             .replace('\\', "/"),
         catalog_sha256: loaded.catalog_sha256().to_owned(),
         feature_definitions_sha256: loaded.feature_definitions_sha256().to_owned(),
-        project_inputs_sha256: sha256(&metadata_bytes),
+        project_inputs_sha256: inventory.identity()?,
         enabled_features,
         omitted_source_paths: selection.omitted_paths.into_iter().collect(),
         artifacts: artifact_reports(&artifacts),
@@ -1067,29 +1056,10 @@ fn artifact_reports(
         .collect()
 }
 
-fn read_project_metadata(repo_root: &Path) -> Result<Vec<u8>> {
-    let path = checked_file(repo_root, CORE_METADATA_PATH)?;
-    let file = fs::File::open(path).wrap_err("cannot open core project metadata")?;
-    ensure!(
-        file.metadata()?.len() <= MAX_CORE_METADATA_BYTES,
-        "core project metadata exceeds bounded byte limit"
-    );
-    let mut bytes = Vec::new();
-    file.take(MAX_CORE_METADATA_BYTES + 1)
-        .read_to_end(&mut bytes)?;
-    ensure!(
-        bytes.len() as u64 <= MAX_CORE_METADATA_BYTES,
-        "core project metadata grew beyond bounded byte limit"
-    );
-    Ok(bytes)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::source_projection::core_inputs::BuildTargetMetadata;
-    use crate::source_projection::core_inputs::InputPredicate;
-    use crate::source_projection::core_inputs::InputVariant;
+    use crate::source_projection::core_inputs::authored_input_selector;
 
     fn unavailable_cache_homes() -> InvocationHomes {
         InvocationHomes::new(
@@ -1392,18 +1362,6 @@ mod tests {
         )
         .unwrap();
         fs::write(core.join("src/main/java/Shared.java"), b"class Shared {}\n").unwrap();
-        let mut metadata = CoreProjectInputs {
-            schema_version: 1,
-            targets: BTreeMap::from([(
-                "1.19.2".to_owned(),
-                BuildTargetMetadata {
-                    java_major: 17,
-                    loader: "forge".to_owned(),
-                },
-            )]),
-            source_rules: BTreeMap::new(),
-            project_files: BTreeMap::new(),
-        };
         for (output, bytes) in [
             ("build.gradle", &b"// fixture\n"[..]),
             ("settings.gradle", &b"rootProject.name = 'sfm-1.19.2'\n"[..]),
@@ -1420,25 +1378,10 @@ mod tests {
             ),
             ("gradle/wrapper/gradle-wrapper.jar", &b"\x00\xffwrapper"[..]),
         ] {
-            let input = format!("build/common/{output}");
-            let path = core.join(&input);
+            let path = core.join(output);
             fs::create_dir_all(path.parent().unwrap()).unwrap();
             fs::write(path, bytes).unwrap();
-            metadata.project_files.insert(
-                output.to_owned(),
-                vec![InputVariant {
-                    reference_template: None,
-                    input,
-                    when: InputPredicate::default(),
-                    template: false,
-                }],
-            );
         }
-        fs::write(
-            temp.path().join(CORE_METADATA_PATH),
-            facet_json::to_string_pretty(&metadata).unwrap(),
-        )
-        .unwrap();
         let args = CoreProjectSelectionArgs {
             repo_root: Some(PathBuf::from(".")),
             projection: "released/nested".to_owned(),
@@ -1478,7 +1421,7 @@ mod tests {
             report
                 .artifacts
                 .values()
-                .all(|file| file.authored_input.starts_with(CORE_ROOT))
+                .all(|file| authored_input_selector(&file.authored_input).is_ok())
         );
         assert!(!temp.path().join(&report.project_dir).exists());
     }
@@ -1640,7 +1583,11 @@ mod tests {
         )
         .unwrap();
         invoke(&args, SyncMode::DryRun, temp.path()).unwrap();
-        fs::write(temp.path().join(CORE_METADATA_PATH), b"not JSON").unwrap();
+        fs::write(
+            temp.path().join(CORE_ROOT).join("build.gradle"),
+            b"{% unknown %}",
+        )
+        .unwrap();
         assert!(invoke(&args, SyncMode::DryRun, temp.path()).is_err());
         assert!(
             !temp

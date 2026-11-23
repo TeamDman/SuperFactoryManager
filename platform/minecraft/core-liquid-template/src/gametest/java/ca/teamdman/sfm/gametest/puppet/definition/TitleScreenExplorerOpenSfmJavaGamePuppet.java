@@ -1,3 +1,8 @@
+{% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
+{% project_file_if features.command_palette and features.editor_document_panels and features.editor_documents %}
+{% project_file_if features.file_explorer and features.game_puppet_runtime and features.workspace_panel_actions %}
+{% project_file_if features.workspace_panel_reopening and features.workspace_panels %}
+{% project_file_if features.screen_diagnostics or features.workspace_panel_measurement or features.workspace_panel_metadata or features.workspace_widget_hosts %}
 package ca.teamdman.sfm.gametest.puppet.definition;
 
 import ca.teamdman.sfm.client.explorer.SFMPath;

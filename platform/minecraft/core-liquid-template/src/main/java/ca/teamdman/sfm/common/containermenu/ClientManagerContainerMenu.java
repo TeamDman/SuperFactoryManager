@@ -1,3 +1,4 @@
+{% project_file_if targets.mc_1_19_2 and features.client_manager_gui %}
 package ca.teamdman.sfm.common.containermenu;
 
 import ca.teamdman.sfm.common.blockentity.ClientManagerBlockEntity;

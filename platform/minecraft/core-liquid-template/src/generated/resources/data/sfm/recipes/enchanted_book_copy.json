@@ -1,5 +1,11 @@
+{% project_file_path_if targets.mc_1_21_0 or targets.mc_1_21_1 or targets.mc_26_1_2 'src/generated/resources/data/sfm/recipe/enchanted_book_copy.json' %}
 {
   "type": "sfm:printing_press",
+{% if targets.mc_26_1_2 %}
+  "form": "minecraft:enchanted_book",
+  "ink": "sfm:xp_goop",
+  "paper": "minecraft:book"
+{% else %}
   "form": {
     "item": "minecraft:enchanted_book"
   },
@@ -9,4 +15,5 @@
   "paper": {
     "item": "minecraft:book"
   }
+{% endif %}
 }
