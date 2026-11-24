@@ -126,7 +126,7 @@ mod tests {
             .path()
             .join("platform/minecraft/projections/1.19.2");
         let main_root = project_root.join("src/main/java/example");
-        let toolchain_root = project_root.join("gradle/java-toolchain/1.19.2");
+        let toolchain_root = project_root.join("gradle");
         std::fs::create_dir_all(&main_root).expect("main source root");
         std::fs::create_dir_all(&toolchain_root).expect("toolchain root");
         std::fs::write(

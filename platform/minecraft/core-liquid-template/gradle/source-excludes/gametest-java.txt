@@ -1,0 +1,77 @@
+# Paths are relative to src/gametest/java.
+{% if targets.mc_1_20_2 %}
+{% if features.computercraft %}
+# CC:Tweaked has no compatible 1.20.2 Forge release.
+ca/teamdman/sfm/gametest/tests/compat/computercraft/**
+{% endif %}
+{% endif %}
+{% if targets.mc_1_20_3 %}
+{% if features.computercraft %}
+# CC:Tweaked has no compatible 1.20.3 Forge release.
+ca/teamdman/sfm/gametest/tests/compat/computercraft/**
+{% endif %}
+{% endif %}
+{% if targets.mc_26_1_2 %}
+{% if features.computercraft %}
+# CC:Tweaked has no compatible 26.1.2 NeoForge release.
+ca/teamdman/sfm/gametest/tests/compat/computercraft/**
+{% endif %}
+{% endif %}
+{% case minecraft_version %}
+{% when '1.20', '1.20.1', '1.20.2', '1.20.3', '1.20.4', '1.21', '1.21.1', '26.1.2' %}
+ca/teamdman/sfm/gametest/tests/ai/**
+{% endcase %}
+{% if targets.mc_1_19_4 or targets.mc_1_20 %}
+{% if features.locked_dependency_projection %}
+ca/teamdman/sfm/gametest/tests/compat/ae2/**
+ca/teamdman/sfm/gametest/tests/compat/dank/**
+ca/teamdman/sfm/gametest/tests/compat/industrialforegoing/**
+ca/teamdman/sfm/gametest/tests/compat/mekanism/**
+ca/teamdman/sfm/gametest/tests/compat/multiple/**
+ca/teamdman/sfm/gametest/tests/compat/thermal/**
+{% else %}
+ca/teamdman/sfm/gametest/tests/compat/**
+{% endif %}
+{% endif %}
+{% case minecraft_version %}
+{% when '1.20.1', '1.20.2', '1.20.3', '1.20.4', '1.21' %}
+ca/teamdman/sfm/gametest/tests/compat/ae2/**
+{% endcase %}
+{% if targets.mc_1_21_0 %}
+{% if features.locked_dependency_projection %}
+ca/teamdman/sfm/gametest/tests/compat/computercraft/**
+{% endif %}
+{% endif %}
+{% if targets.mc_1_21_1 %}
+{% if features.locked_dependency_projection %}
+ca/teamdman/sfm/gametest/tests/compat/ae2/**
+{% endif %}
+{% endif %}
+{% case minecraft_version %}
+{% when '1.20.1', '1.20.2', '1.20.3', '1.20.4', '1.21', '1.21.1' %}
+ca/teamdman/sfm/gametest/tests/compat/dank/**
+ca/teamdman/sfm/gametest/tests/compat/industrialforegoing/**
+{% endcase %}
+{% if targets.mc_1_20_1 or targets.mc_1_21_1 %}
+{% if features.locked_dependency_projection %}
+ca/teamdman/sfm/gametest/tests/compat/mekanism/**
+{% endif %}
+{% endif %}
+{% case minecraft_version %}
+{% when '1.20.2', '1.20.3', '1.20.4', '1.21' %}
+ca/teamdman/sfm/gametest/tests/compat/mekanism/**
+{% endcase %}
+{% case minecraft_version %}
+{% when '1.20.1', '1.20.2', '1.20.3', '1.20.4', '1.21', '1.21.1', '26.1.2' %}
+ca/teamdman/sfm/gametest/tests/compat/multiple/**
+ca/teamdman/sfm/gametest/tests/compat/thermal/**
+{% endcase %}
+{% if targets.mc_26_1_2 %}
+ca/teamdman/sfm/gametest/tests/compat/industrialforegoing/**
+{% if features.developer_tools %}
+{% else %}
+ca/teamdman/sfm/gametest/tests/compat/ae2/**
+{% endif %}
+ca/teamdman/sfm/gametest/tests/compat/mekanism/**
+ca/teamdman/sfm/gametest/tests/compat/dank/**
+{% endif %}

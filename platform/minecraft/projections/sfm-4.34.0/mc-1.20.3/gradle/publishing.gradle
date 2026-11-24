@@ -3,7 +3,7 @@ if (project.ext.has('sfmPublishingConfigured')) {
 }
 
 if (!project.ext.has('sfmPluginsConfigured')) {
-    throw new GradleException("publishing.gradle requires versioned-plugins.gradle to be applied first")
+    throw new GradleException("publishing.gradle requires plugins.gradle to be applied first")
 }
 
 if (!project.ext.has('sfmArchiveNameConfigured')) {

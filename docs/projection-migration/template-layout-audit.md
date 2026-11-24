@@ -1,6 +1,6 @@
 # Minecraft projection layout audit
 
-Updated 22 November 2026. The original inventory was taken at `16d966dbb`. The working tree now uses the template's relative path as the default output path. To change a projected `settings.gradle`, edit [the root settings template](../../platform/minecraft/core-liquid-template/settings.gradle). Its five former inputs have been consolidated there. [Contributor workflow](../source-projection-contributor-guide.md#put-a-project-file-in-the-template)
+Updated 23 November 2026. The original inventory was taken at `16d966dbb`. The working tree now uses the template's relative path as the default output path. To change a projected `settings.gradle`, edit [the root settings template](../../platform/minecraft/core-liquid-template/settings.gradle). Its five former inputs have been consolidated there. [Contributor workflow](../source-projection-contributor-guide.md#put-a-project-file-in-the-template)
 
 ## Manifest, sync and check
 
@@ -16,12 +16,29 @@ The generator protects unrelated local files. Omitting a known path by turning o
 
 | Project path | Authored input and membership |
 | --- | --- |
-| `build.gradle`, `settings.gradle` | Both are at the template root. Build conditionals cover the locked Gradle bootstrap and `lockfile-features.gradle`. Settings conditionals choose the per-target project identity and the locked 26.1.2 bootstrap. Frozen release and JUnit preparation compare the rendered build script against the original release digest and bind the authored template separately. [Build template](../../platform/minecraft/core-liquid-template/build.gradle) · [Frozen role check](../../platform/cli/sfm-propagate-changes/src/source_projection/frozen_recipe_project.rs) |
+| `build.gradle`, `settings.gradle` | Both are at the template root. Build conditionals cover the locked Gradle bootstrap and `lockfile-features.gradle`. Settings conditionals choose the per-target project identity and the locked 26.1.2 bootstrap. The root build script applies individual files such as `gradle/dependencies.gradle` and `gradle/plugins.gradle`. Each projection receives the target-specific contents at those paths. [Build template](../../platform/minecraft/core-liquid-template/build.gradle) · [Frozen role check](../../platform/cli/sfm-propagate-changes/src/source_projection/frozen_recipe_project.rs) |
 | `Run-ClientProgramSigningPuppet.ps1`, `Run-PacketInspectionPuppet.ps1`, `Run-TouchDisplayTerminalPuppet.ps1` | Each lives at the template root and declares its own version and feature guards. The current catalog includes them in dev 1.19.2 and 1.19.4. Run the generated copies with the control directory for the active session. [Packet inspection guards](../../platform/minecraft/core-liquid-template/Run-PacketInspectionPuppet.ps1) · [Testing guide](../touch%20display%20and%20client%20manager%20testing.md) |
 | `Run-SelectedGameTests.ps1` | The template-root file runs the Gradle wrapper in a generated project. The platform-level command accepts `-Projection` and invokes the Rust CLI. Both interfaces have callers. [Projected launcher](../../platform/minecraft/core-liquid-template/Run-SelectedGameTests.ps1) · [Platform launcher](../../platform/minecraft/Run-SelectedGameTests.ps1) |
 | `intellij-java-code-style.xml`, `codestyles/Default.xml` | Contributors import one shared XML from the IntelliJ directory. Both former copies have been removed from the generated projects. All 20 historical witnesses still attest to the original Git trees, including both old paths. Current output comparisons exclude those two files. [Style source](../../platform/intellij-idea/intellij-java-code-style.xml) · [Original comparison](../tasks/sfm-core-liquid-oracle-workflow-history-through-20261005.md#L273) |
 | `sfm.audit_rules`, `gradle/sfm-pinned-jbr.ps1` | Each template lives at its output path. A leading guard controls membership. The JBR helper uses a target condition for its 1.19.2 implementation. [Audit rules](../../platform/minecraft/core-liquid-template/sfm.audit_rules) · [JBR helper](../../platform/minecraft/core-liquid-template/gradle/sfm-pinned-jbr.ps1) |
 | `src/…` | Four Java files for GameTest infrastructure now declare their own membership. The same mechanism works for new text files. Multiple leading `project_file_if` or `project_file_unless` guards must all pass. A failed guard omits the file. A selected file can intentionally render to zero bytes. [Java example](../../platform/minecraft/core-liquid-template/src/gametest/java/ca/teamdman/sfm/gametest/SFMGameTestInfrastructure.java) |
+
+## Flat Gradle scripts
+
+The old project carried dependencies, plugins and other build scripts for all Minecraft versions. To review the new `gradle/dependencies.gradle` for 1.19.2, compare it with the 1.19.2 body **and** the old `versioned-dependencies.gradle` that set its prerequisites and applied it. Projects with locked dependencies still apply `dependencies-from-lock.gradle`. Source exclusion lists follow their source set at `gradle/source-excludes/main-java.txt`, `test-java.txt` and `gametest-java.txt`.
+
+The release-tree tests bind the paths and contents of 141 historical Gradle files to the 25 corresponding flat files for each target. They name missing or extra Gradle paths. For the rest of the tree, each test keeps its original release witness and its documented exceptions. To inspect the Forge 1.19.2 dependency comparison from the repository root, run these commands in PowerShell. [Historical Gradle checks](../../scripts/historical_gradle_layout.py)
+
+```powershell
+$project = "platform/minecraft/projections/sfm-4.34.0/mc-1.19.2"
+git show "e2ba833b:$project/gradle/versioned-dependencies.gradle"
+git show "e2ba833b:$project/gradle/dependencies/1.19.2/dependencies.gradle"
+Get-Content "$project/gradle/dependencies.gradle"
+```
+
+The checkpoint before flattening was `6fa432052`. Each of its 74 catalog projects carried 120 files from the ten version directories and eight dispatcher scripts. Each project now has 12 files in their place. That removes 8,584 projected files across the catalog. All 888 per-target role checks passed, including the 54 projections whose dependencies come from the lockfile. The remaining source, resource and toolchain-lock outputs kept their previous bytes.
+
+The installed CLI checked all 1,850 affected Gradle outputs in a second manifestation dry-run and found no writes. The ten-target JUnit preflight passed, as did 2,640 Rust tests (30 ignored). Whole-project dry-runs still report the same 54 pre-existing local toolchain-lock differences. Strict Clippy reports the same 209 diagnostics as the checkpoint.
 
 ## Files beside the template
 
@@ -40,7 +57,7 @@ The retired `projection-variants/` directory held 354 resource inputs and 135 bu
 
 ## Canonical source tree
 
-The template contains 3,107 project files. All use project-relative names. File headers account for 158 alternate resource destinations across recipes, advancements, loot tables and tags. Six Java templates also select a different package directory by target. For example, one [enchanted book copy recipe](../../platform/minecraft/core-liquid-template/src/generated/resources/data/sfm/recipes/enchanted_book_copy.json) selects the singular or plural recipe directory and uses a body conditional for the 26.1.2 ingredient format.
+At the 22 November layout audit, the template contained 3,107 project files. All used project-relative names. File headers account for 158 alternate resource destinations across recipes, advancements, loot tables and tags. Six Java templates also select a different package directory by target. For example, one [enchanted book copy recipe](../../platform/minecraft/core-liquid-template/src/generated/resources/data/sfm/recipes/enchanted_book_copy.json) selects the singular or plural recipe directory and uses a body conditional for the 26.1.2 ingredient format.
 
 The source and the seven Minecraft 26.1.2 projects used to include two hash-named Minecraft DataGen cache records apiece. Removing those records retired 14 generated files. The remaining lockfile and native recipe digests identify dependency artifacts and verify historical release bytes.
 

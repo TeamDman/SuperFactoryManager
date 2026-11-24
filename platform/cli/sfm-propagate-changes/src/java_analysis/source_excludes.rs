@@ -1,3 +1,4 @@
+use super::source_exclude_list_path;
 use eyre::Context as _;
 use std::fs;
 use std::path::Path;
@@ -7,12 +8,8 @@ pub(crate) fn read_version_source_excludes(
     minecraft_version: &str,
     source_set: &str,
 ) -> eyre::Result<Vec<String>> {
-    let path = minecraft_dir
-        .join("gradle")
-        .join("source-excludes")
-        .join(minecraft_version)
-        .join(format!("{source_set}-java.txt"));
-    if !path.exists() {
+    let path = source_exclude_list_path(minecraft_dir, minecraft_version, source_set)?;
+    if !path.try_exists()? {
         return Ok(Vec::new());
     }
     let excludes_text =

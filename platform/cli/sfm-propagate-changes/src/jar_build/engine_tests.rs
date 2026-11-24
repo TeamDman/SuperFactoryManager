@@ -4912,7 +4912,7 @@ fn project_java_collection_ignores_stale_legacy_parsers_and_preserves_declared_e
     let declared_root = plan.minecraft_dir.join("src/main/java");
     let excludes = plan
         .minecraft_dir
-        .join("gradle/source-excludes/1.19.2/main-java.txt");
+        .join("gradle/source-excludes/main-java.txt");
     for directory in [
         &generated,
         &stale_root,

@@ -3,7 +3,7 @@ if (project.ext.has('sfmJarJarConfigured')) {
 }
 
 if (!project.ext.has('sfmPluginsConfigured')) {
-    throw new GradleException("jar-jar.gradle requires versioned-plugins.gradle to be applied first")
+    throw new GradleException("jar-jar.gradle requires plugins.gradle to be applied first")
 }
 
 if (!project.ext.has('sfmArchiveNameConfigured')) {

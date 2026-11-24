@@ -1658,11 +1658,7 @@ fn print_plan_summary(plan: &BuildPlan) {
 
 #[instrument(level = "info", skip_all, fields(minecraft_version = %minecraft_version))]
 fn read_java_toolchain_release(minecraft_dir: &Path, minecraft_version: &str) -> eyre::Result<u32> {
-    let path = minecraft_dir
-        .join("gradle")
-        .join("java-toolchain")
-        .join(minecraft_version)
-        .join("java-toolchain.gradle");
+    let path = java_toolchain_script_path(minecraft_dir, minecraft_version)?;
     let content =
         fs::read_to_string(&path).wrap_err_with(|| format!("Failed to read {}", path.display()))?;
     let start = content.find("JavaLanguageVersion.of(").ok_or_else(|| {

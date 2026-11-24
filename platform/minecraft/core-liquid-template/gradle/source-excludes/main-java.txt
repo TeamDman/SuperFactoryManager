@@ -1,0 +1,70 @@
+# Paths are relative to src/main/java.
+{% if targets.mc_1_20_2 %}
+{% if features.computercraft %}
+# CC:Tweaked has no compatible 1.20.2 Forge release.
+ca/teamdman/sfm/common/compat/computercraft/**
+{% endif %}
+{% endif %}
+{% if targets.mc_1_20_3 %}
+{% if features.computercraft %}
+# CC:Tweaked has no compatible 1.20.3 Forge release.
+ca/teamdman/sfm/common/compat/computercraft/**
+{% endif %}
+{% endif %}
+{% if targets.mc_1_20_2 or targets.mc_1_20_3 or targets.mc_1_20_4 %}
+ca/teamdman/sfm/client/jei/**
+{% endif %}
+{% if targets.mc_26_1_2 %}
+{% if features.computercraft %}
+# CC:Tweaked has no compatible 26.1.2 NeoForge release.
+ca/teamdman/sfm/common/compat/computercraft/**
+{% endif %}
+ca/teamdman/sfm/common/resourcetype/exclude/**
+ca/teamdman/sfm/common/capability/ae2/InterfaceCapabilityProvider.java
+{% endif %}
+ca/teamdman/sfm/common/block/BatteryBlock.java
+ca/teamdman/sfm/common/blockentity/BatteryBlockEntity.java
+{% if targets.mc_1_19_2 %}
+ca/teamdman/sfm/common/capabilityprovidermapper/ae2/InterfaceCapabilityProviderMapper.java
+{% endif %}
+{% case minecraft_version %}
+{% when '1.19.4', '1.20', '1.20.1', '1.20.2', '1.20.3', '1.20.4', '1.21' %}
+ca/teamdman/sfm/common/capability/ae2/EnergyAcceptorBlockCapabilityProvider.java
+{% endcase %}
+{% case minecraft_version %}
+{% when '1.19.4', '1.20', '1.20.1', '1.20.2', '1.20.3', '1.20.4', '1.21', '1.21.1' %}
+ca/teamdman/sfm/common/capability/ae2/InterfaceCapabilityProvider.java
+{% endcase %}
+{% case minecraft_version %}
+{% when '1.19.4', '1.20', '1.20.2', '1.20.3' %}
+ca/teamdman/sfm/common/compat/SFMMekanismCompat.java
+ca/teamdman/sfm/common/program/linting/compat/mekanism
+{% endcase %}
+{% if targets.mc_1_21_1 %}
+ca/teamdman/sfm/common/resourcetype/exclude/**
+{% endif %}
+{% case minecraft_version %}
+{% when '1.19.4', '1.20', '1.21.1', '26.1.2' %}
+ca/teamdman/sfm/common/resourcetype/GasResourceType.java
+ca/teamdman/sfm/common/resourcetype/InfuseResourceType.java
+{% endcase %}
+{% if targets.mc_1_21_0 %}
+{% if features.locked_dependency_projection %}
+ca/teamdman/sfm/common/compat/computercraft/**
+{% endif %}
+{% endif %}
+{% if targets.mc_1_20_4 or targets.mc_1_21_0 %}
+ca/teamdman/sfm/common/resourcetype/exclude/**
+{% endif %}
+{% case minecraft_version %}
+{% when '1.19.4', '1.20', '1.20.4', '1.21', '1.21.1' %}
+ca/teamdman/sfm/common/resourcetype/MekanismEnergyResourceType.java
+{% endcase %}
+{% case minecraft_version %}
+{% when '1.19.4', '1.20', '1.21.1', '26.1.2' %}
+ca/teamdman/sfm/common/resourcetype/PigmentResourceType.java
+ca/teamdman/sfm/common/resourcetype/SlurryResourceType.java
+{% endcase %}
+{% if targets.mc_1_20_2 or targets.mc_1_20_3 %}
+ca/teamdman/sfm/common/resourcetype/exclude/**
+{% endif %}

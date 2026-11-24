@@ -1,0 +1,347 @@
+if (project.ext.has('sfmDependenciesConfigured')) {
+    throw new GradleException("dependencies.gradle must not be applied more than once")
+}
+
+if (!project.ext.has('sfmConfigurationsConfigured')) {
+    throw new GradleException("dependencies.gradle requires configurations.gradle to be applied first")
+}
+
+if (!project.ext.has('sfmRepositoriesConfigured')) {
+    throw new GradleException("dependencies.gradle requires repositories.gradle to be applied first")
+}
+
+ext.sfmDependenciesVersion = project.minecraft_version.toString()
+
+{% if features.locked_dependency_projection %}
+apply from: file('gradle/dependencies-from-lock.gradle')
+{% else %}
+dependencies {
+    // Specify the version of Minecraft to use.
+{% case minecraft_version %}
+{% when '1.19.2', '1.19.4', '1.20' %}
+    // Any artifact can be supplied so long as it has a "userdev" classifier artifact and is a compatible patcher artifact.
+    // The "userdev" classifier will be requested and setup by ForgeGradle.
+    // If the group id is "net.minecraft" and the artifact id is one of ["client", "server", "joined"],
+    // then special handling is done to allow a setup of a vanilla dependency without the use of an external repository.
+    //noinspection VulnerableLibrariesLocal
+    minecraft "net.minecraftforge:forge:${minecraft_version}-${neo_version}"
+{% when '1.20.1' %}
+    // Any artifact can be supplied so long as it has a "userdev" classifier artifact and is a compatible patcher artifact.
+    // The "userdev" classifier will be requested and setup by ForgeGradle.
+    // If the group id is "net.minecraft" and the artifact id is one of ["client", "server", "joined"],
+    // then special handling is done to allow a setup of a vanilla dependency without the use of an external repository.
+    minecraft "net.neoforged:forge:${minecraft_version}-${neo_version}"
+{% when '1.20.2', '1.20.3', '1.20.4', '1.21', '1.21.1', '26.1.2' %}
+    // Depending on the plugin applied there are several options. We will assume you applied the userdev plugin as shown above.
+    // The group for userdev is net.neoforged, the module name is neoforge, and the version is the same as the neoforge version.
+    // You can however also use the vanilla plugin (net.neoforged.gradle.vanilla) to use a version of Minecraft without the neoforge loader.
+    // And its provides the option to then use net.minecraft as the group, and one of; client, server or joined as the module name, plus the game version as version.
+    // For all intends and purposes: You can treat this dependency as if it is a normal library you would use.
+    implementation "net.neoforged:neoforge:${neo_version}"
+{% endcase %}
+
+    // Apply Mixin AP
+    annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
+
+    // Example mod dependency with JEI - using fg.deobf() ensures the dependency is remapped to your development mappings
+    // The JEI API is declared for compile time use, while the full JEI artifact is used at runtime
+{% case minecraft_version %}
+{% when '1.19.2', '1.19.4', '1.20', '1.20.1' %}
+    // compileOnly fg.deobf("mezz.jei:jei-${mc_version}-common-api:${jei_version}")
+    // compileOnly fg.deobf("mezz.jei:jei-${mc_version}-forge-api:${jei_version}")
+    // runtimeOnly fg.deobf("mezz.jei:jei-${mc_version}-forge:${jei_version}")
+{% when '1.20.2', '1.20.3', '1.20.4', '1.21', '1.21.1', '26.1.2' %}
+    // compileOnly "mezz.jei:jei-${mc_version}-common-api:${jei_version}"
+    // compileOnly "mezz.jei:jei-${mc_version}-forge-api:${jei_version}"
+    // runtimeOnly "mezz.jei:jei-${mc_version}-forge:${jei_version}"
+{% endcase %}
+
+    // Example mod dependency using a mod jar from ./libs with a flat dir repository
+    // This maps to ./libs/coolmod-${mc_version}-${coolmod_version}.jar
+    // The group id is ignored when searching -- in this case, it is "blank"
+{% case minecraft_version %}
+{% when '1.19.2', '1.19.4', '1.20', '1.20.1' %}
+    // implementation fg.deobf("blank:coolmod-${mc_version}:${coolmod_version}")
+{% when '1.20.2', '1.20.3', '1.20.4', '1.21', '1.21.1', '26.1.2' %}
+    // implementation "blank:coolmod-${mc_version}:${coolmod_version}"
+
+    // Example mod dependency using a file as dependency
+    // implementation files("libs/coolmod-${mc_version}-${coolmod_version}.jar")
+
+    // Example project dependency using a sister or child project:
+    // implementation project(":myproject")
+{% endcase %}
+
+    // For more info:
+    // http://www.gradle.org/docs/current/userguide/artifact_dependencies_tutorial.html
+    // http://www.gradle.org/docs/current/userguide/dependency_management.html
+
+{% case minecraft_version %}
+{% when '1.19.2', '1.19.4', '1.20', '1.20.1' %}
+    antlr 'org.antlr:antlr4:4.9.1'
+{% when '1.20.2', '1.20.3', '1.20.4', '1.21', '1.21.1' %}
+    antlr 'org.antlr:antlr4:4.13.1'
+{% when '26.1.2' %}
+    antlr 'org.antlr:antlr4:4.13.1'
+    jarJar(implementation('org.antlr:antlr4-runtime:4.13.1')) {
+        version {
+            strictly '[4.13.1]'
+        }
+    }
+{% endcase %}
+    testImplementation 'com.github.javaparser:javaparser-symbol-solver-core:3.26.4'
+{% case minecraft_version %}
+{% when '1.19.2', '1.19.4', '1.20', '1.20.1', '1.20.2', '1.20.3', '1.20.4', '1.21', '1.21.1' %}
+    testImplementation 'org.junit.jupiter:junit-jupiter-api:5.8.1'
+    testRuntimeOnly 'org.junit.jupiter:junit-jupiter-engine:5.8.1'
+
+    // https://github.com/ollama4j/ollama4j
+{% when '26.1.2' %}
+    testImplementation 'org.junit.jupiter:junit-jupiter-api:5.8.1'
+    testRuntimeOnly 'org.junit.jupiter:junit-jupiter-engine:5.8.1'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher:1.8.1'
+
+    // https://github.com/ollama4j/ollama4j
+{% endcase %}
+//    jarJar(implementation("io.github.ollama4j:ollama4j")) {
+//        version {
+//            strictly "[1.0.100]"
+//        }
+//    }
+
+    // add benchmarking dependencies
+    testImplementation 'org.openjdk.jmh:jmh-core:1.37'
+    testImplementation 'org.openjdk.jmh:jmh-generator-annprocess:1.37'
+    testImplementation 'org.openjdk.jmh:jmh-generator-bytecode:1.37'
+    testAnnotationProcessor 'org.openjdk.jmh:jmh-generator-annprocess:1.37'
+{% case minecraft_version %}
+{% when '1.19.2' %}
+
+    runtimeOnly fg.deobf("curse.maven:the-one-probe-245211:3927520") //TheOneProbe - 1.19-6.2.1
+
+    compileOnly fg.deobf('mezz.jei:jei-1.19.2-forge:11.6.0.1018')
+    runtimeOnly fg.deobf('mezz.jei:jei-1.19.2-forge:11.6.0.1018')
+//    runtimeOnly fg.deobf("curse.maven:jei-238222:3944627") //jei-1.19.2-forge-11.2.0.256.jar
+
+
+    runtimeOnly fg.deobf("curse.maven:powah-633483:4729361") // [FORGE 1.19.2] v4.0.11
+    runtimeOnly fg.deobf("curse.maven:cloth-config-348521:4973444") // [Forge 1.19-1.19.2] v8.3.115
+
+    runtimeOnly fg.deobf("curse.maven:ato-405593:4046926") // alltheores-2.0.2-1.19.2-43.1.3.jar
+
+    // https://www.curseforge.com/minecraft/mc-mods/tool-kit/files/3933949
+    runtimeOnly fg.deobf("curse.maven:tool-kit-324888:3933949")
+
+    runtimeOnly fg.deobf("curse.maven:ftb-library-404465:4661834") // ftb-library-forge-1902.4.1-build.236.jar
+    runtimeOnly fg.deobf("curse.maven:architectury-api-419699:5137942") // [Forge 1.19.2] v6.6.92
+
+//    https://www.curseforge.com/minecraft/mc-mods/ex-pattern-provider/files/5250574
+    runtimeOnly fg.deobf("curse.maven:ex-pattern-provider-892005:5250574") // ExtendedAE-1.19-0.2.2-forge.jar
+
+
+    // was causing issues on runServer when joining
+//    runtimeOnly fg.deobf("curse.maven:toast-control-271740:4028343") // ToastControl-1.19.2-7.0.0.jar
+//    runtimeOnly fg.deobf("curse.maven:placebo-283644:5180198") // Placebo-1.19.2-7.4.0.jar
+
+
+def runningRunData = gradle.startParameter.taskNames.any { it.toLowerCase().contains('rundata') }
+if (!runningRunData) {
+    // Mouse Tweaks crashes in datagen (accesses Minecraft instance during mod init).
+    // Avoid adding it to the classpath when running `runData`.
+    runtimeOnly fg.deobf("curse.maven:mouse-tweaks-60089:3871353") // [1.19+] Mouse Tweaks 2.23 Forge
+}
+
+    runtimeOnly fg.deobf("curse.maven:inventory-essentials-368825:4751198")
+    // inventoryessentials-forge-1.19.2-5.4.0.jar
+    runtimeOnly fg.deobf("curse.maven:balm-531761:4751735") // balm-forge-1.19.2-4.6.0.jar
+
+    runtimeOnly fg.deobf("curse.maven:construction-wand-399558:4455719") // constructionwand-1.19.2-2.10.jar
+    runtimeOnly fg.deobf("curse.maven:worldedit-225608:3922622") // WorldEdit 7.2.12 (Forge/Fabric for MC 1.19.2)
+
+    // disable because the seed recipes don't work in phyto without additional scripts
+//    runtimeOnly fg.deobf("curse.maven:mystical-agriculture-246640:5225677") // MysticalAgriculture-1.19.2-6.0.14.jar
+//    runtimeOnly fg.deobf("curse.maven:cucumber-272335:4773184") // Cucumber-1.19.2-6.0.10.jar
+
+    gametestImplementation fg.deobf("com.teamcofh:cofh_core:1.19.2-10.2.0.+")
+    runtimeOnly fg.deobf("com.teamcofh:cofh_core:1.19.2-10.2.0.+")
+
+    gametestImplementation fg.deobf("com.teamcofh:thermal_core:1.19.2-10.2.0.+")
+    runtimeOnly fg.deobf("com.teamcofh:thermal_core:1.19.2-10.2.0.+")
+
+    gametestImplementation fg.deobf("com.teamcofh:thermal_expansion:1.19.2-10.2.0.+")
+    runtimeOnly fg.deobf("com.teamcofh:thermal_expansion:1.19.2-10.2.0.+")
+
+    implementation fg.deobf("appeng:appliedenergistics2-forge:12.9.9")
+    compileOnly fg.deobf("appeng:appliedenergistics2-forge:12.9.9:api")
+
+
+    // don't use cursemaven for CoFH since the maven gives better IDE inspections
+//    // https://legacy.curseforge.com/minecraft/mc-mods/thermal-foundation/files/4382373
+//    // thermal_foundation-1.19.2-10.2.0.47.jar
+//    gametestImplementation fg.deobf("curse.maven:thermal-foundation-222880:4382373")
+//    runtimeOnly fg.deobf("curse.maven:thermal-foundation-222880:4382373")
+//
+//    // https://legacy.curseforge.com/minecraft/mc-mods/thermal-expansion/files/4382371
+//    // thermal_expansion-1.19.2-10.2.0.21.jar
+//    gametestImplementation fg.deobf("curse.maven:thermal-expansion-69163:4382371")
+//    runtimeOnly fg.deobf("curse.maven:thermal-expansion-69163:4382371")
+//
+//    // https://legacy.curseforge.com/minecraft/mc-mods/cofh-core/files
+//    // cofh_core-1.19.2-10.2.1.40.jar
+//    gametestImplementation fg.deobf("curse.maven:cofh-core-69162:4385216")
+//    runtimeOnly fg.deobf("curse.maven:cofh-core-69162:4385216")
+
+    runtimeOnly fg.deobf("curse.maven:titanium-287342:4152837") //titanium-1.19.2-3.7.1-24.jar
+    runtimeOnly fg.deobf("curse.maven:patchouli-306770:4031402") //Patchouli-1.19.2-77.jar
+    runtimeOnly fg.deobf("curse.maven:industrial-foregoing-266515:4459182")// industrial-foregoing-1.19.2-3.3.2.3-5.jar
+    gametestImplementation fg.deobf("curse.maven:industrial-foregoing-266515:4459182")
+    gametestImplementation fg.deobf("curse.maven:titanium-287342:4152837") //titanium-1.19.2-3.7.1-24.jar
+    gametestImplementation fg.deobf("curse.maven:patchouli-306770:4031402") //Patchouli-1.19.2-77.jar
+
+    implementation fg.deobf("curse.maven:mekanism-268560:4644795") //Mekanism-1.19.2-10.3.9.13.jar
+    implementation "mekanism:Mekanism:1.19.2-10.3.8.477:api"
+
+    // https://legacy.curseforge.com/minecraft/mc-mods/sophisticated-core/files/4503931
+    // sophisticatedcore-1.19.2-0.5.51.251.jar
+    gametestImplementation fg.deobf("curse.maven:sophisticated-core-618298:4503931")
+    runtimeOnly fg.deobf("curse.maven:sophisticated-core-618298:4503931")
+
+    // https://www.curseforge.com/minecraft/mc-mods/sophisticated-storage/files/4503929
+    // sophisticatedstorage-1.19.2-0.6.29.335.jar
+    gametestImplementation fg.deobf("curse.maven:sophisticated-storage-619320:4503929")
+    runtimeOnly fg.deobf("curse.maven:sophisticated-storage-619320:4503929")
+
+    runtimeOnly fg.deobf("curse.maven:extreme-sound-muffler-363363:4821189")
+    // Extreme sound muffler 3.39 - Forge 1.19.2
+
+    implementation fg.deobf("curse.maven:botania-225643:5608807") // Botania-1.19.2-440.2-FORGE.jar
+    implementation fg.deobf("curse.maven:ars-nouveau-401955:5171729") // ars_nouveau-1.19.2-3.23.0.jar
+    implementation fg.deobf("curse.maven:curios-309927:5494603") // curios-forge-1.19.2-5.1.6.3.jar
+
+    implementation fg.deobf("curse.maven:flux-networks-248020:4620438") // Flux-Networks-1.19.2-7.1.4
+    implementation fg.deobf("curse.maven:project-e-226410:4860858") // ProjectE-1.19.2-PE1.1.0.jar
+
+
+    implementation fg.deobf("curse.maven:dank-storage-335673:4395369") // dankstorage-1.19.2-5.1.6.jar
+
+    runtimeOnly fg.deobf("curse.maven:tinkers-construct-74072:6044827") // Tinkers' Construct 3.8.5.58 for 1.19.2
+    runtimeOnly fg.deobf("curse.maven:mantle-74924:6044700") // Mantle 1.10.48 for 1.19.2
+
+    runtimeOnly fg.deobf("curse.maven:sodium-394468:3957319")// Sodium 0.4.4+mc1.19.2
+
+//    runtimeOnly fg.deobf("curse.maven:borderless-window-378979:3906414")// Borderless Window 1.19.3 // doesn't work :P
+
+    runtimeOnly fg.deobf("curse.maven:quark-243121:4812006")// Quark-3.4-418.jar
+    runtimeOnly fg.deobf("curse.maven:AutoRegLib-250363:4100299")// AutoRegLib-1.8.2-55.jar
+
+    runtimeOnly fg.deobf("curse.maven:ok-zoomer-631278:4081277")// okzoomer-forge-1.19-2.1.1.jar
+
+
+
+}
+{% when '1.19.4' %}
+
+    runtimeOnly fg.deobf("curse.maven:the-one-probe-245211:4442439") //TheOneProbe - 1.19.4-8.0.0
+
+    compileOnly fg.deobf('mezz.jei:jei-1.19.4-forge:13.1.0.16')
+    runtimeOnly fg.deobf('mezz.jei:jei-1.19.4-forge:13.1.0.16')
+}
+{% when '1.20' %}
+
+    runtimeOnly fg.deobf("curse.maven:the-one-probe-245211:4579432") //TheOneProbe - 1.20.0-9.0.0
+
+    compileOnly fg.deobf('mezz.jei:jei-1.20-forge:14.0.0.11')
+    runtimeOnly fg.deobf('mezz.jei:jei-1.20-forge:14.0.0.11')
+}
+{% when '1.20.1' %}
+
+    runtimeOnly fg.deobf("curse.maven:the-one-probe-245211:4629624") //TheOneProbe - 1.20.1-10.0.1
+
+    runtimeOnly fg.deobf("curse.maven:ftb-chunks-314906:5378090") //ftb-chunks-forge-2001.3.1.jar
+    runtimeOnly fg.deobf("curse.maven:architectury-api-419699:5137938") //[Forge 1.20(.1)] v9.2.14
+    runtimeOnly fg.deobf("curse.maven:ftb-library-forge-404465:5364190") //ftb-library-forge-2001.2.2.jar
+    runtimeOnly fg.deobf("curse.maven:ftb-ranks-forge-314905:4596742") //ftb-ranks-forge-2001.1.3.jar
+    runtimeOnly fg.deobf("curse.maven:ftb-teams-forge-404468:5267190") //ftb-teams-forge-2001.3.0.jar
+
+    // These are for testing BiggerReactors to deduce problems with capabilities not being invalidated.
+    // The power plug for the reactor was not working in programs after logging out and in on a server.
+    // These are commented out because they cause problems with runData.
+//    runtimeOnly fg.deobf("curse.maven:bigger-reactors-407780:4883087") //biggerreactors-1.20.1-0.6.0-beta.10.4.jar
+//    runtimeOnly fg.deobf("curse.maven:phosphophyllite-412551:5122727") //phosphophyllite-1.20.1-0.7.0-alpha.0.1.jar
+//    runtimeOnly fg.deobf("curse.maven:quartz-552262:5122746") //quartz-1.20.1-0.2.0-alpha.0.1.jar
+
+
+    compileOnly fg.deobf('mezz.jei:jei-1.20.1-forge:15.12.3.54')
+    runtimeOnly fg.deobf('mezz.jei:jei-1.20.1-forge:15.12.3.54')
+
+    implementation fg.deobf("curse.maven:mekanism-268560:4807067") //Mekanism-1.20.1-10.4.2.16.jar
+    implementation "mekanism:Mekanism:1.20.1-10.4.2.16:api"
+}
+{% when '1.20.2', '1.20.3' %}
+}
+{% when '1.20.4' %}
+
+
+
+    runtimeOnly "curse.maven:easy-villagers-400514:5153632" // Easy Villagers 1.20.4-1.1.4
+
+
+    implementation "curse.maven:mekanism-268560:5316226" //Mekanism-1.20.4-10.5.20.41.jar
+    implementation "mekanism:Mekanism:1.20.4-10.5.20.41:api"
+}
+{% when '1.21' %}
+
+//    runtimeOnly "curse.maven:easy-villagers-400514:5153632" // Easy Villagers 1.20.4-1.1.4
+
+    implementation "mezz.jei:jei-1.21-neoforge:19.8.2.99"
+
+
+    implementation "curse.maven:mekanism-268560:5552293" //Mekanism-1.21-10.6.6.53.jar
+    implementation "mekanism:Mekanism:1.21-10.6.6.53:api"
+}
+{% when '1.21.1' %}
+
+//    runtimeOnly "curse.maven:easy-villagers-400514:5153632" // Easy Villagers 1.20.4-1.1.4
+
+    implementation "mezz.jei:jei-1.21.1-neoforge:19.25.0.325"
+
+    implementation "curse.maven:mekanism-268560:5656332" // Mekanism-1.21.1-10.7.4.60.jar
+    implementation "mekanism:Mekanism:1.21.1-10.7.4.60:api"
+
+    implementation "curse.maven:spark-361579:5759671" // spark-1.10.109-neoforge.jar
+
+    implementation "curse.maven:extreme-reactors-250277:6772850" // ExtremeReactors2-1.21.1-2.4.24.jar
+    implementation "curse.maven:zerocore-247921:6648746" // ZeroCore2-1.21.1-2.4.18.jar
+
+
+    implementation 'org.appliedenergistics:appliedenergistics2:19.2.15'
+    compileOnly "org.appliedenergistics:appliedenergistics2:19.2.15:api"
+
+    implementation "curse.maven:building-gadgets-298187:6850515"
+}
+{% when '26.1.2' %}
+
+//    runtimeOnly "curse.maven:easy-villagers-400514:5153632" // Easy Villagers 1.20.4-1.1.4
+
+    implementation "mezz.jei:jei-26.1.2-neoforge:29.5.0.27"
+    implementation "curse.maven:jade-324717:8068368"
+
+    //implementation "curse.maven:mekanism-268560:5656332" // Mekanism-1.21.1-10.7.4.60.jar
+    implementation "mekanism:Mekanism:26.1.2-10.8.0.86"
+    compileOnly "mekanism:Mekanism:26.1.2-10.8.0.86:api"
+
+    //implementation "curse.maven:spark-361579:5759671" // spark-1.10.109-neoforge.jar
+
+    //implementation "curse.maven:extreme-reactors-250277:6772850" // ExtremeReactors2-1.21.1-2.4.24.jar
+    //implementation "curse.maven:zerocore-247921:6648746" // ZeroCore2-1.21.1-2.4.18.jar
+
+
+    implementation 'org.appliedenergistics:appliedenergistics2:26.1.8-alpha'
+    //compileOnly "org.appliedenergistics:appliedenergistics2:19.2.15:api"
+
+    //implementation "curse.maven:building-gadgets-298187:6850515"
+}
+{% endcase %}
+{% endif %}
+
+ext.sfmDependenciesConfigured = true

@@ -1,0 +1,20 @@
+if (project.ext.has('sfmJavaToolchainConfigured')) {
+    throw new GradleException("java-toolchain.gradle must not be applied more than once")
+}
+
+if (!project.ext.has('sfmPluginsConfigured')) {
+    throw new GradleException("java-toolchain.gradle requires plugins.gradle to be applied first")
+}
+
+ext.sfmJavaToolchainVersion = project.minecraft_version.toString()
+
+{% case minecraft_version %}
+{% when '1.19.2', '1.19.4', '1.20', '1.20.1', '1.20.2', '1.20.3', '1.20.4' %}
+java.toolchain.languageVersion = JavaLanguageVersion.of(17)
+{% when '1.21', '1.21.1' %}
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+{% when '26.1.2' %}
+java.toolchain.languageVersion = JavaLanguageVersion.of(25)
+{% endcase %}
+
+ext.sfmJavaToolchainConfigured = true

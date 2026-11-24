@@ -3,7 +3,7 @@ if (project.ext.has('sfmJavaCompilerConfigured')) {
 }
 
 if (!project.ext.has('sfmPluginsConfigured')) {
-    throw new GradleException("java-compiler.gradle requires versioned-plugins.gradle to be applied first")
+    throw new GradleException("java-compiler.gradle requires plugins.gradle to be applied first")
 }
 
 ext.sfmJavaCompilerConfigured = true

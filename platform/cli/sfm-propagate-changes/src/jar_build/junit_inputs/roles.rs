@@ -203,13 +203,9 @@ pub(super) fn exclusion_role(
     context: &ProjectionContext,
 ) -> eyre::Result<RoleBinding> {
     validate_collection_selection(selection, context)?;
-    let source_set = ["main", "test", "gametest"].into_iter().find(|set| {
-        witness.output
-            == format!(
-                "gradle/source-excludes/{}/{set}-java.txt",
-                context.minecraft_version
-            )
-    });
+    let source_set = ["main", "test", "gametest"]
+        .into_iter()
+        .find(|set| witness.output == format!("gradle/source-excludes/{set}-java.txt"));
     eyre::ensure!(
         source_set.is_some() && witness.source_path == role.path && witness.sha256 == role.sha256,
         "source-exclusion role path/output/version/hash does not match the unchanged recipe: {}",

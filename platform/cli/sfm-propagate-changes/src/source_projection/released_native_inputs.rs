@@ -519,36 +519,79 @@ pub(super) fn mirrored_role_paths() -> Result<BTreeSet<String>> {
         .collect())
 }
 
-// Preserve the historical review's hashes and lock identities while resolving its old file names.
+// Historical fixtures exercise the original dependency and artifact pins, including the
+// weak 26.1.2 lock. Only the Gradle layout used to supply those inputs has moved.
 #[cfg(test)]
 pub(crate) fn historical_configuration() -> Result<String> {
-    use super::core_inputs::CORE_ROOT;
+    static SNAPSHOT: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    if let Some(snapshot) = SNAPSHOT.get() {
+        return Ok(snapshot.clone());
+    }
     ensure!(
         sha256(REVIEW.as_bytes()) == REVIEW_SHA256,
         "historical fixture changed"
     );
-    let legacy_path =
-        regex::Regex::new(r#""platform/minecraft/core-liquid-template/build/([^"]+)""#)?;
-    let configuration = legacy_path.replace_all(REVIEW, |captures: &regex::Captures<'_>| {
-        let selector = &captures[1];
-        let output = if selector.starts_with("lockfiles/") {
-            "sfm-toolchain.lock.json"
-        } else if selector.ends_with("/gradle.properties") {
-            "gradle.properties"
-        } else if let Some((_, gradle_path)) = selector.split_once("/gradle/") {
-            return format!(r#""{CORE_ROOT}/gradle/{gradle_path}""#);
-        } else {
-            selector
-                .strip_prefix("shared/")
-                .or_else(|| selector.strip_prefix("standard/"))
-                .unwrap_or(selector)
-        };
-        format!(r#""{CORE_ROOT}/{output}""#)
-    });
-    Ok(configuration.replace(
-        "sfm:core_released_native_adapter_review@1",
-        "sfm:released_native_build_configuration@1",
-    ))
+    let mut historical: ReviewDocument = facet_json::from_str(REVIEW)?;
+    let layout = parse_configuration(include_str!(
+        "../../../../minecraft/build-configuration/released-native.json"
+    ))?;
+    historical.schema = layout.schema;
+    for recipe in &mut historical.targets {
+        let current = layout
+            .targets
+            .iter()
+            .find(|row| row.target == recipe.target)
+            .ok_or_else(|| eyre::eyre!("missing Gradle layout for {}", recipe.target))?;
+        recipe
+            .source_lock
+            .path
+            .clone_from(&current.source_lock.path);
+        recipe
+            .role_input_hashes
+            .clone_from(&current.role_input_hashes);
+        for witness in &mut recipe.source_excludes {
+            let name = witness.output.rsplit('/').next().unwrap_or_default();
+            let relocated = current
+                .source_excludes
+                .iter()
+                .find(|row| row.output.rsplit('/').next() == Some(name))
+                .ok_or_else(|| eyre::eyre!("missing source exclusion: {name}"))?;
+            ensure!(
+                witness.sha256 == relocated.sha256 && witness.patterns == relocated.patterns,
+                "historical source exclusion changed: {name}"
+            );
+            witness.output.clone_from(&relocated.output);
+            witness.source_path.clone_from(&relocated.source_path);
+        }
+        for role in &mut recipe.recorded_dependency_roles {
+            let relocated = current
+                .recorded_dependency_roles
+                .get(role.index)
+                .filter(|row| {
+                    row.index == role.index
+                        && row.notation == role.notation
+                        && row.configuration == role.configuration
+                })
+                .ok_or_else(|| {
+                    eyre::eyre!("missing historical Gradle dependency: {}", role.notation)
+                })?;
+            role.gradle_line = relocated.gradle_line;
+        }
+        for role in &mut recipe.released_gradle_supplements {
+            let relocated = current
+                .released_gradle_supplements
+                .iter()
+                .find(|row| {
+                    row.coordinate == role.coordinate && row.configuration == role.configuration
+                })
+                .ok_or_else(|| {
+                    eyre::eyre!("missing historical Gradle supplement: {}", role.coordinate)
+                })?;
+            role.gradle_line = relocated.gradle_line;
+        }
+    }
+    let result = facet_json::to_string(&historical)?;
+    Ok(SNAPSHOT.get_or_init(|| result).clone())
 }
 
 #[cfg(test)]

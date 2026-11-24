@@ -1659,7 +1659,7 @@ pub(super) mod tests {
             .receipt()
             .role_bindings
             .values()
-            .find(|binding| binding.output == "gradle/source-excludes/1.20.2/main-java.txt")
+            .find(|binding| binding.output == "gradle/source-excludes/main-java.txt")
             .ok_or_else(|| eyre::eyre!("original main exclusion role missing"))?;
         ensure!(
             binding.declared_template && binding.authored_sha256 != binding.raw_sha256,

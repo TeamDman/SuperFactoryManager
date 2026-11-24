@@ -29,6 +29,8 @@ sfm-propagate-changes --output-format json source project check --repo-root . --
 
 Use the path you want the generated project to have. For example, edit `core-liquid-template/settings.gradle` to change `settings.gradle` in a projection. Gradle creates `build/` when someone builds a generated project. Minecraft resources belong at their actual output paths, such as `src/main/resources/assets/sfm/`.
 
+Build configuration is split by purpose. For example, edit `gradle/dependencies.gradle` for dependencies and `gradle/plugins.gradle` for plugin application. Each projected file contains the choices for its Minecraft target. The wrapper and source-exclusion lists also live under `gradle/`. [Gradle templates](../platform/minecraft/core-liquid-template/gradle/)
+
 Open the corresponding file in the template to edit a Gradle property, a Java class, or a resource. The same rule applies to `gradle/wrapper/gradle-wrapper.jar`. Its first line, `{% project_file_encoding base64 %}`, tells the renderer to decode the selected body into the binary JAR. A binary shared by every target can live at its ordinary path as raw bytes.
 
 To generate a text file only in certain contexts, place `project_file_if` on its first line. Use more leading guards when all conditions must hold. The following guards select a launcher on two Minecraft targets when its runtime is enabled.
@@ -191,6 +193,8 @@ For additional native runtime options, use `game-test run-server --help` and
 invoke the CLI directly.
 
 ### Prepare release metadata for review
+
+The release comparison uses the previous published version as its baseline. [How we review a proposed release](CONTRIBUTING.md#how-we-review-a-proposed-release)
 
 Select one exact catalog projection and state the expected release version:
 

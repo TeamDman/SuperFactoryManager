@@ -3,7 +3,7 @@ if (project.ext.has('sfmIdeaModuleDownloadsConfigured')) {
 }
 
 if (!project.ext.has('sfmPluginsConfigured')) {
-    throw new GradleException("idea-module-downloads.gradle requires versioned-plugins.gradle to be applied first")
+    throw new GradleException("idea-module-downloads.gradle requires plugins.gradle to be applied first")
 }
 
 ext.sfmIdeaModuleDownloadsConfigured = true

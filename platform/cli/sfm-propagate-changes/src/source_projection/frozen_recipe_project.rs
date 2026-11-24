@@ -35,7 +35,7 @@ use std::str::from_utf8;
 use std::sync::Arc;
 const MAX_REVIEW_BYTES: usize = 512 * 1024;
 const LOCK_OUTPUT: &str = "sfm-toolchain.lock.json";
-const ROLE_INPUT_COUNT: usize = 13;
+const ROLE_INPUT_COUNT: usize = 12;
 pub(crate) const BUILD_GRADLE_TEMPLATE: &str =
     "platform/minecraft/core-liquid-template/build.gradle";
 
@@ -143,7 +143,7 @@ impl FrozenRecipeProject {
         &self,
         source_set: &str,
     ) -> Result<FrozenRecipeSourceExclusionPolicy> {
-        let relative = self.source_exclusion_relative(source_set)?;
+        let relative = Self::source_exclusion_relative(source_set)?;
         self.recheck(false)?;
         self.checked_source_exclusion_policy(source_set, relative)
     }
@@ -152,20 +152,17 @@ impl FrozenRecipeProject {
         &self,
         source_set: &str,
     ) -> Result<FrozenRecipeSourceExclusionPolicy> {
-        let relative = self.source_exclusion_relative(source_set)?;
+        let relative = Self::source_exclusion_relative(source_set)?;
         self.recheck_retained_authority()?;
         self.checked_source_exclusion_policy(source_set, relative)
     }
 
-    fn source_exclusion_relative(&self, source_set: &str) -> Result<String> {
+    fn source_exclusion_relative(source_set: &str) -> Result<String> {
         ensure!(
             matches!(source_set, "main" | "test" | "gametest" | "datagen"),
             "unknown frozen recipe source set: {source_set}"
         );
-        Ok(format!(
-            "gradle/source-excludes/{}/{source_set}-java.txt",
-            self.receipt.ownership.minecraft_version,
-        ))
+        Ok(format!("gradle/source-excludes/{source_set}-java.txt"))
     }
 
     fn checked_source_exclusion_policy(
@@ -501,7 +498,7 @@ pub(crate) fn select_frozen_recipe_for_project(project: &CatalogOwnedProject) ->
 
 /// Resolve a recipe witness to selected bytes. The root build script now has
 /// one template for both Gradle profiles. Its release body must still satisfy
-/// the original raw digest checked by the caller; the receipt also binds the
+/// the reviewed layout digest checked by the caller; the receipt also binds the
 /// authored template. Version properties retain their mod_version-only proof.
 fn selected_frozen_role<'a>(
     project: &'a CatalogOwnedProject,
@@ -702,7 +699,7 @@ pub(crate) mod tests {
     }
 
     /// Install only the small reviewed recipe index in a synthetic ownership
-    /// fixture. The real target/compiler/loader rows and thirteen role names
+    /// fixture. The real target/compiler/loader rows and twelve role names
     /// remain intact; only this target's lock binding names the synthetic input.
     /// This grants no native dependency preparation or execution capability.
     pub(crate) fn install_catalog_release_recipe_fixture(
@@ -742,7 +739,7 @@ pub(crate) mod tests {
     }
 
     // Reuse the shared isolated 20-context ownership fixture, then replace
-    // only the selected target's lock and thirteen roles with frozen bytes.
+    // only the selected target's lock and twelve roles with frozen bytes.
     // The historical 26.1.2 fixture supplies its original lock bytes.
     #[tracing::instrument(name = "frozen_recipe.fixture", skip_all)]
     fn fixture_for(recipe: &FrozenRecipeIndexRow) -> Result<Fixture> {
@@ -1027,7 +1024,7 @@ pub(crate) mod tests {
         let before = snapshot(&root)?;
         assert!(
             !root
-                .join("gradle/source-excludes/1.19.2/datagen-java.txt")
+                .join("gradle/source-excludes/datagen-java.txt")
                 .exists()
         );
         let policy = prepared.source_exclusion_policy("datagen")?;
@@ -1044,7 +1041,7 @@ pub(crate) mod tests {
         let key = Fixture::key(slot(&recipe)?, "release");
         let root = fixture.publish(&key);
         let prepared = prepare(&fixture, &key, &recipe)?;
-        let unowned = root.join("gradle/source-excludes/1.19.2/datagen-java.txt");
+        let unowned = root.join("gradle/source-excludes/datagen-java.txt");
         fs::write(
             &unowned,
             b"\xff{% untrusted patterns must never be read %}\n",
@@ -1068,7 +1065,7 @@ pub(crate) mod tests {
         let root = fixture.publish(&key);
         let prepared = prepare(&fixture, &key, &recipe)?;
         for source_set in ["main", "test", "gametest"] {
-            let relative = format!("gradle/source-excludes/1.19.2/{source_set}-java.txt");
+            let relative = format!("gradle/source-excludes/{source_set}-java.txt");
             let policy = prepared.source_exclusion_policy(source_set)?;
             assert_eq!(policy.output.as_deref(), Some(relative.as_str()));
             assert_eq!(
@@ -1097,7 +1094,7 @@ pub(crate) mod tests {
             let recipe = primary_recipe()?;
             let fixture = fixture_for(&recipe)?;
             let key = Fixture::key(slot(&recipe)?, "release");
-            let canonical = format!("gradle/source-excludes/1.19.2/{source_set}-java.txt");
+            let canonical = format!("gradle/source-excludes/{source_set}-java.txt");
             let path = fixture.repository().join(authored_input_path(&canonical));
             let relocated_output = format!("gradle/relocated-{source_set}-exclusions.txt");
             let mut template =
@@ -1149,8 +1146,8 @@ pub(crate) mod tests {
                     .values()
                     .map(|binding| binding.output.as_str())
                     .collect::<BTreeSet<_>>();
-                assert!(outputs.contains("gradle/dependencies/1.21/dependencies.gradle"));
-                assert!(outputs.contains("gradle/java-toolchain/1.21/java-toolchain.gradle"));
+                assert!(outputs.contains("gradle/dependencies.gradle"));
+                assert!(outputs.contains("gradle/java-toolchain.gradle"));
                 assert!(outputs.contains("gradle.properties"));
             }
         }
@@ -1205,10 +1202,7 @@ pub(crate) mod tests {
         let recipe = primary_recipe()?;
         let mut fixture = fixture_for(&recipe)?;
         let key = Fixture::key(slot(&recipe)?, "release");
-        let output = format!(
-            "gradle/source-excludes/{}/main-java.txt",
-            recipe.minecraft_version
-        );
+        let output = String::from("gradle/source-excludes/main-java.txt");
         let collected = fixture.collect(&key)?;
         let artifact = &collected.artifacts()[&output];
         let source = authored_input_selector(&artifact.source_path)?.to_owned();
@@ -2026,7 +2020,7 @@ pub(crate) mod tests {
             assert_eq!(retained.output, strict.output);
             assert_eq!(retained.patterns, strict.patterns);
         }
-        let unowned = root.join("gradle/source-excludes/1.19.2/datagen-java.txt");
+        let unowned = root.join("gradle/source-excludes/datagen-java.txt");
         fs::write(unowned, b"\xff{% untrusted physical policy %}\n")?;
         let datagen = prepared.retained_source_exclusion_policy("datagen")?;
         assert!(datagen.patterns.is_empty());
@@ -2034,7 +2028,7 @@ pub(crate) mod tests {
         for unknown in ["unknown", "generated", "../main", ""] {
             assert!(prepared.retained_source_exclusion_policy(unknown).is_err());
         }
-        let relative = "gradle/source-excludes/1.19.2/main-java.txt";
+        let relative = "gradle/source-excludes/main-java.txt";
         fs::write(root.join(relative), b"unreviewed exclusions\n")?;
         assert!(prepared.retained_source_exclusion_policy("main").is_err());
         Ok(())

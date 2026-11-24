@@ -665,7 +665,7 @@ mod static_java_catalog_tests {
             )
             .expect("generated test source should be written");
         }
-        let excludes_path = project_root.join("gradle/source-excludes/1.21/test-java.txt");
+        let excludes_path = project_root.join("gradle/source-excludes/test-java.txt");
         fs::create_dir_all(
             excludes_path
                 .parent()

@@ -1,0 +1,18 @@
+if (project.ext.has('sfmMixinConfigured')) {
+    throw new GradleException("mixin.gradle must not be applied more than once")
+}
+
+if (!project.ext.has('sfmSourceSetsConfigured')) {
+    throw new GradleException("mixin.gradle requires source-sets.gradle to be applied first")
+}
+
+ext.sfmMixinVersion = project.minecraft_version.toString()
+
+// this is handled in mods.toml from 1.20.2+
+//mixin {
+//    add sourceSets.main, "sfm.refmap.json"
+//    config "sfm.mixins.json"
+//    debug.verbose = true
+//}
+
+ext.sfmMixinConfigured = true

@@ -6,16 +6,17 @@ cache admission, generated-project writes, or binary-equivalence assertion.
 """
 import argparse
 import concurrent.futures
-import hashlib
 import json
 from pathlib import Path
 import subprocess
-import tarfile
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from historical_gradle_layout import PREFIX, archived_project_hashes, digest as sha, identity, project_differences
 
 
 HISTORICAL = '25fec27456508a0bc2e70569e15a9bf2fc1d2d17'  # Last pre-demo 4.34 projection tree; resolved in receipt.
 BEFORE = 'c969392e9e4b1eb77e70755778fad5dd43f01f06'
-PREFIX = 'platform/minecraft/projections/'
 HISTORICAL_IDE_PATHS = ('codestyles/Default.xml', 'intellij-java-code-style.xml')
 HISTORICAL_IDE_SHA256 = '60dc3c06a306c9e8b5b75c5291da4c2a5ffffb3575017089dc43d47ff51d79e0'
 SEARCH = 'src/test/java/ca/teamdman/sfml/test/SFMLTests.java'
@@ -31,33 +32,8 @@ DEMO = MANAGED + [
 ]
 
 
-def sha(data):
-    return hashlib.sha256(data).hexdigest()
-
-
-def identity(files):
-    """Hash canonical sorted path/hash records; includes set membership."""
-    return sha(json.dumps(files, sort_keys=True, separators=(',', ':')).encode())
-
-
 def git(root, *args):
     return subprocess.check_output(['git', *args], cwd=root)
-
-
-def tree_hashes(root, revision, family):
-    prefix = PREFIX + family + '/'
-    child = subprocess.Popen(['git', 'archive', revision, prefix], cwd=root,
-                             stdout=subprocess.PIPE)
-    files = {}
-    with tarfile.open(fileobj=child.stdout, mode='r|') as archive:
-        for entry in archive:
-            if entry.isdir():
-                continue
-            assert entry.isfile() and entry.name.startswith(prefix), entry.name
-            assert entry.size <= 16 * 1024 * 1024, entry.name
-            files[entry.name.removeprefix(PREFIX)] = sha(archive.extractfile(entry).read())
-    assert child.wait(timeout=30) == 0
-    return files
 
 
 def main():
@@ -81,8 +57,8 @@ def main():
         catalog = json.loads((root / 'platform/minecraft/projections.json').read_text())
         keys = sorted(k for k in catalog if k.startswith(('sfm-4.34.0/', 'sfm-4.35.0/')))
         assert len(keys) == 20
-        expected = tree_hashes(root, historical, 'sfm-4.34.0')
-        expected.update(tree_hashes(root, BEFORE, 'sfm-4.35.0'))
+        expected = archived_project_hashes(root, historical, 'sfm-4.34.0')
+        expected.update(archived_project_hashes(root, BEFORE, 'sfm-4.35.0'))
         receipt['pinned_project_tree_sha256'] = identity(expected)
         receipt['retired_ide_exports'] = dict.fromkeys(HISTORICAL_IDE_PATHS, HISTORICAL_IDE_SHA256)
         datagen_caches = sorted(path for path in expected if '/src/generated/resources/.cache/' in path)
@@ -116,10 +92,9 @@ def main():
                       ('build', '.gradle', 'run') and not p.name.startswith('.sfm')
                       and not p.relative_to(root / PREFIX / key).is_relative_to('src/generated/resources/.cache')}
             # Compare complete authored output membership, not only changed Java.
-            mismatches = [p for p in sorted(rendered.keys() | wanted.keys())
-                          if rendered.get(p) != wanted.get(p)]
-            disk_mismatches = [p for p in sorted(stored.keys() | wanted.keys())
-                               if stored.get(p) != wanted.get(p)]
+            target = key.split('/mc-', 1)[1]
+            mismatches = project_differences(target, wanted, rendered)
+            disk_mismatches = project_differences(target, wanted, stored)
             assert not report['writes_performed']
             assert all(p in report['omitted_source_paths'] for p in DEMO), key
             record = {'selected_files': len(rendered),

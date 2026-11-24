@@ -1,0 +1,21 @@
+if (project.ext.has('sfmConfigurationsConfigured')) {
+    throw new GradleException("configurations.gradle must not be applied more than once")
+}
+
+if (!project.ext.has('sfmSourceSetsConfigured')) {
+    throw new GradleException("configurations.gradle requires source-sets.gradle to be applied first")
+}
+
+ext.sfmConfigurationsVersion = project.minecraft_version.toString()
+
+def extendConfigurations = { Configuration base, Configuration... configurations ->
+    configurations.each { it.extendsFrom(base) }
+}
+
+configurations {
+    extendConfigurations(implementation, gametestImplementation, testImplementation, datagenImplementation)
+    extendConfigurations(compileOnly, gametestCompileOnly, testCompileOnly, datagenCompileOnly)
+    extendConfigurations(runtimeOnly, gametestRuntimeOnly, testRuntimeOnly, datagenRuntimeOnly)
+}
+
+ext.sfmConfigurationsConfigured = true

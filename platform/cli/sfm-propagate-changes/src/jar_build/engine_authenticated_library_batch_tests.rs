@@ -66,7 +66,7 @@ mod authenticated_library_batch_integration_tests {
                 frozen.dependencies().receipt().source_lock_sha256,
                 ORIGINAL_LOCK_SHA256,
             );
-            assert_eq!(frozen.receipt().role_bindings.len(), 13);
+            assert_eq!(frozen.receipt().role_bindings.len(), 12);
             let runtime = owner.repository().join("isolated-library-fixture");
             fs::create_dir_all(runtime.join("libraries"))?;
             fs::create_dir_all(runtime.join("sdk/bin"))?;

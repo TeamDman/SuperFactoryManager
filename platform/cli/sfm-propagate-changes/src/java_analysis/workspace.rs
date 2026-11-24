@@ -7,6 +7,7 @@ use super::JavaSourceRootOutput;
 use super::JavaSourceSetOutput;
 use super::JdkSourceDomainState;
 use super::is_excluded_java_source;
+use super::java_toolchain_script_path;
 use super::read_version_source_excludes;
 use crate::branch_targets::select_single_worktree_target;
 use crate::cancellation::CancellationToken;
@@ -965,11 +966,7 @@ fn canonical_absolute_path(path: &Path) -> eyre::Result<PathBuf> {
 }
 
 fn read_java_release(minecraft_dir: &Path, minecraft_version: &str) -> eyre::Result<String> {
-    let path = minecraft_dir
-        .join("gradle")
-        .join("java-toolchain")
-        .join(minecraft_version)
-        .join("java-toolchain.gradle");
+    let path = java_toolchain_script_path(minecraft_dir, minecraft_version)?;
     let input =
         fs::read_to_string(&path).wrap_err_with(|| format!("Failed to read {}", path.display()))?;
     let marker = "JavaLanguageVersion.of(";
@@ -1211,7 +1208,7 @@ mod tests {
         let main_root = project_root.join("src/main/java/example");
         let test_root = project_root.join("src/test/java/example");
         let antlr_root = project_root.join("build/generated-src/antlr/main/example");
-        let toolchain_root = project_root.join("gradle/java-toolchain/1.21");
+        let toolchain_root = project_root.join("gradle");
         std::fs::create_dir_all(&main_root).expect("main source root");
         std::fs::create_dir_all(&test_root).expect("test source root");
         std::fs::create_dir_all(&antlr_root).expect("generated ANTLR source root");
@@ -1254,7 +1251,7 @@ mod tests {
             "package example; public class GeneratedLexer {}",
         )
         .expect("generated ANTLR Java source");
-        let excludes_path = project_root.join("gradle/source-excludes/1.21/main-java.txt");
+        let excludes_path = project_root.join("gradle/source-excludes/main-java.txt");
         std::fs::create_dir_all(excludes_path.parent().expect("excludes parent"))
             .expect("source excludes directory");
         std::fs::write(excludes_path, "example/Skip.java\n").expect("version source excludes");
@@ -1304,7 +1301,7 @@ mod tests {
             .path()
             .join("platform/minecraft/projections/fixture");
         let main_root = project_root.join("src/main/java/example");
-        let toolchain_root = project_root.join("gradle/java-toolchain/1.21");
+        let toolchain_root = project_root.join("gradle");
         std::fs::create_dir_all(&main_root).expect("main source root");
         std::fs::create_dir_all(&toolchain_root).expect("Java toolchain directory");
         std::fs::write(
@@ -1423,7 +1420,7 @@ mod tests {
             .path()
             .join("platform/minecraft/projections/fixture");
         let main_root = project_root.join("src/main/java/example");
-        let toolchain_root = project_root.join("gradle/java-toolchain/1.21");
+        let toolchain_root = project_root.join("gradle");
         std::fs::create_dir_all(&main_root).expect("main source root");
         std::fs::create_dir_all(&toolchain_root).expect("Java toolchain directory");
         std::fs::write(

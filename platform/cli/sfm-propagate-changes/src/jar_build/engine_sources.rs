@@ -694,16 +694,6 @@ fn read_source_excludes(
     Ok(excludes)
 }
 
-fn source_exclude_file_path(context: &ExecutionContext<'_>, source_set: &str) -> PathBuf {
-    context
-        .plan
-        .minecraft_dir
-        .join("gradle")
-        .join("source-excludes")
-        .join(context.plan.minecraft_version.as_str())
-        .join(format!("{source_set}-java.txt"))
-}
-
 fn source_exclusion_fingerprint_path(
     context: &ExecutionContext<'_>,
     source_set: &str,
@@ -726,7 +716,11 @@ fn source_exclusion_fingerprint_path(
                 .map(|relative| context.plan.minecraft_dir.join(relative))
         });
     }
-    let path = source_exclude_file_path(context, source_set);
+    let path = source_exclude_list_path(
+        &context.plan.minecraft_dir,
+        context.plan.minecraft_version.as_str(),
+        source_set,
+    )?;
     Ok(path.is_file().then_some(path))
 }
 

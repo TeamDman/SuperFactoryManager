@@ -1,0 +1,22 @@
+# External plugin marker coordinates.
+{% case minecraft_version %}
+{% when '1.19.2', '1.19.4' %}
+net.minecraftforge.gradle:net.minecraftforge.gradle.gradle.plugin:5.1.+
+{% when '1.20' %}
+net.minecraftforge.gradle:net.minecraftforge.gradle.gradle.plugin:[6.0,6.2)
+{% when '1.20.1' %}
+net.neoforged.gradle:net.neoforged.gradle.gradle.plugin:[6.0.18,6.2)
+{% when '1.20.2', '1.20.3', '1.20.4' %}
+net.neoforged.gradle.userdev:net.neoforged.gradle.userdev.gradle.plugin:7.0.57
+{% when '1.21' %}
+net.neoforged.gradle.userdev:net.neoforged.gradle.userdev.gradle.plugin:7.0.145
+{% when '1.21.1' %}
+net.neoforged.gradle.userdev:net.neoforged.gradle.userdev.gradle.plugin:7.0.192
+{% when '26.1.2' %}
+net.neoforged.gradle.userdev:net.neoforged.gradle.userdev.gradle.plugin:7.1.27
+{% endcase %}
+{% case minecraft_version %}
+{% when '1.19.2', '1.19.4', '1.20', '1.20.1' %}
+org.parchmentmc.librarian.forgegradle:org.parchmentmc.librarian.forgegradle.gradle.plugin:1.+
+org.spongepowered.mixin:org.spongepowered.mixin.gradle.plugin:0.7.+
+{% endcase %}

@@ -10,6 +10,11 @@ import subprocess
 import tempfile
 import unittest
 
+if __package__:
+    from .historical_gradle_layout import PREFIX, archived_project_hashes, digest, project_differences
+else:
+    from historical_gradle_layout import PREFIX, archived_project_hashes, digest, project_differences
+
 ROOT = Path(__file__).resolve().parents[1]
 CATALOG = json.loads((ROOT / 'platform/minecraft/projections.json').read_text())
 FEATURES = json.loads((ROOT / 'platform/minecraft/feature-definitions.json').read_text())
@@ -18,7 +23,7 @@ TARGETS = sorted({'1.21.0' if entry['minecraft_version'] == '1.21' else entry['m
 BASE = 'e2ba833b2b235835d69475b641e24b22bfd9551a'
 LOCAL_ISOLATION_WITNESS = 'ba81a01fd93147b6595c90a841af2aebc71eb789'
 HISTORICAL_IDE_PATHS = ('codestyles/Default.xml', 'intellij-java-code-style.xml')
-HISTORICAL_IDE_BLOB = 'eea1d9e650e1b6847b5b9b6eae48b78d6c3141fc'
+HISTORICAL_IDE_SHA256 = '60dc3c06a306c9e8b5b75c5291da4c2a5ffffb3575017089dc43d47ff51d79e0'
 # Native builds and GameTests leave ignored state beside the authored project.
 RUNTIME_PROJECT_DIRS = frozenset({'build', 'run', 'runGameTest', 'runGameTestPreview',
                                   'logs', '.gradle'})
@@ -64,17 +69,13 @@ class ActionServicesTests(unittest.TestCase):
         self.assertEqual(set(TARGETS), set(FEATURES['structured_action_results']['supported_targets']))
 
     def projected_witness(self, prefix):
-        tree = subprocess.check_output(['git', 'ls-tree', '-r', '--full-tree', BASE, '--', prefix],
-                                       cwd=ROOT, text=True)
-        files = {}
-        for line in tree.splitlines():
-            metadata, path = line.split('\t', 1)
-            files[path] = metadata.split()[2]
+        family = prefix.removeprefix(PREFIX).rstrip('/')
+        files = {PREFIX + path: sha for path, sha in archived_project_hashes(ROOT, BASE, family).items()}
         for target in TARGETS:
             for relative in HISTORICAL_IDE_PATHS:
                 path = f'{prefix}mc-{target}/{relative}'
-                self.assertEqual(files.pop(path), HISTORICAL_IDE_BLOB, path)
-        return {path: blob for path, blob in files.items()
+                self.assertEqual(files.pop(path), HISTORICAL_IDE_SHA256, path)
+        return {path: sha for path, sha in files.items()
                 if '/src/generated/resources/.cache/' not in path}
 
     def stored_release_paths(self, prefix):
@@ -93,19 +94,18 @@ class ActionServicesTests(unittest.TestCase):
                              for name in files if name != '.sfm-core-project.json')
         return paths
 
+    def assert_release_tree(self, prefix, historical):
+        stored = {path: digest((ROOT / path).read_bytes()) for path in self.stored_release_paths(prefix)}
+        for target in TARGETS:
+            root = f'{prefix}mc-{target}/'
+            with self.subTest(projection=root):
+                wanted = {p.removeprefix(root): h for p, h in historical.items() if p.startswith(root)}
+                actual = {p.removeprefix(root): h for p, h in stored.items() if p.startswith(root)}
+                self.assertEqual([], project_differences(target, wanted, actual))
+
     def test_plain_historical_tree(self):
         prefix = 'platform/minecraft/projections/sfm-4.34.0/'
-        expected = self.projected_witness(prefix)
-        for path in expected:
-            self.assertTrue((ROOT / path).is_file(), path)
-        hashes = subprocess.check_output(['git', 'hash-object', '--no-filters', '--stdin-paths'],
-                                         input=''.join(str(ROOT / path) + '\n' for path in expected),
-                                         cwd=ROOT, text=True).splitlines()
-        self.assertEqual(len(expected), len(hashes))
-        for (path, blob), actual in zip(expected.items(), hashes):
-            self.assertEqual(blob, actual, 'Historical release byte drift: ' + path)
-        self.assertEqual(set(expected), self.stored_release_paths(prefix), 'Historical file membership drift')
-
+        self.assert_release_tree(prefix, self.projected_witness(prefix))
 
     def test_fixed_release_changes_only_fixture_membership(self):
         prefix = 'platform/minecraft/projections/sfm-4.35.0/'
@@ -114,25 +114,17 @@ class ActionServicesTests(unittest.TestCase):
         fixtures = {prefix + "mc-" + target + "/" + name
                     for target in TARGETS for name in moved_names}
         expected = {}
-        for path, blob in self.projected_witness(prefix).items():
+        for path, sha in self.projected_witness(prefix).items():
             if path in fixtures:
                 self.assertFalse((ROOT / path).exists(), 'Regression fixture remains in plain release: ' + path)
             else:
                 # Local historical-isolation review restored this helper from
                 # the 4.34 witness before the action-service integration.
                 # The cloud base predates that correction.
-                expected[path] = (subprocess.check_output(
-                    ['git', 'rev-parse', f'{LOCAL_ISOLATION_WITNESS}:{path}'], cwd=ROOT, text=True
-                ).strip() if path.endswith('/src/test/java/ca/teamdman/sfml/test/SFMLTests.java')
-                                  else blob)
-                self.assertTrue((ROOT / path).is_file(), path)
-        hashes = subprocess.check_output(['git', 'hash-object', '--no-filters', '--stdin-paths'],
-                                         input=''.join(str(ROOT / path) + '\n' for path in expected),
-                                         cwd=ROOT, text=True).splitlines()
-        self.assertEqual(len(expected), len(hashes))
-        for (path, blob), actual in zip(expected.items(), hashes):
-            self.assertEqual(blob, actual, 'Unrelated fixed-release change: ' + path)
-        self.assertEqual(set(expected), self.stored_release_paths(prefix))
+                expected[path] = (digest(subprocess.check_output(
+                    ['git', 'show', f'{LOCAL_ISOLATION_WITNESS}:{path}'], cwd=ROOT
+                )) if path.endswith('/src/test/java/ca/teamdman/sfml/test/SFMLTests.java') else sha)
+        self.assert_release_tree(prefix, expected)
 
 
 if __name__ == '__main__':

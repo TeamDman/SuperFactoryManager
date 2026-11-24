@@ -1,0 +1,302 @@
+if (project.ext.has('sfmRunConfigurationsConfigured')) {
+    throw new GradleException("run-configurations.gradle must not be applied more than once")
+}
+
+if (!project.ext.has('sfmSourceSetsConfigured')) {
+    throw new GradleException("run-configurations.gradle requires source-sets.gradle to be applied first")
+}
+
+ext.sfmGameTestSelection = (
+        System.getProperty('sfm.gametestSelection')
+                ?: (project.findProperty('sfmGameTestSelection') as String)
+)?.trim()
+
+ext.sfmRunConfigurationsVersion = project.minecraft_version.toString()
+
+{% case minecraft_version %}
+{% when '1.19.2', '1.19.4', '1.20', '1.20.1' %}
+// Default run configurations.
+// These can be tweaked, removed, or duplicated as needed.
+def sfmGameTestSelection = project.sfmGameTestSelection
+def sfmMainIdeaModule = "${project.name}.main"
+def sfmDatagenIdeaModule = "${project.name}.datagen"
+
+minecraft {
+    runs {
+        client {
+            workingDirectory project.file('run')
+            ideaModule sfmMainIdeaModule
+
+            // Recommended logging data for a userdev environment
+            // The markers can be added/remove as needed separated by commas.
+            // "SCAN": For mods scan.
+            // "REGISTRIES": For firing of registry events.
+            // "REGISTRYDUMP": For getting the contents of all registries.
+            property 'forge.logging.markers', 'REGISTRIES'
+
+            // Recommended logging level for the console
+            // You can set various levels here.
+            // Please read: https://stackoverflow.com/questions/2031163/when-to-use-the-different-log-levels
+            property 'forge.logging.console.level', 'debug'
+
+            // Comma-separated list of namespaces to load gametests from. Empty = all namespaces.
+            property 'forge.enabledGameTestNamespaces', mod_id
+
+            // Ensure mixin dependencies play nice
+            property 'mixin.env.remapRefMap', 'true'
+            property 'mixin.env.refMapRemappingFile', "${buildDir}/createSrgToMcp/output.srg"
+
+            // https://github.com/ChiefArug/ThermalSysteams/blob/main/build.gradle#L27
+            // https://discord.com/channels/313125603924639766/983834532904042537/1089449308048343090
+            jvmArgs '-XX:+IgnoreUnrecognizedVMOptions', '-XX:+AllowRedefinitionToAddDeleteMethods'
+
+            mods {
+                "${mod_id}" {
+                    source sourceSets.main
+                    source sourceSets.gametest
+                }
+            }
+        }
+
+        client_teamy {
+            //noinspection GroovyAssignabilityCheck
+            parent runs.client
+            ideaModule sfmMainIdeaModule
+
+            // THIS CAN CAUSE PROBLEMS! DISABLE AND REGEN RUNS IF ENCOUNTERING WEIRD ISSUES!
+            // Plays nice with: https://github.com/JetBrains/JetBrainsRuntime/releases/tag/jbr-release-17.0.14b1367.22
+            // Causes problems with: jbrsdk_jcef-17.0.6-x64-b469
+            jvmArgs '-XX:+AllowEnhancedClassRedefinition', '-XX:+IgnoreUnrecognizedVMOptions', '-XX:+AllowRedefinitionToAddDeleteMethods'
+
+            args '--username', 'TeamDman', '--uuid', '83f1df8b-0ba3-4de0-8a26-e51a1fd74318', '--width', '1708', '--height', '960'
+        }
+
+        server {
+            workingDirectory project.file('runServer')
+            ideaModule sfmMainIdeaModule
+
+            property 'forge.logging.markers', 'REGISTRIES'
+
+            property 'forge.logging.console.level', 'debug'
+
+            property 'forge.enabledGameTestNamespaces', mod_id
+
+            property 'mixin.env.remapRefMap', 'true'
+            property 'mixin.env.refMapRemappingFile', "${buildDir}/createSrgToMcp/output.srg"
+
+{% if targets.mc_1_20_1 %}
+            if (sfmGameTestSelection) {
+                property 'sfm.gametestSelection', sfmGameTestSelection
+            }
+
+{% endif %}
+            jvmArgs '-XX:+IgnoreUnrecognizedVMOptions', '-XX:+AllowRedefinitionToAddDeleteMethods'
+
+            mods {
+                "${mod_id}" {
+                    source sourceSets.main
+                    source sourceSets.gametest
+                }
+            }
+        }
+
+        // This run config launches GameTestServer and runs all registered gametests, then exits.
+        // By default, the server will crash when no gametests are provided.
+        // The gametest system is also enabled by default for other run configs under the /test command.
+        gameTestServer {
+            workingDirectory project.file('runGameTest')
+            ideaModule sfmMainIdeaModule
+
+            property 'forge.logging.markers', 'REGISTRIES'
+
+            property 'forge.logging.console.level', 'debug'
+
+            property 'forge.enabledGameTestNamespaces', mod_id
+
+            property 'mixin.env.remapRefMap', 'true'
+            property 'mixin.env.refMapRemappingFile', "${buildDir}/createSrgToMcp/output.srg"
+{% if targets.mc_1_19_2 or targets.mc_1_19_4 or targets.mc_1_20 %}
+
+            if (sfmGameTestSelection) {
+                property 'sfm.gametestSelection', sfmGameTestSelection
+            }
+{% endif %}
+
+            jvmArgs '-XX:+IgnoreUnrecognizedVMOptions', '-XX:+AllowRedefinitionToAddDeleteMethods'
+
+            mods {
+                "${mod_id}" {
+                    source sourceSets.main
+                    source sourceSets.gametest
+                }
+            }
+        }
+
+        data {
+            workingDirectory project.file('runData')
+
+            property 'forge.logging.markers', 'REGISTRIES'
+
+            property 'forge.logging.console.level', 'debug'
+
+            property 'mixin.env.remapRefMap', 'true'
+            property 'mixin.env.refMapRemappingFile', "${buildDir}/createSrgToMcp/output.srg"
+
+            jvmArgs '-XX:+IgnoreUnrecognizedVMOptions', '-XX:+AllowRedefinitionToAddDeleteMethods'
+
+            // Specify the modid for data generation, where to output the resulting resource, and where to look for existing resources.
+            args '--mod', mod_id, '--all', '--output', file('src/generated/resources/'), '--existing', file('src/main/resources/')
+
+            ideaModule sfmDatagenIdeaModule
+
+            mods {
+                "${mod_id}" {
+                    source sourceSets.main
+                    source sourceSets.datagen
+                }
+            }
+        }
+    }
+}
+{% when '1.20.2', '1.20.3', '1.20.4', '1.21', '1.21.1', '26.1.2' %}
+// Default run configurations.
+// These can be tweaked, removed, or duplicated as needed.
+def sfmGameTestSelection = project.sfmGameTestSelection
+
+runs {
+    // applies to all the run configs below
+    configureEach {
+        // Recommended logging data for a userdev environment
+        // The markers can be added/remove as needed separated by commas.
+        // "SCAN": For mods scan.
+        // "REGISTRIES": For firing of registry events.
+        // "REGISTRYDUMP": For getting the contents of all registries.
+        systemProperty 'forge.logging.markers', 'REGISTRIES'
+
+        // Recommended logging level for the console
+        // You can set various levels here.
+        // Please read: https://stackoverflow.com/questions/2031163/when-to-use-the-different-log-levels
+        systemProperty 'forge.logging.console.level', 'debug'
+
+        // fix annoying dependency mixin problems
+        // systemProperty 'mixin.env.remapRefMap', 'true'
+        // systemProperty 'mixin.env.refMapRemappingFile', "${buildDir}/createSrgToMcp/output.srg"
+
+        // Enable JetBrains runtime hotswap support
+        jvmArguments '-XX:+IgnoreUnrecognizedVMOptions', '-XX:+AllowRedefinitionToAddDeleteMethods'
+
+        modSource project.sourceSets.main
+    }
+
+    client {
+        modSource project.sourceSets.gametest
+{% if targets.mc_26_1_2 %}
+        // IntelliJ should use the gametest module because this run includes gametest-only sources.
+        idea.primarySourceSet.set(project.sourceSets.gametest)
+{% endif %}
+        // Comma-separated list of namespaces to load gametests from. Empty = all namespaces.
+{% case minecraft_version %}
+{% when '1.20.2', '1.20.3', '1.20.4', '1.21' %}
+        systemProperty 'forge.enabledGameTestNamespaces', project.mod_id
+{% when '1.21.1', '26.1.2' %}
+        systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+{% endcase %}
+    }
+
+    client_teamy {
+//        https://discord.com/channels/313125603924639766/1232440595738529913/1246122881516048445
+{% case minecraft_version %}
+{% when '1.20.2', '1.20.3', '1.20.4', '1.21' %}
+        configure('client')
+{% when '1.21.1', '26.1.2' %}
+        runType 'client'
+{% endcase %}
+
+        modSource project.sourceSets.gametest
+{% if targets.mc_26_1_2 %}
+        // IntelliJ should use the gametest module because this run includes gametest-only sources.
+        idea.primarySourceSet.set(project.sourceSets.gametest)
+{% endif %}
+        // Comma-separated list of namespaces to load gametests from. Empty = all namespaces.
+{% case minecraft_version %}
+{% when '1.20.2', '1.20.3', '1.20.4', '1.21' %}
+        systemProperty 'forge.enabledGameTestNamespaces', project.mod_id
+{% when '1.21.1', '26.1.2' %}
+        systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+{% endcase %}
+
+        // THIS CAN CAUSE PROBLEMS! DISABLE AND REGEN RUNS IF ENCOUNTERING WEIRD ISSUES!
+        // Plays nice with: https://github.com/JetBrains/JetBrainsRuntime/releases/tag/jbr-release-17.0.14b1367.22
+        // Causes problems with: jbrsdk_jcef-17.0.6-x64-b469
+        jvmArguments '-XX:+AllowEnhancedClassRedefinition', '-XX:+IgnoreUnrecognizedVMOptions', '-XX:+AllowRedefinitionToAddDeleteMethods'
+
+{% case minecraft_version %}
+{% when '1.20.2', '1.20.3', '1.20.4', '1.21' %}
+        programArguments '--username', 'TeamDman', '--uuid', '83f1df8b-0ba3-4de0-8a26-e51a1fd74318', '--width', '1708', '--height', '960'
+{% when '1.21.1', '26.1.2' %}
+        arguments '--username', 'TeamDman', '--uuid', '83f1df8b-0ba3-4de0-8a26-e51a1fd74318', '--width', '1708', '--height', '960'
+{% endcase %}
+    }
+
+    server {
+        modSource project.sourceSets.gametest
+{% case minecraft_version %}
+{% when '1.20.2', '1.20.3', '1.20.4', '1.21' %}
+        systemProperty 'forge.enabledGameTestNamespaces', project.mod_id
+        programArgument '--nogui'
+{% when '1.21.1' %}
+        systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+        argument '--nogui'
+{% when '26.1.2' %}
+        // IntelliJ should use the gametest module because this run includes gametest-only sources.
+        idea.primarySourceSet.set(project.sourceSets.gametest)
+        systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+        argument '--nogui'
+{% endcase %}
+    }
+
+    // This run config launches GameTestServer and runs all registered gametests, then exits.
+    // By default, the server will crash when no gametests are provided.
+    // The gametest system is also enabled by default for other run configs under the /test command.
+    gameTestServer {
+        modSource project.sourceSets.gametest
+{% case minecraft_version %}
+{% when '1.20.2', '1.20.3', '1.20.4', '1.21' %}
+        systemProperty 'forge.enabledGameTestNamespaces', project.mod_id
+{% when '1.21.1' %}
+        systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+{% when '26.1.2' %}
+        // IntelliJ should use the gametest module because this run includes gametest-only sources.
+        idea.primarySourceSet.set(project.sourceSets.gametest)
+        systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+{% endcase %}
+        if (sfmGameTestSelection) {
+            systemProperty 'sfm.gametestSelection', sfmGameTestSelection
+        }
+    }
+
+    data {
+{% if targets.mc_26_1_2 %}
+        runType 'clientData'
+        getIDERunName().set('runData (ClientData)')
+{% endif %}
+        modSource project.sourceSets.datagen
+{% if targets.mc_26_1_2 %}
+        // IntelliJ uses this source set to choose the module/classpath for the generated run config.
+        idea.primarySourceSet.set(project.sourceSets.datagen)
+{% endif %}
+        // example of overriding the workingDirectory set in configureEach above, uncomment if you want to use it
+        // workingDirectory project.file('run-data')
+
+        // Specify the modid for data generation, where to output the resulting resource, and where to look for existing resources.
+{% case minecraft_version %}
+{% when '1.20.2', '1.20.3', '1.20.4', '1.21' %}
+        programArguments.addAll '--mod', project.mod_id, '--all', '--output', file('src/generated/resources/').getAbsolutePath(), '--existing', file('src/main/resources/').getAbsolutePath()
+{% when '1.21.1', '26.1.2' %}
+        arguments.addAll '--mod', project.mod_id, '--all', '--output', file('src/generated/resources/').getAbsolutePath(), '--existing', file('src/main/resources/').getAbsolutePath()
+{% endcase %}
+    }
+}
+{% endcase %}
+
+ext.sfmRunConfigurationsConfigured = true

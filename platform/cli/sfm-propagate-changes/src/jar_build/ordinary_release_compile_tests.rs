@@ -28,7 +28,7 @@ fn release_inputs() -> Result<(Fixture, Arc<retained_compile_inputs::RetainedCom
     );
     assert_eq!(frozen.receipt().ownership.minecraft_version, TARGET);
     assert_eq!(frozen.receipt().ownership.target_id, TARGET);
-    assert_eq!(frozen.receipt().role_bindings.len(), 13);
+    assert_eq!(frozen.receipt().role_bindings.len(), 12);
     let inputs = retained_compile_inputs::RetainedCompileInputs::admit(Arc::new(frozen))?;
     Ok((owner, Arc::new(inputs)))
 }
@@ -199,7 +199,7 @@ fn authority_path(
     let output = match role {
         "lock" => "sfm-toolchain.lock.json".to_owned(),
         "properties" => "gradle.properties".to_owned(),
-        "exclusion" => format!("gradle/source-excludes/{TARGET}/test-java.txt"),
+        "exclusion" => "gradle/source-excludes/test-java.txt".to_owned(),
         _ => eyre::bail!("Unknown synthetic authority role"),
     };
     let selected = project.selected_input(&output)?;

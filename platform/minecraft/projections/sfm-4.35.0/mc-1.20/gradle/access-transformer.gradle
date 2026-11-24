@@ -1,0 +1,16 @@
+if (project.ext.has('sfmAccessTransformersConfigured')) {
+    throw new GradleException("access-transformer.gradle must not be applied more than once")
+}
+
+if (!project.ext.has('sfmPluginsConfigured')) {
+    throw new GradleException("access-transformer.gradle requires plugins.gradle to be applied first")
+}
+
+ext.sfmAccessTransformerVersion = project.minecraft_version.toString()
+
+minecraft {
+    mappings channel: mapping_channel, version: mapping_version
+    accessTransformer = file('src/main/resources/META-INF/accesstransformer.cfg')
+}
+
+ext.sfmAccessTransformersConfigured = true

@@ -1,0 +1,33 @@
+if (project.ext.has('sfmPluginsConfigured')) {
+    throw new GradleException("plugins.gradle must not be applied more than once")
+}
+
+ext.sfmPluginVersion = project.minecraft_version.toString()
+
+{% case minecraft_version %}
+{% when '1.20.2', '1.20.3', '1.20.4', '1.21', '1.21.1', '26.1.2' %}
+pluginManager.apply('java-library')
+{% endcase %}
+pluginManager.apply('eclipse')
+pluginManager.apply('idea')
+pluginManager.apply('maven-publish')
+{% case minecraft_version %}
+{% when '1.19.2', '1.19.4', '1.20' %}
+pluginManager.apply('net.minecraftforge.gradle')
+{% when '1.20.1' %}
+pluginManager.apply('net.neoforged.gradle')
+pluginManager.apply('org.spongepowered.mixin')
+{% when '1.20.2', '1.20.3', '1.20.4', '1.21', '1.21.1', '26.1.2' %}
+pluginManager.apply('net.neoforged.gradle.userdev')
+{% endcase %}
+pluginManager.apply('antlr')
+{% case minecraft_version %}
+{% when '1.19.2', '1.19.4', '1.20', '1.20.1' %}
+pluginManager.apply('org.parchmentmc.librarian.forgegradle')
+{% endcase %}
+pluginManager.apply('application')
+{% if targets.mc_1_19_2 or targets.mc_1_19_4 or targets.mc_1_20 %}
+pluginManager.apply('org.spongepowered.mixin')
+{% endif %}
+
+ext.sfmPluginsConfigured = true
