@@ -1113,6 +1113,7 @@ fn verify_reconstruction(result: &ConsolidatedSource, variants: &[&SourceVariant
             continue;
         };
         let context = ProjectionContext {
+            mod_version: None,
             minecraft_version: variant.minecraft_version.clone(),
             preset: "consolidation-validation".to_owned(),
             environment: "dev".to_owned(),
@@ -1189,6 +1190,7 @@ mod tests {
             render_java_source(
                 result.template.as_deref().unwrap(),
                 &ProjectionContext {
+                    mod_version: None,
                     minecraft_version: variant.minecraft_version.clone(),
                     preset: "test".to_owned(),
                     environment: "dev".to_owned(),

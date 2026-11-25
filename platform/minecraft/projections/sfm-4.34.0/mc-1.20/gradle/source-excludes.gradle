@@ -13,8 +13,6 @@ def readSourceExcludeList = { String name ->
             .findAll { it && !it.startsWith('#') }
 }
 
-ext.sfmSourceExcludeVersion = project.minecraft_version.toString()
-
 ext.sfmSourceSetJavaExcludes = [
         main    : readSourceExcludeList('main-java'),
         test    : readSourceExcludeList('test-java'),

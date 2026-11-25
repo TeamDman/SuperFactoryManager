@@ -1,5 +1,4 @@
 use crate::source_projection::catalog_release::CatalogReleaseArtifactReceipt;
-use crate::source_projection::catalog_release::CatalogReleaseVersion;
 
 // Called only after a final native package exists. The input admission remains
 // live in execute_package_and_reobfuscate until this handoff finishes.
@@ -22,14 +21,10 @@ fn publish_catalog_release_receipt(
         .properties
         .get("mod_version")
         .ok_or_else(|| eyre::eyre!("native release package has no mod_version"))?;
-    let version = CatalogReleaseVersion::parse(version)?;
-    if !project.has_feature(&version.required_feature()) {
-        // Historical reproduction remains buildable. Its absent release flag
-        // deliberately yields no receipt usable by current release preparation.
-        tracing::info!(projection = %project.receipt().projection_key,
-            "Native package has no selected release feature; no release artifact receipt emitted");
-        return Ok(());
-    }
+    eyre::ensure!(
+        project.context().mod_version.as_deref() == Some(version.as_str()),
+        "packaged mod_version disagrees with the projection catalog"
+    );
     context.bail_if_cancelled()?;
     context.require_named_package_paths()?;
     let admission = admission

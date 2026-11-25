@@ -145,7 +145,7 @@ impl CoreCatalog {
             .get_or_init(|| sha256(self.feature_definitions_bytes()))
     }
 
-    /// Resolve the exact typed Liquid context of one safe catalog key.
+    /// Resolve the exact typed template context of one safe catalog key.
     ///
     /// # Errors
     /// Rejects an unknown key or an invalid/unsupported entry. Directory names
@@ -161,6 +161,7 @@ impl CoreCatalog {
         targets.insert("forge".to_owned(), forge_loader);
         targets.insert("neoforge".to_owned(), !forge_loader);
         Ok(ProjectionContext {
+            mod_version: Some(entry.mod_version.to_string()),
             minecraft_version: entry.minecraft_version.clone(),
             preset: key.to_owned(),
             environment: entry.environment.as_str().to_owned(),
@@ -194,6 +195,7 @@ pub(crate) fn write_project_catalog_fixture(
     let catalog = ProjectionDefinitions(BTreeMap::from([(
         key.to_owned(),
         ProjectionDefinition {
+            mod_version: crate::mod_version::ModVersion::parse("4.34.0").unwrap(),
             minecraft_version: version.to_owned(),
             environment: ProjectionEnvironment::Release,
             features: vec![],
@@ -223,7 +225,7 @@ mod tests {
         )
         .unwrap();
         fs::write(temp.path().join(CATALOG_PATH),
-            r#"{"custom/mc-1.19.2":{"minecraft_version":"1.21","environment":"dev","features":[]}}"#).unwrap();
+            r#"{"custom/mc-1.19.2":{"minecraft_version":"1.21","mod_version":"4.34.0","environment":"dev","features":[]}}"#).unwrap();
         let project = temp
             .path()
             .join("platform/minecraft/projections/custom/mc-1.19.2");
@@ -254,7 +256,7 @@ mod tests {
         .unwrap();
         fs::write(
             temp.path().join(CATALOG_PATH),
-            r#"{"custom/mc-1.19.2":{"minecraft_version":"1.21","environment":"dev","features":[]}}"#,
+            r#"{"custom/mc-1.19.2":{"minecraft_version":"1.21","mod_version":"4.34.0","environment":"dev","features":[]}}"#,
         )
         .unwrap();
         let loaded = CoreCatalog::load(Path::new("."), temp.path()).unwrap();

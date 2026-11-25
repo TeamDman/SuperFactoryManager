@@ -1,8 +1,7 @@
 //! Compile-time source projection for Minecraft version and feature variants.
 //!
-//! Java bytes are opaque to Liquid except for deliberate, whole-line control
-//! directives. A directive-free file is copied exactly; a conditional file is
-//! represented as a small Liquid skeleton with its Java chunks as values.
+//! SFM directives select source lines and files from the projection's declared
+//! context. Ordinary source text retains its bytes and line endings.
 
 pub mod candidate_lock;
 pub mod catalog_owned_project;
@@ -61,6 +60,7 @@ pub mod projection_definitions;
 mod projection_document_tests;
 pub mod projection_environment;
 pub(crate) mod projection_name;
+mod template_render;
 pub use projection_name::ProjectionName;
 pub(crate) mod projection_pattern;
 mod projections_document;
@@ -96,16 +96,13 @@ pub(crate) mod core_release_project_role_fixtures;
 #[cfg(test)]
 mod core_slice_test_support;
 
+use crate::sfm_template::Bindings;
 use context::ProjectionContext;
-use context::to_liquid_object;
 use directive_scanner::ScannedSource;
 use directive_scanner::ScannedTemplate;
 use directive_scanner::scan;
 use eyre::Result;
-use eyre::WrapErr;
 use eyre::ensure;
-use liquid::model::Value;
-use liquid::model::ValueView;
 use std::collections::BTreeMap;
 
 /// Render one primary Java source file for a validated target and preset.
@@ -113,105 +110,46 @@ use std::collections::BTreeMap;
 /// # Errors
 ///
 /// Fails for malformed directives, unknown feature/target identifiers, absent
-/// or non-string case selectors, or a Liquid rendering error. Callers should add the source path to the error
-/// context before reporting it to an author.
+/// or invalid metadata references. Callers add the authored path to the error.
 pub fn render_java_source(source: &str, context: &ProjectionContext) -> Result<String> {
-    PreparedSource::parse(source)?.render(context)
+    if !directive_scanner::contains_directive(source) {
+        return Ok(source.to_owned());
+    }
+    render_bound_source(source, &context.bindings()?)
+}
+
+fn render_bound_source(source: &str, bindings: &Bindings) -> Result<String> {
+    PreparedSource::parse(source)?.render(bindings)
 }
 
 enum PreparedSource {
     Identity(String),
-    Template {
-        scanned: ScannedTemplate,
-        compiled: liquid::Template,
-    },
+    Template(ScannedTemplate),
 }
 
 impl PreparedSource {
     fn parse(source: &str) -> Result<Self> {
-        let ScannedSource::Template(scanned) = scan(source)? else {
-            return Ok(Self::Identity(source.to_owned()));
-        };
-        let compiled = liquid::ParserBuilder::with_stdlib()
-            .build()
-            .wrap_err("could not create the source projection parser")?
-            .parse(&scanned.skeleton)
-            .wrap_err("could not parse source projection directives")?;
-        Ok(Self::Template { scanned, compiled })
+        Ok(match scan(source)? {
+            ScannedSource::Identity(text) => Self::Identity(text.to_owned()),
+            ScannedSource::Template(scanned) => Self::Template(scanned),
+        })
     }
 
-    fn render(&self, context: &ProjectionContext) -> Result<String> {
-        if let Self::Template { scanned, .. } = self {
-            ensure!(
-                core_file_inventory::evaluate_file_directives(&scanned.file_directives, context)?
+    fn render(&self, bindings: &Bindings) -> Result<String> {
+        match self {
+            Self::Identity(text) => bindings.interpolate(text),
+            Self::Template(template) => {
+                ensure!(
+                    core_file_inventory::evaluate_file_directives(
+                        &template.file_directives,
+                        bindings
+                    )?
                     .included,
-                "file omitted by its membership directives for this projection"
-            );
-        }
-        self.render_kind(context, false)
-    }
-
-    fn render_kind(&self, context: &ProjectionContext, references_only: bool) -> Result<String> {
-        let Self::Template {
-            scanned: template,
-            compiled,
-        } = self
-        else {
-            let Self::Identity(source) = self else {
-                unreachable!()
-            };
-            return if references_only {
-                Ok(String::new())
-            } else {
-                registry_metadata::substitute(source)
-            };
-        };
-
-        for (condition, line) in &template.referenced_conditions {
-            context
-                .condition(condition)
-                .map_err(|error| eyre::eyre!("line {line}: {error}"))?;
-        }
-
-        let mut globals = to_liquid_object(context)?;
-        validate_selectors(template, &globals)?;
-        for (index, chunk) in template.chunks.iter().enumerate() {
-            globals.insert(
-                format!("__sfm_chunk_{index}").into(),
-                Value::scalar(if references_only {
-                    String::new()
-                } else {
-                    registry_metadata::substitute(chunk)?
-                }),
-            );
-        }
-        for (index, reference) in template.references.iter().enumerate() {
-            globals.insert(
-                format!("__sfm_reference_{index}").into(),
-                Value::scalar(if references_only {
-                    facet_json::to_string(reference)? + "\n"
-                } else {
-                    String::new()
-                }),
-            );
-        }
-        let mut rendered = compiled
-            .render(&globals)
-            .wrap_err("could not render source projection directives")?;
-        let crlf = template.handles_crlf && rendered.pop() == Some('1');
-        if template.handles_final_newline {
-            let trim = rendered.pop() == Some('1');
-            if trim && !references_only && rendered.ends_with('\n') {
-                rendered.pop();
-                if rendered.ends_with('\r') {
-                    rendered.pop();
-                }
+                    "file omitted by its membership directives for this projection"
+                );
+                template.render(bindings)
             }
         }
-        if crlf && !references_only {
-            rendered = rendered.replace("\r\n", "\n").replace('\n', "\r\n");
-        }
-        Ok(rendered)
     }
 }
 
@@ -220,7 +158,7 @@ impl PreparedSource {
 pub(super) struct SourceRenderCache(BTreeMap<String, PreparedSource>);
 
 impl SourceRenderCache {
-    pub(super) fn render(&mut self, source: &str, context: &ProjectionContext) -> Result<String> {
+    pub(super) fn render(&mut self, source: &str, bindings: &Bindings) -> Result<String> {
         if !self.0.contains_key(source) {
             self.0
                 .insert(source.to_owned(), PreparedSource::parse(source)?);
@@ -230,20 +168,8 @@ impl SourceRenderCache {
             .ok_or_else(|| {
                 eyre::eyre!("parsed source template was not retained in the render cache")
             })?
-            .render(context)
+            .render(bindings)
     }
-}
-
-fn validate_selectors(template: &ScannedTemplate, globals: &liquid::Object) -> Result<()> {
-    for (selector, line) in &template.referenced_selectors {
-        ensure!(
-            globals
-                .get(selector.as_str())
-                .is_some_and(|value| value.type_name() == "string"),
-            "line {line}: projection case selector '{selector}' is absent or not a string"
-        );
-    }
-    Ok(())
 }
 
 #[cfg(test)]
@@ -256,12 +182,18 @@ mod tests {
         let source = "{% if features.touch_display %}\nyes\n{% else %}\nno\n{% endif %}\n";
         let mut context = context();
         context.features.insert("touch_display".into(), true);
-        assert_eq!(cache.render(source, &context).unwrap(), "yes\n");
+        assert_eq!(
+            cache.render(source, &context.bindings().unwrap()).unwrap(),
+            "yes\n"
+        );
         context.features.insert("touch_display".into(), false);
-        assert_eq!(cache.render(source, &context).unwrap(), "no\n");
+        assert_eq!(
+            cache.render(source, &context.bindings().unwrap()).unwrap(),
+            "no\n"
+        );
         assert_eq!(cache.0.len(), 1);
         context.features.remove("touch_display");
-        assert!(cache.render(source, &context).is_err());
+        assert!(cache.render(source, &context.bindings().unwrap()).is_err());
     }
 
     #[test]
@@ -341,6 +273,7 @@ mod tests {
 
     fn context() -> ProjectionContext {
         ProjectionContext {
+            mod_version: Some("4.34.0".to_owned()),
             minecraft_version: "1.19.2".to_owned(),
             preset: "released-4.34.0".to_owned(),
             environment: "release".to_owned(),
@@ -448,30 +381,32 @@ mod tests {
     }
 
     #[test]
+    fn cases_select_the_first_matching_reflected_value() {
+        for selector in ["mod_version", "projection.mod_version"] {
+            let source = format!(
+                "{{% case {selector} %}}\n{{% when '4.34.0' %}}\n@@sfm.projection.mod_version@@\n{{% when '4.34.0' %}}\nsecond\n{{% else %}}\nother\n{{% endcase %}}\n"
+            );
+            assert_eq!(render_java_source(&source, &context()).unwrap(), "4.34.0\n");
+        }
+    }
+
+    #[test]
     fn case_selectors_require_present_string_metadata_even_in_inactive_branches() {
-        let source = "{% if features.client_manager %}\n{% case environment %}\n{% when 'release' %}\nrelease();\n{% endcase %}\n{% endif %}\n";
-        let ScannedSource::Template(template) = scan(source).unwrap() else {
-            panic!("fixture must contain directives");
-        };
-        for value in [None, Some(liquid::model::Value::scalar(true))] {
-            let mut globals = liquid::Object::new();
-            if let Some(value) = value {
-                globals.insert("environment".into(), value);
-            }
+        let mut context = context();
+        context.mod_version = None;
+        for selector in ["missing", "features.client_manager", "mod_version"] {
+            let source = format!(
+                "{{% if features.client_manager %}}\n{{% case {selector} %}}\n{{% when 'release' %}}\nrelease();\n{{% endcase %}}\n{{% endif %}}\n"
+            );
+            let error = render_java_source(&source, &context)
+                .unwrap_err()
+                .to_string();
             assert!(
-                validate_selectors(&template, &globals)
-                    .unwrap_err()
-                    .to_string()
-                    .contains(
-                        "line 2: projection case selector 'environment' is absent or not a string"
-                    )
+                error.contains(&format!(
+                    "line 2: projection case selector '{selector}' is absent or not a string"
+                )),
+                "{error}"
             );
         }
-        let mut globals = liquid::Object::new();
-        globals.insert(
-            "environment".into(),
-            liquid::model::Value::scalar("release"),
-        );
-        validate_selectors(&template, &globals).unwrap();
     }
 }

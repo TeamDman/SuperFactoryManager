@@ -70,7 +70,7 @@ public class SFMLootTablesDatagen extends MCVersionAgnosticLootTablesDataGen {
 {% endcase %}
         writer.dropSelf(SFMBlocks.TUNNELLED_MANAGER);
         writer.dropSelf(SFMBlocks.CABLE);
-{% if features.release_version_4_35_0 %}
+{% if features.itemless_buffer_loot_fix %}
 {% else %}
         writer.dropSelf(SFMBlocks.BUFFER_BLOCK);
 {% endif %}
@@ -105,7 +105,7 @@ public class SFMLootTablesDatagen extends MCVersionAgnosticLootTablesDataGen {
     protected Set<? extends SFMRegistryObject<Block, ? extends Block>> getExpectedBlocks() {
         Set<SFMRegistryObject<Block, ? extends Block>> exclude = Set.of(
                 SFMBlocks.TEST_BARREL,
-{% if features.release_version_4_35_0 %}
+{% if features.itemless_buffer_loot_fix %}
 {% issue 583 %}
                 SFMBlocks.TEST_BARREL_TANK,
                 // The buffer block is WIP and has no item outside the IDE.

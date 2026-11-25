@@ -1,4 +1,4 @@
-//! Named-project generation from the one authored Liquid tree.
+//! Named-project generation from the authored template tree.
 //!
 //! This route deliberately has no overlay, snapshot, preset, source-root or
 //! arbitrary output-root argument. Historical imports remain comparison tools,
@@ -123,7 +123,7 @@ pub struct CoreManifestArgs {
 
 #[derive(Debug, Facet)]
 pub struct CoreProjectSelectionArgs {
-    /// Repository root containing projections.json and the core Liquid tree.
+    /// Repository root containing projections.json and the core template tree.
     /// Omitted only when the invocation is inside a discoverable SFM checkout.
     #[facet(default, args::named)]
     pub repo_root: Option<PathBuf>,
@@ -249,7 +249,7 @@ struct CoreProjectReport {
     project_dir: String,
     catalog_sha256: String,
     feature_definitions_sha256: String,
-    project_inputs_sha256: String,
+    authored_source_inventory_sha256: String,
     enabled_features: Vec<String>,
     omitted_source_paths: Vec<String>,
     artifacts: BTreeMap<String, CoreArtifactReport>,
@@ -353,7 +353,8 @@ impl CoreProjectArgs {
             let checked = collect_catalog_project(args.root()?, invocation_dir, &args.projection)?
                 .check_current()?;
             ensure!(
-                checked.receipt().project_inputs_sha256 == report.project_inputs_sha256,
+                checked.receipt().authored_source_inventory_sha256
+                    == report.authored_source_inventory_sha256,
                 "named source check metadata changed after generation",
             );
         }
@@ -411,7 +412,8 @@ fn invoke_native_compile(
     )?;
     let checked = collected.check_current()?;
     ensure!(
-        checked.receipt().project_inputs_sha256 == report.project_inputs_sha256,
+        checked.receipt().authored_source_inventory_sha256
+            == report.authored_source_inventory_sha256,
         "named compile build metadata changed after generation"
     );
     ensure!(
@@ -486,7 +488,8 @@ fn invoke_native_jar(
     )?;
     let checked = collected.check_current()?;
     ensure!(
-        checked.receipt().project_inputs_sha256 == report.project_inputs_sha256,
+        checked.receipt().authored_source_inventory_sha256
+            == report.authored_source_inventory_sha256,
         "named jar build metadata changed after generation"
     );
     ensure!(
@@ -893,7 +896,7 @@ fn invoke_gradle(
     let project_root = loaded.repo_root.join(&report.project_dir);
     let inventory = discover_core_source_files(&loaded.repo_root.join(CORE_ROOT))?;
     ensure!(
-        inventory.identity()? == report.project_inputs_sha256,
+        inventory.identity()? == report.authored_source_inventory_sha256,
         "authored membership changed after generation"
     );
     let metadata = CoreProjectInputs::for_catalog(&loaded)?;
@@ -1006,7 +1009,7 @@ fn project_report(
     let mut enabled_features = entry.features.clone();
     enabled_features.sort();
     Ok(CoreProjectReport {
-        schema: "sfm:core_project_generation@1".to_owned(),
+        schema: "sfm:core_project_generation@2".to_owned(),
         scope: "core_owned_source_generation_not_compilation_or_release_acceptance".to_owned(),
         operation: operation.to_owned(),
         projection_key: args.projection.clone(),
@@ -1021,7 +1024,7 @@ fn project_report(
             .replace('\\', "/"),
         catalog_sha256: loaded.catalog_sha256().to_owned(),
         feature_definitions_sha256: loaded.feature_definitions_sha256().to_owned(),
-        project_inputs_sha256: inventory.identity()?,
+        authored_source_inventory_sha256: inventory.identity()?,
         enabled_features,
         omitted_source_paths: selection.omitted_paths.into_iter().collect(),
         artifacts: artifact_reports(&artifacts),
@@ -1356,8 +1359,8 @@ mod tests {
             temp.path()
                 .join(crate::source_projection::projection_definitions::CATALOG_PATH),
             r#"{
-            "released/nested":{"minecraft_version":"1.19.2","environment":"release","features":[]},
-            "ignored/nested":{"minecraft_version":"1.19.2","environment":"dev","features":[]}
+            "released/nested":{"minecraft_version":"1.19.2","mod_version":"4.34.0","environment":"release","features":[]},
+            "ignored/nested":{"minecraft_version":"1.19.2","mod_version":"4.34.0","environment":"dev","features":[]}
         }"#,
         )
         .unwrap();

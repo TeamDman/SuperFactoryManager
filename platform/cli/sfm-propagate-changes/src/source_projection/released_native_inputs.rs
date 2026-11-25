@@ -520,7 +520,7 @@ pub(super) fn mirrored_role_paths() -> Result<BTreeSet<String>> {
 }
 
 // Historical fixtures exercise the original dependency and artifact pins, including the
-// weak 26.1.2 lock. Only the Gradle layout used to supply those inputs has moved.
+// weak 26.1.2 lock. The current Gradle layout must preserve which Java sources each target compiles.
 #[cfg(test)]
 pub(crate) fn historical_configuration() -> Result<String> {
     static SNAPSHOT: std::sync::OnceLock<String> = std::sync::OnceLock::new();
@@ -556,12 +556,35 @@ pub(crate) fn historical_configuration() -> Result<String> {
                 .iter()
                 .find(|row| row.output.rsplit('/').next() == Some(name))
                 .ok_or_else(|| eyre::eyre!("missing source exclusion: {name}"))?;
-            ensure!(
-                witness.sha256 == relocated.sha256 && witness.patterns == relocated.patterns,
-                "historical source exclusion changed: {name}"
-            );
-            witness.output.clone_from(&relocated.output);
-            witness.source_path.clone_from(&relocated.source_path);
+            let source_set = name
+                .strip_suffix("-java.txt")
+                .ok_or_else(|| eyre::eyre!("unknown Java source set: {name}"))?;
+            let source_root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../../minecraft/projections/sfm-4.34.0")
+                .join(format!("mc-{}/src/{source_set}/java", recipe.target));
+            ensure!(source_root.is_dir(), "missing release sources for {name}");
+            for entry in walkdir::WalkDir::new(&source_root) {
+                let entry = entry?;
+                if entry.file_type().is_file()
+                    && entry.path().extension().is_some_and(|e| e == "java")
+                {
+                    let relative = entry
+                        .path()
+                        .strip_prefix(&source_root)?
+                        .to_string_lossy()
+                        .replace('\\', "/");
+                    ensure!(
+                        crate::java_analysis::is_excluded_java_source(&relative, &witness.patterns)
+                            == crate::java_analysis::is_excluded_java_source(
+                                &relative,
+                                &relocated.patterns
+                            ),
+                        "{}: historical exclusion differs for {source_set}/{relative}",
+                        recipe.target
+                    );
+                }
+            }
+            witness.clone_from(relocated);
         }
         for role in &mut recipe.recorded_dependency_roles {
             let relocated = current

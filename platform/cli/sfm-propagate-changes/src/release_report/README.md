@@ -5,7 +5,7 @@
 The typed input schema is `sfm:release-report-input@1`. It requires `title`,
 `generated_utc`, `summary`, `limitations`, `sections`, `cases`, `diffs`, `images`
 and `jars`; empty arrays are explicit. Unknown fields fail. Types live in one
-file each. Controlled Liquid fragments compose the single HTML output.
+file each. SFM template fragments compose the single HTML output.
 
 Cases require stable `id`, `projection`, `status`, `observed`, `method` and
 `source_paths`. Status is `passed`, `failed`, `expected-failure`, `aborted` or
@@ -79,7 +79,7 @@ Unknown profile, changed source branch/program, inconsistent reviewed case
 statuses, missing targets, altered primary labels, and missing/duplicate or
 misclassified image references fail before output creation.
 
-Controlled Liquid fragments provide the shell, narrative, primary figures,
+SFM template fragments provide the shell, narrative, primary figures,
 and collapsed evidence panels. They consume existing validated evidence
 fragments directly: no completed HTML document is parsed or rewritten.
 The ordinary evidence stylesheet is scoped to the appendix; the class explorer

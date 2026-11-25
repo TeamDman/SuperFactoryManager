@@ -1,7 +1,5 @@
-{% if features.release_version_4_35_0 %}
+{% if features.brazilian_portuguese_localization_update %}
 {% pr 627 %}
-{% endif %}
-{% if features.release_version_4_35_0 %}
 {
   "block.sfm.buffer": "Buffer de Recursos",
   "block.sfm.cable": "Cabo de Inventário",

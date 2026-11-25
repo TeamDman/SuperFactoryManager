@@ -261,7 +261,7 @@ directory. No engine/game is required. Required Rust gates remain `check-all.ps1
 
 `container build --profile support-agent --projection sfm-dev/mc-1.19.2 ...`
 retains the reviewed developer toolchain and shared content-addressed dependency
-cache, exports the complete authored Liquid tree (including inputs unselected by
+cache, exports the complete authored template tree (including inputs unselected by
 the seed projection), and starts `/opt/sfm/support_agent.py`. The initial image
 construction still requires the existing accepted 1.19.2 config-seed lock. The
 profile does not add unpinned SDKs or bypass the native Linux adapter admission.

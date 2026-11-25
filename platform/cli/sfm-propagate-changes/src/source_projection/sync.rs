@@ -1433,7 +1433,7 @@ mod tests {
 
     #[test]
     fn named_target_identity_comes_from_values_not_key_spelling() {
-        let catalog = ProjectionDefinitions::from_json(r#"{"release/mc-1.19.2":{"minecraft_version":"1.21","environment":"dev","features":[]}}"#, &SfmProjectionFeatureRegistry::test_registry([])).unwrap();
+        let catalog = ProjectionDefinitions::from_json(r#"{"release/mc-1.19.2":{"minecraft_version":"1.21","mod_version":"4.34.0","environment":"dev","features":[]}}"#, &SfmProjectionFeatureRegistry::test_registry([])).unwrap();
         let identity =
             CatalogProjectionIdentity::from_catalog(&catalog, "release/mc-1.19.2").unwrap();
         assert_eq!(identity.target_id, "1.21.0");

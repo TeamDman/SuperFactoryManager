@@ -5,6 +5,7 @@ use super::source_reference_kind::SourceReferenceKind;
 use std::collections::BTreeMap;
 fn context(enabled: bool) -> ProjectionContext {
     ProjectionContext {
+        mod_version: Some("4.34.0".to_owned()),
         minecraft_version: "1.21.1".into(),
         preset: String::new(),
         environment: "release".into(),

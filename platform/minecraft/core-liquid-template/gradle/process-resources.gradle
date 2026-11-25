@@ -6,8 +6,6 @@ if (!project.ext.has('sfmPluginsConfigured')) {
     throw new GradleException("process-resources.gradle requires plugins.gradle to be applied first")
 }
 
-ext.sfmProcessResourcesVersion = project.minecraft_version.toString()
-
 // This block of code expands all declared replace properties in the specified resource targets.
 // A missing property will result in an error. Properties are expanded using ${} Groovy notation.
 // When "copyIdeResources" is enabled, this will also run before the game launches in IDE environments.

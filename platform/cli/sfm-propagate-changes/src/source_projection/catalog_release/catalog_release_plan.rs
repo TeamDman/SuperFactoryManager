@@ -35,10 +35,9 @@ pub struct CatalogReleasePlan {
     package_loader: String,
     java_major: u16,
     mod_version: String,
-    release_feature: String,
     catalog_sha256: String,
     feature_definitions_sha256: String,
-    project_inputs_sha256: String,
+    authored_source_inventory_sha256: String,
     ownership_identity: String,
     inputs: BTreeMap<String, CatalogOwnedFileReceipt>,
     changelog: CatalogReleaseChangelog,
@@ -54,7 +53,7 @@ impl CatalogReleasePlan {
     /// Prepare only source metadata using strict current catalog ownership.
     ///
     /// # Errors
-    /// Rejects non-release or ambiguous feature selections, stale generated
+    /// Rejects non-release selections, stale generated
     /// inputs, metadata/version disagreements, invalid notes and cancellation.
     #[tracing::instrument(name = "catalog_release.plan", skip_all)]
     pub fn prepare(
@@ -71,17 +70,10 @@ impl CatalogReleasePlan {
             collected.identity().environment == ProjectionEnvironment::Release,
             "release planning requires environment=release"
         );
-        let release_feature = request.expected_mod_version().required_feature();
-        let enabled = collected
-            .context()
-            .features
-            .iter()
-            .filter(|(name, enabled)| name.starts_with("release_version_") && **enabled)
-            .map(|(name, _)| name.as_str())
-            .collect::<Vec<_>>();
         ensure!(
-            enabled == [release_feature.as_str()],
-            "release projection must enable exactly the expected release feature {release_feature}"
+            collected.context().mod_version.as_deref()
+                == Some(request.expected_mod_version().as_str()),
+            "catalog mod_version disagrees with expected mod version"
         );
         cancellation.bail_if_cancelled()?;
         let project = collected.check_current()?;
@@ -105,7 +97,7 @@ impl CatalogReleasePlan {
         cancellation.bail_if_cancelled()?;
         project.recheck()?;
         cancellation.bail_if_cancelled()?;
-        Self::from_checked_project(&project, &properties, changelog, release_feature)
+        Self::from_checked_project(&project, &properties, changelog)
     }
 
     pub(crate) fn projection_key(&self) -> &str {
@@ -140,7 +132,6 @@ impl CatalogReleasePlan {
         project: &CatalogOwnedProject,
         properties: &CatalogReleaseProperties,
         changelog: CatalogReleaseChangelog,
-        release_feature: String,
     ) -> Result<Self> {
         let owner = project.receipt();
         let inputs = ["gradle.properties", CHANGELOG, "sfm-toolchain.lock.json"]
@@ -153,7 +144,7 @@ impl CatalogReleasePlan {
             })
             .collect::<Result<BTreeMap<_, _>>>()?;
         Ok(Self {
-            schema: "sfm:catalog_release_plan@1".to_owned(),
+            schema: "sfm:catalog_release_plan@2".to_owned(),
             scope: "read_only_source_metadata_not_artifact_or_publication_qualification".to_owned(),
             tool_package_name: env!("CARGO_PKG_NAME").to_owned(),
             tool_package_version: env!("CARGO_PKG_VERSION").to_owned(),
@@ -168,10 +159,9 @@ impl CatalogReleasePlan {
             package_loader: owner.loader.clone(),
             java_major: owner.java_major,
             mod_version: properties.mod_version.as_str().to_owned(),
-            release_feature,
             catalog_sha256: owner.catalog_sha256.clone(),
             feature_definitions_sha256: owner.feature_definitions_sha256.clone(),
-            project_inputs_sha256: owner.project_inputs_sha256.clone(),
+            authored_source_inventory_sha256: owner.authored_source_inventory_sha256.clone(),
             ownership_identity: project.ownership_identity()?,
             inputs,
             changelog,

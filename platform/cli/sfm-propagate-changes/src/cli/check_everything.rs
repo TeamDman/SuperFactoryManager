@@ -1360,6 +1360,7 @@ mod resume_tests {
             (
                 "sfm-dev/mc-1.21.1".to_owned(),
                 ProjectionDefinition {
+                    mod_version: crate::mod_version::ModVersion::parse("4.34.0").unwrap(),
                     minecraft_version: "1.21.1".to_owned(),
                     environment: ProjectionEnvironment::Dev,
                     features: Vec::new(),
@@ -1368,6 +1369,7 @@ mod resume_tests {
             (
                 "sfm-dev/mc-1.20.4".to_owned(),
                 ProjectionDefinition {
+                    mod_version: crate::mod_version::ModVersion::parse("4.34.0").unwrap(),
                     minecraft_version: "1.20.4".to_owned(),
                     environment: ProjectionEnvironment::Dev,
                     features: Vec::new(),
@@ -1376,6 +1378,7 @@ mod resume_tests {
             (
                 "sfm-dev/mc-1.21.0".to_owned(),
                 ProjectionDefinition {
+                    mod_version: crate::mod_version::ModVersion::parse("4.34.0").unwrap(),
                     minecraft_version: "1.21".to_owned(),
                     environment: ProjectionEnvironment::Dev,
                     features: Vec::new(),

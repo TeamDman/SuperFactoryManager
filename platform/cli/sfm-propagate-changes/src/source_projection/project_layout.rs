@@ -610,6 +610,7 @@ mod tests {
         let repository = crate_root.ancestors().nth(3).unwrap();
         let minecraft = repository.join("platform/minecraft");
         let context = ProjectionContext {
+            mod_version: Some("4.34.0".to_owned()),
             minecraft_version: "1.19.2".to_owned(),
             preset: "current-development".to_owned(),
             environment: "dev".to_owned(),

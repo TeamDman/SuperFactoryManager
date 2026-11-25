@@ -1,8 +1,8 @@
 # Build and edit a projected Minecraft version
 
-## Use the core Liquid workflow
+## Author an SFM projection
 
-Each projected file is authored under `platform/minecraft/core-liquid-template/`. Its contents and leading directives describe how it varies by target and feature. The catalog is `platform/minecraft/projections.json`. Generated projects live under `platform/minecraft/projections/<projection-key>/`. Java files in the core use Liquid syntax without a `.liquid` extension. Edit these templates, not a release-baseline overlay.
+Each projected file is authored under `platform/minecraft/core-liquid-template/`. Its contents and leading directives describe how it varies by target and feature. The catalog is `platform/minecraft/projections.json`. Generated projects live under `platform/minecraft/projections/<projection-key>/`. Edit the file at its project-relative path in the core. SFM reads template directives from that file directly.
 
 The catalog selects the Minecraft version and fine-grained features explicitly. A key's spelling does not select behavior. For example, `sfm-4.34.0/mc-1.19.2` reproduces the pinned previous release; `sfm-dev/mc-1.19.2` reproduces that version's pinned unpublished development state. Development features differ across versions. They are not all replaced with the 1.19.2 feature set.
 
@@ -25,6 +25,12 @@ sfm-propagate-changes --output-format json source project sync --repo-root . --p
 sfm-propagate-changes --output-format json source project check --repo-root . --projection sfm-dev/mc-1.19.2
 ```
 
+### Write a template expression
+
+SFM recognizes control directives on their own lines. Use `if`, `elsif` and `else` to select text using boolean feature or target flags. Prefix a flag with `!` to negate it. In an expression such as `features.a or features.b and features.c`, `and` groups the last two flags together. Use `case` and `when` to match a reflected string such as `minecraft_version` or `projection.mod_version`. The same boolean expressions work in file membership and path directives.
+
+Use `@@sfm.<path>@@` to insert a reflected string or boolean in a line of ordinary source. For example, `mod_version=@@sfm.projection.mod_version@@` in `gradle.properties` writes the SFM version from the catalog. Java templates can use `@@sfm.registry.label_gun.java_field@@` to insert the registered field name. SFM reports unknown paths during rendering. Ordinary braces, including Java's `{{1, 2}, {3, 4}}` array initializer, are copied literally.
+
 ### Put a project file in the template
 
 Use the path you want the generated project to have. For example, edit `core-liquid-template/settings.gradle` to change `settings.gradle` in a projection. Gradle creates `build/` when someone builds a generated project. Minecraft resources belong at their actual output paths, such as `src/main/resources/assets/sfm/`.
@@ -35,7 +41,7 @@ Open the corresponding file in the template to edit a Gradle property, a Java cl
 
 To generate a text file only in certain contexts, place `project_file_if` on its first line. Use more leading guards when all conditions must hold. The following guards select a launcher on two Minecraft targets when its runtime is enabled.
 
-```liquid
+```text
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
 {% project_file_if features.game_puppet_runtime %}
 ```
@@ -44,7 +50,7 @@ A false `project_file_if` omits the entire file. Use `project_file_unless` to om
 
 When the same logical file changes location between projections, put it at its usual output path in the template. Use a leading `project_file_path_if` or `project_file_path_unless` to select a different project-relative destination. For example, a template at `src/generated/resources/data/minecraft/recipe/example.json` can switch to the `sfm` namespace when a projection enables it.
 
-```liquid
+```text
 {% project_file_path_if features.recipe_namespace 'src/generated/resources/data/sfm/recipe/example.json' %}
 ```
 
@@ -73,7 +79,7 @@ Bare `--allow-dirty` permits replacing dirty outputs within the selected write s
 3. Verify the affected enabled and disabled feature contexts. Manifest their outputs, using a scoped dirty override only when needed.
 4. Review the generated diff against the original contribution. Merge the hydration PR only when the core and outputs agree.
 
-There is no automatic inverse transform from Java edits to Liquid templates. There is no generation-history manifest or reconciliation step. If the core already renders the contributor's exact bytes, manifestation leaves those bytes untouched.
+There is no automatic inverse transform from Java edits to core templates. There is no generation-history manifest or reconciliation step. If the core already renders the contributor's exact bytes, manifestation leaves those bytes untouched.
 
 Each generated root has ordinary Java, resources, build scripts and a Gradle wrapper. Contributors can use that standalone Gradle project without Rust. Automated work in this repository must follow `docs/AGENTS.md`: use native Rust build tooling rather than executing Gradle. Native `source project compile` and `jar` take exactly one of `--released-recipe <exact-recipe-id>` or `--dependency-profile rust-toolchain`, plus `--java-home <approved-sdk-directory>`. Release recipes retain their original locks. Development builds use the selected project's captured schema-4 profile; they do not borrow a release recipe or fabricate a version branch.
 
@@ -179,7 +185,7 @@ projection after editing the core templates. These tasks require a current
 For Java debugging, start `SFM: Run Client with JDWP`. Once the client is running,
 use the attach configuration and enter the same projection key. It attaches on
 localhost port 5005 and reads Java sources from that projection. The folder's
-settings disable automatic Gradle import; the Liquid core is authoring input,
+settings disable automatic Gradle import; the core template tree is authoring input,
 not a Java source root.
 
 The selected GameTest task also asks for a test selector. The equivalent wrapper
@@ -205,9 +211,10 @@ sfm-propagate-changes --output-format json source release plan --repo-root . --p
 Omit `--repo-root` to discover the containing checkout. Explicit roots may be
 absolute or non-traversing relative paths; parent (`..`) components are rejected.
 
-The command requires release environment, exactly the matching explicit
-`release_version_*` feature, current generated ownership, literal selected
-properties and one exact nonempty changelog section. It reads the selected
+The command checks that the requested version matches the catalog entry’s
+`mod_version`, the rendered Gradle properties and one nonempty changelog
+section for that version. It also checks the release environment and current
+generated files. It reads the selected
 projection's retained rendered inputs; branch names, global JAR settings and the
 flat Minecraft source tree supply no fallback. Stale or absent projections are
 reported without synchronization.
@@ -261,12 +268,14 @@ remains enabled.
 
 ### Review one feature at a time
 
-`platform/minecraft/feature-definitions.json` declares the available features, their supported targets and their prerequisites. `projections.json` chooses which features each named project enables. The file at each project-relative path in the core declares its own membership.
+`platform/minecraft/feature-definitions.json` declares the available features, their supported targets and their prerequisites. Each entry in `projections.json` declares the Minecraft version, SFM `mod_version`, environment and enabled features. The template writes the declared SFM version into `gradle.properties` with `@@sfm.projection.mod_version@@`. When preparing another release, carry forward the features it should ship and add a changelog section for its version. The file at each project-relative path in the core declares its own membership.
 
 1. Add a separate development entry in `platform/minecraft/projections.json`, using a nested key under `sfm-dev/`. Copy the relevant version's context, then change its explicit feature list. Keep the existing 20 oracle contexts unchanged.
 2. Run `source show`, `source project dry-run`, `sync` and `check` with the new exact key. Unknown flags, unsupported targets and missing prerequisites fail validation; do not widen prerequisites simply to silence a failure.
-3. Compare the generated Java and resource files with the corresponding release or dev-all projection. Review ordinary output, not just Liquid branches. Exclude provenance and build outputs from the code review diff.
+3. Compare the generated Java and resource files with the corresponding release or dev-all projection. Review ordinary output, not just template branches. Exclude provenance and build outputs from the code review diff.
 4. Compile or package the experimental context through its supported native route. A successful render does not prove that providers, registrations and imports compile together.
+
+Ownership receipts record the digest of the authored file inventory as `authored_source_inventory_sha256`. Version 1 receipts also recorded `project_inputs_sha256`, which identified a separate manifest in older checkouts. The reader preserves that historical field for verifying archived evidence.
 
 Changing the catalog invalidates retained build receipts that bind its full hash. Use separate keys to keep feature combinations available side by side. Do not change the catalog or authored inputs during a running build. Experimental contexts do not add to the 20 required release and dev-all acceptance rows.
 
@@ -311,12 +320,12 @@ The exact migration checkpoint is tagged
 `source-projection-exact-baseline-2026-10-07`. Subsequent normalization is tracked
 in the [whitespace normalization plan](tasks/sfm-whitespace-normalization-plan.md).
 The SFM.java batch merges a duplicate constructor branch and normalizes
-registration spacing, including removing a whitespace-only Liquid conditional.
+registration spacing, including removing a whitespace-only template conditional.
 Seven projection cells intentionally differ from the historical oracle. Its pins and exact
 comparison policy remain unchanged; the earlier all-green migration evidence
 describes the tagged baseline, not normalized HEAD.
 
-Scan complete generated Java before deciding which Liquid branches to combine:
+Scan complete generated Java before deciding which template branches to combine:
 
 ```powershell
 sfm-propagate-changes --output-format json source simplify scan --repo-root . --file src/main/java/ca/teamdman/sfm/SFM.java
@@ -382,11 +391,11 @@ The twenty-project static audit verifies required scripts, wrapper entry points 
 ## Adoption and historical reference
 
 The flat `platform/minecraft/src` tree and its root Gradle project were retired.
-Current tooling reads the Liquid core or an explicitly selected rendered
+Current tooling reads the core template tree or an explicitly selected rendered
 projection. The platform toolchain lock supports worktree-based commands. Each
 projection supplies its own Gradle properties.
 
-The snapshot-era `development-baselines`, `development-overlays`, `release-baselines`, `mc-version` and `projection-resources` trees have been retired. The old root `source-projection.json` is retained only as a test fixture. Current commands use `projections.json` and the Liquid core.
+The snapshot-era `development-baselines`, `development-overlays`, `release-baselines`, `mc-version` and `projection-resources` trees have been retired. The old root `source-projection.json` is retained only as a test fixture. Current commands use `projections.json` and the core template tree.
 
 Historical preset, import, seed and publication commands are grouped under `source legacy`. They exist for explicit work with pre-consolidation checkouts and compatibility tests. Ordinary generation uses `source project`; do not recreate the retired directories in the current checkout. Historical documentation retains old paths as evidence.
 

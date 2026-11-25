@@ -653,7 +653,7 @@ mod static_java_catalog_tests {
         .unwrap();
         fs::write(
             temporary.path().join(CATALOG_PATH),
-            r#"{"example/arbitrary-name":{"minecraft_version":"1.21","environment":"release","features":[]}}"#,
+            r#"{"example/arbitrary-name":{"minecraft_version":"1.21","mod_version":"4.34.0","environment":"release","features":[]}}"#,
         )
         .expect("checkout catalog should be written");
         for name in ["IncludedTests", "ExcludedTests"] {

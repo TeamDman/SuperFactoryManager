@@ -5,7 +5,7 @@ use eyre::ensure;
 use facet::Facet;
 use std::collections::BTreeSet;
 
-/// V1 of `projections.json`, a flat map keyed by projection name.
+/// The authored `projections.json` map, keyed by projection name.
 #[derive(Facet)]
 #[facet(transparent)]
 pub(crate) struct ProjectionsDocument(pub(super) ProjectionDefinitions);

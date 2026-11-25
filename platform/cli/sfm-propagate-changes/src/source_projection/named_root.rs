@@ -377,8 +377,8 @@ mod tests {
                 String::from_utf8_lossy(&init.stderr)
             );
             let catalog = ProjectionDefinitions::from_json(r#"{
-                "release-looking/custom":{"minecraft_version":"1.19.2","environment":"dev","features":[]},
-                "sfm-dev/custom":{"minecraft_version":"1.21","environment":"release","features":[]}
+                "release-looking/custom":{"minecraft_version":"1.19.2","mod_version":"4.34.0","environment":"dev","features":[]},
+                "sfm-dev/custom":{"minecraft_version":"1.21","mod_version":"4.34.0","environment":"release","features":[]}
             }"#, &SfmProjectionFeatureRegistry::test_registry([])).unwrap();
             let files = BTreeMap::from([(
                 "src/main/java/Example.java".to_owned(),

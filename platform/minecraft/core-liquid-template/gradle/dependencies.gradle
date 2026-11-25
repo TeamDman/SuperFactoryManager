@@ -10,8 +10,6 @@ if (!project.ext.has('sfmRepositoriesConfigured')) {
     throw new GradleException("dependencies.gradle requires repositories.gradle to be applied first")
 }
 
-ext.sfmDependenciesVersion = project.minecraft_version.toString()
-
 {% if features.locked_dependency_projection %}
 apply from: file('gradle/dependencies-from-lock.gradle')
 {% else %}

@@ -6,7 +6,7 @@ use facet::Facet;
 use figue as args;
 use std::path::Path;
 
-/// Work with projections generated from the core Liquid templates.
+/// Work with projections generated from the core templates.
 #[derive(Debug, Facet)]
 pub struct SourceProjectionArgs {
     #[facet(args::subcommand)]

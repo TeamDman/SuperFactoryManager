@@ -45408,7 +45408,7 @@
       "resolved_notation": "mekanism:Mekanism:26.1.2-10.8.0.86",
       "source": "Maven",
       "dynamic_version": false,
-{% if features.release_version_4_35_0 %}
+{% if features.mekanism_producer_outputs %}
       "cache_path": "$sfm-cache/producer-outputs/40fa66d790475ccab4066d3bbf76c427669093600af21137d8d4d4c24458214d/Mekanism-26.1.2-10.8.0.86.jar"
     },
     {
@@ -45682,7 +45682,7 @@
       "hash": "blake3:f6ca30785626f0821ab3ebee2d856fe7ae2adbec",
       "weak": null
     },
-{% if features.release_version_4_35_0 %}
+{% if features.mekanism_producer_outputs %}
     {
       "coordinate": "mekanism:Mekanism:26.1.2-10.8.0.86",
       "source": "source-build",
@@ -49089,7 +49089,7 @@
       "resolved_notation": "mekanism:Mekanism:26.1.2-10.8.0.86",
       "source": "Maven",
       "dynamic_version": false,
-{% if features.release_version_4_35_0 %}
+{% if features.mekanism_producer_outputs %}
       "cache_path": "$sfm-cache/producer-outputs/40fa66d790475ccab4066d3bbf76c427669093600af21137d8d4d4c24458214d/Mekanism-26.1.2-10.8.0.86.jar"
     },
     {
@@ -49363,7 +49363,7 @@
       "hash": "blake3:f6ca30785626f0821ab3ebee2d856fe7ae2adbec",
       "weak": null
     },
-{% if features.release_version_4_35_0 %}
+{% if features.mekanism_producer_outputs %}
     {
       "coordinate": "mekanism:Mekanism:26.1.2-10.8.0.86",
       "source": "source-build",

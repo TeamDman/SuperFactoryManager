@@ -71,7 +71,7 @@ fn render_and_check_reject_invalid_enabled_features() -> Result<()> {
         fs::write(
             &projections_path,
             format!(
-                r#"{{"{PROJECTION}": {{"minecraft_version": "1.19.2", "environment": "dev", "features": ["{enabled}"]}}}}"#
+                r#"{{"{PROJECTION}": {{"minecraft_version": "1.19.2", "mod_version":"4.34.0","environment": "dev", "features": ["{enabled}"]}}}}"#
             ),
         )?;
         for command in [

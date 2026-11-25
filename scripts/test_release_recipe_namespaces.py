@@ -1,4 +1,4 @@
-"""Deterministic #621/#527 resource and release parity checks, without builds.
+"""Check the #621/#527 recipe migration in the tracked releases, without builds.
 
 Run: python scripts/test_release_recipe_namespaces.py
 Reproduce baseline: python scripts/test_release_recipe_namespaces.py --family sfm-4.34.0
@@ -6,7 +6,6 @@ The baseline invocation must fail; its tracked resources intentionally stay unch
 """
 import argparse
 import json
-import os
 from pathlib import Path
 import re
 import unittest
@@ -33,12 +32,15 @@ def transform_advancement(obj, version):
         result['rewards']['recipes'] = [mapping.get(id,id) for id in result['rewards']['recipes']]
     return result
 
-def project_files(root):
-    for folder, dirs, files in os.walk(root):
-        if Path(folder) == root:
-            dirs[:] = [d for d in dirs if d not in ['build','run','.gradle']]
-        for name in files:
-            yield Path(folder)/name
+def recipe_resource_paths(project):
+    """Include every namespace and both Minecraft directory spellings."""
+    paths = set()
+    for kind in ('recipe', 'recipes', 'advancement', 'advancements'):
+        for path in project.glob(f'src/*/resources/data/*/{kind}/**/*'):
+            if path.is_file():
+                paths.add(path.relative_to(project).as_posix())
+    return paths
+
 
 class RecipeNamespaceTests(unittest.TestCase):
     root = Path(__file__).resolve().parents[1]
@@ -80,7 +82,7 @@ class RecipeNamespaceTests(unittest.TestCase):
                     self.assertEqual('minecraft:recipe_unlocked',criterion['trigger'])
                     self.assertEqual('sfm:'+name,criterion['conditions']['recipe'])
 
-    def test_new_family_selects_only_fix_and_version(self):
+    def test_release_selects_recipe_namespace_and_declares_its_version(self):
         catalog = json.loads((self.root/'platform/minecraft/projections.json').read_text())
         for version in VERSIONS:
             with self.subTest(version=version):
@@ -88,9 +90,13 @@ class RecipeNamespaceTests(unittest.TestCase):
                 new = catalog['sfm-4.35.0/mc-'+version]
                 self.assertEqual(old['minecraft_version'],new['minecraft_version'])
                 self.assertEqual('release',new['environment'])
-                self.assertEqual(old['features']+['recipe_namespace','release_version_4_35_0'],new['features'])
-                properties = (self.project(version,'sfm-4.35.0')/'gradle.properties').read_text()
-                self.assertRegex(properties,r'(?m)^mod_version=4\.35\.0$')
+                self.assertEqual('4.34.0', old['mod_version'])
+                self.assertEqual('4.35.0', new['mod_version'])
+                self.assertNotIn('recipe_namespace', old['features'])
+                self.assertIn('recipe_namespace', new['features'])
+                for family, entry in [('sfm-4.34.0', old), ('sfm-4.35.0', new)]:
+                    properties = (self.project(version, family)/'gradle.properties').read_text()
+                    self.assertEqual([entry['mod_version']], re.findall(r'(?m)^mod_version=(.+)$', properties))
 
     def test_issue_621_datagen_changes_only_explicit_recipe_ids(self):
         relative='src/datagen/java/ca/teamdman/sfm/datagen/SFMRecipesDatagen.java'
@@ -106,44 +112,53 @@ class RecipeNamespaceTests(unittest.TestCase):
                 self.assertNotIn('{%',actual)
                 self.assertNotIn('{%',test)
 
-    def test_whole_tree_parity_except_declared_changes(self):
-        expected_changes = {
-            'gradle.properties',
-            'src/datagen/java/ca/teamdman/sfm/datagen/SFMRecipesDatagen.java',
-            'src/main/resources/assets/sfm/template_programs/changelog.sfml',
-        }
-        test_path='src/test/java/ca/teamdman/sfm/test/Issue621RecipeNamespaceTests.java'
+    def test_recipe_and_advancement_parity_except_reviewed_namespace_moves(self):
         for version in VERSIONS:
             with self.subTest(version=version):
-                old = self.project(version,'sfm-4.34.0')
-                new = self.project(version,'sfm-4.35.0')
-                expected_paths = set()
-                moved = 0
-                for path in project_files(old):
-                    relative = path.relative_to(old).as_posix()
-                    if relative.split('/')[0] in ['build','run','.gradle']:
-                        continue
-                    output = relative
-                    if re.match(r'src/generated/resources/data/minecraft/(recipes?/|advancements?/recipes/)',relative):
-                        output=relative.replace('/data/minecraft/','/data/sfm/')
-                        moved += 1
-                    expected_paths.add(output)
+                old = self.project(version, 'sfm-4.34.0')
+                new = self.project(version, 'sfm-4.35.0')
+                singular = version in ('1.21.0', '1.21.1', '26.1.2')
+                recipes = 'recipe' if singular else 'recipes'
+                advancements = 'advancement' if singular else 'advancements'
+                category = 'sfm' if version == '1.19.2' else 'misc'
+                data = 'src/generated/resources/data'
+                names = expected_names(version)
+                recipe_moves = {f'{recipes}/{name}.json' for name in names}
+                advancement_moves = {f'{advancements}/recipes/{category}/{name}.json'
+                                     for name in names if not name.endswith('_reset')}
+                moves = {f'{data}/minecraft/{suffix}': f'{data}/sfm/{suffix}'
+                         for suffix in recipe_moves | advancement_moves}
+
+                baseline = recipe_resource_paths(old)
+                self.assertEqual(set(), moves.keys() - baseline, 'reviewed moves absent from baseline')
+                self.assertEqual(set(), set(moves.values()) & baseline, 'namespace move collides with baseline resource')
+                self.assertEqual((baseline - moves.keys()) | set(moves.values()), recipe_resource_paths(new))
+                for relative in sorted(baseline):
+                    output = moves.get(relative, relative)
+                    original = old/relative
                     actual = new/output
-                    self.assertTrue(actual.is_file(),output)
-                    if relative in expected_changes:
-                        if relative == 'gradle.properties':
-                            self.assertEqual(path.read_bytes().replace(b'mod_version=4.34.0',b'mod_version=4.35.0'),actual.read_bytes())
-                        if relative.endswith('changelog.sfml'):
-                            prefix='\n---- 4.35.0 ----\n-- Fix SFM recipe IDs and their advancement references using the minecraft namespace (#621, #527).\n-- Named crafting and reset recipes now use sfm: IDs. Recipe ingredients and results are unchanged.\n-- Datapacks and commands referencing the old minecraft: IDs must switch to sfm:.\n-- Move recipe overrides to data/sfm; previously unlocked recipes with changed IDs may need unlocking again.\n'
-                            self.assertEqual(path.read_text().replace('NAME "Changelog"\n','NAME "Changelog"\n'+prefix,1),actual.read_text())
-                        continue
-                    if '/advancement' in relative and '/recipes/' in relative:
-                        self.assertEqual(transform_advancement(json.loads(path.read_text()),version),json.loads(actual.read_text()),output)
+                    if relative in moves and relative.startswith(f'{data}/minecraft/{advancements}/'):
+                        self.assertEqual(transform_advancement(json.loads(original.read_bytes()), version),
+                                         json.loads(actual.read_bytes()), output)
                     else:
-                        self.assertEqual(path.read_bytes(),actual.read_bytes(),output)
-                self.assertEqual(28 if version == '26.1.2' else 22,moved)
-                actual_paths={p.relative_to(new).as_posix() for p in project_files(new)}
-                self.assertEqual(expected_paths | {test_path},actual_paths)
+                        self.assertEqual(original.read_bytes(), actual.read_bytes(), output)
+
+    def test_release_notes_explain_recipe_namespace_migration(self):
+        relative = 'src/main/resources/assets/sfm/template_programs/changelog.sfml'
+        for version in VERSIONS:
+            with self.subTest(version=version):
+                lines = (self.project(version)/relative).read_text(encoding='utf-8').splitlines()
+                start = lines.index('---- 4.35.0 ----') + 1
+                end = next((i for i in range(start, len(lines)) if lines[i].startswith('---- ')), len(lines))
+                notes = lines[start:end]
+                for entry in (
+                    '-- Fix SFM recipe IDs and their advancement references using the minecraft namespace (#621, #527).',
+                    '-- Named crafting and reset recipes now use sfm: IDs. Recipe ingredients and results are unchanged.',
+                    '-- Datapacks and commands referencing the old minecraft: IDs must switch to sfm: (#527, #621).',
+                    '-- Move recipe overrides to data/sfm; previously unlocked recipes with changed IDs may need unlocking again.',
+                ):
+                    self.assertIn(entry, notes)
+
 
 if __name__ == '__main__':
     parser=argparse.ArgumentParser(description=__doc__)

@@ -272,7 +272,7 @@ fn apply_unchanged_sources(
             continue;
         }
         if binding.kind == BaselineKind::DevelopmentHead {
-            // Canonical Java may gain Liquid-only guards after a development
+            // Canonical Java may gain template guards after a development
             // head was imported. Accept that drift only when the selected
             // output remains byte-identical to the pinned committed source.
             // This does not let a semantic canonical edit silently change a
@@ -626,7 +626,7 @@ fn apply_post_baseline_version_sources(
     }
 
     // The explicit-input reader rejects symlinks and path collisions, then
-    // passes Java through the same Liquid renderer and banner as primary Java.
+    // passes Java through the same SFM renderer and banner as primary Java.
     let mut selected_artifacts = artifacts.clone();
     apply_explicit_inputs(repo_root, &mut selected_artifacts, &inputs, context)?;
     for (path, selected) in &binding.post_baseline_version_sources {
@@ -1095,6 +1095,7 @@ mod tests {
 
     fn context() -> ProjectionContext {
         ProjectionContext {
+            mod_version: Some("4.34.0".to_owned()),
             minecraft_version: "1.19.2".to_owned(),
             preset: "released-4.34.0".to_owned(),
             environment: "release".to_owned(),

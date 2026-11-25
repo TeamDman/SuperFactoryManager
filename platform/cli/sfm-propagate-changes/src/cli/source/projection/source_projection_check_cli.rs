@@ -9,7 +9,7 @@ use figue as args;
 use std::path::Path;
 use std::path::PathBuf;
 
-/// Compare generated files with the core Liquid inputs. Report every matching
+/// Compare generated files with the core template inputs. Report every matching
 /// projection and exit unsuccessfully if any check fails.
 #[derive(Debug, Facet)]
 pub struct SourceProjectionCheckArgs {

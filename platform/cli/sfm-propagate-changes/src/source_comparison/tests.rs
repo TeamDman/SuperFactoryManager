@@ -293,7 +293,7 @@ fn projection_adapter_uses_current_catalog_rendering_and_binds_authored_inputs()
     let repo = temp.path().join("repo");
     let core = repo.join("platform/minecraft/core-liquid-template");
     write(&repo, "platform/minecraft/projections.json",
-        br#"{"fixture/release":{"minecraft_version":"1.19.2","environment":"release","features":[]}}"#);
+        br#"{"fixture/release":{"minecraft_version":"1.19.2","mod_version":"4.34.0","environment":"release","features":[]}}"#);
     write(
         &repo,
         crate::source_projection::core_features::FEATURE_DEFINITIONS_PATH,
@@ -460,6 +460,7 @@ fn reference_relevance_survives_unique_path_move_without_inference() {
         "unavailable"
     );
     let context = ProjectionContext {
+        mod_version: Some("4.34.0".to_owned()),
         minecraft_version: "1.21.1".into(),
         preset: String::new(),
         environment: "release".into(),

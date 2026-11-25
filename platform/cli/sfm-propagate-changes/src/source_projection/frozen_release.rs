@@ -43,7 +43,7 @@ pub struct FrozenSourceInventory {
     pub schema: String,
     pub target_id: String,
     pub source_commit: String,
-    /// Exact Liquid environment from the frozen preset selection. New feature
+    /// Exact template environment from the frozen preset selection. New feature
     /// definitions in a later manifest must not alter replay semantics.
     pub context: ProjectionContext,
     /// Excluded outputs derived when this snapshot was reviewed. Later disabled
@@ -481,6 +481,7 @@ mod tests {
 
     fn context(target: &str) -> ProjectionContext {
         ProjectionContext {
+            mod_version: Some("9.99.99-fixture".to_owned()),
             minecraft_version: target.to_owned(),
             preset: PRESET.to_owned(),
             environment: "release".to_owned(),

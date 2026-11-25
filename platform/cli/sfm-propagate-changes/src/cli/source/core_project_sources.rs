@@ -96,7 +96,8 @@ pub(super) fn invoke(
     )?
     .check_current()?;
     ensure!(
-        checked.receipt().project_inputs_sha256 == report.project_inputs_sha256,
+        checked.receipt().authored_source_inventory_sha256
+            == report.authored_source_inventory_sha256,
         "named sources metadata changed after preparation"
     );
     let frozen = prepare_named_frozen_recipe_project(

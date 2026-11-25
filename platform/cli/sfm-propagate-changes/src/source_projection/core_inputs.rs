@@ -17,10 +17,11 @@ use super::project_layout::validate_target_project;
 use super::projection_definition::SUPPORTED_TARGETS;
 use super::projection_name::ProjectionName;
 use super::provenance::sha256;
-use super::render_java_source;
+use super::render_bound_source;
 use super::sfm_projection_feature_registry::SfmProjectionFeatureRegistry;
 use super::sync::MANIFEST_FILE;
 use super::sync::ProjectedArtifact;
+use crate::sfm_template::Bindings;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD as BASE64;
 use eyre::Result;
@@ -313,6 +314,7 @@ fn select_validated_core_inputs(
         );
         omitted_paths.insert(destination.to_owned());
     }
+    let bindings = context.bindings()?;
     for output in &source_inventory.paths {
         validate_output_path(output)?;
         select_project_file(
@@ -323,7 +325,7 @@ fn select_validated_core_inputs(
                 template: source_inventory.is_template(output),
             },
             source_inventory,
-            context,
+            &bindings,
             &mut selected,
             &mut omitted_paths,
         )?;
@@ -353,11 +355,11 @@ fn select_project_file(
     default_output: &str,
     mut input: SelectedCoreInput,
     inventory: &CoreFileInventory,
-    context: &ProjectionContext,
+    bindings: &Bindings,
     selected: &mut BTreeMap<String, SelectedCoreInput>,
     omitted: &mut BTreeSet<String>,
 ) -> Result<()> {
-    let decision = inventory.file_decision(&input.input, context)?;
+    let decision = inventory.file_decision(&input.input, bindings)?;
     let destination = decision.output.unwrap_or(default_output);
     if !decision.included || destination != default_output {
         omitted.insert(default_output.to_owned());
@@ -519,6 +521,7 @@ fn collect_core_artifacts_impl(
     mut snapshot: Option<&mut CoreInputSnapshot>,
 ) -> Result<BTreeMap<String, ProjectedArtifact>> {
     validate_collection_selection(selection, context)?;
+    let bindings = context.bindings()?;
     let root = checked_core_root(core_root)?;
     let mut artifacts = BTreeMap::new();
     let mut total_bytes = 0;
@@ -534,7 +537,14 @@ fn collect_core_artifacts_impl(
             }
         };
         total_bytes = add_to_budget(total_bytes, bytes.len() as u64)?;
-        let artifact = render_core_input(output, selected, bytes, context)?;
+        let artifact = render_core_input_with(
+            output,
+            selected,
+            bytes,
+            context,
+            &bindings,
+            render_bound_source,
+        )?;
         total_bytes = add_to_budget(total_bytes, artifact.output_bytes.len() as u64)?;
         ensure!(
             artifacts.insert(output.clone(), artifact).is_none(),
@@ -606,7 +616,7 @@ pub(super) fn validate_collected_project(
 }
 
 /// The shared single-input renderer. Incremental comparisons must use this
-/// implementation rather than a second Liquid/banner/selector pipeline.
+/// implementation rather than a second rendering pipeline.
 /// Callers still own complete selection, project and aggregate-budget checks.
 pub(crate) fn render_core_input(
     output: &str,
@@ -614,7 +624,14 @@ pub(crate) fn render_core_input(
     bytes: Vec<u8>,
     context: &ProjectionContext,
 ) -> Result<ProjectedArtifact> {
-    render_core_input_with(output, selected, bytes, context, render_java_source)
+    render_core_input_with(
+        output,
+        selected,
+        bytes,
+        context,
+        &context.bindings()?,
+        render_bound_source,
+    )
 }
 
 pub(super) fn render_core_input_with(
@@ -622,7 +639,8 @@ pub(super) fn render_core_input_with(
     selected: &SelectedCoreInput,
     bytes: Vec<u8>,
     context: &ProjectionContext,
-    mut render: impl FnMut(&str, &ProjectionContext) -> Result<String>,
+    bindings: &Bindings,
+    mut render: impl FnMut(&str, &Bindings) -> Result<String>,
 ) -> Result<ProjectedArtifact> {
     validate_output_path(output)?;
     validate_output_path(&selected.input)?;
@@ -654,14 +672,16 @@ pub(super) fn render_core_input_with(
         let _span = tracing::info_span!("oracle_render_core_template").entered();
         let source = from_utf8(&artifact.source_bytes)
             .wrap_err_with(|| format!("core template `{}` is not UTF-8", selected.input))?;
-        let base64_output = validate_core_template_selectors(source, selected, output, context)?;
+        let base64_output = validate_core_file_directives(source, selected, output, bindings)?;
         if java {
-            super::inputs::render_java_artifact_with(output, &mut artifact, context, &mut render)?;
+            super::inputs::render_java_artifact_with(output, &mut artifact, |source| {
+                render(source, bindings)
+            })?;
         } else {
             let (bom, body) = source
                 .strip_prefix('\u{feff}')
                 .map_or(("", source), |body| ("\u{feff}", body));
-            let rendered = render(body, context)
+            let rendered = render(body, bindings)
                 .wrap_err_with(|| format!("cannot render core text `{}`", selected.input))?;
             if base64_output {
                 let encoded = rendered
@@ -680,12 +700,14 @@ pub(super) fn render_core_input_with(
     }
     if java || selected.template {
         let source = from_utf8(&artifact.source_bytes)?.trim_start_matches('\u{feff}');
-        artifact.related_references = Some(super::reference_annotations::associations(
-            source,
-            &artifact.source_path,
-            &artifact.source_bytes,
-            context,
-        )?);
+        artifact.related_references =
+            Some(super::reference_annotations::associations_with_bindings(
+                source,
+                &artifact.source_path,
+                &artifact.source_bytes,
+                context,
+                bindings,
+            )?);
     }
     Ok(artifact)
 }
@@ -977,14 +999,14 @@ fn is_java(path: &str) -> bool {
         .is_some_and(|extension| extension.eq_ignore_ascii_case("java"))
 }
 
-fn validate_core_template_selectors(
+fn validate_core_file_directives(
     source: &str,
     selected: &SelectedCoreInput,
     path: &str,
-    context: &ProjectionContext,
+    bindings: &Bindings,
 ) -> Result<bool> {
     // Java's BOM is preserved by render_java_artifact and must not hide the
-    // first whole-line directive from this same parsed-selector inspection.
+    // first file directive from the path and encoding checks.
     let source = source.strip_prefix('\u{feff}').unwrap_or(source);
     let scanned = scan(source)?;
     let directives = match &scanned {
@@ -997,7 +1019,7 @@ fn validate_core_template_selectors(
             .any(|directive| directive.output.is_some())
     {
         let input = &selected.input;
-        let decision = evaluate_file_directives(directives, context)?;
+        let decision = evaluate_file_directives(directives, bindings)?;
         ensure!(
             decision.output.unwrap_or(input) == path,
             "file path directives in `{input}` disagree with the selected output `{path}`"
@@ -1008,12 +1030,6 @@ fn validate_core_template_selectors(
             !template.base64_output || !is_java(path),
             "Java sources cannot use binary output encoding"
         );
-        for (selector, line) in template.referenced_selectors {
-            ensure!(
-                selector == "minecraft_version",
-                "core template `{path}` line {line}: production selection may only case on minecraft_version, not `{selector}`; use explicit feature flags"
-            );
-        }
         return Ok(template.base64_output);
     }
     Ok(false)
@@ -1043,6 +1059,7 @@ pub(super) mod tests {
         targets.insert("forge".to_owned(), loader == "forge");
         targets.insert("neoforge".to_owned(), loader == "neoforge");
         ProjectionContext {
+            mod_version: Some("4.34.0".to_owned()),
             minecraft_version: version.to_owned(),
             preset: "arbitrary/nested/key".to_owned(),
             environment: "dev".to_owned(),
@@ -1652,7 +1669,7 @@ pub(super) mod tests {
     }
 
     #[test]
-    fn release_dev_and_arbitrary_keys_do_not_change_production_selection() {
+    fn projection_metadata_only_changes_files_that_select_it() {
         let fixture = Fixture::new();
         let mut release = context("1.19.2", false);
         release.environment = "release".to_owned();
@@ -1682,9 +1699,20 @@ pub(super) mod tests {
                 "production bytes changed for {path}"
             );
         }
-        for selector in ["environment", "preset", "projection_key"] {
-            fixture.write("src/main/java/Shared.java", format!("{{% case   {selector} %}}\n{{% when \"dev\" %}}\nclass Forbidden {{}}\n{{% else %}}\nclass Other {{}}\n{{% endcase %}}\n").as_bytes());
-            assert!(fixture.prepare(&dev).is_err(), "accepted {selector}");
+        for (selector, value) in [
+            ("environment", dev.environment.as_str()),
+            ("preset", dev.preset.as_str()),
+            ("projection_key", dev.projection_key.as_str()),
+            ("projection.mod_version", "4.34.0"),
+            ("registry.label_gun.registry_id", "labelgun"),
+        ] {
+            let source = format!(
+                "{{% case {selector} %}}\n{{% when '{value}' %}}\nclass Selected {{}}\n{{% else %}}\nclass Other {{}}\n{{% endcase %}}\n"
+            );
+            fixture.write("src/main/java/Shared.java", source.as_bytes());
+            let files = fixture.prepare(&dev).unwrap();
+            let actual = from_utf8(&files["src/main/java/Shared.java"].output_bytes).unwrap();
+            assert!(actual.contains("class Selected {}"), "{selector}: {actual}");
         }
     }
 

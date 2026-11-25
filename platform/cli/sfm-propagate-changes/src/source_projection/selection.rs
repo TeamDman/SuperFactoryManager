@@ -103,6 +103,7 @@ pub fn select(
 
     Ok(ProjectionSelection {
         context: ProjectionContext {
+            mod_version: preset.release_mod_version.clone(),
             minecraft_version: target.minecraft_version.clone(),
             preset: preset.id.clone(),
             environment: if preset.id.starts_with("released-") {

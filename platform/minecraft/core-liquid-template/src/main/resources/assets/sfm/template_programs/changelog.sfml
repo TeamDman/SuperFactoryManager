@@ -39,27 +39,42 @@ NAME "Changelog"
 -- Search and page through editor IDs; Apply changes the next editor opened without replacing unsaved work.
 -- Keep unavailable configured editor IDs while using V1 as a fallback.
 {% endif %}
-{% if features.recipe_namespace %}
+{% if features.french_localization or features.brazilian_portuguese_localization_update or features.configurable_label_gun_chat or features.itemless_buffer_loot_fix or features.tunnelled_capability_invalidation or features.recipe_namespace or features.quantity_sensitive_extraction_progress %}
 
 ---- 4.35.0 ----
-{% if features.release_version_4_35_0 %}
+{% endif %}
+{% if features.french_localization and features.brazilian_portuguese_localization_update %}
 {% if features.extended_release_regressions or features.issue_610_portable_fixture %}
 -- Add French localization (#563) and missing Brazilian Portuguese entries (#627).
 {% else %}
 -- Add French localization (#563) and missing Brazilian Portuguese entries (#627).
 {% endif %}
+{% else %}
+{% if features.french_localization %}
+-- Add French localization (#563).
+{% endif %}
+{% if features.brazilian_portuguese_localization_update %}
+-- Add missing Brazilian Portuguese entries (#627).
+{% endif %}
+{% endif %}
+{% if features.configurable_label_gun_chat %}
 -- Add a client option to hide Label Gun push and pull success chat messages; enabled by default (#493).
+{% endif %}
+{% if features.itemless_buffer_loot_fix %}
 -- Remove invalid loot for the intentionally itemless Buffer block, avoiding missing-item warnings (#583).
-{% if targets.mc_1_20_3 or targets.mc_1_20_4 or targets.mc_1_21_0 or targets.mc_1_21_1 or targets.mc_26_1_2 %}
+{% endif %}
+{% if features.tunnelled_capability_invalidation %}
 -- Refresh cached tunnelled cable connections when the far provider changes (#620).
 {% endif %}
-{% endif %}
+{% if features.recipe_namespace %}
 -- Fix SFM recipe IDs and their advancement references using the minecraft namespace (#621, #527).
 -- Named crafting and reset recipes now use sfm: IDs. Recipe ingredients and results are unchanged.
+{% endif %}
 {% if features.quantity_sensitive_extraction_progress %}
 -- Keep later destinations receiving resources when a source refuses a small extraction request (#610).
 -- A quantized energy adapter may still leave a one-FE gap; larger transfers continue normally.
 {% endif %}
+{% if features.recipe_namespace %}
 -- Datapacks and commands referencing the old minecraft: IDs must switch to sfm: (#527, #621).
 -- Move recipe overrides to data/sfm; previously unlocked recipes with changed IDs may need unlocking again.
 {% endif %}

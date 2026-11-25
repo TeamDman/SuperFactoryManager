@@ -1,12 +1,9 @@
 package ca.teamdman.sfm.common.blockentity;
 
-{% if features.release_version_4_35_0 %}
-{% case minecraft_version %}
-{% when '1.20.3', '1.20.4', '1.21', '1.21.1', '26.1.2' %}
+{% if features.tunnelled_capability_invalidation %}
 import ca.teamdman.sfm.common.capability.TunnelledBlockCapabilityRelay;
 import ca.teamdman.sfm.common.capability.TunnelledBlockCapabilityRelayOwner;
 import ca.teamdman.sfm.common.util.MCVersionDependentBehaviour;
-{% endcase %}
 {% endif %}
 import ca.teamdman.sfm.common.registry.registration.SFMBlockEntities;
 import net.minecraft.core.BlockPos;
@@ -30,20 +27,13 @@ import org.jetbrains.annotations.Nullable;
 {% when '1.20.3', '1.20.4', '1.21', '1.21.1', '26.1.2' %}
 {% endcase %}
 
-{% if features.release_version_4_35_0 %}
-{% case minecraft_version %}
-{% when '1.20.3', '1.20.4', '1.21', '1.21.1', '26.1.2' %}
+{% if features.tunnelled_capability_invalidation %}
 @MCVersionDependentBehaviour
 public class TunnelledManagerBlockEntity extends ManagerBlockEntity implements TunnelledBlockCapabilityRelayOwner {
 {% else %}
 public class TunnelledManagerBlockEntity extends ManagerBlockEntity {
-{% endcase %}
-{% else %}
-public class TunnelledManagerBlockEntity extends ManagerBlockEntity {
 {% endif %}
-{% if features.release_version_4_35_0 %}
-{% case minecraft_version %}
-{% when '1.20.3', '1.20.4', '1.21', '1.21.1', '26.1.2' %}
+{% if features.tunnelled_capability_invalidation %}
     private final TunnelledBlockCapabilityRelay capabilityRelay = new TunnelledBlockCapabilityRelay(this);
 
     @Override
@@ -51,7 +41,6 @@ public class TunnelledManagerBlockEntity extends ManagerBlockEntity {
         return capabilityRelay;
     }
 
-{% endcase %}
 {% endif %}
     public TunnelledManagerBlockEntity(
             BlockPos blockPos,

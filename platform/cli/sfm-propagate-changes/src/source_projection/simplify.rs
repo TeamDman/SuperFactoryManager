@@ -1,5 +1,5 @@
 //! Conservative whitespace discovery in complete, already manifested Java.
-//! No Liquid parsing, formatting, rewriting or oracle-policy changes.
+//! No template parsing, formatting, rewriting or oracle-policy changes.
 
 use eyre::Result;
 use eyre::ensure;

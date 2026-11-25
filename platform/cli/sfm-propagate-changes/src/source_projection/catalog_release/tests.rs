@@ -1,7 +1,6 @@
 use super::CatalogReleasePlan;
+use super::catalog_release_fixture::BEHAVIOR;
 use super::catalog_release_fixture::CatalogReleaseFixture;
-use super::catalog_release_fixture::OTHER_RELEASE_FEATURE;
-use super::catalog_release_fixture::RELEASE_FEATURE;
 use super::catalog_release_fixture::SECTION;
 use super::catalog_release_fixture::inventory;
 use super::catalog_release_plan::CHANGELOG;
@@ -70,7 +69,7 @@ fn arbitrary_catalog_key_retains_upstream_target_and_metadata_only_scope() -> Re
     assert_eq!(inventory(fixture.repository())?, before);
     let section_sha256 = sha256(SECTION.as_bytes());
     for (key, value) in [
-        ("schema", "sfm:catalog_release_plan@1"),
+        ("schema", "sfm:catalog_release_plan@2"),
         ("tool_package_name", env!("CARGO_PKG_NAME")),
         ("tool_package_version", env!("CARGO_PKG_VERSION")),
         ("tool_repository", env!("CARGO_PKG_REPOSITORY")),
@@ -81,7 +80,6 @@ fn arbitrary_catalog_key_retains_upstream_target_and_metadata_only_scope() -> Re
         ("minecraft_version", "1.21"),
         ("package_loader", "neoforge"),
         ("mod_version", "4.35.0"),
-        ("release_feature", RELEASE_FEATURE),
         ("artifact_readiness", "not_assessed"),
         ("content", SECTION),
         ("sha256", section_sha256.as_str()),
@@ -146,7 +144,7 @@ fn exact_unknown_and_unsafe_selectors_never_write_fixture_state() -> Result<()> 
 }
 
 #[test]
-fn release_looking_contexts_cannot_replace_environment_and_feature_admission() -> Result<()> {
+fn release_looking_contexts_cannot_replace_environment_and_version_admission() -> Result<()> {
     let mut fixture = CatalogReleaseFixture::new("1.19.2")?;
     let definitions = SfmProjectionFeatureRegistry::from_json(&fs::read_to_string(
         fixture.repository().join(FEATURE_DEFINITIONS_PATH),
@@ -167,15 +165,59 @@ fn release_looking_contexts_cannot_replace_environment_and_feature_admission() -
     .to_string();
     assert!(error.contains("environment=release"), "{error}");
     assert_eq!(inventory(fixture.repository())?, before);
-    for features in [
-        vec![],
-        vec![OTHER_RELEASE_FEATURE],
-        vec![RELEASE_FEATURE, OTHER_RELEASE_FEATURE],
-    ] {
-        fixture.set_features(&fixture.key, &features)?;
-        fixture.assert_rejected_without_writes("exactly the expected release feature")?;
-    }
+    fixture.set_version(&fixture.key, "4.36.0")?;
+    fixture.assert_rejected_without_writes("catalog mod_version disagrees")?;
     assert!(!fixture.root().exists());
+    Ok(())
+}
+
+#[test]
+fn later_release_retains_the_same_behavior_and_renders_its_own_version() -> Result<()> {
+    let mut fixture = CatalogReleaseFixture::new("1.19.2")?;
+    let catalog_path = fixture.repository().join(CATALOG_PATH);
+    let registry = SfmProjectionFeatureRegistry::from_json(&fs::read_to_string(
+        fixture.repository().join(FEATURE_DEFINITIONS_PATH),
+    )?)?;
+    let mut catalog =
+        ProjectionDefinitions::from_json(&fs::read_to_string(&catalog_path)?, &registry)?;
+    catalog
+        .0
+        .get_mut(&fixture.key)
+        .unwrap()
+        .features
+        .push(BEHAVIOR.to_owned());
+    fs::write(&catalog_path, catalog.to_json(&registry)?)?;
+    let core = fixture.repository().join(CORE_ROOT);
+    let behavior = "src/main/resources/retained.txt";
+    fs::write(
+        core.join(behavior),
+        format!("{{% project_file_if features.{BEHAVIOR} %}}\nretained\n"),
+    )?;
+    let changelog = core.join(CHANGELOG);
+    let notes = fs::read_to_string(&changelog)?;
+    fs::write(
+        changelog,
+        format!("---- 4.36.0 ----\n-- Later release.\n{notes}"),
+    )?;
+    fixture.publish();
+    fixture.prepare()?;
+    let previous = fs::read(fixture.root().join(behavior))?;
+
+    let mut next = catalog.entry(&fixture.key)?.clone();
+    next.mod_version = crate::mod_version::ModVersion::parse("4.36.0")?;
+    fixture.key = "another-generation/slot-0".to_owned();
+    catalog.0.insert(fixture.key.clone(), next);
+    fs::write(catalog_path, catalog.to_json(&registry)?)?;
+    fixture.publish();
+    let request = super::CatalogReleaseRequest::new(
+        fixture.repository(),
+        fixture.key.clone(),
+        super::CatalogReleaseVersion::parse("4.36.0")?,
+    )?;
+    let plan = CatalogReleasePlan::prepare(&request, &CancellationToken::new())?;
+    assert_eq!(plan.mod_version(), "4.36.0");
+    assert_eq!(previous, b"retained\n");
+    assert_eq!(fs::read(fixture.root().join(behavior))?, previous);
     Ok(())
 }
 

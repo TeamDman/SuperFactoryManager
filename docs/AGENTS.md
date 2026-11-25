@@ -94,13 +94,13 @@ recursive deletion or unrelated-application disruption.
 The authored changelog is
 [`core-liquid-template/src/main/resources/assets/sfm/template_programs/changelog.sfml`](../platform/minecraft/core-liquid-template/src/main/resources/assets/sfm/template_programs/changelog.sfml).
 Update it for gameplay-observable changes. Put version- or feature-specific
-entries under the appropriate Liquid conditions. Generate the affected
+entries under the appropriate SFM template conditions. Generate the affected
 projections and inspect their rendered changelogs; do not edit only generated
 copies or revive the flat source tree.
 
 ## Writing Java
 
-Express Minecraft API differences with Liquid target/feature conditions in the
+Express Minecraft API differences with SFM target/feature conditions in the
 core. Keep version-specific behavior in small adapters when that improves the
 code. Verify both enabled and disabled contexts affected by a condition, including
 source membership and registrations. Use `source oracle` for pinned comparisons;

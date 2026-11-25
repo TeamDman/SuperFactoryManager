@@ -1183,6 +1183,7 @@ mod tests {
         let catalog = ProjectionDefinitions(BTreeMap::from([(
             key.to_owned(),
             ProjectionDefinition {
+                mod_version: crate::mod_version::ModVersion::parse("4.34.0").unwrap(),
                 minecraft_version: minecraft_version.to_owned(),
                 environment,
                 features: if feature {

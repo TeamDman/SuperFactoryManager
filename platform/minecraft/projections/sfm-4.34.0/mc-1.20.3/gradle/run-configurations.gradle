@@ -11,8 +11,6 @@ ext.sfmGameTestSelection = (
                 ?: (project.findProperty('sfmGameTestSelection') as String)
 )?.trim()
 
-ext.sfmRunConfigurationsVersion = project.minecraft_version.toString()
-
 // Default run configurations.
 // These can be tweaked, removed, or duplicated as needed.
 def sfmGameTestSelection = project.sfmGameTestSelection

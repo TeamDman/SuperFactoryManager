@@ -1,7 +1,7 @@
 package ca.teamdman.sfm.client;
 
 import ca.teamdman.sfm.client.registry.SFMKeyMappings;
-{% if features.release_version_4_35_0 %}
+{% if features.configurable_label_gun_chat %}
 import ca.teamdman.sfm.common.config.SFMConfig;
 {% endif %}
 import ca.teamdman.sfm.common.localization.LocalizationEntry;
@@ -11,7 +11,7 @@ import ca.teamdman.sfm.common.net.SFMPacketHandlingContext;
 import ca.teamdman.sfm.common.registry.registration.SFMItems;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
-{% if features.release_version_4_35_0 %}
+{% if features.configurable_label_gun_chat %}
 import java.util.function.Consumer;
 {% endif %}
 
@@ -33,7 +33,7 @@ public class ClientLabelGunResponseChatHelper {
             SFMPacketHandlingContext ignoredContext
     ) {
 
-{% if features.release_version_4_35_0 %}
+{% if features.configurable_label_gun_chat %}
 {% issue 493 %}
         handle(
                 msg.behaviour(),
@@ -59,7 +59,7 @@ public class ClientLabelGunResponseChatHelper {
         }
 {% endif %}
     }
-{% if features.release_version_4_35_0 %}
+{% if features.configurable_label_gun_chat %}
 
     static void handle(
             ClientboundLabelGunUseResponsePacket.Behaviour behaviour,

@@ -2,6 +2,7 @@
 
 use crate::cancellation::CancellationToken;
 use crate::cli::output::CliOutput;
+use crate::sfm_gradle_dot_properties_file_content::SfmGradleDotPropertiesFileContent;
 use crate::source_projection::core_catalog::CoreCatalog;
 use crate::source_projection::core_catalog::read_bounded_catalog_input;
 use crate::source_projection::core_features::FEATURE_DEFINITIONS_PATH;
@@ -101,7 +102,7 @@ struct Report {
     file: String,
     catalog_sha256: String,
     feature_definitions_sha256: String,
-    project_inputs_sha256: String,
+    authored_source_inventory_sha256: String,
     oracle_bindings_sha256: Option<String>,
     all_oracles_verified: bool,
     simplification_complete: bool,
@@ -370,12 +371,12 @@ fn verify(
     }
     let all_oracles_verified = inputs.iter().all(|row| row.status.is_verified());
     Ok(Report {
-        schema: "sfm:source_simplify_verify@1".into(),
+        schema: "sfm:source_simplify_verify@2".into(),
         scope: "read_only_in_memory_java_whitespace_certificate_not_semantic_equivalence".into(),
         file: args.file.clone(),
         catalog_sha256: catalog.catalog_sha256().to_owned(),
         feature_definitions_sha256: catalog.feature_definitions_sha256().to_owned(),
-        project_inputs_sha256: inventory.identity()?,
+        authored_source_inventory_sha256: inventory.identity()?,
         oracle_bindings_sha256,
         all_oracles_verified,
         simplification_complete: all_oracles_verified && candidate_pairs.is_empty(),
@@ -407,10 +408,19 @@ fn oracle_location(
         let pinned = git
             .file_at_commit(commit, CATALOG_PATH)?
             .ok_or_else(|| eyre::eyre!("pinned commit has no projections catalog"))?;
-        let pinned = ProjectionDefinitions::from_json(from_utf8(&pinned.bytes)?, &registry)?;
-        registry.validate_entry(pinned.entry(key)?)?;
+        let pinned_identity = ProjectionDefinitions::pinned_context_identity(
+            from_utf8(&pinned.bytes)?,
+            &registry,
+            key,
+            || {
+                let properties = git.file_at_commit(commit, &format!("{prefix}/gradle.properties"))?
+                .ok_or_else(|| eyre::eyre!("pinned catalog has no mod_version and pinned project has no gradle.properties"))?;
+                let properties = SfmGradleDotPropertiesFileContent::from_bytes(&properties.bytes)?;
+                Ok(properties.mod_version().clone())
+            },
+        )?;
         ensure!(
-            pinned.context_identity(key)? == catalog.catalog.context_identity(key)?,
+            pinned_identity == catalog.catalog.context_identity(key)?,
             "pinned projection context mismatch"
         );
         Ok((commit.clone(), prefix))
@@ -483,7 +493,7 @@ mod tests {
             file: FILE.into(),
             catalog_sha256: String::new(),
             feature_definitions_sha256: String::new(),
-            project_inputs_sha256: String::new(),
+            authored_source_inventory_sha256: String::new(),
             oracle_bindings_sha256: None,
             all_oracles_verified: false,
             simplification_complete: false,
@@ -549,7 +559,7 @@ mod tests {
         write(
             root,
             CATALOG_PATH,
-            br#"{"a":{"minecraft_version":"1.19.2","environment":"release","features":[]}}"#,
+            br#"{"a":{"minecraft_version":"1.19.2","mod_version":"4.34.0","environment":"release","features":[]}}"#,
         );
         write(root, &format!("{CORE_ROOT}/{FILE}"), b"class A {\n}\n");
         let catalog = CoreCatalog::load(root, root).unwrap();
@@ -561,6 +571,32 @@ mod tests {
             .replace('\\', "/");
         write(root, &format!("{prefix}/{FILE}"), b"class A {}\n");
         git(root, &["init", "--quiet"]);
+        let catalog_before = fs::read(root.join(CATALOG_PATH)).unwrap();
+        write(
+            root,
+            CATALOG_PATH,
+            br#"{"a":{"minecraft_version":"1.19.2","environment":"release","features":[]}}"#,
+        );
+        let properties = crate::gradle_dot_properties_file_content::test_content(
+            "mod_id=sfm\nmod_version=4.34.0\nminecraft_version=1.19.2\n",
+        );
+        write(
+            root,
+            &format!("{prefix}/gradle.properties"),
+            properties.as_bytes(),
+        );
+        git(root, &["add", "."]);
+        git(
+            root,
+            &[
+                "commit",
+                "--quiet",
+                "-m",
+                "baseline before catalog mod_version",
+            ],
+        );
+        let prior_commit = git(root, &["rev-parse", "HEAD"]);
+        write(root, CATALOG_PATH, &catalog_before);
         git(root, &["add", "."]);
         git(root, &["commit", "--quiet", "-m", "baseline"]);
         let commit = git(root, &["rev-parse", "HEAD"]);
@@ -572,6 +608,13 @@ mod tests {
             max_regions: 16,
             summary: false,
         };
+        args.baseline_commit = Some(prior_commit);
+        assert!(
+            verify(&args, &CancellationToken::new(), root)
+                .unwrap()
+                .all_oracles_verified
+        );
+        args.baseline_commit = Some(commit.clone());
         let report = verify(&args, &CancellationToken::new(), root).unwrap();
         assert!(report.all_oracles_verified);
         assert_eq!(report.inputs[0].status, VerificationStatus::VerifiedJava);
@@ -585,7 +628,7 @@ mod tests {
         write(
             root,
             CATALOG_PATH,
-            br#"{"a":{"minecraft_version":"1.19.2","environment":"dev","features":[]}}"#,
+            br#"{"a":{"minecraft_version":"1.19.2","mod_version":"4.34.0","environment":"dev","features":[]}}"#,
         );
         assert!(
             format!(

@@ -1,11 +1,10 @@
-//! Separates deliberate Liquid control lines from ordinary Java bytes.
-//!
-//! Liquid's `{{` syntax collides with valid Java array initializers. We parse
-//! only complete directive lines and pass all other text to Liquid as opaque
-//! string values, so the generated Java is never reparsed as a template.
+//! Parse complete SFM directive lines and keep all intervening source text verbatim.
 
+use super::source_reference::SourceReference;
+use crate::sfm_template::Condition;
+use crate::sfm_template::INTERPOLATION_PREFIX;
+use crate::sfm_template::is_field_path;
 use std::collections::BTreeMap;
-use std::fmt::Write as _;
 use std::mem::take;
 
 #[derive(Debug, PartialEq, Eq)]
@@ -18,13 +17,22 @@ pub(crate) enum ScannedSource<'a> {
 pub(crate) struct ScannedTemplate {
     pub(super) file_directives: Vec<ProjectFileDirective>,
     pub(super) base64_output: bool,
-    pub(super) handles_final_newline: bool,
-    pub(super) handles_crlf: bool,
-    pub(crate) references: Vec<super::source_reference::SourceReference>,
-    pub(crate) skeleton: String,
-    pub(crate) chunks: Vec<String>,
+    pub(super) instructions: Vec<(usize, Instruction)>,
     pub(crate) referenced_conditions: BTreeMap<String, usize>,
-    pub(crate) referenced_selectors: BTreeMap<String, usize>,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub(super) enum Instruction {
+    Text(String),
+    Reference(SourceReference),
+    If(Condition),
+    Elsif(Condition),
+    Case(String),
+    When(Vec<String>),
+    Else,
+    End,
+    NoFinalNewline,
+    Crlf,
 }
 
 #[derive(Debug)]
@@ -68,10 +76,10 @@ enum Directive<'a> {
     Base64Output,
     NoFinalNewline,
     Crlf,
-    ProjectFile(ProjectFileDirective),
+    ProjectFile(ProjectFileDirective, Condition),
     Reference(super::source_reference::SourceReference),
-    If(&'a str),
-    Elsif(&'a str),
+    If(Condition),
+    Elsif(Condition),
     Else,
     Endif,
     Case(&'a str),
@@ -89,6 +97,7 @@ enum Directive<'a> {
 pub(crate) fn scan(source: &str) -> eyre::Result<ScannedSource<'_>> {
     let mut template = ScannedTemplate::default();
     let mut raw = String::new();
+    let mut text_line = 1;
     let mut blocks: Vec<ControlBlock> = Vec::new();
     let mut projected = false;
     let mut in_file_header = true;
@@ -126,7 +135,8 @@ pub(crate) fn scan(source: &str) -> eyre::Result<ScannedSource<'_>> {
 
         let directive = parse_directive(trimmed, line_number)?;
         projected = true;
-        flush_chunk(&mut template.skeleton, &mut template.chunks, &mut raw)?;
+        flush_text(&mut template, text_line, &mut raw);
+        text_line = line_number + 1;
         push_directive(&mut template, &mut blocks, directive, line_number)?;
     }
 
@@ -141,17 +151,7 @@ pub(crate) fn scan(source: &str) -> eyre::Result<ScannedSource<'_>> {
     if !projected {
         return Ok(ScannedSource::Identity(source));
     }
-    flush_chunk(&mut template.skeleton, &mut template.chunks, &mut raw)?;
-    if template.handles_final_newline {
-        template
-            .skeleton
-            .push_str("{% if __sfm_trim_eof %}1{% else %}0{% endif %}");
-    }
-    if template.handles_crlf {
-        template
-            .skeleton
-            .push_str("{% if __sfm_crlf %}1{% else %}0{% endif %}");
-    }
+    flush_text(&mut template, text_line, &mut raw);
     Ok(ScannedSource::Template(template))
 }
 
@@ -161,18 +161,14 @@ fn push_directive(
     directive: Directive<'_>,
     line: usize,
 ) -> eyre::Result<()> {
-    match directive {
+    let instruction = match directive {
         Directive::Crlf => {
             ensure_case_branch(blocks, line, "line_endings")?;
-            template.handles_crlf = true;
-            template.skeleton.push_str("{% assign __sfm_crlf = true %}");
+            Instruction::Crlf
         }
         Directive::NoFinalNewline => {
             ensure_case_branch(blocks, line, "no_final_newline")?;
-            template.handles_final_newline = true;
-            template
-                .skeleton
-                .push_str("{% assign __sfm_trim_eof = true %}");
+            Instruction::NoFinalNewline
         }
         Directive::Base64Output => {
             eyre::ensure!(
@@ -180,51 +176,47 @@ fn push_directive(
                 "line {line}: duplicate project_file_encoding"
             );
             template.base64_output = true;
+            return Ok(());
         }
-        Directive::ProjectFile(condition) => {
-            record_condition(template, &condition.expression, line);
-            template.file_directives.push(condition);
+        Directive::ProjectFile(directive, condition) => {
+            record_condition(template, &condition, line);
+            template.file_directives.push(directive);
+            return Ok(());
         }
         Directive::Reference(reference) => {
             ensure_case_branch(blocks, line, "reference")?;
-            let index = template.references.len();
-            template.references.push(reference);
-            write!(template.skeleton, "{{{{ __sfm_reference_{index} }}}}")?;
+            Instruction::Reference(reference)
         }
         Directive::If(condition) => {
             ensure_case_branch(blocks, line, "if")?;
-            record_condition(template, condition, line);
+            record_condition(template, &condition, line);
             blocks.push(ControlBlock {
                 opened_at_line: line,
                 has_else: false,
                 kind: BlockKind::If,
             });
-            write!(template.skeleton, "{{% if {condition} %}}")?;
+            Instruction::If(condition)
         }
         Directive::Elsif(condition) => {
             let block = matching_block(blocks, "elsif", "if", line)?;
             ensure_before_else(block, "elsif", line)?;
-            record_condition(template, condition, line);
-            write!(template.skeleton, "{{% elsif {condition} %}}")?;
+            record_condition(template, &condition, line);
+            Instruction::Elsif(condition)
         }
         Directive::Case(selector) => {
             ensure_case_branch(blocks, line, "case")?;
-            template
-                .referenced_selectors
-                .entry(selector.to_owned())
-                .or_insert(line);
             blocks.push(ControlBlock {
                 opened_at_line: line,
                 has_else: false,
                 kind: BlockKind::Case { has_when: false },
             });
-            write!(template.skeleton, "{{% case {selector} %}}")?;
+            Instruction::Case(selector.to_owned())
         }
         Directive::When(values) => {
             let block = matching_block(blocks, "when", "case", line)?;
             ensure_before_else(block, "when", line)?;
             block.kind = BlockKind::Case { has_when: true };
-            write!(template.skeleton, "{{% when {} %}}", values.join(", "))?;
+            Instruction::When(values.into_iter().map(str::to_owned).collect())
         }
         Directive::Else => {
             ensure_case_branch(blocks, line, "else")?;
@@ -233,30 +225,29 @@ fn push_directive(
                 .ok_or_else(|| eyre::eyre!("line {line}: else has no matching if or case"))?;
             ensure_before_else(block, "else", line)?;
             block.has_else = true;
-            template.skeleton.push_str("{% else %}");
+            Instruction::Else
         }
         Directive::Endif => {
             matching_block(blocks, "endif", "if", line)?;
             blocks.pop();
-            template.skeleton.push_str("{% endif %}");
+            Instruction::End
         }
         Directive::Endcase => {
             ensure_case_branch(blocks, line, "endcase")?;
             matching_block(blocks, "endcase", "case", line)?;
             blocks.pop();
-            template.skeleton.push_str("{% endcase %}");
+            Instruction::End
         }
-    }
+    };
+    template.instructions.push((line, instruction));
     Ok(())
 }
 
-fn record_condition(template: &mut ScannedTemplate, condition: &str, line: usize) {
-    // Parsing already validated alternating names and `and`/`or` operators. Record
-    // every operand, including inactive and short-circuited alternatives.
-    for name in condition.split_whitespace().step_by(2) {
+fn record_condition(template: &mut ScannedTemplate, condition: &Condition, line: usize) {
+    for name in condition.operands() {
         template
             .referenced_conditions
-            .entry(name.strip_prefix('!').unwrap_or(name).to_owned())
+            .entry(name.to_owned())
             .or_insert(line);
     }
 }
@@ -301,15 +292,16 @@ fn ensure_case_branch(blocks: &[ControlBlock], line: usize, text: &str) -> eyre:
     Ok(())
 }
 
-fn flush_chunk(
-    skeleton: &mut String,
-    chunks: &mut Vec<String>,
-    raw: &mut String,
-) -> eyre::Result<()> {
-    let index = chunks.len();
-    write!(skeleton, "{{{{ __sfm_chunk_{index} }}}}")?;
-    chunks.push(take(raw));
-    Ok(())
+fn flush_text(template: &mut ScannedTemplate, line: usize, raw: &mut String) {
+    if !raw.is_empty() {
+        template
+            .instructions
+            .push((line, Instruction::Text(take(raw))));
+    }
+}
+
+fn parse_condition(source: &str, line: usize) -> eyre::Result<Condition> {
+    Condition::parse(source).map_err(|error| eyre::eyre!("line {line}: {error}"))
 }
 
 fn parse_directive(line: &str, line_number: usize) -> eyre::Result<Directive<'_>> {
@@ -323,16 +315,17 @@ fn parse_directive(line: &str, line_number: usize) -> eyre::Result<Directive<'_>
         ["line_endings", "crlf"] => Ok(Directive::Crlf),
         ["no_final_newline"] => Ok(Directive::NoFinalNewline),
         ["project_file_encoding", "base64"] => Ok(Directive::Base64Output),
-        [
-            kind @ ("project_file_if" | "project_file_unless"),
-            conditions @ ..,
-        ] => {
-            validate_file_conditions(conditions, line_number)?;
-            Ok(Directive::ProjectFile(ProjectFileDirective {
-                expression: body[kind.len()..].trim().to_owned(),
-                unless: *kind == "project_file_unless",
-                output: None,
-            }))
+        [kind @ ("project_file_if" | "project_file_unless"), ..] => {
+            let expression = body[kind.len()..].trim();
+            let condition = parse_condition(expression, line_number)?;
+            Ok(Directive::ProjectFile(
+                ProjectFileDirective {
+                    expression: expression.to_owned(),
+                    unless: *kind == "project_file_unless",
+                    output: None,
+                },
+                condition,
+            ))
         }
         [
             kind @ ("project_file_path_if" | "project_file_path_unless"),
@@ -353,10 +346,7 @@ fn parse_directive(line: &str, line_number: usize) -> eyre::Result<Directive<'_>
                 "line {line_number}: separate the condition and quoted output path"
             );
             let expression = condition.trim_end();
-            validate_file_conditions(
-                &expression.split_whitespace().collect::<Vec<_>>(),
-                line_number,
-            )?;
+            let condition = parse_condition(expression, line_number)?;
             let path = arguments[index + 1..]
                 .strip_suffix(quote)
                 .filter(|path| !path.contains(quote))
@@ -364,11 +354,14 @@ fn parse_directive(line: &str, line_number: usize) -> eyre::Result<Directive<'_>
                     eyre::eyre!("line {line_number}: expected one quoted output path")
                 })?;
             super::core_inputs::validate_output_path(path)?;
-            Ok(Directive::ProjectFile(ProjectFileDirective {
-                expression: expression.to_owned(),
-                unless: *kind == "project_file_path_unless",
-                output: Some(path.to_owned()),
-            }))
+            Ok(Directive::ProjectFile(
+                ProjectFileDirective {
+                    expression: expression.to_owned(),
+                    unless: *kind == "project_file_path_unless",
+                    output: Some(path.to_owned()),
+                },
+                condition,
+            ))
         }
         [kind @ ("issue" | "pr" | "discussion"), number] => Ok(Directive::Reference(
             super::source_reference::SourceReference::parse(kind, None, number)?,
@@ -376,9 +369,8 @@ fn parse_directive(line: &str, line_number: usize) -> eyre::Result<Directive<'_>
         [kind @ ("issue" | "pr" | "discussion"), scope, number] => Ok(Directive::Reference(
             super::source_reference::SourceReference::parse(kind, Some(scope), number)?,
         )),
-        [kind @ ("if" | "elsif"), conditions @ ..] => {
-            validate_condition_alternatives(conditions, line_number)?;
-            let condition = body[kind.len()..].trim();
+        [kind @ ("if" | "elsif"), ..] => {
+            let condition = parse_condition(body[kind.len()..].trim(), line_number)?;
             Ok(if *kind == "if" {
                 Directive::If(condition)
             } else {
@@ -389,11 +381,8 @@ fn parse_directive(line: &str, line_number: usize) -> eyre::Result<Directive<'_>
         ["endif"] => Ok(Directive::Endif),
         ["case", selector] => {
             eyre::ensure!(
-                matches!(
-                    *selector,
-                    "minecraft_version" | "preset" | "environment" | "projection_key"
-                ),
-                "line {line_number}: case selector must be minecraft_version, preset, environment or projection_key"
+                is_field_path(selector),
+                "line {line_number}: case selector '{selector}' must be a field path"
             );
             Ok(Directive::Case(selector))
         }
@@ -409,10 +398,11 @@ fn parse_directive(line: &str, line_number: usize) -> eyre::Result<Directive<'_>
 }
 
 pub(super) fn contains_directive(text: &str) -> bool {
-    text.trim_start_matches('\u{feff}').lines().any(|line| {
-        let line = line.trim_start();
-        line.starts_with("{%") || line.starts_with("\\{%")
-    })
+    text.contains(INTERPOLATION_PREFIX)
+        || text.trim_start_matches('\u{feff}').lines().any(|line| {
+            let line = line.trim_start();
+            line.starts_with("{%") || line.starts_with("\\{%")
+        })
 }
 
 pub(super) fn is_file_header(line: &str) -> bool {
@@ -442,7 +432,7 @@ pub(super) fn project_file_directive(
     line_number: usize,
 ) -> eyre::Result<ProjectFileDirective> {
     match parse_directive(line.trim_end(), line_number)? {
-        Directive::ProjectFile(condition) => Ok(condition),
+        Directive::ProjectFile(directive, _) => Ok(directive),
         _ => Err(eyre::eyre!(
             "line {line_number}: expected a project file directive"
         )),
@@ -467,7 +457,7 @@ fn parse_when_values(mut input: &str, line: usize) -> eyre::Result<Vec<&str>> {
             !input[1..closing].contains('\\'),
             "line {line}: escaped when string literals are not supported"
         );
-        values.push(&input[..=closing]);
+        values.push(&input[1..closing]);
         input = input[closing + 1..].trim_start();
         if input.is_empty() {
             return Ok(values);
@@ -484,53 +474,6 @@ fn parse_when_values(mut input: &str, line: usize) -> eyre::Result<Vec<&str>> {
             eyre::bail!("line {line}: when alternatives must be separated by comma or 'or'");
         };
     }
-}
-
-fn validate_file_conditions(parts: &[&str], line: usize) -> eyre::Result<()> {
-    let operands = parts
-        .iter()
-        .map(|part| part.strip_prefix('!').unwrap_or(part))
-        .collect::<Vec<_>>();
-    for operator in parts.iter().skip(1).step_by(2) {
-        eyre::ensure!(
-            !operator.starts_with('!'),
-            "line {line}: cannot negate a Boolean operator"
-        );
-    }
-    validate_condition_alternatives(&operands, line)
-}
-
-fn validate_condition_alternatives(parts: &[&str], line: usize) -> eyre::Result<()> {
-    eyre::ensure!(
-        !parts.is_empty() && parts.len() <= 63 && parts.len() % 2 == 1,
-        "line {line}: if/elsif requires one to 32 registered names separated by 'and' or 'or'"
-    );
-    for (index, part) in parts.iter().enumerate() {
-        if index % 2 == 0 {
-            validate_condition(part, line)?;
-        } else {
-            eyre::ensure!(
-                matches!(*part, "and" | "or"),
-                "line {line}: only 'and'/'or' condition operators are supported"
-            );
-        }
-    }
-    Ok(())
-}
-
-fn validate_condition(condition: &str, line_number: usize) -> eyre::Result<()> {
-    let Some((root, name)) = condition.split_once('.') else {
-        eyre::bail!("line {line_number}: condition must be features.<id> or targets.<id>");
-    };
-    let valid_name = !name.is_empty()
-        && name.bytes().enumerate().all(|(index, byte)| {
-            byte.is_ascii_lowercase() || (index > 0 && (byte.is_ascii_digit() || byte == b'_'))
-        });
-    eyre::ensure!(
-        matches!(root, "features" | "targets") && valid_name,
-        "line {line_number}: invalid condition '{condition}'"
-    );
-    Ok(())
 }
 
 #[cfg(test)]
@@ -552,11 +495,6 @@ mod tests {
                 ("features.c".to_owned(), 3)
             ])
         );
-        assert!(
-            template
-                .skeleton
-                .contains("{% if features.a or targets.old or features.b %}")
-        );
     }
 
     #[test]
@@ -574,11 +512,7 @@ mod tests {
                 ("features.c".to_owned(), 3),
             ])
         );
-        assert!(
-            template
-                .skeleton
-                .contains("{% if features.a and targets.old and features.b %}")
-        );
+
         let allowed = vec!["features.a"; 32].join(" and ");
         assert!(scan(&format!("{{% if {allowed} %}}\n{{% endif %}}\n")).is_ok());
         let refused = vec!["features.a"; 33].join(" and ");
@@ -618,7 +552,7 @@ mod tests {
     }
 
     #[test]
-    fn directive_free_java_is_an_exact_identity_even_with_liquid_delimiters() {
+    fn directive_free_java_is_an_exact_identity_even_with_braces() {
         let source = "String[][] cases = {{\"cli.rs\", \"rust\"}};\r\nString text = \"{% if features.nope %}\";\r\n";
         assert_eq!(scan(source).unwrap(), ScannedSource::Identity(source));
     }
@@ -629,17 +563,22 @@ mod tests {
         let ScannedSource::Template(template) = scan(source).unwrap() else {
             panic!("control lines should create a template");
         };
+        assert!(template.instructions.iter().any(|(_, instruction)| {
+            matches!(instruction, Instruction::Text(text) if text.contains("{{1, 2}}"))
+        }));
+        assert!(
+            matches!(&template.instructions[0].1, Instruction::Text(text) if text == "before\r\n")
+        );
+        assert!(
+            matches!(&template.instructions.last().unwrap().1, Instruction::Text(text) if text == "after\r\n")
+        );
+        assert_eq!(template.referenced_conditions.len(), 3);
         assert!(
             template
-                .chunks
+                .instructions
                 .iter()
-                .any(|chunk| chunk.contains("{{1, 2}}"))
+                .any(|(_, instruction)| matches!(instruction, Instruction::Elsif(_)))
         );
-        assert!(template.chunks.iter().all(|chunk| !chunk.contains("{% if")));
-        assert!(template.chunks[0].ends_with("\r\n"));
-        assert!(template.chunks.last().unwrap().starts_with("after\r\n"));
-        assert_eq!(template.referenced_conditions.len(), 3);
-        assert!(template.skeleton.contains("{% elsif targets.v26_1_2 %}"));
     }
 
     #[test]
@@ -648,9 +587,14 @@ mod tests {
         else {
             panic!("escaped line should be projected");
         };
-        assert_eq!(template.chunks, vec!["{% if features.example %}\n"]);
+        assert_eq!(
+            template.instructions,
+            [(
+                1,
+                Instruction::Text("{% if features.example %}\n".to_owned())
+            )]
+        );
         assert!(template.referenced_conditions.is_empty());
-        assert!(template.referenced_selectors.is_empty());
     }
 
     #[test]
@@ -659,37 +603,38 @@ mod tests {
         let ScannedSource::Template(template) = scan(source).unwrap() else {
             panic!("case directives should create a template");
         };
-        assert_eq!(
-            template.referenced_selectors,
-            BTreeMap::from([
-                ("minecraft_version".to_owned(), 1),
-                ("preset".to_owned(), 5)
-            ])
-        );
+        let selectors: Vec<_> = template
+            .instructions
+            .iter()
+            .filter_map(|(line, instruction)| {
+                if let Instruction::Case(selector) = instruction {
+                    Some((*line, selector.as_str()))
+                } else {
+                    None
+                }
+            })
+            .collect();
+        assert_eq!(selectors, [(1, "minecraft_version"), (5, "preset")]);
         assert_eq!(
             template.referenced_conditions,
             BTreeMap::from([("features.enabled".to_owned(), 4)])
         );
-        assert!(
-            template
-                .skeleton
-                .contains("{% when \"1.19.2\", \"1.19.4\", '1.20' %}")
-        );
-        assert!(
-            template
-                .chunks
-                .iter()
-                .any(|chunk| chunk.contains("{{1, 2}}"))
-        );
+        assert!(template.instructions.iter().any(|(_, instruction)| {
+            matches!(instruction, Instruction::When(values) if values == &["1.19.2", "1.19.4", "1.20"])
+        }));
+        assert!(template.instructions.iter().any(|(_, instruction)| {
+            matches!(instruction, Instruction::Text(text) if text.contains("{{1, 2}}"))
+        }));
     }
 
     #[test]
-    fn supports_only_typed_string_case_selectors() {
+    fn case_selectors_use_field_path_syntax() {
         for selector in [
             "minecraft_version",
-            "preset",
-            "environment",
-            "projection_key",
+            "mod_version",
+            "projection.mod_version",
+            "future_field",
+            "features.enabled",
         ] {
             assert!(
                 scan(&format!(
@@ -698,13 +643,7 @@ mod tests {
                 .is_ok()
             );
         }
-        for selector in [
-            "features.enabled",
-            "targets.forge",
-            "typo",
-            "'literal'",
-            "42",
-        ] {
+        for selector in ["'literal'", "42", "projection..name", "bad-field"] {
             let error = scan(&format!("before\n{{% case {selector} %}}\n"))
                 .unwrap_err()
                 .to_string();

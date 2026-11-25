@@ -27,12 +27,6 @@ impl CatalogReleaseVersion {
     pub fn as_str(&self) -> &str {
         &self.0
     }
-
-    /// The registry must explicitly declare and the projection must enable it.
-    #[must_use]
-    pub fn required_feature(&self) -> String {
-        format!("release_version_{}", self.0.replace('.', "_"))
-    }
 }
 
 #[cfg(test)]
@@ -40,12 +34,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn release_versions_cannot_smuggle_feature_names_or_prerelease_metadata() {
+    fn release_versions_require_canonical_numeric_components() {
         assert_eq!(
-            CatalogReleaseVersion::parse("4.35.0")
-                .unwrap()
-                .required_feature(),
-            "release_version_4_35_0"
+            CatalogReleaseVersion::parse("4.35.0").unwrap().as_str(),
+            "4.35.0"
         );
         for value in [
             "",

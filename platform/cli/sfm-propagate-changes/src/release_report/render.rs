@@ -3,13 +3,13 @@ use super::receipt::ReleaseReportReceipt;
 use super::request::ReleaseReportRequest;
 use crate::cancellation::CancellationToken;
 use crate::jar_build;
+use crate::sfm_template::Bindings;
 use crate::source_projection::provenance::sha256;
 use base64::Engine as _;
 use base64::engine;
 use eyre::Result;
 use eyre::WrapErr;
 use eyre::ensure;
-use liquid::model::Value;
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 use std::fs::OpenOptions;
@@ -48,20 +48,13 @@ pub(super) fn escape(value: &str) -> String {
 }
 
 pub(super) fn fragment(template: &str, values: &[(&str, &str)]) -> Result<String> {
-    let globals: liquid::Object = values
+    let fields = values
         .iter()
-        .map(|(name, value)| {
-            (
-                (*name).to_owned().into(),
-                Value::scalar((*value).to_owned()),
-            )
-        })
-        .collect();
-    liquid::ParserBuilder::with_stdlib()
-        .build()?
-        .parse(template)?
-        .render(&globals)
-        .wrap_err("release report Liquid rendering failed")
+        .map(|&(name, value)| (name.to_owned(), value.to_owned()))
+        .collect::<BTreeMap<_, _>>();
+    Bindings::reflect(&fields)?
+        .interpolate(template)
+        .wrap_err("could not render release report fragment")
 }
 
 fn unique_id(id: &str, ids: &mut BTreeSet<String>) -> Result<()> {
@@ -172,7 +165,7 @@ pub fn render(
             &rendered_images,
         )?
     } else {
-        fragment(include_str!("templates/page.liquid"), &report_values)?
+        fragment(include_str!("templates/page.html"), &report_values)?
     };
     let review = super::review_controls::embed(&super::review_controls::document(
         &manifest,
@@ -234,7 +227,7 @@ fn render_sections(
         cancellation.bail_if_cancelled()?;
         unique_id(&item.id, ids)?;
         sections.push_str(&fragment(
-            include_str!("templates/section.liquid"),
+            include_str!("templates/section.html"),
             &[
                 ("id", &item.id),
                 ("title", &escape(&item.title)),
@@ -267,7 +260,7 @@ fn render_cases(
             item.status
         );
         cases.push_str(&fragment(
-            include_str!("templates/case.liquid"),
+            include_str!("templates/case.html"),
             &[
                 ("id", &item.id),
                 ("projection", &escape(&item.projection)),
@@ -335,9 +328,9 @@ pub(super) fn render_diffs(
         };
         diffs.push_str(&fragment(
             if sfml {
-                include_str!("templates/sfml_diff.liquid")
+                include_str!("templates/sfml_diff.html")
             } else {
-                include_str!("templates/diff.liquid")
+                include_str!("templates/diff.html")
             },
             &[
                 ("id", &item.id),
@@ -392,7 +385,7 @@ fn render_images(
         );
         let encoded = engine::general_purpose::STANDARD.encode(data);
         let html = fragment(
-            include_str!("templates/image.liquid"),
+            include_str!("templates/image.html"),
             &[
                 ("id", &item.id),
                 ("alt", &escape(&item.alt)),
@@ -431,7 +424,7 @@ fn render_jars(
         )?;
         jars.push_str("<details class=\"jar-technical\"><summary>JAR hashes and technical comparison evidence</summary>");
         jars.push_str(&fragment(
-            include_str!("templates/section.liquid"),
+            include_str!("templates/section.html"),
             &[
                 ("id", &item.id),
                 ("title", &escape(&format!("JAR comparison: {}", item.id))),

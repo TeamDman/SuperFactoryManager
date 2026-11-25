@@ -116,6 +116,7 @@ mod tests {
 
     fn context() -> ProjectionContext {
         ProjectionContext {
+            mod_version: Some("4.34.0".to_owned()),
             minecraft_version: "1.20.2".to_owned(),
             preset: "released-4.34.0".to_owned(),
             environment: "release".to_owned(),

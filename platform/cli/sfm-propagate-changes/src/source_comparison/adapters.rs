@@ -297,7 +297,10 @@ fn projection_files(
         "feature_definitions_sha256".into(),
         catalog.feature_definitions_sha256().to_owned(),
     );
-    evidence.insert("project_inputs_sha256".into(), inventory.identity()?);
+    evidence.insert(
+        "authored_source_inventory_sha256".into(),
+        inventory.identity()?,
+    );
     evidence.insert(
         "context_identity".into(),
         catalog.catalog.context_identity(projection)?,

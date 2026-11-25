@@ -7,7 +7,7 @@ package ca.teamdman.sfm.common.registry.registration;
 {% endif %}
 
 import ca.teamdman.sfm.common.capability.BufferBlockCapabilityProvider;
-{% if features.release_version_4_35_0 %}
+{% if features.tunnelled_capability_invalidation %}
 import ca.teamdman.sfm.common.capability.TunnelledBlockCapabilityRelayOwner;
 {% endif %}
 {% if targets.mc_1_20_3 or targets.mc_1_20_4 or targets.mc_1_21_0 or targets.mc_1_21_1 %}
@@ -27,7 +27,7 @@ import ca.teamdman.sfm.common.resourcetype.ResourceType;
 import ca.teamdman.sfm.common.util.MCVersionDependentBehaviour;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-{% if features.release_version_4_35_0 %}
+{% if features.tunnelled_capability_invalidation %}
 import net.minecraft.server.level.ServerLevel;
 {% endif %}
 import net.minecraft.world.level.Level;
@@ -236,7 +236,7 @@ public class SFMBlockCapabilities {
             ) {
 
                 if (side == null) return null;
-{% if features.release_version_4_35_0 %}
+{% if features.tunnelled_capability_invalidation %}
                 if (level instanceof ServerLevel serverLevel
                         && blockEntity instanceof TunnelledBlockCapabilityRelayOwner owner) {
                     owner.sfm$getCapabilityRelay().watch(serverLevel, side);

@@ -400,33 +400,40 @@ fn current_catalog_selections_stay_distinct_from_historical_feature_off_controls
     );
     assert_eq!(counts["sfm-dev"] + counts["sfm-4.34.0"], 20);
     for (key, entry) in &fixture.catalog.catalog.0 {
+        let release_features = || {
+            let mut features = BTreeSet::from([
+                "recipe_namespace",
+                "quantity_sensitive_extraction_progress",
+                "french_localization",
+                "brazilian_portuguese_localization_update",
+                "configurable_label_gun_chat",
+                "itemless_buffer_loot_fix",
+            ]);
+            if matches!(
+                entry.minecraft_version.as_str(),
+                "1.20.3" | "1.20.4" | "1.21" | "1.21.1" | "26.1.2"
+            ) {
+                features.insert("tunnelled_capability_invalidation");
+            }
+            if entry.minecraft_version == "26.1.2" {
+                features.insert("mekanism_producer_outputs");
+            }
+            features
+        };
         if key.starts_with("sfm-4.35.0/") {
+            assert_eq!(entry.mod_version.to_string(), "4.35.0");
             assert_eq!(
                 entry
                     .features
                     .iter()
                     .map(String::as_str)
                     .collect::<BTreeSet<_>>(),
-                BTreeSet::from([
-                    "recipe_namespace",
-                    "release_version_4_35_0",
-                    "quantity_sensitive_extraction_progress"
-                ])
+                release_features(),
+                "{key}"
             );
         } else if key.starts_with("sfm-4.34.0/") {
-            let expected = if entry.minecraft_version == "26.1.2" {
-                BTreeSet::from(["historical_release_4_34_0"])
-            } else {
-                BTreeSet::new()
-            };
-            assert_eq!(
-                entry
-                    .features
-                    .iter()
-                    .map(String::as_str)
-                    .collect::<BTreeSet<_>>(),
-                expected
-            );
+            assert_eq!(entry.mod_version.to_string(), "4.34.0");
+            assert!(entry.features.is_empty(), "{key}");
         } else if key == "sfm-4.34.0-issue610/mc-1.21.1" {
             assert_eq!(
                 entry
@@ -441,21 +448,20 @@ fn current_catalog_selections_stay_distinct_from_historical_feature_off_controls
                 ])
             );
         } else if key == "sfm-4.35.0-issue610/mc-1.21.1" {
+            let mut expected = release_features();
+            expected.extend([
+                "extended_release_regressions",
+                "locked_dependency_projection",
+                "issue_610_progress_tests",
+                "projection_test_directory_search",
+            ]);
             assert_eq!(
                 entry
                     .features
                     .iter()
                     .map(String::as_str)
                     .collect::<BTreeSet<_>>(),
-                BTreeSet::from([
-                    "extended_release_regressions",
-                    "locked_dependency_projection",
-                    "recipe_namespace",
-                    "release_version_4_35_0",
-                    "quantity_sensitive_extraction_progress",
-                    "issue_610_progress_tests",
-                    "projection_test_directory_search",
-                ])
+                expected
             );
         }
     }
@@ -754,7 +760,7 @@ fn historical_2612_lock_is_isolated_from_all_runnable_catalog_contexts() -> Resu
     let mut render = |context: &ProjectionContext| -> Result<String> {
         let selection = fixture.selection_for_assertion(context, &inventory)?;
         assert_eq!(selection.inputs[path].input, path);
-        cache.render(&source, context)
+        cache.render(&source, &context.bindings()?)
     };
     let mut historical_keys = Vec::new();
     for (key, entry) in &fixture.catalog.catalog.0 {
@@ -792,7 +798,7 @@ fn historical_2612_lock_is_isolated_from_all_runnable_catalog_contexts() -> Resu
     }
     assert_eq!(fixture.catalog.catalog.0.len(), 74);
     assert_eq!(historical_keys, ["sfm-4.34.0/mc-26.1.2"]);
-    for (locked, release, expected) in [
+    for (locked, producer_outputs, expected) in [
         (false, false, historical.as_slice()),
         (
             false,
@@ -816,7 +822,7 @@ fn historical_2612_lock_is_isolated_from_all_runnable_catalog_contexts() -> Resu
             .insert("locked_dependency_projection".into(), locked);
         context
             .features
-            .insert("release_version_4_35_0".into(), release);
+            .insert("mekanism_producer_outputs".into(), producer_outputs);
         assert_eq!(sha256(render(&context)?.as_bytes()), sha256(expected));
     }
     Ok(())

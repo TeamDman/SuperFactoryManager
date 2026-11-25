@@ -1,5 +1,6 @@
 use super::projection_environment::ProjectionEnvironment;
 use super::sfm_projection_feature_registry::SfmProjectionFeatureRegistry;
+use crate::mod_version::ModVersion;
 use eyre::ensure;
 use facet::Facet;
 use std::collections::BTreeMap;
@@ -24,6 +25,7 @@ pub const SUPPORTED_TARGETS: [(&str, &str); 10] = [
 #[derive(Clone, Debug, Eq, Facet, PartialEq)]
 #[facet(deny_unknown_fields)]
 pub struct ProjectionDefinition {
+    pub mod_version: ModVersion,
     pub minecraft_version: String,
     pub environment: ProjectionEnvironment,
     /// Exactly the enabled features. Known features omitted here are disabled.

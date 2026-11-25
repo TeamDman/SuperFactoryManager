@@ -46,7 +46,7 @@ fn prepare_development_identity(
         development_neoform_source(&project, profile)?;
     }
     eyre::ensure!(
-        target.receipt.project_inputs_sha256 == project.receipt().project_inputs_sha256
+        target.receipt.authored_source_inventory_sha256 == project.receipt().authored_source_inventory_sha256
             && target.receipt.context_identity == project.receipt().context_identity,
         "development preflight lost its checked source owner"
     );

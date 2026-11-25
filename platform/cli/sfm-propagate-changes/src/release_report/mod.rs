@@ -1,4 +1,4 @@
-//! Modular Liquid report rendering with explicit evidence, hashes and budgets.
+//! HTML report rendering with explicit evidence, hashes and budgets.
 pub mod case;
 pub mod code_diff;
 pub mod document;

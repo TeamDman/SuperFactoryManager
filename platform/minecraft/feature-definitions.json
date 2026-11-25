@@ -25,7 +25,12 @@
   "quantity_sensitive_extraction_progress": {"supported_targets":["1.19.2","1.19.4","1.20","1.20.1","1.20.2","1.20.3","1.20.4","1.21.0","1.21.1","26.1.2"],"requires":[]},
   "issue_610_progress_tests": {"supported_targets":["1.21.1"],"requires":[]},
   "recipe_namespace": {"supported_targets":["1.19.2","1.19.4","1.20","1.20.1","1.20.2","1.20.3","1.20.4","1.21.0","1.21.1","26.1.2"],"requires":[]},
-  "release_version_4_35_0": {"supported_targets":["1.19.2","1.19.4","1.20","1.20.1","1.20.2","1.20.3","1.20.4","1.21.0","1.21.1","26.1.2"],"requires":[]},
+  "french_localization": {"supported_targets":["1.19.2","1.19.4","1.20","1.20.1","1.20.2","1.20.3","1.20.4","1.21.0","1.21.1","26.1.2"],"requires":[]},
+  "brazilian_portuguese_localization_update": {"supported_targets":["1.19.2","1.19.4","1.20","1.20.1","1.20.2","1.20.3","1.20.4","1.21.0","1.21.1","26.1.2"],"requires":[]},
+  "configurable_label_gun_chat": {"supported_targets":["1.19.2","1.19.4","1.20","1.20.1","1.20.2","1.20.3","1.20.4","1.21.0","1.21.1","26.1.2"],"requires":[]},
+  "itemless_buffer_loot_fix": {"supported_targets":["1.19.2","1.19.4","1.20","1.20.1","1.20.2","1.20.3","1.20.4","1.21.0","1.21.1","26.1.2"],"requires":[]},
+  "tunnelled_capability_invalidation": {"supported_targets":["1.20.3","1.20.4","1.21.0","1.21.1","26.1.2"],"requires":[]},
+  "mekanism_producer_outputs": {"supported_targets":["26.1.2"],"requires":[]},
   "jdt_starvation_characterization_tests": {"supported_targets":["1.21.1"],"requires":[]},
   "minecraft_language_resource_tests": {"supported_targets":["1.19.2","1.19.4"],"requires":[]},
   "item_inspection_component_tooltips": {
@@ -1961,6 +1966,5 @@
     ]
   },
   "client_action_services": {"supported_targets": ["1.19.2", "1.19.4", "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21.0", "1.21.1", "26.1.2"], "requires": ["client_actions", "command_palette", "structured_action_results", "client_properties"]},
-  "extended_release_regressions": {"supported_targets": ["1.19.2", "1.19.4", "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21.0", "1.21.1", "26.1.2"], "requires": []},
-  "historical_release_4_34_0": {"supported_targets": ["26.1.2"], "requires": []}
+  "extended_release_regressions": {"supported_targets": ["1.19.2", "1.19.4", "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21.0", "1.21.1", "26.1.2"], "requires": []}
 }

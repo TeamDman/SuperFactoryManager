@@ -10,8 +10,6 @@ if (!project.ext.has('sfmRepositoriesConfigured')) {
     throw new GradleException("dependencies.gradle requires repositories.gradle to be applied first")
 }
 
-ext.sfmDependenciesVersion = project.minecraft_version.toString()
-
 dependencies {
     // Specify the version of Minecraft to use.
     // Any artifact can be supplied so long as it has a "userdev" classifier artifact and is a compatible patcher artifact.

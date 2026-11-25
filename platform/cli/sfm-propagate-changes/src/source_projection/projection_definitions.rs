@@ -3,6 +3,7 @@ use super::projection_name::ProjectionName;
 use super::projection_pattern::ProjectionPattern;
 use super::projections_document::ProjectionsDocument;
 use super::sfm_projection_feature_registry::SfmProjectionFeatureRegistry;
+use crate::mod_version::ModVersion;
 use eyre::Result;
 use eyre::WrapErr;
 use eyre::ensure;
@@ -75,6 +76,50 @@ impl ProjectionDefinitions {
         let ProjectionsDocument(catalog) = ProjectionsDocument::from_json(input)?;
         catalog.validate(registry)?;
         Ok(catalog)
+    }
+
+    /// Compare an immutable checkpoint, including catalogs written before they
+    /// declared `mod_version`. For those, the selected project's committed Gradle
+    /// properties are the version witness.
+    pub(crate) fn pinned_context_identity(
+        input: &str,
+        registry: &SfmProjectionFeatureRegistry,
+        key: &str,
+        pinned_version: impl FnOnce() -> Result<ModVersion>,
+    ) -> Result<String> {
+        #[derive(Facet)]
+        #[facet(deny_unknown_fields)]
+        struct PreviousEntry {
+            minecraft_version: String,
+            environment: super::projection_environment::ProjectionEnvironment,
+            features: Vec<String>,
+        }
+
+        let catalog = match Self::from_json(input, registry) {
+            Ok(catalog) => catalog,
+            Err(current_error) => {
+                super::projections_document::reject_duplicate_definition_keys(input)?;
+                let Ok(mut entries) =
+                    facet_json::from_str::<BTreeMap<String, PreviousEntry>>(input)
+                else {
+                    return Err(current_error);
+                };
+                let entry = entries
+                    .remove(key)
+                    .ok_or_else(|| eyre::eyre!("unknown pinned projection key `{key}`"))?;
+                Self(BTreeMap::from([(
+                    key.to_owned(),
+                    ProjectionDefinition {
+                        mod_version: pinned_version()?,
+                        minecraft_version: entry.minecraft_version,
+                        environment: entry.environment,
+                        features: entry.features,
+                    },
+                )]))
+            }
+        };
+        registry.validate_entry(catalog.entry(key)?)?;
+        catalog.context_identity(key)
     }
 
     /// Serialize a valid catalog as the public keyed object, with a newline.
@@ -190,9 +235,10 @@ impl ProjectionDefinitions {
         entry.target_id()?;
         let features = entry.unique_features()?;
         let mut hash = blake3::Hasher::new();
-        hash.update(b"sfm:projection_context@1\0");
+        hash.update(b"sfm:projection_context@2\0");
         hash_field(&mut hash, key);
         hash_field(&mut hash, &entry.minecraft_version);
+        hash_field(&mut hash, &entry.mod_version.to_string());
         hash_field(&mut hash, entry.environment.as_str());
         for feature in features {
             hash_field(&mut hash, feature);
@@ -226,6 +272,7 @@ mod tests {
 
     fn entry() -> ProjectionDefinition {
         ProjectionDefinition {
+            mod_version: ModVersion::parse("4.34.0").unwrap(),
             minecraft_version: "1.19.2".to_owned(),
             environment: ProjectionEnvironment::Release,
             features: vec![],
@@ -251,6 +298,7 @@ mod tests {
                 entries.insert(
                     format!("{prefix}/mc-{target}"),
                     ProjectionDefinition {
+                        mod_version: ModVersion::parse("4.34.0").unwrap(),
                         minecraft_version: minecraft_version.to_owned(),
                         environment,
                         features: vec![],
@@ -348,8 +396,7 @@ mod tests {
 
     #[test]
     fn rejects_unknown_fields_missing_features_and_invalid_environment() {
-        let valid =
-            r#"{"example":{"minecraft_version":"1.19.2","environment":"release","features":[]}}"#;
+        let valid = r#"{"example":{"minecraft_version":"1.19.2","mod_version":"4.34.0","environment":"release","features":[]}}"#;
         ProjectionDefinitions::from_json(valid, &registry()).unwrap();
         for invalid in [
             valid.replace(
@@ -357,6 +404,8 @@ mod tests {
                 "\"features\":[],\"preset\":\"hidden-snapshot\"",
             ),
             valid.replace(",\"features\":[]", ""),
+            valid.replace(",\"mod_version\":\"4.34.0\"", ""),
+            valid.replace("4.34.0", "4.034.0"),
             valid.replace("\"release\"", "\"development\""),
             valid.replace("\"features\":[]", "\"features\":true"),
             valid.replace("\"features\":[]", "\"features\":[1]"),
@@ -372,7 +421,7 @@ mod tests {
 
     #[test]
     fn rejects_duplicate_json_keys_even_when_escaped_or_nonadjacent() {
-        let value = r#"{"minecraft_version":"1.19.2","environment":"release","features":[]}"#;
+        let value = r#"{"minecraft_version":"1.19.2","mod_version":"4.34.0","environment":"release","features":[]}"#;
         for duplicate in [
             format!(r#"{{"same":{value},"same":{value}}}"#),
             format!(r#"{{"same":{value},"other":{value},"\u0073ame":{value}}}"#),
@@ -388,7 +437,7 @@ mod tests {
 
     #[test]
     fn duplicate_guard_respects_nested_arrays_and_escaped_string_contents() {
-        let valid = r#"{"first":{"minecraft_version":"1.19.2","environment":"release","features":["alpha"]},"second":{"minecraft_version":"1.19.2","environment":"release","features":["alpha"]}}"#;
+        let valid = r#"{"first":{"minecraft_version":"1.19.2","mod_version":"4.34.0","environment":"release","features":["alpha"]},"second":{"minecraft_version":"1.19.2","mod_version":"4.34.0","environment":"release","features":["alpha"]}}"#;
         ProjectionDefinitions::from_json(valid, &registry()).unwrap();
         reject_duplicate_definition_keys(
             r#"{"one":{"nested":[{"one":"\"one\":{[}]"}]},"two":{"one":1}}"#,
@@ -398,7 +447,7 @@ mod tests {
 
     #[test]
     fn rejects_duplicate_entry_fields_in_typed_parser() {
-        let duplicate = r#"{"example":{"minecraft_version":"1.19.2","environment":"release","environment":"dev","features":[]}}"#;
+        let duplicate = r#"{"example":{"minecraft_version":"1.19.2","mod_version":"4.34.0","environment":"release","environment":"dev","features":[]}}"#;
         assert!(ProjectionDefinitions::from_json(duplicate, &registry()).is_err());
     }
 
@@ -442,7 +491,7 @@ mod tests {
             original.context_identity("named/project").unwrap(),
             expected
         );
-        for mutation in ["key", "version", "environment", "features"] {
+        for mutation in ["key", "version", "mod_version", "environment", "features"] {
             let mut changed = original.clone();
             let mut key = "named/project";
             match mutation {
@@ -450,6 +499,10 @@ mod tests {
                     let entry = changed.0.remove(key).unwrap();
                     key = "other/project";
                     changed.0.insert(key.to_owned(), entry);
+                }
+                "mod_version" => {
+                    changed.0.get_mut(key).unwrap().mod_version =
+                        ModVersion::parse("4.36.0").unwrap();
                 }
                 "version" => {
                     changed.0.get_mut(key).unwrap().minecraft_version = "26.1.2".to_owned()
@@ -479,6 +532,7 @@ mod tests {
                     (
                         name.to_owned(),
                         ProjectionDefinition {
+                            mod_version: ModVersion::parse("4.34.0").unwrap(),
                             minecraft_version: "1.19.2".to_owned(),
                             environment: ProjectionEnvironment::Dev,
                             features: Vec::new(),

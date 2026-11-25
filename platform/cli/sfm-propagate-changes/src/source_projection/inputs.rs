@@ -220,14 +220,15 @@ pub(crate) fn render_java_artifact(
     artifact: &mut ProjectedArtifact,
     context: &ProjectionContext,
 ) -> Result<()> {
-    render_java_artifact_with(output_path, artifact, context, render_java_source)
+    render_java_artifact_with(output_path, artifact, |source| {
+        render_java_source(source, context)
+    })
 }
 
 pub(super) fn render_java_artifact_with(
     output_path: &str,
     artifact: &mut ProjectedArtifact,
-    context: &ProjectionContext,
-    mut render: impl FnMut(&str, &ProjectionContext) -> Result<String>,
+    mut render: impl FnMut(&str) -> Result<String>,
 ) -> Result<()> {
     if !Path::new(output_path)
         .extension()
@@ -242,8 +243,8 @@ pub(super) fn render_java_artifact_with(
     };
     let source = from_utf8(java_bytes)
         .wrap_err_with(|| format!("Java source '{output_path}' is not UTF-8"))?;
-    let rendered = render(source, context)
-        .wrap_err_with(|| format!("cannot project Java source '{output_path}'"))?;
+    let rendered =
+        render(source).wrap_err_with(|| format!("cannot project Java source '{output_path}'"))?;
     let line_ending = preferred_line_ending(&rendered);
     artifact.output_bytes =
         Vec::with_capacity(bom.len() + GENERATED_BANNER.len() + line_ending.len() + rendered.len());
@@ -442,6 +443,7 @@ mod tests {
 
     fn context() -> ProjectionContext {
         ProjectionContext {
+            mod_version: Some("4.34.0".to_owned()),
             minecraft_version: "1.19.2".to_owned(),
             preset: "released-4.34.0".to_owned(),
             environment: "release".to_owned(),

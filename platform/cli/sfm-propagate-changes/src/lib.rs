@@ -81,6 +81,7 @@ pub mod sfm_mod_name;
 pub mod sfm_mod_software_license;
 pub mod sfm_mod_version;
 pub mod sfm_path;
+pub(crate) mod sfm_template;
 pub mod software_license;
 pub mod software_license_declaration;
 pub mod source_archive;

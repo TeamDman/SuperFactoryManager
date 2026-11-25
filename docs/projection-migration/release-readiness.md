@@ -8,7 +8,11 @@ Last observations: 17 November 2026. The installed default-feature CLI verified
 all 10 candidates after the flat source and root Gradle files were retired.
 No Minecraft, Gradle or provider operation was executed; nothing was published.
 
-## Candidate selection
+The current catalog declares `mod_version` and selects gameplay features independently.
+See the [contributor guide](../source-projection-contributor-guide.md#review-one-feature-at-a-time)
+for the current format. The feature flags and hashes below record the November 17 snapshot.
+
+## Candidate selection on November 17
 
 The [projection catalog](../../platform/minecraft/projections.json) supplies each
 entry's upstream version, environment and declared features. The CLI's
@@ -35,8 +39,8 @@ declares all 3 features for all 10 targets, with no prerequisites.
 | `sfm-4.35.0/mc-26.1.2` | `26.1.2` | `26.1.2` | `release` | enabled | A |
 
 The release flag column means `release_version_4_35_0` is explicitly declared.
-Current metadata qualification must also verify rendered `mod_version=4.35.0`,
-the exact release feature and current selected source ownership.
+The November qualification checked the rendered `mod_version=4.35.0`,
+the release feature and the selected source ownership at that revision.
 
 Exact source bytes used for this selection audit:
 

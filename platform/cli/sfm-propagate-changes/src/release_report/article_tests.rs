@@ -65,7 +65,7 @@ fn article_rejects_reinterpreted_source_or_acceptance() {
 }
 
 #[test]
-fn article_liquid_preserves_fragments_and_keeps_records_subordinate() {
+fn article_preserves_fragments_and_keeps_records_subordinate() {
     let doc = fixture();
     let images = doc
         .images
@@ -139,7 +139,7 @@ fn article_class_loading_is_optional_and_lazy() {
 
 #[test]
 fn presentation_labels_distinguish_transfer_states_and_mutation() {
-    let body = include_str!("templates/article_body.liquid");
+    let body = include_str!("templates/article_body.html");
     assert!(body.contains("controlled second pass"));
     assert!(body.contains("99,975 FE"));
     assert!(body.contains("24 FE"));
@@ -181,7 +181,7 @@ fn initial_gap_profile_requires_its_additional_assigned_capture() {
 
 #[test]
 fn five_change_review_keeps_delivery_boundaries_and_inspector_after_story() {
-    let body = include_str!("templates/article_body.liquid");
+    let body = include_str!("templates/article_body.html");
     for id in [
         "energy-transfer",
         "tunnelled-cable",
@@ -191,7 +191,7 @@ fn five_change_review_keeps_delivery_boundaries_and_inspector_after_story() {
     ] {
         assert!(body.contains(&format!("<section id=\"{id}\"")));
     }
-    assert!(body.find("</article>").unwrap() < body.find("{{ changes }}").unwrap());
+    assert!(body.find("</article>").unwrap() < body.find("@@sfm.changes@@").unwrap());
     assert!(body.contains("absent from the captured candidate"));
     assert!(body.contains("both pull requests open"));
     assert!(body.contains("warning fix still proposed"));

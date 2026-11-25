@@ -295,6 +295,7 @@ pub(crate) fn render_selected(
         cancellation.bail_if_cancelled()?;
         matched_projections.insert(key.clone());
         let context = loaded.context(key)?;
+        let bindings = context.bindings()?;
         let mut selection = selector.select_with_snapshot(&context, &inventory, &mut snapshot)?;
         let removed = selected_omissions(&selection, &inventory, files, &mut matched_files);
         selection
@@ -306,10 +307,14 @@ pub(crate) fn render_selected(
         for (output, input) in &selection.inputs {
             cancellation.bail_if_cancelled()?;
             let bytes = snapshot.read(&core, &input.input)?;
-            let artifact =
-                render_core_input_with(output, input, bytes, &context, |source, context| {
-                    template_cache.render(source, context)
-                })?;
+            let artifact = render_core_input_with(
+                output,
+                input,
+                bytes,
+                &context,
+                &bindings,
+                |source, bindings| template_cache.render(source, bindings),
+            )?;
             artifacts.insert(output.clone(), artifact);
         }
         if selects_all(files) {
@@ -506,8 +511,8 @@ mod tests {
         std::fs::write(
             repo.path().join(CATALOG_PATH),
             r#"{
-            "a":{"minecraft_version":"1.19.2","environment":"release","features":[]},
-            "b":{"minecraft_version":"1.19.4","environment":"release","features":[]}
+            "a":{"minecraft_version":"1.19.2","mod_version":"4.34.0","environment":"release","features":[]},
+            "b":{"minecraft_version":"1.19.4","mod_version":"4.34.0","environment":"release","features":[]}
         }"#,
         )
         .unwrap();
@@ -546,7 +551,7 @@ mod tests {
         std::fs::create_dir_all(&project)?;
         std::fs::write(
             repo.path().join(CATALOG_PATH),
-            r#"{"example":{"minecraft_version":"1.19.2","environment":"dev","features":[]}}"#,
+            r#"{"example":{"minecraft_version":"1.19.2","mod_version":"4.34.0","environment":"dev","features":[]}}"#,
         )?;
         std::fs::write(
             repo.path()

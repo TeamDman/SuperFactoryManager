@@ -6,8 +6,6 @@ if (!project.ext.has('sfmPluginsConfigured')) {
     throw new GradleException("java-toolchain.gradle requires plugins.gradle to be applied first")
 }
 
-ext.sfmJavaToolchainVersion = project.minecraft_version.toString()
-
 java.toolchain.languageVersion = JavaLanguageVersion.of(25)
 
 ext.sfmJavaToolchainConfigured = true

@@ -22,11 +22,6 @@ ca/teamdman/sfm/common/compat/computercraft/**
 ca/teamdman/sfm/common/resourcetype/exclude/**
 ca/teamdman/sfm/common/capability/ae2/InterfaceCapabilityProvider.java
 {% endif %}
-ca/teamdman/sfm/common/block/BatteryBlock.java
-ca/teamdman/sfm/common/blockentity/BatteryBlockEntity.java
-{% if targets.mc_1_19_2 %}
-ca/teamdman/sfm/common/capabilityprovidermapper/ae2/InterfaceCapabilityProviderMapper.java
-{% endif %}
 {% case minecraft_version %}
 {% when '1.19.4', '1.20', '1.20.1', '1.20.2', '1.20.3', '1.20.4', '1.21' %}
 ca/teamdman/sfm/common/capability/ae2/EnergyAcceptorBlockCapabilityProvider.java

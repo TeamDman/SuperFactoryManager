@@ -191,6 +191,7 @@ mod tests {
         )
         .unwrap();
         let mut entry = ProjectionDefinition {
+            mod_version: crate::mod_version::ModVersion::parse("4.34.0").unwrap(),
             minecraft_version: "1.19.2".to_owned(),
             environment: ProjectionEnvironment::Dev,
             features: vec![],

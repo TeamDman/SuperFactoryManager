@@ -33,7 +33,7 @@ use std::str::from_utf8;
 
 pub const NATIVE_DEPENDENCY_PROFILE: &str = "rust-toolchain";
 const LOCKFILE: &str = "sfm-toolchain.lock.json";
-const RECEIPT_SCHEMA: &str = "sfm:native_project_preflight@1";
+const RECEIPT_SCHEMA: &str = "sfm:native_project_preflight@2";
 const CACHE_PARENT: &str = "build/sfm-toolchain/native-project";
 
 /// The captured `ForgeGradle` family; `NeoForm` needs its own development adapter.
@@ -117,7 +117,7 @@ pub struct NativeProjectReceipt {
     pub dependency_profile: String,
     pub catalog_sha256: String,
     pub feature_definitions_sha256: String,
-    pub project_inputs_sha256: String,
+    pub authored_source_inventory_sha256: String,
     pub lockfile_sha256: String,
     pub effective_dependencies_sha256: String,
     pub effective_source_exclusions_sha256: String,
@@ -285,7 +285,7 @@ fn target_from_checked(
         dependency_profile: declared_profile.to_owned(),
         catalog_sha256: owned.catalog_sha256.clone(),
         feature_definitions_sha256: owned.feature_definitions_sha256.clone(),
-        project_inputs_sha256: owned.project_inputs_sha256.clone(),
+        authored_source_inventory_sha256: owned.authored_source_inventory_sha256.clone(),
         lockfile_sha256: sha256(checked.selected_input(LOCKFILE)?.output_bytes()),
         effective_dependencies_sha256: profile.dependencies_sha256,
         effective_source_exclusions_sha256: profile.source_exclusions_sha256,
@@ -566,7 +566,7 @@ mod tests {
                 "{}",
             )
             .unwrap();
-            fs::write(temp.path().join(CATALOG_PATH), format!(r#"{{"{key}":{{"minecraft_version":"1.19.2","environment":"{environment}","features":[]}}}}"#)).unwrap();
+            fs::write(temp.path().join(CATALOG_PATH), format!(r#"{{"{key}":{{"minecraft_version":"1.19.2","mod_version":"4.34.0","environment":"{environment}","features":[]}}}}"#)).unwrap();
             fs::write(core.join("src/main/java/Shared.java"), b"class Shared {}\n").unwrap();
             for (output, bytes) in [
                 ("build.gradle", &b"// fixture\n"[..]),

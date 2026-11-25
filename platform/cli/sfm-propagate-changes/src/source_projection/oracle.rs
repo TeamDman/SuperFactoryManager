@@ -1434,7 +1434,7 @@ fn compare_inventory(
                     (
                         "changed",
                         compared.diagnostics,
-                        "Inspect source oracle diff; refine the shared Liquid template and feature guards",
+                        "Inspect source oracle diff; refine the shared SFM template and feature guards",
                     )
                 } else {
                     counts.errors += 1;

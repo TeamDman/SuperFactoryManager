@@ -143,7 +143,7 @@ pub fn validate_network_context(
 /// the query pair gives the frozen forty-eight-message 1.19.2 layout.
 ///
 /// A stable target ID is required: target `1.21.0` is distinct from the
-/// effective Minecraft version string `1.21` used by Liquid.
+/// effective Minecraft version string `1.21` used by the renderer.
 ///
 /// # Errors
 ///
@@ -192,6 +192,7 @@ mod tests {
 
     fn context(features: BTreeMap<String, bool>) -> ProjectionContext {
         ProjectionContext {
+            mod_version: Some("4.34.0".to_owned()),
             minecraft_version: "1.19.2".to_owned(),
             preset: "arbitrary/nested".to_owned(),
             environment: "dev".to_owned(),

@@ -2,8 +2,6 @@ if (project.ext.has('sfmPluginsConfigured')) {
     throw new GradleException("plugins.gradle must not be applied more than once")
 }
 
-ext.sfmPluginVersion = project.minecraft_version.toString()
-
 {% case minecraft_version %}
 {% when '1.20.2', '1.20.3', '1.20.4', '1.21', '1.21.1', '26.1.2' %}
 pluginManager.apply('java-library')

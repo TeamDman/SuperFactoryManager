@@ -365,7 +365,7 @@ fn root_child(repo_root: &Path, input_root: &Path, relative: &str) -> Result<Str
 ///
 /// # Errors
 ///
-/// Rejects an unsafe or incomplete map, non-blob Git input, invalid Liquid
+/// Rejects an unsafe or incomplete map, non-blob Git input, invalid SFM template
 /// output, malformed release-version property or frozen-schema violation.
 pub fn preview_frozen_inventory(
     repo_root: &Path,
@@ -822,6 +822,7 @@ mod tests {
             source_commit: commit.to_owned(),
             release_mod_version: "9.99.99-fixture".to_owned(),
             context: ProjectionContext {
+                mod_version: Some("9.99.99-fixture".to_owned()),
                 minecraft_version: if target == "1.21.0" {
                     "1.21".to_owned()
                 } else {

@@ -1,11 +1,12 @@
 //! Same-path project files and their projection guards, discovered once per inventory.
 
-use super::context::ProjectionContext;
 use super::core_inputs::MAX_CORE_FILE_BYTES;
 use super::directive_scanner::ProjectFileDirective;
 use super::directive_scanner::is_file_header;
 use super::directive_scanner::is_project_file_directive;
 use super::directive_scanner::project_file_directive;
+use crate::sfm_template::Bindings;
+use crate::sfm_template::Condition;
 use eyre::Result;
 use eyre::WrapErr;
 use eyre::ensure;
@@ -148,11 +149,11 @@ impl CoreFileInventory {
     pub(super) fn file_decision(
         &self,
         input: &str,
-        context: &ProjectionContext,
+        bindings: &Bindings,
     ) -> Result<FileDecision<'_>> {
         evaluate_file_directives(
             self.file_directives.get(input).map_or(&[], Vec::as_slice),
-            context,
+            bindings,
         )
         .wrap_err_with(|| format!("invalid file directives in `{input}`"))
     }
@@ -180,27 +181,13 @@ pub(super) struct FileDecision<'a> {
 /// Check every registered name, including inactive groups and omitted files.
 pub(super) fn evaluate_file_directives<'a>(
     directives: &'a [ProjectFileDirective],
-    context: &ProjectionContext,
+    bindings: &Bindings,
 ) -> Result<FileDecision<'a>> {
     let mut included = true;
     let mut output = None;
     for condition in directives {
-        let mut any_group = false;
-        let mut group = true;
-        for token in condition.expression.split_whitespace() {
-            match token {
-                "and" => {}
-                "or" => {
-                    any_group |= group;
-                    group = true;
-                }
-                name => {
-                    let positive = name.strip_prefix('!');
-                    group &= context.condition(positive.unwrap_or(name))? != positive.is_some();
-                }
-            }
-        }
-        let matched = (any_group || group) != condition.unless;
+        let matched =
+            Condition::parse(&condition.expression)?.evaluate(bindings)? != condition.unless;
         if let Some(destination) = condition.output.as_deref() {
             if matched {
                 ensure!(

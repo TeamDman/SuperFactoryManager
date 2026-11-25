@@ -965,6 +965,7 @@ mod tests {
     #[test]
     fn repin_preserves_the_shared_value_for_other_projections() {
         let mut context = crate::source_projection::context::ProjectionContext {
+            mod_version: Some("4.34.0".to_owned()),
             minecraft_version: "26.1.2".into(),
             preset: "dev".into(),
             environment: "dev".into(),

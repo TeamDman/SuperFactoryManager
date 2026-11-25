@@ -13,8 +13,6 @@ def readSourceExcludeList = { String name ->
             .findAll { it && !it.startsWith('#') }
 }
 
-ext.sfmSourceExcludeVersion = project.minecraft_version.toString()
-
 ext.sfmSourceSetJavaExcludes = [
 {% if features.locked_dependency_projection %}
         main    : (readSourceExcludeList('main-java') + (project.ext.sfmFeatureSourceExcludes?.main ?: [])),

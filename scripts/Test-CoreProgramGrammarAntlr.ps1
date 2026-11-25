@@ -197,7 +197,7 @@ try {
     $taskIndex = 0
     foreach ($taskCombination in @($taskCombinations.Keys | Sort-Object -CaseSensitive)) {
         $taskKey = 'proof/combination-{0:d3}' -f $taskIndex++
-        $taskFixtureCatalog[$taskKey] = @{minecraft_version='1.19.2';environment='dev';features=@($taskCombinations[$taskCombination])}
+        $taskFixtureCatalog[$taskKey] = @{minecraft_version='1.19.2';mod_version='4.34.0';environment='dev';features=@($taskCombinations[$taskCombination])}
         $taskCombinationKeys.Add($taskKey)
     }
     Write-TaskFresh (Join-Path $taskFixture $taskCatalogRelative) $taskUtf8.GetBytes(($taskFixtureCatalog | ConvertTo-Json -Depth 12))

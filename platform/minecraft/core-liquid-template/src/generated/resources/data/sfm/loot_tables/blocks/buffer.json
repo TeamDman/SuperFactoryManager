@@ -1,5 +1,5 @@
-{% project_file_unless features.release_version_4_35_0 %}
-{% project_file_path_if targets.mc_1_21_0 and !features.release_version_4_35_0 or targets.mc_1_21_1 and !features.release_version_4_35_0 or targets.mc_26_1_2 and !features.release_version_4_35_0 'src/generated/resources/data/sfm/loot_table/blocks/buffer.json' %}
+{% project_file_unless features.itemless_buffer_loot_fix %}
+{% project_file_path_if targets.mc_1_21_0 or targets.mc_1_21_1 or targets.mc_26_1_2 'src/generated/resources/data/sfm/loot_table/blocks/buffer.json' %}
 {
   "type": "minecraft:block",
   "pools": [

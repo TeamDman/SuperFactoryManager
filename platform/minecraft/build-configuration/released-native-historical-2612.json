@@ -19,11 +19,11 @@
       "role_input_hashes": [
         {
           "path": "platform/minecraft/core-liquid-template/gradle/dependencies.gradle",
-          "sha256": "8afe68ac15276c487a06895967a74da2f021a97283b7b793a094048e58b80dde"
+          "sha256": "7e04a1f2d218f08f925bda65fbc4ece981fc9d07d2d022fd25f996a4ee262aab"
         },
         {
           "path": "platform/minecraft/core-liquid-template/gradle/java-toolchain.gradle",
-          "sha256": "2adc7bdcd7312be88e500fe4517be590e10c3f1b6202e47bc2c647bd62d090f8"
+          "sha256": "6745e937004846510d8e67cee7c5e29886c9507d2db754e634f69d8d0b11d412"
         },
         {
           "path": "platform/minecraft/core-liquid-template/gradle.properties",
@@ -44,7 +44,7 @@
         {
           "output": "gradle/source-excludes.gradle",
           "path": "platform/minecraft/core-liquid-template/gradle/source-excludes.gradle",
-          "sha256": "e7f8ca66ea00c1cd939fb85935a7cbabb5a39dac11b79b3baed3ccf989318627",
+          "sha256": "40c5e01399f9d32c5b91744b56675f3c04ccddd22564eb4a8781c04d28b85b63",
           "template": true
         },
         {
@@ -56,7 +56,7 @@
         {
           "output": "gradle/plugins.gradle",
           "path": "platform/minecraft/core-liquid-template/gradle/plugins.gradle",
-          "sha256": "df43c7e37d7555d7905f2777823c5370feef9dc1eae69d8e316e9a30dabc953c",
+          "sha256": "f8761c05cdcb8dc40a295eabccb2ae4ef40f3acf566808a02dd745625f90c48f",
           "template": true
         },
         {
@@ -68,19 +68,19 @@
         {
           "output": "gradle/source-excludes/main-java.txt",
           "path": "platform/minecraft/core-liquid-template/gradle/source-excludes/main-java.txt",
-          "sha256": "21475e558752bd40526f3053d47cf69d3b21846e20d57b21e8078a98498bbf43",
+          "sha256": "9ad552c5c6579cfa24096e6b3c37e7e7449d6fd56e0ae22f4377ddaa3ff36fb3",
           "template": true
         },
         {
           "output": "gradle/source-excludes/test-java.txt",
           "path": "platform/minecraft/core-liquid-template/gradle/source-excludes/test-java.txt",
-          "sha256": "71d84593e72f7663042ba95d4ed309f0130755d20b6e23c6ef5cb997e3d75507",
-          "template": true
+          "sha256": "508f1ee47e8566c162994dfb062d5fa8114cddcd3462918e008468d3b94307ef",
+          "template": false
         },
         {
           "output": "gradle/source-excludes/gametest-java.txt",
           "path": "platform/minecraft/core-liquid-template/gradle/source-excludes/gametest-java.txt",
-          "sha256": "9c99958a854fca51f2e65027d892bccedfeb8dfe1870361abf1436cebad7ed16",
+          "sha256": "8dfc71c91cb115f66f3920dfb79c70d3c3f84abe044f5f518e311c2810b46bf0",
           "template": true
         }
       ],
@@ -853,7 +853,7 @@
           "dynamic_version": false,
           "artifact_index": 79,
           "artifact_hash": "blake3:b4839b346ffef67432425608e4363435dd9acbc6",
-          "gradle_line": 25,
+          "gradle_line": 23,
           "gradle_wrap": "plain",
           "artifact_treatment": "plain",
           "data_run_policy": "include",
@@ -868,7 +868,7 @@
           "dynamic_version": false,
           "artifact_index": 44,
           "artifact_hash": "blake3:ee9769fc09bea7288037d4f210a5f0e0a8aa0b90",
-          "gradle_line": 49,
+          "gradle_line": 47,
           "gradle_wrap": "plain",
           "artifact_treatment": "plain",
           "data_run_policy": "include",
@@ -887,7 +887,7 @@
           "dynamic_version": false,
           "artifact_index": 20,
           "artifact_hash": "blake3:c106ad3e93268f6747f1e196d34c769f7fe218ac",
-          "gradle_line": 74,
+          "gradle_line": 72,
           "gradle_wrap": "plain",
           "artifact_treatment": "plain",
           "data_run_policy": "include",
@@ -902,7 +902,7 @@
           "dynamic_version": false,
           "artifact_index": 16,
           "artifact_hash": "blake3:d225caa46a800153b74ce0affdf49a8070ae1cbc",
-          "gradle_line": 75,
+          "gradle_line": 73,
           "gradle_wrap": "plain",
           "artifact_treatment": "plain",
           "data_run_policy": "include",
@@ -917,7 +917,7 @@
           "dynamic_version": false,
           "artifact_index": 18,
           "artifact_hash": "blake3:fa5d96536fb3195b1a113d1d9e30695927d76378",
-          "gradle_line": 78,
+          "gradle_line": 76,
           "gradle_wrap": "plain",
           "artifact_treatment": "plain",
           "data_run_policy": "include",
@@ -932,7 +932,7 @@
           "dynamic_version": false,
           "artifact_index": 19,
           "artifact_hash": "blake3:512f02bc3ae5a9113511befb1b6d7ac306656801",
-          "gradle_line": 79,
+          "gradle_line": 77,
           "gradle_wrap": "plain",
           "artifact_treatment": "plain",
           "data_run_policy": "include",
@@ -947,7 +947,7 @@
           "dynamic_version": false,
           "artifact_index": 52,
           "artifact_hash": "blake3:84581d5e930dcfd433a18a7aebe9b6c5d9b8a70f",
-          "gradle_line": 87,
+          "gradle_line": 85,
           "gradle_wrap": "plain",
           "artifact_treatment": "plain",
           "data_run_policy": "include",
@@ -975,7 +975,7 @@
           "coordinate": "org.antlr:antlr4:4.13.1",
           "artifact_index": 45,
           "artifact_hash": "blake3:7a222484ba088298bdc3b4b26294420eb69c36d6",
-          "gradle_line": 48,
+          "gradle_line": 46,
           "artifact_treatment": "plain",
           "data_run_policy": "include"
         },
@@ -984,7 +984,7 @@
           "coordinate": "com.github.javaparser:javaparser-symbol-solver-core:3.26.4",
           "artifact_index": 5,
           "artifact_hash": "blake3:49a738638fe79e947d27d2a39aeb5caf15093a2c",
-          "gradle_line": 54,
+          "gradle_line": 52,
           "artifact_treatment": "plain",
           "data_run_policy": "include"
         },
@@ -993,7 +993,7 @@
           "coordinate": "org.junit.jupiter:junit-jupiter-api:5.8.1",
           "artifact_index": 59,
           "artifact_hash": "blake3:9f0864e5a792fa8a5a386e326dcaedabb2cb4daa",
-          "gradle_line": 55,
+          "gradle_line": 53,
           "artifact_treatment": "plain",
           "data_run_policy": "include"
         },
@@ -1002,7 +1002,7 @@
           "coordinate": "org.junit.jupiter:junit-jupiter-engine:5.8.1",
           "artifact_index": 60,
           "artifact_hash": "blake3:d59cd0ab8f831d98e064c731afdf6a3a08574bce",
-          "gradle_line": 56,
+          "gradle_line": 54,
           "artifact_treatment": "plain",
           "data_run_policy": "include"
         },
@@ -1011,7 +1011,7 @@
           "coordinate": "org.openjdk.jmh:jmh-core:1.37",
           "artifact_index": 67,
           "artifact_hash": "blake3:43f8ac514b4c75554abdc9f76fadfa1f0249ec15",
-          "gradle_line": 67,
+          "gradle_line": 65,
           "artifact_treatment": "plain",
           "data_run_policy": "include"
         },
@@ -1020,7 +1020,7 @@
           "coordinate": "org.openjdk.jmh:jmh-generator-annprocess:1.37",
           "artifact_index": 68,
           "artifact_hash": "blake3:74920027bb3f569af240fc283876568793baa2e8",
-          "gradle_line": 68,
+          "gradle_line": 66,
           "artifact_treatment": "plain",
           "data_run_policy": "include"
         },
@@ -1029,7 +1029,7 @@
           "coordinate": "org.openjdk.jmh:jmh-generator-annprocess:1.37",
           "artifact_index": 68,
           "artifact_hash": "blake3:74920027bb3f569af240fc283876568793baa2e8",
-          "gradle_line": 70,
+          "gradle_line": 68,
           "artifact_treatment": "plain",
           "data_run_policy": "include"
         },
@@ -1038,7 +1038,7 @@
           "coordinate": "org.openjdk.jmh:jmh-generator-bytecode:1.37",
           "artifact_index": 70,
           "artifact_hash": "blake3:c8a36f0c8375079fa50f2ce5b66fe9c82bd5dc20",
-          "gradle_line": 69,
+          "gradle_line": 67,
           "artifact_treatment": "plain",
           "data_run_policy": "include"
         },
@@ -1047,7 +1047,7 @@
           "coordinate": "org.junit.platform:junit-platform-launcher:1.8.1",
           "artifact_index": 64,
           "artifact_hash": "blake3:738f602f34820afb35f70aea342bfc73c305b44d",
-          "gradle_line": 57,
+          "gradle_line": 55,
           "artifact_treatment": "plain",
           "data_run_policy": "include"
         }
@@ -1118,12 +1118,10 @@
         {
           "output": "gradle/source-excludes/main-java.txt",
           "source_path": "platform/minecraft/core-liquid-template/gradle/source-excludes/main-java.txt",
-          "sha256": "21475e558752bd40526f3053d47cf69d3b21846e20d57b21e8078a98498bbf43",
+          "sha256": "9ad552c5c6579cfa24096e6b3c37e7e7449d6fd56e0ae22f4377ddaa3ff36fb3",
           "patterns": [
             "ca/teamdman/sfm/common/resourcetype/exclude/**",
             "ca/teamdman/sfm/common/capability/ae2/InterfaceCapabilityProvider.java",
-            "ca/teamdman/sfm/common/block/BatteryBlock.java",
-            "ca/teamdman/sfm/common/blockentity/BatteryBlockEntity.java",
             "ca/teamdman/sfm/common/resourcetype/GasResourceType.java",
             "ca/teamdman/sfm/common/resourcetype/InfuseResourceType.java",
             "ca/teamdman/sfm/common/resourcetype/PigmentResourceType.java",
@@ -1133,17 +1131,14 @@
         {
           "output": "gradle/source-excludes/test-java.txt",
           "source_path": "platform/minecraft/core-liquid-template/gradle/source-excludes/test-java.txt",
-          "sha256": "71d84593e72f7663042ba95d4ed309f0130755d20b6e23c6ef5cb997e3d75507",
-          "patterns": [
-            "ca/teamdman/sfm/package-info.java"
-          ]
+          "sha256": "508f1ee47e8566c162994dfb062d5fa8114cddcd3462918e008468d3b94307ef",
+          "patterns": []
         },
         {
           "output": "gradle/source-excludes/gametest-java.txt",
           "source_path": "platform/minecraft/core-liquid-template/gradle/source-excludes/gametest-java.txt",
-          "sha256": "9c99958a854fca51f2e65027d892bccedfeb8dfe1870361abf1436cebad7ed16",
+          "sha256": "8dfc71c91cb115f66f3920dfb79c70d3c3f84abe044f5f518e311c2810b46bf0",
           "patterns": [
-            "ca/teamdman/sfm/gametest/tests/ai/**",
             "ca/teamdman/sfm/gametest/tests/compat/multiple/**",
             "ca/teamdman/sfm/gametest/tests/compat/thermal/**",
             "ca/teamdman/sfm/gametest/tests/compat/industrialforegoing/**",

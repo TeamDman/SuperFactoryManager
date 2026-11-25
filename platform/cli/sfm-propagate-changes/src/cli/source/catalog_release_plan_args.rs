@@ -18,7 +18,7 @@ pub struct CatalogReleasePlanArgs {
     /// One exact catalog key; wildcards and branch/global-root fallback are rejected.
     #[facet(args::named)]
     pub projection: String,
-    /// Literal major.minor.patch; the matching `release_version_*` feature must be enabled.
+    /// Literal major.minor.patch expected in the catalog and rendered metadata.
     #[facet(args::named)]
     pub expected_mod_version: String,
 }

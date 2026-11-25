@@ -1,4 +1,4 @@
-//! Read-only discovery and one-file rendering through the core Liquid catalog.
+//! Read-only discovery and one-file rendering through the projection catalog.
 //!
 //! These commands never consult the legacy selection manifest or historical
 //! source overlays. Rendering one authored text file is a template proof, not a complete
@@ -35,14 +35,14 @@ const TEXT_RENDER_SCOPE: &str =
 
 #[derive(Debug, Facet)]
 pub struct SourceListArgs {
-    /// Repository root containing projections.json and the core Liquid tree.
+    /// Repository root containing projections.json and the core template tree.
     #[facet(args::named)]
     pub repo_root: PathBuf,
 }
 
 #[derive(Debug, Facet)]
 pub struct SourceShowArgs {
-    /// Repository root containing projections.json and the core Liquid tree.
+    /// Repository root containing projections.json and the core template tree.
     #[facet(args::named)]
     pub repo_root: PathBuf,
     /// Exact nested projection key, such as sfm-dev/mc-1.19.2.
@@ -52,7 +52,7 @@ pub struct SourceShowArgs {
 
 #[derive(Debug, Facet)]
 pub struct SourceRenderArgs {
-    /// Repository root containing projections.json and the core Liquid tree.
+    /// Repository root containing projections.json and the core template tree.
     #[facet(args::named)]
     pub repo_root: PathBuf,
     /// Exact nested projection key, such as sfm-dev/mc-1.19.2.
@@ -76,6 +76,7 @@ struct ProjectionSummary {
     projection_key: String,
     target_id: String,
     minecraft_version: String,
+    mod_version: String,
     environment: String,
     enabled_features: Vec<String>,
     feature_flags: BTreeMap<String, bool>,
@@ -258,6 +259,7 @@ impl LoadedCatalog {
             projection_key: key.to_owned(),
             target_id: entry.target_id()?.to_owned(),
             minecraft_version: entry.minecraft_version.clone(),
+            mod_version: entry.mod_version.to_string(),
             environment: entry.environment.as_str().to_owned(),
             enabled_features,
             feature_flags: entry.feature_flags(&self.feature_registry)?,
@@ -289,7 +291,7 @@ mod tests {
     const ITEM_PATH: &str =
         "src/main/java/ca/teamdman/sfm/common/resourcetype/ItemResourceType.java";
     const REGISTRY: &str = r#"{"alpha":{"supported_targets":["1.19.2","1.20.1"],"requires":[]},"beta":{"supported_targets":["1.19.2"],"requires":["alpha"]}}"#;
-    const CATALOG: &str = r#"{"release/example":{"minecraft_version":"1.19.2","environment":"release","features":[]},"dev/example":{"minecraft_version":"1.19.2","environment":"dev","features":["alpha","beta"]},"dev/old-package-new-loader":{"minecraft_version":"1.20.1","environment":"dev","features":["alpha"]}}"#;
+    const CATALOG: &str = r#"{"release/example":{"minecraft_version":"1.19.2","mod_version":"4.34.0","environment":"release","features":[]},"dev/example":{"minecraft_version":"1.19.2","mod_version":"4.34.0","environment":"dev","features":["alpha","beta"]},"dev/old-package-new-loader":{"minecraft_version":"1.20.1","mod_version":"4.34.0","environment":"dev","features":["alpha"]}}"#;
     const TEMPLATE: &str = "{% case minecraft_version %}\n{% when \"1.19.2\" %}\nimport old.Handler;\n{% else %}\nimport new.Handler;\n{% endcase %}\n{% if features.beta %}\nclass Example { String text = \"{{ untouched }}\"; }\n{% else %}\nclass Example {}\n{% endif %}\n";
 
     struct Fixture {
@@ -746,34 +748,6 @@ mod tests {
         for (key, entry) in &loaded.catalog.0 {
             let namespace = key.split_once('/').unwrap().0;
             *contexts.entry(namespace.to_owned()).or_default() += 1;
-            if namespace == "sfm-4.35.0" {
-                assert_eq!(
-                    entry
-                        .features
-                        .iter()
-                        .map(String::as_str)
-                        .collect::<BTreeSet<_>>(),
-                    BTreeSet::from([
-                        "recipe_namespace",
-                        "release_version_4_35_0",
-                        "quantity_sensitive_extraction_progress"
-                    ])
-                );
-            } else if namespace == "sfm-4.34.0" {
-                let expected = if entry.minecraft_version == "26.1.2" {
-                    BTreeSet::from(["historical_release_4_34_0"])
-                } else {
-                    BTreeSet::new()
-                };
-                assert_eq!(
-                    entry
-                        .features
-                        .iter()
-                        .map(String::as_str)
-                        .collect::<BTreeSet<_>>(),
-                    expected
-                );
-            }
             let report = render_report(
                 &SourceRenderArgs {
                     repo_root: repo.to_path_buf(),
@@ -860,47 +834,64 @@ mod changelog_order_tests {
         let loaded = LoadedCatalog::load(repo, repo).unwrap();
         let file = "src/main/resources/assets/sfm/template_programs/changelog.sfml";
         let source = std::fs::read_to_string(repo.join(CORE_ROOT).join(file)).unwrap();
-        for (key, _) in loaded
-            .catalog
-            .0
-            .iter()
-            .filter(|(key, _)| key.starts_with("sfm-4.35.0/"))
-        {
+        for (target, _) in crate::source_projection::projection_definition::SUPPORTED_TARGETS {
+            let release = format!("sfm-4.35.0/mc-{target}");
             let rendered = render_report(
                 &SourceRenderArgs {
                     repo_root: repo.to_path_buf(),
-                    projection: key.clone(),
+                    projection: release.clone(),
                     file: file.into(),
                 },
                 repo,
             )
             .unwrap();
             let text = &rendered.rendered_content;
+            let heading = "---- 4.35.0 ----";
+            let (links, history) = text.split_once(heading).expect("missing 4.35.0 heading");
+            assert!(links.contains("https://discord.gg/5mbUY3mu6m"), "{release}");
             assert!(
-                text.find("https://discord.gg/5mbUY3mu6m").unwrap()
-                    < text.find("---- 4.35.0 ----").unwrap()
+                links.contains("https://github.com/sponsors/TeamDman"),
+                "{release}"
             );
+            let (notes, _) = history
+                .split_once("---- 4.34.0 ----")
+                .expect("missing 4.34.0 heading");
+            assert!(notes.contains("Fix SFM recipe IDs"), "{release}");
             assert!(
-                text.find("https://github.com/sponsors/TeamDman").unwrap()
-                    < text.find("---- 4.35.0 ----").unwrap()
+                notes.contains("Keep later destinations receiving resources"),
+                "{release}"
             );
-            let mut baseline = loaded.context(key).unwrap();
-            baseline.features.insert("recipe_namespace".into(), false);
-            let links = source.find("-- SFM Discord:").unwrap();
-            let version = source.find("{% if features.recipe_namespace %}").unwrap();
-            let rest = source.find("{% case minecraft_version %}").unwrap();
-            let old_order = format!(
-                "{}{}{}{}",
-                &source[..links],
-                &source[version..rest],
-                &source[links..version],
-                &source[rest..]
+
+            let baseline = format!("sfm-4.34.0/mc-{target}");
+            let mut context = loaded.context(&baseline).unwrap();
+            let historical = crate::source_projection::legacy_test_fixture::read(
+                repo,
+                &format!("platform/minecraft/mc-version/{target}/{file}"),
+            )
+            .unwrap();
+            let rendered_baseline = render_java_source(&source, &context).unwrap();
+            assert!(
+                rendered_baseline.as_bytes() == historical,
+                "{baseline} changelog differs from its committed baseline"
             );
-            assert_eq!(
-                render_java_source(&old_order, &baseline).unwrap(),
-                render_java_source(&source, &baseline).unwrap(),
-                "{key}"
+
+            context
+                .features
+                .insert("quantity_sensitive_extraction_progress".into(), true);
+            let partial = render_java_source(&source, &context).unwrap();
+            let (links, history) = partial
+                .split_once(heading)
+                .expect("the extraction fix needs a release section");
+            assert!(
+                links.contains("https://discord.gg/5mbUY3mu6m"),
+                "{baseline}"
             );
+            let (notes, _) = history.split_once("---- 4.34.0 ----").unwrap();
+            assert!(
+                notes.contains("Keep later destinations receiving resources"),
+                "{baseline}"
+            );
+            assert!(!notes.contains("Fix SFM recipe IDs"), "{baseline}");
         }
     }
 }

@@ -11,7 +11,7 @@ public class SFMClientConfig {
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4", "1.20", "1.20.1" %}
     public final ForgeConfigSpec.BooleanValue showLabelGunReminderOverlay;
-{% if features.release_version_4_35_0 %}
+{% if features.configurable_label_gun_chat %}
     public final ForgeConfigSpec.BooleanValue showLabelGunPushPullMessages;
 {% endif %}
     public final ForgeConfigSpec.BooleanValue showNetworkToolReminderOverlay;
@@ -24,7 +24,7 @@ public class SFMClientConfig {
 {% endif %}
 {% else %}
     public final ModConfigSpec.BooleanValue showLabelGunReminderOverlay;
-{% if features.release_version_4_35_0 %}
+{% if features.configurable_label_gun_chat %}
     public final ModConfigSpec.BooleanValue showLabelGunPushPullMessages;
 {% endif %}
     public final ModConfigSpec.BooleanValue showNetworkToolReminderOverlay;
@@ -44,7 +44,7 @@ public class SFMClientConfig {
     SFMClientConfig(ModConfigSpec.Builder builder) {
 {% endcase %}
         showLabelGunReminderOverlay = builder.define("showLabelGunReminderOverlay", true);
-{% if features.release_version_4_35_0 %}
+{% if features.configurable_label_gun_chat %}
 {% issue 493 %}
         showLabelGunPushPullMessages = builder
                 .comment("Show chat confirmations after pushing or pulling labels with the Label Gun.")

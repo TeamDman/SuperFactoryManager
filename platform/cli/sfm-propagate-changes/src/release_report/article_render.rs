@@ -10,7 +10,7 @@ use std::collections::BTreeSet;
 
 fn panel(id: &str, title: &str, note: &str, body: &str) -> Result<String> {
     fragment(
-        include_str!("templates/article_panel.liquid"),
+        include_str!("templates/article_panel.html"),
         &[
             ("id", id),
             ("title", &escape(title)),
@@ -280,7 +280,7 @@ pub(super) fn render(
     archive_values.push(("supporting_sources", &supporting_sources));
     archive_values.push(("correlations", &correlations));
     let archive = fragment(
-        include_str!("templates/article_archive.liquid"),
+        include_str!("templates/article_archive.html"),
         &archive_values,
     )?;
     let notice = "";
@@ -331,7 +331,7 @@ pub(super) fn render(
         .find(|(key, _)| *key == "sfml_originals")
         .map_or("", |(_, value)| *value);
     let html = fragment(
-        include_str!("templates/article_page.liquid"),
+        include_str!("templates/article_page.html"),
         &[
             ("body", &body),
             ("style", &style),
@@ -414,7 +414,7 @@ fn primary_pair(
         )
     };
     let mut pair = fragment(
-        include_str!("templates/article_story_figure.liquid"),
+        include_str!("templates/article_story_figure.html"),
         &[
             ("id", &source_id),
             ("version", version),
@@ -435,7 +435,7 @@ fn primary_pair(
             .find(|image| image.id == initial.id)
             .ok_or_else(|| eyre::eyre!("initial gap metadata missing"))?;
         pair.push_str(&fragment(
-            include_str!("templates/article_initial_figure.liquid"),
+            include_str!("templates/article_initial_figure.html"),
             &[
                 ("id", &initial.id),
                 ("data", &initial.data),
@@ -458,7 +458,7 @@ fn primary_pair(
             .find(|image| image.id == f.image_id)
             .ok_or_else(|| eyre::eyre!("rendered article image missing: {}", f.image_id))?;
         pair.push_str(&fragment(
-            include_str!("templates/article_figure.liquid"),
+            include_str!("templates/article_figure.html"),
             &[
                 ("id", &f.image_id),
                 ("category", &f.category),
@@ -483,8 +483,8 @@ fn has_initial_capture(article: &ReleaseReportArticle) -> bool {
 
 fn article_body(article: &ReleaseReportArticle) -> &'static str {
     if article.profile.ends_with("@4") {
-        include_str!("templates/article_rebuilt_body.liquid")
+        include_str!("templates/article_rebuilt_body.html")
     } else {
-        include_str!("templates/article_body.liquid")
+        include_str!("templates/article_body.html")
     }
 }

@@ -18,8 +18,7 @@ use std::fs;
 use std::path::Path;
 use std::path::PathBuf;
 
-pub(super) const RELEASE_FEATURE: &str = "release_version_4_35_0";
-pub(super) const OTHER_RELEASE_FEATURE: &str = "release_version_4_36_0";
+pub(super) const BEHAVIOR: &str = "retained_behavior";
 pub(super) const SECTION: &str = "---- 4.35.0 ----\r\n-- Selected release change.\r\n\r\n";
 
 pub(super) struct CatalogReleaseFixture {
@@ -45,7 +44,7 @@ impl CatalogReleaseFixture {
             dev_key: Fixture::key(slot, "dev"),
         };
         fixture.set_properties(&format!(
-            "mod_id=sfm\nmod_version=4.35.0\nminecraft_version={}\n",
+            "mod_id=sfm\nmod_version=@@sfm.projection.mod_version@@\nminecraft_version={}\n",
             fixture.upstream,
         ))?;
         let loader_metadata = if matches!(target, "1.21.0" | "1.21.1" | "26.1.2") {
@@ -74,21 +73,19 @@ impl CatalogReleaseFixture {
         let definitions_path = fixture.repository().join(FEATURE_DEFINITIONS_PATH);
         let mut definitions =
             SfmProjectionFeatureRegistry::from_json(&fs::read_to_string(&definitions_path)?)?;
-        for name in [RELEASE_FEATURE, OTHER_RELEASE_FEATURE] {
-            definitions.0.insert(
-                name.to_owned(),
-                CoreFeatureDefinition {
-                    supported_targets: vec![target.to_owned()],
-                    requires: vec![],
-                },
-            );
-        }
+        definitions.0.insert(
+            BEHAVIOR.to_owned(),
+            CoreFeatureDefinition {
+                supported_targets: vec![target.to_owned()],
+                requires: vec![],
+            },
+        );
         fs::write(
             definitions_path,
             facet_json::to_string_pretty(&definitions)?,
         )?;
-        fixture.set_features(&fixture.key, &[RELEASE_FEATURE])?;
-        fixture.set_features(&fixture.dev_key, &[RELEASE_FEATURE])?;
+        fixture.set_version(&fixture.key, "4.35.0")?;
+        fixture.set_version(&fixture.dev_key, "4.35.0")?;
         Ok(fixture)
     }
 
@@ -113,15 +110,15 @@ impl CatalogReleaseFixture {
         )
     }
 
-    pub(super) fn set_features(&self, key: &str, features: &[&str]) -> Result<()> {
+    pub(super) fn set_version(&self, key: &str, version: &str) -> Result<()> {
         let definitions = SfmProjectionFeatureRegistry::from_json(&fs::read_to_string(
             self.repository().join(FEATURE_DEFINITIONS_PATH),
         )?)?;
         let path = self.repository().join(CATALOG_PATH);
         let mut catalog =
             ProjectionDefinitions::from_json(&fs::read_to_string(&path)?, &definitions)?;
-        catalog.0.get_mut(key).unwrap().features =
-            features.iter().map(|name| (*name).to_owned()).collect();
+        let entry = catalog.0.get_mut(key).unwrap();
+        entry.mod_version = crate::mod_version::ModVersion::parse(version)?;
         fs::write(path, catalog.to_json(&definitions)?)?;
         Ok(())
     }

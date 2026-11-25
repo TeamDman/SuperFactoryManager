@@ -51,7 +51,7 @@ The installed CLI checked all 1,850 affected Gradle outputs in a second manifest
 
 ## Canonical authoring tree
 
-A new projection walks `core-liquid-template/`. A file defaults to its own relative path. Its leading directives can omit it or select a different destination. Ordinary Liquid conditions select the contents, including the bytes of an encoded binary. Gradle generates its own build directory. Minecraft assets live at their resource paths under `src/`.
+A new projection walks `core-liquid-template/`. A file defaults to its own relative path. Its leading directives can omit it or select a different destination. SFM conditions select the contents, including the bytes of an encoded binary. Gradle generates its own build directory. Minecraft assets live at their resource paths under `src/`.
 
 The retired `projection-variants/` directory held 354 resource inputs and 135 build inputs. Some resource paths included a content digest as a directory name. Each projected file now has a named source in the template. The former JSON mapping declared 2,241 source paths and 19 project paths. Native build recipes and their supporting evidence live under `build-configuration/`. [Gradle templates](../../platform/minecraft/core-liquid-template/gradle/) · [Native build recipes](../../platform/minecraft/build-configuration/)
 

@@ -2,7 +2,7 @@
 use super::context::ProjectionContext;
 use super::provenance::sha256;
 use super::reference_associations::ReferenceAssociations;
-use super::source_reference::SourceReference;
+use crate::sfm_template::Bindings;
 use std::collections::BTreeMap;
 /// Render only executed whole-line reference declarations for this context.
 /// # Errors
@@ -13,28 +13,29 @@ pub fn associations(
     raw: &[u8],
     context: &ProjectionContext,
 ) -> eyre::Result<ReferenceAssociations> {
+    associations_with_bindings(source, source_path, raw, context, &context.bindings()?)
+}
+
+pub(super) fn associations_with_bindings(
+    source: &str,
+    source_path: &str,
+    raw: &[u8],
+    context: &ProjectionContext,
+    bindings: &Bindings,
+) -> eyre::Result<ReferenceAssociations> {
     let prepared = super::PreparedSource::parse(source)?;
     let mut conditions = BTreeMap::new();
-    if let super::PreparedSource::Template { scanned, .. } = &prepared {
-        for name in scanned.referenced_conditions.keys() {
-            let (root, key) = name
-                .split_once('.')
-                .ok_or_else(|| eyre::eyre!("invalid reference guard binding"))?;
-            let values = if root == "features" {
-                &context.features
-            } else {
-                &context.targets
-            };
-            if let Some(value) = values.get(key) {
-                conditions.insert(name.clone(), *value);
-            }
-        }
-    }
-    let rendered = prepared.render_kind(context, true)?;
     let mut unique = BTreeMap::new();
-    for line in rendered.lines() {
-        let reference: SourceReference = facet_json::from_str(line)?;
-        unique.entry(reference.identity()).or_insert(reference);
+    if let super::PreparedSource::Template(template) = &prepared {
+        for (name, line) in &template.referenced_conditions {
+            let enabled = bindings
+                .boolean(name)
+                .map_err(|error| eyre::eyre!("line {line}: {error}"))?;
+            conditions.insert(name.clone(), enabled);
+        }
+        for reference in template.active_references(bindings)? {
+            unique.entry(reference.identity()).or_insert(reference);
+        }
     }
     let mut references: Vec<_> = unique.into_values().collect();
     references.sort();

@@ -26,7 +26,7 @@ def write(relative,data,parent):
 def cli_inputs(cli):
     folder=ROOT/'platform/cli'/cli
     paths=[folder/n for n in ['Cargo.toml','Cargo.lock','build.rs'] if (folder/n).is_file()]
-    paths += sorted(p for p in (folder/'src').rglob('*') if p.is_file() and p.suffix in ['.rs','.java','.py','.js','.css','.liquid','.json'])
+    paths += sorted(p for p in (folder/'src').rglob('*') if p.is_file() and p.suffix in ['.rs','.java','.py','.js','.css','.html','.json'])
     return {str(p.relative_to(ROOT)).replace('\\','/'):checked(p) for p in paths}
 sources={};packages={};locks={};git_repos={}
 for cli,label in [('sfm-propagate-changes','propagate'),('sfm','control')]:

@@ -921,7 +921,7 @@ mod reviewed_specialsource_launch_tests {
 
         // Pure guard input only: this is not a checked project or effect permit.
         CatalogOwnedProjectReceipt {
-            schema: "sfm:catalog_owned_project@1".to_owned(),
+            schema: crate::source_projection::catalog_owned_project::RECEIPT_SCHEMA.to_owned(),
             scope: "synthetic-no-project-or-effects".to_owned(),
             projection_key: recipe.projection_key.to_owned(),
             environment: ProjectionEnvironment::Release,
@@ -933,7 +933,7 @@ mod reviewed_specialsource_launch_tests {
             project_dir: format!("platform/minecraft/projections/{}", recipe.projection_key),
             catalog_sha256: "synthetic-catalog".to_owned(),
             feature_definitions_sha256: "synthetic-features".to_owned(),
-            project_inputs_sha256: "synthetic-inputs".to_owned(),
+            legacy_project_inputs_sha256: None,
             authored_source_inventory_sha256: "synthetic-authored".to_owned(),
             generated_source_inventory_sha256: "synthetic-generated".to_owned(),
             files: BTreeMap::new(),

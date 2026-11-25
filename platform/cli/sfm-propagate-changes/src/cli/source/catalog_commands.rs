@@ -1,4 +1,4 @@
-//! Public source commands use the authoritative Liquid catalog.
+//! Public source commands use the projection catalog.
 
 use super::catalog_release_args::CatalogReleaseArgs;
 use super::comparison_cli::SourceComparisonArgs;
@@ -45,9 +45,9 @@ pub enum SourceCommand {
     ReleaseReport(ReleaseReportArgs),
     /// Compare pinned Git oracles with current core-rendered projections.
     Oracle(SourceOracleArgs),
-    /// Generate, check and build projects from the Liquid core.
+    /// Generate, check and build projects from the core template tree.
     Project(CoreProjectArgs),
-    /// Work with named projections generated from the Liquid core.
+    /// Work with named projections generated from the core template tree.
     Projection(SourceProjectionArgs),
     /// List named projections and their explicit feature selections.
     List(SourceListArgs),

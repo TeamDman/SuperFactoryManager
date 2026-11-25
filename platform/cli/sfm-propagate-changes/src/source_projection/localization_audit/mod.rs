@@ -6,6 +6,7 @@ pub mod key_inventory;
 pub mod locale_report;
 pub mod registry_observation;
 
+use super::registry_metadata::item_registry::ItemRegistry;
 use super::registry_metadata::java_field_name::JavaFieldName;
 use super::registry_metadata::registry_id::RegistryId;
 use super::registry_metadata::translation_key::TranslationKey;
@@ -16,7 +17,6 @@ use format_signature::FormatSignature;
 use java_token::JavaToken;
 use java_token::tokens;
 use key_inventory::KeyInventory;
-use liquid::model::ValueView;
 use locale_report::LocaleReport;
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -53,22 +53,12 @@ fn resolve_typed_description(expression: &[JavaToken], inventory: &KeyInventory)
     // Prefer the audited Facet registry for migrated items. Remaining exact
     // field bindings come from selected literal Java registrations, with their
     // weaker provenance retained in registry_ids.
-    let object = super::registry_metadata::liquid_object().ok()?;
-    let mut base = None;
-    if expression[0].text == "SFMItems" {
-        for value in object.values() {
-            let entry = value.as_object()?;
-            if entry.get("java_field")?.as_scalar()?.to_kstr().as_str() == expression[2].text {
-                base = Some(
-                    entry
-                        .get("translation_key")?
-                        .as_scalar()?
-                        .to_kstr()
-                        .to_string(),
-                );
-            }
-        }
-    }
+    let mut base = match expression[0].text.as_str() {
+        "SFMItems" => ItemRegistry::default()
+            .translation_key_for(&expression[2].text)
+            .map(|key| key.0.clone()),
+        _ => None,
+    };
     if base.is_none() {
         let file = format!("/{}.java:", expression[0].text);
         base = inventory
@@ -348,6 +338,19 @@ pub fn audit(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn typed_registry_description_uses_the_registered_translation_key() {
+        let mut inventory = KeyInventory::default();
+        inspect_java(
+            &mut inventory,
+            "fixture.java",
+            r#"Component.translatable(SFMItems.EXPERIENCE_SHARD.get().getDescriptionId() + ".tooltip");"#,
+            &BTreeMap::new(),
+        );
+        assert!(inventory.required.contains_key("item.sfm.xp_shard.tooltip"));
+        assert!(inventory.unresolved.is_empty());
+    }
+
     #[test]
     fn comments_strings_and_unresolved_families_are_separate() {
         let english = BTreeMap::from([("family.one".into(), "%s".into())]);

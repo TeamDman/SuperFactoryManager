@@ -57,11 +57,13 @@ use std::sync::OnceLock;
 #[cfg(windows)]
 use windows::Win32::Storage::FileSystem::FILE_FLAG_OPEN_REPARSE_POINT;
 
-const RECEIPT_SCHEMA: &str = "sfm:catalog_owned_project@1";
+pub(crate) const RECEIPT_SCHEMA: &str = "sfm:catalog_owned_project@2";
+const LEGACY_RECEIPT_SCHEMA: &str = "sfm:catalog_owned_project@1";
 const MAX_SOURCE_ENTRIES: usize = 131_072;
 
 /// Portable ownership evidence, not a dependency profile or build result.
 #[derive(Clone, Debug, Eq, Facet, PartialEq)]
+#[facet(invariants = CatalogOwnedProjectReceipt::has_expected_inventory_fields)]
 pub struct CatalogOwnedProjectReceipt {
     pub schema: String,
     pub scope: String,
@@ -75,10 +77,22 @@ pub struct CatalogOwnedProjectReceipt {
     pub project_dir: String,
     pub catalog_sha256: String,
     pub feature_definitions_sha256: String,
-    pub project_inputs_sha256: String,
+    // V1 bound the old input manifest here. Preserve its bytes when reading archived receipts.
+    #[facet(rename = "project_inputs_sha256", default, skip_serializing_if = Option::is_none)]
+    pub(crate) legacy_project_inputs_sha256: Option<String>,
     pub authored_source_inventory_sha256: String,
     pub generated_source_inventory_sha256: String,
     pub files: BTreeMap<String, CatalogOwnedFileReceipt>,
+}
+
+impl CatalogOwnedProjectReceipt {
+    fn has_expected_inventory_fields(&self) -> bool {
+        match self.schema.as_str() {
+            RECEIPT_SCHEMA => self.legacy_project_inputs_sha256.is_none(),
+            LEGACY_RECEIPT_SCHEMA => self.legacy_project_inputs_sha256.is_some(),
+            _ => false,
+        }
+    }
 }
 
 #[derive(Clone, Debug, Eq, Facet, PartialEq)]
@@ -448,7 +462,7 @@ impl CollectedCatalogProject {
             )?,
             catalog_sha256: self.loaded.catalog_sha256().to_owned(),
             feature_definitions_sha256: self.loaded.feature_definitions_sha256().to_owned(),
-            project_inputs_sha256: self.source_inventory.identity()?,
+            legacy_project_inputs_sha256: None,
             authored_source_inventory_sha256: self.source_inventory.identity()?,
             generated_source_inventory_sha256: inventory_digest(source_inventory)?,
             files,
@@ -1354,7 +1368,7 @@ pub(crate) mod tests {
                 for environment in ["release", "dev"] {
                     let key = Self::key(slot, environment);
                     entries.push(format!(
-                        r#""{key}":{{"minecraft_version":"{actual}","environment":"{environment}","features":[]}}"#
+                        r#""{key}":{{"minecraft_version":"{actual}","mod_version":"4.34.0","environment":"{environment}","features":[]}}"#
                     ));
                 }
                 for (output, bytes) in [
@@ -1517,6 +1531,7 @@ pub(crate) mod tests {
                 entry.minecraft_version == original_entry.minecraft_version,
                 "fixture feature context belongs to another Minecraft version"
             );
+            entry.mod_version.clone_from(&original_entry.mod_version);
             entry.features.clone_from(&original_entry.features);
             definitions.validate_entry(entry)?;
             fs::write(path, facet_json::to_string_pretty(&definitions)?)?;
@@ -2251,7 +2266,7 @@ pub(crate) mod tests {
         let profile = super::super::native_project_target::NATIVE_DEPENDENCY_PROFILE;
         let owned = checked.receipt();
         let mapped = super::super::native_project_target::NativeProjectReceipt {
-            schema: "sfm:native_project_preflight@1".to_owned(),
+            schema: "sfm:native_project_preflight@2".to_owned(),
             compilation: super::super::native_project_target::NativeValidationStatus::NotPerformed,
             release_compatibility:
                 super::super::native_project_target::NativeValidationStatus::NotPerformed,
@@ -2266,7 +2281,7 @@ pub(crate) mod tests {
             dependency_profile: profile.to_owned(),
             catalog_sha256: owned.catalog_sha256.clone(),
             feature_definitions_sha256: owned.feature_definitions_sha256.clone(),
-            project_inputs_sha256: owned.project_inputs_sha256.clone(),
+            authored_source_inventory_sha256: owned.authored_source_inventory_sha256.clone(),
             lockfile_sha256: sha256(
                 checked
                     .selected_input("sfm-toolchain.lock.json")?
@@ -2366,6 +2381,35 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn inventory_receipts_preserve_v1_evidence_and_write_one_digest_in_v2() -> Result<()> {
+        let fixture = Fixture::new();
+        let key = Fixture::key(0, "release");
+        fixture.publish(&key);
+        let checked = fixture.collect(&key)?.check_current()?;
+        let current = facet_json::to_string(checked.receipt())?;
+        assert!(!current.contains(r#""project_inputs_sha256""#));
+        let read: CatalogOwnedProjectReceipt = facet_json::from_str(&current)?;
+        assert_eq!(&read, checked.receipt());
+
+        // Before the template migration the manifest and authored inventory had distinct digests.
+        let old_field = format!(
+            r#""project_inputs_sha256":"{}","#,
+            sha256(b"archived manifest")
+        );
+        let with_old_field = current.replace(
+            r#""authored_source_inventory_sha256""#,
+            &format!(r#"{old_field}"authored_source_inventory_sha256""#),
+        );
+        let legacy = with_old_field.replace(RECEIPT_SCHEMA, LEGACY_RECEIPT_SCHEMA);
+        let archived: CatalogOwnedProjectReceipt = facet_json::from_str(&legacy)?;
+        assert_eq!(facet_json::to_string(&archived)?, legacy);
+        assert!(facet_json::from_str::<CatalogOwnedProjectReceipt>(&with_old_field).is_err());
+        let missing = current.replace(RECEIPT_SCHEMA, LEGACY_RECEIPT_SCHEMA);
+        assert!(facet_json::from_str::<CatalogOwnedProjectReceipt>(&missing).is_err());
+        Ok(())
+    }
+
+    #[test]
     fn ownership_fingerprint_binds_context_metadata_provenance_and_source_inventory() -> Result<()>
     {
         let fixture = Fixture::new();
@@ -2373,7 +2417,7 @@ pub(crate) mod tests {
         fixture.publish(&key);
         let checked = fixture.collect(&key)?.check_current()?;
         let original = checked.ownership_identity()?;
-        for field in 0..9 {
+        for field in 0..7 {
             let mut receipt = checked.receipt().clone();
             match field {
                 0 => receipt.projection_key.push_str("-other"),
@@ -2381,9 +2425,7 @@ pub(crate) mod tests {
                 2 => receipt.context_identity.push('0'),
                 3 => receipt.catalog_sha256.push('0'),
                 4 => receipt.feature_definitions_sha256.push('0'),
-                5 => receipt.project_inputs_sha256.push('0'),
-                6 => receipt.context_identity.push('0'),
-                7 => receipt.authored_source_inventory_sha256.push('0'),
+                5 => receipt.authored_source_inventory_sha256.push('0'),
                 _ => receipt.generated_source_inventory_sha256.push('0'),
             }
             assert_ne!(

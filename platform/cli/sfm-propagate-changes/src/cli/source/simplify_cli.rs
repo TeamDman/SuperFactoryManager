@@ -1,4 +1,4 @@
-//! Read-only analysis of actual generated Java, not Liquid fragments.
+//! Read-only analysis of actual generated Java, not template fragments.
 
 use crate::cancellation::CancellationToken;
 use crate::cli::output::CliOutput;
@@ -313,7 +313,7 @@ mod tests {
         let root = temp.path();
         fs::create_dir_all(root.join(FEATURE_DEFINITIONS_PATH).parent().unwrap()).unwrap();
         fs::write(root.join(FEATURE_DEFINITIONS_PATH), "{}").unwrap();
-        fs::write(root.join(CATALOG_PATH), r#"{"a":{"minecraft_version":"1.19.2","environment":"release","features":[]},"b":{"minecraft_version":"1.19.2","environment":"release","features":[]}}"#).unwrap();
+        fs::write(root.join(CATALOG_PATH), r#"{"a":{"minecraft_version":"1.19.2","mod_version":"4.34.0","environment":"release","features":[]},"b":{"minecraft_version":"1.19.2","mod_version":"4.34.0","environment":"release","features":[]}}"#).unwrap();
         let catalog = CoreCatalog::load(root, root).unwrap();
         for (key, text) in [
             ("a", "class A { A() {\n\n run(); } }"),

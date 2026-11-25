@@ -44,7 +44,6 @@ futures-util = { version = "=0.3.32", default-features = false, features = ["std
 http-body-util = "=0.1.3"
 hyper = { version = "=1.8.1", features = ["client", "http1"] }
 hyper-util = { version = "=0.1.20", features = ["tokio"] }
-liquid = "=0.26.11"
 mimalloc = "=0.1.52"
 open = { version = "5.3.3", features = ["shellexecute-on-windows"] }
 rand = "0.9.2"

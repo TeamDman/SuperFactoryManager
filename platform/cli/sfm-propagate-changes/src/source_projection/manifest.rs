@@ -26,7 +26,7 @@ pub struct SourceProjectionManifest {
 pub struct ProjectionTarget {
     /// Stable matrix ID, such as `1.21.0`; it need not equal the Gradle value.
     pub id: String,
-    /// Liquid `targets` map key, such as `mc_1_21_0`. It is intentionally
+    /// Template `targets` map key, such as `mc_1_21_0`. It is intentionally
     /// distinct from the dotted matrix ID, which cannot appear in a directive.
     pub template_key: String,
     /// Exact Gradle Minecraft version, such as `1.21` for the `1.21.0` target.
@@ -220,7 +220,7 @@ pub struct VersionSourceSelection {
     /// The checked-in `mc-version` project is generated output, never input.
     pub source_path: String,
     pub source_sha256: String,
-    /// SHA-256 of Java after Liquid rendering and the generated banner.
+    /// SHA-256 of Java after template rendering and the generated banner.
     pub output_sha256: String,
     /// Required when replacing an imported `Changed` or `ReleaseOnly` path.
     /// An absent hash selects a new output path instead.
@@ -1352,7 +1352,7 @@ fn validate_template_key(key: &str, description: &str) -> eyre::Result<()> {
             .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'_')
     {
         eyre::bail!(
-            "{description} `{key}` must use lowercase snake_case and start with a letter so it can be used in a Liquid directive"
+            "{description} `{key}` must use lowercase snake_case and start with a letter so it can be used in an SFM template directive"
         );
     }
     Ok(())
