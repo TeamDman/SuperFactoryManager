@@ -526,6 +526,7 @@ mod tests {
     use crate::java_analysis::DefinitionTextPositionInput;
     use crate::java_analysis::JavaAnalysisContextOutput;
     use crate::java_analysis::JavaClasspathMode;
+    use crate::java_analysis::JavaInteractionMapRequest;
     use crate::java_analysis::JavaSourceFile;
     use crate::java_analysis::JavaSourceRootAuthority;
     use crate::java_analysis::JavaSourceRootKind;
@@ -740,8 +741,8 @@ mod tests {
     fn interaction_map_request_from_definition(
         request: &DefinitionAtPositionRequest,
         request_id: u64,
-    ) -> crate::java_analysis::JavaInteractionMapRequest {
-        crate::java_analysis::JavaInteractionMapRequest::new(
+    ) -> JavaInteractionMapRequest {
+        JavaInteractionMapRequest::new(
             request_id,
             request.request_generation,
             request.workspace.clone(),

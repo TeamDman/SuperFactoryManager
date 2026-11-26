@@ -2,6 +2,9 @@ use super::BuildMode;
 use super::ErrorAction;
 use super::Parallelism;
 use crate::branch_targets::BranchQuery;
+use crate::cli::InvocationHomes;
+use crate::jar_build::JavaTrustConfig;
+use crate::jar_build::MinecraftToolchainEnvironment;
 use crate::paths::AppHome;
 use crate::paths::CacheHome;
 use crate::source_projection::ProjectionName;
@@ -15,8 +18,8 @@ use std::path::PathBuf;
 )]
 pub struct BuildOptions {
     pub app_home: AppHome,
-    pub host: super::HostEnvironment,
-    pub java_trust: super::JavaTrustConfig,
+    pub host: MinecraftToolchainEnvironment,
+    pub java_trust: JavaTrustConfig,
     /// Application cache fallback; selected native roots take precedence.
     pub cache_home: Option<CacheHome>,
     pub selection: BuildSelection,
@@ -59,7 +62,7 @@ impl BuildOptions {
         self
     }
 
-    pub(crate) fn with_invocation(mut self, homes: &crate::cli::InvocationHomes) -> Self {
+    pub(crate) fn with_invocation(mut self, homes: &InvocationHomes) -> Self {
         self.host = homes.host().clone();
         self.java_trust = homes.java_trust().clone();
         self.with_cache_home(homes.available_cache_home())

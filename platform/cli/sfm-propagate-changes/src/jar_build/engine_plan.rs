@@ -381,18 +381,8 @@ fn create_plan_for_project(
             let (v3_lockfile, jdk_pins) = {
                 let input = fs::read_to_string(&lockfile_path)
                     .wrap_err_with(|| format!("Failed to read {}", lockfile_path.display()))?;
-                let dependencies =
-                    toolchain_lockfile_schema::read_current(&input).wrap_err_with(|| {
-                        format!(
-                            "Failed to load schema v3 lockfile {}",
-                            lockfile_path.display()
-                        )
-                    })?;
-                let jdk_pins =
-                    toolchain_lockfile_schema::read_jdk_pins(&input).wrap_err_with(|| {
-                        format!("Failed to read JDK pins from {}", lockfile_path.display())
-                    })?;
-                (dependencies, jdk_pins)
+                toolchain_lockfile_schema::read_current_with_jdk_pins(&input)
+                    .wrap_err_with(|| format!("Failed to load {}", lockfile_path.display()))?
             };
             let existing_lockfile = {
                 let _span = tracing::debug_span!(
@@ -539,19 +529,9 @@ fn create_plan_for_project(
                     .ok_or_else(|| {
                         eyre::eyre!("named compile requires an explicit checked SDK home")
                     })?;
-                resolve_named_java_with_verified_spelling(
-                    home,
+                resolve_checked_java_home(
+                    &options.host, home, jdk_pins.as_deref(), required_java, &common_cache_dir,
                     cancellation_token,
-                    |launch_home| {
-                        jdk::resolve_java_for_lockfile(
-                            &options.host,
-                            Some(launch_home),
-                            jdk_pins.as_deref(),
-                            required_java,
-                            &common_cache_dir.join("jbrsdk"),
-                            false,
-                        )
-                    },
                 )?
             } else {
                 jdk::resolve_java_for_lockfile(
@@ -563,32 +543,7 @@ fn create_plan_for_project(
                     false,
                 )?
             };
-            let mut jdk_resolution = jdk_resolution;
-            if let Some(selected) = &options.pinned_sdk {
-                eyre::ensure!(
-                    jdk_resolution.home.as_deref() == Some(selected.home())
-                        && jdk_resolution.major_version == selected.pin.major,
-                    "Planned Java does not match the held exact JBRSDK pin"
-                );
-                "lockfile-pin".clone_into(&mut jdk_resolution.selection);
-                jdk_resolution.pin_url = Some(selected.artifact.url.clone());
-                jdk_resolution.pin_sha512 = Some(selected.artifact.sha512.to_ascii_lowercase());
-            }
-            JavaPlan {
-                executable: jdk_resolution.executable,
-                home: jdk_resolution.home,
-                version_output: jdk_resolution.version_output,
-                major_version: jdk_resolution.major_version,
-                selection: jdk_resolution.selection,
-                pin_url: jdk_resolution.pin_url,
-                pin_sha512: jdk_resolution.pin_sha512,
-                pin_spec_identity: options
-                    .pinned_sdk
-                    .as_ref()
-                    .map(|selected| selected.spec_identity()),
-                execution_identity: None,
-                java_trust_sha256: None,
-            }
+            java_plan_from_resolution(jdk_resolution, options.pinned_sdk.as_deref())?
         };
         (java_release, java)
     };

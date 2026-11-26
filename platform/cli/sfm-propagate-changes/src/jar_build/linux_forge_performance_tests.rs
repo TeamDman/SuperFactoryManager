@@ -1,5 +1,6 @@
 //! Reproducible mechanical authority benchmark, not pinned-game qualification.
 use super::*;
+use crate::jar_build::MinecraftToolchainEnvironment;
 use crate::jar_build::verification_metrics as metrics;
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -160,7 +161,7 @@ fn representative_forge_authority_benchmark() -> eyre::Result<()> {
         .unwrap_or_else(|_| "38".to_owned())
         .parse::<usize>()?;
     eyre::ensure!(count <= 38, "bounded representative count");
-    let mut host = crate::jar_build::HostEnvironment::default();
+    let mut host = MinecraftToolchainEnvironment::default();
     for (name, value) in std::env::vars_os() {
         host.observe(&name, &value);
     }

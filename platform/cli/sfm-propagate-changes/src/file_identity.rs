@@ -20,6 +20,13 @@ pub(crate) struct FileIdentity {
     index: u128,
 }
 
+#[cfg(windows)]
+impl FileIdentity {
+    pub(crate) fn encoded(self) -> String {
+        format!("{:016x}-{:032x}", self.volume, self.index)
+    }
+}
+
 #[cfg(unix)]
 pub(crate) fn file_identity(file: &fs::File) -> Result<FileIdentity> {
     use std::os::unix::fs::MetadataExt as _;

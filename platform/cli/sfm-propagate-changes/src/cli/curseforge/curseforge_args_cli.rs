@@ -4,6 +4,7 @@ use super::CurseforgeModArgs;
 use super::CurseforgePopularArgs;
 use super::CurseforgeProjectArgs;
 use super::CurseforgeReleaseArgs;
+use crate::cli::InvocationHomes;
 use facet::Facet;
 use figue as args;
 
@@ -49,7 +50,7 @@ impl CurseforgeArgs {
     /// # Errors
     ///
     /// Returns an error if the selected `CurseForge` command fails.
-    pub fn invoke(self, homes: &crate::cli::InvocationHomes) -> eyre::Result<()> {
+    pub fn invoke(self, homes: &InvocationHomes) -> eyre::Result<()> {
         self.command.invoke(homes)
     }
 }
@@ -76,7 +77,7 @@ impl CurseforgeCommand {
     /// # Errors
     ///
     /// This function will return an error if the subcommand fails.
-    pub fn invoke(self, homes: &crate::cli::InvocationHomes) -> eyre::Result<()> {
+    pub fn invoke(self, homes: &InvocationHomes) -> eyre::Result<()> {
         match self {
             Self::Auth(args) => args.invoke(homes),
             Self::Project(args) => args.invoke(homes.app_home(), homes.discovery()),

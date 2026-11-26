@@ -1,7 +1,13 @@
 use super::*;
+use crate::cli::InvocationHomes;
 use crate::cli::jdk::JdkArgs;
 use crate::cli::jdk::JdkCommand;
+use crate::paths::AppHome;
+use crate::paths::CacheHome;
+use crate::paths::InvocationDirectory;
 use crate::source_projection::catalog_owned_project::tests::Fixture;
+use crate::source_projection::core_catalog::CoreCatalog;
+use crate::source_projection::projection_environment::ProjectionEnvironment;
 use sha2::Digest as _;
 
 fn published_sdk_project(fixture: &Fixture) -> eyre::Result<PathBuf> {
@@ -11,9 +17,7 @@ fn published_sdk_project(fixture: &Fixture) -> eyre::Result<PathBuf> {
         .0
         .iter()
         .find(|(_, entry)| {
-            entry.minecraft_version == "26.1.2"
-                && entry.environment
-                    == crate::source_projection::projection_environment::ProjectionEnvironment::Dev
+            entry.minecraft_version == "26.1.2" && entry.environment == ProjectionEnvironment::Dev
         })
         .map(|(key, _)| key)
         .expect("fixture development projection");
@@ -67,7 +71,15 @@ sys.stdout.buffer.write(b.getvalue())"#]).output()?;
             extract_bytes_per_second: Some(2097152),
         }),
     };
-    let output = command.invoke_in(&CancellationToken::new(), fixture.repository())?;
+    let homes = InvocationHomes::new(
+        AppHome(external.path().join("settings")),
+        Ok(CacheHome(external.path().join("cache"))),
+    );
+    let output = command.invoke_in(
+        &CancellationToken::new(),
+        &InvocationDirectory::new(fixture.repository())?,
+        &homes,
+    )?;
     let json = output
         .render(Some(crate::cli::output::OutputFormat::Json), false)?
         .expect("SDK report");

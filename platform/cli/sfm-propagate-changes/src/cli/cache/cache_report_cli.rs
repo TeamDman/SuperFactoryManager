@@ -2,6 +2,7 @@
 
 use crate::dependency_inventory::DependencyInventory;
 use crate::paths::CacheHome;
+use crate::paths::portable_cache_relative;
 use crate::source_cache::SourceCacheLayout;
 use crate::source_git::canonical_https_remote;
 use crate::source_projection::candidate_lock::is_reparse;
@@ -18,7 +19,6 @@ use facet::Facet;
 use figue as args;
 use std::collections::BTreeSet;
 use std::fs;
-use std::path::Component;
 use std::path::Path;
 use std::path::PathBuf;
 
@@ -306,22 +306,12 @@ fn prior_schema_direct_paths(
     };
     let mut paths = BTreeSet::new();
     for artifact in lockfile.artifacts {
-        let relative = artifact
-            .cache_path
-            .strip_prefix("$sfm-cache")
-            .wrap_err_with(|| {
-                format!(
-                    "prior-schema artifact is not cache-relative: {}",
-                    artifact.cache_path.display()
-                )
-            })?;
-        ensure!(
-            relative
-                .components()
-                .all(|component| matches!(component, Component::Normal(_))),
-            "prior-schema artifact has an unsafe cache path: {}",
-            artifact.cache_path.display()
-        );
+        let relative = portable_cache_relative(&artifact.cache_path)?.ok_or_else(|| {
+            eyre::eyre!(
+                "prior-schema artifact is not cache-relative: {}",
+                artifact.cache_path.display()
+            )
+        })?;
         paths.insert(cache.join("minecraft-toolchain").join(relative));
     }
     Ok(Some(paths))

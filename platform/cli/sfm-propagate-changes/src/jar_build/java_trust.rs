@@ -402,7 +402,10 @@ mod tests {
         let hash = crate::source_projection::provenance::sha256(&fs::read(&path)?);
         let trust = JavaTrust::capture(&path, &hash)?;
         let probe = root.path().join("JavaTrustProbe.java");
-        fs::write(&probe, include_str!("../../scripts/JavaTrustProbe.java"))?;
+        fs::write(
+            &probe,
+            include_str!("../../tests/fixtures/JavaTrustProbe.java"),
+        )?;
         for nested in [false, true] {
             let mut command = if nested {
                 let mut command = Command::new("sh");

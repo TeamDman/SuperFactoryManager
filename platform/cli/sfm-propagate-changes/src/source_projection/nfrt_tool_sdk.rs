@@ -43,6 +43,16 @@ impl NfrtToolSdk {
         selected: &ResolvedJava,
         prepared: &PreparedNfrtInvocationInput,
     ) -> Result<Self> {
+        Self::capture_with(selected, prepared, |_, file, bytes| {
+            digest_file(file, bytes)
+        })
+    }
+
+    pub(crate) fn capture_with(
+        selected: &ResolvedJava,
+        prepared: &PreparedNfrtInvocationInput,
+        mut digest_input: impl FnMut(&Path, &mut File, u64) -> Result<String>,
+    ) -> Result<Self> {
         let mut observation = NfrtPreparationPhase::start("sdk.capture");
         let sdk = &prepared.receipt().tool_sdk;
         ensure!(
@@ -86,7 +96,7 @@ impl NfrtToolSdk {
                 "SDK execution input is nonregular, empty, oversized or a reparse point"
             );
             let identity = file_identity(&file)?;
-            let digest = digest_file(&mut file, metadata.len())?;
+            let digest = digest_input(&path, &mut file, metadata.len())?;
             if relative == java {
                 ensure!(
                     path == selected.executable

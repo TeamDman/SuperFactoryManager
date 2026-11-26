@@ -14,16 +14,17 @@ use super::ForgePreparationInputRequest;
 use super::HeldForgePreparationInput;
 use super::MAX_DIRECTORY_LEASES;
 use super::append;
-use super::artifact_request;
 use crate::cancellation::CancellationToken;
+use crate::jar_build::hash::ContentHash;
 use eyre::Result;
 use eyre::ensure;
 use sha2::Digest as _;
 use sha2::Sha256;
+use std::path::Path;
 
 pub(in crate::jar_build::engine) struct DependencyRemapArtifactInputs {
     fingerprint: String,
-    held: HeldForgePreparationInput,
+    held: Option<HeldForgePreparationInput>,
     _directories: DirectoryLeases,
 }
 
@@ -48,19 +49,38 @@ impl DependencyRemapArtifactInputs {
         coordinate: &str,
         shared_key: &str,
     ) -> Result<Option<Self>> {
-        context.bail_if_cancelled()?;
-        context.assert_allowed_input(&artifact.cache_path)?;
         ensure!(
             artifact.coordinate.as_deref() == Some(coordinate),
             "Dependency remap coordinate differs from the current resolved artifact"
         );
-        let request = artifact_request(context, artifact)?;
-        Self::capture_selected(
-            &request,
+        Self::capture_pinned(
+            context,
+            &artifact.cache_path,
             coordinate,
+            super::resolved_artifact_hash(artifact)?,
             shared_key,
-            &context.cancellation_token,
         )
+    }
+
+    pub(in crate::jar_build::engine) fn capture_pinned(
+        context: &ExecutionContext<'_>,
+        path: &Path,
+        coordinate: &str,
+        pin: ContentHash,
+        shared_key: &str,
+    ) -> Result<Option<Self>> {
+        context.bail_if_cancelled()?;
+        context.assert_allowed_input(path)?;
+        ensure!(valid_shared_key(shared_key), "Invalid common remap recipe");
+        Ok(Some(Self {
+            fingerprint: crate::jar_build::forge_cache_recipe::remap_fingerprint(
+                shared_key,
+                coordinate,
+                &pin.to_string(),
+            ),
+            held: None,
+            _directories: DirectoryLeases::default(),
+        }))
     }
 
     fn capture_selected(
@@ -89,9 +109,34 @@ impl DependencyRemapArtifactInputs {
         let fingerprint = artifact_fingerprint(shared_key, coordinate, &captured.input);
         Ok(Some(Self {
             fingerprint,
-            held: captured.input,
+            held: Some(captured.input),
             _directories: directories,
         }))
+    }
+
+    pub(in crate::jar_build::engine) fn admit_fresh(
+        context: &ExecutionContext<'_>,
+        artifact: &ArtifactPlan,
+        coordinate: &str,
+        shared_key: &str,
+    ) -> Result<Self> {
+        let request = super::artifact_request(context, artifact)?;
+        let tool = context.artifact(super::ArtifactId::from("tool-specialsource"))?;
+        ensure!(
+            super::reviewed_remap_identity(
+                tool.coordinate.as_deref(),
+                &super::resolved_artifact_hash(tool)?,
+                &super::super::super::read_main_class(&tool.cache_path)?,
+            ),
+            "Fresh remap requires the pinned SpecialSource entry point"
+        );
+        Self::capture_selected(
+            &request,
+            coordinate,
+            shared_key,
+            &context.cancellation_token,
+        )?
+        .ok_or_else(|| eyre::eyre!("Cannot retain the source for fresh dependency remap"))
     }
 
     pub(in crate::jar_build::engine) fn fingerprint(&self) -> &str {
@@ -103,7 +148,9 @@ impl DependencyRemapArtifactInputs {
         context: &ExecutionContext<'_>,
     ) -> Result<()> {
         context.bail_if_cancelled()?;
-        self.held.recheck()
+        self.held
+            .as_ref()
+            .map_or(Ok(()), HeldForgePreparationInput::recheck)
     }
 }
 

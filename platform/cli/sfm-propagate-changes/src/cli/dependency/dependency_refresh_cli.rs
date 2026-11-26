@@ -5,6 +5,7 @@ use super::dependency_context::load_inventory;
 use crate::cancellation::CancellationToken;
 use crate::cli::jar::BranchSelector;
 use crate::curseforge::CurseforgeApiSecret;
+use crate::curseforge::CurseforgeDiscovery;
 use crate::curseforge::CurseforgeHttpClient;
 use crate::curseforge::CurseforgeProjectFileId;
 use crate::curseforge::CurseforgeProjectId;
@@ -43,7 +44,7 @@ impl DependencyRefreshArgs {
         cancellation_token: &CancellationToken,
         cache_home: &CacheHome,
         app_home: &AppHome,
-        discovery: &crate::curseforge::CurseforgeDiscovery,
+        discovery: &CurseforgeDiscovery,
     ) -> eyre::Result<()> {
         cancellation_token.bail_if_cancelled()?;
         let inventory = load_inventory(self.branch, cache_home, app_home)?;
@@ -80,7 +81,7 @@ struct RefreshCandidate {
 }
 
 fn refresh_dependencies(
-    discovery: &crate::curseforge::CurseforgeDiscovery,
+    discovery: &CurseforgeDiscovery,
     mut inventory: DependencyInventory,
     target: Option<&str>,
     cancellation_token: &CancellationToken,
@@ -179,7 +180,7 @@ fn refresh_candidates(
 }
 
 fn fetch_curseforge_fallback(
-    discovery: &crate::curseforge::CurseforgeDiscovery,
+    discovery: &CurseforgeDiscovery,
     candidate: &RefreshCandidate,
     cancellation_token: &CancellationToken,
     fetcher: &dyn ArtifactFetcher,

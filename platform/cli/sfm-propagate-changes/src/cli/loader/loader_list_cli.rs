@@ -1,5 +1,6 @@
 use crate::branch_targets::select_required_worktree_targets;
 use crate::cli::jar::BranchSelector;
+use crate::jar_build::MinecraftToolchainEnvironment;
 use crate::paths::AppHome;
 use crate::paths::CacheHome;
 use crate::prism::PrismLoaderSelection;
@@ -26,7 +27,7 @@ impl LoaderListArgs {
     /// Returns an error if build plans or Prism metadata cannot be read.
     pub fn invoke(
         self,
-        host: &crate::jar_build::HostEnvironment,
+        host: &MinecraftToolchainEnvironment,
         app_home: &AppHome,
         cache_home: &CacheHome,
     ) -> eyre::Result<()> {

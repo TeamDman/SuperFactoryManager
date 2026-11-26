@@ -66,7 +66,7 @@ struct BuildPlan {
     #[facet(skip_serializing, opaque)]
     pinned_sdk: Option<Arc<NamedPinnedSdk>>,
     #[facet(skip_serializing, opaque)]
-    host: super::HostEnvironment,
+    host: MinecraftToolchainEnvironment,
     #[facet(skip_serializing, opaque)]
     java_trust: super::JavaTrustConfig,
 }

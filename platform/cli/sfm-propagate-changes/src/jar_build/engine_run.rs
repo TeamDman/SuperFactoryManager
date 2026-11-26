@@ -1221,7 +1221,12 @@ fn execute_run_with_context(
     apply_client_projection_key_property(&mut properties, kind, projection_key.as_deref());
     apply_client_title_screen_property(&mut properties, kind, run_options);
     if matches!(kind, RunKind::Client) || run_options.inspection_workspace.is_some() {
-        let executable = plan.host.executable.path()?.to_string_lossy().into_owned();
+        let executable = plan
+            .host
+            .sfm_executable
+            .path()?
+            .to_string_lossy()
+            .into_owned();
         properties.insert("sfm.inspection.executable".into(), executable.clone());
         if let Some(path) = &run_options.inspection_javap {
             properties.insert(
@@ -3187,7 +3192,7 @@ struct GamePuppetControlCli {
 }
 
 fn prepare_game_puppet_control_cli(
-    host: &super::HostEnvironment,
+    host: &MinecraftToolchainEnvironment,
     worktree_path: &Path,
     kind: RunKind,
     source_root_override: Option<&Path>,
@@ -7047,6 +7052,9 @@ fn resolve_run_deobf_dependencies(
     resolver: &Resolver,
     kind: RunKind,
 ) -> eyre::Result<(Vec<PathBuf>, Vec<DependencyRemapHold>)> {
+    #[cfg(windows)]
+    use self::forge_preparation_cache::managed_remap_receipt::MissingSeal;
+
     let _span = tracing::debug_span!("resolve_run_deobf_dependencies", kind = %kind.command_name())
         .entered();
     let dependency_output = context.plan.cache_dir.join("dependencies");
@@ -7058,14 +7066,6 @@ fn resolve_run_deobf_dependencies(
             mapping_path.display()
         );
     }
-    let mapping_hash = {
-        let _span = tracing::debug_span!(
-            "resolve_run_deobf_dependencies_hash_mapping",
-            mapping = %mapping_path.display()
-        )
-        .entered();
-        ContentHash::from_path(&mapping_path, ContentHashAlgorithm::Blake3)?
-    };
     #[cfg(windows)]
     let remap_authority = if forge_preparation_cache::eligible(context) {
         forge_preparation_cache::ForgePreparationInputs::prepare_remap(context, &mapping_path)?
@@ -7120,6 +7120,14 @@ fn resolve_run_deobf_dependencies(
             .collect::<Vec<_>>();
         return Ok((linux_forge_cache::remaps(context, &rows, true)?, Vec::new()));
     }
+    #[cfg(windows)]
+    let admitted_hash = remap_authority.as_ref().map(|owner| owner.mapping_hash()).transpose()?;
+    #[cfg(not(windows))]
+    let admitted_hash = None;
+    let mapping_hash = match admitted_hash {
+        Some(hash) => hash,
+        None => ContentHash::from_path(&mapping_path, ContentHashAlgorithm::Blake3)?,
+    };
     let mut output = Vec::new();
     let mut held_remaps = Vec::new();
     for ((_, coordinate, _), artifact) in selected.into_iter().zip(resolved_artifacts) {
@@ -7141,9 +7149,11 @@ fn resolve_run_deobf_dependencies(
         if let Some(owner) = &remap_authority
             && let Some(held) = dependency_remap_cache::hold_for_runtime(
                 context,
-                &artifact,
+                &artifact.cache_path,
                 &coordinate.to_string(),
+                artifact_hash,
                 owner.fingerprint(),
+                MissingSeal::VerifyAndPublish,
             )?
         {
             context.assert_allowed_input(held.path())?;

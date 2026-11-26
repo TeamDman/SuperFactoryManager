@@ -1,4 +1,5 @@
 use crate::cancellation::CancellationToken;
+use crate::cli::InvocationHomes;
 use crate::jar_build::CleanLoaderProbeCommand;
 use crate::jar_build::CleanLoaderProbeOptions;
 use crate::paths::InvocationDirectory;
@@ -70,7 +71,7 @@ impl JarCleanLoaderProbeArgs {
     /// Returns an error when arguments, artifact inspection, installation, or launch proof fails.
     pub fn invoke(
         self,
-        homes: &crate::cli::InvocationHomes,
+        homes: &InvocationHomes,
         cancellation_token: CancellationToken,
         invocation_dir: &Path,
     ) -> eyre::Result<()> {

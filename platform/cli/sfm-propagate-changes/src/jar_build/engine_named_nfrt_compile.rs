@@ -2,11 +2,8 @@
 use super::local_dependency_cache::LocalDependencyCache as NamedDependencyCache;
 #[cfg(target_os = "linux")]
 use super::local_dependency_cache::linux::LocalDependencyCache as NamedDependencyCache;
-// Platform-owned storage stays separate without migrating an existing cache.
-#[cfg(windows)]
-const NAMED_DEPENDENCY_CACHE_DIRECTORY: &str = "local-dependencies-v1";
-#[cfg(target_os = "linux")]
-const NAMED_DEPENDENCY_CACHE_DIRECTORY: &str = "local-dependencies-linux-v1";
+#[cfg(any(windows, target_os = "linux"))]
+use super::neoform_cache_maintenance::NEOFORM_CACHE_DIRECTORY;
 
 // Included in the engine namespace. Exact NeoForm compile admission and
 // acquisition; no inherited launcher outputs or arbitrary byte-batch inputs.
@@ -167,7 +164,7 @@ struct DevelopmentNeoformSource<'a> {
 
 #[cfg(any(windows, target_os = "linux"))]
 fn development_neoform_source<'a>(
-    project: &'a source_projection::catalog_owned_project::CatalogOwnedProject,
+    project: &'a CatalogOwnedProject,
     profile: &str,
 ) -> eyre::Result<DevelopmentNeoformSource<'a>> {
     let owner =
@@ -186,7 +183,7 @@ fn development_neoform_source<'a>(
 #[cfg(any(windows, target_os = "linux"))]
 fn resolve_development_minecraft_plan(
     cache_owner: Option<&native_cache_root::NativeCacheRoot>,
-    project: &source_projection::catalog_owned_project::CatalogOwnedProject,
+    project: &CatalogOwnedProject,
     profile: &str,
     minecraft_cache: &Path,
     client: &Client,
@@ -239,7 +236,7 @@ fn resolve_development_minecraft_plan(
 #[cfg(not(any(windows, target_os = "linux")))]
 fn resolve_development_minecraft_plan(
     _: Option<&native_cache_root::NativeCacheRoot>,
-    _: &crate::source_projection::catalog_owned_project::CatalogOwnedProject,
+    _: &CatalogOwnedProject,
     _: &str,
     _: &Path,
     _: &Client,
@@ -556,6 +553,20 @@ fn with_named_neoform_context<T>(
         pin_url: java.pin_url.clone(),
         pin_sha512: java.pin_sha512.clone(),
     };
+    #[cfg(windows)]
+    let sdk_cache_root = context.plan.derived_cache_root.as_ref().unwrap_or(&context.plan.common_cache_dir);
+    #[cfg(windows)]
+    let sdk_home = selected.home.as_deref().ok_or_else(|| eyre::eyre!("NeoForm needs the selected JDK home"))?;
+    #[cfg(windows)]
+    let mut sdk = context.plan.host.sdk_digest_inventories.with_inventory(
+        sdk_cache_root, sdk_home, selected.major_version, &context.cancellation_token, |inventory| {
+            source_projection::nfrt_tool_sdk::NfrtToolSdk::capture_with(&selected, &prepared, |path, file, bytes| {
+                let digest = inventory.digest(path, file, bytes, &context.cancellation_token)?;
+                Ok(format!("sha256:{:x}", sha2::digest::Output::<sha2::Sha256>::from(digest)))
+            })
+        },
+    )?;
+    #[cfg(target_os = "linux")]
     let mut sdk = source_projection::nfrt_tool_sdk::NfrtToolSdk::capture(&selected, &prepared)?;
     let profile_key = if context.plan.derived_cache_root.is_some() {
         None
@@ -597,10 +608,15 @@ fn with_named_neoform_context<T>(
     let mut cache = None;
     let mut execution_image = None;
     if cfg!(windows) || (cfg!(target_os = "linux") && context.plan.derived_cache_root.is_some()) {
-        match super::local_dependency_image::LocalDependencyImage::capture(
-            &sdk,
-            &context.cancellation_token,
-        ) {
+        #[cfg(windows)]
+        let captured = context.plan.host.sdk_digest_inventories.with_inventory(
+            sdk_cache_root, sdk_home, selected.major_version, &context.cancellation_token, |inventory| {
+                super::local_dependency_image::LocalDependencyImage::capture(&sdk, &context.cancellation_token, inventory)
+            },
+        );
+        #[cfg(target_os = "linux")]
+        let captured = super::local_dependency_image::LocalDependencyImage::capture(&sdk, &context.cancellation_token);
+        match captured {
             Ok(image) => execution_image = Some(image),
             Err(error) => {
                 context.bail_if_cancelled()?;
@@ -634,7 +650,7 @@ fn with_named_neoform_context<T>(
                     .derived_cache_root
                     .as_ref()
                     .unwrap_or(&context.plan.common_cache_dir)
-                    .join(NAMED_DEPENDENCY_CACHE_DIRECTORY),
+                    .join(NEOFORM_CACHE_DIRECTORY),
                 key,
                 &context.cancellation_token,
             )?;

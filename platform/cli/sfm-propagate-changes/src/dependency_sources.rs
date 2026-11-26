@@ -14,6 +14,7 @@ use crate::dependency_inventory::SourceStatus;
 use crate::jar_build;
 use crate::jar_build::BuildMode;
 use crate::jar_build::ErrorAction;
+use crate::jar_build::MinecraftToolchainEnvironment;
 use crate::jar_build::Parallelism;
 use crate::jar_build::SourceOutputCommand;
 use crate::jar_build::SourceOutputLayout;
@@ -455,7 +456,7 @@ fn coordinate_acquisition(
 }
 
 fn acquire_independent_source(
-    host: &crate::jar_build::HostEnvironment,
+    host: &MinecraftToolchainEnvironment,
     inventory: &DependencyInventory,
     target: &SourceAcquisitionTarget<'_>,
     cancellation_token: &CancellationToken,

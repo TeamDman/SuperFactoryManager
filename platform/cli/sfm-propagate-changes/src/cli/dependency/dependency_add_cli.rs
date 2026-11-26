@@ -2,6 +2,7 @@ use super::dependency_context::load_inventory;
 use crate::cancellation::CancellationToken;
 use crate::cli::jar::BranchSelector;
 use crate::curseforge::CurseforgeApiSecret;
+use crate::curseforge::CurseforgeDiscovery;
 use crate::curseforge::CurseforgeHttpClient;
 use crate::curseforge::CurseforgeModLoader;
 use crate::curseforge::CurseforgeProjectFileId;
@@ -114,7 +115,7 @@ impl DependencyAddArgs {
         cancellation_token: &CancellationToken,
         cache_home: &CacheHome,
         app_home: &AppHome,
-        discovery: &crate::curseforge::CurseforgeDiscovery,
+        discovery: &CurseforgeDiscovery,
     ) -> eyre::Result<()> {
         cancellation_token.bail_if_cancelled()?;
         let inventory = load_inventory(self.branch.clone(), cache_home, app_home)?;

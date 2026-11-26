@@ -1,3 +1,7 @@
+use super::engine::JunitAuthority;
+use crate::cli::invocation_executable::InvocationExecutable;
+use std::sync::Arc;
+
 #[derive(Clone, Copy, Debug, Default)]
 pub enum RunTestAction {
     #[default]
@@ -8,8 +12,8 @@ pub enum RunTestAction {
 
 #[derive(Clone, Debug, Default)]
 pub struct RunTestOptions {
-    pub(crate) authority: Option<std::sync::Arc<super::engine::JunitAuthority>>,
-    pub executable: crate::cli::invocation_executable::InvocationExecutable,
+    pub(crate) authority: Option<Arc<JunitAuthority>>,
+    pub executable: InvocationExecutable,
     pub action: RunTestAction,
     pub filter: Option<String>,
     pub no_capture: bool,

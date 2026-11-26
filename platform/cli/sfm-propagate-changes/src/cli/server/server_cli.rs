@@ -5,6 +5,7 @@ use super::ServerRemoveArgs;
 use crate::branch_targets::MinecraftVersion;
 use crate::branch_targets::select_required_minecraft_versions;
 use crate::cli::jar::BranchSelector;
+use crate::jar_build::MinecraftToolchainEnvironment;
 use crate::jdk::ResolvedJava;
 use crate::jdk::resolve_exact_java;
 use crate::jdk::resolve_java;
@@ -48,7 +49,7 @@ impl ServerArgs {
     /// Returns an error if the selected server command fails.
     pub fn invoke(
         self,
-        host: &crate::jar_build::HostEnvironment,
+        host: &MinecraftToolchainEnvironment,
         app_home: &AppHome,
         search_path: &OsStr,
     ) -> eyre::Result<()> {
@@ -76,7 +77,7 @@ impl ServerCommand {
     /// This function will return an error if the operation fails.
     pub fn invoke(
         self,
-        host: &crate::jar_build::HostEnvironment,
+        host: &MinecraftToolchainEnvironment,
         app_home: &AppHome,
         search_path: &OsStr,
     ) -> eyre::Result<()> {
@@ -187,7 +188,7 @@ pub(super) fn list_servers(
 }
 
 pub(super) fn launch_servers(
-    host: &crate::jar_build::HostEnvironment,
+    host: &MinecraftToolchainEnvironment,
     branch: BranchSelector,
     java_home: Option<&Path>,
     app_home: &AppHome,
@@ -288,7 +289,7 @@ fn server_java_source(java_home: Option<&Path>) -> ServerJavaSource<'_> {
 }
 
 fn resolve_server_java(
-    host: &crate::jar_build::HostEnvironment,
+    host: &MinecraftToolchainEnvironment,
     java_home: Option<&Path>,
     required_major: u32,
 ) -> eyre::Result<ResolvedJava> {

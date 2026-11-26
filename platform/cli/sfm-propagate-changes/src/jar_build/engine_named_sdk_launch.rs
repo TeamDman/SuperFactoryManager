@@ -262,6 +262,7 @@ fn resolve_named_java_with_verified_spelling(
 #[cfg(test)]
 mod named_sdk_launch_spelling_tests {
     use super::*;
+    use crate::jdk::ResolvedJava;
 
     fn fixture() -> eyre::Result<(tempfile::TempDir, PathBuf)> {
         let directory = tempfile::tempdir()?;
@@ -287,8 +288,8 @@ mod named_sdk_launch_spelling_tests {
         Ok((directory, home))
     }
 
-    fn synthetic_resolution(home: &Path) -> crate::jdk::ResolvedJava {
-        crate::jdk::ResolvedJava {
+    fn synthetic_resolution(home: &Path) -> ResolvedJava {
+        ResolvedJava {
             executable: home
                 .join("bin")
                 .join(if cfg!(windows) { "java.exe" } else { "java" }),

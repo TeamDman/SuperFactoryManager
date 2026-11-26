@@ -7,6 +7,7 @@ use crate::dependency_sources::SourceComponentPreflight;
 use crate::dependency_sources::SourcePreflight;
 use crate::dependency_sources::SourceProviderPreflight;
 use crate::dependency_sources::UnavailableSource;
+use crate::jar_build::MinecraftToolchainEnvironment;
 use crate::java_analysis;
 use crate::payload_fetcher::PayloadFetcher;
 use crate::source_decompile::acquire_locked_decompiled_sources;
@@ -49,7 +50,7 @@ impl LockedArtifactSource {
 /// lock and derive its source provider from the already-pinned Vineflower
 /// component.
 pub(crate) fn derive_locked_loader_artifact_sources(
-    host: &crate::jar_build::HostEnvironment,
+    host: &MinecraftToolchainEnvironment,
     inventory: &DependencyInventory,
 ) -> eyre::Result<Vec<LockedArtifactSource>> {
     if let Some(fixture) = java_analysis::current_scenario_fixture() {
@@ -172,7 +173,7 @@ fn derive_locked_loader_artifact_sources_with(
 }
 
 pub(crate) fn acquire_locked_artifact_sources(
-    host: &crate::jar_build::HostEnvironment,
+    host: &MinecraftToolchainEnvironment,
     inventory: &DependencyInventory,
     sources: &[LockedArtifactSource],
     cancellation_token: &CancellationToken,

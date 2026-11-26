@@ -70,7 +70,67 @@ impl ArtifactReadLock {
             started,
             &mut last_log,
         )?;
+        Self::from_open_file(file, lock_path, artifact, policy, started, last_log)
+    }
 
+    /// Wait for an existing producer lock. A missing lock is a cache miss.
+    #[cfg(windows)]
+    pub(crate) fn acquire_existing(
+        lock_path: &Path,
+        artifact: String,
+        cancellation: &CancellationToken,
+    ) -> eyre::Result<Option<Self>> {
+        use std::fs::OpenOptions;
+        use std::io::ErrorKind;
+        use std::os::windows::fs::MetadataExt as _;
+        use std::os::windows::fs::OpenOptionsExt as _;
+        use windows::Win32::Storage::FileSystem::FILE_ATTRIBUTE_REPARSE_POINT;
+        use windows::Win32::Storage::FileSystem::FILE_FLAG_OPEN_REPARSE_POINT;
+        use windows::Win32::Storage::FileSystem::FILE_SHARE_READ;
+        use windows::Win32::Storage::FileSystem::FILE_SHARE_WRITE;
+
+        cancellation.bail_if_cancelled()?;
+        let file = match OpenOptions::new()
+            .read(true)
+            .share_mode((FILE_SHARE_READ | FILE_SHARE_WRITE).0)
+            .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT.0)
+            .open(lock_path)
+        {
+            Ok(file) => file,
+            Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
+            Err(error) => {
+                return Err(error).wrap_err_with(|| {
+                    format!("Open existing artifact lock {}", lock_path.display())
+                });
+            }
+        };
+        let metadata = file.metadata()?;
+        eyre::ensure!(
+            metadata.is_file() && metadata.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT.0 == 0,
+            "Artifact read lock is not a regular file at {}",
+            lock_path.display()
+        );
+        let policy = ArtifactLockWaitPolicy::default().with_cancellation(cancellation.clone());
+        let started = Instant::now();
+        Self::from_open_file(
+            file,
+            lock_path.to_path_buf(),
+            artifact,
+            &policy,
+            started,
+            started,
+        )
+        .map(Some)
+    }
+
+    fn from_open_file(
+        file: File,
+        lock_path: PathBuf,
+        artifact: String,
+        policy: &ArtifactLockWaitPolicy,
+        started: Instant,
+        mut last_log: Instant,
+    ) -> eyre::Result<Self> {
         loop {
             policy.bail_if_cancelled()?;
             if try_lock_shared_file(&file, &lock_path)? {

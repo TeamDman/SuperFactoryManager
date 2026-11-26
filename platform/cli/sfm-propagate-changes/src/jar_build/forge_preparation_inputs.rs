@@ -4,6 +4,12 @@
 //! It records local actual-byte evidence, not released or historical reconstruction.
 
 use crate::jar_build;
+use crate::jar_build::MinecraftToolchainEnvironment;
+use crate::jar_build::forge_cache_recipe::ForgeCacheRecipePlan;
+use crate::jar_build::forge_cache_recipe::RecipeArtifact;
+use crate::jar_build::forge_cache_recipe::RecipeJava;
+use crate::jar_build::forge_cache_recipe::RecipeLoader;
+use crate::jar_build::forge_cache_recipe::RecipeMinecraft;
 use std::env;
 use std::ffi::OsString;
 use std::slice::from_ref;
@@ -43,7 +49,6 @@ use super::super::SPECIALSOURCE_REVIEWED_HASH;
 use super::super::SPECIALSOURCE_REVIEWED_MAIN;
 use super::super::acquire_authenticated_child;
 use super::super::authenticated_minecraft_inputs;
-use super::super::read_main_class;
 use super::super::read_named_authenticated_file;
 use super::super::resolve_current_minecraft_libraries;
 use super::super::resolved_artifact_hash;
@@ -72,7 +77,8 @@ use std::sync::Arc;
 const MAX_INPUT_FILES: usize = 4096;
 const MAX_INPUT_BYTES: u64 = 2 * 1024 * 1024 * 1024;
 const MAX_SMALL_BYTES: u64 = 16 * 1024 * 1024;
-const AT_OUTPUT: &str = "src/main/resources/META-INF/accesstransformer.cfg";
+pub(in crate::jar_build::engine) const AT_OUTPUT: &str =
+    "src/main/resources/META-INF/accesstransformer.cfg";
 
 pub(in crate::jar_build::engine) struct ForgePreparationInputs {
     fingerprint: String,
@@ -83,6 +89,7 @@ pub(in crate::jar_build::engine) struct ForgePreparationInputs {
     directories: DirectoryLeases,
     // Mutually exclusive bounded role bytes: Forge AT or the remap mapping.
     at: Option<Vec<u8>>,
+    mapping_hash: Option<ContentHash>,
     #[cfg(target_os = "linux")]
     trust: Option<std::sync::Arc<crate::jar_build::java_trust::JavaTrust>>,
     #[cfg(target_os = "linux")]
@@ -112,6 +119,10 @@ impl ForgePreparationInputs {
             files: Vec::new(),
             directories: DirectoryLeases::default(),
             at: Some(b"fixture mapping".to_vec()),
+            mapping_hash: Some(ContentHash::from_bytes(
+                b"fixture mapping",
+                ContentHashAlgorithm::Blake3,
+            )),
             trust,
             trust_identity,
         };
@@ -140,11 +151,86 @@ impl ForgePreparationInputs {
         Ok(owner)
     }
     pub(super) fn prepare(context: &ExecutionContext<'_>, kind: &str) -> Result<Option<Self>> {
+        Self::prepare_with_mapping(context, kind, None)
+    }
+
+    fn prepare_with_mapping(
+        context: &ExecutionContext<'_>,
+        kind: &str,
+        mapping_hash: Option<ContentHash>,
+    ) -> Result<Option<Self>> {
+        let Some((project, _)) = selected_project(context) else {
+            return Ok(None);
+        };
+        if !supported(context) || !clean_environment(&context.plan.host) {
+            return Ok(None);
+        }
+        let plan = context.plan;
+        let Some(sdk_identity) = &plan.java.execution_identity else {
+            return Ok(None);
+        };
+        context.bail_if_cancelled()?;
+        let pin = |artifact: &ArtifactPlan| RecipeArtifact {
+            id: artifact.id.to_string(),
+            coordinate: artifact.coordinate.clone(),
+            sha1: artifact.sha1.map(|hash| hash.to_string()),
+        };
+        let recipe = ForgeCacheRecipePlan {
+            minecraft_version: plan.minecraft_version.to_string(),
+            java: RecipeJava {
+                home: plan
+                    .java
+                    .home
+                    .as_ref()
+                    .and_then(|p| p.to_str())
+                    .map(str::to_owned),
+                pin_sha512: plan.java.pin_sha512.clone(),
+                execution_identity: Some(sdk_identity.clone()),
+                java_trust_sha256: plan.java.java_trust_sha256.clone(),
+            },
+            loader_toolchain: RecipeLoader {
+                base_coordinate: plan.loader_toolchain.base_coordinate.clone(),
+            },
+            artifacts: plan.artifacts.iter().map(pin).collect(),
+            minecraft: RecipeMinecraft {
+                version_json: pin(&plan.minecraft.version_json),
+            },
+        };
+        let at = if kind == "forge" {
+            Some(project.selected_input(AT_OUTPUT)?.output_bytes().to_vec())
+        } else {
+            None
+        };
+        let fingerprint = match mapping_hash {
+            Some(mapping) => recipe.remap_recipe(&mapping)?,
+            None => recipe.fingerprint(kind, at.as_deref())?,
+        };
+        Ok(Some(Self {
+            fingerprint,
+            kind: kind.to_owned(),
+            sdk_identity: sdk_identity.clone(),
+            sdk_image: None,
+            files: Vec::new(),
+            directories: DirectoryLeases::default(),
+            at,
+            mapping_hash,
+            #[cfg(target_os = "linux")]
+            trust: None,
+            #[cfg(target_os = "linux")]
+            trust_identity: String::new(),
+        }))
+    }
+
+    pub(super) fn capture_for_producer(
+        context: &ExecutionContext<'_>,
+        kind: &str,
+        fingerprint: &str,
+    ) -> Result<Option<Self>> {
         ensure!(
             matches!(kind, "mcp" | "forge"),
             "Unknown Forge preparation kind"
         );
-        let Some((mut owner, mut hash)) = Self::prepare_common(context, kind)? else {
+        let Some(mut owner) = Self::prepare_common(context, kind)? else {
             return Ok(None);
         };
         // Acquire pinned child files before holding their version directory read-only.
@@ -162,17 +248,16 @@ impl ForgePreparationInputs {
         if kind == "forge" {
             let (project, _) = selected_project(context)
                 .ok_or_else(|| eyre::eyre!("Forge preparation lost its checked owner"))?;
-            if !owner.capture_at(context, project, &mut hash)? {
+            if !owner.capture_at(context, project)? {
                 return Ok(None);
             }
         }
-        Ok(Some(owner.finish(context, hash)?))
+        owner.recheck(context)?;
+        owner.fingerprint = fingerprint.to_owned();
+        Ok(Some(owner))
     }
 
-    fn prepare_common(
-        context: &ExecutionContext<'_>,
-        kind: &str,
-    ) -> Result<Option<(Self, Sha256)>> {
+    fn prepare_common(context: &ExecutionContext<'_>, kind: &str) -> Result<Option<Self>> {
         let Some((project, lock_sha256)) = selected_project(context) else {
             return Ok(None);
         };
@@ -206,6 +291,7 @@ impl ForgePreparationInputs {
             files: Vec::new(),
             directories: DirectoryLeases::default(),
             at: None,
+            mapping_hash: None,
             #[cfg(target_os = "linux")]
             trust,
             #[cfg(target_os = "linux")]
@@ -214,28 +300,10 @@ impl ForgePreparationInputs {
         if !owner.capture_sdk(context)? {
             return Ok(None);
         }
-        let mut hash = Sha256::new();
-        recipe_basis(
-            &mut hash,
-            kind,
-            context.plan.minecraft_version.as_str(),
-            &context.plan.loader_toolchain.base_coordinate,
-            context.plan.java_release,
-            context
-                .plan
-                .properties
-                .get("mapping_channel")
-                .map(String::as_str),
-            context
-                .plan
-                .properties
-                .get("mapping_version")
-                .map(String::as_str),
-        )?;
         if !owner.capture_lock(context, project, lock_sha256)? {
             return Ok(None);
         }
-        Ok(Some((owner, hash)))
+        Ok(Some(owner))
     }
 
     pub(in crate::jar_build::engine) fn prepare_remap(
@@ -261,9 +329,6 @@ impl ForgePreparationInputs {
         if !jar_build::build_snapshot_receipt::same_path_spelling(mapping_path, &expected) {
             return Ok(None);
         }
-        let Some((mut owner, hash)) = Self::prepare_common(context, "remap")? else {
-            return Ok(None);
-        };
         let tool = context.artifact(ArtifactId::from("tool-specialsource"))?;
         let reviewed =
             ContentHash::parse(SPECIALSOURCE_REVIEWED_HASH).map_err(|error| eyre::eyre!(error))?;
@@ -276,45 +341,13 @@ impl ForgePreparationInputs {
             );
             return Ok(None);
         }
-        let mut request = artifact_request(context, tool)?;
-        request.expected.push(reviewed);
-        if owner.capture_one(context, &request)?.is_none() {
-            return Ok(None);
-        }
-        if !reviewed_remap_identity(
-            tool.coordinate.as_deref(),
-            &resolved_artifact_hash(tool)?,
-            &read_main_class(&tool.cache_path)?,
-        ) {
-            return Ok(None);
-        }
-        let request =
-            ForgePreparationInputRequest::new("dependency-remap:mapping", mapping_path.to_owned())
-                .retained(MAX_SMALL_BYTES);
-        let Some(raw) = owner.capture_one(context, &request)? else {
+        let raw = read_named_authenticated_file(mapping_path, MAX_SMALL_BYTES)?;
+        let digest = ContentHash::from_bytes(&raw, ContentHashAlgorithm::Blake3);
+        let Some(mut owner) = Self::prepare_with_mapping(context, "remap", Some(digest))? else {
             return Ok(None);
         };
         owner.at = Some(raw);
-        Ok(Some(owner.finish(context, hash)?))
-    }
-
-    fn finish(mut self, context: &ExecutionContext<'_>, hash: Sha256) -> Result<Self> {
-        self.recheck(context)?;
-        #[cfg(target_os = "linux")]
-        let mut hash = hash;
-        #[cfg(target_os = "linux")]
-        append(&mut hash, self.trust_identity.as_bytes());
-        self.fingerprint = finish_fingerprint(
-            hash,
-            &self.kind,
-            &self.sdk_identity,
-            self.sdk_image
-                .as_ref()
-                .ok_or_else(|| eyre::eyre!("Missing SDK image"))?
-                .identity(),
-            &self.files,
-        );
-        Ok(self)
+        Ok(Some(owner))
     }
 
     pub(in crate::jar_build::engine) fn fingerprint(&self) -> &str {
@@ -340,10 +373,18 @@ impl ForgePreparationInputs {
             .ok_or_else(|| eyre::eyre!("Admitted remap owner lost its mapping bytes"))
     }
 
+    pub(in crate::jar_build::engine) fn mapping_hash(&self) -> Result<ContentHash> {
+        self.mapping_hash
+            .ok_or_else(|| eyre::eyre!("Missing admitted Forge mapping digest"))
+    }
+
     pub(in crate::jar_build::engine) fn recheck(
         &self,
         context: &ExecutionContext<'_>,
     ) -> Result<()> {
+        if self.sdk_image.is_none() {
+            return context.bail_if_cancelled();
+        }
         #[cfg(target_os = "linux")]
         self.recheck_selection(context)?;
         recheck_captured_inputs(
@@ -362,6 +403,9 @@ impl ForgePreparationInputs {
         &self,
         context: &ExecutionContext<'_>,
     ) -> Result<()> {
+        if self.sdk_image.is_none() {
+            return context.bail_if_cancelled();
+        }
         self.recheck_selection(context)?;
         for file in &self.files {
             context.bail_if_cancelled()?;
@@ -415,7 +459,13 @@ impl ForgePreparationInputs {
         let sdk_identity = self.sdk_identity.as_str();
         let image = self.sdk_image.as_deref();
         let files = self.files.as_slice();
-        move |context| recheck_captured_inputs(context, sdk_identity, image, files)
+        move |context| {
+            if image.is_some() {
+                recheck_captured_inputs(context, sdk_identity, image, files)
+            } else {
+                context.bail_if_cancelled()
+            }
+        }
     }
 
     fn capture_sdk(&mut self, context: &ExecutionContext<'_>) -> Result<bool> {
@@ -713,7 +763,6 @@ impl ForgePreparationInputs {
         &mut self,
         context: &ExecutionContext<'_>,
         project: &CatalogOwnedProject,
-        hash: &mut Sha256,
     ) -> Result<bool> {
         let input = project.selected_input(AT_OUTPUT)?;
         let request = ForgePreparationInputRequest::new(
@@ -728,9 +777,6 @@ impl ForgePreparationInputs {
             raw == input.output_bytes(),
             "Actual selected generated AT changed"
         );
-        // The selected AT bytes are held and hashed by role. Its location in
-        // a projection does not change the Forge transformation.
-        append(hash, &[u8::from(input.declared_template())]);
         self.at = Some(raw);
         Ok(true)
     }
@@ -813,6 +859,7 @@ fn recheck_captured_inputs(
     Ok(())
 }
 
+#[cfg(test)]
 fn finish_fingerprint(
     mut hash: Sha256,
     kind: &str,
@@ -849,7 +896,9 @@ fn validate_selected_lock(current: &[u8], selected: &[u8], expected: &str) -> Re
     Ok(())
 }
 
-fn clean_environment(host: &crate::jar_build::HostEnvironment) -> bool {
+pub(in crate::jar_build::engine) fn clean_environment(
+    host: &MinecraftToolchainEnvironment,
+) -> bool {
     if cfg!(target_os = "linux")
         && !jar_build::local_dependency_cache::environment_allows_reuse(host)
     {
@@ -906,10 +955,7 @@ fn artifact_request(
     Ok(request)
 }
 
-#[expect(
-    clippy::too_many_lines,
-    reason = "Keep the ordered exact producer source regions and recipe configuration together for key review."
-)]
+#[cfg(test)]
 fn recipe_basis(
     hash: &mut Sha256,
     kind: &str,
@@ -919,17 +965,7 @@ fn recipe_basis(
     mapping_channel: Option<&str>,
     mapping_version: Option<&str>,
 ) -> Result<()> {
-    append(hash, b"sfm:ordinary_forge_preparation_actual_inputs@5");
-    #[cfg(target_os = "linux")]
-    {
-        append(hash, b"sfm:linux_forge_preparation@1");
-        append(hash, include_bytes!("linux_forge_cache.rs"));
-        append(hash, include_bytes!("linux_forge_store.rs"));
-        append(hash, include_bytes!("linux_forge_input.rs"));
-        append(hash, include_bytes!("local_dependency_linux_image.rs"));
-        append(hash, include_bytes!("local_dependency_linux_io.rs"));
-        append(hash, include_bytes!("java_trust.rs"));
-    };
+    append(hash, b"sfm:forge-producer-format@1");
     append(hash, kind.as_bytes());
     append(hash, env::consts::OS.as_bytes());
     append(hash, env::consts::ARCH.as_bytes());
@@ -943,169 +979,6 @@ fn recipe_basis(
         append(hash, name.as_bytes());
         append(hash, &[u8::from(value.is_some())]);
         append(hash, value.unwrap_or_default().as_bytes());
-    }
-    if kind == "remap" {
-        append_remap_recipe(hash)?;
-    }
-    for (name, source) in [
-        (
-            "producer",
-            include_bytes!("forge_preparation_producers.rs").as_slice(),
-        ),
-        (
-            "input-algorithm",
-            include_bytes!("forge_preparation_inputs.rs").as_slice(),
-        ),
-        (
-            "held-input",
-            include_bytes!("held_forge_preparation_input.rs").as_slice(),
-        ),
-        (
-            "input-hashes",
-            include_bytes!("forge_preparation_input_hashes.rs").as_slice(),
-        ),
-        (
-            "input-request",
-            include_bytes!("forge_preparation_input_request.rs").as_slice(),
-        ),
-        (
-            "capture-model",
-            include_bytes!("forge_preparation_capture.rs").as_slice(),
-        ),
-        (
-            "mapping-helpers",
-            include_bytes!("engine_mappings_compare_artifacts.rs").as_slice(),
-        ),
-        (
-            "identifier-remapper",
-            include_bytes!("source_identifier_remapper.rs").as_slice(),
-        ),
-        (
-            "library-platform",
-            include_bytes!("library_platform.rs").as_slice(),
-        ),
-        (
-            "sdk-image",
-            include_bytes!("local_dependency_image.rs").as_slice(),
-        ),
-        ("content-hash", include_bytes!("hash.rs").as_slice()),
-        ("cargo-lock", include_bytes!("../../Cargo.lock").as_slice()),
-    ] {
-        append(hash, name.as_bytes());
-        append(hash, source);
-    }
-    // Cache restore code does not produce these bytes. Its completed payload
-    // is validated separately on every hit. Hash the Java and process
-    // launch code that can affect a producer instead of whole engine files,
-    // which also contain unrelated client/runtime and cache-consumer logic.
-    for (name, source, start, end) in [
-        (
-            "java-argfile-and-cwd",
-            include_str!("engine_execute.rs"),
-            "fn java_tool_argfile_argument(",
-            "impl<'a> ExecutionContext<'a> {",
-        ),
-        (
-            "java-tool-launch",
-            include_str!("engine_execute.rs"),
-            "    fn run_java_tool(",
-            "#[path = \"forge_preparation_cache.rs\"]",
-        ),
-        (
-            "process-spawn-and-capture",
-            include_str!("engine_run.rs"),
-            "struct ProcessSpawnReport {",
-            "fn trace_subprocess_bytes(",
-        ),
-        (
-            "fresh-cache-producer-orchestration",
-            include_str!("forge_preparation_cache.rs"),
-            "// Never turn an old existence-only project hit into a new validated entry.",
-            "fn restore_held_dev_jar(",
-        ),
-        (
-            "ordered-classpath-dedup",
-            include_str!("engine_sources.rs"),
-            "fn dedup_paths_preserve_order(",
-            "fn safe_path_segment(",
-        ),
-        (
-            "java-and-mcp-archive-helpers",
-            include_str!("engine_sources.rs"),
-            "fn join_classpath(",
-            "fn write_run_forge_dev_jar(",
-        ),
-        (
-            "forge-inner-class-patch",
-            include_str!("engine_sources.rs"),
-            "fn patch_inner_class_access_in_jar(",
-            "fn projected_compile_grammar_paths(",
-        ),
-    ] {
-        append_source_region(hash, name, source, start, end)?;
-    }
-    append(hash, b"forge-at-transport");
-    append(hash, include_bytes!("held_forge_at_transport.rs"));
-    Ok(())
-}
-
-fn append_source_region(
-    hash: &mut Sha256,
-    name: &str,
-    source: &str,
-    start: &str,
-    end: &str,
-) -> Result<()> {
-    let (_, after_start) = source.split_once(start).ok_or_else(|| {
-        eyre::eyre!("Forge producer recipe `{name}` source start marker is missing: {start}")
-    })?;
-    let (body, _) = after_start.split_once(end).ok_or_else(|| {
-        eyre::eyre!(
-            "Forge producer recipe `{name}` source end marker is missing after start: {end}"
-        )
-    })?;
-    append(hash, name.as_bytes());
-    append(hash, start.as_bytes());
-    append(hash, body.as_bytes());
-    Ok(())
-}
-
-fn append_remap_recipe(hash: &mut Sha256) -> Result<()> {
-    for (name, source) in [
-        (
-            "remap-launch",
-            include_bytes!("engine_specialsource_launch.rs").as_slice(),
-        ),
-        (
-            "remap-workspace",
-            include_bytes!("dependency_remap_attempt.rs").as_slice(),
-        ),
-        (
-            "remap-artifact-input",
-            include_bytes!("dependency_remap_artifact_inputs.rs").as_slice(),
-        ),
-    ] {
-        append(hash, name.as_bytes());
-        append(hash, source);
-    }
-    // Cache lookup, restoration, publication and diagnostics do not produce
-    // the remapped bytes. Bind the fresh producer and the actual SRG parser
-    // and class rewrite code, which the previous whole-cache hash omitted.
-    for (name, source, start, end) in [
-        (
-            "remap-fresh-producer",
-            include_str!("dependency_remap_cache.rs"),
-            "fn produce(",
-            "fn observe(",
-        ),
-        (
-            "remap-member-parser-and-rewrite",
-            include_str!("engine_execute.rs"),
-            "fn read_unique_srg_member_mappings(",
-            "fn remove_stale_dependency_outputs(",
-        ),
-    ] {
-        append_source_region(hash, name, source, start, end)?;
     }
     Ok(())
 }

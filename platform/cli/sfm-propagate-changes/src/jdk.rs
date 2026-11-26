@@ -1,3 +1,4 @@
+use crate::jar_build::MinecraftToolchainEnvironment;
 use crate::jdk_artifact_cache;
 use crate::paths::CacheHome;
 use crate::toolchain_lockfile_schema;
@@ -84,7 +85,7 @@ pub(crate) fn select_jdk_source<'a>(
 /// caller-owned so tests and future offline entry points can use the same
 /// policy without changing process-global environment variables.
 pub(crate) fn resolve_java_for_lockfile(
-    host: &crate::jar_build::HostEnvironment,
+    host: &MinecraftToolchainEnvironment,
     explicit_java_home: Option<&Path>,
     pins: Option<&[JdkPinV4]>,
     required_major: u32,
@@ -106,7 +107,7 @@ pub(crate) fn resolve_java_for_lockfile(
 /// Use only after the caller has authenticated and holds the pinned SDK image.
 /// This checks the live java/javac identity without acquiring the archive again.
 pub(crate) fn resolve_pinned_java_from_verified_home(
-    host: &crate::jar_build::HostEnvironment,
+    host: &MinecraftToolchainEnvironment,
     home: &Path,
     pin: &JdkPinV4,
     artifact: &JdkArtifactV4,
@@ -124,7 +125,7 @@ pub(crate) fn resolve_pinned_java_from_verified_home(
 /// Preserve that rule for legacy release locks while using the same exact SDK
 /// catalog when present; reading the catalog never migrates lockfile contents.
 pub(crate) fn resolve_exact_java_for_minecraft_dir(
-    host: &crate::jar_build::HostEnvironment,
+    host: &MinecraftToolchainEnvironment,
     minecraft_dir: &Path,
     required_major: u32,
     explicit_java_home: Option<&Path>,
@@ -145,7 +146,7 @@ pub(crate) fn resolve_exact_java_for_minecraft_dir(
 }
 
 pub(crate) fn resolve_exact_java_at_home(
-    host: &crate::jar_build::HostEnvironment,
+    host: &MinecraftToolchainEnvironment,
     required_major: u32,
     home: &Path,
 ) -> eyre::Result<ResolvedJava> {
@@ -214,7 +215,7 @@ fn pinned_runtime_identity_matches(version_output: &str, pin: &JdkPinV4) -> bool
 
 #[instrument]
 pub(crate) fn list_jdks(
-    host: &crate::jar_build::HostEnvironment,
+    host: &MinecraftToolchainEnvironment,
 ) -> eyre::Result<Vec<JdkInstallation>> {
     let jdk_homes = discover_jdk_homes(host);
     let (home_results, path_result) = rayon::join(
@@ -240,7 +241,7 @@ pub(crate) fn list_jdks(
 
 #[instrument]
 pub(crate) fn resolve_java(
-    host: &crate::jar_build::HostEnvironment,
+    host: &MinecraftToolchainEnvironment,
     explicit_java_home: Option<&Path>,
     required_major: u32,
 ) -> eyre::Result<ResolvedJava> {
@@ -279,7 +280,7 @@ pub(crate) fn resolve_java(
 
 #[instrument]
 pub(crate) fn resolve_exact_java(
-    host: &crate::jar_build::HostEnvironment,
+    host: &MinecraftToolchainEnvironment,
     required_major: u32,
 ) -> eyre::Result<ResolvedJava> {
     let jdks = list_jdks(host)?;
@@ -425,7 +426,7 @@ fn dedup_jdks(jdks: Vec<JdkInstallation>) -> Vec<JdkInstallation> {
 }
 
 #[instrument]
-fn discover_jdk_homes(host: &crate::jar_build::HostEnvironment) -> Vec<(PathBuf, String)> {
+fn discover_jdk_homes(host: &MinecraftToolchainEnvironment) -> Vec<(PathBuf, String)> {
     let mut homes = Vec::new();
     if let Some(user_profile) = env_path(host, "USERPROFILE").or_else(|| env_path(host, "HOME")) {
         push_child_directories(&mut homes, &user_profile.join(".jdks"), "user .jdks");
@@ -474,7 +475,7 @@ fn jdk_home_has_executables(home: &Path) -> bool {
     java_executable_for_home(home).is_file() && javac_executable_for_home(home).is_file()
 }
 
-fn env_path(host: &crate::jar_build::HostEnvironment, name: &str) -> Option<PathBuf> {
+fn env_path(host: &MinecraftToolchainEnvironment, name: &str) -> Option<PathBuf> {
     host.value(name)
         .filter(|value| !value.as_os_str().is_empty())
         .map(PathBuf::from)
@@ -483,7 +484,7 @@ fn env_path(host: &crate::jar_build::HostEnvironment, name: &str) -> Option<Path
 impl JdkInstallation {
     #[instrument]
     fn from_home(
-        host: &crate::jar_build::HostEnvironment,
+        host: &MinecraftToolchainEnvironment,
         home: &Path,
         source: String,
     ) -> eyre::Result<Self> {
@@ -505,14 +506,14 @@ impl JdkInstallation {
     }
 
     #[instrument(level = "debug")]
-    fn from_path(host: &crate::jar_build::HostEnvironment) -> eyre::Result<Self> {
+    fn from_path(host: &MinecraftToolchainEnvironment) -> eyre::Result<Self> {
         let executable = |name: &str| -> eyre::Result<PathBuf> {
             let name = if cfg!(windows) {
                 format!("{name}.exe")
             } else {
                 name.to_owned()
             };
-            host.search_directories
+            host.executable_search_dirs
                 .iter()
                 .map(|dir| dir.join(&name))
                 .find(|file| file.is_file())
@@ -529,7 +530,7 @@ impl JdkInstallation {
 
     #[instrument]
     fn from_parts(
-        host: &crate::jar_build::HostEnvironment,
+        host: &MinecraftToolchainEnvironment,
         home: Option<PathBuf>,
         runtime_executable: PathBuf,
         compiler_executable: PathBuf,

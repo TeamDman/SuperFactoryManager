@@ -1,4 +1,5 @@
 use crate::curseforge::CurseforgeApiSecret;
+use crate::curseforge::CurseforgeDiscovery;
 use crate::curseforge::CurseforgeHttpClient;
 use crate::curseforge::CurseforgeModLoader;
 use crate::curseforge::CurseforgeProjectFileItem;
@@ -39,7 +40,7 @@ impl CurseforgeModFilesArgs {
     /// # Errors
     ///
     /// Returns an error when credentials cannot be resolved or the Core API query fails.
-    pub fn invoke(self, discovery: &crate::curseforge::CurseforgeDiscovery) -> eyre::Result<()> {
+    pub fn invoke(self, discovery: &CurseforgeDiscovery) -> eyre::Result<()> {
         let (key, _credential_source) =
             CurseforgeApiSecret::resolve_core(discovery, self.api_key, self.token, self.op_secret)?;
         let client = CurseforgeHttpClient::new_core_api(key)?;

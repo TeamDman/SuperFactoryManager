@@ -149,7 +149,7 @@ fn remap_dependency_owner_holds_the_actual_pinned_leaf_until_effects_finish() ->
     let owner = capture_file(&jar, b"actual dependency", &sha256(b"common"))?;
     assert!(fs::write(&jar, b"changed during materialization").is_err());
     assert!(fs::rename(&jar, fixture.path().join("renamed.jar")).is_err());
-    owner.held.recheck()?;
+    owner.held.as_ref().expect("fixture holds the input").recheck()?;
     drop(owner);
     fs::write(jar, b"changed after publication")?;
     Ok(())

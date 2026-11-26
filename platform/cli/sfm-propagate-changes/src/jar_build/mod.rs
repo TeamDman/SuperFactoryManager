@@ -19,8 +19,10 @@ mod cargo_source_jdk;
 mod clean_loader_probe;
 mod compare_command;
 mod compare_options;
+mod dependency_cache_kind;
 pub(crate) mod engine;
 mod error_action;
+pub use dependency_cache_kind::DependencyCacheKind;
 pub(crate) mod frozen_file_dependency_contract;
 mod game_puppet_preview_artifact_root;
 mod vox_producer_contract;
@@ -29,8 +31,8 @@ pub(crate) mod build_snapshot_receipt;
 mod derived_toolchain_cache;
 mod diagnostic_launch_gate;
 pub(crate) mod hash;
-mod host_environment;
-pub use host_environment::HostEnvironment;
+mod minecraft_toolchain_environment;
+pub use minecraft_toolchain_environment::MinecraftToolchainEnvironment;
 mod java_max_heap_mib;
 pub(crate) mod java_trust;
 pub use java_trust::JavaTrustConfig;
@@ -43,12 +45,21 @@ pub(crate) mod library_rule;
 #[cfg(any(windows, target_os = "linux"))]
 mod local_dependency_cache;
 #[cfg(any(windows, target_os = "linux"))]
+mod neoform_cache_maintenance;
+#[cfg(windows)]
+pub(crate) mod sdk_digest_inventory;
+#[cfg(any(windows, target_os = "linux"))]
 pub(crate) use local_dependency_cache::VerifiedLocalDependencyPublication;
+#[cfg(any(windows, target_os = "linux"))]
+pub(crate) use neoform_cache_maintenance::doctor_neoform_cache;
+#[cfg(any(windows, target_os = "linux"))]
+pub(crate) use neoform_cache_maintenance::invalidate_neoform_cache;
+#[cfg(any(windows, target_os = "linux"))]
+pub(crate) mod forge_cache_recipe;
 #[cfg(any(windows, target_os = "linux"))]
 mod local_dependency_consumption;
 #[cfg(any(windows, target_os = "linux"))]
 mod local_dependency_image;
-#[cfg(any(windows, target_os = "linux"))]
 mod local_dependency_key;
 #[cfg(any(windows, target_os = "linux"))]
 mod local_dependency_manifest;

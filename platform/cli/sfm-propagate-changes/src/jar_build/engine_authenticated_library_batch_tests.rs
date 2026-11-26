@@ -234,8 +234,7 @@ mod authenticated_library_batch_integration_tests {
     }
 
     fn observe(
-        change: impl FnMut(usize, &crate::source_projection::catalog_owned_project::CatalogOwnedProject)
-        + 'static,
+        change: impl FnMut(usize, &CatalogOwnedProject) + 'static,
     ) -> (Rc<Cell<usize>>, recheck_observation::Scope) {
         let count = Rc::new(Cell::new(0));
         let observed = Rc::clone(&count);

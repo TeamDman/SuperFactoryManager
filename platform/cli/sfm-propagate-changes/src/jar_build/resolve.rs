@@ -4,6 +4,8 @@
 //! external-tool integration remain separate gates, not implied by this API.
 
 use crate::jar_build;
+use crate::jar_build::JavaTrustConfig;
+use crate::jar_build::MinecraftToolchainEnvironment;
 use crate::source_git::canonical_https_remote;
 use crate::source_projection;
 use crate::toolchain_lockfile_schema;
@@ -232,8 +234,8 @@ mod historical_retained_consumer_tests {
 #[derive(Clone, Debug)]
 pub(super) struct Resolver {
     pub(super) client: Client,
-    host: crate::jar_build::HostEnvironment,
-    java_trust: crate::jar_build::JavaTrustConfig,
+    host: MinecraftToolchainEnvironment,
+    java_trust: JavaTrustConfig,
     cache_owner: Option<Arc<super::native_cache_root::NativeCacheRoot>>,
     cache_dir: PathBuf,
     repositories: Arc<[Repository]>,
@@ -311,8 +313,8 @@ impl Resolver {
 
     pub(super) fn with_build_environment(
         mut self,
-        host: &crate::jar_build::HostEnvironment,
-        trust: &crate::jar_build::JavaTrustConfig,
+        host: &MinecraftToolchainEnvironment,
+        trust: &JavaTrustConfig,
     ) -> Self {
         self.host = host.clone();
         self.java_trust = trust.clone();

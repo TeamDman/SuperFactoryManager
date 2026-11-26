@@ -16,8 +16,19 @@ use std::io::Write as _;
 use std::path::Path;
 
 const SCHEMA: &str = "sfm:managed-remap-seal@1";
+
+pub(crate) fn seal_bytes(fingerprint: &str, manifest: &[u8]) -> String {
+    format!("{SCHEMA}\n{fingerprint}\n{:x}\n", Sha256::digest(manifest))
+}
 const MAX_MANIFEST_BYTES: u64 = 8 * 1024 * 1024;
 const MAX_OUTPUT_BYTES: u64 = 128 * 1024 * 1024;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum MissingSeal {
+    VerifyAndPublish,
+    Decline,
+    AuditPayload,
+}
 
 #[derive(Facet)]
 #[facet(deny_unknown_fields)]
@@ -35,13 +46,22 @@ struct Entry {
     sha256: String,
 }
 
-pub(super) fn matches_or_seals(
+pub(crate) fn matches_or_seals(
     entry: &Path,
     fingerprint: &str,
     check: &impl Fn() -> Result<()>,
 ) -> Result<bool> {
+    matches_receipt(entry, fingerprint, check, MissingSeal::VerifyAndPublish)
+}
+
+pub(crate) fn matches_receipt(
+    entry: &Path,
+    fingerprint: &str,
+    check: &impl Fn() -> Result<()>,
+    missing_seal: MissingSeal,
+) -> Result<bool> {
     check()?;
-    let result = checked_match_or_seal(entry, fingerprint, check, true);
+    let result = checked_match_or_seal(entry, fingerprint, check, missing_seal);
     check()?;
     match result {
         Ok(hit) => Ok(hit),
@@ -56,7 +76,7 @@ fn checked_match_or_seal(
     entry: &Path,
     fingerprint: &str,
     check: &impl Fn() -> Result<()>,
-    seal_if_missing: bool,
+    missing_seal: MissingSeal,
 ) -> Result<bool> {
     let state = entry.join("inputs.sha256");
     let mut state_file = project_compilation_cache::open_read(&state)?;
@@ -116,7 +136,7 @@ fn checked_match_or_seal(
         return Ok(false);
     }
     let seal = entry.join("managed-remap.sealed");
-    let expected = format!("{SCHEMA}\n{fingerprint}\n{:x}\n", Sha256::digest(&raw));
+    let expected = seal_bytes(fingerprint, &raw);
     match fs::symlink_metadata(&seal) {
         Ok(_) => {
             let mut sealed = project_compilation_cache::open_read(&seal)?;
@@ -126,8 +146,10 @@ fn checked_match_or_seal(
             Ok(bytes == expected.as_bytes())
         }
         Err(error) if error.kind() == ErrorKind::NotFound => {
-            if !seal_if_missing {
-                return Ok(true);
+            match missing_seal {
+                MissingSeal::Decline => return Ok(false),
+                MissingSeal::AuditPayload => return Ok(true),
+                MissingSeal::VerifyAndPublish => {}
             }
             // The producer writes the input marker last. Full verification is
             // mandatory before first adoption, including retained old entries.
@@ -168,7 +190,7 @@ pub(super) fn audit_full(
     fingerprint: &str,
     check: &impl Fn() -> Result<()>,
 ) -> Result<bool> {
-    if !checked_match_or_seal(entry, fingerprint, check, false)? {
+    if !checked_match_or_seal(entry, fingerprint, check, MissingSeal::AuditPayload)? {
         return Ok(false);
     }
     project_compilation_cache::matches(

@@ -7,6 +7,7 @@ use super::projection_definition::SUPPORTED_TARGETS;
 #[cfg(test)]
 use super::release_baseline::frozen_git_command;
 use crate::cancellation::CancellationToken;
+use crate::release_review_git::WorkingTreeChange;
 use eyre::Result;
 use eyre::WrapErr;
 use eyre::ensure;
@@ -365,10 +366,7 @@ impl Budget<'_> {
         Ok(())
     }
 
-    fn status(
-        &self,
-        repository: &gix::Repository,
-    ) -> Result<Vec<crate::release_review_git::WorkingTreeChange>> {
+    fn status(&self, repository: &gix::Repository) -> Result<Vec<WorkingTreeChange>> {
         self.interruptible(|flag| {
             crate::git_read::working_tree_status_interruptible(
                 repository,

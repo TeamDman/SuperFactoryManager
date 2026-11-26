@@ -246,9 +246,18 @@ impl CollectedCatalogProject {
         self.check_current()
     }
 
-    /// Prepare one development CLI snapshot. Collection/rendering and guarded
-    /// sync still read their inputs; only the final ownership pass verifies the
-    /// complete snapshot. The explicit opt-out omits that pass as well.
+    /// Verify the existing projection once for the caller's invocation.
+    pub(crate) fn check_current_development_invocation(self) -> Result<CatalogOwnedProject> {
+        ensure!(
+            self.identity.environment == ProjectionEnvironment::Dev,
+            "expected a development projection"
+        );
+        let mut project = self.check_current()?;
+        project.invocation_checks = Some(InvocationSourceChecks::VerifiedOnce);
+        Ok(project)
+    }
+
+    /// Sync the projected files and retain the resulting source snapshot.
     pub(crate) fn prepare_development_invocation(
         self,
         skip_source_checks: bool,
@@ -304,13 +313,11 @@ impl CollectedCatalogProject {
                 "unverified_development_input_snapshot",
             )?
         } else {
-            self.check_current()?
+            self.check_current_development_invocation()?
         };
-        project.invocation_checks = Some(if skip_source_checks {
-            InvocationSourceChecks::Skipped
-        } else {
-            InvocationSourceChecks::VerifiedOnce
-        });
+        if skip_source_checks {
+            project.invocation_checks = Some(InvocationSourceChecks::Skipped);
+        }
         tracing::info!(
             projection_key = project.receipt.projection_key,
             phase = "admit_development_source_snapshot",

@@ -19,6 +19,7 @@ use crate::cli::jar::BranchSelector;
 use crate::cli::jar::get_jar_dir;
 use crate::cli::repo_root::get_repo_root;
 use crate::curseforge::CurseforgeApiSecret;
+use crate::curseforge::CurseforgeDiscovery;
 use crate::curseforge::CurseforgeHttpClient;
 use crate::curseforge::CurseforgeProjectFileId;
 use crate::paths::AppHome;
@@ -69,11 +70,7 @@ impl CurseforgeReleaseAmendArgs {
     /// # Errors
     ///
     /// Returns an error if release files cannot be resolved or amended.
-    pub fn invoke(
-        self,
-        app_home: &AppHome,
-        discovery: &crate::curseforge::CurseforgeDiscovery,
-    ) -> eyre::Result<()> {
+    pub fn invoke(self, app_home: &AppHome, discovery: &CurseforgeDiscovery) -> eyre::Result<()> {
         release_amend(self, app_home, discovery)
     }
 }
@@ -82,7 +79,7 @@ impl CurseforgeReleaseAmendArgs {
 fn release_amend(
     args: CurseforgeReleaseAmendArgs,
     app_home: &AppHome,
-    discovery: &crate::curseforge::CurseforgeDiscovery,
+    discovery: &CurseforgeDiscovery,
 ) -> eyre::Result<()> {
     let CurseforgeReleaseAmendArgs {
         branch,

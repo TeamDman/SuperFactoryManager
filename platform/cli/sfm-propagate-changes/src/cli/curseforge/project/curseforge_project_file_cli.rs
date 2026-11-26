@@ -1,6 +1,7 @@
 #![allow(clippy::doc_markdown)]
 
 use super::CurseforgeProjectFileListArgs;
+use crate::curseforge::CurseforgeDiscovery;
 use crate::paths::AppHome;
 use facet::Facet;
 use figue as args;
@@ -17,11 +18,7 @@ impl CurseforgeProjectFileArgs {
     /// # Errors
     ///
     /// Returns an error if the selected file command fails.
-    pub fn invoke(
-        self,
-        app_home: &AppHome,
-        discovery: &crate::curseforge::CurseforgeDiscovery,
-    ) -> eyre::Result<()> {
+    pub fn invoke(self, app_home: &AppHome, discovery: &CurseforgeDiscovery) -> eyre::Result<()> {
         self.command.invoke(app_home, discovery)
     }
 }
@@ -38,11 +35,7 @@ impl CurseforgeProjectFileCommand {
     /// # Errors
     ///
     /// This function will return an error if the subcommand fails.
-    pub fn invoke(
-        self,
-        app_home: &AppHome,
-        discovery: &crate::curseforge::CurseforgeDiscovery,
-    ) -> eyre::Result<()> {
+    pub fn invoke(self, app_home: &AppHome, discovery: &CurseforgeDiscovery) -> eyre::Result<()> {
         match self {
             Self::List(args) => args.invoke(app_home, discovery),
         }

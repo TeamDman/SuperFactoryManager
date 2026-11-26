@@ -901,6 +901,7 @@ impl ExecutionContext<'_> {
 #[cfg(test)]
 mod reviewed_specialsource_launch_tests {
     use super::*;
+    use crate::source_projection::catalog_owned_project::CatalogOwnedProjectReceipt;
 
     fn is_reviewed_specialsource_projection(key: &str) -> bool {
         reviewed_specialsource_recipe(key).is_some()
@@ -927,10 +928,7 @@ mod reviewed_specialsource_launch_tests {
         assert!(!is_reviewed_specialsource_projection(""));
     }
 
-    fn ownership_fixture(
-        recipe: ReviewedSpecialSourceRecipe,
-    ) -> crate::source_projection::catalog_owned_project::CatalogOwnedProjectReceipt {
-        use crate::source_projection::catalog_owned_project::CatalogOwnedProjectReceipt;
+    fn ownership_fixture(recipe: ReviewedSpecialSourceRecipe) -> CatalogOwnedProjectReceipt {
         use crate::source_projection::projection_environment::ProjectionEnvironment;
 
         // Pure guard input only: this is not a checked project or effect permit.
@@ -1097,13 +1095,18 @@ mod reviewed_specialsource_launch_tests {
             } else {
                 "1.20"
             };
-            let validate = |ownership: &crate::source_projection::catalog_owned_project::CatalogOwnedProjectReceipt,
+            let validate = |ownership: &CatalogOwnedProjectReceipt,
                             plan_target: &str,
                             loader: &LoaderToolchainKind,
                             released: (&str, &str),
                             sdk: (u32, u32)| {
                 require_reviewed_specialsource_identity(
-                    recipe, ownership, plan_target, loader, released, sdk,
+                    recipe,
+                    ownership,
+                    plan_target,
+                    loader,
+                    released,
+                    sdk,
                 )
             };
             let released = (recipe.recipe_id, recipe.source_lock_sha256);
@@ -1304,7 +1307,7 @@ mod reviewed_specialsource_launch_tests {
     fn original1201_adapter_requires_its_exact_neoforge_group_recipe() {
         let recipe = reviewed_specialsource_recipe(SPECIALSOURCE_RELEASE_1201_KEY).unwrap();
         let ownership = ownership_fixture(recipe);
-        let validate = |owner: &crate::source_projection::catalog_owned_project::CatalogOwnedProjectReceipt,
+        let validate = |owner: &CatalogOwnedProjectReceipt,
                         target: &str,
                         loader: &LoaderToolchainKind,
                         identity: (&str, &str),

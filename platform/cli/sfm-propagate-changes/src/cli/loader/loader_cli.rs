@@ -1,4 +1,5 @@
 use super::LoaderListArgs;
+use crate::jar_build::MinecraftToolchainEnvironment;
 use crate::paths::AppHome;
 use crate::paths::CacheHome;
 use facet::Facet;
@@ -18,7 +19,7 @@ impl LoaderArgs {
     /// Returns an error if the selected loader command fails.
     pub fn invoke(
         self,
-        host: &crate::jar_build::HostEnvironment,
+        host: &MinecraftToolchainEnvironment,
         app_home: &AppHome,
         cache_home: &CacheHome,
     ) -> eyre::Result<()> {
@@ -40,7 +41,7 @@ impl LoaderCommand {
     /// This function will return an error if loader metadata cannot be listed.
     pub fn invoke(
         self,
-        host: &crate::jar_build::HostEnvironment,
+        host: &MinecraftToolchainEnvironment,
         app_home: &AppHome,
         cache_home: &CacheHome,
     ) -> eyre::Result<()> {

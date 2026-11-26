@@ -18,6 +18,7 @@ use crate::jar_build::RunOptions;
 use crate::jar_build::RunTestAction;
 use crate::jar_build::RunTestOptions;
 use crate::jar_build::engine::CompiledProjection;
+use crate::jar_build::engine::JunitAuthority;
 use crate::jar_build::engine::PreparedProjection;
 use crate::jar_build::engine::ProjectionOperation;
 use crate::source_projection::ProjectionName;
@@ -282,7 +283,7 @@ impl<'a> TargetPipeline<'a> {
 
 struct ContextState<'a> {
     selected: &'a [String],
-    junit: OnceLock<Result<Option<Arc<crate::jar_build::engine::JunitAuthority>>, String>>,
+    junit: OnceLock<Result<Option<Arc<JunitAuthority>>, String>>,
     inputs: &'a MatrixInputs,
     catalog: &'a CoreCatalog,
     homes: &'a InvocationHomes,
@@ -1064,13 +1065,10 @@ fn stage_preflight(ctx: &ContextState<'_>, key: &str, project: &Path, stage: Sta
 }
 
 impl ContextState<'_> {
-    fn junit_authority(
-        &self,
-        cancel: &CancellationToken,
-    ) -> Result<Option<Arc<crate::jar_build::engine::JunitAuthority>>> {
+    fn junit_authority(&self, cancel: &CancellationToken) -> Result<Option<Arc<JunitAuthority>>> {
         self.junit
             .get_or_init(|| {
-                crate::jar_build::engine::JunitAuthority::capture(
+                JunitAuthority::capture(
                     self.catalog.repo_root.as_path(),
                     self.selected.iter().map(String::as_str),
                     self.cache_root.as_deref(),

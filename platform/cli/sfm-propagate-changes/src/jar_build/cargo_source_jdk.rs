@@ -3,6 +3,7 @@ use super::engine::SourceBuildProvenance;
 use super::engine::SourceBuildSystem;
 use super::vox_producer_contract as policy;
 use crate::cancellation::CancellationToken;
+use crate::jar_build::MinecraftToolchainEnvironment;
 use crate::jdk;
 use crate::jdk_artifact_cache;
 use crate::jdk_artifact_cache::VerifiedPinnedJbrsdk;
@@ -30,7 +31,7 @@ struct Spec {
 }
 
 pub(super) struct PreparedSdk {
-    host: super::HostEnvironment,
+    host: MinecraftToolchainEnvironment,
     spec: Spec,
     selection: policy::Selection,
 }
@@ -92,7 +93,7 @@ fn checked_spec() -> Result<Spec> {
 
 /// No checkout, acquisition, Java probe or child environment mutation here.
 pub(super) fn preflight(
-    host: &super::HostEnvironment,
+    host: &MinecraftToolchainEnvironment,
     coordinate: &str,
     remote: &str,
     commit: &str,

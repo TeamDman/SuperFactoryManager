@@ -10,6 +10,7 @@ use sfm_propagate_changes::cli::InvocationHomes;
 use sfm_propagate_changes::cli::jar::BranchSelector;
 use sfm_propagate_changes::cli::output::OutputFormat;
 use sfm_propagate_changes::cli::symbol::scenario_dependency_index_inputs;
+use sfm_propagate_changes::jar_build::MinecraftToolchainEnvironment;
 use sfm_propagate_changes::java_analysis::DEPENDENCY_JAVA_SYMBOL_INDEX_STREAM_SCHEMA;
 use sfm_propagate_changes::java_analysis::DefinitionAtPositionEngine;
 use sfm_propagate_changes::java_analysis::DefinitionAtPositionEngineLimits;
@@ -789,7 +790,7 @@ fn is_partial_index_scenario(scenario: &Path) -> bool {
 }
 
 fn publish_partial_index_fixture(
-    host: &sfm_propagate_changes::jar_build::HostEnvironment,
+    host: &MinecraftToolchainEnvironment,
     scenario: &Path,
     cache_home: &CacheHome,
     app_home: &AppHome,

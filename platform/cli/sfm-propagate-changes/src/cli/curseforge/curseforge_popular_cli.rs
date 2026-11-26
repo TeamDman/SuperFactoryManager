@@ -8,6 +8,7 @@ use crate::branch_targets::BranchQuery;
 use crate::branch_targets::MinecraftVersion;
 use crate::branch_targets::discover_worktree_targets;
 use crate::curseforge::CurseforgeApiSecret;
+use crate::curseforge::CurseforgeDiscovery;
 use crate::curseforge::CurseforgeHttpClient;
 use crate::curseforge::CurseforgeProjectFileId;
 use crate::curseforge::CurseforgeProjectId;
@@ -42,11 +43,7 @@ impl CurseforgePopularArgs {
     /// # Errors
     ///
     /// Returns an error if the selected popularity command fails.
-    pub fn invoke(
-        self,
-        app_home: &AppHome,
-        discovery: &crate::curseforge::CurseforgeDiscovery,
-    ) -> eyre::Result<()> {
+    pub fn invoke(self, app_home: &AppHome, discovery: &CurseforgeDiscovery) -> eyre::Result<()> {
         self.command.invoke(app_home, discovery)
     }
 }
@@ -69,11 +66,7 @@ impl CurseforgePopularCommand {
     /// # Errors
     ///
     /// Returns an error if the subcommand fails.
-    pub fn invoke(
-        self,
-        app_home: &AppHome,
-        discovery: &crate::curseforge::CurseforgeDiscovery,
-    ) -> eyre::Result<()> {
+    pub fn invoke(self, app_home: &AppHome, discovery: &CurseforgeDiscovery) -> eyre::Result<()> {
         match self {
             Self::Add(args) => args.invoke(app_home),
             Self::Remove(args) => args.invoke(app_home),
@@ -177,11 +170,7 @@ impl CurseforgePopularSyncArgs {
     /// # Errors
     ///
     /// Returns an error if CurseForge cannot be queried or the cache cannot be updated.
-    pub fn invoke(
-        self,
-        app_home: &AppHome,
-        discovery: &crate::curseforge::CurseforgeDiscovery,
-    ) -> eyre::Result<()> {
+    pub fn invoke(self, app_home: &AppHome, discovery: &CurseforgeDiscovery) -> eyre::Result<()> {
         sync_popular_minecraft_versions(
             self.project,
             self.api_key,
@@ -250,7 +239,7 @@ fn sync_popular_minecraft_versions(
     op_secret: Option<String>,
     threshold: u64,
     app_home: &AppHome,
-    discovery: &crate::curseforge::CurseforgeDiscovery,
+    discovery: &CurseforgeDiscovery,
 ) -> eyre::Result<()> {
     let project_id = resolve_project_id(project, app_home)?;
     let (key, credential_source) =

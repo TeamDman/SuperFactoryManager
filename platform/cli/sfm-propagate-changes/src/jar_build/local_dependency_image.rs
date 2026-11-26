@@ -4,6 +4,10 @@
 #[cfg(windows)]
 use super::nfrt_preparation_phase::NfrtPreparationPhase;
 #[cfg(windows)]
+use super::sdk_digest_inventory::SdkDigestInventory;
+#[cfg(windows)]
+use super::sdk_digest_inventory::read_sdk_digest;
+#[cfg(windows)]
 use crate::cancellation::CancellationToken;
 #[cfg(windows)]
 use crate::source_projection::nfrt_tool_sdk::NfrtToolSdk;
@@ -23,8 +27,6 @@ use std::env;
 use std::fs;
 #[cfg(windows)]
 use std::fs::File;
-#[cfg(windows)]
-use std::io::Read;
 #[cfg(windows)]
 use std::path::Path;
 #[cfg(windows)]
@@ -51,24 +53,36 @@ pub(super) struct LocalDependencyImage {
 
 #[cfg(windows)]
 impl LocalDependencyImage {
-    pub(super) fn capture(sdk: &NfrtToolSdk, cancel: &CancellationToken) -> Result<Self> {
+    pub(super) fn capture(
+        sdk: &NfrtToolSdk,
+        cancel: &CancellationToken,
+        inventory: &mut SdkDigestInventory,
+    ) -> Result<Self> {
         let home = sdk
             .executable()
             .parent()
             .and_then(Path::parent)
             .ok_or_else(|| eyre::eyre!("Selected dependency SDK has no home"))?;
-        Self::capture_home(home, sdk.identity(), cancel)
+        Self::capture_home_with(home, sdk.identity(), cancel, Some(inventory))
     }
 
     pub(super) fn identity(&self) -> &str {
         &self.identity
     }
 
-    #[cfg(windows)]
     pub(super) fn capture_home(
         home: &Path,
         sdk_identity: &str,
         cancel: &CancellationToken,
+    ) -> Result<Self> {
+        Self::capture_home_with(home, sdk_identity, cancel, None)
+    }
+
+    fn capture_home_with(
+        home: &Path,
+        sdk_identity: &str,
+        cancel: &CancellationToken,
+        inventory: Option<&mut SdkDigestInventory>,
     ) -> Result<Self> {
         let mut phase = NfrtPreparationPhase::start("local_dependency.sdk_image_capture");
         cancel.bail_if_cancelled()?;
@@ -92,7 +106,7 @@ impl LocalDependencyImage {
         append(&mut hash, env::consts::ARCH.as_bytes());
         // The existing SDK owner retains and authenticates java/javac/release/modules.
         append(&mut hash, sdk_identity.as_bytes());
-        let entries_seen = image.capture_selected(&mut hash, cancel)?;
+        let entries_seen = image.capture_selected(&mut hash, cancel, inventory)?;
         image.identity = format!("sha256:{:x}", hash.finalize());
         // Directory read leases protect existing names, not new child creation.
         // Re-enumerate after the complete capture before admitting this image.
@@ -109,7 +123,12 @@ impl LocalDependencyImage {
     }
 
     #[cfg(windows)]
-    fn capture_selected(&mut self, hash: &mut Sha256, cancel: &CancellationToken) -> Result<u64> {
+    fn capture_selected(
+        &mut self,
+        hash: &mut Sha256,
+        cancel: &CancellationToken,
+        mut inventory: Option<&mut SdkDigestInventory>,
+    ) -> Result<u64> {
         let mut pending = Vec::new();
         for relative in ["conf", "lib", "bin"] {
             let path = self.home.join(relative);
@@ -142,7 +161,7 @@ impl LocalDependencyImage {
                     child_directories.push(path);
                 } else {
                     ensure!(metadata.is_file(), "SDK image entry is not a regular file");
-                    self.capture_file(&path, &relative, hash, cancel)?;
+                    self.capture_file(&path, &relative, hash, cancel, inventory.as_deref_mut())?;
                 }
             }
             pending.extend(child_directories.into_iter().rev());
@@ -267,6 +286,7 @@ impl LocalDependencyImage {
         relative: &str,
         hash: &mut Sha256,
         cancel: &CancellationToken,
+        inventory: Option<&mut SdkDigestInventory>,
     ) -> Result<()> {
         use crate::file_identity::file_identity;
         use std::os::windows::fs::OpenOptionsExt as _;
@@ -291,31 +311,19 @@ impl LocalDependencyImage {
             next_total <= MAX_TOTAL_BYTES,
             "SDK image exceeds its total byte bound"
         );
-        let mut digest = Sha256::new();
-        let mut buffer = vec![0u8; 64 * 1024].into_boxed_slice();
-        let mut read = 0u64;
-        loop {
-            cancel.bail_if_cancelled()?;
-            let count = file.read(&mut buffer)?;
-            if count == 0 {
-                break;
-            }
-            read = read
-                .checked_add(u64::try_from(count)?)
-                .ok_or_else(|| eyre::eyre!("SDK image read length overflow"))?;
-            ensure!(read <= before.len(), "SDK image file grew while reading");
-            digest.update(&buffer[..count]);
-        }
+        let digest = if let Some(inventory) = inventory {
+            inventory.digest(path, &mut file, before.len(), cancel)?
+        } else {
+            read_sdk_digest(&mut file, before.len(), cancel)?
+        };
         ensure!(
-            read == before.len()
-                && file.metadata()?.len() == read
-                && file_identity(&file)? == identity,
+            file.metadata()?.len() == before.len() && file_identity(&file)? == identity,
             "SDK image file changed while reading"
         );
         append(hash, b"file");
         append(hash, relative.as_bytes());
-        append(hash, &read.to_le_bytes());
-        append(hash, &digest.finalize());
+        append(hash, &before.len().to_le_bytes());
+        append(hash, &digest);
         self.input_count += 1;
         self.input_bytes = next_total;
         self.files.push(file);
@@ -530,7 +538,7 @@ mod tests {
             directories: BTreeMap::new(),
         };
         image.hold_ancestors(fixture.path())?;
-        image.capture_selected(&mut Sha256::new(), &cancel)?;
+        image.capture_selected(&mut Sha256::new(), &cancel, None)?;
         // Fault injection at the exact boundary used by capture_home's final recheck.
         fs::write(
             fixture.path().join("conf/added-during-capture.cfg"),

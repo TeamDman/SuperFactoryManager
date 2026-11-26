@@ -19,6 +19,7 @@ use super::syntax::is_nonsemantic_literal_or_comment;
 use super::syntax::named_children;
 use crate::artifact_lock::ArtifactLock;
 use crate::cancellation::CancellationToken;
+use crate::jar_build::MinecraftToolchainEnvironment;
 use crate::jar_build::engine::select_source_cache;
 use crate::jar_build::hash::ContentHash;
 use crate::jar_build::hash::ContentHashAlgorithm;
@@ -33,6 +34,7 @@ use crate::source_archive::extract_zip_atomically;
 use crate::source_cache::SourceCacheLayout;
 use crate::toolchain_lockfile_schema::ToolchainLockfileDocument;
 use crate::toolchain_lockfile_schema::parse_document;
+use crate::toolchain_lockfile_schema::version::v4::JdkPinV4;
 use eyre::Context as _;
 use facet::Facet;
 use rayon::prelude::*;
@@ -98,7 +100,7 @@ pub(crate) struct JdkSourceReportIdentity {
 
 impl JdkSourceDomainState {
     pub(crate) fn resolve(
-        host: &crate::jar_build::HostEnvironment,
+        host: &MinecraftToolchainEnvironment,
         java_release: &str,
         branch: &str,
         minecraft_version: &str,
@@ -125,7 +127,7 @@ impl JdkSourceDomainState {
     /// must already be cached; older lockfiles use exact-major installed-JDK
     /// selection without claiming support for source run on those schemas.
     pub(crate) fn resolve_generated_project(
-        host: &crate::jar_build::HostEnvironment,
+        host: &MinecraftToolchainEnvironment,
         java_release: &str,
         project_root: &Path,
         jdk_cache_root: &Path,
@@ -355,7 +357,7 @@ impl JdkSourceDomainState {
 }
 
 struct ProjectJdkLock {
-    pins: Option<Vec<crate::toolchain_lockfile_schema::version::v4::JdkPinV4>>,
+    pins: Option<Vec<JdkPinV4>>,
     digest: ContentHash,
 }
 
@@ -383,7 +385,7 @@ impl ProjectJdkLock {
 
 impl JdkSourceDomain {
     fn resolve(
-        host: &crate::jar_build::HostEnvironment,
+        host: &MinecraftToolchainEnvironment,
         java_release: &str,
         branch: &str,
         minecraft_version: &str,
@@ -434,7 +436,7 @@ impl JdkSourceDomain {
     }
 
     fn resolve_generated_project(
-        host: &crate::jar_build::HostEnvironment,
+        host: &MinecraftToolchainEnvironment,
         java_release: &str,
         project_root: &Path,
         jdk_cache_root: &Path,
@@ -456,7 +458,7 @@ impl JdkSourceDomain {
     }
 
     fn resolve_with_project_lock(
-        host: &crate::jar_build::HostEnvironment,
+        host: &MinecraftToolchainEnvironment,
         lock: ProjectJdkLock,
         java_release: &str,
         project_root: &Path,

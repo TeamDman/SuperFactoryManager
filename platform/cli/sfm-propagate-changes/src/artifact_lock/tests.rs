@@ -9,6 +9,26 @@ use std::time::Duration;
 use std::time::Instant;
 use tempfile::TempDir;
 
+#[cfg(windows)]
+#[test]
+fn published_reader_never_creates_a_missing_lock_and_excludes_writers() -> eyre::Result<()> {
+    let dir = temp_test_dir("published-reader");
+    let cancel = CancellationToken::new();
+    let missing = dir.path().join("absent/recipe.lock");
+    assert!(ArtifactReadLock::acquire_existing(&missing, "read".into(), &cancel)?.is_none());
+    assert!(!dir.path().join("absent").exists());
+    let path = dir.path().join("recipe.lock");
+    assert!(ArtifactReadLock::acquire_existing(&path, "read".into(), &cancel)?.is_none());
+    assert!(!path.exists());
+    std::fs::write(&path, b"previous publication")?;
+    let guard = ArtifactReadLock::acquire_existing(&path, "read".into(), &cancel)?
+        .expect("published recipe");
+    assert!(ArtifactLock::try_acquire(&path, "writer")?.is_none());
+    drop(guard);
+    assert_eq!(std::fs::read(&path)?, b"previous publication");
+    Ok(())
+}
+
 #[test]
 fn acquires_uncontended_lock_and_creates_lock_file() {
     let dir = temp_test_dir("uncontended");

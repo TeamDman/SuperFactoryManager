@@ -1,3 +1,6 @@
+use super::invocation_executable::InvocationExecutable;
+use crate::curseforge::CurseforgeDiscovery;
+use crate::jar_build::MinecraftToolchainEnvironment;
 use crate::jar_build::java_trust::JavaTrustConfig;
 use crate::paths::AppHome;
 #[cfg(test)]
@@ -11,12 +14,15 @@ use eyre::Result;
 use eyre::eyre;
 use std::ffi::OsStr;
 use std::ffi::OsString;
+use std::fmt;
+use std::path::Path;
+use std::path::PathBuf;
 
 #[derive(Default)]
 struct ProcessArguments(Vec<String>);
 
-impl std::fmt::Debug for ProcessArguments {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl fmt::Debug for ProcessArguments {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("ProcessArguments")
             .field("count", &self.0.len())
             .finish()
@@ -29,13 +35,13 @@ impl std::fmt::Debug for ProcessArguments {
 /// only need application settings can still run. Accessors perform no discovery.
 #[derive(Debug)]
 pub struct InvocationHomes {
-    container_cargo_home: Option<std::path::PathBuf>,
+    container_cargo_home: Option<PathBuf>,
     arguments: ProcessArguments,
-    discovery: crate::curseforge::CurseforgeDiscovery,
-    github_notes_directory: Option<std::path::PathBuf>,
+    discovery: CurseforgeDiscovery,
+    github_notes_directory: Option<PathBuf>,
     app_home: AppHome,
     cache_home: Result<SelectedCacheHome>,
-    host: crate::jar_build::HostEnvironment,
+    host: MinecraftToolchainEnvironment,
     java_trust: JavaTrustConfig,
     search_path: OsString,
     legacy_definition_pipeline: bool,
@@ -78,40 +84,37 @@ impl InvocationHomes {
         }
     }
 
-    pub(crate) fn with_discovery(
-        mut self,
-        discovery: crate::curseforge::CurseforgeDiscovery,
-    ) -> Self {
+    pub(crate) fn with_discovery(mut self, discovery: CurseforgeDiscovery) -> Self {
         self.discovery = discovery;
         self
     }
 
-    pub(crate) fn discovery(&self) -> &crate::curseforge::CurseforgeDiscovery {
+    pub(crate) fn discovery(&self) -> &CurseforgeDiscovery {
         &self.discovery
     }
 
-    pub(crate) fn with_github_notes_directory(mut self, directory: std::path::PathBuf) -> Self {
+    pub(crate) fn with_github_notes_directory(mut self, directory: PathBuf) -> Self {
         self.github_notes_directory = Some(directory);
         self
     }
 
-    pub(crate) fn github_notes_directory(&self) -> Result<&std::path::Path> {
+    pub(crate) fn github_notes_directory(&self) -> Result<&Path> {
         self.github_notes_directory
             .as_deref()
             .ok_or_else(|| eyre!("GitHub release notes directory was not supplied"))
     }
 
-    pub(crate) fn with_container_cargo_home(mut self, home: Option<std::path::PathBuf>) -> Self {
+    pub(crate) fn with_container_cargo_home(mut self, home: Option<PathBuf>) -> Self {
         self.container_cargo_home = home;
         self
     }
 
-    pub(crate) fn container_cargo_home(&self) -> Option<&std::path::Path> {
+    pub(crate) fn container_cargo_home(&self) -> Option<&Path> {
         self.container_cargo_home.as_deref()
     }
 
-    pub(crate) fn with_executable(mut self, path: std::path::PathBuf) -> Self {
-        self.host.executable = super::invocation_executable::InvocationExecutable::at(
+    pub(crate) fn with_executable(mut self, path: PathBuf) -> Self {
+        self.host.sfm_executable = InvocationExecutable::at(
             path,
             cfg!(target_os = "linux")
                 && (self.host.present("SFM_CONTAINER_CONTROL_CLI_MANIFEST")
@@ -120,8 +123,8 @@ impl InvocationHomes {
         self
     }
 
-    pub(crate) fn executable(&self) -> &super::invocation_executable::InvocationExecutable {
-        &self.host.executable
+    pub(crate) fn executable(&self) -> &InvocationExecutable {
+        &self.host.sfm_executable
     }
 
     pub(crate) fn with_process_options(
@@ -144,7 +147,7 @@ impl InvocationHomes {
 
     pub(crate) fn with_build_environment(
         mut self,
-        host: crate::jar_build::HostEnvironment,
+        host: MinecraftToolchainEnvironment,
         java_trust: JavaTrustConfig,
     ) -> Self {
         self.host = host;
@@ -153,7 +156,7 @@ impl InvocationHomes {
     }
 
     #[must_use]
-    pub fn host(&self) -> &crate::jar_build::HostEnvironment {
+    pub fn host(&self) -> &MinecraftToolchainEnvironment {
         &self.host
     }
 

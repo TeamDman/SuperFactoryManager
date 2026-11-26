@@ -4,6 +4,7 @@ use super::local_dependency_key::LocalDependencyKey;
 use super::nfrt_launch_contract::PreparedNfrtInvocationInput;
 use crate::source_projection::nfrt_producer_output_receipt::NfrtProducerOutputReceipt;
 use crate::source_projection::promotion::validate_relative_path;
+use crate::source_projection::provenance::sha256;
 use eyre::Result;
 use eyre::ensure;
 use facet::Facet;
@@ -54,10 +55,29 @@ impl LocalDependencyManifest {
 
     pub(super) fn validate(&self, key: &LocalDependencyKey) -> Result<()> {
         ensure!(
+            self.key == key.digest() && self.key_descriptor_json == key.descriptor_json(),
+            "Local dependency manifest input descriptor differs"
+        );
+        let (recipe, lock, sdk) = key.producer_binding();
+        self.validate_receipts(recipe, lock, sdk)
+    }
+
+    pub(super) fn validate_stored_key(&self, directory_name: &str) -> Result<()> {
+        ensure!(
+            self.key == directory_name
+                && sha256(self.key_descriptor_json.as_bytes())
+                    == format!("sha256:{directory_name}"),
+            "Stored dependency descriptor differs from its cache key"
+        );
+        let (recipe, lock, sdk) =
+            LocalDependencyKey::stored_recipe_binding(&self.key_descriptor_json)?;
+        self.validate_receipts(&recipe, &lock, &sdk)
+    }
+
+    fn validate_receipts(&self, recipe: &str, lock: &str, sdk: &str) -> Result<()> {
+        ensure!(
             self.schema == SCHEMA
                 && self.production_origin == ORIGIN
-                && self.key == key.digest()
-                && self.key_descriptor_json == key.descriptor_json()
                 && !self.production_receipts_json.is_empty()
                 && self.production_receipts_json.len() <= 128 * 1024,
             "Local dependency manifest schema, input descriptor or origin differs"
@@ -73,7 +93,6 @@ impl LocalDependencyManifest {
             facet_json::to_string(&receipts)? == self.production_receipts_json,
             "Local dependency production receipts are not exact canonical typed JSON"
         );
-        let (recipe, lock, sdk) = key.producer_binding();
         ensure!(
             receipts[0].scope.recipe_id == recipe
                 && receipts[0].scope.source_lock_sha256 == lock

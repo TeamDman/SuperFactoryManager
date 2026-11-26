@@ -32,6 +32,7 @@ use super::parse_unique_srg_member_mappings;
 use super::requires_forge_dependency_deobf;
 use super::rewrite_srg_member_constants_in_jar;
 use crate::cancellation::CancellationToken;
+use crate::jar_build::local_dependency_cache::linux_io::Directory;
 use inputs::DependencyRemapArtifactInputs;
 use inputs::ForgePreparationInputs;
 use std::collections::BTreeSet;
@@ -41,6 +42,10 @@ use std::path::Path;
 use std::path::PathBuf;
 use std::sync::Arc;
 use store::Store;
+#[path = "linux_forge_cache_maintenance.rs"]
+mod maintenance;
+pub(crate) use maintenance::doctor_linux_forge_cache;
+pub(crate) use maintenance::invalidate_linux_forge_cache;
 
 const MCP_ROLES: &[&str] = &["patched_sources.jar", "merged_mappings.tsrg", "renamed.jar"];
 const FORGE_ROLES: &[&str] = &[
@@ -202,11 +207,14 @@ pub(super) fn prepare(
             !existing_only && !context.plan.refresh && !context.plan.rebuild_shared_mcp,
             "verified Linux preparation absent; fresh compile required (refresh never replaces entries)"
         );
+        let admitted =
+            ForgePreparationInputs::capture_for_producer(context, kind, inputs.fingerprint())?
+                .ok_or_else(|| eyre::eyre!("Linux Forge producer inputs unavailable"))?;
         cache.produce(
             &context.cancellation_token,
             |attempt| produce_preparation(context, kind, attempt),
             || {
-                inputs.recheck(context)?;
+                admitted.recheck(context)?;
                 context.recheck_compiler_image()
             },
         )?;
@@ -265,8 +273,14 @@ fn remap(
             !existing_only && !context.plan.refresh,
             "verified Linux remap absent; compile required"
         );
+        let admitted = DependencyRemapArtifactInputs::admit_fresh(
+            context,
+            artifact,
+            &coordinate.to_string(),
+            common.fingerprint(),
+        )?;
         let raw = common.mapping_bytes()?;
-        let mapping_hash = ContentHash::from_bytes(raw, ContentHashAlgorithm::Blake3);
+        let mapping_hash = common.mapping_hash()?;
         let members = parse_unique_srg_member_mappings(std::str::from_utf8(raw)?);
         cache.produce(
             &context.cancellation_token,
@@ -289,7 +303,7 @@ fn remap(
             },
             || {
                 common.recheck(context)?;
-                input.recheck(context)
+                admitted.recheck(context)
             },
         )?;
     }
@@ -447,7 +461,7 @@ pub(super) fn reopen_for_consumer(context: &ExecutionContext<'_>) -> eyre::Resul
 fn produce_preparation(
     context: &ExecutionContext<'_>,
     kind: &str,
-    attempt: &crate::jar_build::local_dependency_cache::linux_io::Directory,
+    attempt: &Directory,
 ) -> eyre::Result<Vec<PathBuf>> {
     if kind == "mcp" {
         execute_mcp_config_joined_uncached(context, false, Some(&attempt.path))?;

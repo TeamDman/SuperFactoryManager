@@ -1,4 +1,5 @@
 use super::JdkPreference;
+use crate::jar_build::MinecraftToolchainEnvironment;
 use crate::jdk;
 use eyre::Context;
 use eyre::ensure;
@@ -156,7 +157,7 @@ impl JdkPreferenceRegistry {
     /// Fails on invalid JDK identity, conflicting ID or unsafe storage state.
     pub fn add(
         &self,
-        host: &crate::jar_build::HostEnvironment,
+        host: &MinecraftToolchainEnvironment,
         id: &str,
         home: &Path,
     ) -> eyre::Result<JdkPreference> {
@@ -260,7 +261,7 @@ fn release_property<'a>(release: &'a str, key: &str) -> Option<&'a str> {
 }
 
 fn inspect_home(
-    host: &crate::jar_build::HostEnvironment,
+    host: &MinecraftToolchainEnvironment,
     id: &str,
     requested: &Path,
 ) -> eyre::Result<JdkPreference> {

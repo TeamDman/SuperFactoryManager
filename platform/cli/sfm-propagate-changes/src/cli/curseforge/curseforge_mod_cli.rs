@@ -1,5 +1,6 @@
 use super::CurseforgeModFilesArgs;
 use super::CurseforgeModSearchArgs;
+use crate::curseforge::CurseforgeDiscovery;
 use facet::Facet;
 use figue as args;
 
@@ -15,7 +16,7 @@ impl CurseforgeModArgs {
     /// # Errors
     ///
     /// Returns an error when the selected `CurseForge` query fails.
-    pub fn invoke(self, discovery: &crate::curseforge::CurseforgeDiscovery) -> eyre::Result<()> {
+    pub fn invoke(self, discovery: &CurseforgeDiscovery) -> eyre::Result<()> {
         self.command.invoke(discovery)
     }
 }
@@ -34,7 +35,7 @@ impl CurseforgeModCommand {
     /// # Errors
     ///
     /// Returns an error when the selected `CurseForge` query fails.
-    pub fn invoke(self, discovery: &crate::curseforge::CurseforgeDiscovery) -> eyre::Result<()> {
+    pub fn invoke(self, discovery: &CurseforgeDiscovery) -> eyre::Result<()> {
         match self {
             Self::Search(args) => args.invoke(discovery),
             Self::Files(args) => args.invoke(discovery),

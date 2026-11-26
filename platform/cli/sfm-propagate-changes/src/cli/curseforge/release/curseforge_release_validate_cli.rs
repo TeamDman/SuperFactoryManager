@@ -15,6 +15,7 @@ use crate::cli::jar::BranchSelector;
 use crate::cli::jar::get_jar_dir;
 use crate::cli::repo_root::get_repo_root;
 use crate::curseforge::CurseforgeApiSecret;
+use crate::curseforge::CurseforgeDiscovery;
 use crate::curseforge::CurseforgeHttpClient;
 use crate::paths::AppHome;
 use color_eyre::owo_colors::OwoColorize;
@@ -55,11 +56,7 @@ impl CurseforgeReleaseValidateArgs {
     /// # Errors
     ///
     /// Returns an error if remote file hashes do not match local release jars.
-    pub fn invoke(
-        self,
-        app_home: &AppHome,
-        discovery: &crate::curseforge::CurseforgeDiscovery,
-    ) -> eyre::Result<()> {
+    pub fn invoke(self, app_home: &AppHome, discovery: &CurseforgeDiscovery) -> eyre::Result<()> {
         validate_release_hashes(
             self.branch,
             self.project,
@@ -79,7 +76,7 @@ fn validate_release_hashes(
     token: Option<String>,
     op_secret: Option<String>,
     app_home: &AppHome,
-    discovery: &crate::curseforge::CurseforgeDiscovery,
+    discovery: &CurseforgeDiscovery,
 ) -> eyre::Result<()> {
     let branch_query = branch.into_query(app_home)?;
     let project_id = resolve_project_id(project, app_home)?;

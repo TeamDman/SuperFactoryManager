@@ -135,9 +135,18 @@ pub(crate) fn analyze_migration(input: &str) -> eyre::Result<MigrationAnalysis> 
 }
 
 pub(crate) fn read_current(input: &str) -> eyre::Result<ArtifactLockfileV3> {
+    Ok(read_current_with_jdk_pins(input)?.0)
+}
+
+pub(crate) fn read_current_with_jdk_pins(
+    input: &str,
+) -> eyre::Result<(ArtifactLockfileV3, Option<Vec<JdkPinV4>>)> {
     match parse_document(input)? {
-        ToolchainLockfileDocument::V3(lockfile) => Ok(lockfile),
-        ToolchainLockfileDocument::V4(lockfile) => lockfile.effective_lockfile("rust-toolchain"),
+        ToolchainLockfileDocument::V3(lockfile) => Ok((lockfile, None)),
+        ToolchainLockfileDocument::V4(lockfile) => Ok((
+            lockfile.effective_lockfile("rust-toolchain")?,
+            lockfile.jdk_pins,
+        )),
         ToolchainLockfileDocument::V1(_) | ToolchainLockfileDocument::V2 { .. } => eyre::bail!(
             "dependency commands require schema version 3 or 4; run dependency migrate --branch <branch> first"
         ),

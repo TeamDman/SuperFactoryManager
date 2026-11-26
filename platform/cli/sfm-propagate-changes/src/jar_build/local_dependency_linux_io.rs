@@ -1,5 +1,6 @@
 //! Linux cache namespace capabilities. Locks are cooperative; retained FDs do
-//! not exclude same-user writes. Consumers must recheck namespace and contents.
+//! not exclude same-user writes. Recheck the inode, length and change timestamp
+//! on held files at use boundaries. Cache doctor reads the complete payload.
 use crate::cancellation::CancellationToken;
 use crate::file_identity::file_identity;
 use eyre::Result;
@@ -143,6 +144,20 @@ impl Directory {
     pub fn sync(&self) -> Result<()> {
         self.file.sync_all()?;
         Ok(())
+    }
+
+    /// Caller holds the producer lease. Remove only the selected regular leaf.
+    pub(crate) fn detach_file(&self, name: &str) -> Result<bool> {
+        leaf(name)?;
+        match std::fs::symlink_metadata(self.access(name)) {
+            Ok(_) => (),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(false),
+            Err(error) => return Err(error.into()),
+        }
+        drop(self.read(name)?);
+        std::fs::remove_file(self.access(name))?;
+        self.sync()?;
+        Ok(true)
     }
 
     pub fn read(&self, name: &str) -> Result<File> {
@@ -296,6 +311,7 @@ pub(crate) struct HeldFile {
     pub file: File,
     pub bytes: u64,
     pub digest: String,
+    change_time: (i64, i64),
 }
 impl HeldFile {
     pub fn capture(
@@ -305,7 +321,8 @@ impl HeldFile {
         cancel: &CancellationToken,
     ) -> Result<Self> {
         let file = directory.read(name)?;
-        let bytes = file.metadata()?.len();
+        let metadata = file.metadata()?;
+        let bytes = metadata.len();
         ensure!(bytes <= bound, "cache file exceeds byte bound");
         let digest = hash(&file, bytes, cancel)?;
         let held = Self {
@@ -314,6 +331,33 @@ impl HeldFile {
             file,
             bytes,
             digest,
+            change_time: (metadata.ctime(), metadata.ctime_nsec()),
+        };
+        held.recheck(cancel)?;
+        Ok(held)
+    }
+
+    pub fn hold_published(
+        directory: &Directory,
+        name: &str,
+        bytes: u64,
+        digest: &str,
+        cancel: &CancellationToken,
+    ) -> Result<Self> {
+        let file = directory.read(name)?;
+        let metadata = file.metadata()?;
+        ensure!(
+            metadata.len() == bytes,
+            "cached output length differs from producer receipt"
+        );
+        readonly_owned(&file)?;
+        let held = Self {
+            directory: directory.clone(),
+            name: name.to_owned(),
+            file,
+            bytes,
+            digest: digest.to_owned(),
+            change_time: (metadata.ctime(), metadata.ctime_nsec()),
         };
         held.recheck(cancel)?;
         Ok(held)
@@ -326,11 +370,13 @@ impl HeldFile {
         cancel.bail_if_cancelled()?;
         self.check_namespace()?;
         opened();
+        self.check_namespace()?;
+        let metadata = self.file.metadata()?;
         ensure!(
-            hash(&self.file, self.bytes, cancel)? == self.digest,
-            "cache file contents changed"
+            (metadata.ctime(), metadata.ctime_nsec()) == self.change_time,
+            "cache file changed while held"
         );
-        self.check_namespace()
+        Ok(())
     }
 
     pub(crate) fn check_namespace(&self) -> Result<()> {

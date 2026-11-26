@@ -1,6 +1,7 @@
 //! Synthetic Windows pair-store fixtures; no Java, downloads, or SDK products.
 #![cfg(windows)]
 
+use super::managed_remap_receipt::MissingSeal;
 use super::*;
 use crate::cancellation::CancellationToken;
 use crate::file_identity::file_identity;
@@ -53,8 +54,13 @@ fn held_remap_validates_both_leaves_and_prevents_mutation_without_a_project_copy
     let produced = produced_pair(&temp.path().join("producer"))?;
     let key = make_directory(&temp.path().join("store/key"))?;
     let entry = publish_pair(&key, &produced)?;
-    let (selected, held) = held_dependency_remap_entry(&key, FINGERPRINT, &|| Ok(()))?
-        .ok_or_else(|| eyre::eyre!("valid remap entry not held"))?;
+    assert!(
+        held_dependency_remap_entry(&key, FINGERPRINT, &|| Ok(()), MissingSeal::Decline)?.is_none()
+    );
+    assert!(!entry.join("managed-remap.sealed").try_exists()?);
+    let (selected, held) =
+        held_dependency_remap_entry(&key, FINGERPRINT, &|| Ok(()), MissingSeal::VerifyAndPublish)?
+            .ok_or_else(|| eyre::eyre!("valid remap entry not held"))?;
     assert_eq!(selected, entry);
     assert_eq!(fs::read(held.path())?, fs::read(&produced[1].1)?);
     assert!(fs::write(held.path(), b"mutation must fail").is_err());
@@ -65,7 +71,9 @@ fn held_remap_validates_both_leaves_and_prevents_mutation_without_a_project_copy
         entry.join("payload/specialsource.jar"),
         b"damaged intermediate",
     )?;
-    assert!(held_dependency_remap_entry(&key, FINGERPRINT, &|| Ok(()))?.is_none());
+    assert!(
+        held_dependency_remap_entry(&key, FINGERPRINT, &|| Ok(()), MissingSeal::Decline)?.is_none()
+    );
     Ok(())
 }
 

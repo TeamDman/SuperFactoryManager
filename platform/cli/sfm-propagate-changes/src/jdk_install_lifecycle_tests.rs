@@ -47,7 +47,7 @@ fn sdk_only_offline_install_reuses_archive_and_paced_warm_identity_without_copie
     let home = image.home().to_path_buf();
     let java = fs::metadata(home.join("bin/java"))?;
     let receipt_before = fs::read(home.join(RECEIPT_NAME))?;
-    let seal = seal_path(&root.path().join("installs"), &artifact.sha512);
+    let seal = seal_path(&root.path().join("installs"), &artifact.sha512)?;
     let seal_before = fs::read(&seal)?;
     drop(image);
     let image = acquire_with_control(
@@ -173,7 +173,7 @@ fn sdk_only_cancel_during_extract_and_final_audit_reaps_helper_and_preserves_arc
         InstallControl::default(),
     )?;
     let home = image.home().to_path_buf();
-    let seal = seal_path(&root.path().join("installs"), &artifact.sha512);
+    let seal = seal_path(&root.path().join("installs"), &artifact.sha512)?;
     let seal_before = fs::read(&seal)?;
     let cancel = CancellationToken::new();
     let request = cancel.clone();

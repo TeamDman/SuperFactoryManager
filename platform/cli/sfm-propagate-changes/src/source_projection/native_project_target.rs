@@ -20,6 +20,8 @@ use crate::toolchain_lockfile_schema::parse_document;
 use crate::toolchain_lockfile_schema::version::v3::ArtifactLockfileV3;
 use crate::toolchain_lockfile_schema::version::v3::ComponentAcquisitionV3;
 use crate::toolchain_lockfile_schema::version::v3::ToolchainComponentKindV3;
+use crate::toolchain_lockfile_schema::version::v4::JdkPinV4;
+use crate::toolchain_lockfile_schema::version::v4::SourceExcludeV4;
 use eyre::Result;
 use eyre::WrapErr;
 use eyre::ensure;
@@ -325,16 +327,10 @@ struct SelectedProfile {
     source_exclusions_sha256: String,
 }
 
-pub(crate) fn validate_collected_native_profile(
-    project: &super::catalog_owned_project::CollectedCatalogProject,
-    profile: &str,
-) -> Result<()> {
-    ensure!(
-        profile == NATIVE_DEPENDENCY_PROFILE,
-        "unsupported native dependency profile"
-    );
-    selected_profile(project.artifacts(), project.identity(), profile)?;
-    Ok(())
+pub(crate) struct NativeProfileInputs {
+    pub(crate) lock: ArtifactLockfileV3,
+    pub(crate) pins: Option<Vec<JdkPinV4>>,
+    exclusions: Vec<SourceExcludeV4>,
 }
 
 #[tracing::instrument(name = "native_target.selected_profile", skip_all)]
@@ -343,6 +339,18 @@ fn selected_profile(
     identity: &CatalogProjectionIdentity,
     profile: &str,
 ) -> Result<SelectedProfile> {
+    let inputs = native_profile_inputs(artifacts, identity, profile)?;
+    Ok(SelectedProfile {
+        dependencies_sha256: sha256(facet_json::to_string(&inputs.lock)?.as_bytes()),
+        source_exclusions_sha256: sha256(facet_json::to_string(&inputs.exclusions)?.as_bytes()),
+    })
+}
+
+pub(crate) fn native_profile_inputs(
+    artifacts: &BTreeMap<String, ProjectedArtifact>,
+    identity: &CatalogProjectionIdentity,
+    profile: &str,
+) -> Result<NativeProfileInputs> {
     let lock = artifacts
         .get(LOCKFILE)
         .ok_or_else(|| eyre::eyre!("native projection is missing `{LOCKFILE}`"))?;
@@ -388,9 +396,10 @@ fn selected_profile(
         )
         .wrap_err("native source exclusion is not a safe relative path")?;
     }
-    Ok(SelectedProfile {
-        dependencies_sha256: sha256(facet_json::to_string(&effective)?.as_bytes()),
-        source_exclusions_sha256: sha256(facet_json::to_string(&exclusions)?.as_bytes()),
+    Ok(NativeProfileInputs {
+        lock: effective,
+        pins: lock.jdk_pins,
+        exclusions,
     })
 }
 

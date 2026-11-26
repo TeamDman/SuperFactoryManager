@@ -195,9 +195,11 @@ impl Command {
                 legacy_output(args.invoke(homes.app_home(), homes.github_notes_directory()?))
             }
             Command::Home(args) => legacy_output(args.invoke(homes.app_home())),
-            Command::Cache(args) => {
-                legacy_output(args.invoke_in(&InvocationDirectory::new(invocation_dir)?, homes))
-            }
+            Command::Cache(args) => legacy_output(args.invoke_in(
+                &InvocationDirectory::new(invocation_dir)?,
+                homes,
+                &cancellation_token,
+            )),
             Command::Curseforge(args) => legacy_output(args.invoke(homes)),
             Command::Dependency(args) => {
                 legacy_output(args.invoke(cancellation_token, invocation_dir, homes))

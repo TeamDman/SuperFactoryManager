@@ -2,6 +2,7 @@
 
 use super::CurseforgeProjectDefaultArgs;
 use super::CurseforgeProjectFileArgs;
+use crate::curseforge::CurseforgeDiscovery;
 use crate::paths::AppHome;
 use facet::Facet;
 use figue as args;
@@ -18,11 +19,7 @@ impl CurseforgeProjectArgs {
     /// # Errors
     ///
     /// Returns an error if the selected project command fails.
-    pub fn invoke(
-        self,
-        app_home: &AppHome,
-        discovery: &crate::curseforge::CurseforgeDiscovery,
-    ) -> eyre::Result<()> {
+    pub fn invoke(self, app_home: &AppHome, discovery: &CurseforgeDiscovery) -> eyre::Result<()> {
         self.command.invoke(app_home, discovery)
     }
 }
@@ -41,11 +38,7 @@ impl CurseforgeProjectCommand {
     /// # Errors
     ///
     /// This function will return an error if the subcommand fails.
-    pub fn invoke(
-        self,
-        app_home: &AppHome,
-        discovery: &crate::curseforge::CurseforgeDiscovery,
-    ) -> eyre::Result<()> {
+    pub fn invoke(self, app_home: &AppHome, discovery: &CurseforgeDiscovery) -> eyre::Result<()> {
         match self {
             Self::Default(args) => args.invoke(app_home),
             Self::File(args) => args.invoke(app_home, discovery),

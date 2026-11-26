@@ -1,5 +1,10 @@
+use super::container_control_cli;
+#[cfg(windows)]
+use super::sdk_digest_inventory::SdkDigestInventories;
 use super::vox_producer_contract::AMBIENT_CONTROLS;
+use crate::cli::invocation_executable::InvocationExecutable;
 use std::collections::BTreeMap;
+use std::env::split_paths;
 use std::ffi::OsStr;
 use std::ffi::OsString;
 use std::fmt;
@@ -7,25 +12,37 @@ use std::path::Path;
 use std::path::PathBuf;
 use std::process::Command;
 use std::sync::Arc;
+use std::sync::OnceLock;
 
-/// The host settings used to select local artifacts and launch native build tools.
+/// Inputs captured at CLI startup for locating JDKs, preparing Minecraft sources,
+/// and launching Java and container tools. Clones share this invocation's inputs.
+///
+/// JDK discovery uses the captured environment and resolved PATH directories.
+/// Child processes receive the same Java controls that dependency preparation checked.
 #[derive(Clone, Default)]
-pub struct HostEnvironment {
-    variables: Arc<BTreeMap<&'static str, OsString>>,
-    pub(crate) executable: crate::cli::invocation_executable::InvocationExecutable,
-    source_build_root: Option<Arc<PathBuf>>,
-    temporary_directory: Option<Arc<PathBuf>>,
-    pub(crate) search_directories: Arc<[PathBuf]>,
-    container_control_cli: Arc<std::sync::OnceLock<Result<PathBuf, String>>>,
+pub struct MinecraftToolchainEnvironment {
+    #[cfg(windows)]
+    pub(crate) sdk_digest_inventories: Arc<SdkDigestInventories>,
+    /// Recognized build and tool-discovery variables, including explicitly empty values.
+    build_variables: Arc<BTreeMap<&'static str, OsString>>,
+    /// The running SFM binary used by detached launches and Linux toolchain exports.
+    pub(crate) sfm_executable: InvocationExecutable,
+    /// Workspace for source preparation, optionally shortened on Windows.
+    source_build_work_dir: Option<Arc<PathBuf>>,
+    invocation_temp_dir: Option<Arc<PathBuf>>,
+    /// Executable search directories, resolved relative to the startup directory.
+    pub(crate) executable_search_dirs: Arc<[PathBuf]>,
+    /// Resolves the selected container CLI manifest once for all callers in this invocation.
+    container_control_executable: Arc<OnceLock<Result<PathBuf, String>>>,
 }
 
-impl fmt::Debug for HostEnvironment {
+impl fmt::Debug for MinecraftToolchainEnvironment {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_set().entries(self.variables.keys()).finish()
+        f.debug_set().entries(self.build_variables.keys()).finish()
     }
 }
 
-impl HostEnvironment {
+impl MinecraftToolchainEnvironment {
     pub(crate) fn observe(&mut self, key: &OsStr, value: &OsStr) {
         let Some(key) = key.to_str() else { return };
         let name = AMBIENT_CONTROLS
@@ -52,25 +69,28 @@ impl HostEnvironment {
                 }
             });
         if let Some(name) = name {
-            Arc::make_mut(&mut self.variables).insert(name, value.to_owned());
+            Arc::make_mut(&mut self.build_variables).insert(name, value.to_owned());
         }
     }
 
     pub(crate) fn value(&self, name: &str) -> Option<OsString> {
-        self.variables.get(name).cloned()
+        self.build_variables.get(name).cloned()
     }
 
     pub(crate) fn present(&self, name: &str) -> bool {
-        self.variables.contains_key(name)
+        self.build_variables.contains_key(name)
     }
 
     pub(crate) fn container_control_cli(&self) -> eyre::Result<Option<&Path>> {
-        let Some(requested) = self.variables.get("SFM_CONTAINER_CONTROL_CLI_MANIFEST") else {
+        let Some(requested) = self
+            .build_variables
+            .get("SFM_CONTAINER_CONTROL_CLI_MANIFEST")
+        else {
             return Ok(None);
         };
-        self.container_control_cli
+        self.container_control_executable
             .get_or_init(|| {
-                super::container_control_cli::selected(Path::new(requested))
+                container_control_cli::selected(Path::new(requested))
                     .map_err(|err| format!("{err:#}"))
             })
             .as_ref()
@@ -79,14 +99,14 @@ impl HostEnvironment {
     }
 
     pub(crate) fn select_paths(&mut self, invocation_dir: &Path, temporary_directory: PathBuf) {
-        self.search_directories = self
-            .variables
-            .get("PATH")
-            .map_or_else(Arc::default, |path| {
-                std::env::split_paths(path)
-                    .map(|entry| invocation_dir.join(entry))
-                    .collect()
-            });
+        self.executable_search_dirs =
+            self.build_variables
+                .get("PATH")
+                .map_or_else(Arc::default, |path| {
+                    split_paths(path)
+                        .map(|entry| invocation_dir.join(entry))
+                        .collect()
+                });
         let explicit = self
             .value("SFM_SOURCE_BUILD_ROOT")
             .filter(|value| !value.is_empty())
@@ -99,29 +119,29 @@ impl HostEnvironment {
             short.is_dir().then_some(short)
         });
         let temporary_directory = Arc::new(temporary_directory);
-        self.source_build_root =
+        self.source_build_work_dir =
             Some(explicit.map_or_else(|| Arc::clone(&temporary_directory), Arc::new));
-        self.temporary_directory = Some(temporary_directory);
+        self.invocation_temp_dir = Some(temporary_directory);
     }
 
     pub(crate) fn temporary_directory(&self) -> eyre::Result<&Path> {
-        self.temporary_directory
+        self.invocation_temp_dir
             .as_deref()
             .map(PathBuf::as_path)
             .ok_or_else(|| eyre::eyre!("temporary directory was not selected for this invocation"))
     }
 
     pub(crate) fn source_build_root(&self) -> eyre::Result<&Path> {
-        self.source_build_root
+        self.source_build_work_dir
             .as_deref()
             .map(PathBuf::as_path)
             .ok_or_else(|| eyre::eyre!("source-build root was not selected for this invocation"))
     }
 
     pub(crate) fn local_cache_home(&self) -> Option<&Path> {
-        self.variables
+        self.build_variables
             .get("USERPROFILE")
-            .or_else(|| self.variables.get("HOME"))
+            .or_else(|| self.build_variables.get("HOME"))
             .map(Path::new)
     }
 
@@ -132,7 +152,7 @@ impl HostEnvironment {
     /// Pin the child's inherited controls to the same values checked at admission.
     pub(crate) fn configure_child(&self, command: &mut Command, controls: &[&str]) {
         for &key in controls {
-            if let Some(value) = self.variables.get(key) {
+            if let Some(value) = self.build_variables.get(key) {
                 command.env(key, value);
             } else {
                 command.env_remove(key);
@@ -147,7 +167,7 @@ mod tests {
 
     #[test]
     fn retains_only_recognized_settings_and_redacts_values() {
-        let mut host = HostEnvironment::default();
+        let mut host = MinecraftToolchainEnvironment::default();
         host.observe(OsStr::new("JAVA_TOOL_OPTIONS"), OsStr::new("private"));
         host.observe(OsStr::new("JDK_JAVA_OPTIONS"), OsStr::new(""));
         host.observe(OsStr::new("UNRELATED_SECRET"), OsStr::new("private"));

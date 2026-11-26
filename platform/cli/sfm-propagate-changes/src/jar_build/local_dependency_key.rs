@@ -97,6 +97,38 @@ impl LocalDependencyKey {
         Ok(())
     }
 
+    /// Read the producer binding of an existing cache entry without reconstructing its toolchain.
+    pub(super) fn stored_recipe_binding(raw: &str) -> Result<(String, String, String)> {
+        ensure!(
+            raw.len() <= MAX_DESCRIPTOR_BYTES,
+            "Oversized historical dependency descriptor"
+        );
+        // Version 1 stored the platform, tool identities and recipe as nested tuples.
+        let recipe = if raw.starts_with('[') {
+            type LegacyDescriptor = (
+                (String, String, String),
+                (String, String, String),
+                (Option<String>, NamedNfrtInvocationInput),
+            );
+            let ((schema, _, _), _, (_, recipe)): LegacyDescriptor = facet_json::from_str(raw)?;
+            ensure!(
+                schema == "sfm:local_dependency_descriptor@1",
+                "Unknown historical dependency descriptor"
+            );
+            recipe
+        } else {
+            let descriptor: LocalDependencyDescriptor = facet_json::from_str(raw)?;
+            ensure!(
+                descriptor.schema == DESCRIPTOR_SCHEMA,
+                "Unknown dependency descriptor"
+            );
+            descriptor.recipe
+        };
+        Self::validate_recipe(&recipe)?;
+        let sdk = sha256(facet_json::to_string(&recipe.tool_sdk)?.as_bytes());
+        Ok((recipe.recipe_id, recipe.source_lock_sha256, sdk))
+    }
+
     /// Historical receipts use the digest of the serialized SDK transfer.
     pub(super) fn producer_binding(&self) -> (&str, &str, &str) {
         (

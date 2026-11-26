@@ -1,5 +1,6 @@
 use crate::cancellation::CancellationToken;
 use crate::git_read;
+use crate::jar_build::MinecraftToolchainEnvironment;
 use crate::jdk::resolve_java;
 use crate::paths::InvocationDirectory;
 use crate::terminal_output::stdout_line;
@@ -103,7 +104,7 @@ impl CleanLoaderProbeCommand {
     )]
     pub fn invoke(
         self,
-        host: &crate::jar_build::HostEnvironment,
+        host: &MinecraftToolchainEnvironment,
         arguments: &[String],
         directory: &InvocationDirectory<'_>,
     ) -> eyre::Result<()> {
@@ -400,7 +401,7 @@ fn verify_expected_sha256(label: &str, expected: &str, actual: &str) -> eyre::Re
     Ok(())
 }
 
-fn java_environment_values(host: &crate::jar_build::HostEnvironment) -> Vec<EnvironmentValue> {
+fn java_environment_values(host: &MinecraftToolchainEnvironment) -> Vec<EnvironmentValue> {
     JAVA_ENVIRONMENT_VARIABLES
         .iter()
         .filter_map(|name| {

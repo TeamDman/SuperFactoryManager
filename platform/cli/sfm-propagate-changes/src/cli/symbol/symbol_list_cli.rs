@@ -1,6 +1,7 @@
 use super::SymbolQueryWorkspaceArgs;
 use crate::cancellation::CancellationToken;
 use crate::cli::output::CliOutput;
+use crate::jar_build::MinecraftToolchainEnvironment;
 use crate::java_analysis::JavaSymbolGlob;
 use crate::java_analysis::SymbolListOutput;
 use crate::paths::AppHome;
@@ -25,7 +26,7 @@ impl SymbolListArgs {
     /// Returns an error when workspace resolution, parsing, or indexing fails.
     pub fn invoke_in(
         self,
-        host: &crate::jar_build::HostEnvironment,
+        host: &MinecraftToolchainEnvironment,
         cancellation_token: &CancellationToken,
         invocation_dir: &Path,
         app_home: &AppHome,

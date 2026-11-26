@@ -15,9 +15,13 @@ use super::source_cli::validate_gradle_task;
 use crate::cancellation::CancellationToken;
 use crate::cli::InvocationHomes;
 use crate::cli::output::CliOutput;
+use crate::jar_build::MinecraftToolchainEnvironment;
 use crate::jar_build::NamedCompileOptions;
 use crate::jar_build::engine::NamedPinnedSdk;
+use crate::jar_build::engine::SdkAvailability;
 use crate::jar_build::engine::catalog_native_cache_path;
+#[cfg(windows)]
+use crate::jar_build::engine::check_named_forge_cache;
 use crate::jar_build::engine::preflight_named_cache_root;
 use crate::jar_build::engine::preflight_named_jar_output_name;
 use crate::jar_build::engine::select_named_pinned_sdk;
@@ -26,12 +30,15 @@ use crate::jar_build::invoke_named_compile;
 use crate::jar_build::invoke_named_jar;
 use crate::jar_build::preflight_named_neoform_recipe;
 use crate::jar_build::prepare_named_frozen_recipe_project;
+use crate::jdk::resolve_exact_java;
 use crate::jdk::resolve_exact_java_for_minecraft_dir;
 #[cfg(test)]
 use crate::paths::AppHome;
 use crate::paths::CacheHome;
 use crate::source_projection::candidate_lock::checked_directory;
 use crate::source_projection::candidate_lock::checked_file;
+use crate::source_projection::catalog_owned_project::CatalogOwnedProject;
+use crate::source_projection::catalog_owned_project::CollectedCatalogProject;
 use crate::source_projection::catalog_owned_project::collect_catalog_project_from_metadata;
 use crate::source_projection::catalog_project_metadata::CatalogProjectMetadata;
 use crate::source_projection::core_catalog::CoreCatalog;
@@ -43,8 +50,8 @@ use crate::source_projection::manifestation::render_selected;
 use crate::source_projection::named_root::catalog_selection_root;
 use crate::source_projection::native_project_target::NATIVE_DEPENDENCY_PROFILE;
 use crate::source_projection::native_project_target::development_native_loader;
+use crate::source_projection::native_project_target::native_profile_inputs;
 use crate::source_projection::native_project_target::native_tool_java_major;
-use crate::source_projection::native_project_target::validate_collected_native_profile;
 use crate::source_projection::projection_environment::ProjectionEnvironment;
 use crate::source_projection::provenance::sha256;
 use crate::source_projection::sync::ProjectedArtifact;
@@ -140,7 +147,7 @@ pub struct CoreProjectSelectionArgs {
 }
 
 impl CoreProjectSelectionArgs {
-    fn resolve_root(&mut self, invocation_dir: &Path) -> Result<()> {
+    pub(crate) fn resolve_root(&mut self, invocation_dir: &Path) -> Result<()> {
         if self.repo_root.is_none() {
             self.repo_root = Some(discover_source_repo_root(invocation_dir)?);
         }
@@ -468,6 +475,75 @@ fn invoke_native_development(
     invocation_dir: &Path,
     homes: &InvocationHomes,
 ) -> Result<CliOutput> {
+    let (metadata, collected) = collect_native_development(args, package, invocation_dir)?;
+    native_profile_inputs(
+        collected.artifacts(),
+        collected.identity(),
+        NATIVE_DEPENDENCY_PROFILE,
+    )?;
+    let sdk = select_native_sdk(
+        homes.host(),
+        args,
+        &metadata.catalog,
+        collected.build_target().java_major,
+        SdkAvailability::InstallIfMissing,
+        invocation_dir,
+        cancellation,
+    )?;
+    cancellation.bail_if_cancelled()?;
+    let checked = collected.prepare_development_invocation(false)?;
+    ensure!(
+        sdk.recheck(args, &metadata.catalog, invocation_dir, cancellation)?,
+        "selected Java changed after generation; retry with the current lock"
+    );
+    let options = sdk.compile_options(homes, args);
+    Ok(CliOutput::facet(invoke_development_project(
+        checked,
+        NATIVE_DEPENDENCY_PROFILE,
+        &options,
+        package,
+        cancellation,
+    )?))
+}
+
+#[cfg(windows)]
+pub(crate) fn check_development_forge_cache(
+    args: &CoreProjectCompileArgs,
+    cancellation: &CancellationToken,
+    invocation_dir: &Path,
+    homes: &InvocationHomes,
+) -> Result<usize> {
+    let (metadata, collected) = collect_native_development(args, false, invocation_dir)?;
+    let checked = collected.check_current_development_invocation()?;
+    let profile = native_profile_inputs(
+        checked.artifacts(),
+        checked.identity(),
+        NATIVE_DEPENDENCY_PROFILE,
+    )?;
+    let sdk = select_native_sdk(
+        homes.host(),
+        args,
+        &metadata.catalog,
+        checked.receipt().java_major,
+        SdkAvailability::ExistingOnly(profile.pins.as_deref()),
+        invocation_dir,
+        cancellation,
+    )?;
+    let options = sdk.compile_options(homes, args);
+    check_named_forge_cache(
+        &checked,
+        &options,
+        &profile.lock,
+        profile.pins.as_deref(),
+        cancellation,
+    )
+}
+
+fn collect_native_development(
+    args: &CoreProjectCompileArgs,
+    package: bool,
+    invocation_dir: &Path,
+) -> Result<(CatalogProjectMetadata, CollectedCatalogProject)> {
     let profile = args
         .dependency_profile
         .as_deref()
@@ -507,63 +583,19 @@ fn invoke_native_development(
         "development native admission requires a development projection"
     );
     development_native_loader(entry.target_id()?, &entry.minecraft_version)?;
-    let metadata =
-        crate::source_projection::catalog_project_metadata::CatalogProjectMetadata::load(initial)?;
+    let metadata = CatalogProjectMetadata::load(initial)?;
     let collected =
-        crate::source_projection::catalog_owned_project::collect_catalog_project_from_metadata(
-            &metadata,
-            &args.project.projection,
-            false,
-        )?;
-    validate_collected_native_profile(&collected, profile)?;
-    let sdk = select_native_sdk(
-        homes.host(),
-        args,
-        &metadata.catalog,
-        collected.build_target().java_major,
-        invocation_dir,
-        cancellation,
-    )?;
-    cancellation.bail_if_cancelled()?;
-    // Verify the complete source snapshot once after guarded sync. This owner
-    // can safely recheck held remap inputs while a per-key cache lock is held.
-    let checked = collected.prepare_development_invocation(false)?;
-    ensure!(
-        sdk.recheck(args, &metadata.catalog, invocation_dir, cancellation)?,
-        "selected Java changed after generation; retry with the current lock"
-    );
-    Ok(CliOutput::facet(invoke_development_project(
-        checked,
-        profile,
-        &NamedCompileOptions {
-            cache_home: homes.available_cache_home().cloned(),
-            host: homes.host().clone(),
-            java_trust: homes.java_trust().clone(),
-            java_home: sdk.home,
-            cache_root: Some(sdk.cache_root),
-            pinned_sdk: sdk.pinned,
-            isolated_project_cache: args.isolated_project_cache.clone(),
-            rebuild_shared_mcp: args.rebuild_shared_mcp,
-            explain_rebuild: args.explain_rebuild,
-            wait_for_build_lock: args.wait_for_build_lock,
-        },
-        package,
-        cancellation,
-    )?))
+        collect_catalog_project_from_metadata(&metadata, &args.project.projection, false)?;
+    Ok((metadata, collected))
 }
 
 fn admit_named_project(
-    host: &crate::jar_build::HostEnvironment,
+    host: &MinecraftToolchainEnvironment,
     args: &CoreProjectCompileArgs,
     catalog: CoreCatalog,
     invocation_dir: &Path,
     cancellation: &CancellationToken,
-) -> Result<(
-    crate::source_projection::catalog_owned_project::CatalogOwnedProject,
-    NativeSdkSelection,
-)> {
-    use crate::source_projection::catalog_owned_project::collect_catalog_project_from_metadata;
-    use crate::source_projection::catalog_project_metadata::CatalogProjectMetadata;
+) -> Result<(CatalogOwnedProject, NativeSdkSelection)> {
     let metadata = CatalogProjectMetadata::load(catalog)?;
     let collected =
         collect_catalog_project_from_metadata(&metadata, &args.project.projection, false)?;
@@ -577,6 +609,7 @@ fn admit_named_project(
                 args,
                 &metadata.catalog,
                 compiler_major,
+                SdkAvailability::InstallIfMissing,
                 invocation_dir,
                 cancellation,
             )?;
@@ -588,6 +621,7 @@ fn admit_named_project(
                 args,
                 &metadata.catalog,
                 compiler_major,
+                SdkAvailability::InstallIfMissing,
                 invocation_dir,
                 cancellation,
             )?;
@@ -603,7 +637,7 @@ fn admit_named_project(
 }
 
 struct NativeSdkSelection {
-    host: crate::jar_build::HostEnvironment,
+    host: MinecraftToolchainEnvironment,
     home: PathBuf,
     cache_root: PathBuf,
     pinned: Option<Arc<NamedPinnedSdk>>,
@@ -611,6 +645,25 @@ struct NativeSdkSelection {
 }
 
 impl NativeSdkSelection {
+    fn compile_options(
+        self,
+        homes: &InvocationHomes,
+        args: &CoreProjectCompileArgs,
+    ) -> NamedCompileOptions {
+        NamedCompileOptions {
+            cache_home: homes.available_cache_home().cloned(),
+            host: self.host,
+            java_trust: homes.java_trust().clone(),
+            java_home: self.home,
+            cache_root: Some(self.cache_root),
+            pinned_sdk: self.pinned,
+            isolated_project_cache: args.isolated_project_cache.clone(),
+            rebuild_shared_mcp: args.rebuild_shared_mcp,
+            explain_rebuild: args.explain_rebuild,
+            wait_for_build_lock: args.wait_for_build_lock,
+        }
+    }
+
     fn recheck(
         &self,
         args: &CoreProjectCompileArgs,
@@ -639,16 +692,18 @@ impl NativeSdkSelection {
             args,
             selected,
             self.required_major,
+            SdkAvailability::InstallIfMissing,
             invocation_dir,
         )? == self.home)
     }
 }
 
 fn select_native_sdk(
-    host: &crate::jar_build::HostEnvironment,
+    host: &MinecraftToolchainEnvironment,
     args: &CoreProjectCompileArgs,
     selected: &CoreCatalog,
     compiler_major: u16,
+    availability: SdkAvailability<'_>,
     invocation_dir: &Path,
     cancellation: &CancellationToken,
 ) -> Result<NativeSdkSelection> {
@@ -666,6 +721,7 @@ fn select_native_sdk(
             &selected.repo_root,
             &project,
             required_major,
+            availability,
             cancellation,
         )?
     {
@@ -677,7 +733,14 @@ fn select_native_sdk(
             required_major,
         });
     }
-    let home = resolve_native_sdk_home(host, args, selected, required_major, invocation_dir)?;
+    let home = resolve_native_sdk_home(
+        host,
+        args,
+        selected,
+        required_major,
+        availability,
+        invocation_dir,
+    )?;
     let cache_root = preflight_named_cache_root(&root, &selected.repo_root, &project, &home)?;
     Ok(NativeSdkSelection {
         host: host.clone(),
@@ -689,10 +752,11 @@ fn select_native_sdk(
 }
 
 fn resolve_native_sdk_home(
-    host: &crate::jar_build::HostEnvironment,
+    host: &MinecraftToolchainEnvironment,
     args: &CoreProjectCompileArgs,
     selected: &CoreCatalog,
     tool_major: u32,
+    availability: SdkAvailability<'_>,
     invocation_dir: &Path,
 ) -> Result<PathBuf> {
     if let Some(explicit) = args.java_home.as_deref() {
@@ -705,11 +769,13 @@ fn resolve_native_sdk_home(
         &selected.repo_root,
         args.cache_root.as_deref(),
     ));
-    let resolved =
-        resolve_exact_java_for_minecraft_dir(host, &project_root, tool_major, None, &cache_home)
-            .wrap_err(
-                "cannot select the projection's JDK; synchronize its lock or pass --java-home",
-            )?;
+    let resolved = match availability {
+        SdkAvailability::InstallIfMissing => {
+            resolve_exact_java_for_minecraft_dir(host, &project_root, tool_major, None, &cache_home)
+        }
+        SdkAvailability::ExistingOnly(_) => resolve_exact_java(host, tool_major),
+    }
+    .wrap_err("cannot select the projection's JDK; synchronize its lock or pass --java-home")?;
     let home = resolved.home.as_deref().ok_or_else(|| {
         eyre::eyre!(
             "selected Java {} has no JDK home; install a verified JDK or pass --java-home",
@@ -865,7 +931,7 @@ mod named_native_sdk_preflight_tests {
 }
 
 fn invoke_gradle(
-    host: &crate::jar_build::HostEnvironment,
+    host: &MinecraftToolchainEnvironment,
     args: CoreProjectGradleArgs,
     run: bool,
     cancellation: &CancellationToken,
@@ -1293,15 +1359,23 @@ mod tests {
             explain_rebuild: false,
             wait_for_build_lock: false,
         };
-        let error = resolve_native_sdk_home(&Default::default(), &args, &selected, 17, temp.path())
-            .unwrap_err()
-            .to_string();
+        let error = resolve_native_sdk_home(
+            &Default::default(),
+            &args,
+            &selected,
+            17,
+            SdkAvailability::InstallIfMissing,
+            temp.path(),
+        )
+        .unwrap_err()
+        .to_string();
         assert!(error.contains("synchronize its lock"), "{error}");
         let missing = select_native_sdk(
             &Default::default(),
             &args,
             &selected,
             17,
+            SdkAvailability::InstallIfMissing,
             temp.path(),
             &CancellationToken::new(),
         )
@@ -1331,15 +1405,23 @@ mod tests {
         }
         args.java_home = Some(jdk.clone());
         assert!(
-            resolve_native_sdk_home(&Default::default(), &args, &selected, 17, temp.path())
-                .unwrap()
-                .ends_with("jdk")
+            resolve_native_sdk_home(
+                &Default::default(),
+                &args,
+                &selected,
+                17,
+                SdkAvailability::InstallIfMissing,
+                temp.path()
+            )
+            .unwrap()
+            .ends_with("jdk")
         );
         let explicit = select_native_sdk(
             &Default::default(),
             &args,
             &selected,
             17,
+            SdkAvailability::InstallIfMissing,
             temp.path(),
             &CancellationToken::new(),
         )

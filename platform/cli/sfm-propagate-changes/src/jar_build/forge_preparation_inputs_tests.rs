@@ -8,7 +8,6 @@ use super::ForgePreparationInputs;
 use super::HeldForgePreparationInput;
 use super::MAX_INPUT_FILES;
 use super::append;
-use super::append_source_region;
 use super::environment_is_clean;
 use super::finish_fingerprint;
 use super::recipe_basis;
@@ -21,187 +20,6 @@ use sha2::Sha256;
 use std::fs;
 use std::os::windows::fs::OpenOptionsExt as _;
 use std::path::Path;
-
-#[cfg(test)]
-fn selected_source_digest(source: &str, start: &str, end: &str) -> Vec<u8> {
-    let mut hash = Sha256::new();
-    append_source_region(&mut hash, "producer-launch", source, start, end)
-        .expect("fixture source region");
-    hash.finalize().to_vec()
-}
-
-#[test]
-fn launch_source_identity_changes_only_for_producer_launch_regions() {
-    let java = include_str!("engine_execute.rs");
-    let java_start = "    fn run_java_tool(";
-    let java_end = "#[path = \"forge_preparation_cache.rs\"]";
-    let original_java = selected_source_digest(java, java_start, java_end);
-    let java_consumer_edit = java.replace(
-        "fn execute_mcp_config_joined(",
-        "fn execute_mcp_config_joined_consumer_edit(",
-    );
-    assert_ne!(java_consumer_edit, java);
-    assert_eq!(
-        selected_source_digest(&java_consumer_edit, java_start, java_end),
-        original_java,
-        "unrelated execute/consumer edits must not invalidate producer bytes"
-    );
-    let java_launch_edit = java.replace(
-        "self.plan.require_strict(\"Java transform tool\")?;",
-        "self.plan.require_strict(\"Changed Java transform tool\")?;",
-    );
-    assert_ne!(java_launch_edit, java);
-    assert_ne!(
-        selected_source_digest(&java_launch_edit, java_start, java_end),
-        original_java,
-        "a Java launch semantic change must invalidate the producer"
-    );
-
-    let process = include_str!("engine_run.rs");
-    let process_start = "struct ProcessSpawnReport {";
-    let process_end = "fn trace_subprocess_bytes(";
-    let original_process = selected_source_digest(process, process_start, process_end);
-    let runtime_edit = process.replace(
-        "fn extract_required_gametest_pass_count(",
-        "fn extract_required_gametest_pass_count_runtime_edit(",
-    );
-    assert_ne!(runtime_edit, process);
-    assert_eq!(
-        selected_source_digest(&runtime_edit, process_start, process_end),
-        original_process,
-        "runtime parsing must not invalidate Forge preparation"
-    );
-    let process_launch_edit = process.replace(
-        "command.stdout(Stdio::piped()).stderr(Stdio::piped());",
-        "command.stdout(Stdio::null()).stderr(Stdio::piped());",
-    );
-    assert_ne!(process_launch_edit, process);
-    assert_ne!(
-        selected_source_digest(&process_launch_edit, process_start, process_end),
-        original_process,
-        "process launch changes must invalidate Forge preparation"
-    );
-
-    let archives = include_str!("engine_sources.rs");
-    let archive_start = "fn join_classpath(";
-    let archive_end = "fn write_run_forge_dev_jar(";
-    let original_archives = selected_source_digest(archives, archive_start, archive_end);
-    let runtime_archive_edit = archives.replace(
-        "fn write_run_neoforge_dev_jar(",
-        "fn write_run_neoforge_dev_jar_runtime_edit(",
-    );
-    assert_ne!(runtime_archive_edit, archives);
-    assert_eq!(
-        selected_source_digest(&runtime_archive_edit, archive_start, archive_end),
-        original_archives,
-        "runtime JAR code must not rekey MCP/Forge preparation"
-    );
-    let mcp_archive_edit = archives.replace(
-        "fn extract_zip_entry_to_path(",
-        "fn extract_zip_entry_to_path_changed(",
-    );
-    assert_ne!(mcp_archive_edit, archives);
-    assert_ne!(
-        selected_source_digest(&mcp_archive_edit, archive_start, archive_end),
-        original_archives,
-        "MCP extraction changes must invalidate preparation"
-    );
-
-    let cache = include_str!("forge_preparation_cache.rs");
-    let cache_start = "// Never turn an old existence-only project hit into a new validated entry.";
-    let cache_end = "fn restore_held_dev_jar(";
-    let original_orchestration = selected_source_digest(cache, cache_start, cache_end);
-    let restore_edit = cache.replace(
-        "fn selected_restore_outputs(",
-        "fn selected_restore_outputs_consumer_edit(",
-    );
-    assert_ne!(restore_edit, cache);
-    assert_eq!(
-        selected_source_digest(&restore_edit, cache_start, cache_end),
-        original_orchestration,
-        "restoration selection must not invalidate producer output"
-    );
-    let hit_branch_edit = cache.replace("held_dev_jar = retain_dev_jar,", "held_dev_jar = false,");
-    assert_ne!(hit_branch_edit, cache);
-    assert_eq!(
-        selected_source_digest(&hit_branch_edit, cache_start, cache_end),
-        original_orchestration,
-        "an edit inside the cache-hit branch must not rerun MCP/Forge producers"
-    );
-    let producer_edit = cache.replace(
-        "fresh(at.as_ref().map(HeldForgeAtTransport::path))",
-        "fresh(None)",
-    );
-    assert_ne!(producer_edit, cache);
-    assert_ne!(
-        selected_source_digest(&producer_edit, cache_start, cache_end),
-        original_orchestration,
-        "producer AT transport changes must invalidate output"
-    );
-}
-
-#[test]
-fn remap_recipe_selects_fresh_producer_and_member_rewrite_not_cache_consumer() {
-    let cache = include_str!("dependency_remap_cache.rs");
-    let fresh_start = "fn produce(";
-    let fresh_end = "fn observe(";
-    let original_fresh = selected_source_digest(cache, fresh_start, fresh_end);
-    let consumer_edit = cache.replace(
-        "let materialized_outputs = i32::from(materialization != \"held_shared\");",
-        "let materialized_outputs = i32::from(materialization != \"held_shared_DIAGNOSTIC_EDIT\");",
-    );
-    assert_ne!(consumer_edit, cache);
-    assert_eq!(
-        selected_source_digest(&consumer_edit, fresh_start, fresh_end),
-        original_fresh,
-        "remap diagnostics must not re-run the producer"
-    );
-    let producer_edit = cache.replace(
-        "rewrite_srg_member_constants_in_jar(&outputs[0].1, &outputs[1].1, members)?;",
-        "rewrite_srg_member_constants_in_jar(&outputs[1].1, &outputs[0].1, members)?;",
-    );
-    assert_ne!(producer_edit, cache);
-    assert_ne!(
-        selected_source_digest(&producer_edit, fresh_start, fresh_end),
-        original_fresh,
-        "fresh remap invocation changes must rekey"
-    );
-
-    let rewrite = include_str!("engine_execute.rs");
-    let rewrite_start = "fn read_unique_srg_member_mappings(";
-    let rewrite_end = "fn remove_stale_dependency_outputs(";
-    let original_rewrite = selected_source_digest(rewrite, rewrite_start, rewrite_end);
-    let project_edit = rewrite.replace(
-        "fn execute_project_compile(context: &ExecutionContext<'_>)",
-        "fn execute_project_compile_changed(context: &ExecutionContext<'_>)",
-    );
-    assert_ne!(project_edit, rewrite);
-    assert_eq!(
-        selected_source_digest(&project_edit, rewrite_start, rewrite_end),
-        original_rewrite,
-        "project compile changes must not rekey dependency remapping"
-    );
-    let parser_edit = rewrite.replace(
-        "fn is_srg_member_name(name: &str) -> bool {",
-        "fn is_srg_member_name_changed(name: &str) -> bool {",
-    );
-    assert_ne!(parser_edit, rewrite);
-    assert_ne!(
-        selected_source_digest(&parser_edit, rewrite_start, rewrite_end),
-        original_rewrite,
-        "mapping parser changes must rekey"
-    );
-    let class_edit = rewrite.replace(
-        "fn rewrite_class_srg_member_constants(",
-        "fn rewrite_class_srg_member_constants_changed(",
-    );
-    assert_ne!(class_edit, rewrite);
-    assert_ne!(
-        selected_source_digest(&class_edit, rewrite_start, rewrite_end),
-        original_rewrite,
-        "class-byte rewrite changes must rekey"
-    );
-}
 
 #[test]
 fn held_version_directory_blocks_child_publication_until_release() -> Result<()> {
@@ -533,6 +351,7 @@ fn optional_admission_declines_bounded_capacity_and_all_java_overrides() {
         files: Vec::new(),
         directories: DirectoryLeases::default(),
         at: None,
+        mapping_hash: None,
     };
     let requests = (0..=MAX_INPUT_FILES)
         .map(|index| {
@@ -690,12 +509,4 @@ fn actual_at_change_rekeys_store_decision_and_preserves_previous_entry() -> Resu
     assert_eq!(entry_directories(&old_store)?.unwrap(), vec![old_entry]);
     assert_eq!(entry_directories(&new_store)?.unwrap().len(), 1);
     Ok(())
-}
-
-#[test]
-fn recipe_source_regions_reject_missing_markers() {
-    let mut hash = Sha256::new();
-    assert!(append_source_region(&mut hash, "fixture", "body end", "start", "end").is_err());
-    assert!(append_source_region(&mut hash, "fixture", "start body", "start", "end").is_err());
-    assert!(append_source_region(&mut hash, "fixture", "start body end", "start", "end").is_ok());
 }

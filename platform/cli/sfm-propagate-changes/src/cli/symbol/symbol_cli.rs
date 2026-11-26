@@ -12,6 +12,7 @@ use crate::cancellation::CancellationToken;
 use crate::cli::InvocationHomes;
 use crate::cli::jar::BranchSelector;
 use crate::cli::output::CliOutput;
+use crate::jar_build::MinecraftToolchainEnvironment;
 use crate::jar_build::engine::select_project_source_cache;
 use crate::java_analysis::JavaAnalysisDiagnosticOutput;
 use crate::java_analysis::JavaClasspathMode;
@@ -159,7 +160,7 @@ impl SymbolWorkspaceArgs {
     /// configured source root cannot be read.
     pub fn resolve(
         self,
-        host: &crate::jar_build::HostEnvironment,
+        host: &MinecraftToolchainEnvironment,
         invocation_dir: &Path,
         app_home: &AppHome,
     ) -> eyre::Result<JavaSourceWorkspace> {
@@ -281,7 +282,7 @@ impl SymbolQueryWorkspaceArgs {
     /// Returns an error when the selected workspace cannot be read.
     pub fn resolve(
         self,
-        host: &crate::jar_build::HostEnvironment,
+        host: &MinecraftToolchainEnvironment,
         invocation_dir: &Path,
         app_home: &AppHome,
     ) -> eyre::Result<ResolvedSymbolQueryWorkspace> {

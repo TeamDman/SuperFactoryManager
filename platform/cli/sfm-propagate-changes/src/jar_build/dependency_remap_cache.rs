@@ -5,13 +5,16 @@
 mod attempt;
 
 use super::ArtifactLock;
-use super::ArtifactPlan;
+use super::ContentHash;
 use super::DependencyDeobfProducer;
 use super::ExecutionContext;
 use super::forge_preparation_cache;
 use super::forge_preparation_cache::DependencyRemapArtifactInputs;
 use super::forge_preparation_cache::HeldDependencyRemapJar;
+use super::forge_preparation_cache::managed_remap_receipt::MissingSeal;
 use super::rewrite_srg_member_constants_in_jar;
+use crate::artifact_lock::ArtifactReadLock;
+use crate::cancellation::CancellationToken;
 use crate::jar_build::nfrt_preparation_phase::NfrtPreparationPhase;
 use attempt::DependencyRemapAttempt;
 use std::collections::BTreeMap;
@@ -26,12 +29,12 @@ pub(super) struct SelectedDependencyRemapEntry {
 }
 
 #[tracing::instrument(level = "info", name = "execute_shared_dependency_remap", skip_all)]
-pub(super) fn execute(
+pub(super) fn execute<'a>(
     context: &ExecutionContext<'_>,
     shared_key: &str,
     producer: &DependencyDeobfProducer,
     mapping: &Path,
-    members: &BTreeMap<String, String>,
+    members: impl FnOnce() -> &'a BTreeMap<String, String>,
     shared_check: &impl Fn() -> eyre::Result<()>,
     legacy: impl FnOnce() -> eyre::Result<()>,
 ) -> eyre::Result<Option<SelectedDependencyRemapEntry>> {
@@ -97,10 +100,17 @@ pub(super) fn execute(
     let Some(attempt) = DependencyRemapAttempt::create(&base, key)? else {
         return decline(coordinate, "workspace_ancestry", legacy);
     };
+    let admitted = DependencyRemapArtifactInputs::admit_fresh(
+        context,
+        &producer.artifact,
+        coordinate,
+        shared_key,
+    )?;
     check()?;
     NfrtPreparationPhase::run("dependency_remap.fresh", || {
-        produce(context, producer, mapping, members, key, &attempt.outputs)
+        produce(context, producer, mapping, members(), key, &attempt.outputs)
     })?;
+    admitted.recheck(context)?;
     let (entry, current, direct) = finish(
         context,
         &key_root,
@@ -251,6 +261,7 @@ pub(super) fn rehold_for_build(
         &selected.entry,
         &selected.fingerprint,
         &check,
+        MissingSeal::VerifyAndPublish,
     )?
     .ok_or_else(|| eyre::eyre!("Selected remap entry changed before compile admission"))?;
     check()?;
@@ -263,49 +274,104 @@ pub(super) fn rehold_for_build(
 /// been copied into its private session.
 pub(super) fn hold_for_runtime(
     context: &ExecutionContext<'_>,
-    artifact: &ArtifactPlan,
+    source_path: &Path,
     coordinate: &str,
+    pin: ContentHash,
     shared_key: &str,
+    missing_seal: MissingSeal,
 ) -> eyre::Result<Option<HeldDependencyRemapJar>> {
-    let Some(inputs) =
-        DependencyRemapArtifactInputs::capture(context, artifact, coordinate, shared_key)?
+    let Some(inputs) = DependencyRemapArtifactInputs::capture_pinned(
+        context,
+        source_path,
+        coordinate,
+        pin,
+        shared_key,
+    )?
     else {
         return Ok(None);
     };
-    let fingerprint = inputs.fingerprint();
+    let cache_root = forge_preparation_cache::preparation_root(
+        &context.plan.minecraft_dir,
+        context.plan.derived_cache_root.as_deref(),
+    );
+    hold_cached_remap(
+        &cache_root,
+        inputs.fingerprint(),
+        &context.cancellation_token,
+        missing_seal,
+        &|| inputs.recheck(context),
+    )
+}
+
+pub(super) fn hold_published_remap(
+    cache_root: &Path,
+    fingerprint: &str,
+    cancellation: &CancellationToken,
+) -> eyre::Result<Option<HeldDependencyRemapJar>> {
+    hold_cached_remap(
+        cache_root,
+        fingerprint,
+        cancellation,
+        MissingSeal::Decline,
+        &|| cancellation.bail_if_cancelled(),
+    )
+}
+
+fn hold_cached_remap(
+    cache_root: &Path,
+    fingerprint: &str,
+    cancellation: &CancellationToken,
+    missing_seal: MissingSeal,
+    check: &impl Fn() -> eyre::Result<()>,
+) -> eyre::Result<Option<HeldDependencyRemapJar>> {
+    check()?;
     let key = fingerprint
         .strip_prefix("sha256:")
         .filter(|key| key.len() == 64 && key.bytes().all(|b| b.is_ascii_hexdigit()))
-        .ok_or_else(|| eyre::eyre!("Invalid runtime dependency remap key"))?;
-    let base = forge_preparation_cache::preparation_root(
-        &context.plan.minecraft_dir,
-        context.plan.derived_cache_root.as_deref(),
-    )
-    .join("dependency-remap-v1");
-    let Some((_base, _base_ancestry)) = forge_preparation_cache::make_held_directory(&base)? else {
-        return Ok(None);
-    };
-    let _lock = ArtifactLock::acquire_with_cancellation(
-        base.join(format!("{key}.lock")),
-        format!("runtime dependency remap {key}"),
-        context.cancellation_token.clone(),
-    )?;
-    let Some((key_root, _key_ancestry)) =
-        forge_preparation_cache::make_held_directory(&base.join(key))?
+        .ok_or_else(|| eyre::eyre!("Invalid dependency remap key"))?;
+    let base = cache_root.join("dependency-remap-v1");
+    let Some((base, _base_ancestry)) = forge_preparation_cache::hold_existing_directory(&base)?
     else {
         return Ok(None);
     };
-    // The caller holds the common Forge/mapping owner and checks it before
-    // and after the entire runtime batch. Keep this entry's original input
-    // check inside archive verification without repeating the common SDK and
-    // source-image walk for every archive chunk.
-    let check = || inputs.recheck(context);
-    check()?;
-    let held =
-        forge_preparation_cache::held_dependency_remap_entry(&key_root, fingerprint, &check)?
-            .map(|(_entry, held)| held);
-    check()?;
-    Ok(held)
+    let key_path = base.join(key);
+    if !key_path.try_exists()? {
+        return Ok(None);
+    }
+    let lock = base.join(format!("{key}.lock"));
+    let read = || -> eyre::Result<Option<HeldDependencyRemapJar>> {
+        let Some((key_root, _key_ancestry)) =
+            forge_preparation_cache::hold_existing_directory(&key_path)?
+        else {
+            return Ok(None);
+        };
+        let held = forge_preparation_cache::held_dependency_remap_entry(
+            &key_root,
+            fingerprint,
+            check,
+            missing_seal,
+        )?
+        .map(|(_, held)| held);
+        check()?;
+        Ok(held)
+    };
+    if missing_seal == MissingSeal::Decline {
+        let Some(_lock) = ArtifactReadLock::acquire_existing(
+            &lock,
+            format!("read published remap {key}"),
+            cancellation,
+        )?
+        else {
+            return Ok(None);
+        };
+        return read();
+    }
+    let _lock = ArtifactLock::acquire_with_cancellation(
+        lock,
+        format!("runtime dependency remap {key}"),
+        cancellation.clone(),
+    )?;
+    read()
 }
 
 fn finish(
@@ -323,8 +389,12 @@ fn finish(
     })?;
     check()?;
     if let Some(entry) = &entry
-        && let Some(held) =
-            forge_preparation_cache::hold_dependency_remap_entry(entry, fingerprint, check)?
+        && let Some(held) = forge_preparation_cache::hold_dependency_remap_entry(
+            entry,
+            fingerprint,
+            check,
+            MissingSeal::VerifyAndPublish,
+        )?
     {
         check()?;
         drop(held);
@@ -383,6 +453,7 @@ fn held_lookup_with_common_authority(
         key_root,
         fingerprint,
         artifact_check,
+        MissingSeal::VerifyAndPublish,
     )?;
     common_check()?;
     Ok(held)

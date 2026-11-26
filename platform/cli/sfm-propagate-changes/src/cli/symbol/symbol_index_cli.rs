@@ -32,6 +32,7 @@ use crate::dependency_sources::SourceProviderSelection;
 use crate::dependency_sources::acquire_selected_sources;
 use crate::dependency_sources::acquisition_targets;
 use crate::dependency_sources::preflight_sources;
+use crate::jar_build::MinecraftToolchainEnvironment;
 use crate::jar_build::Parallelism;
 use crate::jar_build::engine::select_branch_source_cache;
 use crate::jar_build::engine::select_project_source_cache;
@@ -673,7 +674,7 @@ impl SymbolIndexRefreshArgs {
 
     fn build_selected_sources(
         &self,
-        host: &crate::jar_build::HostEnvironment,
+        host: &MinecraftToolchainEnvironment,
         resolved: &ResolvedIndexContext,
         preflight: &SourcePreflight,
         branch: &BranchSelector,
@@ -825,7 +826,7 @@ fn apply_portable_origins(
 impl SymbolIndexShowArgs {
     fn invoke_in(
         self,
-        host: &crate::jar_build::HostEnvironment,
+        host: &MinecraftToolchainEnvironment,
         invocation_dir: &Path,
         cache_home: CacheHome,
         app_home: &AppHome,
@@ -913,7 +914,7 @@ impl ResolvedIndexContext {
 }
 
 fn acquire_locked_index_artifact_sources(
-    host: &crate::jar_build::HostEnvironment,
+    host: &MinecraftToolchainEnvironment,
     resolved: &ResolvedIndexContext,
     cancellation_token: &CancellationToken,
 ) -> eyre::Result<()> {
@@ -927,7 +928,7 @@ fn acquire_locked_index_artifact_sources(
 }
 
 fn resolve_selected_index_context(
-    host: &crate::jar_build::HostEnvironment,
+    host: &MinecraftToolchainEnvironment,
     branch: Option<&BranchSelector>,
     project_root: Option<&Path>,
     invocation_dir: &Path,
@@ -966,7 +967,7 @@ fn resolve_selected_index_context(
 }
 
 fn resolve_index_context_from_analysis(
-    host: &crate::jar_build::HostEnvironment,
+    host: &MinecraftToolchainEnvironment,
     branch: &BranchSelector,
     analysis_context: &JavaAnalysisContextOutput,
     cache_home: CacheHome,
@@ -981,7 +982,7 @@ fn resolve_index_context_from_analysis(
 }
 
 fn resolve_index_context_with_inventory(
-    host: &crate::jar_build::HostEnvironment,
+    host: &MinecraftToolchainEnvironment,
     mut inventory: DependencyInventory,
     analysis_context: &JavaAnalysisContextOutput,
     cache_home: CacheHome,
@@ -1016,7 +1017,7 @@ fn resolve_index_context_with_inventory(
 /// Returns an error if the branch, dependency projection, or source preflight
 /// cannot be resolved from the supplied scenario inputs.
 pub fn scenario_dependency_index_inputs(
-    host: &crate::jar_build::HostEnvironment,
+    host: &MinecraftToolchainEnvironment,
     branch: &BranchSelector,
     analysis_context: &JavaAnalysisContextOutput,
     cache_home: CacheHome,
@@ -1120,7 +1121,7 @@ impl DependencySymbolQuery<'_> {
     reason = "query orchestration keeps the measured dependency/live stages and both migration paths explicit"
 )]
 pub(super) fn build_query_index(
-    host: &crate::jar_build::HostEnvironment,
+    host: &MinecraftToolchainEnvironment,
     selection: &ResolvedSymbolQueryWorkspace,
     include_usages: bool,
     query: DependencySymbolQuery<'_>,
@@ -1396,7 +1397,7 @@ fn catalog_project_has_dependency_index(project_root: Option<&Path>) -> eyre::Re
 /// direct definition-at-position query. The later supervised provider can
 /// retain this body instead of rescanning it for each request.
 pub(super) fn load_definition_at_position_dependencies(
-    host: &crate::jar_build::HostEnvironment,
+    host: &MinecraftToolchainEnvironment,
     selection: &ResolvedSymbolQueryWorkspace,
     cancellation_token: &CancellationToken,
     app_home: &AppHome,

@@ -3,7 +3,7 @@
 //! in writable workspaces never authorize execution; image composition reviews
 //! and installs them separately. No writable javac output cache is admitted.
 
-use crate::jar_build;
+use crate::jar_build::nfrt_launch_contract::NamedNfrtInvocationInput;
 use crate::jar_build::nfrt_launch_contract::PreparedNfrtInvocationInput;
 use crate::source_projection;
 use crate::source_projection::nfrt_project_owner::NfrtProjectOwner;
@@ -89,7 +89,10 @@ pub(super) fn key(
     append(&mut hash, &base_identity);
     append(&mut hash, stable_recipe(receipt)?.as_bytes());
     append(&mut hash, sdk.identity().as_bytes());
-    append(&mut hash, prepared.host.executable.support_image_bytes()?);
+    append(
+        &mut hash,
+        prepared.host.sfm_executable.support_image_bytes()?,
+    );
     // Bind every SDK distribution file, including native libraries/plugins.
     let home = sdk
         .executable()
@@ -111,9 +114,7 @@ pub(super) fn key(
     Ok(Some(format!("{:x}", hash.finalize())))
 }
 
-fn stable_recipe(
-    mut receipt: jar_build::nfrt_launch_contract::NamedNfrtInvocationInput,
-) -> Result<String> {
+fn stable_recipe(mut receipt: NamedNfrtInvocationInput) -> Result<String> {
     receipt.invocation_id.clear();
     receipt.projection_key.clear();
     receipt.preparation_identity.clear();
@@ -541,7 +542,7 @@ mod tests {
     }
     #[test]
     fn derived_semantic_key_preserves_all_recipe_inputs_but_not_source_owner_labels() {
-        let receipt: crate::jar_build::nfrt_launch_contract::NamedNfrtInvocationInput =
+        let receipt: NamedNfrtInvocationInput =
             facet_json::from_str(include_str!("fixtures/derived-contract-26.json")).unwrap();
         let original = stable_recipe(receipt.clone()).unwrap();
         let mut labels = receipt.clone();

@@ -12,13 +12,14 @@ use super::preflight_report::PreflightReport;
 use super::require_complete;
 use super::target_report::TargetReport;
 use crate::cli::invocation_executable::InvocationExecutable;
+use crate::jar_build::RunTestOptions;
 use crate::toolchain_lockfile_schema;
 use std::collections::BTreeMap;
 use std::str::from_utf8;
 
 pub(in crate::jar_build::engine) fn prepare_for_compile_plan(
     plan: &BuildPlan,
-    options: &crate::jar_build::RunTestOptions,
+    options: &RunTestOptions,
     cancel: &CancellationToken,
 ) -> eyre::Result<Option<PreparedJunitInputs>> {
     if plan.identity.development_target().is_none() {

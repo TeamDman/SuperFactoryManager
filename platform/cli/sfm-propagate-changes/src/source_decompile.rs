@@ -2,6 +2,7 @@ use crate::artifact_lock::ArtifactLock;
 use crate::cancellation::CancellationToken;
 use crate::dependency_inventory::AcquisitionStatus;
 use crate::dependency_inventory::DependencyInventory;
+use crate::jar_build::MinecraftToolchainEnvironment;
 use crate::jar_build::hash::ContentHash;
 use crate::jar_build::hash::ContentHashAlgorithm;
 use crate::jdk::ResolvedJava;
@@ -40,7 +41,7 @@ const VINEFLOWER_MAPPING_POLICY: &str = "no-external-mappings";
 const REQUIRED_JAVA_MAJOR: u32 = 17;
 
 pub(crate) fn configure_decompile_sources(
-    host: &crate::jar_build::HostEnvironment,
+    host: &MinecraftToolchainEnvironment,
     inventory: &DependencyInventory,
     component: &toolchain_lockfile_schema::version::v3::DependencyComponentV3,
     decompiler_component: &toolchain_lockfile_schema::version::v3::DependencyComponentV3,
@@ -61,7 +62,7 @@ pub(crate) fn configure_decompile_sources(
 /// authenticated by the effective lock. This does not mutate the lockfile or
 /// inspect ambient Maven/Gradle caches.
 pub(crate) fn derive_locked_decompile_provider(
-    host: &crate::jar_build::HostEnvironment,
+    host: &MinecraftToolchainEnvironment,
     inventory: &DependencyInventory,
     binary: &ArtifactV3,
     decompiler_component: &toolchain_lockfile_schema::version::v3::DependencyComponentV3,
@@ -102,7 +103,7 @@ pub(crate) fn derive_locked_decompile_provider_with_runtime(
 }
 
 pub(crate) fn acquire_locked_decompiled_sources(
-    host: &crate::jar_build::HostEnvironment,
+    host: &MinecraftToolchainEnvironment,
     inventory: &DependencyInventory,
     provider: &DecompileSourceProviderV3,
     cancellation_token: &CancellationToken,
@@ -463,7 +464,7 @@ trait DecompileRunner {
     ) -> eyre::Result<()>;
 }
 
-struct VineflowerRunner<'a>(&'a crate::jar_build::HostEnvironment);
+struct VineflowerRunner<'a>(&'a MinecraftToolchainEnvironment);
 
 impl DecompileRunner for VineflowerRunner<'_> {
     fn prepare(&self, inventory: &DependencyInventory) -> eyre::Result<PreparedDecompiler> {

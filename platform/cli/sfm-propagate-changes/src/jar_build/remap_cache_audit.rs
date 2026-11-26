@@ -1,11 +1,17 @@
-//! Explicit full audit of managed remap outputs. Never seals, repairs or deletes.
+//! Explicit integrity checks and retirement of derived Forge dependency entries.
 
 use super::managed_remap_receipt;
+use super::project_compilation_cache;
 use crate::artifact_lock::ArtifactLock;
-use crate::source_projection::candidate_lock::{checked_directory, is_reparse};
-use eyre::{Result, ensure};
+use crate::cancellation::CancellationToken;
+use crate::jar_build::DependencyCacheKind;
+use crate::source_projection::candidate_lock::checked_directory;
+use crate::source_projection::candidate_lock::is_reparse;
+use eyre::Result;
+use eyre::ensure;
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
+use std::path::PathBuf;
 
 const MAX_KEYS: usize = 4_096;
 const MAX_ENTRIES_PER_KEY: usize = 256;
@@ -36,26 +42,41 @@ fn valid_entry(name: &str) -> bool {
 }
 
 pub(crate) fn audit_managed_remaps(root: &Path, key: Option<&str>) -> Result<RemapAuditSummary> {
+    audit_forge_cache(
+        root,
+        DependencyCacheKind::Remap,
+        key,
+        &CancellationToken::new(),
+    )
+}
+
+pub(crate) fn audit_forge_cache(
+    root: &Path,
+    kind: DependencyCacheKind,
+    key: Option<&str>,
+    cancel: &CancellationToken,
+) -> Result<RemapAuditSummary> {
     checked_directory(root)?;
     let mut keys = Vec::new();
     let mut scratch_roots = 0;
     if let Some(key) = key {
-        ensure!(valid_key(key), "Invalid remap audit key");
+        ensure!(valid_key(key), "Invalid {kind:?} recipe key");
         keys.push(key.to_owned());
     } else {
         for item in fs::read_dir(root)? {
+            cancel.bail_if_cancelled()?;
             let item = item?;
             let name = item.file_name();
             let name = name
                 .to_str()
-                .ok_or_else(|| eyre::eyre!("Non-UTF8 remap key"))?;
+                .ok_or_else(|| eyre::eyre!("Non-UTF8 {kind:?} recipe key"))?;
             let metadata = fs::symlink_metadata(item.path())?;
             ensure!(
                 !is_reparse(&metadata),
-                "Remap store contains a reparse point"
+                "{kind:?} store contains a reparse point"
             );
             if name == "work" {
-                ensure!(metadata.is_dir(), "Remap work root is not a directory");
+                ensure!(metadata.is_dir(), "{kind:?} work root is not a directory");
                 checked_directory(&item.path())?;
                 scratch_roots += 1;
                 continue;
@@ -63,16 +84,16 @@ pub(crate) fn audit_managed_remaps(root: &Path, key: Option<&str>) -> Result<Rem
             if let Some(key) = name.strip_suffix(".lock") {
                 ensure!(
                     valid_key(key) && metadata.is_file(),
-                    "Unexpected remap lock file"
+                    "Unexpected {kind:?} lock file"
                 );
                 continue;
             }
             ensure!(
                 valid_key(name) && metadata.is_dir(),
-                "Unexpected remap store child: {name}"
+                "Unexpected {kind:?} store child: {name}"
             );
             keys.push(name.to_owned());
-            ensure!(keys.len() <= MAX_KEYS, "Too many remap audit keys");
+            ensure!(keys.len() <= MAX_KEYS, "Too many {kind:?} recipe keys");
         }
         keys.sort();
     }
@@ -81,12 +102,14 @@ pub(crate) fn audit_managed_remaps(root: &Path, key: Option<&str>) -> Result<Rem
         ..RemapAuditSummary::default()
     };
     for key in keys {
+        cancel.bail_if_cancelled()?;
         let directory = root.join(&key);
-        checked_directory(&directory)?;
-        let _lock = ArtifactLock::acquire(
+        let _lock = ArtifactLock::acquire_with_cancellation(
             root.join(format!("{key}.lock")),
-            format!("remap audit {key}"),
+            format!("audit {kind:?} {key}"),
+            cancel.clone(),
         )?;
+        checked_directory(&directory)?;
         summary.keys += 1;
         let mut entries = 0;
         for item in fs::read_dir(&directory)? {
@@ -94,16 +117,16 @@ pub(crate) fn audit_managed_remaps(root: &Path, key: Option<&str>) -> Result<Rem
             entries += 1;
             ensure!(
                 entries <= MAX_ENTRIES_PER_KEY,
-                "Too many remap entries in {key}"
+                "Too many {kind:?} entries in {key}"
             );
             let path = item.path();
             let name = item.file_name();
             let name = name
                 .to_str()
-                .ok_or_else(|| eyre::eyre!("Non-UTF8 remap entry"))?;
+                .ok_or_else(|| eyre::eyre!("Non-UTF8 {kind:?} entry"))?;
             ensure!(
                 valid_entry(name),
-                "Unexpected remap entry: {}",
+                "Unexpected {kind:?} entry: {}",
                 path.display()
             );
             checked_directory(&path)?;
@@ -111,7 +134,27 @@ pub(crate) fn audit_managed_remaps(root: &Path, key: Option<&str>) -> Result<Rem
                 summary.incomplete.push(path);
                 continue;
             }
-            match managed_remap_receipt::audit_full(&path, &format!("sha256:{key}"), &|| Ok(())) {
+            let fingerprint = format!("sha256:{key}");
+            let result = match kind {
+                DependencyCacheKind::Remap => {
+                    managed_remap_receipt::audit_full(&path, &fingerprint, &|| {
+                        cancel.bail_if_cancelled()
+                    })
+                }
+                DependencyCacheKind::Neoform => {
+                    eyre::bail!("NeoForm entries have a separate receipt format")
+                }
+                DependencyCacheKind::Forge | DependencyCacheKind::Mcp => {
+                    project_compilation_cache::matches(
+                        &path,
+                        &path.join("inputs.sha256"),
+                        &fingerprint,
+                        &[("payload", &path.join("payload"))],
+                        || cancel.bail_if_cancelled(),
+                    )
+                }
+            };
+            match result {
                 Ok(true) => summary.verified += 1,
                 Ok(false) => summary
                     .damaged
@@ -123,10 +166,79 @@ pub(crate) fn audit_managed_remaps(root: &Path, key: Option<&str>) -> Result<Rem
     Ok(summary)
 }
 
+/// Retire one key atomically under the producer's lock. Existing entries remain
+/// available for inspection outside the producer's lookup directory.
+pub(crate) fn invalidate_forge_cache(
+    root: &Path,
+    kind: DependencyCacheKind,
+    key: &str,
+    cancel: &CancellationToken,
+) -> Result<PathBuf> {
+    ensure!(
+        valid_key(key),
+        "Expected a 64-character lowercase recipe key"
+    );
+    let root = checked_directory(root)?;
+    let store = checked_directory(&root.join(kind.store()))?;
+    let _lock = ArtifactLock::acquire_with_cancellation(
+        store.join(format!("{key}.lock")),
+        format!("invalidate {key}"),
+        cancel.clone(),
+    )?;
+    let source = checked_directory(&store.join(key))?;
+    let archive = tempfile::Builder::new()
+        .prefix("invalidated-forge-")
+        .tempdir_in(root)?;
+    let destination = archive.path().join(key);
+    cancel.bail_if_cancelled()?;
+    fs::rename(source, &destination)?;
+    let _archived = archive.keep();
+    Ok(destination)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::jar_build::engine::project_compilation_cache;
+
+    #[test]
+    fn doctor_detects_same_size_corruption_and_invalidation_preserves_the_entry() -> Result<()> {
+        let root = tempfile::tempdir()?;
+        let kind = DependencyCacheKind::Mcp;
+        let store = root.path().join(kind.store());
+        let key = "b".repeat(64);
+        let entry = store.join(&key).join("entry-fixture");
+        let payload = entry.join("payload");
+        let jar = payload.join("renamed.jar");
+        fs::create_dir_all(&payload)?;
+        fs::write(&jar, b"abcd")?;
+        project_compilation_cache::record(
+            &entry,
+            &entry.join("inputs.sha256"),
+            &format!("sha256:{key}"),
+            &[("payload", &payload)],
+            || Ok(()),
+        )?;
+        let cancel = CancellationToken::new();
+        assert_eq!(
+            audit_forge_cache(&store, kind, Some(&key), &cancel)?.verified,
+            1
+        );
+        fs::write(&jar, b"ABCD")?;
+        assert_eq!(
+            audit_forge_cache(&store, kind, Some(&key), &cancel)?
+                .damaged
+                .len(),
+            1
+        );
+        assert!(invalidate_forge_cache(root.path(), kind, "../escape", &cancel).is_err());
+        let archive = invalidate_forge_cache(root.path(), kind, &key, &cancel)?;
+        assert!(!store.join(&key).exists());
+        assert_eq!(
+            fs::read(archive.join("entry-fixture/payload/renamed.jar"))?,
+            b"ABCD"
+        );
+        Ok(())
+    }
 
     #[test]
     fn full_audit_finds_changed_bytes_and_retains_unsealed_entries() -> Result<()> {

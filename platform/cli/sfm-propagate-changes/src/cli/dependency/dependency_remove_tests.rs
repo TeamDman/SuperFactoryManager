@@ -3,6 +3,7 @@ use crate::branch_targets::BranchName;
 use crate::branch_targets::WorktreePath;
 use crate::branch_targets::WorktreeTarget;
 use crate::toolchain_lockfile_schema::read_current;
+use crate::toolchain_lockfile_schema::version::v3::ArtifactLockfileV3;
 use std::path::PathBuf;
 
 #[test]
@@ -74,6 +75,6 @@ fn fixture() -> (DependencyInventory, PathBuf) {
     )
 }
 
-fn read(path: &PathBuf) -> crate::toolchain_lockfile_schema::version::v3::ArtifactLockfileV3 {
+fn read(path: &PathBuf) -> ArtifactLockfileV3 {
     read_current(&std::fs::read_to_string(path).expect("lockfile read")).expect("v3 result")
 }

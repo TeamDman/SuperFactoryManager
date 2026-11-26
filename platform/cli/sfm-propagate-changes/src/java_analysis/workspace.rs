@@ -12,6 +12,7 @@ use super::read_version_source_excludes;
 use crate::branch_targets::select_single_worktree_target;
 use crate::cancellation::CancellationToken;
 use crate::cli::jar::BranchSelector;
+use crate::jar_build::MinecraftToolchainEnvironment;
 use crate::jar_build::engine::select_project_source_cache;
 use crate::java_source_catalog::CatalogJavaSourceRootKind;
 use crate::java_source_catalog::JAVA_SOURCE_CATALOG;
@@ -79,7 +80,7 @@ impl JavaSourceWorkspace {
     /// Returns an error when branch selection, lockfile/toolchain context, or
     /// source-root discovery fails.
     pub fn resolve(
-        host: &crate::jar_build::HostEnvironment,
+        host: &MinecraftToolchainEnvironment,
         branch: BranchSelector,
         source_roots: &[PathBuf],
         classpath_mode: JavaClasspathMode,
@@ -154,7 +155,7 @@ impl JavaSourceWorkspace {
     /// Returns an error when the checkout catalog, Java toolchain, or
     /// projected source roots cannot be read.
     pub fn resolve_generated_project(
-        host: &crate::jar_build::HostEnvironment,
+        host: &MinecraftToolchainEnvironment,
         project_root: &Path,
     ) -> eyre::Result<Self> {
         Self::resolve_generated_project_with_java_home(host, project_root, None)
@@ -167,7 +168,7 @@ impl JavaSourceWorkspace {
     ///
     /// Returns an error when the generated root or Java sources cannot be read.
     pub fn resolve_generated_project_with_java_home(
-        host: &crate::jar_build::HostEnvironment,
+        host: &MinecraftToolchainEnvironment,
         project_root: &Path,
         java_home: Option<&Path>,
     ) -> eyre::Result<Self> {
@@ -189,7 +190,7 @@ impl JavaSourceWorkspace {
     }
 
     pub(crate) fn resolve_generated_project_with_cache(
-        host: &crate::jar_build::HostEnvironment,
+        host: &MinecraftToolchainEnvironment,
         project_root: &Path,
         jdk_cache_root: &Path,
         source_cache_root: &Path,
@@ -284,7 +285,7 @@ impl JavaSourceWorkspace {
     /// Index locked dependency source roots in a generated projection's Java
     /// context. This never consults a historical version branch or its lock.
     pub(crate) fn resolve_generated_dependency_roots(
-        host: &crate::jar_build::HostEnvironment,
+        host: &MinecraftToolchainEnvironment,
         project_root: &Path,
         source_roots: &[PathBuf],
         source_cache_root: &Path,

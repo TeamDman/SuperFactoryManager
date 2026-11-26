@@ -2,6 +2,7 @@ use super::ArtifactAuditIssueKind;
 use super::clean_gametest_server_world;
 use super::game_puppet_preview_source_identity;
 use super::prepare_development_identity;
+use crate::jar_build::MinecraftToolchainEnvironment;
 use crate::paths::AppHome;
 use crate::paths::CacheHome;
 use crate::source_projection::catalog_owned_project::tests::Fixture;
@@ -2700,7 +2701,7 @@ fn source_build_root_is_not_nested_in_the_managed_cache() {
     );
 
     let directory = tempfile::tempdir().unwrap();
-    let mut host = crate::jar_build::HostEnvironment::default();
+    let mut host = MinecraftToolchainEnvironment::default();
     host.select_paths(directory.path(), directory.path().to_owned());
     assert!(!host.source_build_root().unwrap().starts_with(checkout));
     assert_eq!(host.source_build_root().unwrap(), directory.path());

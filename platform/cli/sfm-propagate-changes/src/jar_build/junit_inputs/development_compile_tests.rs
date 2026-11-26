@@ -10,6 +10,7 @@ use super::development_compile::prepare_development_with;
 use super::development_compile::verify_development_roots_and_pins;
 use super::identity;
 use super::preflight;
+use crate::cli::invocation_executable::InvocationExecutable;
 use crate::source_projection::catalog_owned_project::tests::Fixture;
 use crate::source_projection::core_inputs::CORE_ROOT;
 use crate::source_projection::native_project_target::NATIVE_DEPENDENCY_PROFILE;
@@ -21,8 +22,8 @@ use crate::toolchain_lockfile_schema::version::v4::ArtifactLockfileV4;
 use std::sync::Arc;
 
 #[cfg(test)]
-fn executable() -> crate::cli::invocation_executable::InvocationExecutable {
-    crate::cli::invocation_executable::InvocationExecutable::at(
+fn executable() -> InvocationExecutable {
+    InvocationExecutable::at(
         std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("Cargo.toml"),
         false,
     )

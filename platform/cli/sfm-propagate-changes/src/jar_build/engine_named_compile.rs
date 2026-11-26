@@ -236,42 +236,67 @@ impl NamedPinnedSdk {
     }
 }
 
+#[derive(Clone, Copy)]
+pub(crate) enum SdkAvailability<'a> {
+    InstallIfMissing,
+    #[cfg_attr(not(windows), allow(dead_code))]
+    ExistingOnly(Option<&'a [JdkPinV4]>),
+}
+
 pub(crate) fn select_named_pinned_sdk(
-    host: &super::HostEnvironment,
+    host: &MinecraftToolchainEnvironment,
     root: &Path,
     repository: &Path,
     source_project: &Path,
     required_major: u32,
+    availability: SdkAvailability<'_>,
     cancellation: &CancellationToken,
 ) -> eyre::Result<Option<Arc<NamedPinnedSdk>>> {
-    let lockfile = source_project.join("sfm-toolchain.lock.json");
-    let input = fs::read_to_string(&lockfile).wrap_err_with(|| {
-        format!(
-            "Cannot select the projection's pinned JBRSDK without {}",
-            lockfile.display()
-        )
-    })?;
-    let Some(pins) = toolchain_lockfile_schema::read_jdk_pins(&input)? else {
+    let parsed_pins;
+    let pins = match availability {
+        SdkAvailability::InstallIfMissing => {
+            let lockfile = source_project.join("sfm-toolchain.lock.json");
+            let input = fs::read_to_string(&lockfile).wrap_err_with(|| {
+                format!("Cannot select the projection's pinned JBRSDK without {}", lockfile.display())
+            })?;
+            parsed_pins = toolchain_lockfile_schema::read_jdk_pins(&input)?;
+            parsed_pins.as_deref()
+        }
+        SdkAvailability::ExistingOnly(pins) => pins,
+    };
+    let Some(pins) = pins else {
         return Ok(None);
     };
     let platform = jdk::host_jbrsdk_platform().unwrap_or("unsupported-host");
     let crate::jdk::JdkSource::Pinned { pin, artifact } =
-        jdk::select_jdk_source(None, Some(&pins), required_major, platform)?
+        jdk::select_jdk_source(None, Some(pins), required_major, platform)?
     else {
         eyre::bail!("Selected lock has no exact pinned JBRSDK");
     };
-    // Claim a new, empty root before downloading or reading an SDK within it.
-    // Existing unmarked or mismatched roots fail closed in acquire_for_source.
+    #[cfg(windows)]
+    let cache = root.join("minecraft-toolchain/jbrsdk");
+    #[cfg(windows)]
+    let _existing = match availability {
+        SdkAvailability::ExistingOnly(_) => Some((
+            super::local_dependency_cache::lease_artifact_ancestors(&cache.join("archives"))?,
+            super::local_dependency_cache::lease_artifact_ancestors(&cache.join("installs"))?,
+        )),
+        SdkAvailability::InstallIfMissing => None,
+    };
     let root_owner = native_cache_root::NativeCacheRoot::acquire_for_source(
-        root,
-        repository,
-        source_project,
-        cancellation,
+        root, repository, source_project, cancellation,
     )?;
-    let cache = root_owner.prepare_directory("minecraft-toolchain/jbrsdk", cancellation)?;
     let image_started = Instant::now();
-    let mut image =
-        jdk_artifact_cache::acquire_verified_pinned_jbrsdk_zip(pin, artifact, &cache, false)?;
+    let mut image = match availability {
+        SdkAvailability::InstallIfMissing => {
+            let cache = root_owner.prepare_directory("minecraft-toolchain/jbrsdk", cancellation)?;
+            jdk_artifact_cache::acquire_verified_pinned_jbrsdk_zip(pin, artifact, &cache, false)?
+        }
+        #[cfg(windows)]
+        SdkAvailability::ExistingOnly(_) => jdk_artifact_cache::open_existing_pinned_jbrsdk(pin, artifact, &cache)?,
+        #[cfg(not(windows))]
+        SdkAvailability::ExistingOnly(_) => eyre::bail!("Checking installed Forge SDKs requires Windows"),
+    };
     tracing::info!(
         phase = "warm_sdk_acquire_image",
         elapsed_ms = image_started.elapsed().as_millis(),
@@ -322,11 +347,13 @@ pub(crate) fn select_named_pinned_sdk(
         home,
     });
     let final_started = Instant::now();
-    selected.recheck_lock(
-        &source_project.join("sfm-toolchain.lock.json"),
-        required_major,
-        cancellation,
-    )?;
+    if matches!(availability, SdkAvailability::InstallIfMissing) {
+        selected.recheck_lock(
+            &source_project.join("sfm-toolchain.lock.json"),
+            required_major,
+            cancellation,
+        )?;
+    }
     tracing::info!(
         phase = "warm_sdk_selection_recheck",
         elapsed_ms = final_started.elapsed().as_millis(),
@@ -421,6 +448,7 @@ mod named_forge_compile_cohort_tests {
     use super::*;
     use crate::source_projection::catalog_owned_project::tests::Fixture;
     use crate::source_projection::core_inputs::authored_input_selector;
+    use crate::source_projection::frozen_recipe_project::FrozenRecipeProject;
     use crate::source_projection::frozen_recipe_project::prepare_frozen_recipe_project;
     use crate::source_projection::projection_definition::SUPPORTED_TARGETS;
 
@@ -562,7 +590,7 @@ mod named_forge_compile_cohort_tests {
         slot: usize,
         environment: &str,
         recipe_id: &str,
-    ) -> eyre::Result<crate::source_projection::frozen_recipe_project::FrozenRecipeProject> {
+    ) -> eyre::Result<FrozenRecipeProject> {
         let key = Fixture::key(slot, environment);
         fixture.publish(&key);
         prepare_frozen_recipe_project(
@@ -1006,7 +1034,7 @@ impl TryFrom<JsonOptionalBranchName> for Option<BranchName> {
 
 #[derive(Clone, Debug)]
 struct NativePlanningOptions {
-    host: super::HostEnvironment,
+    host: MinecraftToolchainEnvironment,
     java_trust: super::JavaTrustConfig,
     cache_home: Option<CacheHome>,
     output_name: Option<String>,
@@ -1186,7 +1214,7 @@ fn prepared_parsed_dependencies(
 
 #[derive(Debug)]
 pub(crate) struct NamedCompileOptions {
-    pub(crate) host: super::HostEnvironment,
+    pub(crate) host: MinecraftToolchainEnvironment,
     pub(crate) java_trust: super::JavaTrustConfig,
     pub(crate) cache_home: Option<CacheHome>,
     pub(crate) java_home: PathBuf,
@@ -1624,6 +1652,88 @@ fn add_named_forge_mcp_tool_coordinates(
         project.dependencies(),
     )?);
     Ok(())
+}
+
+use crate::jdk::ResolvedJava;
+use crate::toolchain_lockfile_schema::version::v4::JdkPinV4;
+#[cfg(windows)]
+use crate::jar_build::forge_cache_recipe::RecipeJava;
+
+fn resolve_checked_java_home(
+    host: &MinecraftToolchainEnvironment,
+    home: &Path,
+    pins: Option<&[JdkPinV4]>,
+    required_major: u32,
+    common_cache: &Path,
+    cancellation: &CancellationToken,
+) -> eyre::Result<ResolvedJava> {
+    resolve_named_java_with_verified_spelling(home, cancellation, |launch_home| {
+        jdk::resolve_java_for_lockfile(
+            host, Some(launch_home), pins, required_major, &common_cache.join("jbrsdk"), true,
+        )
+    })
+}
+
+fn java_plan_from_resolution(
+    mut resolved: ResolvedJava, pinned: Option<&NamedPinnedSdk>,
+) -> eyre::Result<JavaPlan> {
+    if let Some(selected) = pinned {
+        eyre::ensure!(
+            resolved.home.as_deref() == Some(selected.home())
+                && resolved.major_version == selected.pin.major,
+            "Planned Java does not match the held exact JBRSDK pin"
+        );
+        "lockfile-pin".clone_into(&mut resolved.selection);
+        resolved.pin_url = Some(selected.artifact.url.clone());
+        resolved.pin_sha512 = Some(selected.artifact.sha512.to_ascii_lowercase());
+    }
+    Ok(JavaPlan {
+        executable: resolved.executable,
+        home: resolved.home,
+        version_output: resolved.version_output,
+        major_version: resolved.major_version,
+        selection: resolved.selection,
+        pin_url: resolved.pin_url,
+        pin_sha512: resolved.pin_sha512,
+        pin_spec_identity: pinned.map(NamedPinnedSdk::spec_identity),
+        execution_identity: None,
+        java_trust_sha256: None,
+    })
+}
+
+#[cfg(windows)]
+fn forge_check_recipe_java(
+    options: &NamedCompileOptions,
+    project: &CatalogOwnedProject,
+    lock_pins: Option<&[JdkPinV4]>,
+    common_cache: &Path,
+    cancellation: &CancellationToken,
+) -> eyre::Result<RecipeJava> {
+    cancellation.bail_if_cancelled()?;
+    refuse_named_sdk_jvm_overrides(|name| options.host.value(name))?;
+    let major = u32::from(project.receipt().java_major);
+    let java_trust_sha256 = options.java_trust.for_major(major)?.as_deref()
+        .map(super::java_trust::JavaTrust::identity);
+    let (pin_sha512, execution_identity) = if let Some(pinned) = &options.pinned_sdk {
+        eyre::ensure!(
+            pinned.home() == options.java_home && pinned.pin.major == major,
+            "Selected Forge SDK does not match the projection"
+        );
+        // The Forge recipe uses the selected archive digest directly.
+        (Some(pinned.artifact.sha512.to_ascii_lowercase()), None)
+    } else {
+        let resolved = resolve_checked_java_home(
+            &options.host, &options.java_home, lock_pins, major, common_cache, cancellation,
+        )?;
+        let java = java_plan_from_resolution(resolved, None)?;
+        (None, Some(named_sdk_identity(&java)?))
+    };
+    Ok(RecipeJava {
+        home: options.java_home.to_str().map(str::to_owned),
+        pin_sha512,
+        execution_identity,
+        java_trust_sha256,
+    })
 }
 
 fn named_sdk_identity(java: &JavaPlan) -> eyre::Result<String> {

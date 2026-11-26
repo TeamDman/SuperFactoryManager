@@ -515,22 +515,14 @@ fn acquire_with_control(
     if read_seal(&seal, &expected_seal)? {
         // Our only writer publishes a complete, checked install before this
         // seal. A hit trusts that the user has not edited the managed cache.
-        check_installed_receipt(&installed, artifact, &expected_receipt)?;
-        let archive = open_held_archive(&archive)?;
-        let archive_len = archive.metadata()?.len();
-        #[cfg(windows)]
-        let held_install = HeldInstalledTree::capture(&installed)?;
-        tracing::info!(phase = "warm_sdk_sealed_reuse", "warm_run_stage");
-        return Ok(VerifiedPinnedJbrsdk {
-            home: installed,
-            cache_root: cache_root.to_path_buf(),
-            pin: pin.clone(),
-            artifact: artifact.clone(),
-            archive,
-            archive_len,
-            #[cfg(windows)]
-            held_install,
-        });
+        return open_sealed_sdk(
+            pin,
+            artifact,
+            cache_root,
+            installed,
+            &archive,
+            &expected_receipt,
+        );
     }
     let archive_started = Instant::now();
     let mut verified_zip = open_verified_archive(&archive, &sha)?;
@@ -774,7 +766,73 @@ fn verify_zip_identity(pin: &JdkPinV4, artifact: &JdkArtifactV4) -> eyre::Result
     Ok(())
 }
 
+#[cfg(windows)]
+pub(crate) fn open_existing_pinned_jbrsdk(
+    pin: &JdkPinV4,
+    artifact: &JdkArtifactV4,
+    cache_root: &Path,
+) -> eyre::Result<VerifiedPinnedJbrsdk> {
+    verify_archive_identity(pin, artifact)?;
+    eyre::ensure!(
+        pin.artifacts.contains(artifact) && !is_linux_tar(artifact),
+        "Selected JBRSDK archive is not a Windows ZIP in this lock pin"
+    );
+    let sha = artifact.sha512.to_ascii_lowercase();
+    let archives = cache_root.join("archives");
+    let installs = cache_root.join("installs");
+    check_cache_dir(&archives, false)?;
+    check_cache_dir(&installs, false)?;
+    let expected_receipt = receipt(pin, artifact);
+    eyre::ensure!(
+        read_seal(
+            &seal_path(&installs, &sha)?,
+            &format!("{SEALED_RECEIPT_SCHEMA}{expected_receipt}")
+        )?,
+        "Missing installed JBRSDK {} for {}",
+        pin.version,
+        artifact.platform
+    );
+    open_sealed_sdk(
+        pin,
+        artifact,
+        cache_root,
+        installs.join(install_key(&sha)?),
+        &archives.join(archive_name(&sha, artifact)),
+        &expected_receipt,
+    )
+}
+
+fn open_sealed_sdk(
+    pin: &JdkPinV4,
+    artifact: &JdkArtifactV4,
+    cache_root: &Path,
+    home: PathBuf,
+    archive: &Path,
+    expected_receipt: &str,
+) -> eyre::Result<VerifiedPinnedJbrsdk> {
+    check_installed_receipt(&home, artifact, expected_receipt)?;
+    let archive = open_held_archive(archive)?;
+    let archive_len = archive.metadata()?.len();
+    #[cfg(windows)]
+    let held_install = HeldInstalledTree::capture(&home)?;
+    tracing::info!(phase = "warm_sdk_sealed_reuse", "warm_run_stage");
+    Ok(VerifiedPinnedJbrsdk {
+        home,
+        cache_root: cache_root.to_path_buf(),
+        pin: pin.clone(),
+        artifact: artifact.clone(),
+        archive,
+        archive_len,
+        #[cfg(windows)]
+        held_install,
+    })
+}
+
 fn ensure_safe_cache_dir(path: &Path) -> eyre::Result<()> {
+    check_cache_dir(path, true)
+}
+
+fn check_cache_dir(path: &Path, create: bool) -> eyre::Result<()> {
     if !path.is_absolute() {
         eyre::bail!("JBRSDK cache path must be absolute: {}", path.display());
     }
@@ -788,7 +846,7 @@ fn ensure_safe_cache_dir(path: &Path) -> eyre::Result<()> {
                     );
                 }
             }
-            Err(error) if error.kind() == io::ErrorKind::NotFound => {
+            Err(error) if create && error.kind() == io::ErrorKind::NotFound => {
                 fs::create_dir(component_path).wrap_err_with(|| {
                     format!(
                         "Failed to create JBRSDK cache directory {}",
@@ -1406,6 +1464,30 @@ mod tests {
             ("sdk/bin/javac.exe", b"javac"),
             ("sdk/lib/modules", b"runtime modules"),
         ])
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn check_existing_sdk_leaves_an_archive_only_cache_as_is() -> eyre::Result<()> {
+        let root = tempfile::tempdir()?;
+        let cache = root.path().join("sdk");
+        let bytes = sdk_zip();
+        let pin = pin_for(&bytes);
+        let artifact = &pin.artifacts[0];
+        assert!(open_existing_pinned_jbrsdk(&pin, artifact, &cache).is_err());
+        assert!(!cache.exists());
+        fs::create_dir_all(cache.join("archives"))?;
+        fs::create_dir(cache.join("installs"))?;
+        fs::write(
+            cache
+                .join("archives")
+                .join(archive_name(&artifact.sha512, artifact)),
+            bytes,
+        )?;
+        assert!(open_existing_pinned_jbrsdk(&pin, artifact, &cache).is_err());
+        assert_eq!(fs::read_dir(cache.join("installs"))?.count(), 0);
+        assert!(!cache.join("locks").exists());
+        Ok(())
     }
 
     pub(super) fn pin_for(bytes: &[u8]) -> JdkPinV4 {

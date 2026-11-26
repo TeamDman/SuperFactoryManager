@@ -633,9 +633,25 @@ fn write_java_tool_argument_file(
 #[path = "linux_forge_cache.rs"]
 mod linux_forge_cache;
 
+#[cfg(target_os = "linux")]
+pub(crate) use linux_forge_cache::doctor_linux_forge_cache;
+#[cfg(target_os = "linux")]
+pub(crate) use linux_forge_cache::invalidate_linux_forge_cache;
+
 #[cfg(windows)]
 #[path = "forge_preparation_cache.rs"]
 mod forge_preparation_cache;
+
+#[cfg(windows)]
+pub(crate) use forge_preparation_cache::audit_forge_cache;
+#[cfg(windows)]
+pub(crate) use forge_preparation_cache::invalidate_forge_cache;
+
+#[cfg(windows)]
+#[path = "forge_cache_migration.rs"]
+mod forge_cache_migration;
+#[cfg(windows)]
+pub(crate) use forge_cache_migration::migrate_forge_cache;
 
 #[cfg(windows)]
 pub(crate) fn audit_managed_remaps(
@@ -1002,29 +1018,28 @@ fn execute_dependency_deobf(
     let remap_check = remap_authority
         .as_ref()
         .map(forge_preparation_cache::ForgePreparationInputs::remap_recheck);
+    use std::borrow::Cow;
+    use std::sync::LazyLock;
+
     #[cfg(windows)]
-    let (mapping_hash, member_mappings) = if let Some(owner) = &remap_authority {
-        tracing::info!(outcome = "admitted", "dependency_remap_shared_authority");
-        let raw = owner.mapping_bytes()?;
-        let mapping_text = from_utf8(raw).wrap_err("Captured remap mapping is not UTF-8")?;
-        (
-            ContentHash::from_bytes(raw, ContentHashAlgorithm::Blake3),
-            parse_unique_srg_member_mappings(mapping_text),
-        )
-    } else {
-        if forge_preparation_cache::eligible(context) {
-            tracing::info!(outcome = "declined", "dependency_remap_shared_authority");
-        }
-        (
-            ContentHash::from_path(&mapping_path, ContentHashAlgorithm::Blake3)?,
-            read_unique_srg_member_mappings(&mapping_path)?,
-        )
-    };
+    let captured = remap_authority.as_ref()
+        .map(|owner| Ok::<_, eyre::Report>((owner.mapping_hash()?, owner.mapping_bytes()?)))
+        .transpose()?;
+    #[cfg(windows)]
+    if forge_preparation_cache::eligible(context) {
+        let outcome = if captured.is_some() { "admitted" } else { "declined" };
+        tracing::info!(outcome, "dependency_remap_shared_authority");
+    }
     #[cfg(not(windows))]
-    let (mapping_hash, member_mappings) = (
-        ContentHash::from_path(&mapping_path, ContentHashAlgorithm::Blake3)?,
-        read_unique_srg_member_mappings(&mapping_path)?,
-    );
+    let captured: Option<(ContentHash, &[u8])> = None;
+    let (mapping_hash, mapping_bytes) = if let Some((digest, bytes)) = captured {
+        (digest, Cow::Borrowed(bytes))
+    } else {
+        let raw = fs::read(&mapping_path)?;
+        (ContentHash::from_bytes(&raw, ContentHashAlgorithm::Blake3), Cow::Owned(raw))
+    };
+    let text = from_utf8(&mapping_bytes).wrap_err("Dependency remap mapping is not UTF-8")?;
+    let member_mappings = LazyLock::new(|| parse_unique_srg_member_mappings(text));
     let (outputs, held_remaps): (Vec<PathBuf>, Vec<_>) = {
         let _span = tracing::debug_span!(
             "dependency_deobf_process_dependencies",
@@ -1075,7 +1090,7 @@ fn execute_dependency_deobf(
                             key,
                             producer,
                             &mapping_path,
-                            &member_mappings,
+                            || &*member_mappings,
                             &|| check(context),
                             || {
                                 execute_dependency_deobf_dependency(
@@ -1462,11 +1477,7 @@ fn resolved_artifact_hash(artifact: &ArtifactPlan) -> eyre::Result<ContentHash> 
     })
 }
 
-#[instrument(
-    level = "debug",
-    skip_all,
-    fields(mapping = %mapping_path.display())
-)]
+#[cfg(test)]
 fn read_unique_srg_member_mappings(mapping_path: &Path) -> eyre::Result<BTreeMap<String, String>> {
     let content = fs::read_to_string(mapping_path)
         .wrap_err_with(|| format!("Failed to read {}", mapping_path.display()))?;
@@ -1480,14 +1491,13 @@ fn parse_unique_srg_member_mappings(content: &str) -> BTreeMap<String, String> {
             bytes = content.len()
         )
         .entered();
-        content
-            .par_lines()
-            .filter_map(parse_srg_member_mapping_line)
-            .fold(BTreeMap::new, |mut candidates, (srg, named)| {
-                insert_unique_member_mapping(&mut candidates, srg, named);
-                candidates
-            })
-            .reduce(BTreeMap::new, merge_unique_member_mapping_candidates)
+        // Other dependency workers can wait on this invocation's lazy map.
+        // Build it on the first producer's thread, without entering its pool again.
+        let mut candidates = BTreeMap::new();
+        for (srg, named) in content.lines().filter_map(parse_srg_member_mapping_line) {
+            insert_unique_member_mapping(&mut candidates, srg, named);
+        }
+        candidates
     };
 
     candidates
@@ -1523,23 +1533,6 @@ fn insert_unique_member_mapping(
             candidates.insert(srg.to_string(), Some(named.to_string()));
         }
     }
-}
-
-fn merge_unique_member_mapping_candidates(
-    mut left: BTreeMap<String, Option<String>>,
-    right: BTreeMap<String, Option<String>>,
-) -> BTreeMap<String, Option<String>> {
-    for (srg, right_named) in right {
-        match (left.get_mut(&srg), right_named) {
-            (None, named) => {
-                left.insert(srg, named);
-            }
-            (Some(left_named), Some(right_named))
-                if left_named.as_deref() == Some(right_named.as_str()) => {}
-            (Some(left_named), _) => *left_named = None,
-        }
-    }
-    left
 }
 
 fn is_srg_member_name(name: &str) -> bool {

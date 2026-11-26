@@ -1,3 +1,4 @@
+use crate::jar_build::MinecraftToolchainEnvironment;
 use crate::jdk::list_jdks;
 use crate::jdk_preferences::JdkPreferenceRegistry;
 use crate::paths::AppHome;
@@ -13,7 +14,7 @@ impl JdkListArgs {
     /// Returns an error if preferences, discovery or output cannot be read.
     pub fn invoke(
         self,
-        host: &crate::jar_build::HostEnvironment,
+        host: &MinecraftToolchainEnvironment,
         app_home: &AppHome,
     ) -> eyre::Result<()> {
         let preferences = JdkPreferenceRegistry::new(app_home).list()?;

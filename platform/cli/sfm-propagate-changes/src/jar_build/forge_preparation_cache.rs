@@ -14,11 +14,13 @@ mod held_outputs;
 #[path = "forge_preparation_inputs.rs"]
 mod inputs;
 #[path = "managed_remap_receipt.rs"]
-mod managed_remap_receipt;
+pub(super) mod managed_remap_receipt;
 #[path = "remap_cache_audit.rs"]
 mod remap_cache_audit;
 pub(super) use remap_cache_audit::RemapAuditSummary;
+pub(crate) use remap_cache_audit::audit_forge_cache;
 pub(super) use remap_cache_audit::audit_managed_remaps;
+pub(crate) use remap_cache_audit::invalidate_forge_cache;
 #[cfg(test)]
 #[path = "dependency_remap_cache_tests.rs"]
 mod remap_tests;
@@ -36,8 +38,12 @@ use crate::source_projection::core_input_leases::DirectoryLeases;
 use crate::source_projection::core_input_leases::MAX_DIRECTORY_LEASES;
 use at_transport::HeldForgeAtTransport;
 use held_outputs::HeldForgePreparationOutputs;
+#[cfg(windows)]
+pub(super) use inputs::AT_OUTPUT;
 pub(super) use inputs::DependencyRemapArtifactInputs;
 pub(super) use inputs::ForgePreparationInputs;
+#[cfg(windows)]
+pub(super) use inputs::clean_environment;
 use std::fs;
 use std::path::Path;
 use std::path::PathBuf;
@@ -114,13 +120,14 @@ pub(super) fn hold_dependency_remap_entry(
     entry: &Path,
     fingerprint: &str,
     check: &impl Fn() -> eyre::Result<()>,
+    seal: managed_remap_receipt::MissingSeal,
 ) -> eyre::Result<Option<HeldDependencyRemapJar>> {
     check()?;
     let payload = entry.join("payload");
     let path = payload.join("remapped.jar");
     // The first full check publishes a seal in this entry. Do it before
     // opening the directory reader leases, which correctly deny that write.
-    if !managed_remap_receipt::matches_or_seals(entry, fingerprint, check)? {
+    if !managed_remap_receipt::matches_receipt(entry, fingerprint, check, seal)? {
         return Ok(None);
     }
     let held =
@@ -144,19 +151,20 @@ pub(super) fn held_dependency_remap_entry(
     key_root: &Path,
     fingerprint: &str,
     check: &impl Fn() -> eyre::Result<()>,
+    seal: managed_remap_receipt::MissingSeal,
 ) -> eyre::Result<Option<(PathBuf, HeldDependencyRemapJar)>> {
     let Some(entries) = entry_directories(key_root)? else {
         return Ok(None);
     };
     for entry in entries {
-        if let Some(held) = hold_dependency_remap_entry(&entry, fingerprint, check)? {
+        if let Some(held) = hold_dependency_remap_entry(&entry, fingerprint, check, seal)? {
             return Ok(Some((entry, held)));
         }
     }
     Ok(None)
 }
 
-fn hold_shared_preparation(
+pub(super) fn hold_shared_preparation(
     key_root: &Path,
     fingerprint: &str,
     kind: &'static str,
@@ -182,13 +190,7 @@ fn hold_shared_preparation(
                 continue;
             }
         };
-        if project_compilation_cache::matches(
-            &entry,
-            &entry.join("inputs.sha256"),
-            fingerprint,
-            &[("payload", &payload)],
-            check,
-        )? {
+        if project_compilation_cache::completed_payload(&entry, fingerprint)? {
             return Ok(Some(HeldSharedPreparation {
                 kind,
                 paths,
@@ -228,7 +230,8 @@ pub(super) fn hold_dev_jar_for_run(
     let Some(inputs) = ForgePreparationInputs::prepare(context, "forge")? else {
         return Ok(None);
     };
-    let Some((base, _base_ancestry)) = store_base(context, "forge")? else {
+    let base = store_base_path(context, "forge")?;
+    let Some((base, _base_ancestry)) = hold_existing_directory(&base)? else {
         return Ok(None);
     };
     let fingerprint = inputs.fingerprint();
@@ -288,7 +291,8 @@ pub(super) fn hold_preparation_for_run(
         let Some(inputs) = ForgePreparationInputs::prepare(context, kind)? else {
             break;
         };
-        let Some((base, _ancestry)) = store_base(context, kind)? else {
+        let base = store_base_path(context, kind)?;
+        let Some((base, _ancestry)) = hold_existing_directory(&base)? else {
             break;
         };
         let key = inputs.fingerprint().trim_start_matches("sha256:");
@@ -438,7 +442,8 @@ pub(super) fn execute(
         legacy()?;
         return Ok((None, None, None));
     };
-    let Some((base, _base_ancestry)) = store_base(context, kind)? else {
+    let base = store_base_path(context, kind)?;
+    let Some((base, _base_ancestry)) = make_held_directory(&base)? else {
         eyre::ensure!(!forced_mcp, "forced MCP rebuild requires held shared store");
         tracing::info!(
             kind,
@@ -506,6 +511,8 @@ pub(super) fn execute(
         )?;
         return Ok((held_dev_jar, shared, Some(inputs)));
     }
+    let inputs = ForgePreparationInputs::capture_for_producer(context, kind, fingerprint)?
+        .ok_or_else(|| eyre::eyre!("Forge producer inputs unavailable for {kind}"))?;
     produce_preparation(context, kind, &key_root, &inputs, &outputs, legacy, fresh)?;
     Ok((None, None, None))
 }
@@ -592,17 +599,9 @@ fn restore_held_dev_jar(
                 continue;
             }
         };
-        // The reader hold precedes full-entry integrity validation and stays
-        // live through later compile, package and run consumers.
+        // Retain the selected file through compile, package and run.
         let valid = if mappings.is_empty() {
-            let payload = entry.join("payload");
-            project_compilation_cache::matches(
-                &entry,
-                &entry.join("inputs.sha256"),
-                fingerprint,
-                &[("payload", &payload)],
-                check,
-            )?
+            project_compilation_cache::completed_payload(&entry, fingerprint)?
         } else {
             restore_completed(
                 &entry,
@@ -624,10 +623,7 @@ fn restore_held_dev_jar(
     Ok(None)
 }
 
-fn store_base(
-    context: &ExecutionContext<'_>,
-    kind: &str,
-) -> eyre::Result<Option<(PathBuf, DirectoryLeases)>> {
+fn store_base_path(context: &ExecutionContext<'_>, kind: &str) -> eyre::Result<PathBuf> {
     eyre::ensure!(
         matches!(kind, "mcp" | "forge"),
         "Unsupported preparation kind"
@@ -636,9 +632,7 @@ fn store_base(
         &context.plan.minecraft_dir,
         context.plan.derived_cache_root.as_deref(),
     );
-    context.plan.recheck_named_inputs()?;
-    context.plan.recheck_named_sdk()?;
-    make_held_directory(&root.join("forge-preparation-v1").join(kind))
+    Ok(root.join("forge-preparation-v1").join(kind))
 }
 
 fn output_paths(
@@ -729,6 +723,9 @@ fn write_cached_node(
 }
 
 fn entry_directories(key_root: &Path) -> eyre::Result<Option<Vec<PathBuf>>> {
+    if !key_root.try_exists()? {
+        return Ok(None);
+    }
     checked_directory(key_root)?;
     let mut entries = Vec::new();
     for item in fs::read_dir(key_root)? {
@@ -822,13 +819,7 @@ pub(super) fn restore_completed(
             return Ok(None);
         }
     };
-    if !project_compilation_cache::matches(
-        entry,
-        &entry.join("inputs.sha256"),
-        fingerprint,
-        &[("payload", &payload)],
-        check,
-    )? {
+    if !project_compilation_cache::completed_payload(entry, fingerprint)? {
         return Ok(None);
     }
     NfrtPreparationPhase::run(phase, || copy_or_compare(&held, project, outputs, check))
@@ -912,6 +903,16 @@ fn make_directory(path: &Path) -> eyre::Result<PathBuf> {
 }
 
 pub(super) fn make_held_directory(path: &Path) -> eyre::Result<Option<(PathBuf, DirectoryLeases)>> {
+    hold_directory(path, true)
+}
+
+pub(super) fn hold_existing_directory(
+    path: &Path,
+) -> eyre::Result<Option<(PathBuf, DirectoryLeases)>> {
+    hold_directory(path, false)
+}
+
+fn hold_directory(path: &Path, create: bool) -> eyre::Result<Option<(PathBuf, DirectoryLeases)>> {
     eyre::ensure!(
         path.is_absolute()
             && !path
@@ -925,6 +926,9 @@ pub(super) fn make_held_directory(path: &Path) -> eyre::Result<Option<(PathBuf, 
     let mut missing = Vec::new();
     let mut existing = path;
     while !existing.try_exists()? {
+        if !create {
+            return Ok(None);
+        }
         missing.push(existing.to_path_buf());
         existing = existing
             .parent()

@@ -14,6 +14,7 @@ use crate::cli::jar::BranchSelector;
 use crate::cli::jar::get_jar_dir;
 use crate::cli::repo_root::get_repo_root;
 use crate::curseforge::CurseforgeApiSecret;
+use crate::curseforge::CurseforgeDiscovery;
 use crate::curseforge::CurseforgeGameVersionId;
 use crate::curseforge::CurseforgeHttpClient;
 use crate::paths::AppHome;
@@ -53,11 +54,7 @@ impl CurseforgeReleaseCheckArgs {
     /// # Errors
     ///
     /// Returns an error if computed metadata does not match historical uploads.
-    pub fn invoke(
-        self,
-        app_home: &AppHome,
-        discovery: &crate::curseforge::CurseforgeDiscovery,
-    ) -> eyre::Result<()> {
+    pub fn invoke(self, app_home: &AppHome, discovery: &CurseforgeDiscovery) -> eyre::Result<()> {
         check_minecraft_version_metadata(
             self.branch,
             self.project,
@@ -77,7 +74,7 @@ fn check_minecraft_version_metadata(
     token: Option<String>,
     op_secret: Option<String>,
     app_home: &AppHome,
-    discovery: &crate::curseforge::CurseforgeDiscovery,
+    discovery: &CurseforgeDiscovery,
 ) -> eyre::Result<()> {
     let branch_query = branch.into_query(app_home)?;
     let project_id = resolve_project_id(project, app_home)?;

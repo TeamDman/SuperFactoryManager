@@ -49,6 +49,19 @@ fn manifest_path(state: &Path) -> PathBuf {
     state.with_extension("outputs.json")
 }
 
+/// Keeps the output hashes from the inventory verified under the legacy recipe lock.
+#[cfg(windows)]
+pub(super) fn rekey_inventory(verified: &[u8], previous: &str, current: &str) -> Result<Vec<u8>> {
+    let mut manifest: CompilationOutputManifest = facet_json::from_slice(verified)?;
+    ensure!(
+        manifest.schema == "sfm:local_compilation_outputs@1"
+            && manifest.input_fingerprint == previous,
+        "Verified Forge inventory does not belong to its previous recipe"
+    );
+    manifest.input_fingerprint = current.to_owned();
+    Ok(facet_json::to_string(&manifest)?.into_bytes())
+}
+
 #[cfg(any(test, windows))]
 pub(super) fn record(
     cache: &Path,
@@ -142,6 +155,57 @@ pub(super) fn write_record(cache: &Path, path: &Path, bytes: &[u8]) -> Result<()
 pub(super) fn invalidate(cache: &Path, state: &Path, check: impl Fn() -> Result<()>) -> Result<()> {
     check()?;
     write_record(cache, state, b"sfm:unbound_java_inputs@1")
+}
+
+/// Warm lookup trusts content recorded at publication. Doctor uses `matches` to reread the bytes.
+pub(super) fn completed_payload(entry: &Path, fingerprint: &str) -> Result<bool> {
+    let state = entry.join("inputs.sha256");
+    let manifest_path = manifest_path(&state);
+    if !state.try_exists()? || !manifest_path.try_exists()? {
+        return Ok(false);
+    }
+    let mut marker = Vec::new();
+    open_read(&state)?.take(129).read_to_end(&mut marker)?;
+    if marker != fingerprint.as_bytes() {
+        return Ok(false);
+    }
+    let mut raw = Vec::new();
+    open_read(&manifest_path)?
+        .take(MAX_MANIFEST_BYTES + 1)
+        .read_to_end(&mut raw)?;
+    if raw.len() as u64 > MAX_MANIFEST_BYTES {
+        return Ok(false);
+    }
+    let Ok(manifest) = facet_json::from_slice::<CompilationOutputManifest>(&raw) else {
+        return Ok(false);
+    };
+    if manifest.schema != "sfm:local_compilation_outputs@1"
+        || manifest.input_fingerprint != fingerprint
+        || manifest.outputs.is_empty()
+    {
+        return Ok(false);
+    }
+    let mut roles = std::collections::BTreeSet::new();
+    let payload = entry.join("payload");
+    for output in &manifest.outputs {
+        let Some(role) = output.relative_path.strip_prefix("payload/") else {
+            return Ok(false);
+        };
+        if role.is_empty()
+            || !role
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b"_.-".contains(&b))
+            || matches!(role, "." | "..")
+            || !roles.insert(role)
+        {
+            return Ok(false);
+        }
+        let file = payload.join(role);
+        if !file.try_exists()? || open_read(&file)?.metadata()?.len() != output.bytes {
+            return Ok(false);
+        }
+    }
+    Ok(fs::read_dir(payload)?.count() == roles.len())
 }
 
 pub(super) fn matches(

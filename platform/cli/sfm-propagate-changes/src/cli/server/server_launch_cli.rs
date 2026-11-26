@@ -1,4 +1,5 @@
 use crate::cli::jar::BranchSelector;
+use crate::jar_build::MinecraftToolchainEnvironment;
 use crate::paths::AppHome;
 use facet::Facet;
 use figue as args;
@@ -22,7 +23,7 @@ impl ServerLaunchArgs {
     /// Returns an error if selected tracked servers cannot be launched.
     pub fn invoke(
         self,
-        host: &crate::jar_build::HostEnvironment,
+        host: &MinecraftToolchainEnvironment,
         app_home: &AppHome,
         search_path: &OsStr,
     ) -> eyre::Result<()> {

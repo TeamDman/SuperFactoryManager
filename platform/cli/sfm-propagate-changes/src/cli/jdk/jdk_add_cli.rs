@@ -1,3 +1,4 @@
+use crate::jar_build::MinecraftToolchainEnvironment;
 use crate::jdk_preferences::JdkPreferenceRegistry;
 use crate::paths::AppHome;
 use crate::paths::InvocationDirectory;
@@ -22,7 +23,7 @@ impl JdkAddArgs {
     /// Fails if the JDK cannot be inspected or the name conflicts.
     pub fn invoke_in(
         self,
-        host: &crate::jar_build::HostEnvironment,
+        host: &MinecraftToolchainEnvironment,
         invocation_dir: &InvocationDirectory<'_>,
         app_home: &AppHome,
     ) -> eyre::Result<()> {

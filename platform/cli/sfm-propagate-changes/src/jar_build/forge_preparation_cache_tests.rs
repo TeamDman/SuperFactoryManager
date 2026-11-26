@@ -259,6 +259,25 @@ fn forge_preparation_store_rejects_corruption_of_every_required_output() -> Resu
 }
 
 #[test]
+fn same_length_payload_edits_are_detected_by_doctor_not_warm_forge_lookup() -> Result<()> {
+    let temp = tempfile::tempdir()?;
+    let original = fixture_outputs(&temp.path().join("original"), 5)?;
+    let key = make_directory(&temp.path().join("key"))?;
+    publish(&key, "fixture-key", &original, || Ok(()))?;
+    let entry = entry_directories(&key)?.unwrap().pop().unwrap();
+    let payload = entry.join("payload");
+    let changed = payload.join(original[0].0);
+    let mut data = fs::read(&changed)?;
+    data[0] ^= 1;
+    fs::write(&changed, data)?;
+    assert!(super::project_compilation_cache::completed_payload(&entry, "fixture-key")?);
+    assert!(!super::project_compilation_cache::matches(
+        &entry, &entry.join("inputs.sha256"), "fixture-key", &[("payload", &payload)], || Ok(())
+    )?);
+    Ok(())
+}
+
+#[test]
 fn forge_preparation_store_missing_each_required_output_and_wrong_key_are_misses() -> Result<()> {
     for count in [3, 5] {
         for selected in 0..count {

@@ -6,6 +6,9 @@ mod cache_report_cli;
 mod cache_root_cli;
 mod cache_verify_jdk_cli;
 mod cache_verify_remaps_cli;
+mod check_forge;
+mod doctor;
+mod invalidate;
 
 pub use cache_clean_cli::*;
 pub use cache_cli::*;
@@ -15,3 +18,8 @@ pub use cache_report_cli::*;
 pub use cache_root_cli::*;
 pub use cache_verify_jdk_cli::*;
 pub use cache_verify_remaps_cli::*;
+pub use check_forge::CacheCheckForgeArgs;
+pub use doctor::CacheDoctorArgs;
+pub use invalidate::CacheInvalidateArgs;
+mod migrate_forge;
+pub use migrate_forge::CacheMigrateForgeArgs;

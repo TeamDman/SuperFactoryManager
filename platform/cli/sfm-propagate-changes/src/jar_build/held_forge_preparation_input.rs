@@ -35,6 +35,7 @@ use windows::Win32::Storage::FileSystem::FILE_FLAG_OPEN_REPARSE_POINT;
 use windows::Win32::Storage::FileSystem::FILE_SHARE_READ;
 
 pub(super) struct HeldForgePreparationInput {
+    #[cfg(test)]
     pub(super) role: String,
     pub(super) path: PathBuf,
     pub(super) bytes: u64,
@@ -96,6 +97,7 @@ impl HeldForgePreparationInput {
             );
         }
         let captured = Self {
+            #[cfg(test)]
             role: request.role.clone(),
             path,
             bytes: metadata.len(),

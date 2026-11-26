@@ -11,6 +11,7 @@ use super::authenticated_minecraft_inputs::AuthenticatedMinecraftChild;
 use super::authenticated_minecraft_inputs::MinecraftCompileDownload;
 use super::nfrt_requests::NfrtArtifactRequest;
 use super::nfrt_requests::NfrtRequestCatalog;
+use crate::jar_build::MinecraftToolchainEnvironment;
 use crate::jdk::ResolvedJava;
 use crate::source_projection;
 use crate::source_projection::frozen_recipe_project::FrozenRecipeProject;
@@ -202,7 +203,7 @@ pub struct NfrtExportPlan {
 /// Immutable in-memory snapshots; a future writer still needs OS ownership.
 #[derive(Clone, Debug)]
 pub struct PreparedNfrtInvocationInput {
-    pub(crate) host: super::HostEnvironment,
+    pub(crate) host: MinecraftToolchainEnvironment,
     receipt: NamedNfrtInvocationInput,
     snapshots: Vec<Arc<[u8]>>,
     serialized: String,

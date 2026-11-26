@@ -4,6 +4,7 @@ use super::CurseforgeReleaseAmendArgs;
 use super::CurseforgeReleaseCheckArgs;
 use super::CurseforgeReleaseNowArgs;
 use super::CurseforgeReleaseValidateArgs;
+use crate::curseforge::CurseforgeDiscovery;
 use crate::paths::AppHome;
 use facet::Facet;
 use figue as args;
@@ -20,11 +21,7 @@ impl CurseforgeReleaseArgs {
     /// # Errors
     ///
     /// Returns an error if the selected CurseForge release operation fails.
-    pub fn invoke(
-        self,
-        app_home: &AppHome,
-        discovery: &crate::curseforge::CurseforgeDiscovery,
-    ) -> eyre::Result<()> {
+    pub fn invoke(self, app_home: &AppHome, discovery: &CurseforgeDiscovery) -> eyre::Result<()> {
         self.command.invoke(app_home, discovery)
     }
 }
@@ -47,11 +44,7 @@ impl CurseforgeReleaseCommand {
     /// # Errors
     ///
     /// This function will return an error if the subcommand fails.
-    pub fn invoke(
-        self,
-        app_home: &AppHome,
-        discovery: &crate::curseforge::CurseforgeDiscovery,
-    ) -> eyre::Result<()> {
+    pub fn invoke(self, app_home: &AppHome, discovery: &CurseforgeDiscovery) -> eyre::Result<()> {
         match self {
             Self::Check(args) => args.invoke(app_home, discovery),
             Self::Validate(args) => args.invoke(app_home, discovery),

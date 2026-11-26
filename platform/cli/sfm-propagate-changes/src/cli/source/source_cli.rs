@@ -15,6 +15,7 @@ use super::release_target_plan_cli::ReleaseTargetPlanArgs;
 use crate::cancellation::CancellationToken;
 use crate::cli::InvocationHomes;
 use crate::cli::output::CliOutput;
+use crate::jar_build::MinecraftToolchainEnvironment;
 use crate::jdk::resolve_exact_java_for_minecraft_dir;
 use crate::paths::CacheHome;
 use crate::source_projection::development_baseline::CANONICAL_COMMIT;
@@ -782,7 +783,7 @@ impl SourceGradleArgs {
         cancellation: &CancellationToken,
         invocation_dir: &Path,
         mode: SourceGradleMode,
-        host: &crate::jar_build::HostEnvironment,
+        host: &MinecraftToolchainEnvironment,
         cache_home: &CacheHome,
     ) -> Result<CliOutput> {
         cancellation.bail_if_cancelled()?;
@@ -2839,7 +2840,7 @@ pub(super) mod tests {
             .join("platform/minecraft/development-baselines/test");
         args.invoke_in(temp.path()).unwrap();
         let source = fs::read(import.join("import.json")).unwrap();
-        let report: crate::source_projection::release_baseline::ReleaseBaselineReport =
+        let report: ReleaseBaselineReport =
             facet_json::from_str(std::str::from_utf8(&source).unwrap()).unwrap();
         assert_eq!(
             (

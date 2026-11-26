@@ -369,6 +369,7 @@ fn lower_hex(bytes: &[u8]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::cli::Cli;
     use crate::cli::InvocationHomes;
     use crate::cli::output::OutputFormat;
     use crate::jar_build::hash::ContentHash;
@@ -394,7 +395,7 @@ mod tests {
     fn top_level_cli_dispatches_hash_file_with_json_output() {
         let temp = tempfile::tempdir().unwrap();
         fs::write(temp.path().join("abc.bin"), b"abc").unwrap();
-        let cli = figue::from_slice::<crate::cli::Cli>(&[
+        let cli = figue::from_slice::<Cli>(&[
             "--output-format",
             "json",
             "hash",

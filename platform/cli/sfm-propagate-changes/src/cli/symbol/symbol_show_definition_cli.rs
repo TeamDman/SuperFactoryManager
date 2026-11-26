@@ -1,6 +1,7 @@
 use super::SymbolQueryWorkspaceArgs;
 use crate::cancellation::CancellationToken;
 use crate::cli::output::CliOutput;
+use crate::jar_build::MinecraftToolchainEnvironment;
 use crate::java_analysis::DefinitionAtPositionEngine;
 use crate::java_analysis::DefinitionAtPositionEngineLimits;
 use crate::java_analysis::DefinitionAtPositionRequest;
@@ -63,7 +64,7 @@ impl SymbolShowDefinitionArgs {
     )]
     pub fn invoke_in(
         self,
-        host: &crate::jar_build::HostEnvironment,
+        host: &MinecraftToolchainEnvironment,
         cancellation_token: &CancellationToken,
         invocation_dir: &Path,
         app_home: &AppHome,
@@ -73,7 +74,7 @@ impl SymbolShowDefinitionArgs {
 
     pub(super) fn invoke_with_pipeline(
         self,
-        host: &crate::jar_build::HostEnvironment,
+        host: &MinecraftToolchainEnvironment,
         cancellation_token: &CancellationToken,
         invocation_dir: &Path,
         app_home: &AppHome,

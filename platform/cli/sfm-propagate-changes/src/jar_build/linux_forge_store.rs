@@ -1,20 +1,27 @@
 //! Fresh MCP/Forge/remap productions in a separate Linux developer-cache namespace.
-//! No retained legacy output is imported. Open descriptors and repeated content
-//! checks detect boundary changes; they are not exclusion against a same-user writer.
-use crate::jar_build::local_dependency_cache::linux_io::{Directory, HeldFile, Lease};
+//! Warm readers hold published files open and check their identity and size.
+//! The cache doctor verifies their contents against the production receipt.
+use crate::jar_build::local_dependency_cache::linux_io::Directory;
+use crate::jar_build::local_dependency_cache::linux_io::HeldFile;
+use crate::jar_build::local_dependency_cache::linux_io::Lease;
+use crate::jar_build::local_dependency_cache::linux_io::hash;
+use crate::jar_build::local_dependency_cache::linux_io::readonly_owned;
 #[path = "linux_forge_sources.rs"]
 mod sources;
 #[cfg(test)]
 #[path = "linux_forge_store_tests.rs"]
 mod tests;
 use crate::cancellation::CancellationToken;
-use eyre::{Result, ensure};
+use eyre::Result;
+use eyre::ensure;
 use facet::Facet;
 use std::collections::BTreeSet;
 use std::fs;
-use std::io::{Read as _, Write as _};
+use std::io::Read as _;
+use std::io::Write as _;
 use std::os::unix::fs::MetadataExt as _;
-use std::path::{Path, PathBuf};
+use std::path::Path;
+use std::path::PathBuf;
 
 unsafe extern "C" {
     fn geteuid() -> u32;
@@ -181,7 +188,7 @@ impl Store {
             } else {
                 held.recheck(cancel)?;
             }
-            crate::jar_build::local_dependency_cache::linux_io::readonly_owned(&held.file)?;
+            readonly_owned(&held.file)?;
         }
         if let Some(entry) = &self.entry {
             self.require_membership(entry)?;
@@ -235,11 +242,12 @@ impl Store {
         let mut total = 0u64;
         for (output, role) in production.outputs.iter().zip(&self.roles) {
             ensure!(&output.role == role, "production output role differs");
-            let file = HeldFile::capture(&entry, role, OUTPUT_BOUND, cancel)?;
             ensure!(
-                file.bytes == output.bytes && file.digest == output.sha256,
-                "production payload differs; no repair or legacy fallback performed"
+                output.bytes <= OUTPUT_BOUND,
+                "Forge output exceeds its size bound"
             );
+            let file =
+                HeldFile::hold_published(&entry, role, output.bytes, &output.sha256, cancel)?;
             total = total
                 .checked_add(file.bytes)
                 .ok_or_else(|| eyre::eyre!("production size overflow"))?;
@@ -250,6 +258,32 @@ impl Store {
         self.entry = Some(entry);
         self.recheck(cancel)?;
         Ok(true)
+    }
+
+    pub(super) fn audit(&mut self, cancel: &CancellationToken) -> Result<bool> {
+        if !self.lookup(cancel)? {
+            return Ok(false);
+        }
+        for file in &self.held {
+            if self.roles.contains(&file.name) {
+                let digest = hash(&file.file, file.bytes, cancel)?;
+                ensure!(
+                    digest == file.digest,
+                    "Digest mismatch for {}",
+                    file.directory.path.join(&file.name).display()
+                );
+                file.recheck(cancel)?;
+            }
+        }
+        Ok(true)
+    }
+
+    pub(super) fn detach_current(&self) -> Result<bool> {
+        ensure!(
+            self.lease.is_some(),
+            "Cache invalidation requires the producer lock"
+        );
+        self.directory.detach_file("current.json")
     }
 
     /// Only this owned fresh attempt can reach publication. The callback must

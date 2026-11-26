@@ -493,6 +493,7 @@ fn prepare_projection_planning(
                 identity.repository_root(),
                 &minecraft_dir,
                 required_major,
+                SdkAvailability::InstallIfMissing,
                 cancellation,
             )? {
                 planning.java_home = Some(selected.home().to_path_buf());

@@ -45,6 +45,7 @@ use crate::colour::stable_color;
 use crate::file_identity;
 use crate::git_read;
 use crate::jar_build;
+use crate::jar_build::MinecraftToolchainEnvironment;
 use crate::java_analysis::is_excluded_java_source as is_excluded_source;
 use crate::java_analysis::java_toolchain_script_path;
 use crate::java_analysis::read_version_source_excludes as read_source_excludes_for_minecraft_dir;
@@ -63,6 +64,7 @@ use crate::source_archive::extracted_tree_matches_archive;
 use crate::source_archive::matches_catalog_source_identity;
 use crate::source_git::materialize_source_build_checkout;
 use crate::source_projection;
+use crate::source_projection::catalog_owned_project::CatalogOwnedProject;
 use crate::source_projection::projection_definitions::CATALOG_PATH;
 use crate::source_projection::released_native_inputs::ReleasedExactByteRequirement;
 use crate::terminal_output::stdout_line;
@@ -2612,6 +2614,13 @@ include!("engine_catalog_release_packaging.rs");
 include!("engine_catalog_release_receipt.rs");
 include!("engine_named_sdk_launch.rs");
 include!("engine_plan.rs");
+#[cfg(windows)]
+#[path = "engine_forge_recipe_inputs.rs"]
+mod forge_recipe_inputs;
+#[cfg(windows)]
+use forge_recipe_inputs::locked_forge_recipe;
+#[cfg(windows)]
+include!("engine_check_development_forge_cache.rs");
 include!("engine_projection_operation.rs");
 include!("engine_run.rs");
 include!("engine_test_maven_metadata.rs");

@@ -14,6 +14,7 @@ use crate::release_review_git::GitPath;
 use crate::release_review_git::GitReviewDomain;
 use crate::release_review_git::GitReviewUnit;
 use crate::release_review_git::GitReviewUnitKind;
+use crate::release_review_git::ResolvedGitRevision;
 use crate::release_review_git::open_review_repository;
 use crate::release_review_git::read_pinned_blob;
 use crate::release_review_v1;
@@ -988,7 +989,7 @@ fn materialize_side_documents(
     config: &ReleaseReviewMaterializeConfig,
 ) -> eyre::Result<BTreeMap<(SnapshotSideV1, Vec<u8>), SideDocument>> {
     let repo = open_review_repository(&config.repository_root)?;
-    let revision_tree = |revision: &crate::release_review_git::ResolvedGitRevision| {
+    let revision_tree = |revision: &ResolvedGitRevision| {
         let id = gix::ObjectId::from_hex(revision.commit_id.as_bytes()).ok()?;
         let tree = repo.find_commit(id).ok()?.tree().ok()?;
         (tree.id.to_string() == revision.tree_id).then_some(tree)

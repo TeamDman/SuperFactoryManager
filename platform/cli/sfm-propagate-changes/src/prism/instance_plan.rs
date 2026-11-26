@@ -1,4 +1,5 @@
 use crate::branch_targets::WorktreeTarget;
+use crate::jar_build::MinecraftToolchainEnvironment;
 use crate::jdk;
 use crate::paths::CacheHome;
 use crate::prism::meta::PrismLoaderSelection;
@@ -78,7 +79,7 @@ struct LastBuildLoaderToolchainPlan {
 ///
 /// Returns an error if the worktree has no build plan or Prism metadata cannot be resolved.
 pub fn instance_plan_for_target(
-    host: &crate::jar_build::HostEnvironment,
+    host: &MinecraftToolchainEnvironment,
     target: &WorktreeTarget,
     loader_selection: PrismLoaderSelection,
     java_home: Option<&Path>,
@@ -122,7 +123,7 @@ pub fn instance_plan_for_target(
 ///
 /// Returns an error if build plans or Prism metadata cannot be read.
 pub fn loader_report_for_target(
-    host: &crate::jar_build::HostEnvironment,
+    host: &MinecraftToolchainEnvironment,
     target: &WorktreeTarget,
     loader_selection: PrismLoaderSelection,
     cache_home: &CacheHome,

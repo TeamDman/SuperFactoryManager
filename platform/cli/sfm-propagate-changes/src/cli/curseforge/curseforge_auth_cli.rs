@@ -1,3 +1,4 @@
+use crate::cli::InvocationHomes;
 use crate::curseforge::discovery_cleanup;
 use crate::curseforge::discovery_login;
 use crate::curseforge::discovery_logout;
@@ -56,7 +57,7 @@ pub struct CurseforgeAuthLoginArgs {
 impl CurseforgeAuthArgs {
     /// # Errors
     /// Returns an error when authorization or secure credential lifecycle operations fail.
-    pub fn invoke(self, homes: &crate::cli::InvocationHomes) -> eyre::Result<()> {
+    pub fn invoke(self, homes: &InvocationHomes) -> eyre::Result<()> {
         match self.command {
             CurseforgeAuthCommand::Login(args) => stdout_line(discovery_login(
                 homes.discovery(),

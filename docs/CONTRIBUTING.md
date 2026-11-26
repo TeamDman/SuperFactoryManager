@@ -20,6 +20,16 @@ One template edit can update thousands of files. To propose SFM 4.35.0, set each
 2. **Compare the JARs.** Build the candidate with `jar build --repo-root . --projection sfm-4.35.0/mc-1.19.2`. Record the published download, the SHA-256 of each JAR and the candidate's packaging receipt. Pass the published JAR as `--old-jar` and the candidate as `--new-jar` to `sfm-propagate-changes source inspect-release`. Inspect added or removed entries, changed classes, resources and mod metadata. ZIP timestamps or compression can change the archive digest even when its contents match. For example, moving a Gradle script should leave packaged recipes intact. A recipe that disappears needs an explanation. [JAR inspection guide](release-inspection.md) · [Build receipt verification](source-projection-contributor-guide.md#prepare-provider-handoffs-from-one-native-artifact)
 3. **Decide what ships.** Explain each difference in terms of a release feature or a specific change to the build. Check player-facing changes against the changelog and test the affected behavior on that target. Hold the candidate while any difference is unexplained. The release plan checks the selected version and metadata. A maintainer reviews the differences, test results and JAR identity before approving publication. [Release readiness by target](projection-migration/release-readiness.md)
 
+## Maintaining cached Minecraft dependencies
+
+`sfm-propagate-changes cache doctor --cache-root <toolchain-directory>` reads the cached JARs and checks them against the producer's recorded hashes. Pass the directory that owns the dependency store. For example, a Forge development projection can keep its store under `build/sfm-toolchain`, while the release matrix uses the checkout's `sfm-toolchain-data`. To examine one entry, add `--kind` and `--key` with its recipe directory name.
+
+Use `cache invalidate --cache-root <toolchain-directory> --kind <kind> --key <recipe-key>` when a recipe needs to run again. The command retires the selected entry and preserves its files for inspection. The next build that needs the recipe prepares it again. Ordinary builds reuse completed dependencies. A change to a pinned compiler, mapping or producer recipe can select a different entry.
+
+On Windows, `cache migrate-forge --project-root <projection> --previous-plan <generation>/state/last-plan.json` adopts completed entries from the earlier Forge cache layout. It identifies the artifacts from a successful build's receipts and verifies their contents before moving them into the new layout. If that build selected Java by an explicit installation path, pass `--pinned-jdk-home <installed-jdk>` to check its equivalence to the pinned installation. If the original Maven downloads have moved, pass their current root with `--maven-cache`.
+
+Use `cache check-forge --repo-root . --projection sfm-dev/mc-1.19.2` to confirm that the Windows projection can reuse its published MCP, Forge and dependency remap outputs. The check derives the compile recipe from the projection lock, local tool metadata and the selected SDK. It reports a missing entry without fetching project dependencies or running a transformation. Use `cache doctor` for a full payload integrity check.
+
 ## Historical version-branch checkouts
 
 I'm pretty stingy with accepting contributions beyond localization changes.

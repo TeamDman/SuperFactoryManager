@@ -2,6 +2,7 @@ use super::dependency_context::load_inventory;
 use crate::cancellation::CancellationToken;
 use crate::cli::jar::BranchSelector;
 use crate::dependency_inventory::DependencyInventory;
+use crate::jar_build::MinecraftToolchainEnvironment;
 use crate::paths::AppHome;
 use crate::paths::CacheHome;
 use crate::payload_fetcher::http_fetcher;
@@ -68,7 +69,7 @@ pub struct DependencySourceConfigureArgs {
 impl DependencySourceConfigureArgs {
     pub(crate) fn invoke(
         self,
-        host: &crate::jar_build::HostEnvironment,
+        host: &MinecraftToolchainEnvironment,
         cancellation_token: &CancellationToken,
         cache_home: &CacheHome,
         app_home: &AppHome,
@@ -243,7 +244,7 @@ fn select_configured_component(
 }
 
 fn configure_source_provider(
-    host: &crate::jar_build::HostEnvironment,
+    host: &MinecraftToolchainEnvironment,
     inventory: &DependencyInventory,
     selected: ConfiguredComponent,
     configuration: SourceConfiguration,

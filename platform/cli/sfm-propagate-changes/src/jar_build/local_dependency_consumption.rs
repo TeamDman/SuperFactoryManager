@@ -31,7 +31,6 @@ impl LocalDependencyConsumption {
         manifest: &LocalDependencyManifest,
     ) -> Result<Self> {
         key.matches_prepared(prepared)?;
-        manifest.validate(key)?;
         Ok(Self {
             schema: "sfm:local_dependency_consumption@2".to_owned(),
             key: key.digest(),

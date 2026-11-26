@@ -1,3 +1,4 @@
+use crate::jar_build::MinecraftToolchainEnvironment;
 use std::env;
 use std::process::ExitCode;
 #[cfg(windows)]
@@ -205,7 +206,7 @@ pub fn main() -> eyre::Result<ExitCode> {
             .as_ref()
             .map(directories_next::ProjectDirs::cache_dir),
     );
-    let mut host = jar_build::HostEnvironment::default();
+    let mut host = MinecraftToolchainEnvironment::default();
     let java_trust = jar_build::java_trust::JavaTrustConfig::from_variables(
         env::vars_os().inspect(|(name, value)| host.observe(name, value)),
     );

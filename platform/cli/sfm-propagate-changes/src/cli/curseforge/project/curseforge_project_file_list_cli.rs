@@ -4,6 +4,7 @@ use super::super::curseforge_cli::fetch_project_files;
 use super::super::curseforge_cli::resolve_project_id;
 use super::super::read_popular_minecraft_versions;
 use crate::curseforge::CurseforgeApiSecret;
+use crate::curseforge::CurseforgeDiscovery;
 use crate::curseforge::CurseforgeHttpClient;
 use crate::curseforge::CurseforgeProjectFileItem;
 use crate::paths::AppHome;
@@ -42,11 +43,7 @@ impl CurseforgeProjectFileListArgs {
     /// # Errors
     ///
     /// Returns an error if CurseForge project files cannot be queried.
-    pub fn invoke(
-        self,
-        app_home: &AppHome,
-        discovery: &crate::curseforge::CurseforgeDiscovery,
-    ) -> eyre::Result<()> {
+    pub fn invoke(self, app_home: &AppHome, discovery: &CurseforgeDiscovery) -> eyre::Result<()> {
         list_project_files(
             self.project,
             self.api_key,
@@ -66,7 +63,7 @@ fn list_project_files(
     op_secret: Option<String>,
     popular: bool,
     app_home: &AppHome,
-    discovery: &crate::curseforge::CurseforgeDiscovery,
+    discovery: &CurseforgeDiscovery,
 ) -> eyre::Result<()> {
     let project_id = resolve_project_id(project, app_home)?;
     let (key, credential_source) =

@@ -1,7 +1,9 @@
 //! Trusted-local historical dependency reuse, separate from fresh NFRT execution.
-//! Full input identity plus rehashed output receipts replace marker/existence trust.
+//! Publication checks the output bytes. Ordinary readers hold the published files
+//! and validate their lengths. Cache doctor verifies their complete digests on demand.
 //! Same-user malicious manifest forgery is outside this developer-cache authority.
 
+use crate::jar_build::MinecraftToolchainEnvironment;
 #[cfg(windows)]
 use std::io::ErrorKind;
 #[cfg(windows)]
@@ -133,7 +135,7 @@ impl LocalDependencyCache {
     }
 
     pub(super) fn begin(
-        host: &super::HostEnvironment,
+        host: &MinecraftToolchainEnvironment,
         root: &Path,
         key: LocalDependencyKey,
         cancellation: &CancellationToken,
@@ -155,18 +157,7 @@ impl LocalDependencyCache {
         let directory = root.join(key.digest());
         ensure_owned_directory(root, &directory)?;
         ancestry.extend(lease_ancestors(&directory)?);
-        let path = directory.join("producer.lock");
-        if let Ok(metadata) = fs::symlink_metadata(&path) {
-            ensure!(
-                metadata.is_file() && !is_reparse(&metadata),
-                "Unsafe cache producer lock"
-            );
-        }
-        let lock = ArtifactLock::acquire_with_cancellation(
-            &path,
-            "local dependency producer",
-            cancellation.clone(),
-        )?;
+        let lock = lock_key(&directory, cancellation)?;
         Ok(Self {
             key,
             directory,
@@ -264,7 +255,7 @@ impl LocalDependencyCache {
         // Crash before pointer publication leaves unused evidence, never a hit.
         self.commit_pointer(&entry, cancellation)?;
         let (_, checked_entry, held_files, held_directories) = self
-            .read_entry(cancellation)?
+            .read_entry_with_integrity(cancellation, true)?
             .ok_or_else(|| eyre::eyre!("Published dependency entry was not discoverable"))?;
         ensure!(
             checked_entry == entry,
@@ -334,6 +325,18 @@ impl LocalDependencyCache {
         &self,
         cancellation: &CancellationToken,
     ) -> Result<Option<(LocalDependencyManifest, PathBuf, Vec<File>, Vec<File>)>> {
+        self.read_entry_with_integrity(cancellation, false)
+    }
+
+    #[expect(
+        clippy::type_complexity,
+        reason = "Transfers the manifest and the retained file and directory handles together."
+    )]
+    fn read_entry_with_integrity(
+        &self,
+        cancellation: &CancellationToken,
+        verify_payloads: bool,
+    ) -> Result<Option<(LocalDependencyManifest, PathBuf, Vec<File>, Vec<File>)>> {
         let pointer = self.directory.join("current.json");
         match fs::symlink_metadata(&pointer) {
             Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
@@ -361,12 +364,14 @@ impl LocalDependencyCache {
             manifest.classes_bytes,
             &manifest.classes_sha256,
             cancellation,
+            verify_payloads,
         )?;
         let sources = verify_file(
             &entry.join("sources.jar"),
             manifest.sources_bytes,
             &manifest.sources_sha256,
             cancellation,
+            verify_payloads,
         )?;
         Ok(Some((
             manifest,
@@ -379,7 +384,7 @@ impl LocalDependencyCache {
 
 /// These inherited launcher controls are outside the selected SDK/argument key.
 /// Decline reuse/publication rather than changing the established fresh policy.
-pub(super) fn environment_allows_reuse(host: &super::HostEnvironment) -> bool {
+pub(super) fn environment_allows_reuse(host: &MinecraftToolchainEnvironment) -> bool {
     for name in ["_JAVA_OPTIONS", "JDK_ALTERNATE_VM"] {
         if host.present(name) {
             tracing::info!(
@@ -487,8 +492,7 @@ fn open_pointer_for_update(target: &Path) -> Result<(File, bool)> {
     Ok((pointer, existed))
 }
 
-#[cfg(windows)]
-fn valid_entry(name: &str) -> bool {
+pub(super) fn valid_entry(name: &str) -> bool {
     name.starts_with("entry-")
         && name.len() > 6
         && name.len() <= 96
@@ -549,7 +553,7 @@ fn persist_bytes(directory: &Path, prefix: &str, suffix: &str, bytes: &[u8]) -> 
 }
 
 #[cfg(windows)]
-fn read_checked(path: &Path, bound: u64) -> Result<(File, Vec<u8>)> {
+pub(super) fn read_checked(path: &Path, bound: u64) -> Result<(File, Vec<u8>)> {
     let mut file = open_read(path)?;
     let length = file.metadata()?.len();
     ensure!(length <= bound, "Cache metadata input exceeds bound");
@@ -563,19 +567,24 @@ fn read_checked(path: &Path, bound: u64) -> Result<(File, Vec<u8>)> {
 }
 
 #[cfg(windows)]
-fn verify_file(
+pub(super) fn verify_file(
     path: &Path,
     expected: u64,
     digest: &str,
     cancellation: &CancellationToken,
+    verify_payload: bool,
 ) -> Result<File> {
-    let mut phase = NfrtPreparationPhase::start("local_dependency.verify_output");
+    cancellation.bail_if_cancelled()?;
     let mut file = open_read(path)?;
-    let identity = file_identity(&file)?;
     ensure!(
         expected > 0 && expected <= MAX_OUTPUT && file.metadata()?.len() == expected,
         "Cache output length differs"
     );
+    if !verify_payload {
+        return Ok(file);
+    }
+    let mut phase = NfrtPreparationPhase::start("local_dependency.verify_output");
+    let identity = file_identity(&file)?;
     let actual = stream(&mut file, expected, None, cancellation)?;
     ensure!(
         actual == digest && file_identity(&file)? == identity && file.metadata()?.len() == expected,
@@ -584,6 +593,20 @@ fn verify_file(
     phase.work(1, expected);
     phase.success();
     Ok(file)
+}
+
+#[cfg(windows)]
+pub(super) fn lock_key(directory: &Path, cancel: &CancellationToken) -> Result<ArtifactLock> {
+    let path = directory.join("producer.lock");
+    match fs::symlink_metadata(&path) {
+        Ok(metadata) => ensure!(
+            metadata.is_file() && !is_reparse(&metadata),
+            "Unsafe cache producer lock"
+        ),
+        Err(error) if error.kind() == ErrorKind::NotFound => (),
+        Err(error) => return Err(error.into()),
+    }
+    ArtifactLock::acquire_with_cancellation(&path, "local dependency producer", cancel.clone())
 }
 
 #[cfg(windows)]

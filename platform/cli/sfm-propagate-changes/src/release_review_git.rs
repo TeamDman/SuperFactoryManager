@@ -18,6 +18,8 @@ use std::time::UNIX_EPOCH;
 
 pub(crate) fn open_review_repository(root: &Path) -> Result<gix::Repository, gix::discover::Error> {
     let mut repository = gix::discover(root)?;
+    // Release review must read the object named by each pinned ID even when
+    // the local repository has a refs/replace override.
     repository.objects.ignore_replacements = true;
     Ok(repository)
 }

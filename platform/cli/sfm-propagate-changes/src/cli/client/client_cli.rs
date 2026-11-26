@@ -14,6 +14,7 @@ use crate::cli::InvocationHomes;
 use crate::cli::jar::BranchSelector;
 use crate::cli::jar::JarUpdateClientsArgs;
 use crate::cli::jar::resolve_client_mods_dir;
+use crate::jar_build::MinecraftToolchainEnvironment;
 use crate::paths::AppHome;
 use crate::paths::CacheHome;
 use crate::prism::PrismComponent;
@@ -368,7 +369,7 @@ pub(super) fn get_instances_dir(app_home: &AppHome) -> eyre::Result<()> {
 }
 
 pub(super) fn sync_clients(
-    host: &crate::jar_build::HostEnvironment,
+    host: &MinecraftToolchainEnvironment,
     branch: BranchSelector,
     loader_selection: PrismLoaderSelection,
     java_home: Option<&Path>,

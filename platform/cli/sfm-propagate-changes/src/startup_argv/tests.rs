@@ -5,6 +5,7 @@ use super::startup_arguments::StartupArguments;
 use super::startup_fixture::StartupFixture;
 use super::startup_log_record::StartupLogRecord;
 use super::unicode_arguments;
+use crate::cli::Cli;
 use tracing_subscriber::fmt::writer::BoxMakeWriter;
 
 fn strings(values: &[&str]) -> Vec<String> {
@@ -165,7 +166,7 @@ fn builtin_parse_returns_success_to_the_entry_point() {
 
 #[test]
 fn failed_parse_returns_a_redacted_error_to_the_entry_point() {
-    let outcome = figue::from_slice::<crate::cli::Cli>(&["--unknown-startup-option=SECRET"]);
+    let outcome = figue::from_slice::<Cli>(&["--unknown-startup-option=SECRET"]);
     assert_eq!(
         finish_parse(outcome).unwrap_err().to_string(),
         "invalid command line; use --help"

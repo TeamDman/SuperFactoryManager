@@ -1,5 +1,6 @@
 use crate::cancellation::CancellationToken;
 use crate::cli::output::CliOutput;
+use crate::jar_build::MinecraftToolchainEnvironment;
 use crate::jar_build::engine::select_project_source_cache;
 use crate::java_analysis::JavaSourceWorkspace;
 use crate::java_analysis::JavaSymbolGlob;
@@ -31,7 +32,7 @@ impl SymbolProjectListArgs {
     /// Returns an error when the generated root or Java source cannot be read.
     pub fn invoke_in(
         self,
-        host: &crate::jar_build::HostEnvironment,
+        host: &MinecraftToolchainEnvironment,
         cancellation_token: &CancellationToken,
         invocation_dir: &Path,
     ) -> eyre::Result<CliOutput> {

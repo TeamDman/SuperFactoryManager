@@ -1,10 +1,15 @@
+use super::CacheCheckForgeArgs;
 use super::CacheCleanArgs;
+use super::CacheDoctorArgs;
+use super::CacheInvalidateArgs;
+use super::CacheMigrateForgeArgs;
 use super::CacheOpenArgs;
 use super::CachePathArgs;
 use super::CacheReportArgs;
 use super::CacheRootArgs;
 use super::CacheVerifyJdkArgs;
 use super::CacheVerifyRemapsArgs;
+use crate::cancellation::CancellationToken;
 use crate::cli::InvocationHomes;
 use crate::paths::InvocationDirectory;
 use facet::Facet;
@@ -26,8 +31,9 @@ impl CacheArgs {
         self,
         invocation_dir: &InvocationDirectory<'_>,
         homes: &InvocationHomes,
+        cancel: &CancellationToken,
     ) -> eyre::Result<()> {
-        self.command.invoke_in(invocation_dir, homes)
+        self.command.invoke_in(invocation_dir, homes, cancel)
     }
 }
 
@@ -45,6 +51,14 @@ pub enum CacheCommand {
     VerifyJdk(CacheVerifyJdkArgs),
     /// Full immutable output audit of managed dependency remaps.
     VerifyRemaps(CacheVerifyRemapsArgs),
+    /// Check that a named Windows development build can open all its Forge dependencies without running producers.
+    CheckForge(CacheCheckForgeArgs),
+    /// Verify cached Minecraft dependencies against their recorded hashes.
+    Doctor(CacheDoctorArgs),
+    /// Retire one dependency recipe so its next use rebuilds it.
+    Invalidate(CacheInvalidateArgs),
+    /// Adopt completed Windows Forge dependencies from a previous native build.
+    MigrateForge(CacheMigrateForgeArgs),
     /// Open the cache directory in the file explorer
     Open(CacheOpenArgs),
     /// Clean the platform cache and keep automatic logs
@@ -59,6 +73,7 @@ impl CacheCommand {
         self,
         invocation_dir: &InvocationDirectory<'_>,
         homes: &InvocationHomes,
+        cancel: &CancellationToken,
     ) -> eyre::Result<()> {
         match self {
             CacheCommand::Path(args) => args.invoke(homes.cache_home()?),
@@ -66,6 +81,10 @@ impl CacheCommand {
             CacheCommand::Report(args) => args.invoke(),
             CacheCommand::VerifyJdk(args) => args.invoke(),
             CacheCommand::VerifyRemaps(args) => args.invoke(),
+            CacheCommand::CheckForge(args) => args.invoke(invocation_dir, homes, cancel),
+            CacheCommand::Doctor(args) => args.invoke(invocation_dir, cancel),
+            CacheCommand::Invalidate(args) => args.invoke(invocation_dir, cancel),
+            CacheCommand::MigrateForge(args) => args.invoke(invocation_dir, cancel),
             CacheCommand::Open(args) => args.invoke(homes.cache_home()?),
             CacheCommand::Clean(args) => args.invoke(homes.selected_cache_home()?),
         }

@@ -1,6 +1,8 @@
 use super::*;
-use std::os::unix::fs::{PermissionsExt as _, symlink};
-use std::time::{Duration, Instant};
+use std::os::unix::fs::PermissionsExt as _;
+use std::os::unix::fs::symlink;
+use std::time::Duration;
+use std::time::Instant;
 
 fn key() -> String {
     format!("sha256:{}", "a".repeat(64))
@@ -107,14 +109,15 @@ fn linux_forge_store_rejects_corrupt_missing_extra_swapped_and_linked_payloads()
         }
         assert!(cache.recheck(&cancel).is_err(), "{mutation}");
         cache.release_producer();
-        if mutation != "swapped" {
+        if mutation == "same-size" {
+            assert!(store(fixture.path(), &cancel)?.lookup(&cancel)?);
+            assert!(store(fixture.path(), &cancel)?.audit(&cancel).is_err());
+        } else if mutation != "swapped" {
             assert!(
                 store(fixture.path(), &cancel)?.lookup(&cancel).is_err(),
                 "{mutation}"
             );
         }
-        // An equal-byte inode replacement is detected by a live reader; a new
-        // trusted-local reader has only the persisted exact-byte authority.
     }
     Ok(())
 }

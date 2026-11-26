@@ -1,5 +1,7 @@
 #[path = "source_build_checkout.rs"]
 mod source_build_checkout;
+#[cfg(test)]
+use crate::jar_build::source_build_external_inputs::StagedGradleInputs;
 use source_build_checkout::SourceBuildCheckout;
 
 #[derive(Clone, Debug)]
@@ -1954,7 +1956,7 @@ fn source_build_checkout_key(remote_url: &str, commit: &str) -> String {
 }
 
 fn materialize_source_build(
-    host: &super::HostEnvironment,
+    host: &MinecraftToolchainEnvironment,
     trust_config: &super::JavaTrustConfig,
     cancellation_token: &CancellationToken,
     checkout: SourceBuildCheckout<'_>,
@@ -2042,7 +2044,7 @@ fn protected_vox_gradle_dispatch_refuses_before_checkout_or_sdk_effects() -> eyr
 }
 
 fn materialize_cargo_source_build(
-    host: &super::HostEnvironment,
+    host: &MinecraftToolchainEnvironment,
     trust_config: &super::JavaTrustConfig,
     cancellation_token: &CancellationToken,
     checkout: SourceBuildCheckout<'_>,
@@ -2219,9 +2221,9 @@ fn run_verified_gradle_source_build(
     trust_config: &super::JavaTrustConfig,
     cancellation_token: &CancellationToken,
     source_build: &SourceBuildProvenance,
-    staged: crate::jar_build::source_build_external_inputs::StagedGradleInputs,
+    staged: StagedGradleInputs,
     tools: &VerifiedProducerToolchain,
-) -> eyre::Result<crate::jar_build::source_build_external_inputs::StagedGradleInputs> {
+) -> eyre::Result<StagedGradleInputs> {
     eyre::ensure!(
         matches!(&source_build.build_system, SourceBuildSystem::GradleWrapper)
             && !source_build.tasks.is_empty()

@@ -1,5 +1,6 @@
 //! Linux implementation of the same trusted-local historical cache authority.
 //! Append-only entries/head; no payload retirement, repair or fresh attestation.
+use crate::jar_build::MinecraftToolchainEnvironment;
 #[path = "local_dependency_linux_sources.rs"]
 mod sources;
 use super::super::local_dependency_consumption::LocalDependencyConsumption;
@@ -23,6 +24,33 @@ use std::path::PathBuf;
 const MANIFEST_BOUND: u64 = 8 * 1024 * 1024;
 const OUTPUT_BOUND: u64 = 512 * 1024 * 1024;
 
+pub(in crate::jar_build) fn verify_payloads(
+    entry: &Directory,
+    manifest: &LocalDependencyManifest,
+    cancel: &CancellationToken,
+) -> Result<()> {
+    for (name, bytes, expected) in [
+        (
+            "classes.jar",
+            manifest.classes_bytes,
+            &manifest.classes_sha256,
+        ),
+        (
+            "sources.jar",
+            manifest.sources_bytes,
+            &manifest.sources_sha256,
+        ),
+    ] {
+        let held = HeldFile::hold_published(entry, name, bytes, expected, cancel)?;
+        ensure!(
+            super::linux_io::hash(&held.file, bytes, cancel)? == *expected,
+            "Cached NeoForm {name} digest differs"
+        );
+        held.recheck(cancel)?;
+    }
+    Ok(())
+}
+
 #[derive(Debug)]
 pub(crate) struct LocalDependencyCache {
     key: LocalDependencyKey,
@@ -33,7 +61,7 @@ pub(crate) struct LocalDependencyCache {
 
 impl LocalDependencyCache {
     pub(crate) fn begin(
-        host: &crate::jar_build::HostEnvironment,
+        host: &MinecraftToolchainEnvironment,
         root: &Path,
         key: LocalDependencyKey,
         cancel: &CancellationToken,
@@ -161,9 +189,10 @@ impl LocalDependencyCache {
         if self.directory.read("current.json").is_ok() {
             // Refresh never replaces historical evidence or copies a second
             // identical payload pair. Different/corrupt bytes remain diagnosed.
-            let Some((existing, _, held)) = self.read_entry(cancel)? else {
+            let Some((existing, entry, held)) = self.read_entry(cancel)? else {
                 return Ok(None);
             };
+            verify_payloads(&entry, &existing, cancel)?;
             ensure!(
                 existing.classes_sha256 == manifest.classes_sha256
                     && existing.sources_sha256 == manifest.sources_sha256,
@@ -298,13 +327,7 @@ impl LocalDependencyCache {
         let pointer = HeldFile::capture(&self.directory, "current.json", 4096, cancel)?;
         super::linux_io::readonly_owned(&pointer.file)?;
         let name: String = facet_json::from_slice(&pointer.content(cancel)?)?;
-        ensure!(
-            name.starts_with("entry-")
-                && name.len() <= 96
-                && name.len() > 6
-                && name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-'),
-            "unsafe cache entry name"
-        );
+        ensure!(super::valid_entry(&name), "unsafe cache entry name");
         let entry = self.directory.child(&name, false)?;
         let (manifest, mut held) = self.read_payload(&entry, cancel)?;
         held.push(pointer);
@@ -326,17 +349,20 @@ impl LocalDependencyCache {
             raw == facet_json::to_string(&manifest)?.as_bytes(),
             "cache manifest is noncanonical"
         );
-        let classes = HeldFile::capture(entry, "classes.jar", OUTPUT_BOUND, cancel)?;
-        let sources = HeldFile::capture(entry, "sources.jar", OUTPUT_BOUND, cancel)?;
-        ensure!(
-            classes.bytes == manifest.classes_bytes
-                && classes.digest == manifest.classes_sha256
-                && sources.bytes == manifest.sources_bytes
-                && sources.digest == manifest.sources_sha256,
-            "cache outputs differ from producer receipts"
-        );
-        super::linux_io::readonly_owned(&classes.file)?;
-        super::linux_io::readonly_owned(&sources.file)?;
+        let classes = HeldFile::hold_published(
+            entry,
+            "classes.jar",
+            manifest.classes_bytes,
+            &manifest.classes_sha256,
+            cancel,
+        )?;
+        let sources = HeldFile::hold_published(
+            entry,
+            "sources.jar",
+            manifest.sources_bytes,
+            &manifest.sources_sha256,
+            cancel,
+        )?;
         Ok((manifest, vec![meta, classes, sources]))
     }
 

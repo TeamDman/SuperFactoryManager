@@ -1,9 +1,10 @@
 // Captured schema-4 development inputs are not released schema-2 recipes.
 // Keep the checked owner alive throughout planning and execution.
+use crate::source_projection::native_project_target::NativeProjectReceipt;
 #[derive(Debug, Facet)]
 pub(crate) struct DevelopmentBuildReport {
     schema: String,
-    preparation: source_projection::native_project_target::NativeProjectReceipt,
+    preparation: NativeProjectReceipt,
     java_release: u32,
     tool_jvm_major: u32,
     actual_sdk_identity: String,
@@ -18,7 +19,7 @@ pub(crate) struct DevelopmentBuildReport {
 }
 
 fn prepare_development_identity(
-    project: source_projection::catalog_owned_project::CatalogOwnedProject,
+    project: CatalogOwnedProject,
     profile: &str,
 ) -> eyre::Result<BuildProjectIdentity> {
     use crate::source_projection::native_project_target::NativeProjectTarget;
@@ -90,7 +91,7 @@ mod projection_client_launch_tests {
 }
 
 pub(crate) fn invoke_development_project(
-    project: source_projection::catalog_owned_project::CatalogOwnedProject,
+    project: CatalogOwnedProject,
     profile: &str,
     options: &NamedCompileOptions,
     package: bool,

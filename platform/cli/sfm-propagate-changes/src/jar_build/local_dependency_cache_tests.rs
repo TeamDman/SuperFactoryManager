@@ -2,6 +2,10 @@
 
 use super::*;
 use crate::artifact_lock::ArtifactLockWaitPolicy;
+use crate::jar_build::MinecraftToolchainEnvironment;
+use crate::jar_build::neoform_cache_maintenance::NEOFORM_CACHE_DIRECTORY;
+use crate::jar_build::neoform_cache_maintenance::doctor_neoform_cache;
+use crate::jar_build::neoform_cache_maintenance::invalidate_neoform_cache;
 use std::sync::mpsc;
 use std::time::Duration;
 
@@ -9,7 +13,7 @@ fn fixture_cache() -> Result<(tempfile::TempDir, LocalDependencyCache)> {
     let fixture = tempfile::tempdir()?;
     let cache = LocalDependencyCache::begin(
         &Default::default(),
-        &fixture.path().join("dependency-cache"),
+        &fixture.path().join(NEOFORM_CACHE_DIRECTORY),
         super::super::local_dependency_key::fixture_key(),
         &CancellationToken::new(),
     )?;
@@ -100,18 +104,36 @@ fn canonical_dependency_entry_retains_leaf_and_ancestor_protection() -> Result<(
 }
 
 #[test]
-fn corrupt_dependency_classes_are_rejected_without_destroying_evidence() -> Result<()> {
+fn doctor_detects_same_length_corruption_while_ordinary_lookup_trusts_publication() -> Result<()> {
     let (fixture, cache) = fixture_cache()?;
     let (entry, raw_manifest) = seed_entry(&cache, "entry-corrupt")?;
     let pointer = fs::read(cache.directory.join("current.json"))?;
-    // Same length ensures a size-only cache would incorrectly accept this.
+    let key = cache.key.digest();
+    let directory = cache.directory.clone();
     fs::write(entry.join("classes.jar"), b"clazzez")?;
-    assert!(cache.read_entry(&CancellationToken::new()).is_err());
+    assert!(cache.read_entry(&CancellationToken::new())?.is_some());
+    assert!(
+        cache
+            .read_entry_with_integrity(&CancellationToken::new(), true)
+            .is_err()
+    );
     assert_eq!(fs::read(entry.join("classes.jar"))?, b"clazzez");
     assert_eq!(fs::read(entry.join("sources.jar"))?, b"sources");
     assert_eq!(fs::read(entry.join("manifest.json"))?, raw_manifest);
     assert_eq!(fs::read(cache.directory.join("current.json"))?, pointer);
     drop(cache);
+    let cancel = CancellationToken::new();
+    assert!(doctor_neoform_cache(fixture.path(), Some(&key), &cancel).is_err());
+    fs::write(entry.join("classes.jar"), b"classes")?;
+    assert_eq!(
+        doctor_neoform_cache(fixture.path(), None, &cancel)?,
+        [key.clone()]
+    );
+    assert!(invalidate_neoform_cache(fixture.path(), "../outside", &cancel).is_err());
+    assert!(invalidate_neoform_cache(fixture.path(), &key, &cancel)?);
+    assert!(!invalidate_neoform_cache(fixture.path(), &key, &cancel)?);
+    assert!(!directory.join("current.json").exists());
+    assert_eq!(fs::read(entry.join("classes.jar"))?, b"classes");
     drop(fixture);
     Ok(())
 }
@@ -419,7 +441,7 @@ fn inherited_jvm_control_presence_declines_cache_without_poisoning() -> Result<(
         Some(("JDK_ALTERNATE_VM", "")),
         Some(("JDK_ALTERNATE_VM", "fixture-vm")),
     ] {
-        let mut host = crate::jar_build::HostEnvironment::default();
+        let mut host = MinecraftToolchainEnvironment::default();
         if let Some((name, value)) = setting {
             host.observe(name.as_ref(), value.as_ref());
         }
