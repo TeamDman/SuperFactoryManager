@@ -1,5 +1,6 @@
 use super::super::logging_init::configured_subscriber;
 use super::*;
+use crate::cli::Cli;
 use crate::cli::InvocationHomes;
 use crate::paths::AppHome;
 use crate::paths::CacheHome;
@@ -51,8 +52,8 @@ fn latest(directory: &Path) -> Result<LatestLog> {
 
 #[test]
 fn default_debug_file_preserves_terminal_and_explicit_level_configuration() -> Result<()> {
-    let parse = |args: &[&str]| -> Result<crate::cli::Cli> {
-        Ok(figue::from_slice::<crate::cli::Cli>(args)
+    let parse = |args: &[&str]| -> Result<Cli> {
+        Ok(figue::from_slice::<Cli>(args)
             .into_result()
             .map_err(|_| eyre::eyre!("fixture parse failed"))?
             .get_silent())
@@ -190,6 +191,43 @@ fn explicit_file_appends_and_never_truncates_existing_records() -> Result<()> {
     assert!(fs::read(&path)?.starts_with(old));
     assert_eq!(events(&path)?.len(), 2);
     assert!(!dir.path().join("latest.json").exists());
+    Ok(())
+}
+
+#[cfg(windows)]
+#[test]
+fn opening_a_shared_log_waits_for_the_current_record_writer() -> Result<()> {
+    use std::sync::mpsc;
+
+    let dir = tempfile::tempdir()?;
+    let path = dir.path().join("shared.ndjson");
+    fs::write(&path, b"unfinished")?;
+    let writer = File::options().read(true).write(true).open(&path)?;
+    writer.lock()?;
+    let settings = LoggingConfig::new(LevelFilter::ERROR, Some(path.clone()));
+    std::thread::scope(|threads| -> Result<()> {
+        let (ready, started) = mpsc::sync_channel(0);
+        let (completed, waiting) = mpsc::channel();
+        threads.spawn(move || {
+            ready.send(()).unwrap();
+            completed
+                .send(prepare(&settings, &CancellationToken::new()))
+                .unwrap();
+        });
+        started.recv()?;
+        let premature = waiting.recv_timeout(Duration::from_millis(100));
+        writer.unlock()?;
+        ensure!(
+            matches!(premature, Err(mpsc::RecvTimeoutError::Timeout)),
+            "shared-log initialization returned while the previous writer still held its byte-range lock"
+        );
+        ensure!(
+            waiting.recv()??.is_some(),
+            "explicit log destination unavailable"
+        );
+        Ok(())
+    })?;
+    assert_eq!(fs::read(path)?, b"unfinished\n");
     Ok(())
 }
 

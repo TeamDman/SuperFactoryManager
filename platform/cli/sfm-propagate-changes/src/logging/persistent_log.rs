@@ -133,8 +133,10 @@ pub(super) fn prepare(
         .create(true)
         .open(path)
         .wrap_err_with(|| format!("could not append persistent log {}", path.display()))?;
+    lock(&file, Some(cancellation))?;
     regular(path, &file)?;
-    if file.metadata()?.len() <= 4096 {
+    let length = file.metadata()?.len();
+    if length <= 4096 {
         let mut bytes = Vec::new();
         (&file).take(4097).read_to_end(&mut bytes)?;
         let recognized = facet_json::from_slice::<LatestLog>(&bytes)
@@ -144,11 +146,9 @@ pub(super) fn prepare(
             "SFM latest.json discovery metadata cannot be used as an explicit log file"
         );
     }
-    lock(&file, Some(cancellation))?;
-    regular(path, &file)?;
     // Keep a killed writer's bytes, but do not concatenate a new JSON event
     // onto its incomplete final line. This uses the same record lock.
-    if file.metadata()?.len() > 0 {
+    if length > 0 {
         let mut reader = &file;
         reader.seek(SeekFrom::End(-1))?;
         let mut last = [0];
