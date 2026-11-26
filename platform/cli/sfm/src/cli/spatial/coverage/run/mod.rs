@@ -1,0 +1,5 @@
+mod sfm_spatial_coverage_run_cli;
+mod spatial_coverage_invocation_output;
+mod spatial_coverage_run_output;
+
+pub use sfm_spatial_coverage_run_cli::SpatialCoverageRunArgs;
