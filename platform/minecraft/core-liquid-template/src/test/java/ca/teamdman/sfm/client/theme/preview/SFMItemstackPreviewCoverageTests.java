@@ -61,7 +61,7 @@ class SFMItemstackPreviewCoverageTests {
     /** Opt-in real-tree test: no file contents are read, and traversal never follows links. */
     @Test void repositoryCoverage() throws Exception {
         String configured=System.getenv("SFM_ICON_COVERAGE_ROOT");
-        Assumptions.assumeTrue(configured!=null,"Run scripts/analyze-itemstack-icon-coverage.ps1 for a real repository audit");
+        Assumptions.assumeTrue(configured!=null,"Pass --icon-coverage-run to sfm-propagate-changes test run for a repository audit");
         Path root=Path.of(configured).toRealPath();
         assertTrue(Files.exists(root.resolve(".git")),"Coverage root must be the Git worktree root");
         Path reports=root.resolve("platform/minecraft/build/itemstack-icon-coverage").normalize();

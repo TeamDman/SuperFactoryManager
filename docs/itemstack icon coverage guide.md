@@ -3,7 +3,7 @@
 From the **1.19.2 repository root**, using PowerShell 7:
 
 ```powershell
-./scripts/analyze-itemstack-icon-coverage.ps1 -Run before
+sfm-propagate-changes test run --projection sfm-dev/mc-1.19.2 --icon-coverage-run before
 ```
 
 This compiles current Java and runs the coverage tests without launching the
@@ -40,7 +40,7 @@ the current title-screen/world context. User theme files are not loaded or edite
 4. Run again with a separate label:
 
 ```powershell
-./scripts/analyze-itemstack-icon-coverage.ps1 -Run after
+sfm-propagate-changes test run --projection sfm-dev/mc-1.19.2 --icon-coverage-run after
 ```
 
 Compare both summaries. Live files can be added/removed by compilation or other

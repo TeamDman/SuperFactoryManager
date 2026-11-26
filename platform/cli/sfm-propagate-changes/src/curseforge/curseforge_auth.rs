@@ -7,7 +7,6 @@ use crate::one_password::OnePasswordSecretReference;
 use chrono::Utc;
 use eyre::Context;
 use facet::Facet;
-use std::env;
 use std::fs::read_dir;
 use std::io::ErrorKind;
 use std::path::Path;
@@ -101,19 +100,34 @@ pub fn parse_discovery_ttl(value: &str) -> eyre::Result<Duration> {
     Ok(duration)
 }
 
-fn auth_root() -> eyre::Result<PathBuf> {
-    eyre::ensure!(
-        cfg!(windows),
-        "Persistent discovery login currently requires Windows; use CURSEFORGE_CORE_API_KEY for an explicit process credential"
-    );
-    // Keep credential storage independent of the configurable application home,
-    // which may be inside a repository.
-    let dirs = directories_next::ProjectDirs::from("", "teamdman", "sfm-propagate-changes")
-        .ok_or_else(|| eyre::eyre!("Cannot determine private credential storage directory"))?;
-    Ok(dirs
-        .data_local_dir()
-        .join("credentials")
-        .join("curseforge-discovery"))
+#[derive(Debug, Default)]
+pub struct CurseforgeDiscovery {
+    pub(super) inherited_key: Option<CurseforgeApiSecret>,
+    directory: Option<PathBuf>,
+}
+
+impl CurseforgeDiscovery {
+    #[must_use]
+    pub fn new(key: Option<&std::ffi::OsStr>, local_data: Option<&Path>) -> Self {
+        Self {
+            inherited_key: key
+                .and_then(std::ffi::OsStr::to_str)
+                .and_then(|value| CurseforgeApiSecret::new(value).ok()),
+            directory: local_data.map(|path| path.join("credentials").join("curseforge-discovery")),
+        }
+    }
+
+    fn root(&self) -> eyre::Result<&Path> {
+        eyre::ensure!(
+            cfg!(windows),
+            "Persistent discovery login currently requires Windows; use CURSEFORGE_CORE_API_KEY for an explicit process credential"
+        );
+        // Keep credential storage independent of the configurable application home,
+        // which may be inside a repository.
+        self.directory
+            .as_deref()
+            .ok_or_else(|| eyre::eyre!("Cannot determine private credential storage directory"))
+    }
 }
 
 fn lease_paths(root: &Path) -> eyre::Result<Vec<PathBuf>> {
@@ -161,11 +175,13 @@ fn read_lease(path: &Path) -> eyre::Result<Lease> {
 ///
 /// # Errors
 /// Returns an error when no valid lease exists or storage cannot be read securely.
-pub fn load_discovery_credential() -> eyre::Result<CurseforgeCoreCredential> {
-    let root = auth_root()?;
+pub fn load_discovery_credential(
+    discovery: &CurseforgeDiscovery,
+) -> eyre::Result<CurseforgeCoreCredential> {
+    let root = discovery.root()?;
     let now = Utc::now().timestamp();
     let mut selected: Option<(PathBuf, Lease)> = None;
-    for path in lease_paths(&root)? {
+    for path in lease_paths(root)? {
         let lease = read_lease(&path)?;
         if lease.validate(now).is_err() {
             continue;
@@ -197,10 +213,15 @@ pub fn load_discovery_credential() -> eyre::Result<CurseforgeCoreCredential> {
 ///
 /// # Errors
 /// Returns an error if secret acquisition, secure storage or scheduled cleanup fails.
-pub fn discovery_login(ttl: &str, op_secret: Option<&str>) -> eyre::Result<String> {
+pub fn discovery_login(
+    discovery: &CurseforgeDiscovery,
+    executable: &Path,
+    ttl: &str,
+    op_secret: Option<&str>,
+) -> eyre::Result<String> {
     let ttl = parse_discovery_ttl(ttl)?;
-    let root = auth_root()?;
-    native::prepare(&root)?;
+    let root = discovery.root()?;
+    native::prepare(root)?;
     let reference = OnePasswordSecretReference::new(
         op_secret.unwrap_or(DEFAULT_OP_CORE_API_KEY_SECRET_REFERENCE),
     )?;
@@ -219,13 +240,7 @@ pub fn discovery_login(ttl: &str, op_secret: Option<&str>) -> eyre::Result<Strin
     let payload = facet_json::to_string(&lease)
         .map_err(|_sensitive_error| eyre::eyre!("Cannot encode discovery lease"))?;
     let name = format!("lease-{:032x}.bin", rand::random::<u128>());
-    native::write(
-        &root,
-        &name,
-        expires,
-        payload.as_bytes(),
-        &env::current_exe()?,
-    )?;
+    native::write(root, &name, expires, payload.as_bytes(), executable)?;
     Ok(format!(
         "Discovery authenticated until {}. This expires the local lease, not the underlying API key.",
         expires.to_rfc3339()
@@ -236,9 +251,9 @@ pub fn discovery_login(ttl: &str, op_secret: Option<&str>) -> eyre::Result<Strin
 ///
 /// # Errors
 /// Returns an error if private storage cannot be inspected.
-pub fn discovery_status() -> eyre::Result<String> {
-    let root = auth_root()?;
-    let paths = lease_paths(&root)?;
+pub fn discovery_status(discovery: &CurseforgeDiscovery) -> eyre::Result<String> {
+    let root = discovery.root()?;
+    let paths = lease_paths(root)?;
     if paths.is_empty() {
         return Ok(format!(
             "Discovery: not authenticated. {DISCOVERY_LOGIN_HINT}"
@@ -267,15 +282,15 @@ pub fn discovery_status() -> eyre::Result<String> {
 ///
 /// # Errors
 /// Returns an error if deletion or task removal fails.
-pub fn discovery_logout() -> eyre::Result<usize> {
-    let root = auth_root()?;
-    let paths = lease_paths(&root)?;
+pub fn discovery_logout(discovery: &CurseforgeDiscovery) -> eyre::Result<usize> {
+    let root = discovery.root()?;
+    let paths = lease_paths(root)?;
     for path in &paths {
         let name = path
             .file_name()
             .and_then(|name| name.to_str())
             .ok_or_else(|| eyre::eyre!("Invalid lease filename"))?;
-        native::remove(&root, name)?;
+        native::remove(root, name)?;
     }
     Ok(paths.len())
 }
@@ -284,9 +299,9 @@ pub fn discovery_logout() -> eyre::Result<usize> {
 ///
 /// # Errors
 /// Returns an error for invalid identities or failed file/task cleanup.
-pub fn discovery_cleanup(name: &str) -> eyre::Result<()> {
+pub fn discovery_cleanup(discovery: &CurseforgeDiscovery, name: &str) -> eyre::Result<()> {
     eyre::ensure!(valid_lease_name(name), "Invalid discovery lease identity");
-    native::remove(&auth_root()?, name)
+    native::remove(discovery.root()?, name)
 }
 
 #[cfg(not(windows))]
@@ -371,10 +386,13 @@ mod tests {
             .map(PathBuf::from)
             .expect("Set SFM_AUTH_TEST_CLI to the newly built CLI, not this test binary");
         assert!(executable.is_file());
-        let root = auth_root().unwrap();
+        let dirs =
+            directories_next::ProjectDirs::from("", "teamdman", "sfm-propagate-changes").unwrap();
+        let discovery = CurseforgeDiscovery::new(None, Some(dirs.data_local_dir()));
+        let root = discovery.root().unwrap();
         let first = format!("lease-{:032x}.bin", rand::random::<u128>());
         let second = format!("lease-{:032x}.bin", rand::random::<u128>());
-        native::prepare(&root).unwrap();
+        native::prepare(root).unwrap();
         let now = Utc::now();
         let expires = now + chrono::Duration::seconds(25);
         let payload = Lease {
@@ -385,7 +403,7 @@ mod tests {
             api_key: "DUMMY-LEASE-INTEGRATION-NOT-A-REAL-SECRET".to_owned(),
         };
         let json = facet_json::to_string(&payload).unwrap();
-        native::write(&root, &first, expires, json.as_bytes(), &executable).unwrap();
+        native::write(root, &first, expires, json.as_bytes(), &executable).unwrap();
         let path = root.join(&first);
         let ciphertext = std::fs::read(&path).unwrap();
         assert!(
@@ -416,8 +434,8 @@ mod tests {
         let renewed_exists = root.join(&second).is_file();
         let task_removed = native::inspect(&first).is_err();
         // Always clean our exact test leases before asserting scheduler results.
-        native::remove(&root, &first).unwrap();
-        native::remove(&root, &second).unwrap();
+        native::remove(root, &first).unwrap();
+        native::remove(root, &second).unwrap();
         assert!(removed, "scheduled action must delete its lease");
         assert!(task_removed, "scheduled action must unregister itself");
         assert!(renewed_exists, "older task must not delete a newer lease");

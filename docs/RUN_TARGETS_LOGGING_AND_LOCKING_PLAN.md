@@ -554,7 +554,7 @@ Latest working-tree validation evidence:
 
 For each implementation step:
 
-- Run `platform/cli/sfm-propagate-changes/check-all.ps1` from the CLI crate directory.
+- Run `sfm-propagate-changes dev check` from the checkout.
 - Run focused CLI parse/unit tests for changed selector behavior.
 - Run `sfm-propagate-changes.exe git merge` after committing the oldest-branch change.
 - Confirm all version worktrees are clean after propagation.

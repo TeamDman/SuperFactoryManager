@@ -6,7 +6,7 @@ Both exact-loader official/projected runtime pairs passed on 30 September 2026. 
 
 This closes a bounded evidence gap in the existing command-registration comparison: evaluating the registered permission predicates and exercising one harmless command effect against a nonempty cache. It uses unchanged official and checked-in projected SFM 4.34.0 JARs on exact Minecraft 1.19.2 / Forge 43.4.0 and Minecraft 26.1.2 / NeoForge 26.1.2.72. It adds no production code, dependency, loader acquisition, release selection, publication, tag, default-branch change or old-branch retirement. All world mutations belong to new isolated scratch servers.
 
-The runner and pinned input hashes are in [the server witness guide](../../scripts/release-server-witness/README.md). The living [source-projection plan](sfm-main-source-projection-plan.md) owns broader SP-05 and migration acceptance. The earlier structural command snapshot remains separate evidence; a tree with matching node names alone does not prove permission or execution parity.
+The runner and pinned input hashes are in [the server witness guide](4.34.0-server-witness.md). The living [source-projection plan](sfm-main-source-projection-plan.md) owns broader SP-05 and migration acceptance. The earlier structural command snapshot remains separate evidence; a tree with matching node names alone does not prove permission or execution parity.
 
 ## Honest command-source contexts
 

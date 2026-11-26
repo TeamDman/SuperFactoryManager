@@ -1,8 +1,4 @@
-//! Invocation-held direct readers for a completed Forge runtime snapshot.
-//!
-//! Publication owns the content check. A live client holds every selected
-//! file against write/delete and the selected directory ancestry against
-//! replacement. Unselected roots stay outside the client classpath.
+//! Verified classes and resources held for a running Minecraft JVM.
 use super::BuildSnapshotReceipt;
 use super::canonical_directory;
 use super::source_capture::SnapshotSourceCapture;
@@ -23,9 +19,6 @@ impl SharedRuntimeSnapshot {
         selected: &[&str],
         cancellation: &CancellationToken,
     ) -> Result<Option<Self>> {
-        // The named Forge mod route can accept distinct class and resource
-        // roots, including the normal client's GameTest source set. Other run
-        // shapes retain their private merged session copy.
         if selected != ["staged-resources", "classes"]
             && selected
                 != [
@@ -39,9 +32,16 @@ impl SharedRuntimeSnapshot {
         }
         snapshot.managed_recheck()?;
         let mut names = BTreeSet::new();
+        let mut directories = BTreeSet::new();
         let mut roots = Vec::new();
         for root in selected {
             let prefix = format!("project/{root}/");
+            directories.extend(
+                snapshot
+                    .directories
+                    .iter()
+                    .filter_map(|path| path.strip_prefix(&prefix).map(str::to_lowercase)),
+            );
             for path in snapshot.files.keys() {
                 if let Some(relative) = path.strip_prefix(&prefix) {
                     // The old merged directory chose the later root for a
@@ -57,12 +57,15 @@ impl SharedRuntimeSnapshot {
             }
             roots.push(path);
         }
+        if !names.is_disjoint(&directories) {
+            return Ok(None);
+        }
         let Some(mut capture) =
             SnapshotSourceCapture::prepare(&snapshot.snapshot_dir.join("project"), cancellation)?
         else {
             return Ok(None);
         };
-        if !capture.hold_selected_without_hash(snapshot, selected, cancellation)? {
+        if !capture.hold_selected(snapshot, selected, cancellation)? {
             return Ok(None);
         }
         Ok(Some(Self { roots, capture }))
@@ -101,7 +104,7 @@ mod tests {
     use crate::jdk::ResolvedJava;
     use std::fs;
 
-    fn fixture(collision: bool) -> Result<(tempfile::TempDir, BuildSnapshotReceipt)> {
+    fn fixture(collision: Option<&str>) -> Result<(tempfile::TempDir, BuildSnapshotReceipt)> {
         let temporary = tempfile::tempdir()?;
         let minecraft = temporary.path().join("projection");
         let cache = minecraft.join("build/sfm-toolchain/fixture");
@@ -113,8 +116,10 @@ mod tests {
         fs::write(project.join("classes/Main.class"), b"class")?;
         fs::write(project.join("staged-resources/mods.toml"), b"resource")?;
         fs::write(project.join("gametest/classes/GameTest.class"), b"test")?;
-        if collision {
-            fs::write(project.join("staged-resources/main.class"), b"overlap")?;
+        if let Some(relative) = collision {
+            let path = project.join("staged-resources").join(relative);
+            fs::create_dir_all(path.parent().unwrap())?;
+            fs::write(path, b"overlap")?;
         }
         let java = ResolvedJava {
             executable: minecraft.join("sdk/bin/java.exe"),
@@ -138,7 +143,7 @@ mod tests {
 
     #[test]
     fn held_roots_prevent_selected_writes_and_detect_new_names() -> Result<()> {
-        let (_temporary, snapshot) = fixture(false)?;
+        let (_temporary, snapshot) = fixture(None)?;
         let token = CancellationToken::new();
         let selected = ["staged-resources", "classes"];
         let held = SharedRuntimeSnapshot::acquire(&snapshot, &selected, &token)?.unwrap();
@@ -160,12 +165,47 @@ mod tests {
     }
 
     #[test]
+    fn headless_uses_verified_game_test_roots_and_a_private_world() -> Result<()> {
+        let (_temporary, snapshot) = fixture(None)?;
+        let selected = [
+            "staged-resources",
+            "classes",
+            "gametest/resources",
+            "gametest/classes",
+        ];
+        let token = CancellationToken::new();
+        let session = RuntimeSession::prepare_shared(
+            &snapshot,
+            "runGameTestServer",
+            &selected,
+            None,
+            None,
+            false,
+            &token,
+        )?
+        .expect("distinct GameTest roots should be held through the headless run");
+        assert_eq!(session.shared_roots().unwrap().len(), 4);
+        assert!(session.receipt.state_dir().is_dir());
+        assert_eq!(fs::read_dir(session.receipt.mod_root())?.count(), 0);
+        let test_class = snapshot
+            .snapshot_dir
+            .join("project/gametest/classes/GameTest.class");
+        assert!(fs::write(&test_class, b"edit").is_err());
+        drop(session);
+        fs::write(test_class, b"edit")?;
+        assert!(SharedRuntimeSnapshot::acquire(&snapshot, &selected, &token).is_err());
+        Ok(())
+    }
+
+    #[test]
     fn overlap_and_missing_inputs_fall_back_without_session_publication() -> Result<()> {
-        let (_temporary, collision) = fixture(true)?;
         let token = CancellationToken::new();
         let selected = ["staged-resources", "classes"];
-        assert!(SharedRuntimeSnapshot::acquire(&collision, &selected, &token)?.is_none());
-        let (_temporary, missing) = fixture(false)?;
+        for path in ["main.class", "main.class/nested"] {
+            let (_temporary, collision) = fixture(Some(path))?;
+            assert!(SharedRuntimeSnapshot::acquire(&collision, &selected, &token)?.is_none());
+        }
+        let (_temporary, missing) = fixture(None)?;
         fs::remove_file(missing.snapshot_dir.join("project/classes/Main.class"))?;
         assert!(SharedRuntimeSnapshot::acquire(&missing, &selected, &token)?.is_none());
         assert!(missing.recheck().is_err());
@@ -174,7 +214,7 @@ mod tests {
 
     #[test]
     fn shared_session_retains_private_state_without_copying_mod_payloads() -> Result<()> {
-        let (_temporary, snapshot) = fixture(false)?;
+        let (_temporary, snapshot) = fixture(None)?;
         let token = CancellationToken::new();
         let selected = ["staged-resources", "classes"];
         let session = RuntimeSession::prepare_shared(
@@ -204,7 +244,7 @@ mod tests {
 
     #[test]
     fn normal_client_holds_all_four_roots_without_a_private_mod_copy() -> Result<()> {
-        let (_temporary, snapshot) = fixture(false)?;
+        let (_temporary, snapshot) = fixture(None)?;
         let token = CancellationToken::new();
         let selected = [
             "staged-resources",

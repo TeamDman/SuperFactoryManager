@@ -2,7 +2,7 @@
 
 The retained exact-loader server witnesses have matching `sfm-server.toml` bytes in all ten official/projected pairs. Four targets generated the file independently in separate boot roots. Six targets inherited it from the same official seed world, so their equality is a weaker check.
 
-The read-only [comparison helper](../../scripts/release-server-witness/Compare-ReleaseServerConfig.ps1) accepts one explicit witness root and expected target. It checks the four-boot `PASS` report and exact-loader/JAR identities. It then hashes the SFM server config from official seed, official control, projected candidate and official reverse. It fails if any file is missing or any bytes differ. Its JSON output contains no local path.
+The read-only [comparison helper](4.34.0-server-witness.md) accepts one explicit witness root and expected target. It checks the four-boot `PASS` report and exact-loader/JAR identities. It then hashes the SFM server config from official seed, official control, projected candidate and official reverse. It fails if any file is missing or any bytes differ. Its JSON output contains no local path.
 
 | Target | Generation | Bytes | SHA-256 on all four boots | Witness report SHA-256 |
 | --- | --- | ---: | --- | --- |
@@ -17,6 +17,6 @@ The read-only [comparison helper](../../scripts/release-server-witness/Compare-R
 | 1.21.1 | Independent boot | 1,361 | `799bb1944ee44357c88012b803298896fb359569c77cda9d06fb4445dd8a1406` | `3596731124153e3768623c9453bc97b563e82abcc7e60da88da6d9d1be2934f5` |
 | 26.1.2 | Independent boot | 1,361 | `799bb1944ee44357c88012b803298896fb359569c77cda9d06fb4445dd8a1406` | `947b6591d17708fe4ba764b02202f20f5876e390395ca4517172d7315abe4907` |
 
-The [server witness runner](../../scripts/release-server-witness/Run-ReleaseServerWitness.ps1) copies the official seed world into both comparison boots. Through 1.20.3, that world contains `serverconfig/sfm-server.toml`; those six pairs therefore show that neither boot changed inherited bytes. From 1.20.4 onward, the file is in each boot root's `config` directory, which the runner does not copy. Those four pairs show independent generation of the same bytes. No SFM common config TOML was present in the inspected server witness roots. No client-private settings or user saves were inspected, and no server was launched for this comparison.
+The [server witness runner](4.34.0-server-witness.md) copies the official seed world into both comparison boots. Through 1.20.3, that world contains `serverconfig/sfm-server.toml`; those six pairs therefore show that neither boot changed inherited bytes. From 1.20.4 onward, the file is in each boot root's `config` directory, which the runner does not copy. Those four pairs show independent generation of the same bytes. No SFM common config TOML was present in the inspected server witness roots. No client-private settings or user saves were inspected, and no server was launched for this comparison.
 
 This check covers one generated SFM server config per target. It does not prove that every setting was exercised, that arbitrary user edits migrate, or that other config categories match.

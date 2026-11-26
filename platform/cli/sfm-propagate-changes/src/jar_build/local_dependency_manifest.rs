@@ -39,7 +39,7 @@ impl LocalDependencyManifest {
         let manifest = Self {
             schema: SCHEMA.to_owned(),
             key: key.digest(),
-            key_descriptor_json: key.descriptor_json.clone(),
+            key_descriptor_json: key.descriptor_json().to_owned(),
             production_contract_sha256: prepared.contract_identity(),
             production_origin: ORIGIN.to_owned(),
             production_receipts_json: facet_json::to_string(&receipts)?,
@@ -53,12 +53,11 @@ impl LocalDependencyManifest {
     }
 
     pub(super) fn validate(&self, key: &LocalDependencyKey) -> Result<()> {
-        key.validate()?;
         ensure!(
             self.schema == SCHEMA
                 && self.production_origin == ORIGIN
                 && self.key == key.digest()
-                && self.key_descriptor_json == key.descriptor_json
+                && self.key_descriptor_json == key.descriptor_json()
                 && !self.production_receipts_json.is_empty()
                 && self.production_receipts_json.len() <= 128 * 1024,
             "Local dependency manifest schema, input descriptor or origin differs"
@@ -74,7 +73,7 @@ impl LocalDependencyManifest {
             facet_json::to_string(&receipts)? == self.production_receipts_json,
             "Local dependency production receipts are not exact canonical typed JSON"
         );
-        let (recipe, lock, sdk) = key.producer_binding()?;
+        let (recipe, lock, sdk) = key.producer_binding();
         ensure!(
             receipts[0].scope.recipe_id == recipe
                 && receipts[0].scope.source_lock_sha256 == lock
@@ -143,15 +142,15 @@ pub(super) fn fixture_manifest(
     use crate::source_projection::nfrt_producer_output_receipt::NfrtProducerDeclaration;
     use crate::source_projection::nfrt_producer_output_receipt::NfrtProducerScope;
     use crate::source_projection::provenance::sha256;
-    let (recipe, lock, sdk) = key.producer_binding().unwrap();
+    let (recipe, lock, sdk) = key.producer_binding();
     let scope = NfrtProducerScope {
         invocation_id: "fixture-completed-owner".to_owned(),
         prepared_contract_sha256: sha256(b"historical actual prepared contract"),
         project_preparation_sha256: sha256(b"historical sfm source"),
-        source_lock_sha256: lock,
-        recipe_id: recipe,
+        source_lock_sha256: lock.to_owned(),
+        recipe_id: recipe.to_owned(),
         graph_plan_sha256: sha256(b"actual graph"),
-        tool_sdk_sha256: sdk,
+        tool_sdk_sha256: sdk.to_owned(),
     };
     let receipts = [
         ("compiledWithNeoForge", "JAR", classes),
@@ -180,7 +179,7 @@ pub(super) fn fixture_manifest(
     LocalDependencyManifest {
         schema: SCHEMA.to_owned(),
         key: key.digest(),
-        key_descriptor_json: key.descriptor_json.clone(),
+        key_descriptor_json: key.descriptor_json().to_owned(),
         production_contract_sha256: scope.prepared_contract_sha256,
         production_origin: ORIGIN.to_owned(),
         production_receipts_json: facet_json::to_string(&receipts).unwrap(),

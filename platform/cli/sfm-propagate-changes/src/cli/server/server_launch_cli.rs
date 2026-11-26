@@ -2,6 +2,7 @@ use crate::cli::jar::BranchSelector;
 use crate::paths::AppHome;
 use facet::Facet;
 use figue as args;
+use std::ffi::OsStr;
 use std::path::PathBuf;
 
 /// Arguments for launching tracked servers.
@@ -19,7 +20,18 @@ impl ServerLaunchArgs {
     /// # Errors
     ///
     /// Returns an error if selected tracked servers cannot be launched.
-    pub fn invoke(self, app_home: &AppHome) -> eyre::Result<()> {
-        super::server_cli::launch_servers(self.branch, self.java_home.as_deref(), app_home)
+    pub fn invoke(
+        self,
+        host: &crate::jar_build::HostEnvironment,
+        app_home: &AppHome,
+        search_path: &OsStr,
+    ) -> eyre::Result<()> {
+        super::server_cli::launch_servers(
+            host,
+            self.branch,
+            self.java_home.as_deref(),
+            app_home,
+            search_path,
+        )
     }
 }

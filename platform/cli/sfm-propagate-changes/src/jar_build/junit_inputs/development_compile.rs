@@ -11,24 +11,24 @@ use super::preflight;
 use super::preflight_report::PreflightReport;
 use super::require_complete;
 use super::target_report::TargetReport;
+use crate::cli::invocation_executable::InvocationExecutable;
 use crate::toolchain_lockfile_schema;
 use std::collections::BTreeMap;
-use std::env;
-use std::fs::read;
 use std::str::from_utf8;
 
 pub(in crate::jar_build::engine) fn prepare_for_compile_plan(
     plan: &BuildPlan,
+    options: &crate::jar_build::RunTestOptions,
     cancel: &CancellationToken,
 ) -> eyre::Result<Option<PreparedJunitInputs>> {
     if plan.identity.development_target().is_none() {
-        return super::runtime::prepare_for_plan(plan, cancel);
+        return super::runtime::prepare_for_plan(plan, options, cancel);
     }
     if development_owner_identity(plan)?.is_none() {
         return Ok(None);
     }
     let ids = vec![plan.minecraft_version.as_str().to_owned()];
-    prepare_development_with(plan, cancel, || {
+    prepare_development_with(plan, &options.executable, cancel, || {
         preflight::run(
             plan.repository_root(),
             &plan.maven_cache_dir,
@@ -149,6 +149,7 @@ pub(super) fn verify_development_roots_and_pins(
 
 pub(super) fn prepare_development_with(
     plan: &BuildPlan,
+    executable: &InvocationExecutable,
     cancel: &CancellationToken,
     verify_authority: impl FnOnce() -> eyre::Result<PreflightReport>,
 ) -> eyre::Result<PreparedJunitInputs> {
@@ -181,10 +182,11 @@ pub(super) fn prepare_development_with(
         target,
         source_snapshot_identity,
         java_identity: identity(&(plan.java.cache_identity(), actual_sdk))?,
-        cli_sha256: super::sha256(&read(env::current_exe()?)?),
+        cli_sha256: executable.receipt_sha256()?.to_owned(),
         test_source_lock_sha256: report.test_source_lock_sha256,
         test_provenance_sha256: report.test_provenance_sha256,
         configuration_sha256: report.configuration_sha256,
+        observed: report.observed,
         artifacts: report.artifacts,
         annotation_processing_enabled: false,
     };

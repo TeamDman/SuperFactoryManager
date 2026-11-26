@@ -1,18 +1,26 @@
 #![cfg(test)]
 
-#[path = "../src/release_review_git.rs"]
-mod release_review_git;
-
 use release_review_git::AmbientRepositoryRelationshipKind;
 use release_review_git::GitChangeKind;
 use release_review_git::GitReconciliationDisposition;
 use release_review_git::GitReviewUnitKind;
 use release_review_git::classify_ambient_repository_relationship;
 use release_review_git::produce_git_review_domain;
+use sfm_propagate_changes::release_review_git;
 use std::fs;
 use std::path::Path;
-use std::process::Command;
-use std::process::Output;
+#[allow(dead_code)]
+#[path = "../src/git_fixture.rs"]
+mod git_fixture;
+
+fn current_branch(root: &Path) -> String {
+    gix::open(root)
+        .unwrap()
+        .head_name()
+        .unwrap()
+        .unwrap()
+        .to_string()
+}
 
 const REVIEW_EVIDENCE_PATH: &str = "docs/reviews/release.sfm-review.json";
 
@@ -36,7 +44,7 @@ fn working_tree_probe_distinguishes_uncommitted_source_from_review_evidence_with
         "src/Example.java",
         b"class Example { int staged = 2; }\n",
     );
-    git(fixture.root(), ["add", "src/Example.java"]);
+    git_fixture::stage(fixture.root(), "src/Example.java");
     write(
         fixture.root(),
         "src/Example.java",
@@ -70,10 +78,7 @@ fn working_tree_probe_distinguishes_uncommitted_source_from_review_evidence_with
         fs::read(fixture.root().join(".git/index")).unwrap(),
         index_before
     );
-    assert_eq!(
-        git_stdout(fixture.root(), ["rev-parse", "HEAD"]),
-        fixture.candidate_commit
-    );
+    assert_eq!(git_fixture::head(fixture.root()), fixture.candidate_commit);
     assert_eq!(
         fs::read(fixture.root().join("src/Untracked.java")).unwrap(),
         b"class Untracked {}\n"
@@ -156,7 +161,7 @@ fn ambient_repository_relationship_accepts_an_evidence_only_descendant() {
         b"{\"schema\":\"sfm.release-review/1\"}\n",
     );
     commit_all(fixture.root(), "review evidence");
-    let ambient_head = git_stdout(fixture.root(), ["rev-parse", "HEAD"]);
+    let ambient_head = git_fixture::head(fixture.root());
 
     let report = classify_ambient_repository_relationship(
         fixture.root(),
@@ -218,15 +223,10 @@ fn ambient_repository_relationship_rejects_a_source_changing_descendant() {
 #[test]
 fn ambient_repository_relationship_rejects_a_non_descendant_head() {
     let fixture = relationship_repository();
-    git(
+    git_fixture::point_ref(
         fixture.root(),
-        [
-            "checkout",
-            "--quiet",
-            "-b",
-            "divergent",
-            &fixture.base_commit,
-        ],
+        &current_branch(fixture.root()),
+        &fixture.base_commit,
     );
     write(fixture.root(), "divergent.txt", b"different future\n");
     commit_all(fixture.root(), "divergent change");
@@ -259,13 +259,16 @@ fn ambient_repository_relationship_observes_reverted_source_history() {
     commit_all(fixture.root(), "temporary source change");
     write(fixture.root(), "src/Example.java", &candidate_source);
     commit_all(fixture.root(), "revert source bytes");
-    assert!(
-        git_stdout(
-            fixture.root(),
-            ["diff", "--name-only", &fixture.candidate_commit, "HEAD"]
-        )
-        .is_empty(),
-        "the endpoint diff intentionally hides the intervening source change"
+    let repository = gix::open(fixture.root()).unwrap();
+    let candidate = gix::ObjectId::from_hex(fixture.candidate_commit.as_bytes()).unwrap();
+    assert_eq!(
+        repository
+            .find_commit(candidate)
+            .unwrap()
+            .tree_id()
+            .unwrap(),
+        repository.head_commit().unwrap().tree_id().unwrap(),
+        "the two endpoints have identical source trees"
     );
 
     let report = classify_ambient_repository_relationship(
@@ -299,22 +302,17 @@ impl RelationshipFixture {
 
 fn relationship_repository() -> RelationshipFixture {
     let repository = tempfile::tempdir().expect("temporary Git repository");
-    git(repository.path(), ["init", "--quiet"]);
-    git(repository.path(), ["config", "user.name", "SFM Test"]);
-    git(
-        repository.path(),
-        ["config", "user.email", "sfm-test@example.invalid"],
-    );
+    git_fixture::init(repository.path());
     write(repository.path(), "README.md", b"base\n");
     commit_all(repository.path(), "base");
-    let base_commit = git_stdout(repository.path(), ["rev-parse", "HEAD"]);
+    let base_commit = git_fixture::head(repository.path());
     write(
         repository.path(),
         "src/Example.java",
         b"class Example { int candidate = 1; }\n",
     );
     commit_all(repository.path(), "candidate");
-    let candidate_commit = git_stdout(repository.path(), ["rev-parse", "HEAD"]);
+    let candidate_commit = git_fixture::head(repository.path());
     RelationshipFixture {
         repository,
         base_commit,
@@ -323,8 +321,28 @@ fn relationship_repository() -> RelationshipFixture {
 }
 
 fn commit_all(root: &Path, message: &str) {
-    git(root, ["add", "--all"]);
-    git(root, ["commit", "--quiet", "-m", message]);
+    git_fixture::stage(root, ".");
+    git_fixture::commit(root, message);
+}
+
+#[test]
+fn binary_classification_uses_attributes_from_the_pinned_candidate() {
+    let root = tempfile::tempdir().unwrap();
+    git_fixture::init(root.path());
+    write(root.path(), "notes.data", b"old line\n");
+    git_fixture::stage(root.path(), ".");
+    let before = git_fixture::commit(root.path(), "baseline");
+    write(root.path(), ".gitattributes", b"*.data -diff\n");
+    write(root.path(), "notes.data", b"new line\n");
+    git_fixture::stage(root.path(), ".");
+    let candidate = git_fixture::commit(root.path(), "binary policy");
+    write(root.path(), ".gitattributes", b"*.data diff\n");
+    commit_all(root.path(), "ambient text policy");
+
+    let domain = produce_git_review_domain(root.path(), &before, &candidate).unwrap();
+    let change = change_with_new_path(&domain, "notes.data");
+    assert!(change.numstat.as_ref().unwrap().binary);
+    assert!(change.hunks.is_empty());
 }
 
 #[test]
@@ -348,12 +366,7 @@ fn produces_complete_deterministic_domain_for_real_git_changes() {
 
 fn changed_repository() -> (tempfile::TempDir, String, String, String) {
     let repository = tempfile::tempdir().expect("temporary Git repository");
-    git(repository.path(), ["init", "--quiet"]);
-    git(repository.path(), ["config", "user.name", "SFM Test"]);
-    git(
-        repository.path(),
-        ["config", "user.email", "sfm-test@example.invalid"],
-    );
+    git_fixture::init(repository.path());
 
     write(repository.path(), "delete.txt", b"deleted content\n");
     write(repository.path(), "modify.txt", b"before\nshared\n");
@@ -361,10 +374,9 @@ fn changed_repository() -> (tempfile::TempDir, String, String, String) {
     write(repository.path(), "copy-source.txt", b"stable copy body\n");
     write(repository.path(), "binary.bin", b"before\0binary\x01");
     write(repository.path(), "white space.txt", b"alpha\nbeta\n");
-    git(repository.path(), ["add", "--all"]);
-    git(repository.path(), ["commit", "--quiet", "-m", "before"]);
-    git(repository.path(), ["tag", "review-before"]);
-    let before_commit = git_stdout(repository.path(), ["rev-parse", "HEAD"]);
+    git_fixture::stage(repository.path(), ".");
+    let before_commit = git_fixture::commit(repository.path(), "before");
+    git_fixture::point_ref(repository.path(), "refs/tags/review-before", &before_commit);
 
     fs::remove_file(repository.path().join("delete.txt")).expect("delete fixture file");
     write(
@@ -385,25 +397,24 @@ fn changed_repository() -> (tempfile::TempDir, String, String, String) {
     .expect("copy fixture file");
     write(repository.path(), "binary.bin", b"after\0binary\x02");
     write(repository.path(), "white space.txt", b"alpha  \nbeta\n");
-    git(repository.path(), ["add", "--all"]);
-    git(repository.path(), ["commit", "--quiet", "-m", "candidate"]);
-    let candidate_commit = git_stdout(repository.path(), ["rev-parse", "HEAD"]);
-    let branch_before = git_stdout(repository.path(), ["symbolic-ref", "--short", "HEAD"]);
+    git_fixture::stage(repository.path(), ".");
+    let candidate_commit = git_fixture::commit(repository.path(), "candidate");
+    let branch_before = current_branch(repository.path());
     (repository, before_commit, candidate_commit, branch_before)
 }
 
 fn assert_repository_was_not_mutated(root: &Path, candidate_commit: &str, branch_before: &str) {
     assert_eq!(
-        git_stdout(root, ["rev-parse", "HEAD"]),
+        git_fixture::head(root),
         candidate_commit,
         "producer must not move HEAD"
     );
     assert_eq!(
-        git_stdout(root, ["symbolic-ref", "--short", "HEAD"]),
+        current_branch(root),
         branch_before,
         "producer must not change the checked-out branch"
     );
-    assert!(git_stdout(root, ["status", "--porcelain"]).is_empty());
+    assert!(git_fixture::clean(root));
 }
 
 fn assert_change_shapes(domain: &release_review_git::GitReviewDomain) {
@@ -535,26 +546,4 @@ fn write(root: &Path, relative: &str, contents: &[u8]) {
         fs::create_dir_all(parent).expect("create fixture parent");
     }
     fs::write(path, contents).unwrap_or_else(|error| panic!("write {relative}: {error}"));
-}
-
-fn git<const N: usize>(root: &Path, arguments: [&str; N]) -> Output {
-    let output = Command::new("git")
-        .arg("-C")
-        .arg(root)
-        .args(arguments)
-        .output()
-        .expect("Git should launch without a shell");
-    assert!(
-        output.status.success(),
-        "Git failed: {}",
-        String::from_utf8_lossy(&output.stderr)
-    );
-    output
-}
-
-fn git_stdout<const N: usize>(root: &Path, arguments: [&str; N]) -> String {
-    String::from_utf8(git(root, arguments).stdout)
-        .expect("Git output should be UTF-8")
-        .trim()
-        .to_owned()
 }

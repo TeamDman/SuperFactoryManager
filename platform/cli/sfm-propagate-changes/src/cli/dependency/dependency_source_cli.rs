@@ -4,10 +4,10 @@ use super::DependencySourceConfigureArgs;
 use super::DependencySourceProviderArgs;
 use super::DependencySourceSearchArgs;
 use crate::cancellation::CancellationToken;
+use crate::cli::InvocationHomes;
 use crate::cli::jar::BranchSelector;
 use crate::jar_build::engine::select_branch_source_cache;
 use crate::jar_build::engine::select_project_source_cache;
-use crate::paths::AppHome;
 use facet::Facet;
 use figue as args;
 use std::path::PathBuf;
@@ -40,8 +40,9 @@ impl DependencySourceArgs {
     pub(crate) fn invoke(
         self,
         cancellation_token: &CancellationToken,
-        app_home: &AppHome,
+        homes: &InvocationHomes,
     ) -> eyre::Result<()> {
+        let app_home = homes.app_home();
         let selected = if let DependencySourceCommand::Acquire(args) = &self.command {
             if let Some(project_root) = &args.project_root {
                 eyre::ensure!(
@@ -77,10 +78,10 @@ impl DependencySourceArgs {
         let cache_home = selected.home();
         match self.command {
             DependencySourceCommand::Acquire(args) => {
-                args.invoke(cancellation_token, cache_home, app_home)
+                args.invoke(cancellation_token, cache_home, homes)
             }
             DependencySourceCommand::Configure(args) => {
-                args.invoke(cancellation_token, cache_home, app_home)
+                args.invoke(homes.host(), cancellation_token, cache_home, app_home)
             }
             DependencySourceCommand::Search(args) => {
                 args.invoke(cancellation_token, cache_home, app_home)

@@ -98,7 +98,7 @@ Generation covers each plain and extended family. Generation is not compilation.
 | 1.21.1 | Passed | Passed | JDK 21 compiler absent | Not run |
 | 26.1.2 | Passed | Passed | JDK 25 absent | Not run |
 
-Available tests: `scripts/test_action_services.py` passes five tests, including
+The original test run at the integration checkpoint passed five tests, including
 34 assertions against the real pure Java settings/arbiter/gate, target feature
 closure and pinned whole-tree comparisons. Three existing recipe/resource
 checks pass after updating the migrated fixture path. Three additional JUnit
@@ -106,6 +106,10 @@ file-bridge tests cover receipt retry, interrupted disable and instance isolatio
 they are authored but **not run**, because the Minecraft build prerequisites
 are unresolved. The old release test script's broader pre-existing parity
 assumptions are not certified by the targeted recipe/resource run.
+
+Run the current Java contract and extended-projection checks with
+`sfm-propagate-changes test action-services --java-home <jdk>`. The original
+Python comparison and its pinned inputs are recorded at `a51be0e53`.
 
 Independent read-only review found and prompted fixes for stale admissions,
 feature closure, logs, receipt loss, capture writer cleanup, shutdown, legacy

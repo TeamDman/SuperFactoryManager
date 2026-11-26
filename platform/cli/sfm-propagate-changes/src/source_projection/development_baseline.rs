@@ -7,8 +7,8 @@ use super::release_baseline::GitBlobHasher;
 use super::release_baseline::ImportFile;
 use super::release_baseline::ReleaseBaselineReport;
 use super::release_baseline::ReleaseBaselineTargetReport;
+use super::release_baseline::baseline_worktree;
 use super::release_baseline::collect_release_tree;
-use super::release_baseline::git_text;
 use super::release_baseline::hash_canonical_tree;
 use super::release_baseline::insert_import_file;
 use super::release_baseline::sha256_hex;
@@ -59,16 +59,9 @@ pub fn compare_committed_source_heads(
     let root = fs::canonicalize(repository_root)
         .wrap_err("cannot resolve development import repository root")?;
     ensure!(root.is_dir(), "development import root must be a directory");
-    let git_root = fs::canonicalize(git_text(&root, &["rev-parse", "--show-toplevel"])?)?;
-    ensure!(
-        root == git_root,
-        "development import requires the Git worktree root"
-    );
+    let repository = baseline_worktree(&root)?;
     for commit in [&spec.canonical_commit, &spec.target_commit] {
-        ensure!(
-            git_text(&root, &["cat-file", "-t", commit])? == "commit",
-            "development import revision {commit} is not a commit"
-        );
+        repository.find_commit(gix::ObjectId::from_hex(commit.as_bytes())?)?;
     }
 
     let canonical = collect_release_tree(&root, &spec.canonical_commit)?;
@@ -137,7 +130,6 @@ pub fn compare_committed_source_heads(
             },
         );
     }
-    blobs.finish()?;
     Ok(ReleaseBaselineReport {
         schema: DEVELOPMENT_SOURCE_SCHEMA.to_owned(),
         canonical_source_root: "platform/minecraft/src".to_owned(),
@@ -181,7 +173,7 @@ pub fn materialize_committed_source_import(
         .to_owned();
     let mut desired = BTreeMap::<String, ImportFile>::new();
     insert_import_file(&mut desired, &manifest_path, manifest_bytes, "100644")?;
-    let mut blobs = GitBlobHasher::start(&root)?;
+    let blobs = GitBlobHasher::start(&root)?;
     for (path, record) in &target.paths {
         let Some(overlay_path) = &record.release_overlay_path else {
             continue;
@@ -209,7 +201,6 @@ pub fn materialize_committed_source_import(
             .ok_or_else(|| eyre::eyre!("development overlay '{path}' has no Git mode"))?;
         insert_import_file(&mut desired, overlay_path, bytes, mode)?;
     }
-    blobs.finish()?;
     let installed = stage_and_install_imports(&root, &desired)?;
     Ok(DevelopmentSourceImportReport {
         import_manifest_path: manifest_path,
@@ -248,16 +239,6 @@ mod tests {
     use super::*;
     use std::process::Command;
 
-    fn git(root: &Path, args: &[&str]) -> String {
-        let output = Command::new("git")
-            .current_dir(root)
-            .args(args)
-            .output()
-            .unwrap();
-        assert!(output.status.success(), "git {args:?} failed");
-        String::from_utf8(output.stdout).unwrap().trim().to_owned()
-    }
-
     fn write(root: &Path, path: &str, bytes: &[u8]) {
         let destination = root.join(path);
         fs::create_dir_all(destination.parent().unwrap()).unwrap();
@@ -268,9 +249,7 @@ mod tests {
     fn committed_import_has_exact_membership_and_sparse_overlays() {
         let temp = tempfile::tempdir().unwrap();
         let root = temp.path();
-        git(root, &["init", "-q"]);
-        git(root, &["config", "user.name", "SFM Test"]);
-        git(root, &["config", "user.email", "sfm-test@example.invalid"]);
+        crate::git_fixture::init(root);
         let source = "platform/minecraft/src";
         write(root, &format!("{source}/same.txt"), b"same\n");
         write(root, &format!("{source}/changed.txt"), b"canonical\n");
@@ -279,15 +258,15 @@ mod tests {
             &format!("{source}/canonical-only.txt"),
             b"canonical\n",
         );
-        git(root, &["add", "--", "platform/minecraft/src"]);
-        git(root, &["commit", "-qm", "canonical"]);
-        let canonical_commit = git(root, &["rev-parse", "HEAD"]);
+        crate::git_fixture::stage(root, "platform/minecraft/src");
+        crate::git_fixture::commit(root, "canonical");
+        let canonical_commit = crate::git_fixture::head(root);
         write(root, &format!("{source}/changed.txt"), b"target\n");
         fs::remove_file(root.join(format!("{source}/canonical-only.txt"))).unwrap();
         write(root, &format!("{source}/target-only.txt"), b"target\n");
-        git(root, &["add", "-A", "--", "platform/minecraft/src"]);
-        git(root, &["commit", "-qm", "target"]);
-        let target_commit = git(root, &["rev-parse", "HEAD"]);
+        crate::git_fixture::stage(root, "platform/minecraft/src");
+        crate::git_fixture::commit(root, "target");
+        let target_commit = crate::git_fixture::head(root);
         let spec = DevelopmentHeadSpec {
             target_id: "test".to_owned(),
             canonical_commit,

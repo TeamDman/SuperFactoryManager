@@ -146,6 +146,8 @@ impl JarBuildOptionsArgs {
     ) -> eyre::Result<BuildOptions> {
         let directory = InvocationDirectory::new(invocation_dir)?;
         Ok(BuildOptions {
+            host: Default::default(),
+            java_trust: Default::default(),
             app_home: app_home.clone(),
             cache_home: None,
             selection: BuildSelection::Projection {

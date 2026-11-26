@@ -78,6 +78,7 @@ struct LastBuildLoaderToolchainPlan {
 ///
 /// Returns an error if the worktree has no build plan or Prism metadata cannot be resolved.
 pub fn instance_plan_for_target(
+    host: &crate::jar_build::HostEnvironment,
     target: &WorktreeTarget,
     loader_selection: PrismLoaderSelection,
     java_home: Option<&Path>,
@@ -91,6 +92,7 @@ pub fn instance_plan_for_target(
     )?;
     let lwjgl = resolve_lwjgl_component(&plan.minecraft_version)?;
     let runtime_java = jdk::resolve_exact_java_for_minecraft_dir(
+        host,
         &target
             .worktree_path
             .as_path()
@@ -120,11 +122,12 @@ pub fn instance_plan_for_target(
 ///
 /// Returns an error if build plans or Prism metadata cannot be read.
 pub fn loader_report_for_target(
+    host: &crate::jar_build::HostEnvironment,
     target: &WorktreeTarget,
     loader_selection: PrismLoaderSelection,
     cache_home: &CacheHome,
 ) -> eyre::Result<PrismLoaderReport> {
-    let plan = instance_plan_for_target(target, loader_selection, None, cache_home)?;
+    let plan = instance_plan_for_target(host, target, loader_selection, None, cache_home)?;
     Ok(PrismLoaderReport {
         branch: plan.branch,
         minecraft_version: plan.minecraft_version,

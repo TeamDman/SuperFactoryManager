@@ -1,33 +1,4 @@
 #![cfg(test)]
-#![expect(dead_code)]
-
-#[path = "../src/release_review_capture.rs"]
-mod release_review_capture;
-#[path = "../src/release_review_git.rs"]
-mod release_review_git;
-#[path = "../src/release_review_materialize.rs"]
-mod release_review_materialize;
-#[path = "../src/release_review_v1.rs"]
-mod release_review_v1;
-#[path = "../src/review_session_v1.rs"]
-mod review_session_v1;
-#[path = "../src/review_session_v2.rs"]
-mod review_session_v2;
-
-// `review_session_v1` keeps its portable store in the same source module.  The
-// materializer tests do not exercise that store, but its implementation refers
-// to this crate-private helper just as the production crate does.
-mod payload_fetcher {
-    use std::path::Path;
-
-    pub(crate) fn write_payload_atomically(path: &Path, bytes: &[u8]) -> eyre::Result<()> {
-        std::fs::write(path, bytes)?;
-        Ok(())
-    }
-}
-
-use release_review_git::GitChangeKind;
-use release_review_git::GitPath;
 use release_review_git::produce_git_review_domain;
 use release_review_materialize::PRODUCER_ID;
 use release_review_materialize::RETIRED_PRODUCER_ID;
@@ -56,13 +27,40 @@ use release_review_v1::SelectorProposalV1;
 use release_review_v1::SurfaceKindV1;
 use review_session_v1::ProvenanceV1;
 use review_session_v2::CommentTargetV2;
-use review_session_v2::CommentV2;
+use sfm_propagate_changes::release_review_git;
+use sfm_propagate_changes::release_review_materialize;
+use sfm_propagate_changes::release_review_v1;
+use sfm_propagate_changes::review_session_v1;
+use sfm_propagate_changes::review_session_v2;
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::Path;
-use std::process::Command;
-use std::process::Output;
-use std::process::Stdio;
+#[allow(dead_code)]
+#[path = "../src/git_fixture.rs"]
+mod git_fixture;
+
+fn references(root: &Path) -> std::collections::BTreeMap<String, String> {
+    gix::open(root)
+        .unwrap()
+        .references()
+        .unwrap()
+        .all()
+        .unwrap()
+        .map(|reference| {
+            let reference = reference.unwrap();
+            (reference.name().to_string(), reference.id().to_string())
+        })
+        .collect()
+}
+
+fn current_branch(root: &Path) -> String {
+    gix::open(root)
+        .unwrap()
+        .head_name()
+        .unwrap()
+        .unwrap()
+        .to_string()
+}
 
 #[test]
 #[expect(
@@ -74,10 +72,10 @@ fn materializes_complete_real_git_domain_canonically_and_without_mutation() {
     let domain = produce_git_review_domain(fixture.root(), "review-before", "HEAD")
         .expect("Git domain should be complete");
     let config = fixture.config(&domain);
-    let head_before = git_stdout(fixture.root(), ["rev-parse", "HEAD"]);
-    let branch_before = git_stdout(fixture.root(), ["symbolic-ref", "--short", "HEAD"]);
-    let refs_before = git_stdout(fixture.root(), ["show-ref"]);
-    let status_before = git_stdout(fixture.root(), ["status", "--porcelain"]);
+    let head_before = git_fixture::head(fixture.root());
+    let branch_before = current_branch(fixture.root());
+    let refs_before = references(fixture.root());
+    let status_before = git_fixture::clean(fixture.root());
 
     let first = materialize_release_review(&domain, &config).expect("materialization should work");
     let second = materialize_release_review(&domain, &config).expect("rerun should be stable");
@@ -288,50 +286,56 @@ fn materializes_complete_real_git_domain_canonically_and_without_mutation() {
         "0".repeat(64)
     );
 
-    assert_eq!(
-        git_stdout(fixture.root(), ["rev-parse", "HEAD"]),
-        head_before
-    );
-    assert_eq!(
-        git_stdout(fixture.root(), ["symbolic-ref", "--short", "HEAD"]),
-        branch_before
-    );
-    assert_eq!(git_stdout(fixture.root(), ["show-ref"]), refs_before);
-    assert_eq!(
-        git_stdout(fixture.root(), ["status", "--porcelain"]),
-        status_before
-    );
+    assert_eq!(git_fixture::head(fixture.root()), head_before);
+    assert_eq!(current_branch(fixture.root()), branch_before);
+    assert_eq!(references(fixture.root()), refs_before);
+    assert_eq!(git_fixture::clean(fixture.root()), status_before);
 }
 
 #[test]
 fn non_utf8_git_path_is_explicit_and_does_not_disappear() {
-    let fixture = changed_repository();
-    let mut domain = produce_git_review_domain(fixture.root(), "review-before", "HEAD")
-        .expect("Git domain should be complete");
-    let change = domain
-        .changes
-        .iter_mut()
-        .find(|change| change.status.kind == GitChangeKind::Added)
-        .expect("added change");
-    let change_id = change.change_id.clone();
-    let invalid = GitPath::from_bytes(vec![b'n', b'o', b'n', b'-', 0xff, b'.', b't', b'x', b't']);
-    change.new_path = Some(invalid.clone());
-    for unit in domain
-        .units
-        .iter_mut()
-        .filter(|unit| unit.change_id == change_id)
-    {
-        unit.new_path = Some(invalid.clone());
-    }
-    for path in domain
-        .reconciliation
-        .paths
-        .iter_mut()
-        .filter(|path| path.change_id == change_id)
-    {
-        path.path = invalid.clone();
-    }
-
+    let repository = tempfile::tempdir().unwrap();
+    let repo = gix::init(repository.path()).unwrap();
+    let before_commit = git_fixture::commit(repository.path(), "empty baseline");
+    let bytes = b"retained contents\n";
+    let blob = repo.write_blob(bytes).unwrap();
+    let entry = gix::objs::tree::Entry {
+        mode: gix::objs::tree::EntryKind::Blob.into(),
+        filename: b"non-\xff.txt".as_slice().into(),
+        oid: blob.detach(),
+    };
+    let tree = repo
+        .write_object(gix::objs::Tree {
+            entries: vec![entry],
+        })
+        .unwrap();
+    let signature = gix::actor::SignatureRef {
+        name: gix::bstr::BStr::new("Review"),
+        email: gix::bstr::BStr::new("review@example.invalid"),
+        time: "1234567890 +0000",
+    };
+    let candidate_commit = repo
+        .commit_as(
+            signature,
+            signature,
+            "HEAD",
+            "add raw path",
+            tree,
+            [repo.head_id().unwrap().detach()],
+        )
+        .unwrap()
+        .to_string();
+    let fixture = GitFixture {
+        repository,
+        before_commit,
+        candidate_commit,
+    };
+    let domain = produce_git_review_domain(
+        fixture.root(),
+        &fixture.before_commit,
+        &fixture.candidate_commit,
+    )
+    .expect("read raw path from the pinned trees");
     let document = materialize_release_review(&domain, &fixture.config(&domain))
         .expect("non-UTF-8 path should remain explicit");
     let corpus = document
@@ -345,6 +349,7 @@ fn non_utf8_git_path_is_explicit_and_does_not_disappear() {
             .starts_with(".sfm-review/unsupported-path/bytes-")
     );
     assert_eq!(corpus.materialization, MaterializationV1::Partial);
+    assert_eq!(corpus.sha256, review_session_v1::sha256(bytes));
     assert!(document.review_units.iter().any(|unit| {
         unit.path_after.as_deref() == Some(corpus.path.as_str())
             && unit.surface_kind == SurfaceKindV1::Unsupported
@@ -629,20 +634,14 @@ fn add_human_progress(document: &mut release_review_v1::ReleaseReviewDocumentV1,
         panic!("generated review comment must have a committed target");
     };
     let selection_rule = selection_rule.clone();
-    let human_comment = CommentV2 {
-        id: "human-approval".to_owned(),
-        text: "#approved Human review progress.".to_owned(),
-        provenance: ProvenanceV1 {
-            kind: "human".to_owned(),
-            producer: "maintainer".to_owned(),
-            version: "1".to_owned(),
-            parent_comment_ids: Vec::new(),
-        },
-        target: CommentTargetV2::CommittedSelection {
-            selection_rule: selection_rule.clone(),
-            candidate_promotion: None,
-        },
-        forbidden_authoritative_tags: None,
+    let mut human_comment = generated.clone();
+    human_comment.id = "human-approval".to_owned();
+    human_comment.text = "#approved Human review progress.".to_owned();
+    human_comment.provenance = ProvenanceV1 {
+        kind: "human".to_owned(),
+        producer: "maintainer".to_owned(),
+        version: "1".to_owned(),
+        parent_comment_ids: Vec::new(),
     };
     document.review_session.comments.push(human_comment);
     let proposal = SelectorProposalV1 {
@@ -741,12 +740,7 @@ impl GitFixture {
 
 fn changed_repository() -> GitFixture {
     let repository = tempfile::tempdir().expect("temporary Git repository");
-    git(repository.path(), ["init", "--quiet"]);
-    git(repository.path(), ["config", "user.name", "SFM Test"]);
-    git(
-        repository.path(),
-        ["config", "user.email", "sfm-test@example.invalid"],
-    );
+    git_fixture::init(repository.path());
 
     write(repository.path(), "delete.txt", b"deleted content\n");
     write(repository.path(), "modify.txt", b"before\nshared\n");
@@ -760,10 +754,9 @@ fn changed_repository() -> GitFixture {
         "class Café { String value = \"avant\"; }\n".as_bytes(),
     );
     write(repository.path(), "non-utf8.txt", &[0xff, b'a', b'\n']);
-    git(repository.path(), ["add", "--all"]);
-    git(repository.path(), ["commit", "--quiet", "-m", "before"]);
-    git(repository.path(), ["tag", "review-before"]);
-    let before_commit = git_stdout(repository.path(), ["rev-parse", "HEAD"]);
+    git_fixture::stage(repository.path(), ".");
+    let before_commit = git_fixture::commit(repository.path(), "before");
+    git_fixture::point_ref(repository.path(), "refs/tags/review-before", &before_commit);
 
     fs::remove_file(repository.path().join("delete.txt")).expect("delete fixture file");
     write(
@@ -790,9 +783,8 @@ fn changed_repository() -> GitFixture {
         "class Café { String value = \"après\"; }\n".as_bytes(),
     );
     write(repository.path(), "non-utf8.txt", &[0xfe, b'b', b'\n']);
-    git(repository.path(), ["add", "--all"]);
-    git(repository.path(), ["commit", "--quiet", "-m", "candidate"]);
-    let candidate_commit = git_stdout(repository.path(), ["rev-parse", "HEAD"]);
+    git_fixture::stage(repository.path(), ".");
+    let candidate_commit = git_fixture::commit(repository.path(), "candidate");
 
     GitFixture {
         repository,
@@ -807,27 +799,4 @@ fn write(root: &Path, relative: &str, contents: &[u8]) {
         fs::create_dir_all(parent).expect("create fixture directory");
     }
     fs::write(&path, contents).unwrap_or_else(|error| panic!("write {relative}: {error}"));
-}
-
-fn git<const N: usize>(root: &Path, arguments: [&str; N]) -> Output {
-    let output = Command::new("git")
-        .arg("-C")
-        .arg(root)
-        .args(arguments)
-        .stdin(Stdio::null())
-        .output()
-        .expect("Git should launch without a shell");
-    assert!(
-        output.status.success(),
-        "Git failed: {}",
-        String::from_utf8_lossy(&output.stderr)
-    );
-    output
-}
-
-fn git_stdout<const N: usize>(root: &Path, arguments: [&str; N]) -> String {
-    String::from_utf8(git(root, arguments).stdout)
-        .expect("Git output should be UTF-8")
-        .trim()
-        .to_owned()
 }

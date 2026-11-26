@@ -20,7 +20,7 @@ use std::ffi::OsStr;
 use tracing::info;
 
 /// Arguments for creating new Modrinth versions for each release jar.
-#[derive(Facet, Debug)]
+#[derive(Facet)]
 pub struct ModrinthReleaseNowArgs {
     /// Branch selector used to choose release jar Minecraft versions.
     #[facet(args::named)]
@@ -31,7 +31,7 @@ pub struct ModrinthReleaseNowArgs {
     pub project: Option<String>,
 
     /// Modrinth API token; if omitted, `MODRINTH_TOKEN` is used, then 1Password lookup.
-    #[facet(default, args::named)]
+    #[facet(default, sensitive, args::named)]
     pub token: Option<String>,
 
     /// 1Password secret reference used when token is omitted.
@@ -41,6 +41,17 @@ pub struct ModrinthReleaseNowArgs {
     /// Print planned uploads and metadata without uploading.
     #[facet(default, args::named)]
     pub dry_run: bool,
+}
+
+impl std::fmt::Debug for ModrinthReleaseNowArgs {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("ModrinthReleaseNowArgs")
+            .field("branch", &self.branch)
+            .field("project", &self.project)
+            .field("dry_run", &self.dry_run)
+            .finish_non_exhaustive()
+    }
 }
 
 impl ModrinthReleaseNowArgs {

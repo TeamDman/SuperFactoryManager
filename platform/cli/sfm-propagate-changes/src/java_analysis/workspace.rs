@@ -79,6 +79,7 @@ impl JavaSourceWorkspace {
     /// Returns an error when branch selection, lockfile/toolchain context, or
     /// source-root discovery fails.
     pub fn resolve(
+        host: &crate::jar_build::HostEnvironment,
         branch: BranchSelector,
         source_roots: &[PathBuf],
         classpath_mode: JavaClasspathMode,
@@ -128,6 +129,7 @@ impl JavaSourceWorkspace {
             )?
         };
         let jdk_sources = JdkSourceDomainState::resolve(
+            host,
             &java_release,
             &resolved_branch,
             &minecraft_version,
@@ -151,8 +153,11 @@ impl JavaSourceWorkspace {
     ///
     /// Returns an error when the checkout catalog, Java toolchain, or
     /// projected source roots cannot be read.
-    pub fn resolve_generated_project(project_root: &Path) -> eyre::Result<Self> {
-        Self::resolve_generated_project_with_java_home(project_root, None)
+    pub fn resolve_generated_project(
+        host: &crate::jar_build::HostEnvironment,
+        project_root: &Path,
+    ) -> eyre::Result<Self> {
+        Self::resolve_generated_project_with_java_home(host, project_root, None)
     }
 
     /// Resolve a generated project using an explicitly selected exact-major
@@ -162,6 +167,7 @@ impl JavaSourceWorkspace {
     ///
     /// Returns an error when the generated root or Java sources cannot be read.
     pub fn resolve_generated_project_with_java_home(
+        host: &crate::jar_build::HostEnvironment,
         project_root: &Path,
         java_home: Option<&Path>,
     ) -> eyre::Result<Self> {
@@ -174,6 +180,7 @@ impl JavaSourceWorkspace {
         let source_cache_root = &selected.home().0;
         let jdk_cache_root = source_cache_root.join("minecraft-toolchain").join("jbrsdk");
         Self::resolve_generated_project_with_cache(
+            host,
             project_root,
             &jdk_cache_root,
             source_cache_root,
@@ -182,6 +189,7 @@ impl JavaSourceWorkspace {
     }
 
     pub(crate) fn resolve_generated_project_with_cache(
+        host: &crate::jar_build::HostEnvironment,
         project_root: &Path,
         jdk_cache_root: &Path,
         source_cache_root: &Path,
@@ -260,6 +268,7 @@ impl JavaSourceWorkspace {
             jdk_sources: JdkSourceDomainState::Disabled,
         };
         let jdk_sources = JdkSourceDomainState::resolve_generated_project(
+            host,
             &java_release,
             &project_root,
             jdk_cache_root,
@@ -275,6 +284,7 @@ impl JavaSourceWorkspace {
     /// Index locked dependency source roots in a generated projection's Java
     /// context. This never consults a historical version branch or its lock.
     pub(crate) fn resolve_generated_dependency_roots(
+        host: &crate::jar_build::HostEnvironment,
         project_root: &Path,
         source_roots: &[PathBuf],
         source_cache_root: &Path,
@@ -282,6 +292,7 @@ impl JavaSourceWorkspace {
     ) -> eyre::Result<Self> {
         let jdk_cache = source_cache_root.join("minecraft-toolchain").join("jbrsdk");
         let generated = Self::resolve_generated_project_with_cache(
+            host,
             project_root,
             &jdk_cache,
             source_cache_root,
@@ -1092,6 +1103,7 @@ mod tests {
                 )?;
                 write_named_workspace_fixture(&root, minecraft_version, java_release)?;
                 let workspace = JavaSourceWorkspace::resolve_generated_project_with_cache(
+                    &Default::default(),
                     &root,
                     &temporary.path().join("empty-jdk-cache"),
                     &temporary.path().join("isolated-source-cache"),
@@ -1131,6 +1143,7 @@ mod tests {
             write_workspace_catalog(temporary.path(), key, "1.19.2", environment, feature)?;
             write_named_workspace_fixture(&root, "1.19.2", "17")?;
             let workspace = JavaSourceWorkspace::resolve_generated_project_with_cache(
+                &Default::default(),
                 &root,
                 &temporary.path().join("empty-jdk-cache"),
                 &temporary.path().join("isolated-source-cache"),
@@ -1257,8 +1270,9 @@ mod tests {
             .expect("source excludes directory");
         std::fs::write(excludes_path, "example/Skip.java\n").expect("version source excludes");
 
-        let workspace = JavaSourceWorkspace::resolve_generated_project(&project_root)
-            .expect("generated workspace");
+        let workspace =
+            JavaSourceWorkspace::resolve_generated_project(&Default::default(), &project_root)
+                .expect("generated workspace");
         assert_eq!(workspace.context.branch, "project:fixture");
         assert_eq!(workspace.context.minecraft_version, "1.21");
         assert_eq!(workspace.context.java_release, "21");
@@ -1329,8 +1343,9 @@ mod tests {
         )
         .expect("main Java source");
 
-        let workspace = JavaSourceWorkspace::resolve_generated_project(&project_root)
-            .expect("generated workspace remains usable without cached JDK sources");
+        let workspace =
+            JavaSourceWorkspace::resolve_generated_project(&Default::default(), &project_root)
+                .expect("generated workspace remains usable without cached JDK sources");
         assert!(
             workspace
                 .context
@@ -1352,6 +1367,7 @@ mod tests {
         let (project_root, jdk_cache_root, source_cache_root) =
             pinned_project_fixture(&temporary, true);
         let workspace = JavaSourceWorkspace::resolve_generated_project_with_cache(
+            &Default::default(),
             &project_root,
             &jdk_cache_root,
             &source_cache_root,
@@ -1387,6 +1403,7 @@ mod tests {
         let (project_root, jdk_cache_root, source_cache_root) =
             pinned_project_fixture(&temporary, false);
         let workspace = JavaSourceWorkspace::resolve_generated_project_with_cache(
+            &Default::default(),
             &project_root,
             &jdk_cache_root,
             &source_cache_root,
@@ -1777,6 +1794,7 @@ mod tests {
             .unwrap();
         }
         let workspace = JavaSourceWorkspace::resolve_generated_project_with_cache(
+            &Default::default(),
             &root,
             &temporary.path().join("jdk-cache"),
             &temporary.path().join("source-cache"),

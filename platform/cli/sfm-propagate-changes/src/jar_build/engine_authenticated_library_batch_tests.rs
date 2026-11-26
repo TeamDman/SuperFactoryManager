@@ -126,6 +126,8 @@ mod authenticated_library_batch_integration_tests {
             let minecraft_dir = frozen.project().project_root().to_path_buf();
             let lockfile_path = minecraft_dir.join("sfm-toolchain.lock.json");
             let plan = BuildPlan {
+                host: Default::default(),
+                java_trust: Default::default(),
                 schema_version: 1,
                 mode: "synthetic-library-cache-test-only".to_owned(),
                 branch_name: None,
@@ -137,6 +139,7 @@ mod authenticated_library_batch_integration_tests {
                 output_name: None,
                 cache_dir: runtime.join("native-cache-not-executed"),
                 derived_cache_root: None,
+                cache_owner: None,
                 pinned_sdk: None,
                 common_cache_dir: runtime.clone(),
                 state_dir: runtime.join("state-not-published"),

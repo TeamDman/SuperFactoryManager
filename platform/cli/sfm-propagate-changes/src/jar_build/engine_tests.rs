@@ -42,6 +42,62 @@ fn legacy_dependency_remap_rejects_truncated_and_corrupt_cached_jars() -> eyre::
 }
 
 #[test]
+fn legacy_dependency_remap_publishes_only_complete_successful_outputs() -> eyre::Result<()> {
+    use super::PendingDependencyJar;
+    use crate::cancellation::CancellationToken;
+    use std::io::Write as _;
+
+    let dir = tempfile::tempdir()?;
+    let destination = dir.path().join("remapped.jar");
+    let token = CancellationToken::new();
+    let partial = |pending: &PendingDependencyJar<'_>| -> eyre::Result<()> {
+        std::fs::write(pending.path(), b"PK partial")?;
+        assert!(!destination.exists());
+        Ok(())
+    };
+    let failed = PendingDependencyJar::produce(&destination, &token, |pending| {
+        partial(pending)?;
+        eyre::bail!("child failed after writing");
+    });
+    assert!(failed.is_err());
+    assert!(PendingDependencyJar::produce(&destination, &token, partial).is_err());
+    assert_eq!(std::fs::read_dir(dir.path())?.count(), 0);
+
+    let write_valid = |pending: &PendingDependencyJar<'_>| -> eyre::Result<()> {
+        let mut zip = zip::ZipWriter::new(std::fs::File::create(pending.path())?);
+        zip.start_file("example.class", zip::write::SimpleFileOptions::default())?;
+        zip.write_all(b"example")?;
+        zip.finish()?;
+        Ok(())
+    };
+    let cancelled = CancellationToken::new();
+    assert!(
+        PendingDependencyJar::produce(&destination, &cancelled, |pending| {
+            write_valid(pending)?;
+            cancelled.request_cancel("after producer write");
+            Ok(())
+        })
+        .is_err()
+    );
+    assert!(!destination.exists());
+
+    PendingDependencyJar::produce(&destination, &token, write_valid)?;
+    super::verify_complete_dependency_jar(&destination)?;
+    let collision = dir.path().join("other.jar");
+    assert!(
+        PendingDependencyJar::produce(&collision, &token, |pending| {
+            write_valid(pending)?;
+            std::fs::write(&collision, b"existing invalid evidence")?;
+            Ok(())
+        })
+        .is_err()
+    );
+    assert_eq!(std::fs::read(collision)?, b"existing invalid evidence");
+    assert_eq!(std::fs::read_dir(dir.path())?.count(), 2);
+    Ok(())
+}
+
+#[test]
 fn java_tool_diagnostics_are_debug_only_but_runtime_logs_remain_info() {
     struct Capture(std::sync::Arc<std::sync::Mutex<Vec<u8>>>);
     impl std::io::Write for Capture {
@@ -92,7 +148,7 @@ fn development_java_launch_transports_long_cwd_but_retains_diagnostic_location()
         .output()
         .unwrap_err();
     assert_eq!(original.raw_os_error(), Some(267));
-    let scratch = super::RetainedSpecialSourceScratch::create()?;
+    let scratch = super::RetainedSpecialSourceScratch::create(&std::env::temp_dir())?;
     let cwd = super::java_tool_launch_cwd(&diagnostic, Some(&scratch))?;
     assert_ne!(cwd, diagnostic);
     assert!(cwd.as_os_str().len() < 240);
@@ -286,7 +342,6 @@ use super::should_keep_split_minecraft_runtime_entry;
 use super::should_package_project_entry;
 use super::source_build_checkout_key;
 use super::source_build_provenance;
-use super::source_build_root;
 use super::source_git_provenance;
 use super::validate_game_puppet_completion;
 use super::write_compare_reports;
@@ -903,6 +958,23 @@ fn game_puppet_hold_requires_complete_assertions_and_matching_explicit_viewport_
             "accepted invalid held output: {invalid}"
         );
     }
+}
+
+#[test]
+fn neogradle_routes_mod_descriptors_to_mod_discovery() -> eyre::Result<()> {
+    let dir = tempfile::tempdir()?;
+    let path = dir.path().join("dependency.jar");
+    for (entry, is_mod) in [
+        ("example/Library.class", false),
+        ("META-INF/neoforge.mods.toml", true),
+        ("META-INF/mods.toml", true),
+    ] {
+        let mut jar = zip::ZipWriter::new(std::fs::File::create(&path)?);
+        jar.start_file(entry, zip::write::SimpleFileOptions::default())?;
+        jar.finish()?;
+        assert_eq!(super::neogradle_has_mod_descriptor(&path)?, is_mod);
+    }
+    Ok(())
 }
 
 #[test]
@@ -2613,10 +2685,11 @@ fn cargo_source_build_target_dir_avoids_long_managed_checkout_paths() {
     let checkout = Path::new(
         r"C:\Users\Teamy\AppData\Local\teamdman\sfm-propagate-changes\cache\minecraft-toolchain\source-builds\facet-aa75598dabb2138b18365cdf0d97ca94a34c5319",
     );
-    let target = cargo_source_build_target_dir(checkout);
+    let root = Path::new("short");
+    let target = cargo_source_build_target_dir(root, checkout);
 
     assert_eq!(target.file_name(), checkout.file_name());
-    assert!(target.starts_with(source_build_root().join("sfm-cargo-target")));
+    assert!(target.starts_with(root.join("sfm-cargo-target")));
     assert!(!target.starts_with(checkout));
 }
 
@@ -2626,11 +2699,11 @@ fn source_build_root_is_not_nested_in_the_managed_cache() {
         r"C:\Users\Teamy\AppData\Local\teamdman\sfm-propagate-changes\cache\minecraft-toolchain\source-builds\facet-aa75598dabb2138b18365cdf0d97ca94a34c5319",
     );
 
-    assert!(!source_build_root().starts_with(checkout));
-    #[cfg(windows)]
-    if Path::new(r"C:\tmp").is_dir() {
-        assert_eq!(source_build_root(), PathBuf::from(r"C:\tmp"));
-    }
+    let directory = tempfile::tempdir().unwrap();
+    let mut host = crate::jar_build::HostEnvironment::default();
+    host.select_paths(directory.path(), directory.path().to_owned());
+    assert!(!host.source_build_root().unwrap().starts_with(checkout));
+    assert_eq!(host.source_build_root().unwrap(), directory.path());
 }
 
 #[test]
@@ -3093,6 +3166,7 @@ fn download_to_path_retries_after_temp_sha1_failure() {
     let cancellation_token = test_cancellation_token();
 
     download_to_path_overwrite_with_expected_hash(
+        None,
         &cancellation_token,
         &Client::new(),
         &url,
@@ -3286,6 +3360,8 @@ fn parallel_targets_stop_starting_after_cancellation() {
 fn facet_json_serializes_plan_without_embedded_lockfile() {
     let artifact = minimal_artifact();
     let plan = BuildPlan {
+        host: Default::default(),
+        java_trust: Default::default(),
         schema_version: 1,
         mode: "plan".to_string(),
         branch_name: Some(BranchName::from("1.19.2")),
@@ -3297,6 +3373,7 @@ fn facet_json_serializes_plan_without_embedded_lockfile() {
         output_name: None,
         cache_dir: PathBuf::from("build/sfm-toolchain"),
         derived_cache_root: None,
+        cache_owner: None,
         pinned_sdk: None,
         common_cache_dir: PathBuf::from("sfm-cache/minecraft-toolchain"),
         state_dir: PathBuf::from("build/sfm-toolchain/state"),
@@ -4279,6 +4356,8 @@ fn strict_main_cache_checks_outputs_before_reusing_historical_dependencies() -> 
 pub(super) fn minimal_plan_for_paths() -> BuildPlan {
     let artifact = minimal_artifact();
     BuildPlan {
+        host: Default::default(),
+        java_trust: Default::default(),
         schema_version: 1,
         mode: "plan".to_string(),
         branch_name: Some(BranchName::from("1.19.2")),
@@ -4292,6 +4371,7 @@ pub(super) fn minimal_plan_for_paths() -> BuildPlan {
             "D:/Repos/Minecraft/SFM/repos2/1.19.2/platform/minecraft/build/sfm-toolchain",
         ),
         derived_cache_root: None,
+        cache_owner: None,
         pinned_sdk: None,
         common_cache_dir: PathBuf::from("D:/sfm-cache/minecraft-toolchain"),
         state_dir: PathBuf::from("build/sfm-toolchain/state"),
@@ -4359,6 +4439,8 @@ pub(super) fn minimal_plan_for_paths() -> BuildPlan {
 
 fn test_build_options(parallelism: Parallelism) -> BuildOptions {
     BuildOptions {
+        host: Default::default(),
+        java_trust: Default::default(),
         app_home: AppHome(PathBuf::from("test-app-home")),
         cache_home: Some(CacheHome(PathBuf::from("test-cache"))),
         selection: super::super::BuildSelection::Worktree(BranchQuery::default()),
@@ -4549,6 +4631,7 @@ fn producer_pinned_gradle_direct_invocation_refuses_before_checkout() {
         output_path: PathBuf::from("build/libs/output.jar"),
     };
     let error = super::materialize_gradle_wrapper_source_build(
+        &Default::default(),
         &CancellationToken::new(),
         "https://example.invalid/producer.git",
         &"a".repeat(40),
@@ -4597,8 +4680,13 @@ fn verified_gradle_runner_uses_owned_offline_inputs_and_retains_stage() -> eyre:
         gradle_executable: gradle,
         java_home: java_home.clone(),
     };
-    let staged =
-        super::run_verified_gradle_source_build(&CancellationToken::new(), &build, staged, &tools)?;
+    let staged = super::run_verified_gradle_source_build(
+        &Default::default(),
+        &CancellationToken::new(),
+        &build,
+        staged,
+        &tools,
+    )?;
     let args = std::fs::read_to_string(project.join("invocation-args.txt"))?;
     assert!(args.contains("--no-daemon"));
     assert!(args.contains("--offline --dependency-verification strict"));
@@ -4655,8 +4743,13 @@ fn verified_gradle_runner_refuses_unlisted_environment_before_spawn() -> eyre::R
         gradle_executable: gradle,
         java_home,
     };
-    let result =
-        super::run_verified_gradle_source_build(&CancellationToken::new(), &build, staged, &tools);
+    let result = super::run_verified_gradle_source_build(
+        &Default::default(),
+        &CancellationToken::new(),
+        &build,
+        staged,
+        &tools,
+    );
     assert!(
         result
             .err()
@@ -6269,6 +6362,8 @@ fn fresh_jar_output_worktree_external_cache_is_refused_before_planning() -> eyre
     let marker = external.join(".sfm-native-cache-root.json");
     let before = fs::read(&marker)?;
     let planning = super::NativePlanningOptions {
+        host: Default::default(),
+        java_trust: Default::default(),
         cache_home: None,
         output_name: Some("fresh.jar".to_owned()),
         derived_cache_root: Some(derived),

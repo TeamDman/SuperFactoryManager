@@ -68,6 +68,7 @@ pub struct DependencySourceConfigureArgs {
 impl DependencySourceConfigureArgs {
     pub(crate) fn invoke(
         self,
+        host: &crate::jar_build::HostEnvironment,
         cancellation_token: &CancellationToken,
         cache_home: &CacheHome,
         app_home: &AppHome,
@@ -77,8 +78,13 @@ impl DependencySourceConfigureArgs {
         let mut inventory = load_inventory(configuration.branch(), cache_home, app_home)?;
         let selected = select_configured_component(&inventory, &target)?;
         let prefer = configuration.prefer();
-        let provider =
-            configure_source_provider(&inventory, selected, configuration, cancellation_token)?;
+        let provider = configure_source_provider(
+            host,
+            &inventory,
+            selected,
+            configuration,
+            cancellation_token,
+        )?;
         replace_source_provider(&mut inventory, selected, provider.clone(), prefer);
         let output = inventory.to_canonical_json()?;
         write_lockfile_atomically(
@@ -237,6 +243,7 @@ fn select_configured_component(
 }
 
 fn configure_source_provider(
+    host: &crate::jar_build::HostEnvironment,
     inventory: &DependencyInventory,
     selected: ConfiguredComponent,
     configuration: SourceConfiguration,
@@ -276,7 +283,7 @@ fn configure_source_provider(
             let decompiler = select_configured_component(inventory, decompiler_target)?;
             let decompiler_component = &inventory.lockfile.dependencies[decompiler.dependency_index]
                 .components[decompiler.component_index];
-            configure_decompile_sources(inventory, component, decompiler_component, roots)
+            configure_decompile_sources(host, inventory, component, decompiler_component, roots)
                 .map(SourceProviderV3::Decompile)
         }
         SourceConfiguration::PlatformPipeline { roots, .. } => {

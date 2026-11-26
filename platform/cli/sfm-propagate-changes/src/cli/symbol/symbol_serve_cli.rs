@@ -34,13 +34,15 @@ impl SymbolServeArgs {
     /// configuration, protocol I/O, or cache-generation failure.
     pub fn invoke_in(
         self,
+        host: &crate::jar_build::HostEnvironment,
         cancellation_token: &CancellationToken,
         invocation_dir: &Path,
         app_home: &AppHome,
     ) -> eyre::Result<CliOutput> {
-        let resolved = self.workspace.resolve(invocation_dir, app_home)?;
+        let resolved = self.workspace.resolve(host, invocation_dir, app_home)?;
         let (dependencies, dependency_index, dependency_source_roots) =
             super::load_definition_at_position_dependencies(
+                host,
                 &resolved,
                 cancellation_token,
                 app_home,

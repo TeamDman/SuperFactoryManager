@@ -20,6 +20,10 @@ argument when that feature is absent. For 26.1.2 the control server uses
 
 ## Evidence
 
+Today, `sfm-propagate-changes test action-services --java-home <jdk>` runs the
+Java contract and checks the twenty extended projections. The fixed-checkpoint
+comparisons below can be reproduced from a worktree at `a51be0e53`.
+
 - All twenty extended projections generated and passed native source checks.
 - `scripts/test_action_services.py -v`: five tests pass, including 34 real Java
   policy/scheduling assertions, feature closure, generated service/fixture

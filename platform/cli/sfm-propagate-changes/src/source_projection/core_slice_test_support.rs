@@ -16,25 +16,18 @@ use super::core_inputs::CoreProjectInputs;
 use super::core_inputs::CoreSelection;
 use super::core_inputs::select_core_inputs;
 use super::provenance::sha256;
-use super::release_baseline::frozen_git_command;
 use super::sfm_projection_feature_registry::SfmProjectionFeatureRegistry;
 use eyre::Result;
 use eyre::WrapErr;
 use eyre::ensure;
-use sha1::Digest;
-use sha1::Sha1;
 use std::cell::Ref;
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 use std::fs;
-use std::io::BufRead;
-use std::io::BufReader;
 use std::io::Read;
-use std::io::Write;
 use std::path::Path;
 use std::path::PathBuf;
-use std::process::Stdio;
 
 const MAX_SOURCE_BYTES: u64 = 1024 * 1024;
 const MAX_BLOB_TOTAL_BYTES: u64 = 16 * 1024 * 1024;
@@ -220,82 +213,35 @@ pub(super) fn read_git_blobs(
     if oids.is_empty() {
         return Ok(BTreeMap::new());
     }
-    let mut child = frozen_git_command(repository)
-        .env("GIT_ALLOW_PROTOCOL", "")
-        .env("GIT_TERMINAL_PROMPT", "0")
-        .args([
-            "-c",
-            "protocol.allow=never",
-            "-c",
-            "core.fsmonitor=false",
-            "cat-file",
-            "--batch",
-        ])
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .spawn()
-        .wrap_err("cannot start offline fixture Git reader")?;
-    let mut input = child.stdin.take().expect("piped Git input");
-    let mut reader = BufReader::new(child.stdout.take().expect("piped Git output"));
-    let result = read_blob_batch(&mut input, &mut reader, oids);
-    drop(input);
-    drop(reader);
-    if result.is_err() {
-        // Stop only the Git child spawned by this exact fixture call.
-        let _ = child.kill();
-        let _ = child.wait();
-        return result;
-    }
-    ensure!(child.wait()?.success(), "offline fixture Git reader failed");
-    result
-}
-
-fn read_blob_batch(
-    input: &mut impl Write,
-    reader: &mut impl BufRead,
-    oids: &BTreeSet<String>,
-) -> Result<BTreeMap<String, Vec<u8>>> {
+    let repo = gix::open_opts(repository, gix::open::Options::isolated())?;
     let mut blobs = BTreeMap::new();
     let mut total = 0_u64;
     for oid in oids {
-        writeln!(input, "{oid}")?;
-        input.flush()?;
-        let mut header = String::new();
-        (&mut *reader).take(256).read_line(&mut header)?;
-        let fields = header.split_whitespace().collect::<Vec<_>>();
+        let id = gix::ObjectId::from_hex(oid.as_bytes())?;
+        let header = repo.find_header(id)?;
         ensure!(
-            header.ends_with('\n') && fields.len() == 3 && fields[0] == oid && fields[1] == "blob",
-            "invalid offline fixture blob header"
-        );
-        ensure!(
-            fields[2].bytes().all(|byte| byte.is_ascii_digit()),
-            "offline fixture size must be unsigned decimal digits"
-        );
-        let size: u64 = fields[2].parse()?;
-        ensure!(
-            header == format!("{oid} blob {size}\n"),
-            "offline fixture header must use exact Git framing"
+            header.kind() == gix::objs::Kind::Blob,
+            "expected a fixture blob"
         );
         total = total
-            .checked_add(size)
+            .checked_add(header.size())
             .ok_or_else(|| eyre::eyre!("fixture size overflow"))?;
         ensure!(
-            size <= MAX_SOURCE_BYTES && total <= MAX_BLOB_TOTAL_BYTES,
+            header.size() <= MAX_SOURCE_BYTES && total <= MAX_BLOB_TOTAL_BYTES,
             "fixture blobs exceed their individual/aggregate limits"
         );
-        let mut bytes = vec![0; usize::try_from(size)?];
-        reader.read_exact(&mut bytes)?;
-        let mut separator = [0_u8];
-        reader.read_exact(&mut separator)?;
-        let mut digest = Sha1::new();
-        digest.update(format!("blob {}\0", bytes.len()).as_bytes());
-        digest.update(&bytes);
+        let mut blob = repo.find_blob(id)?;
         ensure!(
-            separator == [b'\n'] && format!("{:x}", digest.finalize()) == *oid,
+            blob.data.len() as u64 == header.size(),
+            "fixture blob size changed"
+        );
+        let verified =
+            gix::objs::compute_hash(repo.object_hash(), gix::objs::Kind::Blob, &blob.data)?;
+        ensure!(
+            verified == id,
             "offline fixture raw blob verification failed"
         );
-        blobs.insert(oid.clone(), bytes);
+        blobs.insert(oid.clone(), blob.take_data());
     }
     Ok(blobs)
 }
@@ -606,68 +552,23 @@ fn historical_registry_receipt_rejects_any_byte_drift() -> Result<()> {
 }
 
 #[test]
-fn bounded_blob_fixture_reader_preserves_binary_bytes() -> Result<()> {
+fn bounded_blob_fixture_reader_checks_real_repository_objects() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let repo = gix::init(dir.path())?;
     let bytes = [0xff, 0, b'\n', 42];
-    let mut digest = Sha1::new();
-    digest.update(format!("blob {}\0", bytes.len()).as_bytes());
-    digest.update(bytes);
-    let oid = format!("{:x}", digest.finalize());
-    let mut response = format!("{oid} blob {}\n", bytes.len()).into_bytes();
-    response.extend_from_slice(&bytes);
-    response.push(b'\n');
-    let mut input = Vec::new();
-    let blobs = read_blob_batch(
-        &mut input,
-        &mut std::io::Cursor::new(response),
-        &BTreeSet::from([oid.clone()]),
-    )?;
+    let oid = repo.write_blob(bytes)?.to_string();
+    let blobs = read_git_blobs(dir.path(), &BTreeSet::from([oid.clone()]))?;
     assert_eq!(blobs[&oid], bytes);
-    assert_eq!(input, format!("{oid}\n").as_bytes());
+    for invalid in [
+        "0".repeat(40),
+        "HEAD".to_owned(),
+        repo.empty_tree().id().to_string(),
+        repo.write_blob(vec![0; MAX_SOURCE_BYTES as usize + 1])?
+            .to_string(),
+    ] {
+        assert!(read_git_blobs(dir.path(), &BTreeSet::from([invalid])).is_err());
+    }
     Ok(())
-}
-
-#[test]
-fn bounded_blob_fixture_reader_rejects_noncanonical_or_oversized_headers() {
-    let oid = "0".repeat(40);
-    for header in [
-        format!("{oid} missing\n"),
-        format!("{oid} tree 1\n"),
-        format!("{oid} blob +1\n"),
-        format!("{oid} blob 01\n"),
-        format!("{oid} blob 1\r\n"),
-        format!("{oid} blob 1048577\n"),
-        format!("{oid} blob 18446744073709551616\n"),
-        format!("{oid} blob 1"),
-    ] {
-        assert!(
-            read_blob_batch(
-                &mut Vec::new(),
-                &mut std::io::Cursor::new(header.as_bytes()),
-                &BTreeSet::from([oid.clone()]),
-            )
-            .is_err(),
-            "accepted invalid blob header: {header:?}"
-        );
-    }
-}
-
-#[test]
-fn bounded_blob_fixture_reader_rejects_wrong_digest_truncation_and_delimiter() {
-    let oid = "0".repeat(40);
-    for response in [
-        format!("{oid} blob 1\na\n"),
-        format!("{oid} blob 1\na!"),
-        format!("{oid} blob 1\n"),
-    ] {
-        assert!(
-            read_blob_batch(
-                &mut Vec::new(),
-                &mut std::io::Cursor::new(response),
-                &BTreeSet::from([oid.clone()]),
-            )
-            .is_err()
-        );
-    }
 }
 
 #[test]
@@ -756,11 +657,11 @@ fn historical_2612_lock_is_isolated_from_all_runnable_catalog_contexts() -> Resu
     let path = "sfm-toolchain.lock.json";
     let inventory = CoreFileInventory::discover_paths(&fixture.core, [path.to_owned()])?;
     let source = fs::read_to_string(checked_file(&fixture.core, path)?)?;
-    let mut cache = super::SourceRenderCache::default();
-    let mut render = |context: &ProjectionContext| -> Result<String> {
+    let prepared = super::PreparedSource::parse(&source)?;
+    let render = |context: &ProjectionContext| -> Result<String> {
         let selection = fixture.selection_for_assertion(context, &inventory)?;
         assert_eq!(selection.inputs[path].input, path);
-        cache.render(&source, &context.bindings()?)
+        prepared.render(&context.bindings()?)
     };
     let mut historical_keys = Vec::new();
     for (key, entry) in &fixture.catalog.catalog.0 {

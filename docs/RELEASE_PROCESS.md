@@ -1,6 +1,6 @@
 # Release process
 
-This is the existing **version-branch** release and emergency-fix process. The experimental single-branch source projection has not replaced it: its checked-in `mc-version` projects are 4.34.0 baseline candidates, not approved publication artifacts. Do not run the publishing phases on a temporary `source build` JAR or advance the checked-in generated roots by hand. The proposed projection-native candidate, compatibility review and guarded all-version promotion are tracked in [the source-projection plan](tasks/sfm-main-source-projection-plan.md). Changing this process, the default branch or the upload source requires separate acceptance.
+This document records the historical version-branch release procedure. The branch merge, bulk commit, tag and push commands have been retired. For release candidates built from the single source tree, use the [release-readiness guide](projection-migration/release-readiness.md). Publishing requires separate approval.
 
 The following is a formalization of the steps involved in publishing a new release of Super Factory Manager.
 
@@ -49,23 +49,9 @@ These checks must be completed before committing release preparation changes.
     - Remove any indications of this being a pre-release
     - Assert that no TODO items remain
 
-## Phase 5 - Commit And Propagate Release Preparation
+## Phases 5 and 6 — Release preparation and datagen
 
-1. Commit release preparation changes to git
-2. Run `sfm-propagate-changes.exe git merge` to ensure all MC versions have all the latest SFM code
-3. Run `sfm-propagate-changes.exe git status` to ensure every worktree is clean before continuing
-
-## Phase 6 - Running Datagen
-
-This phase handles ensuring generated sources are up-to-date.
-
-1. Run `sfm-propagate-changes.exe run data --parallel --branch core` to ensure all generated resources are up to date for each MC version.
-    - This was previously `sfm-propagate-changes.exe gradle run runData`.
-2. Run `sfm-propagate-changes.exe git status` to inspect generated changes
-    - If only generated resources changed under [src/generated](../platform/minecraft/src/generated/), the command will offer to auto-commit them
-    - Review the proposed generated-only changes and accept the auto-commit prompt when they are expected
-    - Do not manually stage generated files unless the auto-commit workflow is insufficient
-3. Run `sfm-propagate-changes.exe git merge` to ensure merge stability after committing generated files; each branch must keep its own src/generated files during the merge; reject incoming
+The version-branch workflow propagated source changes and generated resources between branches. Current releases render each Minecraft project from the shared template. Review the generated changes before committing release preparation.
 
 ## Phase 7 - Running Gametests
 
@@ -145,10 +131,7 @@ The following steps must run for each MC version.
 
 ## Phase 11 - Tagging
 
-1. Run `sfm-propagate-changes.exe git merge`
-2. Run `sfm-propagate-changes.exe git tag`
-3. Run `sfm-propagate-changes.exe git push --tags`
-4. Run `sfm-propagate-changes.exe git push`
+The historical procedure tagged and pushed each version branch. The projection workflow has one reviewed source commit. Release tag verification and explicit publication approval apply to that commit.
 
 ## Phase 12 - Publishing to GitHub
 

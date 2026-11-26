@@ -16,6 +16,7 @@ use crate::source_projection::manifest::SourceProjectionManifest;
 use crate::source_projection::manifest::released_preset_id;
 use crate::source_projection::promotion::validate_relative_path;
 use crate::source_projection::provenance::sha256;
+#[cfg(test)]
 use crate::source_projection::release_baseline::frozen_git_command;
 use eyre::Result;
 use eyre::WrapErr;
@@ -24,7 +25,6 @@ use facet::Facet;
 use figue::{self as args};
 use gix::index::entry::Flags;
 use gix::index::entry::Stage;
-use gix::open::Options;
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 use std::ffi::OsStr;
@@ -415,7 +415,13 @@ fn apply_plan(
         "candidate HEAD changed during staging"
     );
     ensure!(
-        git_stdout(root, &["diff", "--cached", "--name-only"])? == b"",
+        crate::git_read::working_tree_status(
+            &candidate_repository(root)?,
+            gix::status::UntrackedFiles::None,
+            &[]
+        )?
+        .iter()
+        .all(|row| row.index_status == ' '),
         "candidate Git index changed during staging"
     );
     Ok(())
@@ -455,25 +461,20 @@ fn ensure_candidate_quiescent(root: &Path, plan: &StagePlan) -> Result<()> {
         .cloned()
         .chain(plan.report.temporary_manifest_path.iter().cloned())
         .collect::<BTreeSet<_>>();
-    let status = git_stdout(
-        root,
-        &[
-            "-c",
-            "core.fsmonitor=false",
-            "status",
-            "--porcelain=v1",
-            "-z",
-            "--untracked-files=all",
-            "--ignore-submodules=none",
-        ],
+    let status = crate::git_read::working_tree_status(
+        &candidate_repository(root)?,
+        gix::status::UntrackedFiles::Files,
+        &[],
     )?;
-    for entry in status
-        .split(|byte| *byte == 0)
-        .filter(|entry| !entry.is_empty())
-    {
+    for entry in status {
         ensure!(
-            entry.starts_with(b"?? ")
-                && from_utf8(&entry[3..]).is_ok_and(|path| expected.contains(path)),
+            entry.index_status == '?'
+                && entry.worktree_status == '?'
+                && entry
+                    .path
+                    .utf8
+                    .as_ref()
+                    .is_some_and(|path| expected.contains(path)),
             "candidate checkout gained an unexpected staged, unstaged or untracked edit during staging"
         );
     }
@@ -487,16 +488,10 @@ fn ensure_clean_candidate(root: &Path, commit: &str) -> Result<()> {
     );
     ensure_unconcealed_index(root)?;
     ensure!(
-        git_stdout(
-            root,
-            &[
-                "-c",
-                "core.fsmonitor=false",
-                "status",
-                "--porcelain=v1",
-                "--untracked-files=all",
-                "--ignore-submodules=none"
-            ]
+        crate::git_read::working_tree_status(
+            &candidate_repository(root)?,
+            gix::status::UntrackedFiles::Files,
+            &[]
         )?
         .is_empty(),
         "candidate Git checkout has staged, unstaged or untracked edits"
@@ -505,7 +500,7 @@ fn ensure_clean_candidate(root: &Path, commit: &str) -> Result<()> {
 }
 
 fn candidate_repository(root: &Path) -> Result<gix::Repository> {
-    let repository = gix::open_opts(root, Options::isolated())?;
+    let repository = crate::source_projection::release_baseline::baseline_worktree(root)?;
     let workdir = repository
         .workdir()
         .ok_or_else(|| eyre::eyre!("candidate requires a Git worktree"))?;
@@ -531,17 +526,6 @@ fn ensure_unconcealed_index(root: &Path) -> Result<()> {
         );
     }
     Ok(())
-}
-
-#[tracing::instrument(name = "frozen_stage.git_query", skip_all)]
-fn git_stdout(root: &Path, args: &[&str]) -> Result<Vec<u8>> {
-    let output = frozen_git_command(root).args(args).output()?;
-    ensure!(
-        output.status.success(),
-        "candidate Git command failed: {}",
-        String::from_utf8_lossy(&output.stderr).trim()
-    );
-    Ok(output.stdout)
 }
 
 fn ensure_plan_path(root: &Path, relative: &str, allow_file: bool) -> Result<()> {
@@ -666,7 +650,7 @@ mod tests {
         let root = tempfile::tempdir().unwrap();
         gix::init(root.path()).unwrap();
         fs::write(root.path().join("tracked"), "original").unwrap();
-        git(root.path(), &["add", "--", "tracked"]);
+        crate::git_fixture::stage(root.path(), "tracked");
         ensure_unconcealed_index(root.path()).unwrap();
         for (enable, disable) in [
             ("--assume-unchanged", "--no-assume-unchanged"),
@@ -815,7 +799,7 @@ mod tests {
             );
         }
         assert_eq!(
-            git(&fixture.args.candidate_root, &["rev-parse", "HEAD"]),
+            crate::git_fixture::head(&fixture.args.candidate_root),
             fixture.preview.source_commit
         );
         assert!(
@@ -922,7 +906,7 @@ mod tests {
                 .invoke_in(&CancellationToken::new(), fixture._authored.path())
                 .is_err()
         );
-        fixture.preview.source_commit = git(fixture._authored.path(), &["rev-parse", "HEAD"]);
+        fixture.preview.source_commit = crate::git_fixture::head(fixture._authored.path());
         saved_preview(&mut fixture);
         fs::write(fixture.args.candidate_root.join("contributor.txt"), b"edit").unwrap();
         assert!(

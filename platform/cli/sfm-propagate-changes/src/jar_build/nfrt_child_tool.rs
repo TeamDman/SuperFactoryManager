@@ -232,6 +232,7 @@ pub(crate) fn prepare_child_command(
     }
     let mut command = Command::new(java);
     prepared.recheck_java_trust()?;
+    prepared.host.configure_java_process(&mut command);
     if let Some(trust) = prepared.java_trust() {
         trust.apply_java(&mut command)?;
     }

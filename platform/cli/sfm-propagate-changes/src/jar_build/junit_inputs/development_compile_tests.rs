@@ -21,6 +21,13 @@ use crate::toolchain_lockfile_schema::version::v4::ArtifactLockfileV4;
 use std::sync::Arc;
 
 #[cfg(test)]
+fn executable() -> crate::cli::invocation_executable::InvocationExecutable {
+    crate::cli::invocation_executable::InvocationExecutable::at(
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("Cargo.toml"),
+        false,
+    )
+}
+
 fn fixture(
     version: &str,
     edit: impl FnOnce(&mut ArtifactLockfileV4),
@@ -195,11 +202,20 @@ fn development_junit_compile_actual_owners_keep_release_authority_and_dev_source
             source,
             identity(&plan.identity.development_target().unwrap().receipt)?
         );
-        assert!(super::runtime::prepare_for_plan(&plan, &CancellationToken::new())?.is_none());
+        assert!(
+            super::runtime::prepare_for_plan(
+                &plan,
+                &Default::default(),
+                &CancellationToken::new()
+            )?
+            .is_none()
+        );
         verify_development_roots_and_pins(&plan, &report(version).targets[0])?;
         install_hash_only_sdk(&mut plan, fixture.repository())?;
         let prepared =
-            prepare_development_with(&plan, &CancellationToken::new(), || Ok(report(version)))?;
+            prepare_development_with(&plan, &executable(), &CancellationToken::new(), || {
+                Ok(report(version))
+            })?;
         assert_eq!(prepared.source_snapshot_identity, source);
         assert_eq!(
             prepared.target.projection_key,
@@ -334,7 +350,7 @@ fn development_junit_compile_source_change_fails_before_authority_or_java() -> e
         .join("src/main/java/Shared.java");
     std::fs::write(path, b"class Changed {}")?;
     let called = std::cell::Cell::new(false);
-    let result = prepare_development_with(&plan, &CancellationToken::new(), || {
+    let result = prepare_development_with(&plan, &executable(), &CancellationToken::new(), || {
         called.set(true);
         Ok(report("1.20.4"))
     });
@@ -353,7 +369,7 @@ fn development_junit_compile_sdk_change_fails_before_authority() -> eyre::Result
     )?;
     let called = std::cell::Cell::new(false);
     assert!(
-        prepare_development_with(&plan, &CancellationToken::new(), || {
+        prepare_development_with(&plan, &executable(), &CancellationToken::new(), || {
             called.set(true);
             Ok(report("1.20.3"))
         })
@@ -369,7 +385,9 @@ fn development_junit_compile_recheck_gate_rejects_new_valid_preparation_identity
     let (fixture, mut plan) = fixture("1.20.4", |_| {})?;
     install_hash_only_sdk(&mut plan, fixture.repository())?;
     let prepared =
-        prepare_development_with(&plan, &CancellationToken::new(), || Ok(report("1.20.4")))?;
+        prepare_development_with(&plan, &executable(), &CancellationToken::new(), || {
+            Ok(report("1.20.4"))
+        })?;
     let effect = std::cell::Cell::new(false);
     let result = super::runtime::checked_effect(
         &prepared.identity,
@@ -393,8 +411,10 @@ fn development_junit_compile_recheck_gate_rejects_new_valid_preparation_identity
 fn development_junit_compile_wrong_authority_target_is_rejected() -> eyre::Result<()> {
     let (fixture, mut plan) = fixture("1.20.3", |_| {})?;
     install_hash_only_sdk(&mut plan, fixture.repository())?;
-    let error = prepare_development_with(&plan, &CancellationToken::new(), || Ok(report("1.20.4")))
-        .unwrap_err();
+    let error = prepare_development_with(&plan, &executable(), &CancellationToken::new(), || {
+        Ok(report("1.20.4"))
+    })
+    .unwrap_err();
     assert!(
         error
             .to_string()
@@ -419,8 +439,12 @@ fn development_junit_compile_exact_owner_scope_does_not_adopt_arbitrary_or_relea
         Arc::make_mut(target).receipt.projection_key = key.to_owned();
         assert!(development_owner_identity(&plan)?.is_none());
         assert!(
-            super::development_compile::prepare_for_compile_plan(&plan, &CancellationToken::new())?
-                .is_none()
+            super::development_compile::prepare_for_compile_plan(
+                &plan,
+                &Default::default(),
+                &CancellationToken::new()
+            )?
+            .is_none()
         );
     }
     let BuildProjectIdentity::Development { target, .. } = &mut plan.identity else {

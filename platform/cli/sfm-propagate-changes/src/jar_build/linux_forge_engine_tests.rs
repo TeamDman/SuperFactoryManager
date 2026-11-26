@@ -51,6 +51,7 @@ fn linux_forge_admission_requires_checked_catalog_managed_root_and_exact_owned_p
         &cancel,
     )?;
     plan.derived_cache_root = Some(root_owner.path().to_path_buf());
+    plan.cache_owner = Some(root_owner.clone());
     assert!(eligible(&plan));
     let context = super::super::all_hit_compile_tests::context(&plan);
     let directory =

@@ -7,13 +7,16 @@ use crate::file_identity;
 use crate::source_projection;
 use eyre::Result;
 use eyre::ensure;
-use std::env;
+use std::collections::BTreeMap;
+use std::ffi::OsString;
 use std::fs::File;
 use std::fs::{self};
 use std::io::Read;
 use std::path::Path;
 use std::path::PathBuf;
 use std::process::Command;
+use std::sync::Arc;
+use std::sync::OnceLock;
 
 const STORE_ENV: &str = "SFM_JAVA_TRUST_STORE";
 const DIGEST_ENV: &str = "SFM_JAVA_TRUST_SHA256";
@@ -25,6 +28,108 @@ const JVM_OVERRIDE_NAMES: [&str; 4] = [
     "JDK_JAVAC_OPTIONS",
 ];
 
+#[derive(Clone, Debug, Default)]
+pub struct JavaTrustConfig(Arc<BTreeMap<Option<u32>, StoreSelection>>);
+
+#[derive(Debug, Default)]
+struct StoreSelection {
+    path: Option<OsString>,
+    digest: Option<OsString>,
+    admitted: OnceLock<Result<Arc<JavaTrust>, String>>,
+}
+
+impl JavaTrustConfig {
+    #[must_use]
+    pub fn from_variables(variables: impl IntoIterator<Item = (OsString, OsString)>) -> Self {
+        let mut stores = BTreeMap::<_, StoreSelection>::new();
+        for (key, value) in variables {
+            let Some(key) = key.to_str() else { continue };
+            #[cfg(windows)]
+            let key = key.to_ascii_uppercase();
+            let (suffix, is_path) = if let Some(suffix) = key.strip_prefix(STORE_ENV) {
+                (suffix, true)
+            } else if let Some(suffix) = key.strip_prefix(DIGEST_ENV) {
+                (suffix, false)
+            } else {
+                continue;
+            };
+            let major = if suffix.is_empty() {
+                None
+            } else {
+                let Some(number) = suffix.strip_prefix('_') else {
+                    continue;
+                };
+                let Ok(major) = number.parse::<u32>() else {
+                    continue;
+                };
+                if major.to_string() != number {
+                    continue;
+                }
+                Some(major)
+            };
+            let store = stores.entry(major).or_default();
+            if is_path {
+                store.path = Some(value)
+            } else {
+                store.digest = Some(value)
+            }
+        }
+        Self(Arc::new(stores))
+    }
+
+    pub(crate) fn for_major(&self, major: u32) -> Result<Option<Arc<JavaTrust>>> {
+        self.select(Some(major))
+    }
+
+    pub(crate) fn shared(&self) -> Result<Option<Arc<JavaTrust>>> {
+        self.select(None)
+    }
+
+    fn select(&self, requested: Option<u32>) -> Result<Option<Arc<JavaTrust>>> {
+        let Some((major, store)) = self
+            .0
+            .get_key_value(&requested)
+            .or_else(|| self.0.get_key_value(&None))
+        else {
+            return Ok(None);
+        };
+        let admit = || -> Result<Arc<JavaTrust>> {
+            let (Some(path), Some(digest)) = (&store.path, &store.digest) else {
+                let suffix = major.map_or_else(String::new, |major| format!("_{major}"));
+                eyre::bail!("{STORE_ENV}{suffix} and {DIGEST_ENV}{suffix} must be set together");
+            };
+            let digest = digest
+                .to_str()
+                .ok_or_else(|| eyre::eyre!("Java trust SHA-256 must be Unicode"))?;
+            Ok(Arc::new(JavaTrust::capture(Path::new(path), digest)?))
+        };
+        let trust = store
+            .admitted
+            .get_or_init(|| admit().map_err(|error| format!("{error:#}")))
+            .as_ref()
+            .map_err(|error| eyre::eyre!("{error}"))?;
+        Ok(Some(Arc::clone(trust)))
+    }
+
+    pub(crate) fn configure_java(
+        &self,
+        command: &mut Command,
+        compiler: bool,
+        major: u32,
+    ) -> Result<Option<Arc<JavaTrust>>> {
+        let selected = self.for_major(major)?;
+        if let Some(trust) = &selected {
+            if compiler {
+                trust.apply_javac(command)?
+            } else {
+                trust.apply_java(command)?
+            }
+            tracing::info!(trust_store_sha256 = %trust.identity(), "selected explicit Java trust store");
+        }
+        Ok(selected)
+    }
+}
+
 #[derive(Debug)]
 pub(crate) struct JavaTrust {
     path: PathBuf,
@@ -34,71 +139,11 @@ pub(crate) struct JavaTrust {
 }
 
 impl JavaTrust {
-    pub(crate) fn configure_java(
-        command: &mut Command,
-        compiler: bool,
-        major: u32,
-    ) -> Result<Option<Self>> {
-        let selected = Self::from_environment_for_major(major)?;
-        if let Some(trust) = &selected {
-            if compiler {
-                trust.apply_javac(command)?;
-            } else {
-                trust.apply_java(command)?;
-            }
-            tracing::info!(trust_store_sha256 = %trust.identity(), "selected explicit Java trust store");
-        }
-        Ok(selected)
-    }
-
     pub(crate) fn recheck_optional(trust: Option<&Self>) -> Result<()> {
         if let Some(trust) = trust {
             trust.recheck()?;
         }
         Ok(())
-    }
-
-    /// Opt in only with both values; a partial or malformed policy fails closed.
-    pub(crate) fn from_environment() -> Result<Option<Self>> {
-        Self::from_pair(STORE_ENV, DIGEST_ENV)
-    }
-
-    pub(crate) fn from_environment_for_major(major: u32) -> Result<Option<Self>> {
-        match Self::from_pair(
-            &format!("{STORE_ENV}_{major}"),
-            &format!("{DIGEST_ENV}_{major}"),
-        )? {
-            Some(trust) => Ok(Some(trust)),
-            None => Self::from_environment(),
-        }
-    }
-
-    pub(crate) fn environment_identity() -> Result<String> {
-        let mut identities = Vec::new();
-        for major in [17, 21, 25] {
-            identities.push(format!(
-                "{major}={}",
-                Self::from_environment_for_major(major)?
-                    .as_ref()
-                    .map_or_else(|| "jdk-default".to_owned(), Self::identity)
-            ));
-        }
-        Ok(identities.join("\n"))
-    }
-
-    fn from_pair(store_env: &str, digest_env: &str) -> Result<Option<Self>> {
-        match (env::var_os(store_env), env::var_os(digest_env)) {
-            (None, None) => Ok(None),
-            (Some(path), Some(digest)) => {
-                let digest = digest
-                    .into_string()
-                    .map_err(|_non_unicode| eyre::eyre!("Java trust SHA-256 must be Unicode"))?;
-                Ok(Some(Self::capture(Path::new(&path), &digest)?))
-            }
-            _ => Err(eyre::eyre!(
-                "{store_env} and {digest_env} must be set together"
-            )),
-        }
     }
 
     pub(crate) fn capture(path: &Path, sha256: &str) -> Result<Self> {
@@ -124,7 +169,18 @@ impl JavaTrust {
         );
         let path = dunce::canonicalize(path)?;
         Self::property_path(&path)?;
-        let held = File::open(&path)?;
+        let mut options = File::options();
+        options.read(true);
+        #[cfg(windows)]
+        {
+            use std::os::windows::fs::OpenOptionsExt;
+            use windows::Win32::Storage::FileSystem::FILE_FLAG_OPEN_REPARSE_POINT;
+            use windows::Win32::Storage::FileSystem::FILE_SHARE_READ;
+            options
+                .share_mode(FILE_SHARE_READ.0)
+                .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT.0);
+        }
+        let held = options.open(&path)?;
         let identity = file_identity::file_identity(&held)?;
         let trust = Self {
             path,
@@ -132,7 +188,8 @@ impl JavaTrust {
             held,
             identity,
         };
-        trust.recheck()?;
+        trust.verify_bytes(&trust.held)?;
+        trust.open_selected()?;
         Ok(trust)
     }
 
@@ -141,6 +198,18 @@ impl JavaTrust {
     }
 
     pub(crate) fn recheck(&self) -> Result<()> {
+        #[cfg(windows)]
+        self.open_selected()?;
+        #[cfg(not(windows))]
+        {
+            let opened = self.open_selected()?;
+            self.verify_bytes(&opened)?;
+            self.open_selected()?;
+        }
+        Ok(())
+    }
+
+    fn open_selected(&self) -> Result<File> {
         let metadata = fs::symlink_metadata(&self.path)?;
         ensure!(
             metadata.is_file()
@@ -151,23 +220,19 @@ impl JavaTrust {
         );
         let opened = File::open(&self.path)?;
         ensure!(
-            file_identity::file_identity(&self.held)? == self.identity
-                && file_identity::file_identity(&opened)? == self.identity,
+            file_identity::file_identity(&opened)? == self.identity,
             "selected Java trust store file identity changed"
         );
+        Ok(opened)
+    }
+
+    fn verify_bytes(&self, opened: &File) -> Result<()> {
         let mut bytes = Vec::new();
-        (&opened)
-            .take(MAX_STORE_BYTES + 1)
-            .read_to_end(&mut bytes)?;
+        opened.take(MAX_STORE_BYTES + 1).read_to_end(&mut bytes)?;
         ensure!(
             bytes.len() as u64 <= MAX_STORE_BYTES
                 && source_projection::provenance::sha256(&bytes) == self.identity(),
             "selected Java trust store bytes changed or do not match the approved SHA-256"
-        );
-        let reopened = File::open(&self.path)?;
-        ensure!(
-            file_identity::file_identity(&reopened)? == self.identity,
-            "selected Java trust store was replaced while checking bytes"
         );
         Ok(())
     }
@@ -256,11 +321,25 @@ mod tests {
             .unwrap()
             .to_string_lossy();
         assert!(options.contains("trust store\""));
-        fs::write(&path, b"modified")?;
-        assert!(trust.recheck().is_err());
-        fs::remove_file(&path)?;
-        fs::write(&path, b"original")?;
-        assert!(trust.recheck().is_err());
+        #[cfg(windows)]
+        {
+            assert_eq!(
+                fs::write(&path, b"modified").unwrap_err().raw_os_error(),
+                Some(32)
+            );
+            assert_eq!(fs::remove_file(&path).unwrap_err().raw_os_error(), Some(32));
+            trust.recheck()?;
+            drop(trust);
+            fs::write(&path, b"modified")?;
+        }
+        #[cfg(not(windows))]
+        {
+            fs::write(&path, b"modified")?;
+            assert!(trust.recheck().is_err());
+            fs::remove_file(&path)?;
+            fs::write(&path, b"original")?;
+            assert!(trust.recheck().is_err());
+        }
         Ok(())
     }
 
@@ -278,78 +357,30 @@ mod tests {
     }
 
     #[test]
-    fn selection_probe_child() -> Result<()> {
-        let Ok(expected) = std::env::var("SFM_TEST_TRUST_SELECTION") else {
-            return Ok(());
-        };
-        let selected = JavaTrust::from_environment_for_major(21);
-        if expected == "error" {
-            ensure!(
-                selected.is_err(),
-                "partial major-specific selection fell back"
-            );
-        } else {
-            ensure!(
-                selected?
-                    .as_ref()
-                    .map_or_else(|| "none".to_owned(), JavaTrust::identity)
-                    == expected,
-                "wrong major-specific trust store selected"
-            );
-        }
-        Ok(())
-    }
-
-    #[test]
-    fn major_specific_store_precedes_shared_store_and_partial_pair_fails() -> Result<()> {
+    fn trust_is_lazy_and_independent_for_each_invocation() -> Result<()> {
         let root = tempfile::tempdir()?;
-        let shared = root.path().join("shared");
-        let specific = root.path().join("java21");
-        fs::write(&shared, b"shared store")?;
-        fs::write(&specific, b"java21 store")?;
-        let shared_hash = crate::source_projection::provenance::sha256(b"shared store");
-        let specific_hash = crate::source_projection::provenance::sha256(b"java21 store");
-        for case in 0..4 {
-            let mut command = Command::new(std::env::current_exe()?);
-            command.args([
-                "--exact",
-                "jar_build::java_trust::tests::selection_probe_child",
-                "--nocapture",
-            ]);
-            for name in [
-                STORE_ENV,
-                DIGEST_ENV,
-                "SFM_JAVA_TRUST_STORE_21",
-                "SFM_JAVA_TRUST_SHA256_21",
-            ] {
-                command.env_remove(name);
-            }
-            let expected = match case {
-                0 => "none",
-                1 => &shared_hash,
-                2 => &specific_hash,
-                _ => "error",
-            };
-            if case > 0 {
-                command
-                    .env(STORE_ENV, &shared)
-                    .env(DIGEST_ENV, &shared_hash);
-            }
-            if case > 1 {
-                command.env("SFM_JAVA_TRUST_STORE_21", &specific);
-            }
-            if case == 2 {
-                command.env("SFM_JAVA_TRUST_SHA256_21", &specific_hash);
-            }
-            command.env("SFM_TEST_TRUST_SELECTION", expected);
-            let result = command.output()?;
-            ensure!(
-                result.status.success(),
-                "selection test failed: {} {}",
-                String::from_utf8_lossy(&result.stdout),
-                String::from_utf8_lossy(&result.stderr)
-            );
-        }
+        let path = root.path().join("store");
+        fs::write(&path, b"reviewed store")?;
+        let hash = source_projection::provenance::sha256(b"reviewed store");
+        let selected = JavaTrustConfig::from_variables([
+            (STORE_ENV.into(), path.as_os_str().to_owned()),
+            (DIGEST_ENV.into(), hash.clone().into()),
+            (
+                format!("{STORE_ENV}_21").into(),
+                path.as_os_str().to_owned(),
+            ),
+        ]);
+        let first = selected.for_major(17)?.unwrap();
+        assert_eq!(first.identity(), hash);
+        assert!(Arc::ptr_eq(&first, &selected.for_major(25)?.unwrap()));
+        assert!(selected.for_major(21).is_err());
+        let independent = JavaTrustConfig::from_variables([
+            (format!("{STORE_ENV}_21").into(), path.into_os_string()),
+            (format!("{DIGEST_ENV}_21").into(), hash.into()),
+        ]);
+        assert!(independent.for_major(17)?.is_none());
+        assert!(independent.for_major(21)?.is_some());
+        assert!(selected.for_major(21).is_err());
         Ok(())
     }
 

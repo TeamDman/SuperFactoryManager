@@ -121,7 +121,9 @@ impl<'a> ExecutionContext<'a> {
         cancellation_token.bail_if_cancelled()?;
         if let Some(root) = &plan.derived_cache_root {
             eyre::ensure!(
-                native_cache_root::NativeCacheRoot::is_active(root)?,
+                plan.cache_owner
+                    .as_ref()
+                    .is_some_and(|owner| owner.path() == root),
                 "Selected native cache root owner was released before execution"
             );
         }
@@ -168,7 +170,7 @@ impl<'a> ExecutionContext<'a> {
         #[cfg(target_os = "linux")]
         if linux_forge_cache::eligible(plan) {
             eyre::ensure!(
-                super::local_dependency_cache::environment_allows_reuse(),
+                super::local_dependency_cache::environment_allows_reuse(&plan.host),
                 "Linux Forge cache declines inherited JVM controls"
             );
             let image = context.held_forge_sdk_image()?;
@@ -176,8 +178,9 @@ impl<'a> ExecutionContext<'a> {
             context.compiler_image_identity = Some(format!(
                 "sfm:linux_forge_javac@1:{}:{}",
                 image.identity(),
-                super::java_trust::JavaTrust::from_environment_for_major(plan.java.major_version)?
-                    .as_ref()
+                plan.java_trust
+                    .for_major(plan.java.major_version)?
+                    .as_deref()
                     .map_or_else(
                         || "jdk-default".to_owned(),
                         super::java_trust::JavaTrust::identity
@@ -304,7 +307,7 @@ impl<'a> ExecutionContext<'a> {
         #[cfg(target_os = "linux")]
         if linux_forge_cache::eligible(self.plan) {
             eyre::ensure!(
-                super::local_dependency_cache::environment_allows_reuse(),
+                super::local_dependency_cache::environment_allows_reuse(&self.plan.host),
                 "Linux Forge Java environment changed"
             );
             self.linux_forge
@@ -529,7 +532,8 @@ impl<'a> ExecutionContext<'a> {
             log_path.display()
         );
         let mut command = Command::new(&self.plan.java.executable);
-        let java_trust = super::java_trust::JavaTrust::configure_java(
+        self.plan.host.configure_java_process(&mut command);
+        let java_trust = self.plan.java_trust.configure_java(
             &mut command,
             false,
             self.plan.java.major_version,
@@ -550,7 +554,7 @@ impl<'a> ExecutionContext<'a> {
                     self.plan.java.executable.display()
                 )
             })?;
-        super::java_trust::JavaTrust::recheck_optional(java_trust.as_ref())?;
+        super::java_trust::JavaTrust::recheck_optional(java_trust.as_deref())?;
         let child_execution_ms = child_started.elapsed().as_millis();
         trace_subprocess_bytes(self.plan, "java-tool", tool_id, "stdout", &output.stdout);
         trace_subprocess_bytes(self.plan, "java-tool", tool_id, "stderr", &output.stderr);
@@ -1183,8 +1187,11 @@ fn execute_dependency_deobf_dependency(
         remapped.is_file()
     };
     if cache_hit {
-        let _read_lock =
-            acquire_artifact_path_read_lock_cancellable(remapped, &resolver.cancellation_token)?;
+        let _read_lock = acquire_artifact_path_read_lock_cancellable(
+            context.plan.cache_owner.as_deref(),
+            remapped,
+            &resolver.cancellation_token,
+        )?;
         verify_complete_dependency_jar(remapped)?;
         tracing::debug!(
             coordinate = %coordinate,
@@ -1198,7 +1205,11 @@ fn execute_dependency_deobf_dependency(
                 output = %remapped.display()
             )
             .entered();
-            acquire_artifact_path_lock_cancellable(remapped, &resolver.cancellation_token)?
+            acquire_artifact_path_lock_cancellable(
+                context.plan.cache_owner.as_deref(),
+                remapped,
+                &resolver.cancellation_token,
+            )?
         };
         if remapped.is_file() {
             verify_complete_dependency_jar(remapped)?;
@@ -1218,6 +1229,7 @@ fn execute_dependency_deobf_dependency(
                 fs::create_dir_all(parent)?;
             }
             let _specialsource_lock = acquire_artifact_path_lock_cancellable(
+                context.plan.cache_owner.as_deref(),
                 specialsource_output,
                 &resolver.cancellation_token,
             )?;
@@ -1244,20 +1256,25 @@ fn execute_dependency_deobf_dependency(
                         output = %specialsource_output.display(),
                     )
                     .entered();
-                    context.run_dependency_specialsource(
-                        artifact,
+                    PendingDependencyJar::produce(
                         specialsource_output,
-                        mapping_path,
-                        producer.mapping_hash(),
-                        coordinate,
-                        &context
-                            .plan
-                            .cache_dir
-                            .join("dependencies")
-                            .join("remap-work")
-                            .join(safe_path_segment(&coordinate.file_name())),
+                        &resolver.cancellation_token,
+                        |pending| {
+                            context.run_dependency_specialsource(
+                                artifact,
+                                SpecialSourceOutput::Pending(pending),
+                                mapping_path,
+                                producer.mapping_hash(),
+                                coordinate,
+                                &context
+                                    .plan
+                                    .cache_dir
+                                    .join("dependencies")
+                                    .join("remap-work")
+                                    .join(safe_path_segment(&coordinate.file_name())),
+                            )
+                        },
                     )?;
-                    verify_complete_dependency_jar(specialsource_output)?;
                 }
             }
             {
@@ -1267,22 +1284,65 @@ fn execute_dependency_deobf_dependency(
                     output = %remapped.display(),
                 )
                 .entered();
-                rewrite_srg_member_constants_in_jar(
-                    specialsource_output,
-                    remapped,
-                    member_mappings,
-                )?;
-                verify_complete_dependency_jar(remapped)?;
+                PendingDependencyJar::produce(remapped, &resolver.cancellation_token, |pending| {
+                    rewrite_srg_member_constants_in_jar(
+                        specialsource_output,
+                        pending.path(),
+                        member_mappings,
+                    )
+                })?;
             }
         }
     }
-    let _span = tracing::debug_span!(
-        "dependency_deobf_verify_remapped_output",
-        output = %remapped.display()
-    )
-    .entered();
-    verify_complete_dependency_jar(remapped)?;
     Ok(())
+}
+
+/// A sibling of the final cache entry, owned until its producer succeeds.
+struct PendingDependencyJar<'a> {
+    destination: &'a Path,
+    temporary: tempfile::TempPath,
+}
+
+impl<'a> PendingDependencyJar<'a> {
+    fn produce(
+        destination: &'a Path,
+        cancel: &CancellationToken,
+        write: impl FnOnce(&Self) -> eyre::Result<()>,
+    ) -> eyre::Result<()> {
+        cancel.bail_if_cancelled()?;
+        let parent = destination
+            .parent()
+            .ok_or_else(|| eyre::eyre!("dependency cache output lacks a parent"))?;
+        fs::create_dir_all(parent)?;
+        let temporary = tempfile::Builder::new()
+            .prefix(".remap-")
+            .suffix(".jar")
+            .tempfile_in(parent)?
+            .into_temp_path();
+        let pending = Self {
+            destination,
+            temporary,
+        };
+        write(&pending)?;
+        cancel.bail_if_cancelled()?;
+        verify_complete_dependency_jar(pending.path())?;
+        cancel.bail_if_cancelled()?;
+        pending
+            .temporary
+            .persist_noclobber(destination)
+            .map_err(|error| error.error)
+            .wrap_err_with(|| {
+                format!(
+                    "could not publish dependency remap JAR {}",
+                    destination.display()
+                )
+            })?;
+        Ok(())
+    }
+
+    fn path(&self) -> &Path {
+        &self.temporary
+    }
 }
 
 // The legacy projection-local fallback predates sealed shared remap receipts.
@@ -1878,7 +1938,8 @@ fn execute_project_compile(context: &ExecutionContext<'_>) -> eyre::Result<()> {
         };
         context.bail_if_cancelled()?;
         let mut command = Command::new(javac_executable(&context.plan.java));
-        let java_trust = super::java_trust::JavaTrust::configure_java(
+        context.plan.host.configure_java_process(&mut command);
+        let java_trust = context.plan.java_trust.configure_java(
             &mut command,
             true,
             context.plan.java.major_version,
@@ -1898,7 +1959,7 @@ fn execute_project_compile(context: &ExecutionContext<'_>) -> eyre::Result<()> {
             run_command_capture_output(&context.cancellation_token, &mut command, "javac-main")
                 .wrap_err("Failed to run javac")?
         };
-        super::java_trust::JavaTrust::recheck_optional(java_trust.as_ref())?;
+        super::java_trust::JavaTrust::recheck_optional(java_trust.as_deref())?;
         {
             let _span = tracing::debug_span!("project_compile_trace_javac_main_output").entered();
             trace_subprocess_bytes(
@@ -2130,7 +2191,7 @@ fn project_java_cache_reuse_allowed(context: &ExecutionContext<'_>) -> eyre::Res
     #[cfg(any(windows, target_os = "linux"))]
     {
         Ok(context.compiler_image_identity.is_some()
-            && super::local_dependency_cache::environment_allows_reuse())
+            && super::local_dependency_cache::environment_allows_reuse(&context.plan.host))
     }
     #[cfg(not(any(windows, target_os = "linux")))]
     {
@@ -2479,7 +2540,8 @@ fn compile_optional_java_source_set(
     };
     context.bail_if_cancelled()?;
     let mut command = Command::new(javac_executable(&context.plan.java));
-    let java_trust = super::java_trust::JavaTrust::configure_java(
+    context.plan.host.configure_java_process(&mut command);
+    let java_trust = context.plan.java_trust.configure_java(
         &mut command,
         true,
         context.plan.java.major_version,
@@ -2508,7 +2570,7 @@ fn compile_optional_java_source_set(
             launch()?
         }
     };
-    super::java_trust::JavaTrust::recheck_optional(java_trust.as_ref())?;
+    super::java_trust::JavaTrust::recheck_optional(java_trust.as_deref())?;
     context.bail_if_cancelled()?;
     {
         let _span =

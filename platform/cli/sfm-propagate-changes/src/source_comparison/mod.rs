@@ -10,8 +10,10 @@ mod prepare;
 pub mod report;
 pub mod request;
 pub mod snapshot;
+pub(crate) use adapters::DirectoryLimits;
 pub use adapters::snapshot;
 pub use compare::compare;
+pub(crate) use compare::compare_with_limits;
 pub use prepare::prepare;
 pub mod preparation_receipt;
 #[cfg(test)]

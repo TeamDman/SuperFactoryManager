@@ -108,6 +108,7 @@ mod selected_common_cache_tests {
         let client = reqwest::blocking::Client::builder().no_proxy().build()?;
         let url = format!("http://{address}/fixture.jar");
         let first = acquire_named_frozen_download(
+            Some(&owner),
             &cancellation,
             &client,
             &url,
@@ -118,14 +119,25 @@ mod selected_common_cache_tests {
             || Ok(()),
         )?;
         server.join().expect("fixture HTTP thread panicked")?;
-        let second = acquire_named_frozen_download(
+        let cached = other_common.join("maven/org/example/fixture.jar");
+        let second = acquire_named_frozen_download_verified(
+            Some(&other_owner),
             &cancellation,
             &client,
             "http://127.0.0.1:1/no-second-request",
-            &other_common.join("maven/org/example/fixture.jar"),
-            &expected,
+            &cached,
             bytes.len() as u64,
-            Some(bytes.len() as u64),
+            |actual| {
+                let reader = ArtifactReadLock::try_acquire(
+                    artifact_lock_path(&cached)?,
+                    "parallel fixture reader",
+                )?;
+                eyre::ensure!(
+                    reader.is_some(),
+                    "a verified cache hit must admit concurrent readers"
+                );
+                verify_named_download_bytes(actual, &expected, Some(bytes.len() as u64))
+            },
             || eyre::bail!("second owner unexpectedly attempted a missing download"),
         )?;
         assert_eq!(first, bytes);
@@ -142,6 +154,7 @@ mod selected_common_cache_tests {
         let blocked_index = blocked_parent.join("fixture.json");
         assert!(
             acquire_named_frozen_download(
+                Some(&owner),
                 &cancellation,
                 &client,
                 "http://127.0.0.1:1/no-request",
@@ -455,7 +468,9 @@ fn create_plan_for_project(
                 resolver
             }
         }
-    };
+    }
+    .with_cache_owner(options.derived_cache_root.clone())
+    .with_build_environment(&options.host, &options.java_trust);
     cancellation_token.bail_if_cancelled()?;
 
     let loader_toolchain = {
@@ -503,8 +518,10 @@ fn create_plan_for_project(
 
         let java = {
             let jdk_resolution = if target.is_catalog_owned() {
+                refuse_named_sdk_jvm_overrides(|name| options.host.value(name))?;
                 let discovered = if options.java_home.is_none() {
                     jdk::resolve_java_for_lockfile(
+                        &options.host,
                         None,
                         jdk_pins.as_deref(),
                         required_java,
@@ -527,6 +544,7 @@ fn create_plan_for_project(
                     cancellation_token,
                     |launch_home| {
                         jdk::resolve_java_for_lockfile(
+                            &options.host,
                             Some(launch_home),
                             jdk_pins.as_deref(),
                             required_java,
@@ -537,6 +555,7 @@ fn create_plan_for_project(
                 )?
             } else {
                 jdk::resolve_java_for_lockfile(
+                    &options.host,
                     options.java_home.as_deref(),
                     jdk_pins.as_deref(),
                     required_java,
@@ -574,10 +593,11 @@ fn create_plan_for_project(
         (java_release, java)
     };
     let mut java = java;
-    java.java_trust_sha256 =
-        super::java_trust::JavaTrust::from_environment_for_major(java.major_version)?
-            .as_ref()
-            .map(super::java_trust::JavaTrust::identity);
+    java.java_trust_sha256 = options
+        .java_trust
+        .for_major(java.major_version)?
+        .as_deref()
+        .map(super::java_trust::JavaTrust::identity);
     if let Some(project) = target.named_project() {
         target.recheck()?;
         let sdk_identity = named_sdk_identity(&java)?;
@@ -741,6 +761,7 @@ fn create_plan_for_project(
         let _span = tracing::debug_span!("plan_resolve_minecraft_inputs").entered();
         if target.named_project().is_some() {
             resolve_frozen_minecraft_plan(
+                options.derived_cache_root.as_deref(),
                 target,
                 &minecraft_cache_dir,
                 &resolver.client,
@@ -750,6 +771,7 @@ fn create_plan_for_project(
             && loader_toolchain.kind == LoaderToolchainKind::NeoGradleUserdev
         {
             resolve_development_minecraft_plan(
+                options.derived_cache_root.as_deref(),
                 project,
                 &target.receipt.dependency_profile,
                 &minecraft_cache_dir,
@@ -758,6 +780,7 @@ fn create_plan_for_project(
             )?
         } else {
             resolve_minecraft_plan(
+                options.derived_cache_root.as_deref(),
                 &minecraft_cache_dir,
                 &resolver.client,
                 minecraft_version,
@@ -830,6 +853,8 @@ fn create_plan_for_project(
         )
         .entered();
         BuildPlan {
+            host: options.host.clone(),
+            java_trust: options.java_trust.clone(),
             schema_version: if target.is_catalog_owned() { 2 } else { 1 },
             mode: match options.mode {
                 BuildMode::Plan => "plan".to_string(),
@@ -873,6 +898,7 @@ fn create_plan_for_project(
                 .named_project()
                 .map(|project| project.receipt().clone()),
             identity: target.clone(),
+            cache_owner: options.derived_cache_root.clone(),
             derived_cache_root: options
                 .derived_cache_root
                 .as_ref()
@@ -1593,6 +1619,7 @@ fn loader_toolchain_plan(
 }
 
 fn resolve_minecraft_plan(
+    cache_owner: Option<&native_cache_root::NativeCacheRoot>,
     minecraft_cache: &Path,
     client: &Client,
     minecraft_version: &str,
@@ -1604,6 +1631,7 @@ fn resolve_minecraft_plan(
     fs::create_dir_all(&metadata_cache)?;
     let manifest_path = metadata_cache.join("version_manifest_v2.json");
     download_to_path(
+        cache_owner,
         cancellation_token,
         client,
         VERSION_MANIFEST_URL,
@@ -1622,7 +1650,13 @@ fn resolve_minecraft_plan(
     let version_cache = minecraft_cache.join("versions").join(minecraft_version);
     fs::create_dir_all(&version_cache)?;
     let version_json_path = version_cache.join("version.json");
-    download_to_path(cancellation_token, client, version_url, &version_json_path)?;
+    download_to_path(
+        cache_owner,
+        cancellation_token,
+        client,
+        version_url,
+        &version_json_path,
+    )?;
     cancellation_token.bail_if_cancelled()?;
     let version_json: MinecraftVersionJson = read_json_file(&version_json_path)?;
     let libraries_count = version_json.libraries.len();

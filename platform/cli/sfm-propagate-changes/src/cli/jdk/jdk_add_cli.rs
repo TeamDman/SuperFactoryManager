@@ -22,11 +22,12 @@ impl JdkAddArgs {
     /// Fails if the JDK cannot be inspected or the name conflicts.
     pub fn invoke_in(
         self,
+        host: &crate::jar_build::HostEnvironment,
         invocation_dir: &InvocationDirectory<'_>,
         app_home: &AppHome,
     ) -> eyre::Result<()> {
         let home = invocation_dir.resolve(&self.home)?;
-        let record = JdkPreferenceRegistry::new(app_home).add(&self.id, &home)?;
+        let record = JdkPreferenceRegistry::new(app_home).add(host, &self.id, &home)?;
         stdout_line(format!(
             "{} -> {} ({} {} {}; locator only, not a lockfile pin)",
             record.id, record.home, record.vendor, record.version, record.build
@@ -50,7 +51,7 @@ mod tests {
             id: "jbr17".to_owned(),
             home: PathBuf::from("missing-jdk"),
         }
-        .invoke_in(&invocation_dir, &app_home)
+        .invoke_in(&Default::default(), &invocation_dir, &app_home)
         .unwrap_err();
         assert!(error.to_string().contains("JDK home is not a directory"));
         assert!(

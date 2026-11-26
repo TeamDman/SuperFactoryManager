@@ -27,7 +27,7 @@ The generator protects unrelated local files. Omitting a known path by turning o
 
 The old project carried dependencies, plugins and other build scripts for all Minecraft versions. To review the new `gradle/dependencies.gradle` for 1.19.2, compare it with the 1.19.2 body **and** the old `versioned-dependencies.gradle` that set its prerequisites and applied it. Projects with locked dependencies still apply `dependencies-from-lock.gradle`. Source exclusion lists follow their source set at `gradle/source-excludes/main-java.txt`, `test-java.txt` and `gametest-java.txt`.
 
-The release-tree tests bind the paths and contents of 141 historical Gradle files to the 25 corresponding flat files for each target. They name missing or extra Gradle paths. For the rest of the tree, each test keeps its original release witness and its documented exceptions. To inspect the Forge 1.19.2 dependency comparison from the repository root, run these commands in PowerShell. [Historical Gradle checks](../../scripts/historical_gradle_layout.py)
+The release-tree tests bind the paths and contents of 141 historical Gradle files to the 25 corresponding flat files for each target. They name missing or extra Gradle paths. For the rest of the tree, each test keeps its original release witness and its documented exceptions. To inspect the Forge 1.19.2 dependency comparison from the repository root, run these commands in PowerShell. [Historical Gradle checks](https://github.com/TeamDman/SuperFactoryManager/blob/a51be0e53c7ef836f1cf2cce14b62896e563e157/scripts/historical_gradle_layout.py)
 
 ```powershell
 $project = "platform/minecraft/projections/sfm-4.34.0/mc-1.19.2"

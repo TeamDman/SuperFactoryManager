@@ -3,6 +3,7 @@ use crate::artifact_lock::ArtifactLock;
 use crate::cancellation::CancellationToken;
 use crate::cli::Cli;
 use crate::cli::Command as CliCommand;
+use crate::cli::InvocationHomes;
 use crate::cli::dependency::DependencyArgs;
 use crate::cli::dependency::DependencyCommand;
 use crate::cli::dependency::DependencySourceAcquireArgs;
@@ -90,7 +91,6 @@ use figue::ToArgs;
 use figue::{self as args};
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
-use std::env::var_os;
 use std::fs::canonicalize;
 use std::fs::read_dir;
 use std::fs::read_to_string;
@@ -100,7 +100,6 @@ use std::path::PathBuf;
 use std::time::Instant;
 
 pub const SYMBOL_INDEX_STATUS_SCHEMA: &str = "sfm.symbol-index-status/1";
-const LEGACY_DEFINITION_PIPELINE_ENV: &str = "SFM_JAVA_DEFINITION_PIPELINE";
 
 #[derive(Facet, Clone, Debug, Eq, PartialEq)]
 pub struct SymbolIndexStatusOutput {
@@ -274,7 +273,10 @@ mod selected_cache_args_tests {
             .invoke_in(
                 &CancellationToken::new(),
                 invocation.path(),
-                &AppHome(invocation.path().join("app-home")),
+                &InvocationHomes::new(
+                    AppHome(invocation.path().join("app-home")),
+                    Ok(CacheHome(invocation.path().join("cache-home"))),
+                ),
             )
             .err()
             .ok_or_else(|| eyre::eyre!("unowned index cache was accepted"))?;
@@ -474,8 +476,9 @@ impl SymbolIndexArgs {
         mut self,
         cancellation_token: &CancellationToken,
         invocation_dir: &Path,
-        app_home: &AppHome,
+        homes: &InvocationHomes,
     ) -> eyre::Result<CliOutput> {
+        let app_home = homes.app_home();
         self.resolve_paths_in(invocation_dir);
         let (branch, project_root) = match &self.command {
             SymbolIndexCommand::Refresh(args) => (&args.branch, &args.project_root),
@@ -502,15 +505,15 @@ impl SymbolIndexArgs {
             )?
         };
         match self.command {
-            SymbolIndexCommand::Refresh(args) => args.invoke_in(
-                cancellation_token,
+            SymbolIndexCommand::Refresh(args) => {
+                args.invoke_in(cancellation_token, invocation_dir, selected.home(), homes)
+            }
+            SymbolIndexCommand::Show(args) => args.invoke_in(
+                homes.host(),
                 invocation_dir,
-                selected.home(),
+                selected.home().clone(),
                 app_home,
             ),
-            SymbolIndexCommand::Show(args) => {
-                args.invoke_in(invocation_dir, selected.home().clone(), app_home)
-            }
         }
     }
 }
@@ -521,13 +524,15 @@ impl SymbolIndexRefreshArgs {
         cancellation_token: &CancellationToken,
         invocation_dir: &Path,
         cache_home: &CacheHome,
-        app_home: &AppHome,
+        homes: &InvocationHomes,
     ) -> eyre::Result<CliOutput> {
+        let app_home = homes.app_home();
         enforce_refresh_parent_memory_limit()?;
         cancellation_token.bail_if_cancelled()?;
         let started = Instant::now();
         let mut stage_started = Instant::now();
         let resolved = resolve_selected_index_context(
+            homes.host(),
             self.branch.as_ref(),
             self.project_root.as_deref(),
             invocation_dir,
@@ -545,7 +550,7 @@ impl SymbolIndexRefreshArgs {
             &branch,
             cancellation_token,
             &mut stage_started,
-            app_home,
+            homes,
         )?;
         let filter = SourceProviderFilter::default();
         cancellation_token.bail_if_cancelled()?;
@@ -588,6 +593,7 @@ impl SymbolIndexRefreshArgs {
             }
         }
         let artifacts = self.build_selected_sources(
+            homes.host(),
             &resolved,
             &preflight,
             &branch,
@@ -623,9 +629,9 @@ impl SymbolIndexRefreshArgs {
         branch: &BranchSelector,
         cancellation_token: &CancellationToken,
         stage_started: &mut Instant,
-        app_home: &AppHome,
+        homes: &InvocationHomes,
     ) -> eyre::Result<SourcePreflight> {
-        acquire_locked_index_artifact_sources(resolved, cancellation_token)?;
+        acquire_locked_index_artifact_sources(homes.host(), resolved, cancellation_token)?;
         record_index_refresh_stage("acquire_locked_artifacts", stage_started);
         let filter = SourceProviderFilter::default();
         let mut preflight =
@@ -656,7 +662,7 @@ impl SymbolIndexRefreshArgs {
                 Parallelism::default(),
                 self.java_home.as_deref(),
                 cancellation_token,
-                app_home,
+                homes,
             )?;
             preflight = preflight_resolved_index_sources(resolved, &filter)?;
         }
@@ -667,6 +673,7 @@ impl SymbolIndexRefreshArgs {
 
     fn build_selected_sources(
         &self,
+        host: &crate::jar_build::HostEnvironment,
         resolved: &ResolvedIndexContext,
         preflight: &SourcePreflight,
         branch: &BranchSelector,
@@ -694,6 +701,7 @@ impl SymbolIndexRefreshArgs {
         } else {
             let mut workspace = if let Some(project_root) = &self.project_root {
                 JavaSourceWorkspace::resolve_generated_dependency_roots(
+                    host,
                     project_root,
                     &roots,
                     &resolved.cache_home.0,
@@ -701,6 +709,7 @@ impl SymbolIndexRefreshArgs {
                 )?
             } else {
                 JavaSourceWorkspace::resolve(
+                    host,
                     branch.clone(),
                     &roots,
                     JavaClasspathMode::Branch,
@@ -816,11 +825,13 @@ fn apply_portable_origins(
 impl SymbolIndexShowArgs {
     fn invoke_in(
         self,
+        host: &crate::jar_build::HostEnvironment,
         invocation_dir: &Path,
         cache_home: CacheHome,
         app_home: &AppHome,
     ) -> eyre::Result<CliOutput> {
         let resolved = resolve_selected_index_context(
+            host,
             self.branch.as_ref(),
             self.project_root.as_deref(),
             invocation_dir,
@@ -902,10 +913,12 @@ impl ResolvedIndexContext {
 }
 
 fn acquire_locked_index_artifact_sources(
+    host: &crate::jar_build::HostEnvironment,
     resolved: &ResolvedIndexContext,
     cancellation_token: &CancellationToken,
 ) -> eyre::Result<()> {
     acquire_locked_artifact_sources(
+        host,
         &resolved.inventory,
         &resolved.locked_artifact_sources,
         cancellation_token,
@@ -914,6 +927,7 @@ fn acquire_locked_index_artifact_sources(
 }
 
 fn resolve_selected_index_context(
+    host: &crate::jar_build::HostEnvironment,
     branch: Option<&BranchSelector>,
     project_root: Option<&Path>,
     invocation_dir: &Path,
@@ -925,26 +939,34 @@ fn resolve_selected_index_context(
         eyre::ensure!(branch.is_none(), "select either branch or catalog project");
         let jdk_cache = cache_home.join("minecraft-toolchain").join("jbrsdk");
         let workspace = JavaSourceWorkspace::resolve_generated_project_with_cache(
+            host,
             project_root,
             &jdk_cache,
             &cache_home.0,
             java_home,
         )?;
         let inventory = DependencyInventory::load_project(project_root, cache_home.clone())?;
-        return resolve_index_context_with_inventory(inventory, &workspace.context, cache_home);
+        return resolve_index_context_with_inventory(
+            host,
+            inventory,
+            &workspace.context,
+            cache_home,
+        );
     }
     let branch = branch.ok_or_else(|| eyre::eyre!("branch or catalog project required"))?;
     let workspace = JavaSourceWorkspace::resolve(
+        host,
         branch.clone(),
         &[],
         JavaClasspathMode::Branch,
         invocation_dir,
         app_home,
     )?;
-    resolve_index_context_from_analysis(branch, &workspace.context, cache_home, app_home)
+    resolve_index_context_from_analysis(host, branch, &workspace.context, cache_home, app_home)
 }
 
 fn resolve_index_context_from_analysis(
+    host: &crate::jar_build::HostEnvironment,
     branch: &BranchSelector,
     analysis_context: &JavaAnalysisContextOutput,
     cache_home: CacheHome,
@@ -955,17 +977,18 @@ fn resolve_index_context_from_analysis(
         cache_home.clone(),
         app_home,
     )?;
-    resolve_index_context_with_inventory(inventory, analysis_context, cache_home)
+    resolve_index_context_with_inventory(host, inventory, analysis_context, cache_home)
 }
 
 fn resolve_index_context_with_inventory(
+    host: &crate::jar_build::HostEnvironment,
     mut inventory: DependencyInventory,
     analysis_context: &JavaAnalysisContextOutput,
     cache_home: CacheHome,
 ) -> eyre::Result<ResolvedIndexContext> {
     let minecraft_classfile_stub_source =
         attach_locked_minecraft_classfile_stub_source(&mut inventory)?;
-    let locked_artifact_sources = derive_locked_loader_artifact_sources(&inventory)?;
+    let locked_artifact_sources = derive_locked_loader_artifact_sources(host, &inventory)?;
     let inputs = derive_dependency_symbol_index_projection_inputs(&inventory, analysis_context)?;
     let projection = project_dependency_symbol_index_identity_with_locked_sources(
         &inventory,
@@ -993,6 +1016,7 @@ fn resolve_index_context_with_inventory(
 /// Returns an error if the branch, dependency projection, or source preflight
 /// cannot be resolved from the supplied scenario inputs.
 pub fn scenario_dependency_index_inputs(
+    host: &crate::jar_build::HostEnvironment,
     branch: &BranchSelector,
     analysis_context: &JavaAnalysisContextOutput,
     cache_home: CacheHome,
@@ -1002,7 +1026,7 @@ pub fn scenario_dependency_index_inputs(
     Vec<DependencySymbolIndexSourceInput>,
 )> {
     let resolved =
-        resolve_index_context_from_analysis(branch, analysis_context, cache_home, app_home)?;
+        resolve_index_context_from_analysis(host, branch, analysis_context, cache_home, app_home)?;
     let preflight = preflight_resolved_index_sources(&resolved, &SourceProviderFilter::default())?;
     let inputs = source_inputs(&resolved.identity, &preflight)?;
     Ok((resolved.identity, inputs))
@@ -1096,22 +1120,24 @@ impl DependencySymbolQuery<'_> {
     reason = "query orchestration keeps the measured dependency/live stages and both migration paths explicit"
 )]
 pub(super) fn build_query_index(
+    host: &crate::jar_build::HostEnvironment,
     selection: &ResolvedSymbolQueryWorkspace,
     include_usages: bool,
     query: DependencySymbolQuery<'_>,
     cancellation_token: &CancellationToken,
     app_home: &AppHome,
+    legacy_definition_pipeline: bool,
 ) -> eyre::Result<SymbolQueryIndex> {
+    let streaming_definition = !legacy_definition_pipeline
+        && !include_usages
+        && matches!(query, DependencySymbolQuery::Definition(_));
     let workspace = &selection.workspace;
     let branch = &selection.branch;
     let project_root = selection.project_root.as_deref();
     let cache_root = selection.cache_root.as_deref();
     let indexed_catalog_project = catalog_project_has_dependency_index(project_root)?;
     if workspace.context.classpath_mode == JavaClasspathMode::Isolated && !indexed_catalog_project {
-        let mut index = if !legacy_definition_pipeline_requested()
-            && !include_usages
-            && matches!(query, DependencySymbolQuery::Definition(_))
-        {
+        let mut index = if streaming_definition {
             let DependencySymbolQuery::Definition(selector) = query else {
                 unreachable!("isolated fast path requires a definition selector")
             };
@@ -1161,12 +1187,14 @@ pub(super) fn build_query_index(
     };
     let resolved = if let Some(project_root) = project_root {
         resolve_index_context_with_inventory(
+            host,
             DependencyInventory::load_project(project_root, selected.home().clone())?,
             &workspace.context,
             selected.home().clone(),
         )?
     } else {
         resolve_index_context_from_analysis(
+            host,
             branch,
             &workspace.context,
             selected.home().clone(),
@@ -1183,10 +1211,7 @@ pub(super) fn build_query_index(
     let probe = resolved.store.probe(&resolved.identity)?;
     let preflight = preflight_resolved_index_sources(&resolved, &SourceProviderFilter::default())?;
     timings.finish(LiveQueryStage::ProbeSources);
-    let complete_definition = probe.loadable
-        && !legacy_definition_pipeline_requested()
-        && !include_usages
-        && matches!(query, DependencySymbolQuery::Definition(_));
+    let complete_definition = probe.loadable && streaming_definition;
     let (loaded, mut prebuilt_live_index) = if complete_definition {
         timings.finish(LiveQueryStage::ReadWorkspaceVocabulary);
         let loaded = load_dependency_query_scan(&resolved, query, true)?;
@@ -1234,11 +1259,7 @@ pub(super) fn build_query_index(
         (None, None)
     };
     let index = match &loaded {
-        Some((_, scan))
-            if !legacy_definition_pipeline_requested()
-                && !include_usages
-                && matches!(query, DependencySymbolQuery::Definition(_)) =>
-        {
+        Some((_, scan)) if streaming_definition => {
             let live_index = if let Some(index) = prebuilt_live_index.take() {
                 index
             } else {
@@ -1309,10 +1330,7 @@ pub(super) fn build_query_index(
             timings.finish(LiveQueryStage::MergeIndex);
             index
         }
-        None if !legacy_definition_pipeline_requested()
-            && !include_usages
-            && matches!(query, DependencySymbolQuery::Definition(_)) =>
-        {
+        None if streaming_definition => {
             let index =
                 build_live_definition_index_streaming(workspace, &[], true, cancellation_token)?;
             timings.finish(LiveQueryStage::BuildLiveIndex);
@@ -1378,6 +1396,7 @@ fn catalog_project_has_dependency_index(project_root: Option<&Path>) -> eyre::Re
 /// direct definition-at-position query. The later supervised provider can
 /// retain this body instead of rescanning it for each request.
 pub(super) fn load_definition_at_position_dependencies(
+    host: &crate::jar_build::HostEnvironment,
     selection: &ResolvedSymbolQueryWorkspace,
     cancellation_token: &CancellationToken,
     app_home: &AppHome,
@@ -1403,12 +1422,14 @@ pub(super) fn load_definition_at_position_dependencies(
     };
     let resolved = if let Some(project_root) = project_root {
         resolve_index_context_with_inventory(
+            host,
             DependencyInventory::load_project(project_root, selected.home().clone())?,
             &workspace.context,
             selected.home().clone(),
         )?
     } else {
         resolve_index_context_from_analysis(
+            host,
             branch,
             &workspace.context,
             selected.home().clone(),
@@ -1490,11 +1511,6 @@ fn definition_dependency_source_roots(
             },
         )
         .collect())
-}
-
-fn legacy_definition_pipeline_requested() -> bool {
-    var_os(LEGACY_DEFINITION_PIPELINE_ENV)
-        .is_some_and(|value| value.to_string_lossy().eq_ignore_ascii_case("legacy"))
 }
 
 fn load_dependency_query_scan(

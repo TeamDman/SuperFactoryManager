@@ -1,5 +1,6 @@
 use super::dependency_context::load_inventory;
 use crate::cancellation::CancellationToken;
+use crate::cli::InvocationHomes;
 use crate::cli::jar::BranchSelector;
 use crate::dependency_inventory::DependencyInventory;
 use crate::dependency_sources::DependencySourceProviderSelector;
@@ -7,7 +8,6 @@ use crate::dependency_sources::SourceProviderFilter;
 use crate::dependency_sources::acquire_selected_sources;
 use crate::dependency_sources::acquisition_targets;
 use crate::jar_build::Parallelism;
-use crate::paths::AppHome;
 use crate::paths::CacheHome;
 use crate::terminal_output::stdout_line;
 use facet::Facet;
@@ -47,8 +47,9 @@ impl DependencySourceAcquireArgs {
         self,
         cancellation_token: &CancellationToken,
         cache_home: &CacheHome,
-        app_home: &AppHome,
+        homes: &InvocationHomes,
     ) -> eyre::Result<()> {
+        let app_home = homes.app_home();
         let Self {
             target,
             all,
@@ -83,7 +84,7 @@ impl DependencySourceAcquireArgs {
             parallelism,
             java_home.as_deref(),
             cancellation_token,
-            app_home,
+            homes,
         )?;
         for target in &targets {
             for root in target.searchable_roots(&inventory)? {

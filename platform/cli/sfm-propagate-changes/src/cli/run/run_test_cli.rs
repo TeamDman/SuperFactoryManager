@@ -24,6 +24,10 @@ pub struct RunTestArgs {
     #[facet(default, args::named)]
     pub filter: Option<String>,
 
+    /// Audit ItemStack icon coverage in this checkout and save the named report.
+    #[facet(default, args::named)]
+    pub icon_coverage_run: Option<String>,
+
     /// Optional test subcommand. Defaults to running tests.
     #[facet(default, args::subcommand)]
     pub command: Option<RunTestCliCommand>,
@@ -63,20 +67,53 @@ impl RunTestArgs {
         let Self {
             options,
             no_capture,
-            filter,
+            mut filter,
             command,
+            icon_coverage_run,
         } = self;
         let action = command
             .as_ref()
             .map_or(RunTestAction::Run, RunTestCliCommand::action);
+        let options = options
+            .into_options(BuildMode::Build, app_home, invocation_dir)?
+            .with_invocation(homes);
+        let icon_coverage = if let Some(label) = icon_coverage_run {
+            eyre::ensure!(
+                command.is_none() && filter.is_none(),
+                "--icon-coverage-run selects its own JUnit test"
+            );
+            eyre::ensure!(
+                !label.is_empty()
+                    && label
+                        .bytes()
+                        .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-')),
+                "invalid report label"
+            );
+            let crate::jar_build::BuildSelection::Projection {
+                repo_root,
+                projections,
+            } = &options.selection
+            else {
+                eyre::bail!("icon coverage requires a catalog projection");
+            };
+            eyre::ensure!(
+                projections.len() == 1,
+                "icon coverage requires one projection"
+            );
+            filter = Some("SFMItemstackPreviewCoverageTests".into());
+            Some((repo_root.to_path_buf(), label))
+        } else {
+            None
+        };
         JarBuildRunTestCommand::new(
-            options
-                .into_options(BuildMode::Build, app_home, invocation_dir)?
-                .with_cache_home(homes.available_cache_home()),
+            options,
             RunTestOptions {
+                authority: None,
+                executable: homes.executable().clone(),
                 action,
                 filter,
                 no_capture,
+                icon_coverage,
             },
             cancellation_token,
         )

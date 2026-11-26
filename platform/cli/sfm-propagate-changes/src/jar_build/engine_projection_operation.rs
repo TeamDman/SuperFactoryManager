@@ -6,7 +6,7 @@ use crate::source_projection::core_catalog::CoreCatalog;
 use crate::source_projection::projection_environment::ProjectionEnvironment;
 
 #[derive(Clone, Copy)]
-enum ProjectionOperation<'a> {
+pub(crate) enum ProjectionOperation<'a> {
     Build,
     Run(RunKind, &'a RunOptions),
     Test(&'a RunTestOptions),
@@ -28,11 +28,7 @@ fn checked_projection_identity(
         !skip_source_checks || environment == ProjectionEnvironment::Dev,
         "--skip-source-checks requires development projections only"
     );
-    let collected = collect_catalog_project_from_metadata(
-        metadata,
-        key,
-        environment == ProjectionEnvironment::Release,
-    )?;
+    let collected = collect_catalog_project_from_metadata(metadata, key, false)?;
     let identity = match collected.environment() {
         ProjectionEnvironment::Dev => {
             let project = collected.prepare_development_invocation(skip_source_checks)?;
@@ -43,7 +39,7 @@ fn checked_projection_identity(
             identity
         }
         ProjectionEnvironment::Release => {
-            let project = collected.check_current()?;
+            let project = collected.admit_release_invocation()?;
             let recipe =
                 source_projection::frozen_recipe_project::select_frozen_recipe_for_project(
                     &project,
@@ -168,7 +164,6 @@ fn execute_projection_operation(
     operation: ProjectionOperation<'_>,
     cancellation: &CancellationToken,
 ) -> eyre::Result<Option<BuildPlan>> {
-    let phase = ProjectionPreparationPhase::start(key, "prepare_native_operation");
     cancellation.bail_if_cancelled()?;
     let identity = checked_projection_identity(
         metadata,
@@ -176,6 +171,188 @@ fn execute_projection_operation(
         options.skip_source_checks,
         options.cache_home.as_ref(),
     )?;
+    execute_checked_projection(options, key, operation, cancellation, identity, None)
+}
+
+/// One target's checked source/recipe and admitted cache/JDK, held by its matrix lane.
+pub(crate) struct PreparedProjection {
+    key: String,
+    options: BuildOptions,
+    identity: BuildProjectIdentity,
+    planning: NativePlanningOptions,
+}
+
+impl PreparedProjection {
+    pub(crate) fn new(
+        metadata: &CatalogProjectMetadata,
+        key: &str,
+        mut options: BuildOptions,
+        cancellation: &CancellationToken,
+    ) -> eyre::Result<Self> {
+        cancellation.bail_if_cancelled()?;
+        let identity = checked_projection_identity(
+            metadata,
+            key,
+            options.skip_source_checks,
+            options.cache_home.as_ref(),
+        )?;
+        options.cache_root = Some(catalog_native_cache_path(
+            metadata.catalog.repo_root.as_path(),
+            options.cache_root.as_deref(),
+        ));
+        let planning = prepare_projection_planning(&options, &identity, cancellation)?;
+        Ok(Self {
+            key: key.to_owned(),
+            options,
+            identity,
+            planning,
+        })
+    }
+
+    pub(crate) fn admitted_compile_eligible(&self) -> bool {
+        let BuildProjectIdentity::Catalog { frozen } = &self.identity else {
+            return false;
+        };
+        ordinary_release_compile_eligible(
+            cfg!(windows),
+            self.options.mode,
+            self.options.dry_run,
+            ProjectionOperation::Test(&RunTestOptions {
+                action: RunTestAction::Compile,
+                ..Default::default()
+            }),
+            &frozen.receipt().released_inputs.loader_kind,
+            &frozen.receipt().ownership.minecraft_version,
+        )
+    }
+
+    /// Reuse compile outputs and their loader/input guards across a target lane.
+    /// The caller records each operation independently while the session is borrowed.
+    #[tracing::instrument(level = "info", skip_all, fields(projection = %self.key))]
+    pub(crate) fn with_compiled<T>(
+        &self,
+        output_name: Option<&str>,
+        cancellation: &CancellationToken,
+        consume: impl FnOnce(&mut CompiledProjection<'_, '_>) -> T,
+    ) -> eyre::Result<T> {
+        cancellation.bail_if_cancelled()?;
+        let started = Instant::now();
+        let mut planning = self.planning.clone();
+        planning.output_name = output_name.map(str::to_owned);
+        let plan = create_plan_for_project(&planning, &self.identity, cancellation)?;
+        let lock = acquire_build_cache_lock(&self.options, &plan, "matrix projection")?;
+        write_last_plan_output(&plan)?;
+        print_plan_summary(&plan);
+        let context = ExecutionContext::new(&plan, cancellation.clone())?;
+        let open = |held_context: &ExecutionContext<'_>, holds| {
+            tracing::info!(
+                phase = "matrix_shared_compile",
+                projection = %self.key,
+                elapsed_ms = started.elapsed().as_millis(),
+                "shared project compilation ready"
+            );
+            let mut compiled = CompiledProjection {
+                options: &self.options,
+                context: held_context,
+                holds,
+                lock: Some(lock),
+                snapshot: None,
+            };
+            Ok(consume(&mut compiled))
+        };
+        if plan.loader_toolchain.kind == LoaderToolchainKind::NeoGradleUserdev {
+            with_named_neoform_context(&context, |held, _, _| {
+                let remaps = prepare_project_compile(held)?;
+                open(
+                    held,
+                    ForgeBuildHolds {
+                        dependency_remaps: remaps,
+                        ..Default::default()
+                    },
+                )
+            })
+        } else {
+            let holds = execute_build_with_context(
+                &plan,
+                &context,
+                self.options.explain_rebuild,
+                BuildTarget::Compile,
+                cancellation,
+            )?;
+            open(&context, holds)
+        }
+    }
+
+    pub(crate) fn invoke(
+        &self,
+        operation: ProjectionOperation<'_>,
+        output_name: Option<&str>,
+        cancellation: &CancellationToken,
+    ) -> eyre::Result<()> {
+        cancellation.bail_if_cancelled()?;
+        let mut options = self.options.clone();
+        options.output_name = output_name.map(str::to_owned);
+        preflight_projection_jar_output(&options, operation, 1)?;
+        execute_checked_projection(
+            &options,
+            &self.key,
+            operation,
+            cancellation,
+            self.identity.clone(),
+            Some(&self.planning),
+        )?;
+        Ok(())
+    }
+}
+
+pub(crate) struct CompiledProjection<'a, 'plan> {
+    options: &'a BuildOptions,
+    context: &'a ExecutionContext<'plan>,
+    holds: ForgeBuildHolds,
+    lock: Option<ArtifactLock>,
+    snapshot: Option<BuildSnapshotReceipt>,
+}
+
+impl CompiledProjection<'_, '_> {
+    pub(crate) fn invoke(&mut self, operation: ProjectionOperation<'_>) -> eyre::Result<()> {
+        self.context.bail_if_cancelled()?;
+        eyre::ensure!(
+            self.lock.is_some(),
+            "matrix build lock released at runtime handoff"
+        );
+        let plan = self.context.plan;
+        if matches!(operation, ProjectionOperation::Build) {
+            validate_named_native_build_target(plan, BuildTarget::Jar)?;
+            return finish_project_build(self.context, BuildTarget::Jar, Instant::now());
+        }
+        validate_named_native_build_target(plan, BuildTarget::Run)?;
+        if let ProjectionOperation::Run(kind, _) = operation {
+            ensure_projection_smoke_supported(
+                kind,
+                plan.minecraft_dir.join("src/main/java/ca/teamdman/sfm/client/handler/SFMClientSmokeRunHarness.java").is_file(),
+            )?;
+        }
+        let forge = plan.loader_toolchain.kind != LoaderToolchainKind::NeoGradleUserdev;
+        consume_projection_runtime(
+            self.options,
+            self.context,
+            operation,
+            &mut self.lock,
+            forge.then_some(&mut self.holds),
+            &mut self.snapshot,
+        )
+    }
+}
+
+fn execute_checked_projection(
+    options: &BuildOptions,
+    key: &str,
+    operation: ProjectionOperation<'_>,
+    cancellation: &CancellationToken,
+    identity: BuildProjectIdentity,
+    prepared: Option<&NativePlanningOptions>,
+) -> eyre::Result<Option<BuildPlan>> {
+    let phase = ProjectionPreparationPhase::start(key, "prepare_native_operation");
     if let ProjectionOperation::Run(kind, _) = operation {
         ensure_projection_smoke_supported(
             kind,
@@ -219,6 +396,7 @@ fn execute_projection_operation(
                     operation,
                     cancellation,
                     admitted,
+                    prepared,
                     phase,
                 )
             },
@@ -236,6 +414,7 @@ fn execute_projection_operation(
                     BuildProjectIdentity::Catalog {
                         frozen: Arc::clone(frozen),
                     },
+                    prepared,
                     ProjectionPreparationPhase::start(key, "prepare_native_operation"),
                 )
             },
@@ -247,7 +426,15 @@ fn execute_projection_operation(
         );
         return Ok(result);
     }
-    execute_projection_identity_operation(options, key, operation, cancellation, identity, phase)
+    execute_projection_identity_operation(
+        options,
+        key,
+        operation,
+        cancellation,
+        identity,
+        prepared,
+        phase,
+    )
 }
 
 fn ordinary_release_compile_eligible(
@@ -272,15 +459,11 @@ fn ordinary_release_compile_eligible(
         && minecraft == "1.20.3"
 }
 
-fn execute_projection_identity_operation(
+fn prepare_projection_planning(
     options: &BuildOptions,
-    key: &str,
-    operation: ProjectionOperation<'_>,
+    identity: &BuildProjectIdentity,
     cancellation: &CancellationToken,
-    identity: BuildProjectIdentity,
-    phase: ProjectionPreparationPhase,
-) -> eyre::Result<Option<BuildPlan>> {
-    let plan_phase = ProjectionPreparationPhase::start(key, "resolve_native_build_plan");
+) -> eyre::Result<NativePlanningOptions> {
     let mut planning = NativePlanningOptions::from(options);
     if let Some(path) = options.cache_root.as_deref() {
         let minecraft_dir = identity.minecraft_dir();
@@ -305,6 +488,7 @@ fn execute_projection_identity_operation(
                 eyre::bail!("selected projection has no checked Java toolchain requirement")
             };
             if let Some(selected) = select_named_pinned_sdk(
+                &options.host,
                 path,
                 identity.repository_root(),
                 &minecraft_dir,
@@ -316,6 +500,7 @@ fn execute_projection_identity_operation(
                 planning.pinned_sdk = Some(selected);
             } else {
                 let java = jdk::resolve_exact_java_for_minecraft_dir(
+                    &options.host,
                     &minecraft_dir,
                     required_major,
                     None,
@@ -338,6 +523,24 @@ fn execute_projection_identity_operation(
             }
         }
     }
+    Ok(planning)
+}
+
+fn execute_projection_identity_operation(
+    options: &BuildOptions,
+    key: &str,
+    operation: ProjectionOperation<'_>,
+    cancellation: &CancellationToken,
+    identity: BuildProjectIdentity,
+    prepared: Option<&NativePlanningOptions>,
+    phase: ProjectionPreparationPhase,
+) -> eyre::Result<Option<BuildPlan>> {
+    let plan_phase = ProjectionPreparationPhase::start(key, "resolve_native_build_plan");
+    let mut planning = match prepared {
+        Some(planning) => planning.clone(),
+        None => prepare_projection_planning(options, &identity, cancellation)?,
+    };
+    planning.output_name.clone_from(&options.output_name);
     let plan = create_plan_for_project(&planning, &identity, cancellation)?;
     // A failed admitted attempt drops its plan/capability before strict retry.
     drop(identity);
@@ -352,10 +555,6 @@ fn execute_projection_identity_operation(
     execute_prepared_projection_operation(options, key, operation, cancellation, plan)
 }
 
-#[expect(
-    clippy::too_many_lines,
-    reason = "Keep the selected projection operation and held consumer lifetimes visible through their dispatch."
-)]
 fn execute_prepared_projection_operation(
     options: &BuildOptions,
     key: &str,
@@ -391,73 +590,17 @@ fn execute_prepared_projection_operation(
         | ProjectionOperation::Test(_)
         | ProjectionOperation::Catalog(_) => BuildTarget::Run,
     };
+    let mut snapshot = None;
     let mut consume = |context: &ExecutionContext<'_>,
-                       mut build_holds: Option<&mut ForgeBuildHolds>|
-     -> eyre::Result<()> {
-        match operation {
-            ProjectionOperation::Build
-            | ProjectionOperation::Catalog(_)
-            | ProjectionOperation::SourceOutputs(_)
-            | ProjectionOperation::CatalogPlatformSources(_, _) => Ok(()),
-            ProjectionOperation::Run(kind, run_options) => {
-                if run_options.client_hotswap_port.is_some() {
-                    jdk::ensure_hotswap_runtime(&plan.java.version_output)?;
-                }
-                let snapshot_started = Instant::now();
-                let snapshot = publish_run_snapshot(&plan, cancellation)?;
-                tracing::info!(
-                    phase = "warm_run_snapshot_publish",
-                    elapsed_ms = snapshot_started.elapsed().as_millis(),
-                    "warm_run_stage"
-                );
-                let mut owned_log = None;
-                let result = if run_options.game_test_bisect.is_some() {
-                    if let Some(held) = build_holds.as_deref_mut() {
-                        held.release_prelaunch_input_owners(context)?;
-                    }
-                    execute_game_test_bisect(
-                        context,
-                        &snapshot,
-                        kind,
-                        run_options,
-                        options.dry_run,
-                        &mut lock,
-                    )
-                } else {
-                    execute_run_with_context(
-                        context,
-                        &snapshot,
-                        kind,
-                        run_options,
-                        options.dry_run,
-                        RunLaunchState {
-                            build_cache_lock: &mut lock,
-                            owned_console_log: &mut owned_log,
-                            build_holds,
-                        },
-                    )
-                };
-                if matches!(kind, RunKind::GameTestPreview)
-                    && !options.dry_run
-                    && let Some(log) = owned_log
-                {
-                    publish_owned_preview_console(&log, &plan.minecraft_dir)?;
-                }
-                tracing::info!(
-                    phase = "warm_run_execute_run",
-                    elapsed_ms = snapshot_started.elapsed().as_millis(),
-                    "warm_run_stage"
-                );
-                result
-            }
-            ProjectionOperation::Test(test_options) => {
-                execute_junit_tests_with_context(context, options.dry_run, test_options)?;
-                if !options.dry_run {
-                    publish_run_snapshot(&plan, cancellation)?;
-                }
-                Ok(())
-            }
-        }
+                       build_holds: Option<&mut ForgeBuildHolds>| {
+        consume_projection_runtime(
+            options,
+            context,
+            operation,
+            &mut lock,
+            build_holds,
+            &mut snapshot,
+        )
     };
     if plan.loader_toolchain.kind == LoaderToolchainKind::NeoGradleUserdev {
         let context = ExecutionContext::new(&plan, cancellation.clone())?;
@@ -492,9 +635,94 @@ fn execute_prepared_projection_operation(
             "warm_run_stage"
         );
         let mut held = held;
+        held.dependency_remaps.clear();
         consume(&context, Some(&mut held))?;
     }
     Ok(Some(plan))
+}
+
+fn snapshot_for_consumer<'a>(
+    slot: &'a mut Option<BuildSnapshotReceipt>,
+    plan: &BuildPlan,
+    cancellation: &CancellationToken,
+) -> eyre::Result<&'a BuildSnapshotReceipt> {
+    match slot {
+        Some(snapshot) => Ok(snapshot),
+        None => Ok(slot.insert(publish_run_snapshot(plan, cancellation)?)),
+    }
+}
+
+fn consume_projection_runtime(
+    options: &BuildOptions,
+    context: &ExecutionContext<'_>,
+    operation: ProjectionOperation<'_>,
+    lock: &mut Option<ArtifactLock>,
+    mut build_holds: Option<&mut ForgeBuildHolds>,
+    snapshot: &mut Option<BuildSnapshotReceipt>,
+) -> eyre::Result<()> {
+    let plan = context.plan;
+    let cancellation = &context.cancellation_token;
+    match operation {
+        ProjectionOperation::Run(kind, run_options) => {
+            if run_options.client_hotswap_port.is_some() {
+                jdk::ensure_hotswap_runtime(&plan.java.version_output)?;
+            }
+            let snapshot_started = Instant::now();
+            let snapshot = snapshot_for_consumer(snapshot, plan, cancellation)?;
+            tracing::info!(
+                phase = "warm_run_snapshot_publish",
+                elapsed_ms = snapshot_started.elapsed().as_millis(),
+                "warm_run_stage"
+            );
+            let mut owned_log = None;
+            let result = if run_options.game_test_bisect.is_some() {
+                if let Some(held) = build_holds.as_deref_mut() {
+                    held.release_prelaunch_input_owners(context)?;
+                }
+                execute_game_test_bisect(
+                    context,
+                    snapshot,
+                    kind,
+                    run_options,
+                    options.dry_run,
+                    lock,
+                )
+            } else {
+                execute_run_with_context(
+                    context,
+                    snapshot,
+                    kind,
+                    run_options,
+                    options.dry_run,
+                    RunLaunchState {
+                        build_cache_lock: lock,
+                        owned_console_log: &mut owned_log,
+                        build_holds,
+                    },
+                )
+            };
+            if matches!(kind, RunKind::GameTestPreview)
+                && !options.dry_run
+                && let Some(log) = owned_log
+            {
+                publish_owned_preview_console(&log, &plan.minecraft_dir)?;
+            }
+            tracing::info!(
+                phase = "warm_run_execute_run",
+                elapsed_ms = snapshot_started.elapsed().as_millis(),
+                "warm_run_stage"
+            );
+            result
+        }
+        ProjectionOperation::Test(test_options) => {
+            execute_junit_tests_with_context(context, options.dry_run, test_options)?;
+            if !options.dry_run {
+                snapshot_for_consumer(snapshot, plan, cancellation)?;
+            }
+            Ok(())
+        }
+        _ => Ok(()),
+    }
 }
 
 /// Validate every selected key before the first projection can synchronize or
@@ -536,6 +764,8 @@ mod invocation_source_policy_tests {
         let release = ProjectionName::try_from(Fixture::key(0, "release"))?;
         let plan_json = fixture.repository().join("must-not-write-output-plan.json");
         let mut options = BuildOptions {
+            host: Default::default(),
+            java_trust: Default::default(),
             app_home: AppHome(fixture.repository().join("app-home")),
             cache_home: None,
             selection: super::super::BuildSelection::Projection {
@@ -614,6 +844,8 @@ mod invocation_source_policy_tests {
         }
         let plan_json = fixture.repository().join("must-not-write-plan.json");
         let options = BuildOptions {
+            host: Default::default(),
+            java_trust: Default::default(),
             app_home: AppHome(fixture.repository().join("app-home")),
             cache_home: None,
             selection: super::super::BuildSelection::Projection {

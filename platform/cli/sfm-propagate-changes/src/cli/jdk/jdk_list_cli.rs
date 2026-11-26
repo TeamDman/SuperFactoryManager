@@ -11,7 +11,11 @@ pub struct JdkListArgs;
 impl JdkListArgs {
     /// # Errors
     /// Returns an error if preferences, discovery or output cannot be read.
-    pub fn invoke(self, app_home: &AppHome) -> eyre::Result<()> {
+    pub fn invoke(
+        self,
+        host: &crate::jar_build::HostEnvironment,
+        app_home: &AppHome,
+    ) -> eyre::Result<()> {
         let preferences = JdkPreferenceRegistry::new(app_home).list()?;
         if preferences.is_empty() {
             stdout_line("No machine-local JDK preferences registered.")?;
@@ -25,7 +29,7 @@ impl JdkListArgs {
             }
         }
 
-        let jdks = list_jdks()?;
+        let jdks = list_jdks(host)?;
         if jdks.is_empty() {
             stdout_line("No JDKs discovered.")?;
             return Ok(());

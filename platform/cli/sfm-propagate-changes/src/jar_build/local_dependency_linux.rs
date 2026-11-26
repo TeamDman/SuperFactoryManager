@@ -33,16 +33,16 @@ pub(crate) struct LocalDependencyCache {
 
 impl LocalDependencyCache {
     pub(crate) fn begin(
+        host: &crate::jar_build::HostEnvironment,
         root: &Path,
         key: LocalDependencyKey,
         cancel: &CancellationToken,
     ) -> Result<Self> {
         cancel.bail_if_cancelled()?;
         ensure!(
-            super::environment_allows_reuse(),
+            super::environment_allows_reuse(host),
             "cache declined inherited JVM controls"
         );
-        key.validate()?;
         let parent = Directory::open(
             root.parent()
                 .ok_or_else(|| eyre::eyre!("cache root lacks parent"))?,
@@ -262,10 +262,6 @@ impl LocalDependencyCache {
 
     fn require_producer(&self, cancel: &CancellationToken) -> Result<()> {
         cancel.bail_if_cancelled()?;
-        ensure!(
-            super::environment_allows_reuse(),
-            "cache declined inherited JVM controls"
-        );
         self.producer
             .as_ref()
             .ok_or_else(|| eyre::eyre!("cache producer lease absent"))?

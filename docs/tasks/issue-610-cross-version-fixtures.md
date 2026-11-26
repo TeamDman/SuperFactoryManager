@@ -144,14 +144,10 @@ applicability audit, not new runtime proof of tunnel recovery on every version.
 
 ## Commands and verification boundary
 
-Tested generation/audit, no SDK, dependency retrieval or game launch:
+To check the twenty synchronized portable fixtures with the native CLI, run
 
 ```bash
-source /workspace/.sfm-env/env.sh
-python3 scripts/issue610-cross-version/audit.py \
-  --cli /workspace/.sfm-env/target/debug/sfm-propagate-changes \
-  --repo-root /workspace/SuperFactoryManager \
-  --output /workspace/scratch/issue610-cross-version/source-audit-reviewed
+sfm-propagate-changes test issue610-projections --repo-root .
 ```
 
 After the SDK owners provide the exact approved JBRSDK/runtime and producer

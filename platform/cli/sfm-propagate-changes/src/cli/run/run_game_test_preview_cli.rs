@@ -73,7 +73,7 @@ impl RunGameTestPreviewArgs {
                 Ok(self
                     .options
                     .into_options(BuildMode::Build, homes.app_home(), invocation_dir)?
-                    .with_cache_home(homes.available_cache_home()))
+                    .with_invocation(homes))
             },
             &self.puppet,
             self.game_test,

@@ -31,14 +31,13 @@ impl SymbolProjectListArgs {
     /// Returns an error when the generated root or Java source cannot be read.
     pub fn invoke_in(
         self,
+        host: &crate::jar_build::HostEnvironment,
         cancellation_token: &CancellationToken,
         invocation_dir: &Path,
     ) -> eyre::Result<CliOutput> {
-        self.invoke_in_with_resolver(
-            cancellation_token,
-            invocation_dir,
-            JavaSourceWorkspace::resolve_generated_project_with_java_home,
-        )
+        self.invoke_in_with_resolver(cancellation_token, invocation_dir, |root, home| {
+            JavaSourceWorkspace::resolve_generated_project_with_java_home(host, root, home)
+        })
     }
 
     fn invoke_in_with_resolver(
@@ -178,6 +177,7 @@ mod tests {
             |root, java_home| {
                 assert!(java_home.is_none());
                 JavaSourceWorkspace::resolve_generated_project_with_cache(
+                    &Default::default(),
                     root,
                     &temporary.path().join("jdk-cache"),
                     &temporary.path().join("source-cache"),
@@ -206,6 +206,7 @@ mod tests {
             temporary.path(),
             |root, java_home| {
                 JavaSourceWorkspace::resolve_generated_project_with_cache(
+                    &Default::default(),
                     root,
                     &temporary.path().join("jdk-cache"),
                     &temporary.path().join("source-cache"),

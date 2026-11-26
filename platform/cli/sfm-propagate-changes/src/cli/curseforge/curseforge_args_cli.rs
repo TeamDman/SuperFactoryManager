@@ -4,7 +4,6 @@ use super::CurseforgeModArgs;
 use super::CurseforgePopularArgs;
 use super::CurseforgeProjectArgs;
 use super::CurseforgeReleaseArgs;
-use crate::paths::AppHome;
 use facet::Facet;
 use figue as args;
 
@@ -17,11 +16,41 @@ pub struct CurseforgeArgs {
 }
 
 impl CurseforgeArgs {
+    pub(crate) fn inherits_discovery_key(&self) -> bool {
+        use super::CurseforgeModCommand;
+        use super::CurseforgePopularCommand;
+        use super::CurseforgeProjectCommand;
+        use super::CurseforgeProjectFileCommand;
+        use super::CurseforgeReleaseCommand;
+        match &self.command {
+            CurseforgeCommand::Mod(args) => match &args.command {
+                CurseforgeModCommand::Search(query) => query.api_key.is_none(),
+                CurseforgeModCommand::Files(query) => query.api_key.is_none(),
+            },
+            CurseforgeCommand::Project(args) => match &args.command {
+                CurseforgeProjectCommand::File(file) => match &file.command {
+                    CurseforgeProjectFileCommand::List(query) => query.api_key.is_none(),
+                },
+                CurseforgeProjectCommand::Default(_) => false,
+            },
+            CurseforgeCommand::Popular(args) => {
+                matches!(&args.command, CurseforgePopularCommand::Sync(query) if query.api_key.is_none())
+            }
+            CurseforgeCommand::Release(args) => match &args.command {
+                CurseforgeReleaseCommand::Check(query) => query.api_key.is_none(),
+                CurseforgeReleaseCommand::Validate(query) => query.api_key.is_none(),
+                CurseforgeReleaseCommand::Amend(query) => query.api_key.is_none(),
+                CurseforgeReleaseCommand::Now(_) => false,
+            },
+            CurseforgeCommand::Auth(_) | CurseforgeCommand::Minecraft(_) => false,
+        }
+    }
+
     /// # Errors
     ///
     /// Returns an error if the selected `CurseForge` command fails.
-    pub fn invoke(self, app_home: &AppHome) -> eyre::Result<()> {
-        self.command.invoke(app_home)
+    pub fn invoke(self, homes: &crate::cli::InvocationHomes) -> eyre::Result<()> {
+        self.command.invoke(homes)
     }
 }
 
@@ -47,14 +76,14 @@ impl CurseforgeCommand {
     /// # Errors
     ///
     /// This function will return an error if the subcommand fails.
-    pub fn invoke(self, app_home: &AppHome) -> eyre::Result<()> {
+    pub fn invoke(self, homes: &crate::cli::InvocationHomes) -> eyre::Result<()> {
         match self {
-            Self::Auth(args) => args.invoke(),
-            Self::Project(args) => args.invoke(app_home),
-            Self::Minecraft(args) => args.invoke(app_home),
-            Self::Mod(args) => args.invoke(),
-            Self::Popular(args) => args.invoke(app_home),
-            Self::Release(args) => args.invoke(app_home),
+            Self::Auth(args) => args.invoke(homes),
+            Self::Project(args) => args.invoke(homes.app_home(), homes.discovery()),
+            Self::Minecraft(args) => args.invoke(homes.app_home()),
+            Self::Mod(args) => args.invoke(homes.discovery()),
+            Self::Popular(args) => args.invoke(homes.app_home(), homes.discovery()),
+            Self::Release(args) => args.invoke(homes.app_home(), homes.discovery()),
         }
     }
 }

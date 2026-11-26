@@ -98,12 +98,14 @@ pub(crate) struct JdkSourceReportIdentity {
 
 impl JdkSourceDomainState {
     pub(crate) fn resolve(
+        host: &crate::jar_build::HostEnvironment,
         java_release: &str,
         branch: &str,
         minecraft_version: &str,
         minecraft_dir: &Path,
     ) -> Self {
-        match JdkSourceDomain::resolve(java_release, branch, minecraft_version, minecraft_dir) {
+        match JdkSourceDomain::resolve(host, java_release, branch, minecraft_version, minecraft_dir)
+        {
             Ok(domain) => Self::Ready(Arc::new(domain)),
             Err(error) => Self::Unavailable {
                 java_release: java_release.to_owned(),
@@ -123,6 +125,7 @@ impl JdkSourceDomainState {
     /// must already be cached; older lockfiles use exact-major installed-JDK
     /// selection without claiming support for source run on those schemas.
     pub(crate) fn resolve_generated_project(
+        host: &crate::jar_build::HostEnvironment,
         java_release: &str,
         project_root: &Path,
         jdk_cache_root: &Path,
@@ -130,6 +133,7 @@ impl JdkSourceDomainState {
         java_home: Option<&Path>,
     ) -> eyre::Result<Self> {
         match JdkSourceDomain::resolve_generated_project(
+            host,
             java_release,
             project_root,
             jdk_cache_root,
@@ -350,8 +354,36 @@ impl JdkSourceDomainState {
     }
 }
 
+struct ProjectJdkLock {
+    pins: Option<Vec<crate::toolchain_lockfile_schema::version::v4::JdkPinV4>>,
+    digest: ContentHash,
+}
+
+impl ProjectJdkLock {
+    fn read(project_root: &Path) -> eyre::Result<Self> {
+        let path = project_root.join("sfm-toolchain.lock.json");
+        let text = fs::read_to_string(&path).wrap_err_with(|| {
+            format!(
+                "failed to read generated project lockfile {}",
+                path.display()
+            )
+        })?;
+        let pins = match parse_document(&text)? {
+            ToolchainLockfileDocument::V4(lockfile) => lockfile.jdk_pins,
+            ToolchainLockfileDocument::V1(_)
+            | ToolchainLockfileDocument::V2 { .. }
+            | ToolchainLockfileDocument::V3(_) => None,
+        };
+        Ok(Self {
+            pins,
+            digest: ContentHash::from_bytes(text.as_bytes(), ContentHashAlgorithm::Blake3),
+        })
+    }
+}
+
 impl JdkSourceDomain {
     fn resolve(
+        host: &crate::jar_build::HostEnvironment,
         java_release: &str,
         branch: &str,
         minecraft_version: &str,
@@ -370,15 +402,13 @@ impl JdkSourceDomain {
                 )
             })?;
         let selected = select_source_cache(repository, None, &CancellationToken::new())?;
-        let lockfile_path = minecraft_dir.join("sfm-toolchain.lock.json");
-        let lockfile_text = fs::read_to_string(&lockfile_path)?;
-        if matches!(
-            parse_document(&lockfile_text)?,
-            ToolchainLockfileDocument::V4(ref lockfile) if lockfile.jdk_pins.is_some()
-        ) {
+        let lock = ProjectJdkLock::read(minecraft_dir)?;
+        if lock.pins.is_some() {
             // Catalog branches have an exact locked JBR. They need no mutable
             // last-plan receipt merely to resolve the pinned SDK source ZIP.
-            return Self::resolve_generated_project(
+            return Self::resolve_with_project_lock(
+                host,
+                lock,
                 java_release,
                 minecraft_dir,
                 &selected.home().0.join("minecraft-toolchain/jbrsdk"),
@@ -388,6 +418,7 @@ impl JdkSourceDomain {
         }
         // Older branch lock schemas retain their explicit plan-selected JDK.
         let provider = BranchJdkSourceProvider::resolve(
+            &lock.digest,
             java_release,
             branch,
             minecraft_version,
@@ -403,6 +434,7 @@ impl JdkSourceDomain {
     }
 
     fn resolve_generated_project(
+        host: &crate::jar_build::HostEnvironment,
         java_release: &str,
         project_root: &Path,
         jdk_cache_root: &Path,
@@ -412,20 +444,42 @@ impl JdkSourceDomain {
         if let Some(fixture) = super::current_scenario_fixture() {
             return Self::from_scenario_tree(java_release, &fixture.jdk_source_tree);
         }
+        Self::resolve_with_project_lock(
+            host,
+            ProjectJdkLock::read(project_root)?,
+            java_release,
+            project_root,
+            jdk_cache_root,
+            source_cache_root,
+            java_home,
+        )
+    }
+
+    fn resolve_with_project_lock(
+        host: &crate::jar_build::HostEnvironment,
+        lock: ProjectJdkLock,
+        java_release: &str,
+        project_root: &Path,
+        jdk_cache_root: &Path,
+        source_cache_root: &Path,
+        java_home: Option<&Path>,
+    ) -> eyre::Result<Self> {
         Self::resolve_generated_project_with_java_selection(
+            lock,
             java_release,
             project_root,
             jdk_cache_root,
             source_cache_root,
             java_home,
             |_root, major, explicit_home| match explicit_home {
-                Some(home) => resolve_exact_java_at_home(major, home),
-                None => resolve_exact_java(major),
+                Some(home) => resolve_exact_java_at_home(host, major, home),
+                None => resolve_exact_java(host, major),
             },
         )
     }
 
     fn resolve_generated_project_with_java_selection(
+        lock: ProjectJdkLock,
         java_release: &str,
         project_root: &Path,
         jdk_cache_root: &Path,
@@ -436,19 +490,10 @@ impl JdkSourceDomain {
         let expected_release = java_release
             .parse::<u32>()
             .wrap_err_with(|| format!("invalid Java release `{java_release}`"))?;
-        let lockfile_path = project_root.join("sfm-toolchain.lock.json");
-        let lockfile_text = fs::read_to_string(&lockfile_path).wrap_err_with(|| {
-            format!(
-                "failed to read generated project lockfile {}",
-                lockfile_path.display()
-            )
-        })?;
-        let pins = match parse_document(&lockfile_text)? {
-            ToolchainLockfileDocument::V4(lockfile) => lockfile.jdk_pins,
-            ToolchainLockfileDocument::V1(_)
-            | ToolchainLockfileDocument::V2 { .. }
-            | ToolchainLockfileDocument::V3(_) => None,
-        };
+        let ProjectJdkLock {
+            pins,
+            digest: lockfile_hash,
+        } = lock;
         let selected_java = if java_home.is_some() || pins.is_none() {
             Some(select_java(project_root, expected_release, java_home)?)
         } else {
@@ -502,7 +547,6 @@ impl JdkSourceDomain {
             })?;
         let source_archive = canonical_existing(&source_archive)?;
         let source_hash = ContentHash::from_path(&source_archive, ContentHashAlgorithm::Blake3)?;
-        let lockfile_hash = ContentHash::from_path(&lockfile_path, ContentHashAlgorithm::Blake3)?;
         let provider_material = format!(
             "project-lockfile={lockfile_hash}\njava-release={expected_release}\n{selection_identity}\nsrc.zip={source_hash}"
         );
@@ -941,6 +985,7 @@ struct BranchToolchainJavaPlan {
 
 impl BranchJdkSourceProvider {
     fn resolve(
+        lockfile_hash: &ContentHash,
         java_release: &str,
         branch: &str,
         minecraft_version: &str,
@@ -1000,8 +1045,6 @@ impl BranchJdkSourceProvider {
                 expected_lockfile.display()
             );
         }
-        let lockfile_hash =
-            ContentHash::from_path(&expected_lockfile, ContentHashAlgorithm::Blake3)?;
         let home = plan.java.home.as_deref().map(PathBuf::from).ok_or_else(|| {
             eyre::eyre!(
                 "branch toolchain plan {} has no Java home and therefore cannot identify src.zip",
@@ -1214,6 +1257,7 @@ mod tests {
             || {
                 // No project lockfile or installed JDK is needed in this scope.
                 let domain = JdkSourceDomain::resolve_generated_project(
+                    &Default::default(),
                     "17",
                     &temporary.path().join("missing-project"),
                     &temporary.path().join("missing-sdk-cache"),
@@ -1309,6 +1353,7 @@ mod tests {
         write_string_source_zip(&selected_home);
 
         let domain = JdkSourceDomain::resolve_generated_project_with_java_selection(
+            super::ProjectJdkLock::read(&project_root).expect("project lock"),
             "21",
             &project_root,
             &temporary.path().join("unused-jdk-cache"),
@@ -1318,6 +1363,8 @@ mod tests {
                 assert_eq!(selected_root, project_root);
                 assert_eq!(major, 21);
                 assert!(explicit_home.is_none());
+                // The provider identity must use the same bytes that selected the JDK.
+                std::fs::remove_file(selected_root.join("sfm-toolchain.lock.json"))?;
                 Ok(ResolvedJava {
                     executable: selected_home.join("bin/java"),
                     home: Some(selected_home.clone()),
@@ -1352,6 +1399,7 @@ mod tests {
         )
         .expect("real release lockfile");
         let error = JdkSourceDomain::resolve_generated_project_with_java_selection(
+            super::ProjectJdkLock::read(&project_root).expect("project lock"),
             "21",
             &project_root,
             &temporary.path().join("unused-jdk-cache"),
@@ -1389,6 +1437,7 @@ mod tests {
         write_string_source_zip(&selected_home);
 
         let domain = JdkSourceDomain::resolve_generated_project_with_java_selection(
+            super::ProjectJdkLock::read(&project_root).expect("project lock"),
             "17",
             &project_root,
             &temporary.path().join("empty-jdk-cache"),
@@ -1427,6 +1476,7 @@ mod tests {
         .expect("pinned project lockfile");
 
         let error = JdkSourceDomain::resolve_generated_project_with_java_selection(
+            super::ProjectJdkLock::read(&project_root).expect("project lock"),
             "17",
             &project_root,
             &temporary.path().join("empty-jdk-cache"),
@@ -1547,8 +1597,18 @@ mod tests {
         .expect("ambient source archive");
         write_branch_plan(&minecraft_dir, &selected_home);
 
-        let selected = BranchJdkSourceProvider::resolve("17", "1.19.2", "1.19.2", &minecraft_dir)
-            .expect("selected provider");
+        let selected = BranchJdkSourceProvider::resolve(
+            &ContentHash::from_path(
+                &minecraft_dir.join("sfm-toolchain.lock.json"),
+                ContentHashAlgorithm::Blake3,
+            )
+            .expect("fixture lock identity"),
+            "17",
+            "1.19.2",
+            "1.19.2",
+            &minecraft_dir,
+        )
+        .expect("selected provider");
         assert_eq!(
             selected.source_archive,
             canonical_existing(&selected_home.join("lib/src.zip")).expect("selected archive")
@@ -1567,9 +1627,18 @@ mod tests {
             b"ambient source archive v2 must not drift selection",
         )
         .expect("changed ambient source archive");
-        let after_ambient_change =
-            BranchJdkSourceProvider::resolve("17", "1.19.2", "1.19.2", &minecraft_dir)
-                .expect("provider remains pinned");
+        let after_ambient_change = BranchJdkSourceProvider::resolve(
+            &ContentHash::from_path(
+                &minecraft_dir.join("sfm-toolchain.lock.json"),
+                ContentHashAlgorithm::Blake3,
+            )
+            .expect("fixture lock identity"),
+            "17",
+            "1.19.2",
+            "1.19.2",
+            &minecraft_dir,
+        )
+        .expect("provider remains pinned");
         assert_eq!(after_ambient_change, selected);
 
         std::fs::write(
@@ -1577,9 +1646,18 @@ mod tests {
             b"selected source archive v2",
         )
         .expect("changed selected source archive");
-        let after_selected_change =
-            BranchJdkSourceProvider::resolve("17", "1.19.2", "1.19.2", &minecraft_dir)
-                .expect("updated selected provider");
+        let after_selected_change = BranchJdkSourceProvider::resolve(
+            &ContentHash::from_path(
+                &minecraft_dir.join("sfm-toolchain.lock.json"),
+                ContentHashAlgorithm::Blake3,
+            )
+            .expect("fixture lock identity"),
+            "17",
+            "1.19.2",
+            "1.19.2",
+            &minecraft_dir,
+        )
+        .expect("updated selected provider");
         assert_ne!(after_selected_change.source_hash, selected.source_hash);
         assert_ne!(after_selected_change.identity, selected.identity);
     }

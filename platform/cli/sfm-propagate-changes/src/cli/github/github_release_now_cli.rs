@@ -27,7 +27,14 @@ impl GithubReleaseNowArgs {
     /// # Errors
     ///
     /// Returns an error if the release plan cannot be resolved or applied.
-    pub fn invoke(self, app_home: &AppHome) -> eyre::Result<()> {
-        super::github_cli::release_now(self.branch, self.repo, self.dry_run, self.yes, app_home)
+    pub fn invoke(self, app_home: &AppHome, notes_directory: &std::path::Path) -> eyre::Result<()> {
+        super::github_cli::release_now(
+            self.branch,
+            self.repo,
+            self.dry_run,
+            self.yes,
+            app_home,
+            notes_directory,
+        )
     }
 }

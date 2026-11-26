@@ -1,9 +1,7 @@
 //! Explicit released source view; not source-provider configuration/admission.
 use super::CoreProjectCompileArgs;
 use super::CoreProjectSelectionArgs;
-use super::GenerationPolicy;
-use super::project_report;
-use super::select_native_sdk;
+use super::admit_named_project;
 use crate::cancellation::CancellationToken;
 use crate::cli::InvocationHomes;
 use crate::cli::output::CliOutput;
@@ -13,10 +11,8 @@ use crate::jar_build::engine::invoke_named_source_outputs;
 use crate::jar_build::engine::preflight_named_source_output_recipe;
 use crate::jar_build::engine::validate_named_source_output_project;
 use crate::jar_build::prepare_named_frozen_recipe_project;
-use crate::source_projection::catalog_owned_project::collect_catalog_project;
 use crate::source_projection::core_catalog::CoreCatalog;
 use crate::source_projection::projection_environment::ProjectionEnvironment;
-use crate::source_projection::sync::SyncMode;
 use eyre::Result;
 use eyre::ensure;
 use facet::Facet;
@@ -77,44 +73,25 @@ pub(super) fn invoke(
         explain_rebuild: false,
         wait_for_build_lock: false,
     };
-    let report = project_report(
-        &args.project,
-        GenerationPolicy::Requested(SyncMode::Check),
-        "prepare_native_sources",
+    let (checked, sdk) = admit_named_project(
+        homes.host(),
+        &compile,
+        initial,
+        invocation_dir,
         cancellation,
-        invocation_dir,
     )?;
-    let loaded = CoreCatalog::load(args.project.root()?, invocation_dir)?;
-    ensure!(
-        loaded.catalog.context_identity(&args.project.projection)? == report.context_identity,
-        "named sources catalog changed after preparation"
-    );
-    let checked = collect_catalog_project(
-        args.project.root()?,
-        invocation_dir,
-        &args.project.projection,
-    )?
-    .check_current()?;
-    ensure!(
-        checked.receipt().authored_source_inventory_sha256
-            == report.authored_source_inventory_sha256,
-        "named sources metadata changed after preparation"
-    );
     let frozen = prepare_named_frozen_recipe_project(
         checked,
         &args.released_recipe,
         homes.available_cache_home(),
     )?;
     validate_named_source_output_project(&frozen)?;
-    let sdk = select_native_sdk(&compile, &loaded, invocation_dir, cancellation)?;
-    ensure!(
-        sdk.recheck(&compile, &loaded, invocation_dir, cancellation)?,
-        "selected Java changed after source preparation"
-    );
     Ok(CliOutput::facet(invoke_named_source_outputs(
         frozen,
         &NamedCompileOptions {
             cache_home: homes.available_cache_home().cloned(),
+            host: homes.host().clone(),
+            java_trust: homes.java_trust().clone(),
             java_home: sdk.home,
             cache_root: Some(sdk.cache_root),
             pinned_sdk: sdk.pinned,

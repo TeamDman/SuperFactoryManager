@@ -4,7 +4,7 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Derived from helix-editor/nucleo, Copyright Pascal Kuthe and contributors.
  * Upstream: 8c16d47cdfa9607d3e44df5f81c635c6f43c65ee (nucleo-matcher 0.3.1).
- * See scripts/nucleo-parity/README.md and LICENSE-MPL-2.0.txt.
+ * See docs/nucleo-parity/README.md and META-INF/licenses/nucleo-MPL-2.0.txt.
  */
 package ca.teamdman.sfm.client.search.nucleo;
 

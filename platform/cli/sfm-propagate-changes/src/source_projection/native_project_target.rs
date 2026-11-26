@@ -545,14 +545,7 @@ mod tests {
                 .prefix("sfm native target fixture ")
                 .tempdir()
                 .unwrap();
-            assert!(
-                Command::new("git")
-                    .args(["init", "--quiet"])
-                    .arg(temp.path())
-                    .status()
-                    .unwrap()
-                    .success()
-            );
+            crate::git_fixture::init(temp.path());
             fs::write(
                 temp.path().join(".gitignore"),
                 "/platform/minecraft/projections/ignored/\n",

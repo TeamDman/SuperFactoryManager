@@ -8,6 +8,8 @@ use facet::Facet;
     reason = "Explicit read-only receipt capabilities."
 )]
 pub(crate) struct PreflightReport {
+    #[facet(skip_serializing, opaque)]
+    pub(super) observed: super::observed_inputs::ObservedInputs,
     pub schema: String,
     pub targets: Vec<TargetReport>,
     pub issues: Vec<PreflightIssue>,

@@ -114,6 +114,7 @@ impl DependencyAddArgs {
         cancellation_token: &CancellationToken,
         cache_home: &CacheHome,
         app_home: &AppHome,
+        discovery: &crate::curseforge::CurseforgeDiscovery,
     ) -> eyre::Result<()> {
         cancellation_token.bail_if_cancelled()?;
         let inventory = load_inventory(self.branch.clone(), cache_home, app_home)?;
@@ -123,6 +124,7 @@ impl DependencyAddArgs {
             }
             DependencyAddSource::Curseforge { project, file } => {
                 let (key, _credential_source) = CurseforgeApiSecret::resolve_core(
+                    discovery,
                     self.curseforge_api_key.clone(),
                     self.curseforge_token.clone(),
                     self.curseforge_op_secret.clone(),

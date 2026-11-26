@@ -16,8 +16,13 @@ impl LoaderArgs {
     /// # Errors
     ///
     /// Returns an error if the selected loader command fails.
-    pub fn invoke(self, app_home: &AppHome, cache_home: &CacheHome) -> eyre::Result<()> {
-        self.command.invoke(app_home, cache_home)
+    pub fn invoke(
+        self,
+        host: &crate::jar_build::HostEnvironment,
+        app_home: &AppHome,
+        cache_home: &CacheHome,
+    ) -> eyre::Result<()> {
+        self.command.invoke(host, app_home, cache_home)
     }
 }
 
@@ -33,9 +38,14 @@ impl LoaderCommand {
     /// # Errors
     ///
     /// This function will return an error if loader metadata cannot be listed.
-    pub fn invoke(self, app_home: &AppHome, cache_home: &CacheHome) -> eyre::Result<()> {
+    pub fn invoke(
+        self,
+        host: &crate::jar_build::HostEnvironment,
+        app_home: &AppHome,
+        cache_home: &CacheHome,
+    ) -> eyre::Result<()> {
         match self {
-            LoaderCommand::List(args) => args.invoke(app_home, cache_home),
+            LoaderCommand::List(args) => args.invoke(host, app_home, cache_home),
         }
     }
 }

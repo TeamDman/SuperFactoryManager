@@ -40,26 +40,35 @@ const VINEFLOWER_MAPPING_POLICY: &str = "no-external-mappings";
 const REQUIRED_JAVA_MAJOR: u32 = 17;
 
 pub(crate) fn configure_decompile_sources(
+    host: &crate::jar_build::HostEnvironment,
     inventory: &DependencyInventory,
     component: &toolchain_lockfile_schema::version::v3::DependencyComponentV3,
     decompiler_component: &toolchain_lockfile_schema::version::v3::DependencyComponentV3,
     roots: Vec<String>,
 ) -> eyre::Result<DecompileSourceProviderV3> {
     let binary = inventory.artifact(component)?;
-    derive_locked_decompile_provider(inventory, binary, decompiler_component, "vineflower", roots)
+    derive_locked_decompile_provider(
+        host,
+        inventory,
+        binary,
+        decompiler_component,
+        "vineflower",
+        roots,
+    )
 }
 
 /// Derive a content-addressed decompile provider from artifacts already
 /// authenticated by the effective lock. This does not mutate the lockfile or
 /// inspect ambient Maven/Gradle caches.
 pub(crate) fn derive_locked_decompile_provider(
+    host: &crate::jar_build::HostEnvironment,
     inventory: &DependencyInventory,
     binary: &ArtifactV3,
     decompiler_component: &toolchain_lockfile_schema::version::v3::DependencyComponentV3,
     provider_id: &str,
     roots: Vec<String>,
 ) -> eyre::Result<DecompileSourceProviderV3> {
-    let runtime = VineflowerRunner.prepare(inventory)?;
+    let runtime = VineflowerRunner(host).prepare(inventory)?;
     derive_locked_decompile_provider_with_runtime(
         inventory,
         binary,
@@ -93,6 +102,7 @@ pub(crate) fn derive_locked_decompile_provider_with_runtime(
 }
 
 pub(crate) fn acquire_locked_decompiled_sources(
+    host: &crate::jar_build::HostEnvironment,
     inventory: &DependencyInventory,
     provider: &DecompileSourceProviderV3,
     cancellation_token: &CancellationToken,
@@ -103,7 +113,7 @@ pub(crate) fn acquire_locked_decompiled_sources(
         provider,
         cancellation_token,
         fetcher,
-        &VineflowerRunner,
+        &VineflowerRunner(host),
     )
 }
 
@@ -453,9 +463,9 @@ trait DecompileRunner {
     ) -> eyre::Result<()>;
 }
 
-struct VineflowerRunner;
+struct VineflowerRunner<'a>(&'a crate::jar_build::HostEnvironment);
 
-impl DecompileRunner for VineflowerRunner {
+impl DecompileRunner for VineflowerRunner<'_> {
     fn prepare(&self, inventory: &DependencyInventory) -> eyre::Result<PreparedDecompiler> {
         let pins = read_jdk_pins(&inventory.original_input).wrap_err_with(|| {
             format!(
@@ -469,6 +479,7 @@ impl DecompileRunner for VineflowerRunner {
             .join("minecraft-toolchain")
             .join("jbrsdk");
         let java = resolve_java_for_lockfile(
+            self.0,
             None,
             pins.as_deref(),
             REQUIRED_JAVA_MAJOR,
@@ -491,7 +502,9 @@ impl DecompileRunner for VineflowerRunner {
         cancellation_token: &CancellationToken,
     ) -> eyre::Result<()> {
         cancellation_token.bail_if_cancelled()?;
-        let mut child = Command::new(&prepared.executable)
+        let mut command = Command::new(&prepared.executable);
+        self.0.configure_java_process(&mut command);
+        let mut child = command
             .arg("-jar")
             .arg(decompiler)
             .args(VINEFLOWER_ARGUMENTS)
@@ -655,7 +668,7 @@ mod tests {
         }]);
         inventory.original_input = document.to_canonical_json().expect("v4 lockfile");
 
-        let error = VineflowerRunner
+        let error = VineflowerRunner(&Default::default())
             .prepare(&inventory)
             .err()
             .expect("a v4 catalog without Java 17 must fail closed");

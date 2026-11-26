@@ -13,12 +13,13 @@ fn locked_log4j(name: &str, hash: &str) -> Result<PathBuf> {
 
 fn run_java(java: &std::ffi::OsStr, argfile: &Path, cwd: &Path) -> Result<()> {
     let mut command = std::process::Command::new(java);
-    let trust = crate::jar_build::java_trust::JavaTrust::configure_java(&mut command, false, 25)?;
+    let trust = crate::jar_build::JavaTrustConfig::from_variables(std::env::vars_os())
+        .configure_java(&mut command, false, 25)?;
     let output = command
         .arg(format!("@{}", argfile.display()))
         .current_dir(cwd)
         .output()?;
-    crate::jar_build::java_trust::JavaTrust::recheck_optional(trust.as_ref())?;
+    crate::jar_build::java_trust::JavaTrust::recheck_optional(trust.as_deref())?;
     ensure!(
         output.status.success(),
         "Log4j fixture probe failed: {}",
@@ -68,7 +69,7 @@ fn historical_junit_logging_actual_log4j_preserves_immutable_fixture_and_failed_
     let cancel = CancellationToken::new();
     let mut legacy = sample()?;
     legacy.manifest.schema = "sfm:junit_fixture_snapshot@1".to_owned();
-    let failed = publish(cache.path(), &legacy, &cancel)?;
+    let failed = publish(None, cache.path(), &legacy, &cancel)?;
     run_java(&java, &argfile, failed.root())?;
     let failed_log = failed.root().join("logs/latest.log");
     let retained = fs::read(&failed_log)?;
@@ -76,7 +77,7 @@ fn historical_junit_logging_actual_log4j_preserves_immutable_fixture_and_failed_
     assert!(verify(failed.root(), &legacy.manifest, &failed.manifest, &cancel).is_err());
 
     let current = sample()?;
-    let fixture = publish(cache.path(), &current, &cancel)?;
+    let fixture = publish(None, cache.path(), &current, &cancel)?;
     let logging = JunitLogging::prepare(cache.path(), &run)?;
     fs::write(run.join("testRuntimeClasspath.txt"), classpath)?;
     let record = run.join("junit-working-directory.json");

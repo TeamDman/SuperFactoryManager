@@ -35,6 +35,7 @@ pub(crate) fn preflight(
 
 pub(super) fn empty_report() -> PreflightReport {
     PreflightReport {
+        observed: Default::default(),
         schema: "sfm:junit_dependency_preflight@1".to_owned(),
         targets: Vec::new(),
         issues: Vec::new(),
@@ -60,6 +61,7 @@ pub(super) fn run(
 ) -> eyre::Result<PreflightReport> {
     let started = Instant::now();
     let mut report = empty_report();
+    report.observed = super::observed_inputs::ObservedInputs::capturing();
     cancel.bail_if_cancelled()?;
     let pins = match authority::load(&mut report, repo) {
         Ok(pins) => pins,
@@ -88,6 +90,9 @@ pub(super) fn run(
     }
     if !pins.is_empty() {
         cache::verify_all(&mut report, cache, cancel)?;
+    }
+    if report.closure_complete || report.issues.is_empty() {
+        report.observed.recheck()?;
     }
     finish(&mut report);
     report.elapsed_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);

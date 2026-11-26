@@ -37,7 +37,7 @@ fn historical_junit_fixture_layout_is_independent_of_cache_depth_and_reuses_chec
     for relative in ["shallow", "unrelated/a/b/c/d/e/f/g/owned-cache"] {
         let cache = base.path().join(relative);
         fs::create_dir_all(&cache)?;
-        let fixture = publish(&cache, &snapshot, &cancel)?;
+        let fixture = publish(None, &cache, &snapshot, &cancel)?;
         assert_eq!(
             legacy_find(fixture.root(), "examples"),
             Some(fixture.root().join("examples"))
@@ -55,7 +55,7 @@ fn historical_junit_fixture_layout_is_independent_of_cache_depth_and_reuses_chec
         );
         let selected = fixture.root().join("src/main/java/Selected.java");
         let before = fs::metadata(&selected)?.modified()?;
-        let reused = publish(&cache, &snapshot, &cancel)?;
+        let reused = publish(None, &cache, &snapshot, &cancel)?;
         assert_eq!(reused.root(), fixture.root());
         assert_eq!(fs::metadata(selected)?.modified()?, before);
         assert_eq!(
@@ -64,6 +64,31 @@ fn historical_junit_fixture_layout_is_independent_of_cache_depth_and_reuses_chec
         );
         assert!(!reused.root().join(GENERATED).exists());
     }
+    Ok(())
+}
+
+#[test]
+fn historical_junit_fixture_ignores_interrupted_pointer_writes_and_reuses_legacy_indexes()
+-> Result<()> {
+    let cache = tempfile::tempdir()?;
+    let snapshot = sample()?;
+    let cancel = CancellationToken::new();
+    let root = cache.path().join("junit-fixtures");
+    let indexes = root.join("indexes");
+    fs::create_dir_all(&indexes)?;
+    fs::write(indexes.join("interrupted-stage"), b"incomplete")?;
+    let fixture = publish(None, cache.path(), &snapshot, &cancel)?;
+    let directory = fixture.root().to_owned();
+    let name = format!(
+        "input-{}.json",
+        fixture.identity().trim_start_matches("sha256:")
+    );
+    drop(fixture);
+    fs::rename(indexes.join(&name), root.join(&name))?;
+    assert_eq!(
+        publish(None, cache.path(), &snapshot, &cancel)?.root(),
+        directory
+    );
     Ok(())
 }
 
@@ -81,14 +106,17 @@ fn historical_junit_fixture_rejects_corrupt_missing_extra_and_aliased_outputs_wi
         "hardlink",
     ] {
         let cache = tempfile::tempdir()?;
-        let fixture = publish(cache.path(), &snapshot, &cancel)?;
-        let path = fixture.root().join("examples/demo.sfm");
+        let fixture = publish(None, cache.path(), &snapshot, &cancel)?;
+        let root = fixture.root().to_owned();
+        let manifest = fixture.manifest.clone();
+        drop(fixture);
+        let path = root.join("examples/demo.sfm");
         match damage {
             "bytes" => fs::write(&path, b"changed")?,
             "missing" => fs::remove_file(&path)?,
-            "extra" => fs::write(fixture.root().join("extra"), b"unknown")?,
-            "directory" => fs::create_dir_all(fixture.root().join(GENERATED))?,
-            "manifest" => fs::write(fixture.root().join(MANIFEST), b"changed manifest")?,
+            "extra" => fs::write(root.join("extra"), b"unknown")?,
+            "directory" => fs::create_dir_all(root.join(GENERATED))?,
+            "manifest" => fs::write(root.join(MANIFEST), b"changed manifest")?,
             "hardlink" => {
                 let other = cache.path().join("other");
                 fs::write(&other, b"INPUT FROM a")?;
@@ -98,17 +126,11 @@ fn historical_junit_fixture_rejects_corrupt_missing_extra_and_aliased_outputs_wi
             _ => unreachable!(),
         }
         assert!(
-            verify(
-                fixture.root(),
-                &snapshot.manifest,
-                &fixture.manifest,
-                &cancel
-            )
-            .is_err(),
+            verify(&root, &snapshot.manifest, &manifest, &cancel).is_err(),
             "{damage}"
         );
         assert!(
-            publish(cache.path(), &snapshot, &cancel).is_err(),
+            publish(None, cache.path(), &snapshot, &cancel).is_err(),
             "Cache damage must not be repaired: {damage}"
         );
     }
@@ -121,15 +143,15 @@ fn historical_junit_fixture_logging_contract_keeps_failed_v1_entries_unchanged()
     let cancel = CancellationToken::new();
     let mut old = sample()?;
     old.manifest.schema = "sfm:junit_fixture_snapshot@1".to_owned();
-    let failed = publish(cache.path(), &old, &cancel)?;
+    let failed = publish(None, cache.path(), &old, &cancel)?;
     fs::create_dir(failed.root().join("logs"))?;
     fs::write(
         failed.root().join("logs/latest.log"),
         b"retained failed JVM evidence",
     )?;
-    assert!(publish(cache.path(), &old, &cancel).is_err());
+    assert!(publish(None, cache.path(), &old, &cancel).is_err());
     let current = sample()?;
-    let fresh = publish(cache.path(), &current, &cancel)?;
+    let fresh = publish(None, cache.path(), &current, &cancel)?;
     assert_ne!(fresh.identity(), failed.identity());
     assert_ne!(fresh.root(), failed.root());
     verify(fresh.root(), &current.manifest, &fresh.manifest, &cancel)?;
@@ -141,6 +163,20 @@ fn historical_junit_fixture_logging_contract_keeps_failed_v1_entries_unchanged()
     Ok(())
 }
 
+#[cfg(any(windows, target_os = "linux"))]
+#[test]
+fn historical_junit_fixture_remembers_transient_output_membership_changes() -> Result<()> {
+    let cache = tempfile::tempdir()?;
+    let snapshot = sample()?;
+    let fixture = publish(None, cache.path(), &snapshot, &CancellationToken::new())?;
+    fixture.outputs.check()?;
+    let unexpected = fixture.root().join("added-by-consumer");
+    fs::create_dir(&unexpected)?;
+    fs::remove_dir(&unexpected)?;
+    assert!(fixture.outputs.check().is_err());
+    Ok(())
+}
+
 #[test]
 fn historical_junit_fixture_refuses_unsafe_inputs_and_preserves_empty_generated_source_state()
 -> Result<()> {
@@ -148,10 +184,10 @@ fn historical_junit_fixture_refuses_unsafe_inputs_and_preserves_empty_generated_
     let cancel = CancellationToken::new();
     let mut traversal = sample()?;
     traversal.file("../escape", b"not allowed".to_vec())?;
-    assert!(publish(cache.path(), &traversal, &cancel).is_err());
+    assert!(publish(None, cache.path(), &traversal, &cancel).is_err());
     let mut alias = sample()?;
     alias.file("src/main/java/selected.java", b"case alias".to_vec())?;
-    assert!(publish(cache.path(), &alias, &cancel).is_err());
+    assert!(publish(None, cache.path(), &alias, &cancel).is_err());
     let mut oversized = sample()?;
     assert!(
         oversized
@@ -164,9 +200,9 @@ fn historical_junit_fixture_refuses_unsafe_inputs_and_preserves_empty_generated_
     let mut snapshot = sample()?;
     snapshot.manifest.generated_source_present = true;
     snapshot.directory(GENERATED)?;
-    let fixture = publish(cache.path(), &snapshot, &cancel)?;
+    let fixture = publish(None, cache.path(), &snapshot, &cancel)?;
     assert!(fixture.root().join(GENERATED).is_dir());
-    let absent = publish(cache.path(), &sample()?, &cancel)?;
+    let absent = publish(None, cache.path(), &sample()?, &cancel)?;
     assert_ne!(fixture.identity(), absent.identity());
     assert!(!absent.root().join(GENERATED).exists());
     Ok(())
@@ -193,7 +229,7 @@ fn historical_junit_fixture_refuses_source_and_output_links() -> Result<()> {
         .unwrap_err();
     let cache = tempfile::tempdir()?;
     let snapshot = sample()?;
-    let fixture = publish(cache.path(), &snapshot, &CancellationToken::new())?;
+    let fixture = publish(None, cache.path(), &snapshot, &CancellationToken::new())?;
     let path = fixture.root().join("examples/demo.sfm");
     fs::remove_file(&path)?;
     std::os::unix::fs::symlink(outside.path(), &path)?;
@@ -266,9 +302,18 @@ fn historical_junit_fixture_binds_selected_source_examples_and_optional_source_m
     );
     fixture.recheck(&plan, &cancel)?;
     let examples = plan.repository_root().join("examples/demo.sfm");
-    fs::write(&examples, b"changed demo")?;
-    assert!(fixture.recheck(&plan, &cancel).is_err());
-    fs::write(examples, b"original demo")?;
+    #[cfg(windows)]
+    {
+        assert!(fs::write(&examples, b"changed  demo").is_err());
+        assert!(fs::write(fixture.root().join("examples/demo.sfm"), b"changed  demo").is_err());
+        fixture.recheck(&plan, &cancel)?;
+    }
+    #[cfg(not(windows))]
+    {
+        fs::write(&examples, b"changed  demo")?;
+        assert!(fixture.recheck(&plan, &cancel).is_err());
+        fs::write(examples, b"original demo")?;
+    }
     fs::create_dir_all(plan.minecraft_dir.join(GENERATED))?;
     assert!(fixture.recheck(&plan, &cancel).is_err());
     let updated = JunitFixture::prepare(&plan, &cancel)?.expect("plain release fixture");
@@ -291,7 +336,7 @@ fn historical_junit_fixture_actual_java_searches_select_snapshot_data() -> Resul
         .ok_or_else(|| eyre::eyre!("Set SFM_TEST_FIXTURE_JAVA"))?;
     let cache = tempfile::tempdir()?;
     let snapshot = sample()?;
-    let fixture = publish(cache.path(), &snapshot, &CancellationToken::new())?;
+    let fixture = publish(None, cache.path(), &snapshot, &CancellationToken::new())?;
     let probe = cache.path().join("FixturePathProbe.java");
     fs::write(
         &probe,
@@ -326,13 +371,14 @@ public class FixturePathProbe {
 "#,
     )?;
     let mut command = std::process::Command::new(java);
-    let trust = crate::jar_build::java_trust::JavaTrust::configure_java(&mut command, false, 25)?;
+    let trust = crate::jar_build::JavaTrustConfig::from_variables(std::env::vars_os())
+        .configure_java(&mut command, false, 25)?;
     let output = command
         .arg(&probe)
         .arg(fixture.root())
         .current_dir(fixture.root())
         .output()?;
-    crate::jar_build::java_trust::JavaTrust::recheck_optional(trust.as_ref())?;
+    crate::jar_build::java_trust::JavaTrust::recheck_optional(trust.as_deref())?;
     ensure!(
         output.status.success(),
         "Java fixture probe failed: {}",

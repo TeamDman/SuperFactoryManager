@@ -15,7 +15,6 @@ use crate::worktree::parse_version;
 use eyre::Context;
 use facet::Facet;
 use figue as args;
-use std::env::temp_dir;
 use std::ffi::OsStr;
 use std::fs::read_dir;
 use std::fs::read_to_string;
@@ -45,8 +44,8 @@ impl GithubArgs {
     /// # Errors
     ///
     /// Returns an error if the selected GitHub command fails.
-    pub fn invoke(self, app_home: &AppHome) -> eyre::Result<()> {
-        self.command.invoke(app_home)
+    pub fn invoke(self, app_home: &AppHome, notes_directory: &std::path::Path) -> eyre::Result<()> {
+        self.command.invoke(app_home, notes_directory)
     }
 }
 
@@ -70,9 +69,9 @@ impl GithubCommand {
     /// # Errors
     ///
     /// This function will return an error if the subcommand fails.
-    pub fn invoke(self, app_home: &AppHome) -> eyre::Result<()> {
+    pub fn invoke(self, app_home: &AppHome, notes_directory: &std::path::Path) -> eyre::Result<()> {
         match self {
-            Self::Release(args) => args.invoke(app_home),
+            Self::Release(args) => args.invoke(app_home, notes_directory),
         }
     }
 }
@@ -81,10 +80,10 @@ impl GithubReleaseCommand {
     /// # Errors
     ///
     /// This function will return an error if the subcommand fails.
-    pub fn invoke(self, app_home: &AppHome) -> eyre::Result<()> {
+    pub fn invoke(self, app_home: &AppHome, notes_directory: &std::path::Path) -> eyre::Result<()> {
         match self {
-            Self::Now(args) => args.invoke(app_home),
-            Self::Amend(args) => args.invoke(app_home),
+            Self::Now(args) => args.invoke(app_home, notes_directory),
+            Self::Amend(args) => args.invoke(app_home, notes_directory),
         }
     }
 }
@@ -110,6 +109,7 @@ pub(super) fn release_now(
     dry_run: bool,
     yes: bool,
     app_home: &AppHome,
+    notes_directory: &Path,
 ) -> eyre::Result<()> {
     let repo = resolve_repo(repo)?;
     let repo_root = get_repo_root(app_home)?;
@@ -126,7 +126,7 @@ pub(super) fn release_now(
     let jars = filter_release_jars_by_branch(all_jars, &branch_query, app_home)?;
     let release_tag = select_release_tag(&repo_root, &mod_version, &jars, &branch_query)?;
     let notes = read_changelog_section(&changelog_path, &mod_version)?;
-    let notes_file = write_notes_file(&mod_version, &notes)?;
+    let notes_file = write_notes_file(notes_directory, &mod_version, &notes)?;
 
     // todo(2026-06-16) see other todo note about tracing-subscriber possibly mangling our presentation here - this needs manual testing by me
     info!("Repo:          {repo}");
@@ -192,6 +192,7 @@ pub(super) fn release_amend(
     dry_run: bool,
     yes: bool,
     app_home: &AppHome,
+    notes_directory: &Path,
 ) -> eyre::Result<()> {
     let repo = resolve_repo(repo)?;
     let repo_root = get_repo_root(app_home)?;
@@ -208,7 +209,7 @@ pub(super) fn release_amend(
     let jars = filter_release_jars_by_branch(all_jars, &branch_query, app_home)?;
     let release_tag = select_release_tag(&repo_root, &mod_version, &jars, &branch_query)?;
     let notes = read_changelog_section(&changelog_path, &mod_version)?;
-    let notes_file = write_notes_file(&mod_version, &notes)?;
+    let notes_file = write_notes_file(notes_directory, &mod_version, &notes)?;
 
     info!("Repo:          {repo}");
     info!("Mod version:   {mod_version}");
@@ -338,8 +339,12 @@ fn read_changelog_section(changelog_path: &Path, mod_version: &str) -> eyre::Res
     Ok(lines[..end_index].join("\n").trim().to_string())
 }
 
-fn write_notes_file(mod_version: &str, notes: &str) -> eyre::Result<PathBuf> {
-    let notes_file = temp_dir().join(format!("sfm-release-notes-{mod_version}.md"));
+fn write_notes_file(
+    notes_directory: &Path,
+    mod_version: &str,
+    notes: &str,
+) -> eyre::Result<PathBuf> {
+    let notes_file = notes_directory.join(format!("sfm-release-notes-{mod_version}.md"));
     write(&notes_file, notes)
         .wrap_err_with(|| format!("Failed to write release notes: {}", notes_file.display()))?;
     Ok(notes_file)

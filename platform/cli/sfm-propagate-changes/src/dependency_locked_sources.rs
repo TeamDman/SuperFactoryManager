@@ -49,29 +49,43 @@ impl LockedArtifactSource {
 /// lock and derive its source provider from the already-pinned Vineflower
 /// component.
 pub(crate) fn derive_locked_loader_artifact_sources(
+    host: &crate::jar_build::HostEnvironment,
     inventory: &DependencyInventory,
 ) -> eyre::Result<Vec<LockedArtifactSource>> {
+    if let Some(fixture) = java_analysis::current_scenario_fixture() {
+        return derive_locked_loader_artifact_sources_for_runtime(
+            inventory,
+            &fixture.decompiler_runtime_identity,
+        );
+    }
     derive_locked_loader_artifact_sources_with(inventory, |binary, decompiler| {
-        if let Some(fixture) = java_analysis::current_scenario_fixture() {
-            eyre::ensure!(
-                !fixture.decompiler_runtime_identity.trim().is_empty(),
-                "scenario decompiler runtime identity must be explicit"
-            );
-            return derive_locked_decompile_provider_with_runtime(
-                inventory,
-                binary,
-                decompiler,
-                LOCKED_DECOMPILER_PROVIDER_ID,
-                Vec::new(),
-                &fixture.decompiler_runtime_identity,
-            );
-        }
         derive_locked_decompile_provider(
+            host,
             inventory,
             binary,
             decompiler,
             LOCKED_DECOMPILER_PROVIDER_ID,
             Vec::new(),
+        )
+    })
+}
+
+pub(crate) fn derive_locked_loader_artifact_sources_for_runtime(
+    inventory: &DependencyInventory,
+    runtime_identity: &str,
+) -> eyre::Result<Vec<LockedArtifactSource>> {
+    eyre::ensure!(
+        !runtime_identity.trim().is_empty(),
+        "decompiler runtime identity must be explicit"
+    );
+    derive_locked_loader_artifact_sources_with(inventory, |binary, decompiler| {
+        derive_locked_decompile_provider_with_runtime(
+            inventory,
+            binary,
+            decompiler,
+            LOCKED_DECOMPILER_PROVIDER_ID,
+            Vec::new(),
+            runtime_identity,
         )
     })
 }
@@ -158,6 +172,7 @@ fn derive_locked_loader_artifact_sources_with(
 }
 
 pub(crate) fn acquire_locked_artifact_sources(
+    host: &crate::jar_build::HostEnvironment,
     inventory: &DependencyInventory,
     sources: &[LockedArtifactSource],
     cancellation_token: &CancellationToken,
@@ -166,6 +181,7 @@ pub(crate) fn acquire_locked_artifact_sources(
     for source in sources {
         cancellation_token.bail_if_cancelled()?;
         acquire_locked_decompiled_sources(
+            host,
             inventory,
             &source.provider,
             cancellation_token,
@@ -411,17 +427,8 @@ mod tests {
         inventory: &DependencyInventory,
         runtime_identity: &str,
     ) -> Vec<LockedArtifactSource> {
-        derive_locked_loader_artifact_sources_with(inventory, |binary, decompiler| {
-            derive_locked_decompile_provider_with_runtime(
-                inventory,
-                binary,
-                decompiler,
-                LOCKED_DECOMPILER_PROVIDER_ID,
-                Vec::new(),
-                runtime_identity,
-            )
-        })
-        .expect("locked Forge source derivation")
+        derive_locked_loader_artifact_sources_for_runtime(inventory, runtime_identity)
+            .expect("locked Forge source derivation")
     }
 
     fn fixture(cache_home: CacheHome) -> DependencyInventory {

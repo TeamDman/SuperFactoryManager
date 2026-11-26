@@ -51,6 +51,7 @@ type SelectedDependencyRemap = ();
 /// producer input owners after launch inputs are captured, before the JVM runs.
 #[derive(Default)]
 struct ForgeBuildHolds {
+    dependency_remaps: Vec<DependencyRemapHold>,
     _dev: ForgeDevHold,
     mcp: McpHold,
     forge_mappings: McpHold,
@@ -81,6 +82,7 @@ impl ForgeBuildHolds {
         &mut self,
         context: &ExecutionContext<'_>,
     ) -> eyre::Result<()> {
+        self.dependency_remaps.clear();
         #[cfg(target_os = "linux")]
         context.recheck_compiler_image()?;
         #[cfg(windows)]
@@ -120,8 +122,9 @@ fn execute_build(
     cancellation_token: &CancellationToken,
 ) -> eyre::Result<()> {
     let context = ExecutionContext::new(plan, cancellation_token.clone())?;
-    let _held =
+    let mut held =
         execute_build_with_context(plan, &context, explain_rebuild, target, cancellation_token)?;
+    held.dependency_remaps.clear();
     Ok(())
 }
 
@@ -212,6 +215,7 @@ fn execute_build_with_context(
             total_started.elapsed().as_millis()
         );
         return Ok(ForgeBuildHolds {
+            dependency_remaps: Vec::new(),
             _dev: held_forge_dev_jar,
             mcp: held_mcp,
             forge_mappings: held_forge_mappings,
@@ -219,8 +223,10 @@ fn execute_build_with_context(
             forge_inputs,
         });
     }
-    execute_project_build(context, target, total_started)?;
+    let remaps = prepare_project_compile(context)?;
+    finish_project_build(context, target, total_started)?;
     Ok(ForgeBuildHolds {
+        dependency_remaps: remaps,
         _dev: held_forge_dev_jar,
         mcp: held_mcp,
         forge_mappings: held_forge_mappings,
@@ -264,11 +270,17 @@ fn execute_project_build(
     target: BuildTarget,
     total_started: Instant,
 ) -> eyre::Result<()> {
-    let plan = context.plan;
+    let _remaps = prepare_project_compile(context)?;
+    finish_project_build(context, target, total_started)
+}
+
+fn prepare_project_compile(
+    context: &ExecutionContext<'_>,
+) -> eyre::Result<Vec<DependencyRemapHold>> {
     let started = Instant::now();
     tracing::info!("Build node deobfuscate-mod-dependencies: start");
     context.bail_if_cancelled()?;
-    let _held_dependency_remaps = execute_dependency_deobf(context)?;
+    let held_dependency_remaps = execute_dependency_deobf(context)?;
     context.bail_if_cancelled()?;
     tracing::info!(
         "Build node deobfuscate-mod-dependencies: done in {} ms",
@@ -283,6 +295,15 @@ fn execute_project_build(
         "Build node compile-project: done in {} ms",
         started.elapsed().as_millis()
     );
+    Ok(held_dependency_remaps)
+}
+
+fn finish_project_build(
+    context: &ExecutionContext<'_>,
+    target: BuildTarget,
+    total_started: Instant,
+) -> eyre::Result<()> {
+    let plan = context.plan;
     if target == BuildTarget::Jar {
         let started = Instant::now();
         tracing::info!("Build node package-and-reobfuscate-jar: start");
@@ -903,7 +924,7 @@ fn execute_run_with_context(
     retain_launch_preparation_lock(context, build_cache_lock)?;
     let roots = runtime_snapshot_roots(snapshot, kind, run_options);
     #[cfg(windows)]
-    let shared_session = if uses_shared_forge_session(
+    let shared_session = if uses_shared_runtime_roots(
         &plan.loader_toolchain.kind,
         kind,
         run_options.client_hotswap_port,
@@ -922,7 +943,10 @@ fn execute_run_with_context(
     };
     #[cfg(windows)]
     let mut session = if let Some(shared) = shared_session {
-        tracing::info!("Using held shared Forge runtime snapshot roots");
+        tracing::info!(
+            kind = kind.command_name(),
+            "Using held runtime snapshot roots"
+        );
         shared
     } else {
         RuntimeSession::prepare(
@@ -991,6 +1015,7 @@ fn execute_run_with_context(
         runtime_owns_capture_options,
     )?;
     let mut game_puppet_control_cli = prepare_game_puppet_control_cli(
+        &plan.host,
         plan.repository_root(),
         kind,
         run_options.control_cli_source_root.as_deref(),
@@ -1013,7 +1038,9 @@ fn execute_run_with_context(
         run_lockfile.clone(),
         plan.lockfile.clone(),
         context.cancellation_token.clone(),
-    )?;
+    )?
+    .with_cache_owner(plan.cache_owner.clone())
+    .with_build_environment(&plan.host, &plan.java_trust);
     let mut modules = resolve_forge_userdev_modules(context, &resolver)?;
     context.bail_if_cancelled()?;
     let mut launch_classpath = resolve_run_classpath(context, &resolver, kind, run_options)?;
@@ -1165,9 +1192,9 @@ fn execute_run_with_context(
     apply_game_puppet_game_test_property(&mut properties, kind, run_options);
     apply_game_puppet_viewport_selection_property(&mut properties, kind, run_options);
     apply_game_puppet_control_cli_property(&mut properties, kind, game_puppet_control_cli.as_ref());
-    if let Some(seconds) = env::var_os("SFM_CONTAINER_SESSION_SECONDS") {
+    if let Some(seconds) = plan.host.value("SFM_CONTAINER_SESSION_SECONDS") {
         eyre::ensure!(
-            super::container_control_cli::selected()?.is_some(),
+            plan.host.container_control_cli()?.is_some(),
             "container session lifetime requires a pinned container control artifact"
         );
         let seconds: u32 = seconds
@@ -1194,18 +1221,11 @@ fn execute_run_with_context(
     apply_client_projection_key_property(&mut properties, kind, projection_key.as_deref());
     apply_client_title_screen_property(&mut properties, kind, run_options);
     if matches!(kind, RunKind::Client) || run_options.inspection_workspace.is_some() {
-        let executable = env::current_exe()?.to_string_lossy().into_owned();
+        let executable = plan.host.executable.path()?.to_string_lossy().into_owned();
         properties.insert("sfm.inspection.executable".into(), executable.clone());
-        properties.insert(
-            "sfm.inspection.classProducer".into(),
-            plan.repository_root()
-                .join("scripts/release-inspection/classes.py")
-                .to_string_lossy()
-                .into_owned(),
-        );
-        if let Some(path) = &run_options.inspection_python {
+        if let Some(path) = &run_options.inspection_javap {
             properties.insert(
-                "sfm.inspection.python".into(),
+                "sfm.inspection.javap".into(),
                 path.to_string_lossy().into_owned(),
             );
         }
@@ -1279,6 +1299,13 @@ fn execute_run_with_context(
         .chain(modules.iter().cloned())
         .collect::<Vec<_>>();
     if launch_main.starts_with("net.neoforged.fml.startup.") {
+        #[cfg(windows)]
+        if let Some(roots) = session.shared_roots() {
+            java_classpath_inputs.extend_from_slice(roots);
+        } else {
+            java_classpath_inputs.push(session.receipt.mod_root());
+        }
+        #[cfg(not(windows))]
         java_classpath_inputs.push(session.receipt.mod_root());
     }
     let java_classpath = dedup_paths_preserve_order(java_classpath_inputs);
@@ -1620,40 +1647,46 @@ fn execute_run_with_context(
 }
 
 #[cfg(windows)]
-fn uses_shared_forge_session(
+fn uses_shared_runtime_roots(
     loader: &LoaderToolchainKind,
     kind: RunKind,
     hotswap_port: Option<u16>,
 ) -> bool {
-    *loader == LoaderToolchainKind::ForgeGradleForge
-        && matches!(kind, RunKind::Client | RunKind::ClientSmoke)
-        // A JDWP session advertises a mutable live-class workflow through its
-        // session receipt. Keep that workflow on its existing private mod tree.
-        && hotswap_port.is_none()
+    hotswap_port.is_none()
+        && (matches!(kind, RunKind::GameTestServer)
+            || (*loader == LoaderToolchainKind::ForgeGradleForge
+                && matches!(kind, RunKind::Client | RunKind::ClientSmoke)))
 }
 
 #[cfg(all(test, windows))]
 #[test]
-fn shared_forge_session_stays_with_the_bounded_client_workflow() {
+fn headless_tests_use_shared_roots_for_every_loader_and_jdwp_uses_private_output() {
     let forge = LoaderToolchainKind::ForgeGradleForge;
     let neo = LoaderToolchainKind::NeoGradleUserdev;
-    assert!(uses_shared_forge_session(&forge, RunKind::Client, None));
-    assert!(uses_shared_forge_session(
+    assert!(uses_shared_runtime_roots(&forge, RunKind::Client, None));
+    assert!(uses_shared_runtime_roots(
         &forge,
         RunKind::ClientSmoke,
         None
     ));
-    assert!(!uses_shared_forge_session(
+    assert!(!uses_shared_runtime_roots(
         &forge,
         RunKind::Client,
         Some(5005)
     ));
-    assert!(!uses_shared_forge_session(
-        &forge,
-        RunKind::GameTestServer,
-        None
-    ));
-    assert!(!uses_shared_forge_session(&neo, RunKind::Client, None));
+    for loader in [&forge, &neo, &LoaderToolchainKind::ForgeGradleNeoForgeGroup] {
+        assert!(uses_shared_runtime_roots(
+            loader,
+            RunKind::GameTestServer,
+            None
+        ));
+        assert!(!uses_shared_runtime_roots(
+            loader,
+            RunKind::GameTestServer,
+            Some(5005)
+        ));
+    }
+    assert!(!uses_shared_runtime_roots(&neo, RunKind::Client, None));
 }
 
 #[cfg(windows)]
@@ -1740,9 +1773,9 @@ fn execute_junit_tests_with_context(
     }
     plan.recheck_named_inputs()?;
     let prepared_junit = if matches!(test_options.action, RunTestAction::Compile) {
-        junit_inputs::prepare_for_compile_plan(plan, &context.cancellation_token)?
+        junit_inputs::prepare_for_compile_plan(plan, test_options, &context.cancellation_token)?
     } else {
-        junit_inputs::prepare_for_plan(plan, &context.cancellation_token)?
+        junit_inputs::prepare_for_plan(plan, test_options, &context.cancellation_token)?
     };
     let project_root = plan.cache_dir.join("project");
     let classes_dir = project_root.join("classes");
@@ -1765,6 +1798,8 @@ fn execute_junit_tests_with_context(
         plan.lockfile.clone(),
         context.cancellation_token.clone(),
     )?
+    .with_cache_owner(plan.cache_owner.clone())
+    .with_build_environment(&plan.host, &plan.java_trust)
     .existing_only(plan.retained_inputs().is_some());
     let test_resolver = Resolver::new(
         plan.maven_cache_dir.clone(),
@@ -1776,6 +1811,8 @@ fn execute_junit_tests_with_context(
         plan.lockfile.clone(),
         context.cancellation_token.clone(),
     )?
+    .with_cache_owner(plan.cache_owner.clone())
+    .with_build_environment(&plan.host, &plan.java_trust)
     .existing_only(plan.retained_inputs().is_some());
     context.bail_if_cancelled()?;
 
@@ -1969,11 +2006,18 @@ fn execute_junit_tests_with_context(
         logging.recheck()?;
     }
     let mut command = Command::new(&plan.java.executable);
+    plan.host.configure_java_process(&mut command);
     let java_trust =
-        super::java_trust::JavaTrust::configure_java(&mut command, false, plan.java.major_version)?;
+        plan.java_trust
+            .configure_java(&mut command, false, plan.java.major_version)?;
     command
         .arg(format!("@{}", argfile.display()))
         .current_dir(working_directory);
+    if let Some((repo, label)) = &test_options.icon_coverage {
+        command
+            .env("SFM_ICON_COVERAGE_ROOT", repo)
+            .env("SFM_ICON_COVERAGE_RUN", label);
+    }
     context.recheck_compiler_image()?;
     let started = Instant::now();
     let output =
@@ -1984,7 +2028,7 @@ fn execute_junit_tests_with_context(
                     plan.java.executable.display()
                 )
             })?;
-    super::java_trust::JavaTrust::recheck_optional(java_trust.as_ref())?;
+    super::java_trust::JavaTrust::recheck_optional(java_trust.as_deref())?;
     context.recheck_compiler_image()?;
     if let Some(logging) = &logging {
         logging.recheck()?;
@@ -2138,7 +2182,8 @@ fn compile_junit_event_runner(
     }
     compilation.recheck()?;
     let mut command = Command::new(javac_executable(&context.plan.java));
-    let java_trust = super::java_trust::JavaTrust::configure_java(
+    context.plan.host.configure_java_process(&mut command);
+    let java_trust = context.plan.java_trust.configure_java(
         &mut command,
         true,
         context.plan.java.major_version,
@@ -2150,7 +2195,7 @@ fn compile_junit_event_runner(
         "javac-junit-runner",
     )
     .wrap_err("Failed to run javac for SFM JUnit event runner")?;
-    super::java_trust::JavaTrust::recheck_optional(java_trust.as_ref())?;
+    super::java_trust::JavaTrust::recheck_optional(java_trust.as_deref())?;
     compilation.recheck()?;
     trace_subprocess_bytes(
         context.plan,
@@ -3142,6 +3187,7 @@ struct GamePuppetControlCli {
 }
 
 fn prepare_game_puppet_control_cli(
+    host: &super::HostEnvironment,
     worktree_path: &Path,
     kind: RunKind,
     source_root_override: Option<&Path>,
@@ -3153,10 +3199,10 @@ fn prepare_game_puppet_control_cli(
     {
         return Ok(None);
     }
-    if let Some(executable) = super::container_control_cli::selected()? {
+    if let Some(executable) = host.container_control_cli()? {
         let source_root = source_root_override.map(Path::canonicalize).transpose()?;
         return Ok(Some(GamePuppetControlCli {
-            executable,
+            executable: executable.to_owned(),
             source_root,
         }));
     }
@@ -4582,11 +4628,8 @@ fn resolve_neogradle_run_classpath(
         legacy.extend(ensure_run_neoforge_dev_jars(context, kind)?);
     };
 
-    if should_include_plain_run_dependencies(kind, run_options) {
-        let _span =
-            tracing::debug_span!("resolve_neogradle_run_classpath_plain_dependencies").entered();
-        legacy.extend(resolve_neogradle_run_dependencies(context, kind, false)?);
-    }
+    let (libraries, project_mods) = resolve_neogradle_run_dependencies(context, kind, run_options)?;
+    legacy.extend(libraries);
 
     let mut userdev_mods = Vec::new();
     if matches!(kind, RunKind::GameTestServer) {
@@ -4594,16 +4637,7 @@ fn resolve_neogradle_run_classpath(
             tracing::debug_span!("resolve_neogradle_run_classpath_test_libraries").entered();
         userdev_mods.extend(resolve_forge_userdev_test_libraries(context, resolver)?);
     }
-    if should_include_project_run_dependencies(kind, run_options) {
-        let _span =
-            tracing::debug_span!("resolve_neogradle_run_classpath_run_dependencies").entered();
-        userdev_mods.extend(resolve_neogradle_run_dependencies(context, kind, true)?);
-    } else {
-        tracing::info!(
-            kind = kind.command_name(),
-            "solo client launch: skipping NeoGradle dependency mod jars"
-        );
-    }
+    userdev_mods.extend(project_mods);
 
     let legacy = {
         let _span = tracing::debug_span!(
@@ -5763,21 +5797,14 @@ fn game_puppet_preview_source_identity(
     plan: &BuildPlan,
 ) -> eyre::Result<GamePuppetPreviewSourceIdentity> {
     plan.recheck_named_inputs()?;
-    let worktree = plan.repository_root().display().to_string();
-    let git_revision = git_read::head_revision(plan.repository_root())
-        .unwrap_or_else(|_| "unavailable".to_string());
-    let working_tree_dirty = Command::new("git")
-        .args([
-            "-C",
-            worktree.as_str(),
-            "status",
-            "--porcelain=v1",
-            "--untracked-files=all",
-        ])
-        .output()
-        .ok()
-        .filter(|output| output.status.success())
-        .is_none_or(|output| !output.stdout.is_empty());
+    let repository = gix::discover(plan.repository_root()).ok();
+    let git_revision = repository
+        .as_ref()
+        .and_then(|repo| repo.head_id().ok())
+        .map_or_else(|| "unavailable".to_owned(), |id| id.to_string());
+    let working_tree_dirty = repository.as_ref().is_none_or(|repo| {
+        git_read::working_tree_dirty(repo, Some(gix::status::UntrackedFiles::Files)).unwrap_or(true)
+    });
 
     let mut source_inputs = vec![
         plan.repository_root().join("platform/cli/sfm/src"),
@@ -6117,6 +6144,7 @@ mod game_puppet_preview_tests {
             RunKind::GameTestPreview,
         ] {
             let prepared = prepare_game_puppet_control_cli(
+                &Default::default(),
                 &destination,
                 kind,
                 Some(&baseline),
@@ -6143,6 +6171,7 @@ mod game_puppet_preview_tests {
         assert_eq!(fs::read_to_string(manifest).unwrap(), "unchanged manifest");
         assert_eq!(fs::read_to_string(lockfile).unwrap(), "unchanged lockfile");
         let error = prepare_game_puppet_control_cli(
+            &Default::default(),
             &destination,
             RunKind::ClientPuppet,
             None,
@@ -6161,6 +6190,7 @@ mod game_puppet_preview_tests {
         fs::create_dir_all(manifest.parent().unwrap()).unwrap();
         fs::write(&manifest, "manifest").unwrap();
         let error = prepare_game_puppet_control_cli(
+            &Default::default(),
             directory.path(),
             RunKind::ClientPuppet,
             Some(&source),
@@ -6172,6 +6202,7 @@ mod game_puppet_preview_tests {
         for invalid in [directory.path().join("missing"), std::path::PathBuf::new()] {
             assert!(
                 prepare_game_puppet_control_cli(
+                    &Default::default(),
                     &source,
                     RunKind::ClientPuppet,
                     Some(&invalid),
@@ -6183,6 +6214,7 @@ mod game_puppet_preview_tests {
         }
         assert!(
             prepare_game_puppet_control_cli(
+                &Default::default(),
                 directory.path(),
                 RunKind::Client,
                 None,
@@ -6895,6 +6927,7 @@ fn ensure_client_extra_jar(context: &ExecutionContext<'_>) -> eyre::Result<PathB
             .build()
             .wrap_err("Failed to create HTTP client")?;
         download_to_path(
+            context.plan.cache_owner.as_deref(),
             &context.cancellation_token,
             &client,
             &context.plan.minecraft.client_jar_url,
@@ -7138,26 +7171,31 @@ fn resolve_run_deobf_dependencies(
 fn resolve_neogradle_run_dependencies(
     context: &ExecutionContext<'_>,
     kind: RunKind,
-    loader_managed_mods: bool,
-) -> eyre::Result<Vec<PathBuf>> {
+    options: &RunOptions,
+) -> eyre::Result<(Vec<PathBuf>, Vec<PathBuf>)> {
+    use toolchain_lockfile_schema::version::v3::ArtifactTreatmentV3;
+    let include_libraries = should_include_plain_run_dependencies(kind, options);
+    let include_mods = should_include_project_run_dependencies(kind, options);
     let _span =
         tracing::debug_span!("resolve_neogradle_run_dependencies", kind = %kind.command_name())
             .entered();
     let dependency_output = context.plan.cache_dir.join("dependencies");
-    let mut output = Vec::new();
+    let mut libraries = Vec::new();
+    let mut mods = Vec::new();
     for dependency in context.plan.dependencies.iter().filter(|dependency| {
-        (dependency.artifact_treatment
-            == toolchain_lockfile_schema::version::v3::ArtifactTreatmentV3::LoaderManagedMod)
-            == loader_managed_mods
+        (include_mods || dependency.artifact_treatment != ArtifactTreatmentV3::LoaderManagedMod)
             && dependency_selected_for_run(
                 &dependency.configuration,
                 dependency.data_run_policy,
                 kind,
             )
-            && MavenCoordinate::parse(&dependency.resolved_notation)
-                .is_ok_and(|coordinate| !is_api_classifier(&coordinate))
     }) {
-        let coordinate = MavenCoordinate::parse(&dependency.resolved_notation)?;
+        let Ok(coordinate) = MavenCoordinate::parse(&dependency.resolved_notation) else {
+            continue;
+        };
+        if is_api_classifier(&coordinate) {
+            continue;
+        }
         let _span = tracing::debug_span!(
             "resolve_neogradle_run_dependency_output",
             coordinate = %coordinate,
@@ -7177,10 +7215,28 @@ fn resolve_neogradle_run_dependencies(
             );
         }
         context.assert_allowed_input(&copied)?;
-        output.push(copied);
+        // Older release locks describe how Gradle handled the dependency at
+        // compile time. NeoForge discovers mod descriptors on its userdev path.
+        let is_mod = dependency.artifact_treatment == ArtifactTreatmentV3::LoaderManagedMod
+            || neogradle_has_mod_descriptor(&copied)?;
+        if is_mod {
+            if include_mods {
+                mods.push(copied);
+            }
+        } else if include_libraries {
+            libraries.push(copied);
+        }
     }
 
-    Ok(output)
+    Ok((libraries, mods))
+}
+
+fn neogradle_has_mod_descriptor(path: &Path) -> eyre::Result<bool> {
+    let archive = ZipArchive::new(File::open(path)?)
+        .wrap_err_with(|| format!("reading NeoForge runtime dependency {}", path.display()))?;
+    Ok(["META-INF/neoforge.mods.toml", "META-INF/mods.toml"]
+        .iter()
+        .any(|descriptor| archive.index_for_name(descriptor).is_some()))
 }
 
 fn run_dependency_configurations(kind: RunKind) -> &'static [&'static str] {
@@ -7818,6 +7874,7 @@ fn prepare_minecraft_assets(context: &ExecutionContext<'_>) -> eyre::Result<Mine
         )
         .entered();
         acquire_checked_asset_index(
+            context.plan.cache_owner.as_deref(),
             &context.cancellation_token,
             &client,
             &index_url,
@@ -7904,7 +7961,12 @@ fn prepare_minecraft_assets(context: &ExecutionContext<'_>) -> eyre::Result<Mine
 
 const MAX_MINECRAFT_ASSET_INDEX_BYTES: u64 = 16 * 1024 * 1024;
 
+#[expect(
+    clippy::too_many_arguments,
+    reason = "The selected cache, cancellation, and exact parent pin also apply to the missing-only acquisition."
+)]
 fn acquire_checked_asset_index(
+    cache_owner: Option<&native_cache_root::NativeCacheRoot>,
     cancellation: &CancellationToken,
     client: &Client,
     url: &str,
@@ -7922,6 +7984,7 @@ fn acquire_checked_asset_index(
         "Minecraft asset index exceeds bounded byte limit"
     );
     let raw = acquire_named_frozen_download(
+        cache_owner,
         cancellation,
         client,
         url,
@@ -8001,6 +8064,7 @@ mod asset_index_cache_tests {
         let client = Client::builder().no_proxy().build()?;
         let cancel = CancellationToken::new();
         let parsed = acquire_checked_asset_index(
+            None,
             &cancel,
             &client,
             &index.url,
@@ -8013,6 +8077,7 @@ mod asset_index_cache_tests {
         let wrong_algorithm = ContentHash::from_bytes(raw, ContentHashAlgorithm::Blake3);
         assert!(
             acquire_checked_asset_index(
+                None,
                 &cancel,
                 &client,
                 &index.url,
@@ -8025,6 +8090,7 @@ mod asset_index_cache_tests {
         );
         assert!(
             acquire_checked_asset_index(
+                None,
                 &cancel,
                 &client,
                 &index.url,
@@ -8041,6 +8107,7 @@ mod asset_index_cache_tests {
         let damaged = fs::read(&path)?;
         assert!(
             acquire_checked_asset_index(
+                None,
                 &cancel,
                 &client,
                 &index.url,
@@ -8054,6 +8121,7 @@ mod asset_index_cache_tests {
         assert_eq!(fs::read(&path)?, damaged);
         fs::remove_file(&path)?;
         let interrupted = acquire_checked_asset_index(
+            None,
             &cancel,
             &client,
             &index.url,
@@ -8068,6 +8136,7 @@ mod asset_index_cache_tests {
         let partial = &raw[..raw.len() - 1];
         fs::write(&path, partial)?;
         let partial_error = acquire_checked_asset_index(
+            None,
             &cancel,
             &client,
             &index.url,
@@ -8085,6 +8154,7 @@ mod asset_index_cache_tests {
         assert_eq!(fs::read(&path)?, partial);
         assert!(
             acquire_checked_asset_index(
+                None,
                 &cancel,
                 &client,
                 &index.url,
@@ -8156,6 +8226,7 @@ fn prepare_minecraft_asset(
         return Ok(false);
     }
     download_to_path_overwrite_with_expected_hash(
+        context.plan.cache_owner.as_deref(),
         &context.cancellation_token,
         client,
         &asset.url,

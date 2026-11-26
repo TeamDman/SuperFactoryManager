@@ -31,7 +31,6 @@ use eyre::WrapErr;
 use eyre::ensure;
 use gix::hash::ObjectId;
 use gix::objs::Kind;
-use gix::open::Options;
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 use std::fs;
@@ -562,10 +561,7 @@ struct GitTreeEntry {
 
 fn read_tree_index(root: &Path, commit: &str) -> Result<BTreeMap<String, GitTreeEntry>> {
     ensure!(is_lower_hex(commit, 40), "invalid authored Git commit ID");
-    let repository = gix::open_opts(
-        root,
-        Options::isolated().config_overrides(["gitoxide.objects.noReplace=true"]),
-    )?;
+    let repository = super::release_baseline::baseline_worktree(root)?;
     let tree = repository
         .find_commit(ObjectId::from_hex(commit.as_bytes())?)?
         .tree()?;
@@ -601,13 +597,7 @@ fn read_tree_index(root: &Path, commit: &str) -> Result<BTreeMap<String, GitTree
 }
 
 fn read_git_blobs(root: &Path, oids: &BTreeSet<String>) -> Result<BTreeMap<String, Vec<u8>>> {
-    let repository = gix::open_opts(
-        root,
-        Options::isolated().config_overrides([
-            "gitoxide.objects.noReplace=true",
-            "gitoxide.objects.allocLimit=134217728",
-        ]),
-    )?;
+    let repository = super::release_baseline::baseline_worktree(root)?;
     let mut blobs = BTreeMap::new();
     for oid in oids {
         ensure!(is_lower_hex(oid, 40), "invalid authored Git blob ID");
@@ -649,7 +639,6 @@ mod tests {
     use super::super::sync::sync_projection;
     use super::*;
     use std::env;
-    use std::process::Command;
 
     const JAVA: &str = "src/main/java/example/Proof.java";
     const EXTRA: &str = "src/main/java/example/Extra.java";
@@ -657,21 +646,6 @@ mod tests {
     const TEST_FIXTURE: &str = "src/test/resources/frozen.json";
     const EXAMPLE: &str = "examples/frozen.sfml";
     const PRESET: &str = "released-9.99.99-fixture";
-
-    fn git(root: &Path, args: &[&str]) -> String {
-        let output = Command::new("git")
-            .arg("-C")
-            .arg(root)
-            .args(args)
-            .output()
-            .unwrap();
-        assert!(
-            output.status.success(),
-            "git {args:?} failed: {}",
-            String::from_utf8_lossy(&output.stderr)
-        );
-        String::from_utf8(output.stdout).unwrap().trim().to_owned()
-    }
 
     fn write(root: &Path, relative: &str, bytes: &[u8]) {
         let path = root.join(relative);
@@ -681,12 +655,8 @@ mod tests {
 
     fn setup() -> (tempfile::TempDir, String) {
         let root = tempfile::tempdir().unwrap();
-        git(root.path(), &["init", "--quiet"]);
-        git(root.path(), &["config", "user.name", "SFM fixture"]);
-        git(
-            root.path(),
-            &["config", "user.email", "sfm-fixture@example.invalid"],
-        );
+        crate::git_fixture::init(root.path());
+
         write(
             root.path(),
             "platform/minecraft/src/main/java/example/Proof.java",
@@ -755,12 +725,9 @@ mod tests {
                 b"EVERY 20 TICKS DO END\n",
             );
         }
-        git(root.path(), &["add", "--", "platform/minecraft"]);
-        git(
-            root.path(),
-            &["commit", "--quiet", "-m", "authored source A"],
-        );
-        let commit = git(root.path(), &["rev-parse", "HEAD"]);
+        crate::git_fixture::stage(root.path(), "platform/minecraft");
+        crate::git_fixture::commit(root.path(), "authored source A");
+        let commit = crate::git_fixture::head(root.path());
         (root, commit)
     }
 
@@ -924,12 +891,9 @@ mod tests {
         let (root, _) = setup();
         let path = "platform/minecraft/source-projection.json";
         write(root.path(), path, b"{\"selection\":1}\n");
-        git(root.path(), &["add", "--", path]);
-        git(
-            root.path(),
-            &["commit", "--quiet", "-m", "selection definition"],
-        );
-        let commit = git(root.path(), &["rev-parse", "HEAD"]);
+        crate::git_fixture::stage(root.path(), path);
+        crate::git_fixture::commit(root.path(), "selection definition");
+        let commit = crate::git_fixture::head(root.path());
         verify_committed_selection_manifest(root.path(), &commit, path, b"{\"selection\":1}\n")
             .unwrap();
         write(root.path(), path, b"{\"selection\":2}\n");
@@ -1047,9 +1011,9 @@ mod tests {
             "platform/minecraft/selection-gradle/gradle.properties",
             b"minecraft_version=1.20\nmod_version=4.34.0\n",
         );
-        git(root_path, &["add", "--", "platform/minecraft"]);
-        git(root_path, &["commit", "--quiet", "-m", "selected routes"]);
-        let commit = git(root_path, &["rev-parse", "HEAD"]);
+        crate::git_fixture::stage(root_path, "platform/minecraft");
+        crate::git_fixture::commit(root_path, "selected routes");
+        let commit = crate::git_fixture::head(root_path);
         let (mut selection, mut roots, mut artifacts) =
             selected_fixture(root_path, &commit, "1.20");
         roots.source_overlays.push((
@@ -1218,9 +1182,9 @@ mod tests {
         let source = format!("platform/minecraft/freeze-fixture/1.19.4/{output}");
         let bytes = b"class FixtureExample {}\n";
         write(root.path(), &source, bytes);
-        git(root.path(), &["add", "--", "platform/minecraft"]);
-        git(root.path(), &["commit", "--quiet", "-m", "Java fixture"]);
-        let commit = git(root.path(), &["rev-parse", "HEAD"]);
+        crate::git_fixture::stage(root.path(), "platform/minecraft");
+        crate::git_fixture::commit(root.path(), "Java fixture");
+        let commit = crate::git_fixture::head(root.path());
         let mut candidate = request(&commit, "1.19.4");
         candidate.files.insert(
             output.to_owned(),
@@ -1310,11 +1274,8 @@ mod tests {
             "platform/minecraft/src/main/java/example/Proof.java",
             b"class Proof { int later = 1; }\n",
         );
-        git(root.path(), &["add", "--", "platform/minecraft"]);
-        git(
-            root.path(),
-            &["commit", "--quiet", "-m", "authored source B"],
-        );
+        crate::git_fixture::stage(root.path(), "platform/minecraft");
+        crate::git_fixture::commit(root.path(), "authored source B");
         for (request, preview, before, identity, output) in previews {
             let (mut after, parsed) =
                 project_frozen_artifacts(root.path(), &preview.binding, &commit, &request.context)
@@ -1352,7 +1313,7 @@ mod tests {
                 .join("platform/minecraft/frozen-releases")
                 .exists()
         );
-        assert!(git(root.path(), &["status", "--porcelain"]).is_empty());
+        assert!(crate::git_fixture::clean(root.path()));
     }
 
     #[test]
@@ -1387,10 +1348,10 @@ mod tests {
             &format!("platform/minecraft/{JAVA}"),
             b"class Proof { int substituted = 1; }\n",
         );
-        git(root.path(), &["add", "--", "platform/minecraft"]);
-        git(root.path(), &["commit", "--quiet", "-m", "source B"]);
-        let commit_b = git(root.path(), &["rev-parse", "HEAD"]);
-        git(root.path(), &["replace", &commit_a, &commit_b]);
+        crate::git_fixture::stage(root.path(), "platform/minecraft");
+        crate::git_fixture::commit(root.path(), "source B");
+        let commit_b = crate::git_fixture::head(root.path());
+        crate::git_fixture::point_ref(root.path(), &format!("refs/replace/{commit_a}"), &commit_b);
 
         let request = request(&commit_a, "1.19.4");
         let preview = preview_frozen_inventory(root.path(), &request).unwrap();
@@ -1415,7 +1376,7 @@ mod tests {
     fn inherited_git_repository_overrides_cannot_redirect_preview() {
         let (root, commit) = setup();
         let bogus = tempfile::tempdir().unwrap();
-        let output = Command::new(env::current_exe().unwrap())
+        let output = std::process::Command::new(env::current_exe().unwrap())
             .args([
                 "--exact",
                 "source_projection::frozen_authoring::tests::frozen_child_probe_from_env",

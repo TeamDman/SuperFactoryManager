@@ -107,7 +107,9 @@ impl ClientCommand {
             ClientCommand::GetLauncher(args) => args.invoke(homes.app_home()),
             ClientCommand::SetInstancesDir(args) => args.invoke(homes.app_home()),
             ClientCommand::GetInstancesDir(args) => args.invoke(homes.app_home()),
-            ClientCommand::Sync(args) => args.invoke(homes.app_home(), homes.cache_home()?),
+            ClientCommand::Sync(args) => {
+                args.invoke(homes.host(), homes.app_home(), homes.cache_home()?)
+            }
             ClientCommand::Open(args) => args.invoke(homes.app_home()),
             ClientCommand::Launch(args) => args.invoke(homes.app_home()),
         }
@@ -366,6 +368,7 @@ pub(super) fn get_instances_dir(app_home: &AppHome) -> eyre::Result<()> {
 }
 
 pub(super) fn sync_clients(
+    host: &crate::jar_build::HostEnvironment,
     branch: BranchSelector,
     loader_selection: PrismLoaderSelection,
     java_home: Option<&Path>,
@@ -388,7 +391,7 @@ pub(super) fn sync_clients(
         let instance_dir = prism_instances_root.join(format!("sfm-{mc_version}"));
         let mods_dir = resolve_client_mods_dir(&instance_dir, &mc_version)?;
         let instance_plan =
-            instance_plan_for_target(&target, loader_selection, java_home, cache_home)?;
+            instance_plan_for_target(host, &target, loader_selection, java_home, cache_home)?;
 
         if instance_dir.exists() {
             existing += 1;

@@ -148,7 +148,7 @@ and removes that directory afterwards. It needs neither Minecraft nor JUnit:
 
 ```bash
 export JAVA_HOME=/absolute/path/to/full-jdk-21
-bash scripts/issue610-control-probe/run.sh
+sfm-propagate-changes test issue610-controls --java-home "$JAVA_HOME"
 ```
 
 ### Existing cold-Linux blocker, not repaired by this fixture
@@ -194,7 +194,7 @@ cargo build --locked --release -j 2 \
   --target-dir "$tools_dir/target" --bin sfm-propagate-changes
 cli="$tools_dir/target/release/sfm-propagate-changes"
 
-bash scripts/issue610-control-probe/run.sh
+sfm-propagate-changes test issue610-controls --java-home "$JAVA_HOME"
 for variant in fixed baseline; do
   if [ "$variant" = fixed ]; then
     profile=sfm-4.35.0-issue610-visual/mc-1.21.1

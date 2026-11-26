@@ -237,6 +237,7 @@ impl NamedPinnedSdk {
 }
 
 pub(crate) fn select_named_pinned_sdk(
+    host: &super::HostEnvironment,
     root: &Path,
     repository: &Path,
     source_project: &Path,
@@ -306,7 +307,8 @@ pub(crate) fn select_named_pinned_sdk(
         elapsed_ms = owner_started.elapsed().as_millis(),
         "warm_run_stage"
     );
-    let resolved = jdk::resolve_pinned_java_from_verified_home(&home, pin, artifact)?;
+    refuse_named_sdk_jvm_overrides(|name| host.value(name))?;
+    let resolved = jdk::resolve_pinned_java_from_verified_home(host, &home, pin, artifact)?;
     eyre::ensure!(
         resolved.home.as_deref() == Some(home.as_path()),
         "Selected pinned JBRSDK home differs from the held native-root SDK"
@@ -375,6 +377,8 @@ mod named_pinned_sdk_selection_tests {
         };
         let wrong_root = NamedCompileOptions {
             cache_home: None,
+            host: Default::default(),
+            java_trust: Default::default(),
             java_home: selected.home().to_path_buf(),
             cache_root: Some(root.join("wrong-root")),
             pinned_sdk: Some(Arc::clone(&selected)),
@@ -1002,6 +1006,8 @@ impl TryFrom<JsonOptionalBranchName> for Option<BranchName> {
 
 #[derive(Clone, Debug)]
 struct NativePlanningOptions {
+    host: super::HostEnvironment,
+    java_trust: super::JavaTrustConfig,
     cache_home: Option<CacheHome>,
     output_name: Option<String>,
     derived_cache_root: Option<Arc<native_cache_root::NativeCacheRoot>>,
@@ -1019,6 +1025,8 @@ impl From<&BuildOptions> for NativePlanningOptions {
     fn from(value: &BuildOptions) -> Self {
         Self {
             cache_home: value.cache_home.clone(),
+            host: value.host.clone(),
+            java_trust: value.java_trust.clone(),
             derived_cache_root: None,
             pinned_sdk: None,
             isolated_project_cache: None,
@@ -1106,7 +1114,10 @@ impl BuildPlan {
                 false,
                 cancellation.clone(),
             )?;
-            Ok(resolver.existing_only(self.retained_inputs().is_some()))
+            Ok(resolver
+                .with_cache_owner(self.cache_owner.clone())
+                .with_build_environment(&self.host, &self.java_trust)
+                .existing_only(self.retained_inputs().is_some()))
         } else {
             let resolver = Resolver::new(
                 self.maven_cache_dir.clone(),
@@ -1117,7 +1128,9 @@ impl BuildPlan {
                 self.lockfile.clone(),
                 self.lockfile.clone(),
                 cancellation.clone(),
-            )?;
+            )?
+            .with_cache_owner(self.cache_owner.clone())
+            .with_build_environment(&self.host, &self.java_trust);
             if self.identity.development_target().is_some() {
                 resolver.require_immutable_catalog()
             } else {
@@ -1173,6 +1186,8 @@ fn prepared_parsed_dependencies(
 
 #[derive(Debug)]
 pub(crate) struct NamedCompileOptions {
+    pub(crate) host: super::HostEnvironment,
+    pub(crate) java_trust: super::JavaTrustConfig,
     pub(crate) cache_home: Option<CacheHome>,
     pub(crate) java_home: PathBuf,
     pub(crate) cache_root: Option<PathBuf>,
@@ -1311,6 +1326,8 @@ fn invoke_named_compile_attempt(
     let derived_cache_root = selected_named_cache_owner(options, &identity, cancellation)?;
     let planning = NativePlanningOptions {
         cache_home: options.cache_home.clone(),
+        host: options.host.clone(),
+        java_trust: options.java_trust.clone(),
         output_name: None,
         derived_cache_root,
         pinned_sdk: options.pinned_sdk.clone(),
@@ -1755,6 +1772,7 @@ mod portable_pinned_sdk_identity_tests {
 }
 
 fn resolve_frozen_minecraft_plan(
+    cache_owner: Option<&native_cache_root::NativeCacheRoot>,
     target: &BuildProjectIdentity,
     minecraft_cache: &Path,
     client: &Client,
@@ -1775,6 +1793,7 @@ fn resolve_frozen_minecraft_plan(
         &receipt.direct_version_json_url,
     )?;
     let raw = acquire_named_frozen_download(
+        cache_owner,
         cancellation,
         client,
         &receipt.direct_version_json_url,
@@ -1834,7 +1853,13 @@ fn download_compile_child(
             "server",
         )?,
     };
-    download_to_path(&context.cancellation_token, client, url, path)
+    download_to_path(
+        context.plan.cache_owner.as_deref(),
+        &context.cancellation_token,
+        client,
+        url,
+        path,
+    )
 }
 
 fn acquire_authenticated_child(
@@ -1858,6 +1883,7 @@ fn acquire_authenticated_child_bytes(
     path: &Path,
 ) -> eyre::Result<()> {
     let raw = acquire_named_frozen_download(
+        context.plan.cache_owner.as_deref(),
         &context.cancellation_token,
         client,
         request.url(),
@@ -1960,6 +1986,7 @@ fn load_named_exact_byte_witnesses(
     reason = "The missing-effect callback retains the exact owner before acquisition and publication."
 )]
 fn acquire_named_frozen_download(
+    cache_owner: Option<&native_cache_root::NativeCacheRoot>,
     cancellation: &CancellationToken,
     client: &Client,
     url: &str,
@@ -1970,6 +1997,7 @@ fn acquire_named_frozen_download(
     before_missing_effect: impl Fn() -> eyre::Result<()>,
 ) -> eyre::Result<Vec<u8>> {
     acquire_named_frozen_download_verified(
+        cache_owner,
         cancellation,
         client,
         url,
@@ -1984,9 +2012,12 @@ fn acquire_named_frozen_download(
 // representation. Both algorithms use this same locked, create-only path.
 #[expect(
     clippy::too_many_lines,
+    clippy::too_many_arguments,
     reason = "Keep missing-only acquisition, all verification boundaries and one terminal observation on every returned result together."
 )]
+#[tracing::instrument(name = "named_input_acquisition", level = "info", skip_all, fields(artifact_path = %path.display()))]
 fn acquire_named_frozen_download_verified(
+    cache_owner: Option<&native_cache_root::NativeCacheRoot>,
     cancellation: &CancellationToken,
     client: &Client,
     url: &str,
@@ -1995,8 +2026,7 @@ fn acquire_named_frozen_download_verified(
     verify: impl Fn(&[u8]) -> eyre::Result<()>,
     before_missing_effect: impl Fn() -> eyre::Result<()>,
 ) -> eyre::Result<Vec<u8>> {
-    static NEXT_OPERATION: sync::atomic::AtomicU64 = sync::atomic::AtomicU64::new(1);
-    let operation_id = NEXT_OPERATION.fetch_add(1, AtomicOrdering::Relaxed);
+    let operation_id = tracing::Span::current().id().map(|id| id.into_u64());
     let started = Instant::now();
     let mut acquisition_source = "not_selected";
     let mut observed_bytes = None;
@@ -2004,30 +2034,38 @@ fn acquire_named_frozen_download_verified(
     let mut published = false;
     let result = (|| -> eyre::Result<Vec<u8>> {
         cancellation.bail_if_cancelled()?;
-        // The opted-in shared root owns every nested parent, including a new
-        // asset index directory. Keep its Windows ancestry held through the
-        // path lock, verified read and create-only publication.
-        let _ancestry =
-            native_cache_root::NativeCacheRoot::guard_artifact_parent_if_owned(path, cancellation)?;
-        let _lock = acquire_artifact_path_lock_cancellable(path, cancellation)?;
-        match fs::symlink_metadata(path) {
-            Ok(metadata) => {
-                acquisition_source = "existing";
-                require_named_regular_file(path, &metadata)?;
-                let bytes = read_named_authenticated_file(path, maximum)?;
-                observed_bytes = Some(u64::try_from(bytes.len()).unwrap_or(u64::MAX));
-                verify(&bytes)?;
-                tracing::info!(
-                    phase = "named_input.acquire",
-                    event = "verified_existing",
-                    operation_id,
-                    verified_bytes = observed_bytes.unwrap_or(0),
-                    "named_acquisition_observation"
-                );
+        let mut existing = || -> eyre::Result<Option<Vec<u8>>> {
+            let metadata = match fs::symlink_metadata(path) {
+                Ok(metadata) => metadata,
+                Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
+                Err(error) => return Err(error.into()),
+            };
+            acquisition_source = "existing";
+            require_named_regular_file(path, &metadata)?;
+            let bytes = read_named_authenticated_file(path, maximum)?;
+            let length = u64::try_from(bytes.len())?;
+            observed_bytes = Some(length);
+            verify(&bytes)?;
+            tracing::info!(
+                phase = "named_input.acquire",
+                event = "verified_existing",
+                operation_id,
+                verified_bytes = length,
+                "named_acquisition_observation"
+            );
+            Ok(Some(bytes))
+        };
+        {
+            let _reader =
+                acquire_artifact_path_read_lock_cancellable(cache_owner, path, cancellation)?;
+            if let Some(bytes) = existing()? {
                 return Ok(bytes);
             }
-            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
-            Err(error) => return Err(error.into()),
+        }
+        // Another process can publish between releasing the read lock and acquiring the writer.
+        let _writer = acquire_artifact_path_lock_cancellable(cache_owner, path, cancellation)?;
+        if let Some(bytes) = existing()? {
+            return Ok(bytes);
         }
         cancellation.bail_if_cancelled()?;
         before_missing_effect()?;
@@ -2098,6 +2136,7 @@ fn acquire_named_frozen_download_verified(
         phase = "named_input.acquire",
         event = "complete",
         operation_id,
+        artifact_path = %path.display(),
         outcome,
         acquisition_source,
         completed_operations = 1_u64,
@@ -2443,6 +2482,7 @@ mod named_compile_wire_tests {
             let expected = ContentHash::from_bytes(b"expected!", algorithm);
             assert!(
                 acquire_named_frozen_download(
+                    None,
                     &token,
                     &client,
                     "https://never-contact.invalid/input",
@@ -2481,6 +2521,7 @@ mod named_compile_wire_tests {
         fs::write(&path, bytes)?;
         let hash = ContentHash::from_bytes(bytes, ContentHashAlgorithm::Sha1);
         let actual = acquire_named_frozen_download(
+            None,
             &CancellationToken::new(),
             &Client::builder().build()?,
             "https://never-contact.invalid/input",

@@ -14,6 +14,8 @@ use crate::release_review_git::GitPath;
 use crate::release_review_git::GitReviewDomain;
 use crate::release_review_git::GitReviewUnit;
 use crate::release_review_git::GitReviewUnitKind;
+use crate::release_review_git::open_review_repository;
+use crate::release_review_git::read_pinned_blob;
 use crate::release_review_v1;
 use crate::release_review_v1::ChangeOperationV1;
 use crate::release_review_v1::CorpusDocumentV1;
@@ -54,7 +56,6 @@ use std::fmt::Formatter;
 use std::fs::canonicalize;
 use std::path::Path;
 use std::path::PathBuf;
-use std::process::Command;
 
 pub const PRODUCER_ID: &str = "sfm.release-review.git-materializer/1";
 pub const RETIRED_PRODUCER_ID: &str = "sfm.release-review.git-materializer-retired/1";
@@ -832,7 +833,9 @@ fn refresh_owned_output_fingerprints(
     Ok(())
 }
 
-pub(crate) fn generated_comment_id(unit_id: &str) -> String {
+/// Return the materializer-owned comment ID for a release review unit.
+#[must_use]
+pub fn generated_comment_id(unit_id: &str) -> String {
     stable_id("release-change-comment", &[unit_id.as_bytes()])
 }
 
@@ -984,13 +987,21 @@ fn materialize_side_documents(
     domain: &GitReviewDomain,
     config: &ReleaseReviewMaterializeConfig,
 ) -> eyre::Result<BTreeMap<(SnapshotSideV1, Vec<u8>), SideDocument>> {
+    let repo = open_review_repository(&config.repository_root)?;
+    let revision_tree = |revision: &crate::release_review_git::ResolvedGitRevision| {
+        let id = gix::ObjectId::from_hex(revision.commit_id.as_bytes()).ok()?;
+        let tree = repo.find_commit(id).ok()?.tree().ok()?;
+        (tree.id.to_string() == revision.tree_id).then_some(tree)
+    };
+    let before = revision_tree(&domain.before);
+    let after = revision_tree(&domain.candidate);
     let mut documents = BTreeMap::new();
     for change in &domain.changes {
         if let Some(path) = change.old_path.as_ref() {
             insert_side_document(
                 &mut documents,
                 domain,
-                config,
+                before.as_ref(),
                 SnapshotSideV1::Before,
                 path,
                 change.old_blob_id.as_deref(),
@@ -1001,7 +1012,7 @@ fn materialize_side_documents(
             insert_side_document(
                 &mut documents,
                 domain,
-                config,
+                after.as_ref(),
                 SnapshotSideV1::After,
                 path,
                 change.new_blob_id.as_deref(),
@@ -1015,7 +1026,7 @@ fn materialize_side_documents(
 fn insert_side_document(
     documents: &mut BTreeMap<(SnapshotSideV1, Vec<u8>), SideDocument>,
     domain: &GitReviewDomain,
-    config: &ReleaseReviewMaterializeConfig,
+    tree: Option<&gix::Tree<'_>>,
     side: SnapshotSideV1,
     path: &GitPath,
     blob_id: Option<&str>,
@@ -1046,7 +1057,9 @@ fn insert_side_document(
     let mut limitation = path_limitation;
     let (raw_sha256, text, materialization, locator_object) = if let Some(blob_id) = blob_id {
         materialize_blob(
-            &config.repository_root,
+            tree.map(|tree| read_pinned_blob(tree, path.as_bytes(), blob_id, None))
+                .transpose()?
+                .flatten(),
             blob_id,
             limitation.is_some(),
             &mut limitation,
@@ -1102,12 +1115,12 @@ fn mark_binary(document: &mut SideDocument) {
 }
 
 fn materialize_blob(
-    repository_root: &Path,
+    bytes: Option<Vec<u8>>,
     blob_id: &str,
     path_is_limited: bool,
     limitation: &mut Option<String>,
 ) -> eyre::Result<(String, Option<String>, MaterializationV1, String)> {
-    let Some(bytes) = read_blob(repository_root, blob_id)? else {
+    let Some(bytes) = bytes else {
         append_limitation(
             limitation,
             "Git object could not be read as a blob and is retained as missing evidence",
@@ -1505,19 +1518,6 @@ fn portable_path(path: &GitPath) -> (String, Option<String>) {
                 .to_owned(),
         ),
     )
-}
-
-fn read_blob(repository_root: &Path, blob_id: &str) -> eyre::Result<Option<Vec<u8>>> {
-    let output = Command::new("git")
-        .arg("-C")
-        .arg(repository_root)
-        .args(["cat-file", "blob", blob_id])
-        .env("LC_ALL", "C")
-        .env("LANG", "C")
-        .env("GIT_NO_REPLACE_OBJECTS", "1")
-        .output()
-        .wrap_err("could not launch Git to read a pinned blob")?;
-    Ok(output.status.success().then_some(output.stdout))
 }
 
 fn input_fingerprint(domain: &GitReviewDomain, config: &ReleaseReviewMaterializeConfig) -> String {

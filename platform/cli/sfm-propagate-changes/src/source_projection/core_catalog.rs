@@ -38,9 +38,24 @@ pub struct CoreCatalog {
     feature_definitions_bytes: Box<[u8]>,
     catalog_sha256: OnceLock<String>,
     feature_definitions_sha256: OnceLock<String>,
+    read_pool: OnceLock<Result<rayon::ThreadPool, String>>,
+}
+
+pub(super) fn new_recheck_read_pool() -> Result<rayon::ThreadPool> {
+    Ok(rayon::ThreadPoolBuilder::new()
+        .num_threads(4)
+        .thread_name(|index| format!("sfm-recheck-read-{index}"))
+        .build()?)
 }
 
 impl CoreCatalog {
+    pub(super) fn recheck_read_pool(&self) -> Result<&rayon::ThreadPool> {
+        self.read_pool
+            .get_or_init(|| new_recheck_read_pool().map_err(|error| error.to_string()))
+            .as_ref()
+            .map_err(|error| eyre::eyre!("cannot start bounded catalog read workers: {error}"))
+    }
+
     /// Load an explicit checkout or discover the Git worktree containing the invocation.
     ///
     /// # Errors
@@ -118,6 +133,7 @@ impl CoreCatalog {
             feature_definitions_bytes: registry_bytes.into_boxed_slice(),
             catalog_sha256: OnceLock::new(),
             feature_definitions_sha256: OnceLock::new(),
+            read_pool: OnceLock::new(),
         })
     }
 

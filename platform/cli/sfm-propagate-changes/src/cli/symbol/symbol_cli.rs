@@ -20,7 +20,6 @@ use crate::java_analysis::JavaSymbolSelector;
 use crate::paths::AppHome;
 use facet::Facet;
 use figue::{self as args};
-use std::env::current_dir;
 use std::path::Path;
 use std::path::PathBuf;
 
@@ -31,18 +30,6 @@ pub struct SymbolArgs {
 }
 
 impl SymbolArgs {
-    /// # Errors
-    ///
-    /// Returns an error when symbol arguments or analysis fail.
-    pub fn invoke(
-        self,
-        cancellation_token: &CancellationToken,
-        homes: &InvocationHomes,
-    ) -> eyre::Result<CliOutput> {
-        let invocation_dir = current_dir()?;
-        self.invoke_in(cancellation_token, &invocation_dir, homes)
-    }
-
     /// Invoke relative-path arguments against an explicit directory.
     ///
     /// # Errors
@@ -83,18 +70,6 @@ pub enum SymbolCommand {
 }
 
 impl SymbolCommand {
-    /// # Errors
-    ///
-    /// Returns an error when the selected command fails.
-    pub fn invoke(
-        self,
-        cancellation_token: &CancellationToken,
-        homes: &InvocationHomes,
-    ) -> eyre::Result<CliOutput> {
-        let invocation_dir = current_dir()?;
-        self.invoke_in(cancellation_token, &invocation_dir, homes)
-    }
-
     /// Invoke the selected symbol command against an explicit directory.
     ///
     /// # Errors
@@ -107,22 +82,35 @@ impl SymbolCommand {
         homes: &InvocationHomes,
     ) -> eyre::Result<CliOutput> {
         match self {
-            Self::ShowDefinition(args) => {
-                args.invoke_in(cancellation_token, invocation_dir, homes.app_home())
+            Self::ShowDefinition(args) => args.invoke_with_pipeline(
+                homes.host(),
+                cancellation_token,
+                invocation_dir,
+                homes.app_home(),
+                homes.legacy_definition_pipeline(),
+            ),
+            Self::ListUsages(args) => args.invoke_in(
+                homes.host(),
+                cancellation_token,
+                invocation_dir,
+                homes.app_home(),
+            ),
+            Self::List(args) => args.invoke_in(
+                homes.host(),
+                cancellation_token,
+                invocation_dir,
+                homes.app_home(),
+            ),
+            Self::ProjectList(args) => {
+                args.invoke_in(homes.host(), cancellation_token, invocation_dir)
             }
-            Self::ListUsages(args) => {
-                args.invoke_in(cancellation_token, invocation_dir, homes.app_home())
-            }
-            Self::List(args) => {
-                args.invoke_in(cancellation_token, invocation_dir, homes.app_home())
-            }
-            Self::ProjectList(args) => args.invoke_in(cancellation_token, invocation_dir),
-            Self::Index(args) => {
-                args.invoke_in(cancellation_token, invocation_dir, homes.app_home())
-            }
-            Self::Serve(args) => {
-                args.invoke_in(cancellation_token, invocation_dir, homes.app_home())
-            }
+            Self::Index(args) => args.invoke_in(cancellation_token, invocation_dir, homes),
+            Self::Serve(args) => args.invoke_in(
+                homes.host(),
+                cancellation_token,
+                invocation_dir,
+                homes.app_home(),
+            ),
             Self::Rename(args) => args.invoke(),
             Self::Move(args) => args.invoke(),
         }
@@ -171,12 +159,14 @@ impl SymbolWorkspaceArgs {
     /// configured source root cannot be read.
     pub fn resolve(
         self,
+        host: &crate::jar_build::HostEnvironment,
         invocation_dir: &Path,
         app_home: &AppHome,
     ) -> eyre::Result<JavaSourceWorkspace> {
         self.validate()?;
         let mode = self.effective_classpath_mode();
         JavaSourceWorkspace::resolve(
+            host,
             self.branch,
             &self.source_root,
             mode,
@@ -291,6 +281,7 @@ impl SymbolQueryWorkspaceArgs {
     /// Returns an error when the selected workspace cannot be read.
     pub fn resolve(
         self,
+        host: &crate::jar_build::HostEnvironment,
         invocation_dir: &Path,
         app_home: &AppHome,
     ) -> eyre::Result<ResolvedSymbolQueryWorkspace> {
@@ -301,6 +292,7 @@ impl SymbolQueryWorkspaceArgs {
         if let Some(branch) = self.branch {
             let mode = self.classpath_mode.unwrap_or(JavaClasspathMode::Branch);
             let workspace = JavaSourceWorkspace::resolve(
+                host,
                 branch.clone(),
                 &self.source_root,
                 mode,
@@ -328,6 +320,7 @@ impl SymbolQueryWorkspaceArgs {
             &CancellationToken::new(),
         )?;
         let workspace = JavaSourceWorkspace::resolve_generated_project_with_cache(
+            host,
             &project_root,
             &selected.home().join("minecraft-toolchain").join("jbrsdk"),
             &selected.home().0,

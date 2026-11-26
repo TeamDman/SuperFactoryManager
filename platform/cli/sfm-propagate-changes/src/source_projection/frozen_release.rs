@@ -195,6 +195,7 @@ pub(crate) fn validate_git_commit_root(root: &Path, source_commit: &str) -> Resu
     let mut repository =
         gix::open_opts(root, options).wrap_err("cannot inspect frozen source Git repository")?;
     let _ = repository.clear_namespace();
+    repository.objects.ignore_replacements = true;
     let top = repository
         .workdir()
         .ok_or_else(|| eyre::eyre!("frozen source root is not a Git worktree"))?;
@@ -366,7 +367,6 @@ mod tests {
     use crate::source_projection::manifest::SCHEMA_VERSION;
     use crate::source_projection::manifest::SourceProjectionManifest;
     use std::path::PathBuf;
-    use std::process::Command;
 
     const PRESET: &str = "released-9.99.99-fixture";
     const JAVA: &str = "src/main/java/example/Proof.java";
@@ -374,21 +374,6 @@ mod tests {
     const RESOURCE: &str = "src/main/resources/assets/sfm/frozen.txt";
     const TEST_FIXTURE: &str = "src/test/resources/frozen.json";
     const EXAMPLE: &str = "examples/frozen.sfml";
-
-    fn git(root: &Path, args: &[&str]) -> String {
-        let output = Command::new("git")
-            .arg("-C")
-            .arg(root)
-            .args(args)
-            .output()
-            .unwrap();
-        assert!(
-            output.status.success(),
-            "git {args:?} failed: {}",
-            String::from_utf8_lossy(&output.stderr)
-        );
-        String::from_utf8(output.stdout).unwrap().trim().to_owned()
-    }
 
     fn write(root: &Path, relative: &str, bytes: &[u8]) {
         let path = root.join(relative);
@@ -398,12 +383,8 @@ mod tests {
 
     fn setup() -> (tempfile::TempDir, String) {
         let root = tempfile::tempdir().unwrap();
-        git(root.path(), &["init", "--quiet"]);
-        git(root.path(), &["config", "user.name", "SFM fixture"]);
-        git(
-            root.path(),
-            &["config", "user.email", "sfm-fixture@example.invalid"],
-        );
+        crate::git_fixture::init(root.path());
+
         write(
             root.path(),
             "platform/minecraft/src/main/java/example/Proof.java",
@@ -473,9 +454,9 @@ mod tests {
                 b"distributionUrl=https\\://example.invalid/gradle-7.5-bin.zip\n",
             );
         }
-        git(root.path(), &["add", "--", "platform/minecraft"]);
-        git(root.path(), &["commit", "--quiet", "-m", "source A"]);
-        let commit = git(root.path(), &["rev-parse", "HEAD"]);
+        crate::git_fixture::stage(root.path(), "platform/minecraft");
+        crate::git_fixture::commit(root.path(), "source A");
+        let commit = crate::git_fixture::head(root.path());
         (root, commit)
     }
 
@@ -506,12 +487,18 @@ mod tests {
     }
 
     fn git_identity(root: &Path, commit: &str, source: &str) -> (String, String) {
-        let line = git(root, &["ls-tree", commit, "--", source]);
-        let (object, exact_path) = line.split_once('\t').unwrap();
-        assert_eq!(exact_path, source);
-        let fields = object.split_whitespace().collect::<Vec<_>>();
-        assert_eq!(fields[1], "blob");
-        (fields[0].to_owned(), fields[2].to_owned())
+        let repo = gix::open(root).unwrap();
+        let tree = repo
+            .find_commit(gix::ObjectId::from_hex(commit.as_bytes()).unwrap())
+            .unwrap()
+            .tree()
+            .unwrap();
+        let entry = tree.lookup_entry_by_path(source).unwrap().unwrap();
+        assert!(entry.mode().is_blob());
+        (
+            format!("{:o}", entry.mode().value()),
+            entry.object_id().to_string(),
+        )
     }
 
     fn inventory(root: &Path, commit: &str, target: &str) -> FrozenSourceInventory {
@@ -708,8 +695,8 @@ mod tests {
             "platform/minecraft/src/main/java/example/Proof.java",
             b"class Proof { int laterEdit = 1; }\n",
         );
-        git(root.path(), &["add", "--", "platform/minecraft"]);
-        git(root.path(), &["commit", "--quiet", "-m", "source B"]);
+        crate::git_fixture::stage(root.path(), "platform/minecraft");
+        crate::git_fixture::commit(root.path(), "source B");
         manifest.features.push(ProjectionFeature {
             id: "later_disabled".to_owned(),
             supported_targets: vec!["1.19.4".to_owned(), "1.20".to_owned()],
@@ -808,8 +795,8 @@ mod tests {
             "platform/minecraft/src/main/java/example/Proof.java",
             b"class Proof { int changedAfterFreeze = 1; }\n",
         );
-        git(root.path(), &["add", "--", "platform/minecraft"]);
-        git(root.path(), &["commit", "--quiet", "-m", "source B"]);
+        crate::git_fixture::stage(root.path(), "platform/minecraft");
+        crate::git_fixture::commit(root.path(), "source B");
         for (target, binding, identity, output, before) in &bindings {
             let (mut after, parsed) =
                 project_frozen_artifacts(root.path(), binding, &commit, &context(target)).unwrap();
@@ -872,8 +859,14 @@ mod tests {
         let (root, commit) = setup();
         let complete = inventory(root.path(), &commit, "1.19.4");
         let binding = bind_inventory(root.path(), "1.19.4", &complete);
-        let tree_ref = format!("{commit}^{{tree}}");
-        let tree_oid = git(root.path(), &["rev-parse", &tree_ref]);
+        let repo = gix::open(root.path()).unwrap();
+        let tree_oid = repo
+            .find_commit(gix::ObjectId::from_hex(commit.as_bytes()).unwrap())
+            .unwrap()
+            .tree()
+            .unwrap()
+            .id()
+            .to_string();
         assert!(
             project_frozen_artifacts(root.path(), &binding, &tree_oid, &context("1.19.4")).is_err()
         );

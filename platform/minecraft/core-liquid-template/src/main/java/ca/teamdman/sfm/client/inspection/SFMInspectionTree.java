@@ -111,8 +111,9 @@ public record SFMInspectionTree(SFMPath root, List<SFMInMemoryTextExplorerResolv
             budget.nodes += copies * (1 + representations.size());
             if (budget.nodes > MAX_NODES) throw new IllegalArgumentException("Expanded workspace node budget exceeded");
             var views = new ArrayList<Representation>();
-            for (var value : representations) {
-                JsonObject representation = value.getAsJsonObject();
+            for (int index = 0; index < representations.size(); index++) {
+                JsonObject representation = representations.get(index).getAsJsonObject();
+                Representation diagnostics = null;
                 fields(representation, "filename", "label", "text", "surface_json", "surface_request_json");
                 String filename = string(representation, "filename"), text = string(representation, "text");
                 if (filename.isBlank() || filename.equals(".") || filename.equals("..") || filename.contains("/")
@@ -126,15 +127,24 @@ public record SFMInspectionTree(SFMPath root, List<SFMInMemoryTextExplorerResolv
                     String requestJson = string(representation, "surface_request_json"), surfaceJson = string(representation, "surface_json");
                     budget.characters += requestJson.length() + surfaceJson.length();
                     if (budget.characters > MAX_BYTES) throw new IllegalArgumentException("Workspace text budget exceeded");
-                    strictJson(requestJson); strictJson(surfaceJson);
-                    var request = SFMReleaseReviewSurfaceJsonCodec.decodeRequest(requestJson);
-                    var surface = SFMReleaseReviewSurfaceJsonCodec.decodeSurface(surfaceJson);
+                    var request = SFMReleaseReviewSurfaceJsonCodec.decodeRequest(strictJson(requestJson));
+                    var surface = SFMReleaseReviewSurfaceJsonCodec.decodeSurface(strictJson(surfaceJson));
                     surface.validateAgainst(request);
                     if (!text.equals(surface.text())) throw new IllegalArgumentException("Representation text differs from its source map");
                     mapped = new Surface(request, surface);
+                    // Older workspaces stored a second copy of each mapped surface as a sibling.
+                    boolean hasSibling = index + 1 < representations.size()
+                            && "surface.json".equals(string(representations.get(index + 1).getAsJsonObject(), "filename"));
+                    if (!hasSibling) {
+                        budget.nodes += copies;
+                        if (budget.nodes > MAX_NODES) throw new IllegalArgumentException("Expanded workspace node budget exceeded");
+                        diagnostics = new Representation("surface.json", string(representation, "label") + " · mappings and diagnostics", surfaceJson, null);
+                    }
                 }
                 if (budget.characters > MAX_BYTES) throw new IllegalArgumentException("Workspace text budget exceeded");
                 views.add(new Representation(filename, string(representation, "label"), text, mapped));
+                if (diagnostics != null) views.add(diagnostics);
+                if (views.size() > 64) throw new IllegalArgumentException("Representation budget exceeded");
             }
             parsed.add(new Pair(pairPath, classification, List.copyOf(views)));
         }

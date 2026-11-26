@@ -71,7 +71,7 @@ impl GameTestArgs {
             GameTestCommand::List(args) => SourceCatalogCommand::new(
                 args.options
                     .into_options(BuildMode::Plan, app_home, invocation_dir)?
-                    .with_cache_home(homes.available_cache_home()),
+                    .with_invocation(homes),
                 SourceCatalogQuery {
                     category: SourceCatalogCategory::GameTest,
                     action: SourceCatalogAction::List,
@@ -82,7 +82,7 @@ impl GameTestArgs {
             GameTestCommand::Show(args) => SourceCatalogCommand::new(
                 args.options
                     .into_options(BuildMode::Plan, app_home, invocation_dir)?
-                    .with_cache_home(homes.available_cache_home()),
+                    .with_invocation(homes),
                 SourceCatalogQuery {
                     category: SourceCatalogCategory::GameTest,
                     action: SourceCatalogAction::Show { id: args.id },

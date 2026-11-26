@@ -109,10 +109,9 @@ fn native_cache_verified_pinned_sdk_accepts_exact_owned_child_and_holds_reader()
         &pin.artifacts[0],
         &cancel,
     )?;
-    assert!(NativeCacheRoot::is_active(&root)?);
+    assert_eq!(owner.path(), root);
     owner.recheck_verified_pinned_sdk(&cancel)?;
     drop(owner);
-    assert!(!NativeCacheRoot::is_active(&root)?);
     Ok(())
 }
 
@@ -159,7 +158,12 @@ fn native_cache_verified_pinned_sdk_rejects_tampered_image_and_marker() -> Resul
     let (_temporary, repository, source, root, pin, mut image) = verified_pinned_sdk_fixture()?;
     assert!(fs::write(image.home().join("lib/modules"), b"tampered modules").is_err());
     NativeCacheRoot::preflight_for_verified_pinned_sdk(
-        &root, &repository, &source, &mut image, &pin, &pin.artifacts[0],
+        &root,
+        &repository,
+        &source,
+        &mut image,
+        &pin,
+        &pin.artifacts[0],
     )?;
 
     let (_temporary, repository, source, root, pin, mut image) = verified_pinned_sdk_fixture()?;
@@ -481,12 +485,24 @@ fn active_native_root_leases_nested_artifact_parents_without_retaining_them() ->
         &java,
         &CancellationToken::new(),
     )?;
-    assert!(NativeCacheRoot::is_active(&cache)?);
+    assert_eq!(owner.path(), cache);
     let artifact = cache.join("minecraft-toolchain/maven/org/example/fixture.jar");
-    let guards =
-        NativeCacheRoot::guard_artifact_parent_if_owned(&artifact, &CancellationToken::new())?;
+    let guards = NativeCacheRoot::guard_artifact_parent_if_owned(
+        Some(&owner),
+        &artifact,
+        &CancellationToken::new(),
+    )?;
     #[cfg(windows)]
-    assert!(guards.len() > 1);
+    assert_eq!(
+        guards.len(),
+        artifact
+            .parent()
+            .expect("artifact parent")
+            .ancestors()
+            .count()
+            + 1,
+        "one lease per directory and one retained ownership marker",
+    );
     assert!(artifact.parent().expect("artifact parent").is_dir());
     assert!(!artifact.exists());
     let temporary_artifact = artifact.with_extension("jar.tmp");
@@ -500,8 +516,11 @@ fn active_native_root_leases_nested_artifact_parents_without_retaining_them() ->
         &CancellationToken::new(),
     )?;
     let client = cache.join("minecraft-toolchain/minecraft/versions/1.19.2/client.jar");
-    let client_guards =
-        NativeCacheRoot::guard_artifact_parent_if_owned(&client, &CancellationToken::new())?;
+    let client_guards = NativeCacheRoot::guard_artifact_parent_if_owned(
+        Some(&owner),
+        &client,
+        &CancellationToken::new(),
+    )?;
     let temporary_client = client.with_extension("jar.tmp");
     fs::write(&temporary_client, b"verified client bytes")?;
     fs::rename(&temporary_client, &client)?;
@@ -512,6 +531,7 @@ fn active_native_root_leases_nested_artifact_parents_without_retaining_them() ->
     fs::write(&blocked, b"unrelated user file")?;
     assert!(
         NativeCacheRoot::guard_artifact_parent_if_owned(
+            Some(&owner),
             &blocked.join("fixture.jar"),
             &CancellationToken::new(),
         )
@@ -532,6 +552,7 @@ fn active_native_root_leases_nested_artifact_parents_without_retaining_them() ->
     assert_eq!(fs::read(&lock_parent)?, b"preexisting user bytes");
     assert!(
         NativeCacheRoot::guard_artifact_parent_if_owned(
+            Some(&owner),
             &cache.join("minecraft-toolchain/../escape.jar"),
             &CancellationToken::new(),
         )
@@ -539,16 +560,23 @@ fn active_native_root_leases_nested_artifact_parents_without_retaining_them() ->
     );
     assert!(!cache.join("escape.jar").exists());
 
-    drop(owner);
-    assert!(!NativeCacheRoot::is_active(&cache)?);
+    // An independent legacy invocation has no access to this invocation’s lease.
     assert!(
-        NativeCacheRoot::guard_artifact_parent_if_owned(&artifact, &CancellationToken::new(),)
-            .is_err()
+        NativeCacheRoot::guard_artifact_parent_if_owned(
+            None,
+            &artifact,
+            &CancellationToken::new()
+        )?
+        .is_empty()
     );
     let legacy = repository.join("legacy/fixture.jar");
     assert!(
-        NativeCacheRoot::guard_artifact_parent_if_owned(&legacy, &CancellationToken::new(),)?
-            .is_empty()
+        NativeCacheRoot::guard_artifact_parent_if_owned(
+            Some(&owner),
+            &legacy,
+            &CancellationToken::new(),
+        )?
+        .is_empty()
     );
     assert!(!legacy.parent().expect("legacy parent").exists());
     Ok(())

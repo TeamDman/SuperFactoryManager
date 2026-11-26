@@ -19,6 +19,7 @@ impl CatalogReleaseArgs {
         invocation_dir: &Path,
     ) -> Result<CliOutput> {
         match self.command {
+            CatalogReleaseCommand::JarDistance(args) => args.invoke(invocation_dir, cancellation),
             CatalogReleaseCommand::Plan(args) => args.invoke(invocation_dir, cancellation),
             CatalogReleaseCommand::Prepare(args) => args.invoke(invocation_dir, cancellation),
         }

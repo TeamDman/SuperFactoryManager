@@ -13,24 +13,17 @@ use sha2::Digest;
 use sha2::Sha256;
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
+#[cfg(test)]
 use std::env;
 use std::fs;
-use std::io::BufRead;
-use std::io::BufReader;
 use std::io::ErrorKind;
-use std::io::Read;
-use std::io::Write;
 #[cfg(unix)]
 use std::os::unix::fs::PermissionsExt;
 use std::path::Component;
 use std::path::Path;
 use std::path::PathBuf;
-use std::process::Child;
-use std::process::ChildStdin;
-use std::process::ChildStdout;
+#[cfg(test)]
 use std::process::Command;
-use std::process::Stdio;
-use std::str::from_utf8;
 use walkdir::WalkDir;
 
 const MAX_BLOB_BYTES: u64 = 128 * 1024 * 1024;
@@ -273,7 +266,6 @@ pub fn materialize_tagged_imports(
             &mut desired,
         )?);
     }
-    blobs.finish()?;
     let installed = stage_and_install_imports(&root, &desired)?;
     for (output, target) in outputs.iter_mut().zip(&report.targets) {
         let prefix = format!(
@@ -785,6 +777,7 @@ impl PinnedBlobReader {
         ]);
         let mut repository = gix::open_opts(root, options)?;
         let _ = repository.clear_namespace();
+        repository.objects.ignore_replacements = true;
         Ok(Self { repository })
     }
 
@@ -892,15 +885,8 @@ pub fn compare_tagged_baselines(
         )
     })?;
     ensure!(root.is_dir(), "repository root must be a directory");
-    let git_root = git_stdout(&root, &["rev-parse", "--show-toplevel"])?;
-    let git_root = String::from_utf8(git_root).wrap_err("Git root is not UTF-8")?;
-    let git_root = fs::canonicalize(git_root.trim()).wrap_err("cannot resolve Git root")?;
-    ensure!(
-        root == git_root,
-        "release comparison requires the Git worktree root"
-    );
-
-    let canonical_head = git_text(&root, &["rev-parse", "HEAD"])?;
+    let repository = baseline_worktree(&root)?;
+    let canonical_head = repository.head_id()?.to_string();
     validate_sha1(&canonical_head, "canonical HEAD")?;
     let canonical = collect_canonical_files(&root.join("platform/minecraft/src"))?;
     let canonical_source_sha256 = hash_canonical_tree(&canonical);
@@ -922,8 +908,12 @@ pub fn compare_tagged_baselines(
             spec.release_tag
         );
         validate_sha1(&spec.expected_commit, "expected tag commit")?;
-        let tag_ref = format!("refs/tags/{}^{{commit}}", spec.release_tag);
-        let actual = git_text(&root, &["rev-parse", "--verify", &tag_ref])?;
+        let tag_ref = format!("refs/tags/{}", spec.release_tag);
+        let actual = repository
+            .find_reference(tag_ref.as_str())?
+            .peel_to_commit()?
+            .id
+            .to_string();
         ensure!(
             actual == spec.expected_commit,
             "release tag '{}' moved: expected {}, found {actual}",
@@ -940,7 +930,6 @@ pub fn compare_tagged_baselines(
             &root, &canonical, spec, commit, &mut blobs,
         )?);
     }
-    blobs.finish()?;
     Ok(ReleaseBaselineReport {
         schema: REPORT_SCHEMA.to_owned(),
         canonical_source_root: "platform/minecraft/src".to_owned(),
@@ -1189,33 +1178,30 @@ fn validate_sha1(value: &str, label: &str) -> Result<()> {
     Ok(())
 }
 
-pub(crate) fn git_text(root: &Path, args: &[&str]) -> Result<String> {
-    let output = git_stdout(root, args)?;
-    Ok(String::from_utf8(output)
-        .wrap_err("Git output is not UTF-8")?
-        .trim()
-        .to_owned())
-}
-
-fn git_stdout(root: &Path, args: &[&str]) -> Result<Vec<u8>> {
-    let output = Command::new("git")
-        .current_dir(root)
-        .env("GIT_OPTIONAL_LOCKS", "0")
-        .args(args)
-        .output()
-        .wrap_err_with(|| format!("cannot run git {}", args.join(" ")))?;
+pub(crate) fn baseline_worktree(root: &Path) -> Result<gix::Repository> {
+    let mut repository = gix::open_opts(
+        root,
+        Options::isolated().config_overrides([
+            "gitoxide.objects.noReplace=true",
+            "gitoxide.objects.allocLimit=134217728",
+        ]),
+    )?;
+    let _ = repository.clear_namespace();
+    repository.objects.ignore_replacements = true;
+    let workdir = repository
+        .workdir()
+        .ok_or_else(|| eyre::eyre!("expected a Git worktree"))?;
     ensure!(
-        output.status.success(),
-        "git {} failed: {}",
-        args.join(" "),
-        String::from_utf8_lossy(&output.stderr).trim()
+        fs::canonicalize(workdir)? == fs::canonicalize(root)?,
+        "expected the Git worktree root"
     );
-    Ok(output.stdout)
+    Ok(repository)
 }
 
 /// Build a process-local Git probe that trusts only the exact canonical
 /// worktree root and cannot be redirected by inherited `GIT_*` variables or
 /// repository-local replacement refs. No user Git configuration is written.
+#[cfg(test)]
 pub(crate) fn frozen_git_command(root: &Path) -> Command {
     let mut command = Command::new("git");
     for (key, _) in env::vars_os() {
@@ -1252,38 +1238,15 @@ pub(crate) fn hash_canonical_tree(files: &BTreeMap<String, String>) -> String {
 }
 
 pub(crate) struct GitBlobHasher {
-    child: Child,
-    stdin: Option<ChildStdin>,
-    stdout: Option<BufReader<ChildStdout>>,
+    repository: gix::Repository,
     cache: BTreeMap<String, String>,
-    finished: bool,
 }
 
 impl GitBlobHasher {
     pub(crate) fn start(root: &Path) -> Result<Self> {
-        let mut child = Command::new("git")
-            .current_dir(root)
-            .env("GIT_OPTIONAL_LOCKS", "0")
-            .args(["cat-file", "--batch"])
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::null())
-            .spawn()
-            .wrap_err("cannot start Git blob reader")?;
-        let stdin = child
-            .stdin
-            .take()
-            .ok_or_else(|| eyre::eyre!("missing Git stdin"))?;
-        let stdout = child
-            .stdout
-            .take()
-            .ok_or_else(|| eyre::eyre!("missing Git stdout"))?;
         Ok(Self {
-            child,
-            stdin: Some(stdin),
-            stdout: Some(BufReader::new(stdout)),
+            repository: baseline_worktree(root)?,
             cache: BTreeMap::new(),
-            finished: false,
         })
     }
 
@@ -1296,71 +1259,26 @@ impl GitBlobHasher {
         Ok(hash)
     }
 
-    pub(crate) fn read(&mut self, oid: &str) -> Result<Vec<u8>> {
+    pub(crate) fn read(&self, oid: &str) -> Result<Vec<u8>> {
         validate_sha1(oid, "release blob ID")?;
-        let stdin = self
-            .stdin
-            .as_mut()
-            .ok_or_else(|| eyre::eyre!("Git blob reader is closed"))?;
-        stdin.write_all(oid.as_bytes())?;
-        stdin.write_all(b"\n")?;
-        stdin.flush()?;
-
-        let stdout = self
-            .stdout
-            .as_mut()
-            .ok_or_else(|| eyre::eyre!("Git blob reader is closed"))?;
-        let mut header = Vec::new();
-        stdout.read_until(b'\n', &mut header)?;
+        let id = gix::ObjectId::from_hex(oid.as_bytes())?;
+        let header = self.repository.find_header(id)?;
         ensure!(
-            header.last() == Some(&b'\n'),
-            "Git blob reader ended before header"
+            header.kind() == Kind::Blob && header.size() <= MAX_BLOB_BYTES,
+            "invalid or oversized release blob {oid}"
         );
-        let header = from_utf8(&header[..header.len() - 1])?;
-        let mut fields = header.split(' ');
-        let found_oid = fields.next().unwrap_or_default();
-        let kind = fields.next().unwrap_or_default();
-        let size = fields.next().unwrap_or_default();
+        let bytes = self.repository.find_blob(id)?.take_data();
         ensure!(
-            found_oid == oid && kind == "blob" && fields.next().is_none(),
-            "unexpected Git blob header '{header}'"
+            bytes.len() as u64 == header.size(),
+            "release blob size changed while reading {oid}"
         );
-        let size: u64 = size.parse().wrap_err("invalid Git blob size")?;
-        ensure!(size <= MAX_BLOB_BYTES, "release blob {oid} is too large");
-        let mut bytes = vec![0_u8; usize::try_from(size)?];
-        stdout.read_exact(&mut bytes)?;
-        let mut terminator = [0_u8; 1];
-        stdout.read_exact(&mut terminator)?;
-        ensure!(terminator == [b'\n'], "Git blob stream lost framing");
         Ok(bytes)
-    }
-
-    pub(crate) fn finish(&mut self) -> Result<()> {
-        self.stdin.take();
-        self.stdout.take();
-        let status = self.child.wait()?;
-        self.finished = true;
-        ensure!(status.success(), "Git blob reader failed");
-        Ok(())
-    }
-}
-
-impl Drop for GitBlobHasher {
-    fn drop(&mut self) {
-        if !self.finished {
-            let _ = self.child.kill();
-            let _ = self.child.wait();
-        }
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn git(root: &Path, args: &[&str]) -> String {
-        git_text(root, args).unwrap()
-    }
 
     fn write(root: &Path, relative: &str, bytes: &[u8]) {
         let path = root.join(relative);
@@ -1371,9 +1289,7 @@ mod tests {
     fn fixture() -> (tempfile::TempDir, ReleaseTagSpec, PathBuf) {
         let temp = tempfile::tempdir().unwrap();
         let root = temp.path();
-        git(root, &["init", "-q"]);
-        git(root, &["config", "user.name", "SFM Test"]);
-        git(root, &["config", "user.email", "sfm-test@example.invalid"]);
+        crate::git_fixture::init(root);
         let src = "platform/minecraft/src";
         write(root, &format!("{src}/same.txt"), b"same\n");
         write(root, &format!("{src}/changed.txt"), b"release\n");
@@ -1390,10 +1306,14 @@ mod tests {
             "platform/minecraft/gradle/wrapper/gradle-wrapper.properties",
             b"tagged wrapper\n",
         );
-        git(root, &["add", "--", "platform/minecraft"]);
-        git(root, &["commit", "-qm", "release"]);
-        git(root, &["tag", "4.34.0-test"]);
-        let commit = git(root, &["rev-parse", "HEAD"]);
+        crate::git_fixture::stage(root, "platform/minecraft");
+        crate::git_fixture::commit(root, "release");
+        crate::git_fixture::point_ref(
+            root,
+            "refs/tags/4.34.0-test",
+            &crate::git_fixture::head(root),
+        );
+        let commit = crate::git_fixture::head(root);
         write(root, &format!("{src}/changed.txt"), b"development\n");
         write(
             root,
@@ -1611,22 +1531,17 @@ mod tests {
         let (temp, spec, _) = fixture();
         let root = temp.path();
         let commit = spec.expected_commit;
-        let oid = git(
-            root,
-            &[
-                "rev-parse",
-                &format!("{commit}:platform/minecraft/src/same.txt"),
-            ],
-        );
+        let oid = crate::git_fixture::object_at(root, &commit, "platform/minecraft/src/same.txt")
+            .to_string();
         fs::write(
             root.join("platform/minecraft/src/same.txt"),
             b"replacement\n",
         )
         .unwrap();
-        git(root, &["add", "."]);
-        git(root, &["commit", "-qm", "replacement"]);
-        let replacement = git(root, &["rev-parse", "HEAD"]);
-        git(root, &["replace", &commit, &replacement]);
+        crate::git_fixture::stage(root, ".");
+        crate::git_fixture::commit(root, "replacement");
+        let replacement = crate::git_fixture::head(root);
+        crate::git_fixture::point_ref(root, &format!("refs/replace/{commit}"), &replacement);
         let reader = PinnedBlobReader::open(root).unwrap();
         for _ in 0..2 {
             assert_eq!(
@@ -1667,19 +1582,24 @@ mod tests {
         let (temp, mut spec, _) = fixture();
         let root = temp.path();
         // Git stores symlinks as mode 120000 even when the fixture runs on Windows.
-        let oid = git(root, &["rev-parse", "HEAD:platform/minecraft/src/same.txt"]);
-        git(
+        let oid = crate::git_fixture::object_at(
             root,
-            &[
-                "update-index",
-                "--add",
-                "--cacheinfo",
-                &format!("120000,{oid},platform/minecraft/src/link"),
-            ],
+            &crate::git_fixture::head(root),
+            "platform/minecraft/src/same.txt",
         );
-        git(root, &["commit", "-qm", "symlink mode"]);
-        git(root, &["tag", "-f", "4.34.0-test"]);
-        spec.expected_commit = git(root, &["rev-parse", "HEAD"]);
+        crate::git_fixture::stage_object(
+            root,
+            "platform/minecraft/src/link",
+            gix::objs::tree::EntryKind::Link,
+            oid,
+        );
+        crate::git_fixture::commit(root, "symlink mode");
+        crate::git_fixture::point_ref(
+            root,
+            "refs/tags/4.34.0-test",
+            &crate::git_fixture::head(root),
+        );
+        spec.expected_commit = crate::git_fixture::head(root);
         let error = compare_tagged_baselines(root, &[spec]).unwrap_err();
         assert!(format!("{error:?}").contains("Unsupported oracle mode"));
     }

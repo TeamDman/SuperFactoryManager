@@ -17,7 +17,7 @@ use crate::dependency_inventory::role_label;
 use crate::dependency_inventory::scope_label;
 use crate::dependency_locked_sources::LockedArtifactSource;
 #[cfg(test)]
-use crate::dependency_locked_sources::derive_locked_loader_artifact_sources;
+use crate::dependency_locked_sources::derive_locked_loader_artifact_sources_for_runtime;
 use crate::java_analysis::DEPENDENCY_JAVA_SYMBOL_INDEX_BODY_SCHEMA;
 use crate::java_analysis::DEPENDENCY_JAVA_SYMBOL_INDEX_STREAM_SCHEMA;
 use crate::java_analysis::DEPENDENCY_SYMBOL_INDEX_STORE_FORMAT_VERSION;
@@ -215,7 +215,8 @@ pub(crate) fn project_dependency_symbol_index_identity(
     inventory: &DependencyInventory,
     inputs: DependencySymbolIndexProjectionInputs,
 ) -> eyre::Result<DependencySymbolIndexIdentityProjection> {
-    let locked_artifact_sources = derive_locked_loader_artifact_sources(inventory)?;
+    let locked_artifact_sources =
+        derive_locked_loader_artifact_sources_for_runtime(inventory, "fixture-java-17")?;
     project_dependency_symbol_index_identity_with_locked_sources(
         inventory,
         inputs,
@@ -674,7 +675,8 @@ mod tests {
         let inventory = fixture("first", "\n");
         let projection = project(&inventory);
         let locked_artifact_sources =
-            derive_locked_loader_artifact_sources(&inventory).expect("locked artifact sources");
+            derive_locked_loader_artifact_sources_for_runtime(&inventory, "fixture-java-17")
+                .expect("locked artifact sources");
         assert_eq!(
             projection.effective_lock.dependencies.len(),
             inventory.lockfile.dependencies.len()

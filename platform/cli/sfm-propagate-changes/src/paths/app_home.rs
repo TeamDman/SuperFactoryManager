@@ -1,7 +1,4 @@
 use super::InvocationDirectory;
-use directories_next::ProjectDirs;
-use eyre::bail;
-use std::env;
 use std::fs::create_dir_all;
 use std::ops::Deref;
 use std::path::Path;
@@ -35,15 +32,17 @@ impl AppHome {
     /// # Errors
     ///
     /// This function will return an error if the config directory cannot be determined.
-    pub(crate) fn resolve(invocation_dir: &InvocationDirectory<'_>) -> eyre::Result<AppHome> {
-        if let Some(override_dir) = env::var_os(super::APP_HOME_ENV_VAR) {
-            return Ok(AppHome(invocation_dir.resolve(Path::new(&override_dir))?));
+    pub(crate) fn resolve(
+        invocation_dir: &InvocationDirectory<'_>,
+        override_dir: Option<&Path>,
+        platform_default: Option<&Path>,
+    ) -> eyre::Result<AppHome> {
+        if let Some(path) = override_dir {
+            return Ok(AppHome(invocation_dir.resolve(path)?));
         }
-        if let Some(project_dirs) = ProjectDirs::from("", "teamdman", super::APP_HOME_DIR_NAME) {
-            Ok(AppHome(project_dirs.config_dir().to_path_buf()))
-        } else {
-            bail!("Could not determine config directory")
-        }
+        platform_default
+            .map(|path| AppHome(path.to_owned()))
+            .ok_or_else(|| eyre::eyre!("Could not determine config directory"))
     }
 }
 

@@ -2,7 +2,6 @@
 //! Each consumer models a separate invocation with an independent token. The
 //! ordinary multi-target CLI batch still shares its command cancellation token.
 
-use super::NamedNfrtInvocationInput;
 use super::PreparedNfrtInvocationInput;
 use crate::artifact_lock::ArtifactLock;
 use crate::cancellation::CancellationToken;
@@ -34,13 +33,7 @@ const BOUND: Duration = Duration::from_secs(5);
 // This private cfg(test) child can construct its parent's immutable DTO. It is
 // deliberately not an admission/launch permit or a new production constructor.
 fn prepared(owner: &str) -> Result<PreparedNfrtInvocationInput> {
-    let original = crate::jar_build::local_dependency_key::fixture_key();
-    let descriptor: (
-        (String, String, String),
-        (String, String, String),
-        (Option<String>, NamedNfrtInvocationInput),
-    ) = facet_json::from_str(&original.descriptor_json)?;
-    let mut receipt = descriptor.2.1;
+    let mut receipt = crate::jar_build::local_dependency_key::fixture_receipt();
     receipt.invocation_id = format!("store-fixture-{owner}");
     receipt.projection_key = format!("sfm-{owner}/mc-1.20.3");
     receipt.preparation_identity = sha256(format!("source owner {owner}").as_bytes());
@@ -57,6 +50,7 @@ fn prepared(owner: &str) -> Result<PreparedNfrtInvocationInput> {
         receipt,
         snapshots: vec![Arc::from(b"version".as_slice())],
         source_pin_origin: "synthetic-store-protocol-fixture",
+        host: Default::default(),
         java_trust: None,
     })
 }
@@ -66,7 +60,6 @@ fn key(input: &PreparedNfrtInvocationInput) -> Result<LocalDependencyKey> {
         input,
         &sha256(b"held-sdk"),
         &sha256(b"full-sdk"),
-        &sha256(b"host-implementation"),
         Some(b"access transformer"),
     )
 }
@@ -215,7 +208,12 @@ fn spawn_consumer(
     let (completed, receiving) = mpsc::sync_channel(1);
     let worker = thread::spawn(move || {
         let result = with_trace(&log, || {
-            let mut cache = LocalDependencyCache::begin(&root, key(&input)?, &cancellation)?;
+            let mut cache = LocalDependencyCache::begin(
+                &Default::default(),
+                &root,
+                key(&input)?,
+                &cancellation,
+            )?;
             let selected = if let Some(classes) = cache.lookup(&input, &cancellation)? {
                 classes
             } else {
@@ -347,7 +345,12 @@ fn exact_same_key_one_publication_has_two_attributable_consumers() -> Result<()>
     let first_output = fixture.path().join("consumer-one");
     let second_output = fixture.path().join("consumer-two");
     with_trace(&owner_log, || {
-        let mut owner = LocalDependencyCache::begin(&root, key(&first)?, &producer_cancel)?;
+        let mut owner = LocalDependencyCache::begin(
+            &Default::default(),
+            &root,
+            key(&first)?,
+            &producer_cancel,
+        )?;
         ensure!(
             owner.lookup(&first, &producer_cancel)?.is_none(),
             "Fixture was already warm"
@@ -433,7 +436,12 @@ fn cancelling_one_contended_invocation_preserves_producer_and_healthy_consumer()
         fixture.path().join("healthy-consumer"),
     ];
     with_trace(&logs[0], || {
-        let mut owner = LocalDependencyCache::begin(&root, key(&inputs[0])?, &producer_cancel)?;
+        let mut owner = LocalDependencyCache::begin(
+            &Default::default(),
+            &root,
+            key(&inputs[0])?,
+            &producer_cancel,
+        )?;
         ensure!(
             owner.lookup(&inputs[0], &producer_cancel)?.is_none(),
             "Fixture was warm"

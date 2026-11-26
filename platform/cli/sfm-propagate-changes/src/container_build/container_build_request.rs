@@ -6,6 +6,7 @@ use std::time::Duration;
 
 #[derive(Clone, Debug)]
 pub struct ContainerBuildRequest {
+    pub cargo_home: Option<PathBuf>,
     pub projection: String,
     pub profile: super::ContainerBuildProfile,
     pub repo_root: PathBuf,

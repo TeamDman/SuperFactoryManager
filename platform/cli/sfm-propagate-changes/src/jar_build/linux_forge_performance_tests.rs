@@ -122,7 +122,7 @@ fn legacy_reference_recheck(
     owners: &[ForgePreparationInputs],
 ) -> eyre::Result<()> {
     eyre::ensure!(
-        crate::jar_build::local_dependency_cache::environment_allows_reuse(),
+        crate::jar_build::local_dependency_cache::environment_allows_reuse(&context.plan.host),
         "inherited launch controls"
     );
     let image = context.held_forge_sdk_image()?;
@@ -160,8 +160,12 @@ fn representative_forge_authority_benchmark() -> eyre::Result<()> {
         .unwrap_or_else(|_| "38".to_owned())
         .parse::<usize>()?;
     eyre::ensure!(count <= 38, "bounded representative count");
+    let mut host = crate::jar_build::HostEnvironment::default();
+    for (name, value) in std::env::vars_os() {
+        host.observe(&name, &value);
+    }
     eyre::ensure!(
-        crate::jar_build::local_dependency_cache::environment_allows_reuse(),
+        crate::jar_build::local_dependency_cache::environment_allows_reuse(&host),
         "genuine launch controls decline benchmark admission"
     );
     let (mut fixture, slot, recipe, _) =
@@ -199,6 +203,7 @@ fn representative_forge_authority_benchmark() -> eyre::Result<()> {
         frozen: Arc::new(project),
     };
     plan.derived_cache_root = Some(root.path().to_path_buf());
+    plan.cache_owner = Some(root.clone());
     plan.java.home = Some(home.clone());
     plan.java.executable = home.join("bin/java");
     plan.java.selection = "explicit-java-home".to_owned();

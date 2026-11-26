@@ -6,7 +6,6 @@ use crate::cancellation::CancellationToken;
 use crate::source_projection;
 use crate::source_projection::provenance::sha256;
 use std::collections::BTreeMap;
-use std::env;
 use std::fs;
 use std::io::Read as _;
 use std::path::PathBuf;
@@ -122,6 +121,10 @@ pub(super) fn build(
         !durable.exists(),
         "incomplete prior bootstrap output exists; choose a fresh context parent"
     );
+    let cargo_home = request
+        .cargo_home
+        .as_deref()
+        .ok_or_else(|| eyre::eyre!("CARGO_HOME required for pinned bootstrap inputs"))?;
     let work = tempfile::tempdir_in(parent)?;
     fs::write(
         work.path().join("export.py"),
@@ -129,26 +132,23 @@ pub(super) fn build(
     )?;
     for (cli, label) in [("sfm-propagate-changes", "propagate"), ("sfm", "control")] {
         let mut cmd = Command::new("cargo");
-        cmd.args([
-            "metadata",
-            "--locked",
-            "--offline",
-            "--format-version",
-            "1",
-            "--filter-platform",
-            "x86_64-unknown-linux-gnu",
-        ])
-        .current_dir(request.repo_root.join("platform/cli").join(cli));
+        cmd.env("CARGO_HOME", cargo_home)
+            .args([
+                "metadata",
+                "--locked",
+                "--offline",
+                "--format-version",
+                "1",
+                "--filter-platform",
+                "x86_64-unknown-linux-gnu",
+            ])
+            .current_dir(request.repo_root.join("platform/cli").join(cli));
         let output = run(cmd, token, timeout.saturating_sub(start.elapsed()))?;
         fs::write(
             work.path().join(format!("cargo-linux-{label}.json")),
             output,
         )?;
     }
-    let cargo_home = env::var_os("CARGO_HOME")
-        .map(PathBuf::from)
-        .or_else(|| directories_next::UserDirs::new().map(|dirs| dirs.home_dir().join(".cargo")))
-        .ok_or_else(|| eyre::eyre!("CARGO_HOME required for pinned bootstrap inputs"))?;
     #[cfg(windows)]
     let mut python = {
         let mut cmd = Command::new("py");

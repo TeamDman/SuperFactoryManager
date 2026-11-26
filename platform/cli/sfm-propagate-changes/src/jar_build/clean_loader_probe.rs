@@ -101,10 +101,16 @@ impl CleanLoaderProbeCommand {
         clippy::too_many_lines,
         reason = "the probe deliberately keeps its ordered, fail-closed acceptance gates visible"
     )]
-    pub fn invoke(self, directory: &InvocationDirectory<'_>) -> eyre::Result<()> {
+    pub fn invoke(
+        self,
+        host: &crate::jar_build::HostEnvironment,
+        arguments: &[String],
+        directory: &InvocationDirectory<'_>,
+    ) -> eyre::Result<()> {
         self.cancellation_token.bail_if_cancelled()?;
         let options = self.options.resolve_paths(directory)?;
-        validate_probe_expectations(&options)?;
+        let inherited_java = java_environment_values(host);
+        validate_probe_expectations(&options, &inherited_java)?;
         let release_jar = canonical_file(&options.release_jar, "release JAR")?;
         let forge_installer = canonical_file(&options.forge_installer, "Forge installer JAR")?;
         let inspection = inspect_release_jar(
@@ -129,7 +135,7 @@ impl CleanLoaderProbeCommand {
             schema_version: 2,
             cli_source_revision: env!("GIT_REVISION").to_string(),
             source_commit,
-            invocation: env::args().collect(),
+            invocation: arguments.to_vec(),
             operating_system: env::consts::OS.to_string(),
             architecture: env::consts::ARCH.to_string(),
             status: CleanLoaderProbeStatus::Planned,
@@ -144,7 +150,7 @@ impl CleanLoaderProbeCommand {
             forge_installer_sha256: installer_sha256,
             java_executable: None,
             java_version_output: None,
-            rejected_java_environment: java_environment_values(),
+            rejected_java_environment: inherited_java,
             instance_dir: options.instance_dir.display().to_string(),
             nested_artifacts: inspection.nested_artifacts,
             required_nested_classes: options.required_nested_classes.clone(),
@@ -212,7 +218,7 @@ impl CleanLoaderProbeCommand {
         fs::write(options.instance_dir.join("eula.txt"), "eula=true\r\n")
             .wrap_err("Failed to write clean-instance eula.txt")?;
 
-        let java = resolve_java(options.java_home.as_deref(), 17)?;
+        let java = resolve_java(host, options.java_home.as_deref(), 17)?;
         report.java_executable = Some(java.executable.display().to_string());
         report.java_version_output = Some(java.version_output.clone());
         let logs_dir = options.instance_dir.join("sfm-clean-loader-proof");
@@ -337,7 +343,10 @@ impl CleanLoaderProbeCommand {
     }
 }
 
-fn validate_probe_expectations(options: &CleanLoaderProbeOptions) -> eyre::Result<()> {
+fn validate_probe_expectations(
+    options: &CleanLoaderProbeOptions,
+    inherited: &[EnvironmentValue],
+) -> eyre::Result<()> {
     if options.success_marker.trim().is_empty() {
         eyre::bail!("--success-marker must not be empty");
     }
@@ -362,7 +371,6 @@ fn validate_probe_expectations(options: &CleanLoaderProbeOptions) -> eyre::Resul
     }
     normalize_sha256(&options.expected_release_sha256)?;
     normalize_sha256(&options.expected_forge_installer_sha256)?;
-    let inherited = java_environment_values();
     if !inherited.is_empty() {
         let names = inherited
             .iter()
@@ -392,16 +400,18 @@ fn verify_expected_sha256(label: &str, expected: &str, actual: &str) -> eyre::Re
     Ok(())
 }
 
-fn java_environment_values() -> Vec<EnvironmentValue> {
+fn java_environment_values(host: &crate::jar_build::HostEnvironment) -> Vec<EnvironmentValue> {
     JAVA_ENVIRONMENT_VARIABLES
         .iter()
         .filter_map(|name| {
-            env::var(name).ok().and_then(|value| {
-                (!value.is_empty()).then(|| EnvironmentValue {
-                    name: (*name).to_string(),
-                    value,
+            host.value(name)
+                .and_then(|value| value.into_string().ok())
+                .and_then(|value| {
+                    (!value.is_empty()).then(|| EnvironmentValue {
+                        name: (*name).to_string(),
+                        value,
+                    })
                 })
-            })
         })
         .collect()
 }

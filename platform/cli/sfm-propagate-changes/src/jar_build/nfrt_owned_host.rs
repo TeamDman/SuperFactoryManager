@@ -106,6 +106,7 @@ pub(crate) fn with_owned_compiler_inputs<T>(
     sdk: &mut NfrtToolSdk,
     cancellation: &CancellationToken,
     derived_cache_root: Option<&Path>,
+    profile_key: Option<String>,
     consume: impl FnOnce(
         &Path,
         &Path,
@@ -158,6 +159,7 @@ pub(crate) fn with_owned_compiler_inputs<T>(
     javac.set_file_name(if cfg!(windows) { "javac.exe" } else { "javac" });
     let mut command = Command::new(javac);
     prepared.recheck_java_trust()?;
+    prepared.host.configure_java_process(&mut command);
     if let Some(trust) = prepared.java_trust() {
         trust.apply_javac(&mut command)?;
     }
@@ -211,6 +213,7 @@ pub(crate) fn with_owned_compiler_inputs<T>(
     ])?;
     let mut command = Command::new(sdk.executable());
     prepared.recheck_java_trust()?;
+    prepared.host.configure_java_process(&mut command);
     if let Some(trust) = prepared.java_trust() {
         trust.apply_java(&mut command)?;
     }
@@ -337,12 +340,16 @@ pub(crate) fn with_owned_compiler_inputs<T>(
     NfrtPreparationPhase::run("owned_host.sdk_recheck.after_host", || sdk.recheck())?;
     prepared.recheck_java_trust()?;
     cancellation.bail_if_cancelled()?;
-    let export_key = if env::var_os("SFM_AGENT_DERIVED_EXPORT_ROOT").is_some() {
+    let export_root = prepared
+        .host
+        .value("SFM_AGENT_DERIVED_EXPORT_ROOT")
+        .map(std::path::PathBuf::from);
+    let export_key = if export_root.is_none() || profile_key.is_some() {
+        profile_key
+    } else {
         NfrtPreparationPhase::run("owned_host.derived_export_key", || {
             super::derived_toolchain_cache::key(project, prepared, sdk)
         })?
-    } else {
-        None
     };
     let receipts = session.compiler_result_receipts()?;
     // Preparation ends before the downstream SFM compiler/test/live consumer.
@@ -350,8 +357,9 @@ pub(crate) fn with_owned_compiler_inputs<T>(
     drop(preparation);
     let consumer = NfrtPreparationPhase::start("owned_host.compiler_input_consumer");
     let result = session.with_compiler_inputs(|classes, sources| {
-        if let Some(key) = &export_key {
+        if let (Some(root), Some(key)) = (&export_root, &export_key) {
             super::derived_toolchain_cache::export(
+                root,
                 key,
                 &prepared.contract_identity(),
                 classes,

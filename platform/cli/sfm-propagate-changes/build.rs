@@ -1,6 +1,6 @@
+use gix::path::from_bstr;
 use std::env;
 use std::error::Error;
-use std::process::Command;
 use std::time::SystemTime;
 use std::time::SystemTimeError;
 use std::time::UNIX_EPOCH;
@@ -32,12 +32,18 @@ fn add_exe_resources() -> Result<(), embed_resource::CompilationResult> {
 /// let git_rev = option_env!("GIT_REVISION").unwrap_or("unknown");
 /// ```
 fn add_git_revision() -> Result<(), Box<dyn Error>> {
-    add_git_revision_inputs();
+    let repository =
+        gix::discover(env::var_os("CARGO_MANIFEST_DIR").ok_or("missing Cargo manifest directory")?)
+            .ok();
+    add_git_revision_inputs(repository.as_ref());
 
     // `cargo install --path` builds from a temporary source copy without `.git`. The installer
     // captures its worktree revision before Cargo makes that copy and supplies this narrow override.
     let rev = install_git_revision_override()?.unwrap_or_else(|| {
-        git_output(&["rev-parse", "--short", "HEAD"]).unwrap_or_else(|| "unknown".to_string())
+        repository
+            .as_ref()
+            .and_then(|repo| repo.head_id().ok()?.shorten().ok())
+            .map_or_else(|| "unknown".to_owned(), |id| id.to_string())
     });
 
     println!("cargo:rustc-env=GIT_REVISION={rev}");
@@ -45,17 +51,23 @@ fn add_git_revision() -> Result<(), Box<dyn Error>> {
 }
 
 /// Re-run the build script when the current git revision changes.
-fn add_git_revision_inputs() {
+fn add_git_revision_inputs(repository: Option<&gix::Repository>) {
     println!("cargo:rerun-if-env-changed=SFM_PROPAGATE_CHANGES_INSTALL_GIT_REVISION");
-
-    if let Some(head_path) = git_output(&["rev-parse", "--git-path", "HEAD"]) {
-        println!("cargo:rerun-if-changed={head_path}");
-    }
-
-    if let Some(head_ref) = git_output(&["symbolic-ref", "--quiet", "HEAD"])
-        && let Some(head_ref_path) = git_output(&["rev-parse", "--git-path", &head_ref])
-    {
-        println!("cargo:rerun-if-changed={head_ref_path}");
+    if let Some(repo) = repository {
+        println!(
+            "cargo:rerun-if-changed={}",
+            repo.git_dir().join("HEAD").display()
+        );
+        if let Ok(Some(name)) = repo.head_name() {
+            println!(
+                "cargo:rerun-if-changed={}",
+                repo.common_dir().join(from_bstr(name.as_bstr())).display()
+            );
+            let packed_refs = repo.common_dir().join("packed-refs");
+            if packed_refs.is_file() {
+                println!("cargo:rerun-if-changed={}", packed_refs.display());
+            }
+        }
     }
 }
 
@@ -74,17 +86,6 @@ fn install_git_revision_override() -> Result<Option<String>, Box<dyn Error>> {
         return Err("SFM_PROPAGATE_CHANGES_INSTALL_GIT_REVISION must contain 7 to 64 lowercase hexadecimal characters".into());
     }
     Ok(Some(value))
-}
-
-fn git_output(args: &[&str]) -> Option<String> {
-    Command::new("git")
-        .args(args)
-        .output()
-        .ok()
-        .and_then(|o| o.status.success().then_some(o.stdout))
-        .and_then(|v| String::from_utf8(v).ok())
-        .map(|s| s.trim().to_string())
-        .filter(|s| !s.is_empty())
 }
 
 /// Capture build time as a UTC instant so the runtime can render it in the user's local timezone.

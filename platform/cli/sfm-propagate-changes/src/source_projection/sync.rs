@@ -290,7 +290,7 @@ pub(crate) fn sync_catalog_selection(
 
 /// Catalog projections have no prior-output manifest. Report only Java files
 /// carrying our generated banner outside both selected and explicitly omitted paths.
-fn stale_catalog_java(
+pub(super) fn stale_catalog_java(
     destination_root: &Path,
     artifacts: &BTreeMap<String, ProjectedArtifact>,
     omitted: &BTreeSet<String>,
@@ -1246,11 +1246,7 @@ mod tests {
     }
 
     fn git_fixture(root: &Path) {
-        let output = super::super::release_baseline::frozen_git_command(root)
-            .args(["init", "--quiet"])
-            .output()
-            .unwrap();
-        assert!(output.status.success());
+        crate::git_fixture::init(root);
     }
 
     #[test]

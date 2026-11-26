@@ -1194,7 +1194,7 @@ fn checked_file(path: &Path) -> Result<PathBuf> {
     Ok(canonical)
 }
 
-fn open_read(path: &Path) -> Result<fs::File> {
+pub(super) fn open_read(path: &Path) -> Result<fs::File> {
     let mut options = fs::OpenOptions::new();
     options.read(true);
     #[cfg(windows)]

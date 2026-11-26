@@ -26,8 +26,14 @@ impl ClientSyncArgs {
     /// # Errors
     ///
     /// Returns an error if configured instances cannot be created, tracked, or updated.
-    pub fn invoke(self, app_home: &AppHome, cache_home: &CacheHome) -> eyre::Result<()> {
+    pub fn invoke(
+        self,
+        host: &crate::jar_build::HostEnvironment,
+        app_home: &AppHome,
+        cache_home: &CacheHome,
+    ) -> eyre::Result<()> {
         super::client_cli::sync_clients(
+            host,
             self.branch,
             self.loader,
             self.java_home.as_deref(),

@@ -4,7 +4,7 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Generated from nucleo 8c16d47cdfa9607d3e44df5f81c635c6f43c65ee by generate_tables.py.
  * Nucleo case-fold data: Unicode 15.0.0; Rust character categories: Unicode 17.0.0.
- * Copyright Pascal Kuthe and contributors. See scripts/nucleo-parity/LICENSE-MPL-2.0.txt.
+ * Copyright Pascal Kuthe and contributors. See META-INF/licenses/nucleo-MPL-2.0.txt.
  */
 package ca.teamdman.sfm.client.search.nucleo;
 

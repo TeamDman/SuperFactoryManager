@@ -42,7 +42,11 @@ impl CurseforgeProjectFileListArgs {
     /// # Errors
     ///
     /// Returns an error if CurseForge project files cannot be queried.
-    pub fn invoke(self, app_home: &AppHome) -> eyre::Result<()> {
+    pub fn invoke(
+        self,
+        app_home: &AppHome,
+        discovery: &crate::curseforge::CurseforgeDiscovery,
+    ) -> eyre::Result<()> {
         list_project_files(
             self.project,
             self.api_key,
@@ -50,6 +54,7 @@ impl CurseforgeProjectFileListArgs {
             self.op_secret,
             self.popular,
             app_home,
+            discovery,
         )
     }
 }
@@ -61,9 +66,11 @@ fn list_project_files(
     op_secret: Option<String>,
     popular: bool,
     app_home: &AppHome,
+    discovery: &crate::curseforge::CurseforgeDiscovery,
 ) -> eyre::Result<()> {
     let project_id = resolve_project_id(project, app_home)?;
-    let (key, credential_source) = CurseforgeApiSecret::resolve_core(api_key, token, op_secret)?;
+    let (key, credential_source) =
+        CurseforgeApiSecret::resolve_core(discovery, api_key, token, op_secret)?;
     let client = CurseforgeHttpClient::new_core_api(key)?;
     let mut files = fetch_project_files(&client, project_id, &credential_source)?;
 

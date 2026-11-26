@@ -3,6 +3,7 @@
 //! Each canonical template owns its output path, inclusion guards and body.
 //! The catalog supplies the Minecraft version and enabled features for those guards.
 
+use super::PreparedSource;
 use super::candidate_lock::checked_directory;
 use super::candidate_lock::checked_file;
 use super::candidate_lock::is_reparse;
@@ -11,13 +12,10 @@ use super::core_file_inventory::CoreFileInventory;
 use super::core_file_inventory::evaluate_file_directives;
 use super::core_network_layout::NETWORK_REGISTRATION_PATH;
 use super::core_network_layout::validate_network_context;
-use super::directive_scanner::ScannedSource;
-use super::directive_scanner::scan;
 use super::project_layout::validate_target_project;
 use super::projection_definition::SUPPORTED_TARGETS;
 use super::projection_name::ProjectionName;
 use super::provenance::sha256;
-use super::render_bound_source;
 use super::sfm_projection_feature_registry::SfmProjectionFeatureRegistry;
 use super::sync::MANIFEST_FILE;
 use super::sync::ProjectedArtifact;
@@ -44,6 +42,8 @@ use std::path::Component;
 use std::path::Path;
 use std::path::PathBuf;
 use std::str::from_utf8;
+use std::sync::Arc;
+use std::sync::OnceLock;
 use walkdir::WalkDir;
 #[cfg(windows)]
 use windows::Win32::Storage::FileSystem::FILE_FLAG_OPEN_REPARSE_POINT;
@@ -165,7 +165,17 @@ impl CoreProjectInputs {
 /// nonportable names, case aliases, or file/directory collisions.
 #[tracing::instrument(level = "info", skip_all, name = "oracle_discover_inputs")]
 pub fn discover_core_source_files(core_root: &Path) -> Result<CoreFileInventory> {
+    discover_inputs(core_root, None)
+}
+
+pub(super) fn discover_inputs(
+    core_root: &Path,
+    mut capture: Option<&mut CoreInputSnapshot>,
+) -> Result<CoreFileInventory> {
     let root = checked_core_root(core_root)?;
+    if let Some(snapshot) = capture.as_deref_mut() {
+        snapshot.bind_root(&root)?;
+    }
     let mut inventory = CoreFileInventory::default();
     #[cfg(windows)]
     let mut directories = super::core_input_leases::DirectoryLeases::default();
@@ -200,9 +210,18 @@ pub fn discover_core_source_files(core_root: &Path) -> Result<CoreFileInventory>
             #[cfg(not(windows))]
             let path = checked_file(&root, &relative)?;
             let file = open_core_file(&path, &relative)?;
-            inventory
-                .discover_file(relative.clone(), file)
-                .wrap_err_with(|| format!("cannot inspect project file `{relative}`"))?;
+            if let Some(snapshot) = capture.as_deref_mut() {
+                let bytes = read_core_file(file, &relative)?;
+                inventory
+                    .discover_file(relative.clone(), bytes.as_slice())
+                    .wrap_err_with(|| format!("cannot inspect project file `{relative}`"))?;
+                let file = snapshot.insert(&relative, bytes)?;
+                file.header = inventory.file_header(&relative).to_vec();
+            } else {
+                inventory
+                    .discover_file(relative.clone(), file)
+                    .wrap_err_with(|| format!("cannot inspect project file `{relative}`"))?;
+            }
         }
     }
     validate_path_collisions(inventory.paths.iter().map(String::as_str), "core source")?;
@@ -330,6 +349,9 @@ fn select_validated_core_inputs(
             &mut omitted_paths,
         )?;
     }
+    if selected.contains_key(NETWORK_REGISTRATION_PATH) {
+        validate_network_context(target_id, context)?;
+    }
     validate_path_collisions_reusing(
         selected.keys().chain(&omitted_paths).map(String::as_str),
         "selected core output",
@@ -397,16 +419,46 @@ pub fn collect_core_artifacts(
 #[derive(Default)]
 pub(super) struct CoreInputSnapshot {
     root: Option<PathBuf>,
-    files: BTreeMap<String, SnapshotInput>,
+    pub(super) files: BTreeMap<String, SnapshotInput>,
     total_bytes: u64,
     path_checks: PathCollisionChecks,
     #[cfg(windows)]
     directories: super::core_input_leases::DirectoryLeases,
 }
 
-struct SnapshotInput {
-    bytes: Vec<u8>,
-    identity: String,
+pub(super) struct SnapshotInput {
+    pub(super) bytes: Vec<u8>,
+    identity: OnceLock<String>,
+    prepared: OnceLock<Result<Arc<PreparedSource>, String>>,
+    header: Vec<super::directive_scanner::ProjectFileDirective>,
+}
+
+impl SnapshotInput {
+    pub(super) fn new(bytes: Vec<u8>) -> Self {
+        Self {
+            bytes,
+            identity: OnceLock::new(),
+            prepared: OnceLock::new(),
+            header: Vec::new(),
+        }
+    }
+
+    pub(super) fn identity(&self) -> &str {
+        self.identity.get_or_init(|| sha256(&self.bytes))
+    }
+
+    pub(super) fn prepare(&self, source: &str) -> Result<Arc<PreparedSource>> {
+        self.prepared
+            .get_or_init(|| {
+                super::directive_scanner::scan_with_header(source, &self.header)
+                    .map(PreparedSource::from_scan)
+                    .map(Arc::new)
+                    .map_err(|e| format!("{e:#}"))
+            })
+            .as_ref()
+            .map(Arc::clone)
+            .map_err(|e| eyre::eyre!("{e}"))
+    }
 }
 
 impl CoreInputSnapshot {
@@ -466,16 +518,16 @@ impl CoreInputSnapshot {
         Ok(())
     }
 
-    fn insert(&mut self, relative: &str, bytes: Vec<u8>) -> Result<()> {
+    fn insert(&mut self, relative: &str, bytes: Vec<u8>) -> Result<&mut SnapshotInput> {
         self.total_bytes = add_to_budget(self.total_bytes, bytes.len() as u64)?;
-        let identity = sha256(&bytes);
-        self.files
-            .insert(relative.to_owned(), SnapshotInput { bytes, identity });
-        Ok(())
+        Ok(self
+            .files
+            .entry(relative.to_owned())
+            .or_insert_with(|| SnapshotInput::new(bytes)))
     }
 
     pub(super) fn read(&mut self, root: &Path, relative: &str) -> Result<Vec<u8>> {
-        Ok(self.read_with_identity(root, relative)?.0.to_vec())
+        Ok(self.load_file(root, relative)?.bytes.clone())
     }
 
     pub(super) fn read_with_identity(
@@ -483,6 +535,11 @@ impl CoreInputSnapshot {
         root: &Path,
         relative: &str,
     ) -> Result<(&[u8], &str)> {
+        let file = self.load_file(root, relative)?;
+        Ok((&file.bytes, file.identity()))
+    }
+
+    fn load_file(&mut self, root: &Path, relative: &str) -> Result<&SnapshotInput> {
         self.bind_root(root)?;
         if !self.files.contains_key(relative) {
             #[cfg(windows)]
@@ -501,7 +558,7 @@ impl CoreInputSnapshot {
             .files
             .get(relative)
             .ok_or_else(|| eyre::eyre!("snapshot input disappeared"))?;
-        Ok((&input.bytes, &input.identity))
+        Ok(input)
     }
 }
 
@@ -521,7 +578,12 @@ fn collect_core_artifacts_impl(
     mut snapshot: Option<&mut CoreInputSnapshot>,
 ) -> Result<BTreeMap<String, ProjectedArtifact>> {
     validate_collection_selection(selection, context)?;
+    if let Some(snapshot) = snapshot.as_deref_mut() {
+        snapshot.preload(core_root, selection)?;
+        return collect_core_artifacts_from_files(selection, context, &snapshot.files);
+    }
     let bindings = context.bindings()?;
+    let context_identity = sha256(facet_json::to_string(context)?.as_bytes());
     let root = checked_core_root(core_root)?;
     let mut artifacts = BTreeMap::new();
     let mut total_bytes = 0;
@@ -531,10 +593,7 @@ fn collect_core_artifacts_impl(
         let bytes = {
             #[cfg(feature = "tracy")]
             let _span = tracing::info_span!("oracle_acquire_core_input").entered();
-            match snapshot.as_deref_mut() {
-                Some(snapshot) => snapshot.read(&root, &selected.input)?,
-                None => read_selected_input(&root, &selected.input)?,
-            }
+            read_selected_input(&root, &selected.input)?
         };
         total_bytes = add_to_budget(total_bytes, bytes.len() as u64)?;
         let artifact = render_core_input_with(
@@ -543,13 +602,48 @@ fn collect_core_artifacts_impl(
             bytes,
             context,
             &bindings,
-            render_bound_source,
+            &context_identity,
+            None,
+            |source| PreparedSource::parse(source).map(Arc::new),
         )?;
         total_bytes = add_to_budget(total_bytes, artifact.output_bytes.len() as u64)?;
         ensure!(
             artifacts.insert(output.clone(), artifact).is_none(),
             "duplicate core artifact `{output}`"
         );
+    }
+    validate_collected_project(&artifacts, selection, context)?;
+    Ok(artifacts)
+}
+
+/// Render from the exact bytes and parsed templates retained by this invocation.
+pub(super) fn collect_core_artifacts_from_files(
+    selection: &CoreSelection,
+    context: &ProjectionContext,
+    files: &BTreeMap<String, SnapshotInput>,
+) -> Result<BTreeMap<String, ProjectedArtifact>> {
+    let bindings = context.bindings()?;
+    let context_identity = sha256(facet_json::to_string(context)?.as_bytes());
+    let mut artifacts = BTreeMap::new();
+    let mut total = 0;
+    for (output, selected) in &selection.inputs {
+        let file = files
+            .get(&selected.input)
+            .ok_or_else(|| eyre::eyre!("missing captured input {}", selected.input))?;
+        total = add_to_budget(total, file.bytes.len() as u64)?;
+        let artifact = render_core_input_with(
+            output,
+            selected,
+            file.bytes.clone(),
+            context,
+            &bindings,
+            &context_identity,
+            (is_java(output) || selected.template).then(|| file.identity()),
+            |source| file.prepare(source),
+        )
+        .wrap_err_with(|| format!("rendering {output}"))?;
+        total = add_to_budget(total, artifact.output_bytes.len() as u64)?;
+        artifacts.insert(output.clone(), artifact);
     }
     validate_collected_project(&artifacts, selection, context)?;
     Ok(artifacts)
@@ -630,7 +724,9 @@ pub(crate) fn render_core_input(
         bytes,
         context,
         &context.bindings()?,
-        render_bound_source,
+        &sha256(facet_json::to_string(context)?.as_bytes()),
+        None,
+        |source| PreparedSource::parse(source).map(Arc::new),
     )
 }
 
@@ -640,7 +736,9 @@ pub(super) fn render_core_input_with(
     bytes: Vec<u8>,
     context: &ProjectionContext,
     bindings: &Bindings,
-    mut render: impl FnMut(&str, &Bindings) -> Result<String>,
+    context_identity: &str,
+    source_identity: Option<&str>,
+    prepare: impl FnOnce(&str) -> Result<Arc<PreparedSource>>,
 ) -> Result<ProjectedArtifact> {
     validate_output_path(output)?;
     validate_output_path(&selected.input)?;
@@ -672,16 +770,29 @@ pub(super) fn render_core_input_with(
         let _span = tracing::info_span!("oracle_render_core_template").entered();
         let source = from_utf8(&artifact.source_bytes)
             .wrap_err_with(|| format!("core template `{}` is not UTF-8", selected.input))?;
-        let base64_output = validate_core_file_directives(source, selected, output, bindings)?;
+        let body = source.strip_prefix('\u{feff}').unwrap_or(source);
+        let prepared = prepare(body)?;
+        let base64_output = validate_core_file_directives(&prepared, selected, output, bindings)?;
+        let identity =
+            source_identity.map_or_else(|| sha256(&artifact.source_bytes), str::to_owned);
+        artifact.related_references = Some(super::reference_annotations::from_prepared(
+            &prepared,
+            &artifact.source_path,
+            &identity,
+            context,
+            bindings,
+            context_identity,
+        )?);
         if java {
-            super::inputs::render_java_artifact_with(output, &mut artifact, |source| {
-                render(source, bindings)
+            super::inputs::render_java_artifact_with(output, &mut artifact, |_| {
+                prepared.render(bindings)
             })?;
         } else {
-            let (bom, body) = source
+            let (bom, _) = source
                 .strip_prefix('\u{feff}')
                 .map_or(("", source), |body| ("\u{feff}", body));
-            let rendered = render(body, bindings)
+            let rendered = prepared
+                .render(bindings)
                 .wrap_err_with(|| format!("cannot render core text `{}`", selected.input))?;
             if base64_output {
                 let encoded = rendered
@@ -697,17 +808,6 @@ pub(super) fn render_core_input_with(
                 artifact.output_bytes.extend_from_slice(rendered.as_bytes());
             }
         }
-    }
-    if java || selected.template {
-        let source = from_utf8(&artifact.source_bytes)?.trim_start_matches('\u{feff}');
-        artifact.related_references =
-            Some(super::reference_annotations::associations_with_bindings(
-                source,
-                &artifact.source_path,
-                &artifact.source_bytes,
-                context,
-                bindings,
-            )?);
     }
     Ok(artifact)
 }
@@ -742,7 +842,7 @@ fn supported_target(target: &str) -> bool {
     SUPPORTED_TARGETS.iter().any(|(id, _)| *id == target)
 }
 
-fn expected_build_target(target: &str) -> (&'static str, u16) {
+pub(crate) fn expected_build_target(target: &str) -> (&'static str, u16) {
     let loader = if matches!(target, "1.19.2" | "1.19.4" | "1.20") {
         "forge"
     } else {
@@ -791,7 +891,7 @@ pub(super) fn checked_core_root(root: &Path) -> Result<PathBuf> {
     checked_directory(root)
 }
 
-pub(super) fn validate_output_path(path: &str) -> Result<()> {
+pub(crate) fn validate_output_path(path: &str) -> Result<()> {
     ProjectionName::validate(path)?;
     ensure!(
         !path.split('/').any(|part| [".git", ".gradle", ".idea"]
@@ -962,7 +1062,10 @@ pub(super) fn open_core_file(path: &Path, relative: &str) -> Result<fs::File> {
 }
 
 fn read_open_core_input(path: &Path, relative: &str) -> Result<Vec<u8>> {
-    let file = open_core_file(path, relative)?;
+    read_core_file(open_core_file(path, relative)?, relative)
+}
+
+fn read_core_file(file: fs::File, relative: &str) -> Result<Vec<u8>> {
     ensure!(
         file.metadata()?.len() <= MAX_CORE_FILE_BYTES,
         "core input `{relative}` exceeds the {MAX_CORE_FILE_BYTES}-byte limit"
@@ -1000,18 +1103,14 @@ fn is_java(path: &str) -> bool {
 }
 
 fn validate_core_file_directives(
-    source: &str,
+    prepared: &PreparedSource,
     selected: &SelectedCoreInput,
     path: &str,
     bindings: &Bindings,
 ) -> Result<bool> {
-    // Java's BOM is preserved by render_java_artifact and must not hide the
-    // first file directive from the path and encoding checks.
-    let source = source.strip_prefix('\u{feff}').unwrap_or(source);
-    let scanned = scan(source)?;
-    let directives = match &scanned {
-        ScannedSource::Identity(_) => &[][..],
-        ScannedSource::Template(template) => template.file_directives.as_slice(),
+    let directives = match prepared {
+        PreparedSource::Identity(_) => &[][..],
+        PreparedSource::Template(template) => template.file_directives.as_slice(),
     };
     if selected.redirected
         || directives
@@ -1025,7 +1124,7 @@ fn validate_core_file_directives(
             "file path directives in `{input}` disagree with the selected output `{path}`"
         );
     }
-    if let ScannedSource::Template(template) = scanned {
+    if let PreparedSource::Template(template) = prepared {
         ensure!(
             !template.base64_output || !is_java(path),
             "Java sources cannot use binary output encoding"
@@ -1134,7 +1233,7 @@ pub(super) mod tests {
     }
 
     #[test]
-    fn unreviewed_network_layout_refuses_collection_before_any_selected_source_read() {
+    fn selection_rejects_unreviewed_network_layout_before_source_io() {
         let mut resolved = context("1.19.2", false);
         for name in [
             "packet_transport_private",
@@ -1148,14 +1247,8 @@ pub(super) mod tests {
         resolved
             .features
             .insert("packet_transport_private".to_owned(), true);
-        let selected = select_core_inputs(
-            &metadata(),
-            &resolved,
-            &CoreFileInventory::from_paths([NETWORK_REGISTRATION_PATH.to_owned()]),
-        )
-        .unwrap();
-        let absent_root = Path::new("uncreated-core-layout-refusal-fixture");
-        let error = collect_core_artifacts(absent_root, &selected, &resolved).unwrap_err();
+        let inventory = CoreFileInventory::from_paths([NETWORK_REGISTRATION_PATH.to_owned()]);
+        let error = select_core_inputs(&metadata(), &resolved, &inventory).unwrap_err();
         assert!(
             error
                 .to_string()
@@ -1163,13 +1256,7 @@ pub(super) mod tests {
         );
 
         resolved.features.remove("client_program_signing");
-        let selected = select_core_inputs(
-            &metadata(),
-            &resolved,
-            &CoreFileInventory::from_paths([NETWORK_REGISTRATION_PATH.to_owned()]),
-        )
-        .unwrap();
-        let error = collect_core_artifacts(absent_root, &selected, &resolved).unwrap_err();
+        let error = select_core_inputs(&metadata(), &resolved, &inventory).unwrap_err();
         assert!(
             error
                 .to_string()

@@ -69,13 +69,21 @@ impl CurseforgeReleaseAmendArgs {
     /// # Errors
     ///
     /// Returns an error if release files cannot be resolved or amended.
-    pub fn invoke(self, app_home: &AppHome) -> eyre::Result<()> {
-        release_amend(self, app_home)
+    pub fn invoke(
+        self,
+        app_home: &AppHome,
+        discovery: &crate::curseforge::CurseforgeDiscovery,
+    ) -> eyre::Result<()> {
+        release_amend(self, app_home, discovery)
     }
 }
 
 #[expect(clippy::too_many_lines, reason = "amend flow is intentionally linear")]
-fn release_amend(args: CurseforgeReleaseAmendArgs, app_home: &AppHome) -> eyre::Result<()> {
+fn release_amend(
+    args: CurseforgeReleaseAmendArgs,
+    app_home: &AppHome,
+    discovery: &crate::curseforge::CurseforgeDiscovery,
+) -> eyre::Result<()> {
     let CurseforgeReleaseAmendArgs {
         branch,
         project,
@@ -123,7 +131,8 @@ fn release_amend(args: CurseforgeReleaseAmendArgs, app_home: &AppHome) -> eyre::
         }
     }
 
-    let (core_key, credential_source) = CurseforgeApiSecret::resolve_core(api_key, None, None)?;
+    let (core_key, credential_source) =
+        CurseforgeApiSecret::resolve_core(discovery, api_key, None, None)?;
     let client = CurseforgeHttpClient::new_core_api(core_key)?;
     let files = fetch_project_files(&client, project_id, &credential_source)?;
 

@@ -13,16 +13,12 @@ use super::catalog_release_compatibility::CatalogReleaseCompatibility;
 use crate::cancellation::CancellationToken;
 use crate::curseforge::CurseforgeAmendFilePayload;
 use crate::curseforge::UploadMetadata;
-use crate::git_read::head_revision;
 use crate::modrinth::ModrinthAmendVersionPayload;
 use crate::modrinth::ModrinthCreateVersionPayload;
 use crate::sfm_mod_name::SfmModName;
 use eyre::Result;
-use eyre::WrapErr;
-use eyre::ensure;
 use facet::Facet;
 use std::path::Path;
-use std::process::Command;
 
 /// One verified local candidate and offline provider handoffs. This is an
 /// observation for review, never an executable publication authorization.
@@ -159,38 +155,20 @@ impl CatalogReleasePreparation {
     }
 
     fn tag_plan(root: &Path, metadata: &CatalogReleasePlan) -> Result<CatalogReleaseTagPlan> {
-        let commit = head_revision(root)?;
+        let repository = crate::source_projection::release_baseline::baseline_worktree(root)?;
+        let commit = repository.head_id()?.to_string();
         let name = format!("{}-{}", metadata.mod_version(), metadata.target_id());
         let reference = format!("refs/tags/{name}");
-        let status = Command::new("git")
-            .args([
-                "--no-optional-locks",
-                "status",
-                "--porcelain=v1",
-                "--untracked-files=all",
-            ])
-            .current_dir(root)
-            .output()
-            .wrap_err("cannot observe candidate Git status")?;
-        ensure!(
-            status.status.success(),
-            "cannot observe candidate Git status"
-        );
-        let existing = Command::new("git")
-            .args(["rev-parse", "--verify", "--quiet", &reference])
-            .current_dir(root)
-            .output()
-            .wrap_err("cannot observe candidate tag")?;
-        let existing_object_id = if existing.status.success() {
-            Some(String::from_utf8(existing.stdout)?.trim().to_owned())
-        } else {
-            ensure!(
-                existing.status.code() == Some(1),
-                "cannot observe candidate tag"
-            );
-            None
-        };
-        let working_tree_clean = status.stdout.is_empty();
+        let existing_object_id = repository
+            .try_find_reference(reference.as_str())?
+            .map(|mut tag| tag.follow_to_object().map(|id| id.to_string()))
+            .transpose()?;
+        let working_tree_clean = crate::git_read::working_tree_status(
+            &repository,
+            gix::status::UntrackedFiles::Files,
+            &[],
+        )?
+        .is_empty();
         Ok(CatalogReleaseTagPlan {
             name,
             commit,

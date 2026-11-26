@@ -10,7 +10,6 @@ use crate::toolchain_lockfile_schema;
 use crate::toolchain_lockfile_schema::version::v3::ArtifactTreatmentV3;
 use crate::toolchain_lockfile_schema::version::v3::BundlePolicyV3;
 use crate::toolchain_lockfile_schema::version::v3::DataRunPolicyV3;
-use std::env;
 use std::io::ErrorKind;
 #[path = "resolver_acquisition_policy.rs"]
 mod acquisition_policy;
@@ -233,6 +232,9 @@ mod historical_retained_consumer_tests {
 #[derive(Clone, Debug)]
 pub(super) struct Resolver {
     pub(super) client: Client,
+    host: crate::jar_build::HostEnvironment,
+    java_trust: crate::jar_build::JavaTrustConfig,
+    cache_owner: Option<Arc<super::native_cache_root::NativeCacheRoot>>,
     cache_dir: PathBuf,
     repositories: Arc<[Repository]>,
     refresh: bool,
@@ -281,6 +283,9 @@ impl Resolver {
             .wrap_err("Failed to create HTTP client")?;
 
         Ok(Self {
+            cache_owner: None,
+            host: Default::default(),
+            java_trust: Default::default(),
             client,
             cache_dir,
             repositories: Arc::from(repositories),
@@ -294,6 +299,24 @@ impl Resolver {
             acquisition: ResolverAcquisitionPolicy::AcquireMissing,
             cancellation_token,
         })
+    }
+
+    pub(super) fn with_cache_owner(
+        mut self,
+        owner: Option<Arc<super::native_cache_root::NativeCacheRoot>>,
+    ) -> Self {
+        self.cache_owner = owner;
+        self
+    }
+
+    pub(super) fn with_build_environment(
+        mut self,
+        host: &crate::jar_build::HostEnvironment,
+        trust: &crate::jar_build::JavaTrustConfig,
+    ) -> Self {
+        self.host = host.clone();
+        self.java_trust = trust.clone();
+        self
     }
 
     pub(super) fn existing_only(mut self, existing_only: bool) -> Self {
@@ -622,8 +645,11 @@ impl Resolver {
                 has_expected_hash = expected_hash.is_some(),
             )
             .entered();
-            let cache_lock =
-                acquire_artifact_path_lock_cancellable(&cache_path, &self.cancellation_token)?;
+            let cache_lock = acquire_artifact_path_lock_cancellable(
+                self.cache_owner.as_deref(),
+                &cache_path,
+                &self.cancellation_token,
+            )?;
             self.cancellation_token.bail_if_cancelled()?;
             prepare_existing_artifact_for_reuse(&cache_path, expected_hash.as_ref())?;
 
@@ -760,9 +786,14 @@ impl Resolver {
                 &source_git.root,
                 &source_build.build_system,
             )?;
-        let _source_build_lock =
-            acquire_artifact_path_lock_cancellable(&checkout_dir, &self.cancellation_token)?;
+        let _source_build_lock = acquire_artifact_path_lock_cancellable(
+            self.cache_owner.as_deref(),
+            &checkout_dir,
+            &self.cancellation_token,
+        )?;
         materialize_source_build(
+            &self.host,
+            &self.java_trust,
             &self.cancellation_token,
             SourceBuildCheckout {
                 remote_url,
@@ -837,10 +868,12 @@ impl Resolver {
     ) -> eyre::Result<(PathBuf, PathBuf, PathBuf)> {
         let remote_url = canonical_https_remote(remote_url)?;
         let common_cache_dir = self.cache_dir.parent().unwrap_or(&self.cache_dir);
-        let compact_checkout = || {
-            super::source_build_root()
+        let compact_checkout = || -> eyre::Result<PathBuf> {
+            Ok(self
+                .host
+                .source_build_root()?
                 .join("sfm-source-builds")
-                .join(source_build_checkout_key(&remote_url, commit))
+                .join(source_build_checkout_key(&remote_url, commit)))
         };
         if let Ok(relative) = locked_root.strip_prefix(Path::new("$sfm-cache")) {
             let repository = SourceCacheLayout::git(&remote_url, commit).repository;
@@ -849,7 +882,7 @@ impl Resolver {
                 .wrap_err("Source cache layout is not rooted at $sfm-cache")?;
             return Ok((
                 if matches!(build_system, SourceBuildSystem::CargoCommand) {
-                    compact_checkout()
+                    compact_checkout()?
                 } else {
                     common_cache_dir.join(relative)
                 },
@@ -868,7 +901,7 @@ impl Resolver {
             .wrap_err("Source cache layout is not rooted at $sfm-cache")?;
         Ok((
             if matches!(build_system, SourceBuildSystem::CargoCommand) {
-                compact_checkout()
+                compact_checkout()?
             } else {
                 common_cache_dir
                     .join("source-builds-gix")
@@ -1111,7 +1144,9 @@ impl Resolver {
         if !self.allow_local_artifact_cache {
             return Ok(None);
         }
-        let Some(local_artifact) = find_local_cached_artifact(coordinate) else {
+        let Some(local_artifact) =
+            find_local_cached_artifact(coordinate, self.host.local_cache_home())
+        else {
             return Ok(None);
         };
         let artifact = Self::local_artifact_plan(
@@ -1145,8 +1180,11 @@ impl Resolver {
             return Ok(None);
         }
 
-        let _cache_read_lock =
-            acquire_artifact_path_read_lock_cancellable(cache_path, &self.cancellation_token)?;
+        let _cache_read_lock = acquire_artifact_path_read_lock_cancellable(
+            self.cache_owner.as_deref(),
+            cache_path,
+            &self.cancellation_token,
+        )?;
         let expected_actual_hash = match expected_hash {
             Some(expected_hash) => {
                 let actual_hash = ContentHash::from_path(cache_path, expected_hash.algorithm)?;
@@ -1967,8 +2005,11 @@ impl Resolver {
             let contract = jar_build::frozen_file_dependency_contract::FrozenFileDependencyContract::for_artifact(entry)
                 .ok_or_else(|| eyre::eyre!("frozen source-built dependency {coordinate} has no matching reviewed runtime dependency contract; source-build provenance or a missing POM alone cannot authorize an empty closure"))?;
             let path = maven_cache_path_for(&self.cache_dir, coordinate);
-            let _guard =
-                acquire_artifact_path_read_lock_cancellable(&path, &self.cancellation_token)?;
+            let _guard = acquire_artifact_path_read_lock_cancellable(
+                self.cache_owner.as_deref(),
+                &path,
+                &self.cancellation_token,
+            )?;
             let raw = bounded_regular_read(&path, &self.cache_dir, 64 * 1024 * 1024)
                 .wrap_err_with(|| format!("reviewed file dependency {coordinate} requires its exact cached artifact at {}", path.display()))?;
             contract.verify_bytes(&raw).wrap_err_with(|| {
@@ -2093,13 +2134,15 @@ fn explicit_artifact_source_candidates(
     ]
 }
 
-fn find_local_cached_artifact(coordinate: &MavenCoordinate) -> Option<LocalCachedArtifact> {
+fn find_local_cached_artifact(
+    coordinate: &MavenCoordinate,
+    home: Option<&Path>,
+) -> Option<LocalCachedArtifact> {
     let relative = PathBuf::from(coordinate.group.replace('.', "/"))
         .join(&coordinate.artifact)
         .join(&coordinate.version)
         .join(coordinate.file_name());
-    if let Some(home) = env::var_os("USERPROFILE").or_else(|| env::var_os("HOME")) {
-        let home = PathBuf::from(home);
+    if let Some(home) = home {
         let m2 = home.join(".m2").join("repository").join(&relative);
         if m2.is_file() {
             return Some(LocalCachedArtifact {

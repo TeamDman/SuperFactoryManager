@@ -50,8 +50,17 @@ impl RoleSelection {
             .map(str::to_owned)
             .chain(once("sfm-toolchain.lock.json".to_owned()))
             .collect::<BTreeSet<_>>();
-        let inventory =
-            CoreFileInventory::discover_paths(&catalog.repo_root.join(CORE_ROOT), core_paths)?;
+        let mut inventory = CoreFileInventory::default();
+        for relative in core_paths {
+            crate::source_projection::core_inputs::validate_output_path(&relative)?;
+            let bytes = read_input(
+                report,
+                &catalog.repo_root,
+                &format!("{CORE_ROOT}/{relative}"),
+                super::MAX_METADATA_BYTES,
+            )?;
+            inventory.discover_file(relative, bytes.as_slice())?;
+        }
         Ok(Self {
             catalog,
             metadata,

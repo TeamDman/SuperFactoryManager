@@ -196,7 +196,7 @@ From this checkout, with a full exact producer JDK in `JAVA_HOME`:
 cargo check --locked --all-features --manifest-path platform/cli/sfm/Cargo.toml
 cargo test --locked --all-features --manifest-path platform/cli/sfm/Cargo.toml
 cargo run --locked --manifest-path platform/cli/sfm/Cargo.toml --features codegen --bin sfm-codegen -- --check
-python3 scripts/vox-control-probe/run.py --java-home "$JAVA_HOME" \
+sfm-propagate-changes test vox-control --java-home "$JAVA_HOME" \
   --runtime-jar /path/to/teamy-vox-java-0.10.0-rc.7.jar \
   --sfm /path/to/rebuilt/sfm --output /path/to/new-probe-directory
 sfm-propagate-changes game-test run-server --repo-root "$PWD" \

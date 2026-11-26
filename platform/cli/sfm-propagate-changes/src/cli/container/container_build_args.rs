@@ -80,6 +80,7 @@ impl ContainerBuildArgs {
             |root| Ok(absolute(root)),
         )?;
         let request = ContainerBuildRequest {
+            cargo_home: homes.container_cargo_home().map(Path::to_path_buf),
             projection: self.projection,
             profile: self.profile,
             repo_root: root,

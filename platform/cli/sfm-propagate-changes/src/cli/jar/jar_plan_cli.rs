@@ -43,7 +43,7 @@ impl JarPlanArgs {
         homes: &InvocationHomes,
     ) -> eyre::Result<()> {
         let mut options = self.into_options(BuildMode::Plan, homes.app_home(), invocation_dir)?;
-        options.cache_home = homes.available_cache_home().cloned();
+        options = options.with_invocation(homes);
         BuildCommand::new(options, cancellation_token).invoke()
     }
 }

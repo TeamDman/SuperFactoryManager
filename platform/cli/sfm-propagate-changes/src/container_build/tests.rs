@@ -14,6 +14,7 @@ use std::time::Duration;
 
 pub(super) fn request() -> ContainerBuildRequest {
     ContainerBuildRequest {
+        cargo_home: None,
         projection: "sfm-dev/mc-1.19.2".into(),
         profile: ContainerBuildProfile::Runtime,
         repo_root: PathBuf::from("repo"),

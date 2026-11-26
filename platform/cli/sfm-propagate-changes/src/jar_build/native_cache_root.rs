@@ -2,10 +2,13 @@
 //! Windows directory/file guards remain live through the returned owner.
 
 use super::super::build_snapshot_receipt::ensure_owned_directory;
+use super::super::build_snapshot_receipt::same_path_spelling;
 #[cfg(any(windows, target_os = "linux"))]
 use super::super::local_dependency_cache::lease_ancestors;
 #[cfg(any(windows, target_os = "linux"))]
 use super::super::local_dependency_cache::lease_artifact_ancestors;
+#[cfg(any(windows, target_os = "linux"))]
+use super::super::local_dependency_cache::lease_artifact_directory;
 #[cfg(any(windows, target_os = "linux"))]
 use super::super::local_dependency_cache::open_read;
 use crate::cancellation::CancellationToken;
@@ -16,7 +19,6 @@ use crate::toolchain_lockfile_schema::version::v4::JdkPinV4;
 use eyre::Result;
 use eyre::WrapErr as _;
 use eyre::ensure;
-use std::collections::BTreeMap;
 use std::fmt;
 use std::fs;
 use std::fs::File;
@@ -30,8 +32,6 @@ use std::path::Path;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::Mutex;
-use std::sync::OnceLock;
-use std::sync::Weak;
 use std::thread::sleep;
 use std::time::Duration;
 use std::time::Instant;
@@ -41,12 +41,6 @@ const SCHEMA: &str = "sfm:native_cache_root@1";
 const MAX_MARKER_BYTES: u64 = 64 * 1024;
 const MAX_GUARDS: usize = 16_384;
 const CLAIM_WAIT: Duration = Duration::from_secs(2);
-static ACTIVE_ROOTS: OnceLock<Mutex<BTreeMap<PathBuf, Vec<Weak<NativeCacheRoot>>>>> =
-    OnceLock::new();
-
-fn active_roots() -> &'static Mutex<BTreeMap<PathBuf, Vec<Weak<NativeCacheRoot>>>> {
-    ACTIVE_ROOTS.get_or_init(|| Mutex::new(BTreeMap::new()))
-}
 
 struct HeldPinnedSdk {
     image: VerifiedPinnedJbrsdk,
@@ -159,6 +153,8 @@ fn checked_pinned_sdk_home(
 pub(super) struct NativeCacheRoot {
     path: PathBuf,
     guards: Mutex<Vec<File>>,
+    #[cfg(windows)]
+    marker: File,
     verified_sdk: Mutex<Option<HeldPinnedSdk>>,
 }
 
@@ -323,20 +319,17 @@ impl NativeCacheRoot {
             cancel.bail_if_cancelled()?;
             write_marker(&checked)?;
         }
-        guards.push(wait_for_marker(&checked, cancel)?);
+        let marker = wait_for_marker(&checked, cancel)?;
+        #[cfg(not(windows))]
+        guards.push(marker);
         cancel.bail_if_cancelled()?;
-        let owner = Arc::new(Self {
-            path: checked.clone(),
+        Ok(Arc::new(Self {
+            path: checked,
             guards: Mutex::new(guards),
+            #[cfg(windows)]
+            marker,
             verified_sdk: Mutex::new(None),
-        });
-        let mut active = active_roots()
-            .lock()
-            .map_err(|error| eyre::eyre!("Native cache root registry was poisoned: {error}"))?;
-        let registered = active.entry(checked).or_default();
-        registered.retain(|candidate| candidate.strong_count() > 0);
-        registered.push(Arc::downgrade(&owner));
-        Ok(owner)
+        }))
     }
 
     pub(super) fn path(&self) -> &Path {
@@ -378,37 +371,18 @@ impl NativeCacheRoot {
         Ok(selected)
     }
 
-    /// Hold an actively selected root's artifact ancestors through its lock,
-    /// read and write. A missing marker cannot downgrade a selected path to
-    /// legacy behavior. Other paths keep their existing behavior.
-    /// Handles are scoped to one artifact operation, not retained per cache hit.
+    /// Hold the selected root's artifact ancestors until the lock and I/O complete.
     pub(super) fn guard_artifact_parent_if_owned(
+        owner: Option<&Self>,
         path: &Path,
         cancel: &CancellationToken,
     ) -> Result<Vec<File>> {
         cancel.bail_if_cancelled()?;
         ensure!(path.parent().is_some(), "Cache artifact has no parent");
-        let owner = {
-            let active = active_roots()
-                .lock()
-                .map_err(|error| eyre::eyre!("Native cache root registry was poisoned: {error}"))?;
-            let selected = active
-                .iter()
-                .filter(|(root, _)| is_ancestor_or_equal(root, path))
-                .max_by_key(|(root, _)| root.components().count())
-                .map(|(_, owners)| owners.iter().find_map(Weak::upgrade));
-            match selected {
-                Some(Some(owner)) => Some(owner),
-                Some(None) => eyre::bail!(
-                    "Selected native cache root owner was released before artifact access"
-                ),
-                None => None,
-            }
-        };
-        let Some(owner) = owner else {
-            return Ok(Vec::new());
-        };
-        owner.guard_artifact_parent(path, cancel)
+        match owner.filter(|owner| is_ancestor_or_equal(owner.path(), path)) {
+            Some(owner) => owner.guard_artifact_parent(path, cancel),
+            None => Ok(Vec::new()),
+        }
     }
 
     pub(super) fn guard_artifact_parent(
@@ -438,24 +412,39 @@ impl NativeCacheRoot {
         }
         let parent_parts = parts.len() - 1;
         let mut guards = lease_artifact_ancestors(root)?;
+        // Windows denies writes and replacement for the lifetime of the
+        // original marker handle. Keep that same object in this operation.
+        #[cfg(windows)]
+        guards.push(self.marker.try_clone()?);
+        #[cfg(not(windows))]
         guards.push(wait_for_marker(root, cancel)?);
         let mut selected = root.clone();
         for part in parts.into_iter().take(parent_parts) {
             cancel.bail_if_cancelled()?;
             selected.push(part.as_os_str());
-            ensure_owned_directory(root, &selected)?;
-            guards.extend(lease_artifact_ancestors(&selected)?);
+            let child = match lease_artifact_directory(&selected) {
+                Ok(guard) => guard,
+                Err(error)
+                    if error
+                        .downcast_ref::<IoError>()
+                        .is_some_and(|io| io.kind() == ErrorKind::NotFound) =>
+                {
+                    match fs::create_dir(&selected) {
+                        Ok(()) => {}
+                        Err(io) if io.kind() == ErrorKind::AlreadyExists => {}
+                        Err(io) => return Err(io.into()),
+                    }
+                    lease_artifact_directory(&selected)?
+                }
+                Err(error) => return Err(error),
+            };
+            guards.extend(child);
         }
+        ensure!(
+            same_path_spelling(&dunce::canonicalize(&selected)?, &selected),
+            "managed artifact directory spelling changed"
+        );
         Ok(guards)
-    }
-
-    pub(super) fn is_active(path: &Path) -> Result<bool> {
-        let active = active_roots()
-            .lock()
-            .map_err(|error| eyre::eyre!("Native cache root registry was poisoned: {error}"))?;
-        Ok(active
-            .get(path)
-            .is_some_and(|owners| owners.iter().any(|owner| owner.strong_count() > 0)))
     }
 }
 
@@ -749,6 +738,11 @@ fn lease_ancestors(_: &Path) -> Result<Vec<File>> {
 
 #[cfg(not(any(windows, target_os = "linux")))]
 fn lease_artifact_ancestors(_: &Path) -> Result<Vec<File>> {
+    eyre::bail!("Native cache root override is unsupported on this platform")
+}
+
+#[cfg(not(any(windows, target_os = "linux")))]
+fn lease_artifact_directory(_: &Path) -> Result<Option<File>> {
     eyre::bail!("Native cache root override is unsupported on this platform")
 }
 

@@ -27,19 +27,13 @@ pub(in crate::jar_build) fn prepared(owner: &str) -> PreparedNfrtInvocationInput
         receipt,
         snapshots: vec![Arc::from(b"version".as_slice())],
         source_pin_origin: "synthetic-model-only",
+        host: Default::default(),
         java_trust: None,
     }
 }
 
 pub(in crate::jar_build) fn key(input: &PreparedNfrtInvocationInput) -> LocalDependencyKey {
-    LocalDependencyKey::from_prepared(
-        input,
-        &sha256(b"sdk"),
-        &sha256(b"image"),
-        &sha256(b"host"),
-        None,
-    )
-    .unwrap()
+    LocalDependencyKey::from_prepared(input, &sha256(b"sdk"), &sha256(b"image"), None).unwrap()
 }
 
 fn zip(path: &Path, entries: &[(&str, &[u8])]) -> eyre::Result<Vec<u8>> {
@@ -128,7 +122,7 @@ fn linux_explicit_root_model_cold_then_warm_reuses_pair_and_source_filetree() ->
     let root = temp.path().join("cache");
     let cancel = crate::cancellation::CancellationToken::new();
     let input = prepared("first");
-    let mut cold = LocalDependencyCache::begin(&root, key(&input), &cancel)?;
+    let mut cold = LocalDependencyCache::begin(&Default::default(), &root, key(&input), &cancel)?;
     assert!(cold.lookup(&input, &cancel)?.is_none());
     produce(&mut cold, &input, temp.path())?;
     let original = cold.paths(&cancel)?;
@@ -137,7 +131,8 @@ fn linux_explicit_root_model_cold_then_warm_reuses_pair_and_source_filetree() ->
     drop(cold);
     let changed_source = prepared("source-only-change");
     assert_eq!(key(&input), key(&changed_source));
-    let mut warm = LocalDependencyCache::begin(&root, key(&changed_source), &cancel)?;
+    let mut warm =
+        LocalDependencyCache::begin(&Default::default(), &root, key(&changed_source), &cancel)?;
     let pair = warm
         .lookup(&changed_source, &cancel)?
         .expect("warm reuse, no model producer needed");
@@ -149,7 +144,8 @@ fn linux_explicit_root_model_cold_then_warm_reuses_pair_and_source_filetree() ->
     warm.recheck(&cancel)?;
     drop(warm);
     for _ in 0..4 {
-        let mut next = LocalDependencyCache::begin(&root, key(&changed_source), &cancel)?;
+        let mut next =
+            LocalDependencyCache::begin(&Default::default(), &root, key(&changed_source), &cancel)?;
         assert_eq!(next.lookup(&changed_source, &cancel)?.unwrap(), pair);
         next.release_producer();
         assert_eq!(next.materialize_sources(&pair.1, &cancel)?, tree);
@@ -170,7 +166,8 @@ fn linux_cache_same_size_mutation_replacement_and_corruption_are_errors() -> eyr
         let root = temp.path().join("cache");
         let cancel = crate::cancellation::CancellationToken::new();
         let input = prepared("first");
-        let mut cache = LocalDependencyCache::begin(&root, key(&input), &cancel)?;
+        let mut cache =
+            LocalDependencyCache::begin(&Default::default(), &root, key(&input), &cancel)?;
         produce(&mut cache, &input, temp.path())?;
         let pair = cache.paths(&cancel)?;
         cache.release_producer();
@@ -192,7 +189,8 @@ fn linux_cache_same_size_mutation_replacement_and_corruption_are_errors() -> eyr
         }
         assert!(cache.recheck(&cancel).is_err(), "{attack}");
         drop(cache);
-        let mut next = LocalDependencyCache::begin(&root, key(&input), &cancel)?;
+        let mut next =
+            LocalDependencyCache::begin(&Default::default(), &root, key(&input), &cancel)?;
         if attack == "replacement" {
             assert!(next.lookup(&input, &cancel)?.is_some());
         } else {
@@ -209,7 +207,7 @@ fn linux_cache_refuses_links_foreign_root_and_replaced_ancestry_or_lock() -> eyr
     let root = temp.path().join("cache");
     let cancel = crate::cancellation::CancellationToken::new();
     let input = prepared("first");
-    let mut cache = LocalDependencyCache::begin(&root, key(&input), &cancel)?;
+    let mut cache = LocalDependencyCache::begin(&Default::default(), &root, key(&input), &cancel)?;
     let lock = root.join(key(&input).digest()).join("producer.lock");
     fs::rename(&lock, lock.with_extension("old"))?;
     fs::write(&lock, b"")?;
@@ -220,10 +218,12 @@ fn linux_cache_refuses_links_foreign_root_and_replaced_ancestry_or_lock() -> eyr
     fs::create_dir(&root)?;
     assert!(directory.recheck().is_err());
     fs::write(root.join("foreign"), b"not adopted")?;
-    assert!(LocalDependencyCache::begin(&root, key(&input), &cancel).is_err());
+    assert!(LocalDependencyCache::begin(&Default::default(), &root, key(&input), &cancel).is_err());
     let linked = temp.path().join("linked");
     std::os::unix::fs::symlink(&root, &linked)?;
-    assert!(LocalDependencyCache::begin(&linked, key(&input), &cancel).is_err());
+    assert!(
+        LocalDependencyCache::begin(&Default::default(), &linked, key(&input), &cancel).is_err()
+    );
     Ok(())
 }
 
@@ -233,7 +233,7 @@ fn linux_cache_partial_entries_cancel_and_no_replace_preserve_evidence() -> eyre
     let root = temp.path().join("cache");
     let cancel = crate::cancellation::CancellationToken::new();
     let input = prepared("first");
-    let mut cache = LocalDependencyCache::begin(&root, key(&input), &cancel)?;
+    let mut cache = LocalDependencyCache::begin(&Default::default(), &root, key(&input), &cancel)?;
     let key_root = root.join(key(&input).digest());
     fs::create_dir(key_root.join("entry-orphan"))?;
     fs::write(key_root.join("entry-orphan/classes.jar"), b"partial")?;
@@ -334,7 +334,7 @@ fn linux_cache_process_worker() -> eyre::Result<()> {
     }
     let input = prepared("process-consumer");
     let cancel = crate::cancellation::CancellationToken::new();
-    let mut cache = LocalDependencyCache::begin(&root, key(&input), &cancel)?;
+    let mut cache = LocalDependencyCache::begin(&Default::default(), &root, key(&input), &cancel)?;
     if cache.lookup(&input, &cancel)?.is_none() {
         let model_invocation = root.parent().unwrap().join("model-producer-launched-once");
         fs::OpenOptions::new()
@@ -456,7 +456,7 @@ fn linux_source_filetree_never_follows_foreign_marker_or_head_links() -> eyre::R
     let root = temp.path().join("cache");
     let input = prepared("first");
     let cancel = crate::cancellation::CancellationToken::new();
-    let mut cache = LocalDependencyCache::begin(&root, key(&input), &cancel)?;
+    let mut cache = LocalDependencyCache::begin(&Default::default(), &root, key(&input), &cancel)?;
     produce(&mut cache, &input, temp.path())?;
     cache.release_producer();
     let sources = cache.paths(&cancel)?.1;
@@ -487,13 +487,13 @@ fn linux_entry_permission_changes_are_rejected_before_consumption() -> eyre::Res
     let root = temp.path().join("cache");
     let input = prepared("first");
     let cancel = crate::cancellation::CancellationToken::new();
-    let mut cache = LocalDependencyCache::begin(&root, key(&input), &cancel)?;
+    let mut cache = LocalDependencyCache::begin(&Default::default(), &root, key(&input), &cancel)?;
     produce(&mut cache, &input, temp.path())?;
     let classes = cache.paths(&cancel)?.0;
     fs::set_permissions(classes.parent().unwrap(), fs::Permissions::from_mode(0o777))?;
     assert!(cache.recheck(&cancel).is_err());
     cache.release_producer();
-    let mut next = LocalDependencyCache::begin(&root, key(&input), &cancel)?;
+    let mut next = LocalDependencyCache::begin(&Default::default(), &root, key(&input), &cancel)?;
     assert!(next.lookup(&input, &cancel).is_err());
     Ok(())
 }
@@ -505,21 +505,21 @@ fn linux_compiler_binding_ignores_source_owner_but_binds_trust_and_dependencies(
     let cancel = crate::cancellation::CancellationToken::new();
     let root = temp.path().join("cache");
     let first = prepared("first");
-    let cache = LocalDependencyCache::begin(&root, key(&first), &cancel)?;
+    let cache = LocalDependencyCache::begin(&Default::default(), &root, key(&first), &cancel)?;
     let identity = cache.compiler_identity();
     drop(cache);
     let owner = prepared("other-source-owner");
-    let cache = LocalDependencyCache::begin(&root, key(&owner), &cancel)?;
+    let cache = LocalDependencyCache::begin(&Default::default(), &root, key(&owner), &cancel)?;
     assert_eq!(cache.compiler_identity(), identity);
     drop(cache);
     let mut trust = prepared("first");
     trust.receipt.java_trust_sha256 = Some(sha256(b"changed exact trust store"));
-    let cache = LocalDependencyCache::begin(&root, key(&trust), &cancel)?;
+    let cache = LocalDependencyCache::begin(&Default::default(), &root, key(&trust), &cancel)?;
     assert_ne!(cache.compiler_identity(), identity);
     drop(cache);
     let mut dependency = prepared("first");
     dependency.receipt.inputs[0].full_sha256 = sha256(b"changed dependency artifact");
-    let cache = LocalDependencyCache::begin(&root, key(&dependency), &cancel)?;
+    let cache = LocalDependencyCache::begin(&Default::default(), &root, key(&dependency), &cancel)?;
     assert_ne!(cache.compiler_identity(), identity);
     Ok(())
 }

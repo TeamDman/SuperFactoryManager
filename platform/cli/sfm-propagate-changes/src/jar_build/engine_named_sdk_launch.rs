@@ -251,7 +251,6 @@ fn resolve_named_java_with_verified_spelling(
     cancellation: &CancellationToken,
     resolve: impl FnOnce(&Path) -> eyre::Result<jdk::ResolvedJava>,
 ) -> eyre::Result<jdk::ResolvedJava> {
-    refuse_named_sdk_jvm_overrides(|name| env::var_os(name))?;
     let checked = NamedSdkLaunchSpelling::capture(home, cancellation)?;
     cancellation.bail_if_cancelled()?;
     let resolved = resolve(&checked.launch_home)?;

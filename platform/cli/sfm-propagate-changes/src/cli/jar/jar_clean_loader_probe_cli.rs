@@ -70,6 +70,7 @@ impl JarCleanLoaderProbeArgs {
     /// Returns an error when arguments, artifact inspection, installation, or launch proof fails.
     pub fn invoke(
         self,
+        homes: &crate::cli::InvocationHomes,
         cancellation_token: CancellationToken,
         invocation_dir: &Path,
     ) -> eyre::Result<()> {
@@ -94,7 +95,11 @@ impl JarCleanLoaderProbeArgs {
             },
             cancellation_token,
         )
-        .invoke(&InvocationDirectory::new(invocation_dir)?)
+        .invoke(
+            homes.host(),
+            homes.arguments(),
+            &InvocationDirectory::new(invocation_dir)?,
+        )
     }
 }
 

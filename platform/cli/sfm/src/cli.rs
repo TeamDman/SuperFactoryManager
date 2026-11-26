@@ -1,7 +1,7 @@
 use crate::client::{ExplorerOperationInput, execute_explorer_operation, invoke_client_action};
 use crate::discovery::{
-    DiscoveredInstanceOutput, discover_instances, instance_descriptor_dir, mark_default,
-    select_instance,
+    DiscoveredInstanceOutput, discover_instances, discover_instances_in, instance_descriptor_dir,
+    mark_default, select_instance,
 };
 use crate::explorer::{EntitySelector, SelectorDomain, SfmPath};
 use crate::output::{CliOutput, OutputFormat};
@@ -18,6 +18,7 @@ use crate::spatial::{
 use facet::Facet;
 use figue::{self as args, FigueBuiltins};
 use std::path::Path;
+use std::path::PathBuf;
 
 #[derive(Debug, Facet)]
 pub struct Cli {
@@ -308,11 +309,20 @@ impl InstanceCommand {
 }
 
 #[derive(Debug, Facet)]
-pub struct InstanceListArgs {}
+pub struct InstanceListArgs {
+    /// Read descriptors from this directory. Defaults to the local SFM instance directory.
+    #[facet(default, args::named)]
+    pub descriptor_dir: Option<PathBuf>,
+}
+
+fn descriptor_directory(path: Option<PathBuf>) -> eyre::Result<PathBuf> {
+    path.map_or_else(instance_descriptor_dir, Ok)
+}
 
 impl InstanceListArgs {
     async fn invoke(self) -> eyre::Result<CliOutput> {
-        let mut snapshot = discover_instances().await?;
+        let directory = descriptor_directory(self.descriptor_dir)?;
+        let mut snapshot = discover_instances_in(&directory).await?;
         let default = select_instance(&snapshot, None, None).ok();
         mark_default(&mut snapshot, default.as_ref());
         let default_instance_id = default.as_ref().map_or_else(String::new, |instance| {
@@ -348,7 +358,7 @@ impl InstanceListArgs {
             .count();
         Ok(CliOutput::facet(InstanceListOutput {
             schema: "sfm.instance-list/1".to_owned(),
-            descriptor_dir: instance_descriptor_dir()?.display().to_string(),
+            descriptor_dir: directory.display().to_string(),
             default_instance_present: default.is_some(),
             default_instance_id,
             selection_reason,
@@ -1387,6 +1397,9 @@ fn validate_packet_dimension(dimension: &str) -> eyre::Result<()> {
 
 #[derive(Debug, Facet)]
 pub struct InvokeArgs {
+    /// Read descriptors from this directory. Defaults to the local SFM instance directory.
+    #[facet(default, args::named)]
+    pub descriptor_dir: Option<PathBuf>,
     /// Registered SFM client action id followed by its action arguments.
     #[facet(args::positional)]
     pub action: Vec<String>,
@@ -1397,7 +1410,7 @@ pub struct InvokeArgs {
 impl InvokeArgs {
     async fn invoke(self) -> eyre::Result<CliOutput> {
         validate_action_tokens(&self.action)?;
-        let snapshot = discover_instances().await?;
+        let snapshot = discover_instances_in(&descriptor_directory(self.descriptor_dir)?).await?;
         let selected = select_instance(
             &snapshot,
             self.target.instance_pid,

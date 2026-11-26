@@ -20,7 +20,6 @@ use super::core_inputs::CORE_ROOT;
 use super::core_inputs::CoreSelection;
 use super::core_inputs::MAX_CORE_FILE_BYTES;
 use super::core_inputs::MAX_CORE_PROJECTION_BYTES;
-use super::core_inputs::collect_core_artifacts;
 use super::core_inputs::discover_core_source_files;
 use super::named_root::catalog_projection_root;
 use super::named_root::catalog_selection_root;
@@ -51,7 +50,6 @@ use std::os::windows::fs::OpenOptionsExt as _;
 use std::path::Component;
 use std::path::Path;
 use std::path::PathBuf;
-use std::result::Result as StdResult;
 use std::sync::Arc;
 use std::sync::OnceLock;
 #[cfg(windows)]
@@ -116,6 +114,7 @@ pub struct CollectedCatalogProject {
     identity: CatalogProjectionIdentity,
     core: PathBuf,
     source_inventory: CoreFileInventory,
+    recipes: Arc<super::frozen_recipe_project::FrozenRecipeConfigurations>,
     selection: CoreSelection,
     artifacts: BTreeMap<String, ProjectedArtifact>,
 }
@@ -127,7 +126,10 @@ pub struct CatalogOwnedProject {
     collected: CollectedCatalogProject,
     project_root: PathBuf,
     receipt: CatalogOwnedProjectReceipt,
+    ownership_identity: OnceLock<Result<String, String>>,
     invocation_checks: Option<InvocationSourceChecks>,
+    #[cfg(any(windows, target_os = "linux"))]
+    release_observation: Option<super::release_input_observation::ReleaseInputObservation>,
 }
 
 /// Private admission policy retained only by one development CLI invocation.
@@ -143,6 +145,7 @@ enum InvocationSourceChecks {
 pub struct CatalogOwnedInput<'a> {
     output_path: &'a str,
     artifact: &'a ProjectedArtifact,
+    pub(super) receipt: &'a CatalogOwnedFileReceipt,
     declared_template: bool,
 }
 
@@ -162,6 +165,9 @@ impl<'a> CatalogOwnedInput<'a> {
     #[must_use]
     pub fn output_bytes(&self) -> &'a [u8] {
         &self.artifact.output_bytes
+    }
+    pub(crate) fn output_sha256(&self) -> &str {
+        &self.receipt.output_sha256
     }
     /// The selected authoring metadata flag, not an inference from byte equality.
     /// Every Java output still uses the controlled Java renderer independently.
@@ -337,6 +343,14 @@ impl CollectedCatalogProject {
         &self.artifacts
     }
 
+    pub(crate) fn omitted_paths(&self) -> &BTreeSet<String> {
+        &self.selection.omitted_paths
+    }
+
+    pub(crate) fn source_inventory(&self) -> &CoreFileInventory {
+        &self.source_inventory
+    }
+
     /// Read already-collected output bytes for early schema/profile validation.
     /// This does not claim that the generated project exists or is current.
     ///
@@ -367,19 +381,76 @@ impl CollectedCatalogProject {
         )
     }
 
+    /// Admit a release invocation from the bytes already read and rendered.
+    /// External consumers may open generated paths until the owner is dropped.
+    pub(crate) fn admit_release_invocation(self) -> Result<CatalogOwnedProject> {
+        ensure!(
+            self.environment() == ProjectionEnvironment::Release,
+            "release input admission requires a release projection"
+        );
+        #[cfg(any(windows, target_os = "linux"))]
+        {
+            let root = self.checked_project_root()?;
+            let observation = super::release_input_observation::ReleaseInputObservation::start(
+                &root,
+                self.artifacts.keys(),
+            )?;
+            #[cfg(windows)]
+            let mut reader = CheckedInputReader {
+                held_files: Some(Vec::with_capacity(self.artifacts.len())),
+                ..CheckedInputReader::default()
+            };
+            #[cfg(not(windows))]
+            let mut reader = CheckedInputReader::default();
+            #[cfg(test)]
+            source_check_observation::notify("generated");
+            let inventory = self.verify_generated_files(&root, &mut reader)?;
+            #[cfg(windows)]
+            let observation = observation.with_files(reader.held_files.unwrap_or_default());
+            observation.check()?;
+            let mut owned = self.finish_ownership(
+                &root,
+                &inventory,
+                "read_only_selected_input_ownership_not_native_build",
+            )?;
+            owned.release_observation = Some(observation);
+            Ok(owned)
+        }
+        #[cfg(not(any(windows, target_os = "linux")))]
+        self.check_current()
+    }
+
     /// Compare current generated files and their membership with the authored snapshot.
     pub(super) fn check_generated_files(&self) -> Result<(PathBuf, BTreeSet<String>)> {
-        let projection_key = self.identity.projection_key.clone();
-        let phase = ProjectionPreparationPhase::start(&projection_key, "check_generated_ownership");
-        let project_root = catalog_projection_root(
+        let project_root = self.checked_project_root()?;
+        let inventory = self.check_generated_snapshot(&project_root)?;
+        self.recheck_authored_snapshot()?;
+        Ok((project_root, inventory))
+    }
+
+    /// Compare the current generated tree with this capture, without issuing ownership evidence.
+    pub(crate) fn check_generated_snapshot(&self, project_root: &Path) -> Result<BTreeSet<String>> {
+        self.verify_generated_files(project_root, &mut CheckedInputReader::default())
+    }
+
+    fn checked_project_root(&self) -> Result<PathBuf> {
+        catalog_projection_root(
             &self.loaded.repo_root,
             &self.loaded.catalog,
             &self.identity.projection_key,
             &self.artifacts,
-        )?;
+        )
+    }
+
+    fn verify_generated_files(
+        &self,
+        project_root: &Path,
+        reader: &mut CheckedInputReader,
+    ) -> Result<BTreeSet<String>> {
+        let projection_key = self.identity.projection_key.clone();
+        let phase = ProjectionPreparationPhase::start(&projection_key, "check_generated_ownership");
         self.validate_output_contract()?;
         let mut total = 0_u64;
-        let mut reader = CheckedInputReader::default();
         let mut read_phase = ProjectionPreparationPhase::start_with_totals(
             &self.identity.projection_key,
             "read_generated_outputs",
@@ -390,7 +461,7 @@ impl CollectedCatalogProject {
                 .sum(),
         );
         for (output, artifact) in &self.artifacts {
-            let actual = reader.read(&project_root, output, MAX_CORE_FILE_BYTES)?;
+            let actual = reader.read(project_root, output, MAX_CORE_FILE_BYTES)?;
             read_phase.checked_file(actual.len());
             add_budget(&mut total, actual.len())?;
             ensure!(
@@ -399,10 +470,9 @@ impl CollectedCatalogProject {
             );
         }
         read_phase.complete();
-        let source_inventory = self.inspect_generated_inventory(&project_root)?;
-        self.recheck_authored_snapshot()?;
+        let source_inventory = self.inspect_generated_inventory(project_root)?;
         phase.complete();
-        Ok((project_root, source_inventory))
+        Ok(source_inventory)
     }
 
     fn inspect_generated_inventory(&self, root: &Path) -> Result<BTreeSet<String>> {
@@ -430,15 +500,21 @@ impl CollectedCatalogProject {
             .artifacts
             .iter()
             .map(|(output, artifact)| {
+                let source_sha256 = sha256(&artifact.source_bytes);
+                let output_sha256 = if artifact.source_bytes == artifact.output_bytes {
+                    source_sha256.clone()
+                } else {
+                    sha256(&artifact.output_bytes)
+                };
                 Ok((
                     output.clone(),
                     CatalogOwnedFileReceipt {
                         related_references: artifact.related_references.clone(),
                         authored_input: artifact.source_path.clone(),
                         declared_template: selected_template_mode(&self.selection, output)?,
-                        source_sha256: sha256(&artifact.source_bytes),
+                        source_sha256,
                         source_bytes: artifact.source_bytes.len() as u64,
-                        output_sha256: sha256(&artifact.output_bytes),
+                        output_sha256,
                         output_bytes: artifact.output_bytes.len() as u64,
                     },
                 ))
@@ -472,7 +548,10 @@ impl CollectedCatalogProject {
             collected: self,
             project_root,
             receipt,
+            ownership_identity: OnceLock::new(),
             invocation_checks: None,
+            #[cfg(any(windows, target_os = "linux"))]
+            release_observation: None,
         })
     }
 
@@ -533,6 +612,7 @@ impl CollectedCatalogProject {
             })
             .collect::<Vec<_>>();
         reader.verify_expected(
+            self.loaded.recheck_read_pool()?,
             &self.loaded.repo_root,
             &inputs,
             &mut phase,
@@ -544,6 +624,12 @@ impl CollectedCatalogProject {
 }
 
 impl CatalogOwnedProject {
+    pub(super) fn recipe_configurations(
+        &self,
+    ) -> &super::frozen_recipe_project::FrozenRecipeConfigurations {
+        &self.collected.recipes
+    }
+
     pub(crate) fn context(&self) -> &ProjectionContext {
         self.collected.context()
     }
@@ -591,6 +677,11 @@ impl CatalogOwnedProject {
         Ok(CatalogOwnedInput {
             output_path: path,
             artifact,
+            receipt: self
+                .receipt
+                .files
+                .get(path)
+                .ok_or_else(|| eyre::eyre!("missing selected file receipt: {path}"))?,
             declared_template: selected_template_mode(&self.collected.selection, path)?,
         })
     }
@@ -691,19 +782,14 @@ impl CatalogOwnedProject {
             .artifacts
             .iter()
             .filter(|(_, artifact)| artifact.source_path == source_path);
-        let (output, artifact) = matches
+        let (output, _) = matches
             .next()
             .ok_or_else(|| eyre::eyre!("reviewed authored role is not selected: {source_path}"))?;
         ensure!(
             matches.next().is_none(),
             "reviewed authored role has ambiguous selected outputs: {source_path}"
         );
-        let input = CatalogOwnedInput {
-            output_path: output,
-            artifact,
-            declared_template: selected_template_mode(&self.collected.selection, output)?,
-        };
-        Ok(input)
+        self.selected_input(output)
     }
 
     /// Hash portable ownership evidence, without a cache or dependency policy.
@@ -711,7 +797,15 @@ impl CatalogOwnedProject {
     /// # Errors
     /// Returns an error if the typed receipt cannot be serialized.
     pub fn ownership_identity(&self) -> Result<String> {
-        Ok(sha256(facet_json::to_string(&self.receipt)?.as_bytes()))
+        self.ownership_identity
+            .get_or_init(|| {
+                facet_json::to_string(&self.receipt)
+                    .map(|json| sha256(json.as_bytes()))
+                    .map_err(|error| error.to_string())
+            })
+            .as_ref()
+            .cloned()
+            .map_err(|error| eyre::eyre!("{error}"))
     }
 
     /// Liveness admission for callers that hold per-producer locks. Independent
@@ -725,6 +819,9 @@ impl CatalogOwnedProject {
     /// Reuse only an internally admitted CLI snapshot. Public recheck remains
     /// strict, and independently collected owners always take that path.
     pub(crate) fn recheck_for_invocation(&self) -> Result<()> {
+        if let Some(observed) = self.release_input_observation() {
+            return observed;
+        }
         let Some(policy) = self.invocation_checks else {
             return self.recheck();
         };
@@ -743,6 +840,19 @@ impl CatalogOwnedProject {
             "Reusing retained development source snapshot"
         );
         Ok(())
+    }
+
+    pub(crate) fn release_input_observation(&self) -> Option<Result<()>> {
+        #[cfg(any(windows, target_os = "linux"))]
+        {
+            self.release_observation
+                .as_ref()
+                .map(|observation| observation.check())
+        }
+        #[cfg(not(any(windows, target_os = "linux")))]
+        {
+            None
+        }
     }
 
     /// Recheck exact input/owner/output bytes before a later preparation gate.
@@ -786,6 +896,7 @@ impl CatalogOwnedProject {
             .map(|(output, artifact)| (output.as_str(), artifact.output_bytes.as_slice()))
             .collect::<Vec<_>>();
         reader.verify_expected(
+            self.collected.loaded.recheck_read_pool()?,
             &root,
             &outputs,
             &mut phase,
@@ -909,6 +1020,7 @@ pub fn collect_catalog_project(
 
 /// Internal collection for an invocation which performs its complete ownership
 /// check after guarded development sync, rather than at intermediate stages.
+#[cfg(test)]
 pub(crate) fn collect_development_invocation(
     repo_root: &Path,
     invocation_dir: &Path,
@@ -939,17 +1051,14 @@ pub(crate) fn collect_catalog_project_from_metadata(
         "Projection catalog metadata validated"
     );
     let core = checked_directory(&loaded.repo_root.join(CORE_ROOT))?;
-    let inventory_phase =
-        ProjectionPreparationPhase::start(projection_key, "discover_authored_source_inventory");
-    let source_inventory = discover_core_source_files(&core)?;
-    inventory_phase.complete_with_counts(source_inventory.paths.len(), 0);
+    let source_inventory = metadata.inventory.clone();
     let selection_phase =
         ProjectionPreparationPhase::start(projection_key, "select_projection_inputs");
     let selection = metadata.select(&context, &source_inventory)?;
     selection_phase.complete_with_counts(selection.inputs.len(), 0);
     let render_phase =
         ProjectionPreparationPhase::start(projection_key, "read_and_render_selected_inputs");
-    let artifacts = collect_core_artifacts(&core, &selection, &context)?;
+    let artifacts = metadata.render(&context, &selection)?;
     let source_bytes: u64 = artifacts
         .values()
         .map(|artifact| artifact.source_bytes.len() as u64)
@@ -972,6 +1081,7 @@ pub(crate) fn collect_catalog_project_from_metadata(
         identity,
         core,
         source_inventory,
+        recipes: Arc::clone(&metadata.recipes),
         selection,
         artifacts,
     };
@@ -1128,21 +1238,7 @@ fn recheck_issue_declarations(
     Ok(())
 }
 
-const MAX_PARALLEL_RECHECK_READS: usize = 4;
 const RECHECK_BATCH_FILES: usize = 32;
-
-fn recheck_read_pool() -> Result<&'static rayon::ThreadPool> {
-    static POOL: OnceLock<StdResult<rayon::ThreadPool, String>> = OnceLock::new();
-    POOL.get_or_init(|| {
-        rayon::ThreadPoolBuilder::new()
-            .num_threads(MAX_PARALLEL_RECHECK_READS)
-            .thread_name(|index| format!("sfm-recheck-read-{index}"))
-            .build()
-            .map_err(|error| error.to_string())
-    })
-    .as_ref()
-    .map_err(|error| eyre::eyre!("cannot start bounded catalog read workers: {error}"))
-}
 
 /// One read pass shares held ancestry, never file contents or metadata across
 /// rechecks. On Windows the existing leases prevent rename/reparse swaps;
@@ -1151,6 +1247,8 @@ fn recheck_read_pool() -> Result<&'static rayon::ThreadPool> {
 struct CheckedInputReader {
     #[cfg(windows)]
     directories: super::core_input_leases::DirectoryLeases,
+    #[cfg(windows)]
+    held_files: Option<Vec<fs::File>>,
 }
 
 impl CheckedInputReader {
@@ -1164,11 +1262,25 @@ impl CheckedInputReader {
 
     fn read(&mut self, root: &Path, relative: &str, limit: u64) -> Result<Vec<u8>> {
         let path = self.prepare_path(root, relative)?;
+        #[cfg(windows)]
+        if let Some(held) = &mut self.held_files {
+            use windows::Win32::Storage::FileSystem::FILE_SHARE_READ;
+            let file = fs::OpenOptions::new()
+                .read(true)
+                .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT.0)
+                .share_mode(FILE_SHARE_READ.0)
+                .open(&path)
+                .wrap_err_with(|| format!("cannot hold generated input {relative}"))?;
+            let bytes = read_catalog_file(&file, relative, limit)?;
+            held.push(file);
+            return Ok(bytes);
+        }
         read_prepared_catalog_input(&path, relative, limit)
     }
 
     fn verify_expected(
         &mut self,
+        pool: &rayon::ThreadPool,
         root: &Path,
         inputs: &[(&str, &[u8])],
         phase: &mut ProjectionPreparationPhase<'_>,
@@ -1178,7 +1290,6 @@ impl CheckedInputReader {
             inputs.len(),
             inputs.iter().map(|(_, bytes)| bytes.len() as u64).sum(),
         );
-        let pool = recheck_read_pool()?;
         tracing::info!(
             files = inputs.len(),
             parallel_reads = pool.current_num_threads(),
@@ -1244,6 +1355,10 @@ fn read_prepared_catalog_input(path: &Path, relative: &str, limit: u64) -> Resul
     let file = options
         .open(path)
         .wrap_err_with(|| format!("cannot read catalog-owned input `{relative}`"))?;
+    read_catalog_file(&file, relative, limit)
+}
+
+fn read_catalog_file(file: &fs::File, relative: &str, limit: u64) -> Result<Vec<u8>> {
     let metadata = file.metadata()?;
     ensure!(
         metadata.is_file() && !super::candidate_lock::is_reparse(&metadata),
@@ -1646,6 +1761,67 @@ pub(crate) mod tests {
     }
 
     #[test]
+    #[cfg(any(windows, target_os = "linux"))]
+    fn release_invocation_reads_once_and_rejects_drift() -> Result<()> {
+        let fixture = Fixture::new_for_target("1.19.2");
+        let key = Fixture::key(0, "release");
+        let root = fixture.publish(&key);
+        let metadata = CatalogProjectMetadata::load(CoreCatalog::load(
+            fixture.repository(),
+            fixture.repository(),
+        )?)?;
+        let checks = Rc::new(RefCell::new(Vec::new()));
+        let observed = Rc::clone(&checks);
+        let _scope =
+            source_check_observation::install(move |event| observed.borrow_mut().push(event));
+        let admit = || {
+            collect_catalog_project_from_metadata(&metadata, &key, false)?
+                .admit_release_invocation()
+        };
+        let project = admit()?;
+        for _ in 0..400 {
+            project.recheck_for_invocation()?;
+        }
+        assert_eq!(&*checks.borrow(), &["generated"]);
+        let selected = root.join(JAVA);
+        let previous = fs::read(&selected)?;
+        let mut changed = previous.clone();
+        changed[0] ^= 1;
+        #[cfg(windows)]
+        assert!(fs::write(&selected, &changed).is_err());
+        #[cfg(target_os = "linux")]
+        {
+            let modified = fs::metadata(&selected)?.modified()?;
+            fs::write(&selected, &changed)?;
+            fs::OpenOptions::new()
+                .write(true)
+                .open(&selected)?
+                .set_times(fs::FileTimes::new().set_modified(modified))?;
+            assert!(project.recheck_for_invocation().is_err());
+        }
+        drop(project);
+        fs::write(&selected, &changed)?;
+        assert!(
+            admit().is_err(),
+            "changed input must fail the next admission"
+        );
+        fs::write(&selected, previous)?;
+        let project = admit()?;
+        let added = root.join("src/main/java/Added.java");
+        fs::write(&added, b"class Added {}")?;
+        fs::remove_file(added)?;
+        assert!(
+            project.recheck_for_invocation().is_err(),
+            "membership changed and was restored"
+        );
+        assert!(
+            project.recheck_for_invocation().is_err(),
+            "invalidation stays visible"
+        );
+        Ok(())
+    }
+
+    #[test]
     fn initial_development_check_detects_authored_edit_while_explicit_skip_omits_it() -> Result<()>
     {
         for skip in [false, true] {
@@ -1963,9 +2139,10 @@ pub(crate) mod tests {
             .collect::<Vec<_>>();
         let mut reader = CheckedInputReader::default();
         let mut phase = ProjectionPreparationPhase::start("fixture/mc-1.19.2", "fresh_read_test");
-        reader.verify_expected(root, &expected, &mut phase, "changed")?;
+        let pool = super::super::core_catalog::new_recheck_read_pool()?;
+        reader.verify_expected(&pool, root, &expected, &mut phase, "changed")?;
         phase.complete();
-        assert!(recheck_read_pool()?.current_num_threads() <= 4);
+        assert!(pool.current_num_threads() <= 4);
         #[cfg(windows)]
         assert!(fs::rename(root.join("nested"), root.join("moved")).is_err());
         for relative in ["nested/0099", "nested/0003"] {
@@ -1981,7 +2158,7 @@ pub(crate) mod tests {
         }
         let mut phase = ProjectionPreparationPhase::start("fixture/mc-1.19.2", "fresh_read_test");
         let error = reader
-            .verify_expected(root, &expected, &mut phase, "changed")
+            .verify_expected(&pool, root, &expected, &mut phase, "changed")
             .unwrap_err();
         assert!(error.to_string().contains("nested/0003"), "{error:?}");
         #[cfg(windows)]
@@ -2198,15 +2375,7 @@ pub(crate) mod tests {
         assert!(root.join(JAVA).exists());
         let fixture = Fixture::new();
         let root = fixture.publish(&key);
-        assert!(
-            Command::new("git")
-                .arg("-C")
-                .arg(fixture.temp.path())
-                .args(["add", "-f", "--"])
-                .arg(root.join(JAVA))
-                .status()?
-                .success()
-        );
+        crate::git_fixture::stage_forced(fixture.temp.path(), &root.join(JAVA));
         assert!(fixture.collect(&key)?.check_current().is_err());
         let fixture = Fixture::new();
         let key = Fixture::key(0, "release");

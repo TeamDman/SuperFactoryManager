@@ -57,7 +57,7 @@ The 14 real-cube boundary cases in `Issue610ForgeEnergyGameTestGenerator` passed
 
 Read the exact existing 1.21.1 lockfile and cached Mekanism jar (CurseForge file 5656332, BLAKE3 `1a7f3e07579cd712e3d8599a696f51119107889b`, manifest version 10.7.4). `javap` confirms integer-joule conversions and a default `feConversionRate` of 2.5. Do not substitute the managed Git source provider here: that checkout uses a newer transaction API than this binary.
 
-`scripts/diagnostics/issue-610/MekanismRoundingProbe.java` executes the actual pinned `ForgeEnergyIntegration` class with an in-memory joule store and an explicit 2.5 converter. It uses the package-private converter constructor to avoid a full game bootstrap. Source energy starts at 2500 J (1000 FE). Observed results:
+`platform/cli/sfm-propagate-changes/tests/fixtures/issue610/MekanismRoundingProbe.java` executes the actual pinned `ForgeEnergyIntegration` class with an in-memory joule store and an explicit 2.5 converter. It uses the package-private converter constructor to avoid a full game bootstrap. Source energy starts at 2500 J (1000 FE). Observed results:
 
 | Requested FE | Simulated FE | Executed FE | Remaining J |
 | --- | --- | --- | --- |
@@ -72,7 +72,7 @@ Simulation does not mutate storage. A 1 FE request converts to 2 J after truncat
 Run using Java 21 and the existing 1.21.1 compile classpath (no downloads or lockfile changes):
 
 ```pwsh
-./scripts/diagnostics/issue-610/run.ps1 -JavaHome '<jdk-21>' -CompileArgs '<1.21.1-root>/platform/minecraft/build/sfm-toolchain/project/javac-gametest.args' -OutputDirectory '<scratch>/issue-610-classes'
+sfm-propagate-changes test issue610-rounding --java-home '<jdk-21>' --compile-args '<1.21.1-root>/platform/minecraft/build/sfm-toolchain/project/javac-gametest.args'
 ```
 
 #### SFM source exhaustion investigation
@@ -128,7 +128,7 @@ The report's label 'the output block lied here' is misleading for the reproduced
 
 Recommended separate fix scope: apply limits and negotiate a feasible amount with both capabilities before extraction; account for source extraction granularity as well as destination insertion granularity; bound negotiation; preserve source retention and later-destination progress. Handle unexpected execute-time remainders without silently discarding them. Improve the warning to distinguish stored amount, requested amount, simulated extraction, limited offer, and actual results rather than automatically blaming the output. This is not authorization to implement that change.
 
-Validation: run `scripts/diagnostics/issue-610/run.ps1` as documented above, then `sfm-propagate-changes.exe game-test run-server --branch 1.19.2 --filter "issue_608_*,issue_610_*,mek_energy_*,mekanism_null_io_direction,mekanism_sidedness_linter_*"`.
+Validation: run `sfm-propagate-changes test issue610-rounding` as documented above, then `sfm-propagate-changes.exe game-test run-server --branch 1.19.2 --filter "issue_608_*,issue_610_*,mek_energy_*,mekanism_null_io_direction,mekanism_sidedness_linter_*"`.
 
 Completion criteria: preserve exact report quantities and nearby non-loss controls; measure conservation and progress across 10 ordered destinations; distinguish truthful quantization from a dishonest capability; state that the full Applied Flux/ExtendedAE and Productive Bees runtime remains untested. Characterization tests describe current defects, not fixed behavior.
 

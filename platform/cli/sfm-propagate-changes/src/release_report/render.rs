@@ -25,7 +25,7 @@ const MAX_PNG: u64 = 8 * 1024 * 1024;
 const MAX_HTML: usize = 64 * 1024 * 1024;
 const MAX_ARTICLE_HTML: usize = 32 * 1024 * 1024;
 
-pub(super) fn read_bounded(path: &Path, limit: u64) -> Result<Vec<u8>> {
+pub(crate) fn read_bounded(path: &Path, limit: u64) -> Result<Vec<u8>> {
     let mut bytes = Vec::new();
     fs::File::open(path)?
         .take(limit + 1)

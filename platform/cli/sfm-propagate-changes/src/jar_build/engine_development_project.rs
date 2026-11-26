@@ -46,7 +46,8 @@ fn prepare_development_identity(
         development_neoform_source(&project, profile)?;
     }
     eyre::ensure!(
-        target.receipt.authored_source_inventory_sha256 == project.receipt().authored_source_inventory_sha256
+        target.receipt.authored_source_inventory_sha256
+            == project.receipt().authored_source_inventory_sha256
             && target.receipt.context_identity == project.receipt().context_identity,
         "development preflight lost its checked source owner"
     );
@@ -116,6 +117,8 @@ pub(crate) fn invoke_development_project(
     let derived_cache_root = selected_named_cache_owner(options, &identity, cancellation)?;
     let planning = NativePlanningOptions {
         cache_home: options.cache_home.clone(),
+        host: options.host.clone(),
+        java_trust: options.java_trust.clone(),
         output_name: None,
         derived_cache_root,
         pinned_sdk: options.pinned_sdk.clone(),

@@ -10,6 +10,7 @@ pub mod request;
 pub mod section;
 #[cfg(test)]
 mod tests;
+pub(crate) use render::read_bounded;
 pub use render::render;
 
 pub mod class_entry;

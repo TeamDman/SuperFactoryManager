@@ -77,7 +77,7 @@ impl RunGameTestServerArgs {
         });
         RunCommand::with_run_options(
             self.into_options(BuildMode::Build, app_home, invocation_dir)?
-                .with_cache_home(homes.available_cache_home()),
+                .with_invocation(homes),
             RunKind::GameTestServer,
             RunOptions {
                 game_test_filter: filter,

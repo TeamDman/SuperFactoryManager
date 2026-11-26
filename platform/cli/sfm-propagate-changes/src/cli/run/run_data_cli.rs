@@ -56,7 +56,7 @@ impl RunDataArgs {
         };
         RunCommand::with_run_options(
             self.into_options(BuildMode::Build, app_home, invocation_dir)?
-                .with_cache_home(homes.available_cache_home()),
+                .with_invocation(homes),
             RunKind::Data,
             run_options,
             cancellation_token,

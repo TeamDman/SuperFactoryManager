@@ -11,7 +11,6 @@ use crate::cancellation::CancellationToken;
 use crate::cli::InvocationHomes;
 use crate::cli::jar::BranchSelector;
 use crate::jar_build::engine::select_branch_source_cache;
-use crate::paths::AppHome;
 use crate::paths::CacheHome;
 use crate::paths::InvocationDirectory;
 use facet::Facet;
@@ -36,7 +35,7 @@ impl DependencyArgs {
     ) -> eyre::Result<()> {
         let app_home = homes.app_home();
         match self.command {
-            DependencyCommand::Source(args) => args.invoke(&cancellation_token, app_home),
+            DependencyCommand::Source(args) => args.invoke(&cancellation_token, homes),
             DependencyCommand::Migrate(args) => args.invoke(cancellation_token, app_home),
             DependencyCommand::Artifact(DependencyArtifactArgs {
                 command: super::DependencyArtifactCommand::Import(args),
@@ -51,7 +50,7 @@ impl DependencyArgs {
                     &cancellation_token,
                     app_home,
                 )?;
-                other.invoke(cancellation_token, selected.home(), app_home)
+                other.invoke(cancellation_token, selected.home(), homes)
             }
         }
     }
@@ -114,18 +113,23 @@ impl DependencyCommand {
         self,
         cancellation_token: CancellationToken,
         cache_home: &CacheHome,
-        app_home: &AppHome,
+        homes: &InvocationHomes,
     ) -> eyre::Result<()> {
+        let app_home = homes.app_home();
         match self {
-            Self::Add(args) => args.invoke(&cancellation_token, cache_home, app_home),
+            Self::Add(args) => {
+                args.invoke(&cancellation_token, cache_home, app_home, homes.discovery())
+            }
             Self::Artifact(args) => args.invoke(&cancellation_token, cache_home, app_home),
             Self::Component(args) => args.invoke(&cancellation_token, cache_home, app_home),
             Self::List(args) => args.invoke(cancellation_token, cache_home, app_home),
             Self::Migrate(args) => args.invoke(cancellation_token, app_home),
             Self::Remove(args) => args.invoke(&cancellation_token, cache_home, app_home),
-            Self::Refresh(args) => args.invoke(&cancellation_token, cache_home, app_home),
+            Self::Refresh(args) => {
+                args.invoke(&cancellation_token, cache_home, app_home, homes.discovery())
+            }
             Self::Show(args) => args.invoke(cancellation_token, cache_home, app_home),
-            Self::Source(args) => args.invoke(&cancellation_token, app_home),
+            Self::Source(args) => args.invoke(&cancellation_token, homes),
         }
     }
 }

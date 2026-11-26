@@ -33,6 +33,16 @@ struct SourceTraceReport {
     rendered_sha256: String,
     current_sha256: Option<String>,
     matches_current_template: bool,
+    first_difference: Option<ByteDifference>,
+}
+
+#[derive(Debug, Facet)]
+struct ByteDifference {
+    offset: usize,
+    rendered_bytes: usize,
+    current_bytes: usize,
+    rendered_byte: Option<u8>,
+    current_byte: Option<u8>,
 }
 
 impl SourceTraceArgs {
@@ -51,6 +61,23 @@ fn trace(args: &SourceTraceArgs) -> Result<SourceTraceReport> {
     let (loaded, key) = CoreCatalog::for_project(&root)?;
     let artifact = render_output(&loaded, &key, &args.file)?;
     let current = read_output(&root, &args.file)?;
+    let expected = artifact.output_bytes.as_slice();
+    let first_difference = current.as_deref().and_then(|actual| {
+        let offset = expected
+            .iter()
+            .zip(actual)
+            .position(|(a, b)| a != b)
+            .or_else(|| {
+                (expected.len() != actual.len()).then(|| expected.len().min(actual.len()))
+            })?;
+        Some(ByteDifference {
+            offset,
+            rendered_bytes: expected.len(),
+            current_bytes: actual.len(),
+            rendered_byte: expected.get(offset).copied(),
+            current_byte: actual.get(offset).copied(),
+        })
+    });
     Ok(SourceTraceReport {
         schema: "sfm:source_projection_trace@3".to_owned(),
         minecraft_version: loaded.catalog.entry(&key)?.minecraft_version.clone(),
@@ -59,8 +86,9 @@ fn trace(args: &SourceTraceArgs) -> Result<SourceTraceReport> {
         source_path: artifact.source_path,
         source_sha256: sha256(&artifact.source_bytes),
         rendered_sha256: sha256(&artifact.output_bytes),
-        matches_current_template: current.as_deref() == Some(artifact.output_bytes.as_slice()),
+        matches_current_template: current.is_some() && first_difference.is_none(),
         current_sha256: current.as_deref().map(sha256),
+        first_difference,
     })
 }
 

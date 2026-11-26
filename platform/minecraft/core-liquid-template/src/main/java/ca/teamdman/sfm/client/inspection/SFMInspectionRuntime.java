@@ -89,29 +89,19 @@ public final class SFMInspectionRuntime {
         Path output = requestFile.resolveSibling(requestFile.getFileName() + ".result.json");
         Path log = requestFile.resolveSibling(requestFile.getFileName() + ".log");
         Process process = null;
-        Path classDirectory = null;
         try {
-            String producer = System.getProperty("sfm.inspection.classProducer", "");
-            if (wrapper.has("Jar") && !producer.isBlank() && Files.isRegularFile(old) && Files.isRegularFile(newer)) {
-                classDirectory = Files.createTempDirectory(scratch, "sfm-inspection-classes-");
-                boolean windows = System.getProperty("os.name", "").startsWith("Windows");
-                Path javap = Path.of(System.getProperty("java.home"), "bin", windows ? "javap.exe" : "javap");
-                process = new ProcessBuilder(System.getProperty("sfm.inspection.python", windows ? "python" : "python3"),
-                        producer, "--old", old.toString(), "--new", newer.toString(), "--javap", javap.toString(),
-                        "--output", classDirectory.toString()).redirectOutput(ProcessBuilder.Redirect.DISCARD).redirectError(log.toFile()).start();
-                if (!process.waitFor(120, TimeUnit.SECONDS)) throw new java.io.IOException("Class evidence exceeded 120 seconds");
-                if (process.exitValue() != 0) {
-                    try (var stream = Files.newInputStream(log)) {
-                        throw new java.io.IOException("Class evidence producer failed: " + new String(stream.readNBytes(4096), StandardCharsets.UTF_8));
-                    }
-                }
-                input.addProperty("class_evidence", classDirectory.resolve("classes/pair.json").toString());
-            }
             Files.writeString(requestFile, request.toString(), StandardCharsets.UTF_8);
             String executable = System.getProperty("sfm.inspection.executable",
                     System.getProperty("os.name", "").startsWith("Windows") ? "sfm-propagate-changes.exe" : "sfm-propagate-changes");
-            process = new ProcessBuilder(executable, "--output-format", "json", "source", "inspect-prepare",
-                    "--request", requestFile.toString(), "--output", output.toString())
+            var command = new ArrayList<>(List.of(executable, "--output-format", "json", "source", "inspect-prepare",
+                    "--request", requestFile.toString(), "--output", output.toString()));
+            if (wrapper.has("Jar")) {
+                String override = System.getProperty("sfm.inspection.javap", "");
+                boolean windows = System.getProperty("os.name", "").startsWith("Windows");
+                Path javap = override.isBlank() ? Path.of(System.getProperty("java.home"), "bin", windows ? "javap.exe" : "javap") : Path.of(override);
+                if (!override.isBlank() || Files.isRegularFile(javap)) command.addAll(List.of("--javap", javap.toString()));
+            }
+            process = new ProcessBuilder(command)
                     .redirectOutput(ProcessBuilder.Redirect.DISCARD).redirectError(log.toFile()).start();
             if (!process.waitFor(120, TimeUnit.SECONDS)) throw new java.io.IOException("Comparison exceeded 120 seconds");
             if (process.exitValue() != 0) {
@@ -126,9 +116,6 @@ public final class SFMInspectionRuntime {
                 if (!process.waitFor(2, TimeUnit.SECONDS)) { process.descendants().forEach(ProcessHandle::destroyForcibly); process.destroyForcibly(); }
             }
             Files.deleteIfExists(requestFile); Files.deleteIfExists(output); Files.deleteIfExists(log);
-            if (classDirectory != null) try (var paths = Files.walk(classDirectory)) {
-                for (Path path : paths.sorted(Comparator.reverseOrder()).toList()) Files.deleteIfExists(path);
-            }
         }
     }
     private static com.google.gson.JsonObject directory(Path path) {

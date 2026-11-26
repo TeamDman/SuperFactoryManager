@@ -26,14 +26,15 @@ use gix::open::Options;
 use gix::refs::FullNameRef;
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
+#[cfg(test)]
 use std::env::vars_os;
 use std::fs;
 use std::io::ErrorKind;
 use std::iter::once;
 use std::path::Path;
 use std::path::PathBuf;
+#[cfg(test)]
 use std::process::Command;
-use std::process::Output;
 use std::str::from_utf8;
 
 const REPORT_SCHEMA: &str = "sfm:source_release_tag_preflight@1";
@@ -149,9 +150,10 @@ impl ReleaseTagPreflightArgs {
         let (local_tag_state, local_tag_object_id) = inspect_local_tag(&root, &local_tag, &head)?;
         ensure_unconcealed_index(&root)?;
         ensure!(
-            git_text(
-                &root,
-                &["status", "--porcelain=v1", "--untracked-files=all"]
+            crate::git_read::working_tree_status(
+                &preflight_repository(&root)?,
+                gix::status::UntrackedFiles::Files,
+                &[]
             )?
             .is_empty(),
             "reviewed release worktree changed during local tag preflight"
@@ -206,7 +208,8 @@ fn ensure_reviewed_release_checkout(
     );
     ensure_unconcealed_index(root)?;
     ensure!(
-        git_text(root, &["status", "--porcelain=v1", "--untracked-files=all"])?.is_empty(),
+        crate::git_read::working_tree_status(&repository, gix::status::UntrackedFiles::Files, &[])?
+            .is_empty(),
         "reviewed release worktree is not clean"
     );
     let common_dir = repository.common_dir();
@@ -294,6 +297,7 @@ fn preflight_repository(root: &Path) -> Result<gix::Repository> {
         ]),
     )?;
     let _ = repository.clear_namespace();
+    repository.objects.ignore_replacements = true;
     Ok(repository)
 }
 
@@ -464,21 +468,6 @@ fn git_revision_file(git: &OracleGitRepository, revision: &str, relative: &str) 
         .bytes)
 }
 
-fn git_text(root: &Path, args: &[&str]) -> Result<String> {
-    Ok(String::from_utf8(git_bytes(root, args)?)?.trim().to_owned())
-}
-
-fn git_bytes(root: &Path, args: &[&str]) -> Result<Vec<u8>> {
-    let output = git_output(root, args)?;
-    ensure!(
-        output.status.success(),
-        "git {:?} failed: {}",
-        args,
-        String::from_utf8_lossy(&output.stderr).trim()
-    );
-    Ok(output.stdout)
-}
-
 /// Compare committed identities, descending only along the excluded path.
 /// Unchanged subtrees are constant-time; modes are part of the identity.
 fn trees_equal_except(
@@ -541,13 +530,7 @@ fn trees_equal_except(
     Ok(true)
 }
 
-fn git_output(root: &Path, args: &[&str]) -> Result<Output> {
-    sanitized_git_command(root, &[])
-        .args(args)
-        .output()
-        .wrap_err_with(|| format!("could not run git {args:?}"))
-}
-
+#[cfg(test)]
 fn sanitized_git_command(root: &Path, injected_git_env: &[(&str, &str)]) -> Command {
     let mut command = Command::new("git");
     // Remove inherited repository/index/replace-object overrides. `git -C`
@@ -589,17 +572,6 @@ mod tests {
     use crate::source_projection::candidate_lock::tests::Fixture;
     use crate::source_projection::candidate_lock::tests::FixtureSeed;
     use gix::objs::tree::EntryKind;
-
-    fn git(repo: &Path, args: &[&str]) -> String {
-        let output = git_output(repo, args).unwrap();
-        assert!(
-            output.status.success(),
-            "git {:?}: {}",
-            args,
-            String::from_utf8_lossy(&output.stderr)
-        );
-        String::from_utf8(output.stdout).unwrap().trim().to_owned()
-    }
 
     #[test]
     fn ancestry_follows_merge_parents_and_rejects_unrelated_or_missing_commits() {
@@ -741,7 +713,7 @@ mod tests {
         .unwrap();
         let completion_manifest_sha256 =
             sha256(&fs::read(package_root.join("release-package.json")).unwrap());
-        let reviewed_release_commit = git(fixture.repo(), &["rev-parse", "HEAD"]);
+        let reviewed_release_commit = crate::git_fixture::head(fixture.repo());
         let repo_root = fixture.repo().to_path_buf();
         (
             fixture,
@@ -771,13 +743,10 @@ mod tests {
             }
             fs::write(destination.join(MANIFEST_FILE), manifest_bytes).unwrap();
         }
-        git(fixture.repo(), &["add", "--", GENERATED_ROOTS]);
+        crate::git_fixture::stage(fixture.repo(), GENERATED_ROOTS);
         fixture.stage_executable_wrappers(GENERATED_ROOTS);
-        git(
-            fixture.repo(),
-            &["commit", "-qm", "promote synthetic release"],
-        );
-        git(fixture.repo(), &["rev-parse", "HEAD"])
+        crate::git_fixture::commit(fixture.repo(), "promote synthetic release");
+        crate::git_fixture::head(fixture.repo())
     }
 
     #[test]
@@ -820,11 +789,12 @@ mod tests {
             fs::read_dir(&args.package_root).unwrap().count(),
             package_entries
         );
-        assert!(git(fixture.repo(), &["status", "--porcelain"]).is_empty());
+        assert!(crate::git_fixture::clean(fixture.repo()));
 
-        git(
+        crate::git_fixture::point_ref(
             fixture.repo(),
-            &["tag", "4.35.0-1.21.0", &args.reviewed_release_commit],
+            "refs/tags/4.35.0-1.21.0",
+            &args.reviewed_release_commit,
         );
         let report = args
             .clone()
@@ -836,16 +806,11 @@ mod tests {
             Some(args.reviewed_release_commit.clone())
         );
 
-        git(
+        crate::git_fixture::annotated_tag(
             fixture.repo(),
-            &[
-                "tag",
-                "-a",
-                "4.35.0-1.19.2",
-                "-m",
-                "synthetic annotated release tag",
-                &args.reviewed_release_commit,
-            ],
+            "4.35.0-1.19.2",
+            &args.reviewed_release_commit,
+            "synthetic annotated release tag",
         );
         args.target_id = "1.19.2".to_owned();
         let annotated = args
@@ -858,9 +823,10 @@ mod tests {
             Some(args.reviewed_release_commit.clone())
         );
 
-        git(
+        crate::git_fixture::point_ref(
             fixture.repo(),
-            &["tag", "4.35.0-1.20.1", &fixture.lock().source_commit],
+            "refs/tags/4.35.0-1.20.1",
+            &fixture.lock().source_commit,
         );
         args.target_id = "1.20.1".to_owned();
         assert!(
@@ -904,9 +870,9 @@ mod tests {
 
         let extra = generated.parent().unwrap().join("Unowned.java");
         fs::write(&extra, b"class Unowned {}\n").unwrap();
-        git(fixture.repo(), &["add", "--", GENERATED_ROOTS]);
-        git(fixture.repo(), &["commit", "-qm", "commit unowned input"]);
-        args.reviewed_release_commit = git(fixture.repo(), &["rev-parse", "HEAD"]);
+        crate::git_fixture::stage(fixture.repo(), GENERATED_ROOTS);
+        crate::git_fixture::commit(fixture.repo(), "commit unowned input");
+        args.reviewed_release_commit = crate::git_fixture::head(fixture.repo());
         assert!(
             args.clone()
                 .preflight_in(&CancellationToken::new())
@@ -915,9 +881,9 @@ mod tests {
                 .contains("HEAD tree does not exactly match provenance-owned paths")
         );
         fs::remove_file(extra).unwrap();
-        git(fixture.repo(), &["add", "--", GENERATED_ROOTS]);
-        git(fixture.repo(), &["commit", "-qm", "remove unowned input"]);
-        args.reviewed_release_commit = git(fixture.repo(), &["rev-parse", "HEAD"]);
+        crate::git_fixture::stage(fixture.repo(), GENERATED_ROOTS);
+        crate::git_fixture::commit(fixture.repo(), "remove unowned input");
+        args.reviewed_release_commit = crate::git_fixture::head(fixture.repo());
 
         let unselected_jar = args.package_root.join("SFM-MC26.1.2-4.35.0.jar");
         let original_jar = fs::read(&unselected_jar).unwrap();
@@ -932,9 +898,9 @@ mod tests {
         fs::write(unselected_jar, original_jar).unwrap();
 
         fs::write(&generated, b"committed changed output\n").unwrap();
-        git(fixture.repo(), &["add", "--", GENERATED_ROOTS]);
-        git(fixture.repo(), &["commit", "-qm", "drift generated output"]);
-        args.reviewed_release_commit = git(fixture.repo(), &["rev-parse", "HEAD"]);
+        crate::git_fixture::stage(fixture.repo(), GENERATED_ROOTS);
+        crate::git_fixture::commit(fixture.repo(), "drift generated output");
+        args.reviewed_release_commit = crate::git_fixture::head(fixture.repo());
         assert!(
             args.clone()
                 .preflight_in(&CancellationToken::new())
@@ -947,12 +913,9 @@ mod tests {
             &generated,
         )
         .unwrap();
-        git(fixture.repo(), &["add", "--", GENERATED_ROOTS]);
-        git(
-            fixture.repo(),
-            &["commit", "-qm", "restore generated output"],
-        );
-        args.reviewed_release_commit = git(fixture.repo(), &["rev-parse", "HEAD"]);
+        crate::git_fixture::stage(fixture.repo(), GENERATED_ROOTS);
+        crate::git_fixture::commit(fixture.repo(), "restore generated output");
+        args.reviewed_release_commit = crate::git_fixture::head(fixture.repo());
         assert!(args.clone().preflight_in(&CancellationToken::new()).is_ok());
 
         fs::write(
@@ -962,8 +925,8 @@ mod tests {
             b"class Candidate { int changed; }\n",
         )
         .unwrap();
-        git(fixture.repo(), &["add", "--", "platform/minecraft/src"]);
-        git(fixture.repo(), &["commit", "-qm", "change authored input"]);
+        crate::git_fixture::stage(fixture.repo(), "platform/minecraft/src");
+        crate::git_fixture::commit(fixture.repo(), "change authored input");
         assert!(
             args.clone()
                 .preflight_in(&CancellationToken::new())
@@ -971,7 +934,7 @@ mod tests {
                 .to_string()
                 .contains("current HEAD differs")
         );
-        args.reviewed_release_commit = git(fixture.repo(), &["rev-parse", "HEAD"]);
+        args.reviewed_release_commit = crate::git_fixture::head(fixture.repo());
         assert!(
             args.preflight_in(&CancellationToken::new())
                 .unwrap_err()
@@ -988,15 +951,17 @@ mod tests {
         let generated = fixture.repo().join(&relative);
         let original = fs::read(&generated).unwrap();
         fs::write(&generated, b"different committed output\n").unwrap();
-        git(fixture.repo(), &["add", "--", &relative]);
-        git(fixture.repo(), &["commit", "-qm", "drift a committed blob"]);
-        args.reviewed_release_commit = git(fixture.repo(), &["rev-parse", "HEAD"]);
+        crate::git_fixture::stage(fixture.repo(), &relative);
+        crate::git_fixture::commit(fixture.repo(), "drift a committed blob");
+        args.reviewed_release_commit = crate::git_fixture::head(fixture.repo());
         fs::write(&generated, original).unwrap();
-        git(
+        crate::git_fixture::set_index_flag(
             fixture.repo(),
-            &["update-index", "--assume-unchanged", "--", &relative],
+            &relative,
+            gix::index::entry::Flags::ASSUME_VALID,
+            true,
         );
-        assert!(git(fixture.repo(), &["status", "--porcelain"]).is_empty());
+        assert!(crate::git_fixture::clean(fixture.repo()));
         assert!(
             args.preflight_in(&CancellationToken::new())
                 .unwrap_err()
@@ -1012,15 +977,17 @@ mod tests {
         let relative = format!("{GENERATED_ROOTS}/1.21.0/src/main/java/Hidden.java");
         let extra = fixture.repo().join(&relative);
         fs::write(&extra, b"class Hidden {}\n").unwrap();
-        git(fixture.repo(), &["add", "--", &relative]);
-        git(fixture.repo(), &["commit", "-qm", "commit hidden input"]);
-        args.reviewed_release_commit = git(fixture.repo(), &["rev-parse", "HEAD"]);
-        git(
+        crate::git_fixture::stage(fixture.repo(), &relative);
+        crate::git_fixture::commit(fixture.repo(), "commit hidden input");
+        args.reviewed_release_commit = crate::git_fixture::head(fixture.repo());
+        crate::git_fixture::set_index_flag(
             fixture.repo(),
-            &["update-index", "--skip-worktree", "--", &relative],
+            &relative,
+            gix::index::entry::Flags::SKIP_WORKTREE,
+            true,
         );
         fs::remove_file(extra).unwrap();
-        assert!(git(fixture.repo(), &["status", "--porcelain"]).is_empty());
+        assert!(crate::git_fixture::clean(fixture.repo()));
         assert!(
             args.preflight_in(&CancellationToken::new())
                 .unwrap_err()
@@ -1035,16 +1002,18 @@ mod tests {
         args.reviewed_release_commit = promoted_commit(&fixture);
         assert!(args.clone().preflight_in(&CancellationToken::new()).is_ok());
         let relative = "platform/minecraft/src/main/java/Candidate.java";
-        git(
+        crate::git_fixture::set_index_flag(
             fixture.repo(),
-            &["update-index", "--assume-unchanged", "--", relative],
+            relative,
+            gix::index::entry::Flags::ASSUME_VALID,
+            true,
         );
         fs::write(
             fixture.repo().join(relative),
             b"class Candidate { int hidden; }\n",
         )
         .unwrap();
-        assert!(git(fixture.repo(), &["status", "--porcelain"]).is_empty());
+        assert!(crate::git_fixture::clean(fixture.repo()));
         assert!(
             args.preflight_in(&CancellationToken::new())
                 .unwrap_err()
@@ -1058,11 +1027,13 @@ mod tests {
         let (fixture, mut args) = packaged_candidate();
         args.reviewed_release_commit = promoted_commit(&fixture);
         assert!(args.clone().preflight_in(&CancellationToken::new()).is_ok());
-        git(
+        crate::git_fixture::set_index_flag(
             fixture.repo(),
-            &["update-index", "--skip-worktree", "--", ".gitignore"],
+            ".gitignore",
+            gix::index::entry::Flags::SKIP_WORKTREE,
+            true,
         );
-        assert!(git(fixture.repo(), &["status", "--porcelain"]).is_empty());
+        assert!(crate::git_fixture::clean(fixture.repo()));
         assert!(
             args.preflight_in(&CancellationToken::new())
                 .unwrap_err()
@@ -1094,12 +1065,9 @@ mod tests {
         let tag_ref = format!("refs/tags/{local_tag}");
         let source_commit = fixture.lock().source_commit.clone();
 
-        git(fixture.repo(), &["tag", local_tag, &source_commit]);
-        let stale_object = git(fixture.repo(), &["rev-parse", &tag_ref]);
-        git(
-            fixture.repo(),
-            &["tag", "-f", local_tag, &reviewed_release_commit],
-        );
+        crate::git_fixture::point_ref(fixture.repo(), &tag_ref, &source_commit);
+        let stale_object = crate::git_fixture::reference(fixture.repo(), &tag_ref);
+        crate::git_fixture::point_ref(fixture.repo(), &tag_ref, &reviewed_release_commit);
         assert!(
             inspect_captured_local_tag(
                 fixture.repo(),
@@ -1112,8 +1080,8 @@ mod tests {
             .contains("does not point to reviewed release commit")
         );
 
-        let matching_object = git(fixture.repo(), &["rev-parse", &tag_ref]);
-        git(fixture.repo(), &["tag", "-f", local_tag, &source_commit]);
+        let matching_object = crate::git_fixture::reference(fixture.repo(), &tag_ref);
+        crate::git_fixture::point_ref(fixture.repo(), &tag_ref, &source_commit);
         assert!(
             inspect_captured_local_tag(
                 fixture.repo(),
@@ -1144,8 +1112,8 @@ mod tests {
     fn git_probes_ignore_inherited_git_identity_and_disable_optional_writes() {
         let fixture = tempfile::tempdir().unwrap();
         let other = tempfile::tempdir().unwrap();
-        git(fixture.path(), &["init", "-q"]);
-        git(other.path(), &["init", "-q"]);
+        crate::git_fixture::init(fixture.path());
+        crate::git_fixture::init(other.path());
         let other_git_dir = other.path().join(".git").display().to_string();
         let mut command = sanitized_git_command(
             fixture.path(),

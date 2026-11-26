@@ -218,6 +218,8 @@ pub(crate) fn invoke_named_jar(
     let derived_cache_root = selected_named_cache_owner(options, &identity, cancellation)?;
     let planning = NativePlanningOptions {
         cache_home: options.cache_home.clone(),
+        host: options.host.clone(),
+        java_trust: options.java_trust.clone(),
         output_name: output_name.map(str::to_owned),
         derived_cache_root,
         pinned_sdk: options.pinned_sdk.clone(),
@@ -780,6 +782,7 @@ impl ExecutionContext<'_> {
             return Ok(None);
         }
         Ok(Some(acquire_artifact_path_read_lock_cancellable(
+            self.plan.cache_owner.as_deref(),
             path,
             &self.cancellation_token,
         )?))
@@ -873,7 +876,7 @@ impl ExecutionContext<'_> {
             self.recheck_named_package_admission(Some(&admission))?;
             return Ok(Some(admission));
         }
-        refuse_specialsource_jvm_overrides(|name| env::var_os(name))?;
+        refuse_specialsource_jvm_overrides(|name| self.plan.host.value(name))?;
         let resolver = self.plan.resolver(&self.cancellation_token)?;
         let classpath = self.package_reobfuscation_classpath(&resolver)?;
         eyre::ensure!(
@@ -1198,9 +1201,9 @@ impl ExecutionContext<'_> {
             specialsource_path_utf16_units(&self.plan.java.executable)? < 260,
             "named Jar requires verified normal short SDK executable spelling"
         );
-        refuse_specialsource_jvm_overrides(|name| env::var_os(name))?;
+        refuse_specialsource_jvm_overrides(|name| self.plan.host.value(name))?;
         create_specialsource_diagnostic_directory(&project_root, diagnostic)?;
-        let scratch = RetainedSpecialSourceScratch::create()?;
+        let scratch = RetainedSpecialSourceScratch::create(self.plan.host.temporary_directory()?)?;
         let full_classpath = dedup_paths_preserve_order(
             once(tool.cache_path.clone())
                 .chain(classpath.iter().cloned())
@@ -1225,8 +1228,10 @@ impl ExecutionContext<'_> {
         let console_log =
             NamedPackageDiagnosticFile::create(&project_root, diagnostic, "console_log")?;
         let transport = java_tool_argfile_transport(contents.as_bytes())?;
-        let java_trust =
-            super::java_trust::JavaTrust::from_environment_for_major(self.plan.java.major_version)?;
+        let java_trust = self
+            .plan
+            .java_trust
+            .for_major(self.plan.java.major_version)?;
         let mut receipt = NamedPackageLaunchReceipt::prepared(
             self,
             &files,
@@ -1239,7 +1244,7 @@ impl ExecutionContext<'_> {
             writer_output,
         )?;
         receipt.java_trust_sha256 = java_trust
-            .as_ref()
+            .as_deref()
             .map(super::java_trust::JavaTrust::identity);
         receipt.persist()?;
         let preflight = (|| {
@@ -1247,7 +1252,7 @@ impl ExecutionContext<'_> {
             project.recheck(false)?;
             self.plan.recheck_named_sdk()?;
             self.require_named_package_paths()?;
-            refuse_specialsource_jvm_overrides(|name| env::var_os(name))?;
+            refuse_specialsource_jvm_overrides(|name| self.plan.host.value(name))?;
             for (_, file) in &files {
                 file.recheck()?;
             }
@@ -1281,6 +1286,7 @@ impl ExecutionContext<'_> {
             return Err(error);
         }
         let mut command = Command::new(&self.plan.java.executable);
+        self.plan.host.configure_java_process(&mut command);
         if let Some(trust) = &java_trust {
             trust.apply_java(&mut command)?;
         }
@@ -1298,7 +1304,7 @@ impl ExecutionContext<'_> {
                 observer_error = receipt.persist_secondary();
             },
         );
-        super::java_trust::JavaTrust::recheck_optional(java_trust.as_ref())?;
+        super::java_trust::JavaTrust::recheck_optional(java_trust.as_deref())?;
         let output = match output {
             Ok(output) => output,
             Err(error) => {

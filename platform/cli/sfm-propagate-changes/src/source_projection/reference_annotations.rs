@@ -24,9 +24,27 @@ pub(super) fn associations_with_bindings(
     bindings: &Bindings,
 ) -> eyre::Result<ReferenceAssociations> {
     let prepared = super::PreparedSource::parse(source)?;
+    from_prepared(
+        &prepared,
+        source_path,
+        &sha256(raw),
+        context,
+        bindings,
+        &sha256(facet_json::to_string(context)?.as_bytes()),
+    )
+}
+
+pub(super) fn from_prepared(
+    prepared: &super::PreparedSource,
+    source_path: &str,
+    source_identity: &str,
+    context: &ProjectionContext,
+    bindings: &Bindings,
+    context_identity: &str,
+) -> eyre::Result<ReferenceAssociations> {
     let mut conditions = BTreeMap::new();
     let mut unique = BTreeMap::new();
-    if let super::PreparedSource::Template(template) = &prepared {
+    if let super::PreparedSource::Template(template) = prepared {
         for (name, line) in &template.referenced_conditions {
             let enabled = bindings
                 .boolean(name)
@@ -43,8 +61,8 @@ pub(super) fn associations_with_bindings(
         schema: "sfm:related-references@1".into(),
         references,
         projection_key: context.projection_key.clone(),
-        context_sha256: sha256(facet_json::to_string(context)?.as_bytes()),
+        context_sha256: context_identity.to_owned(),
         conditions,
-        declarations: BTreeMap::from([(source_path.into(), sha256(raw))]),
+        declarations: BTreeMap::from([(source_path.into(), source_identity.to_owned())]),
     })
 }

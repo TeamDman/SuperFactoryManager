@@ -2200,6 +2200,7 @@ sys.stdout.buffer.write(b.getvalue())"#;
         assert!(home.join("bin/java.exe").is_file());
         assert!(home.join("bin/javac.exe").is_file());
         let resolved = crate::jdk::resolve_java_for_lockfile(
+            &Default::default(),
             None,
             Some(&[pin.clone()]),
             17,

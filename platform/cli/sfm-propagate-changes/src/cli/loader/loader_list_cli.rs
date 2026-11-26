@@ -24,12 +24,17 @@ impl LoaderListArgs {
     /// # Errors
     ///
     /// Returns an error if build plans or Prism metadata cannot be read.
-    pub fn invoke(self, app_home: &AppHome, cache_home: &CacheHome) -> eyre::Result<()> {
+    pub fn invoke(
+        self,
+        host: &crate::jar_build::HostEnvironment,
+        app_home: &AppHome,
+        cache_home: &CacheHome,
+    ) -> eyre::Result<()> {
         let query = self.branch.into_query(app_home)?;
         let targets = select_required_worktree_targets(&query, app_home)?;
         stdout_line("branch\tmc\tloader\tpinned\trecommended\tlatest\tselected\tjava\tjava_path")?;
         for target in targets {
-            let report = loader_report_for_target(&target, self.loader, cache_home)?;
+            let report = loader_report_for_target(host, &target, self.loader, cache_home)?;
             stdout_line(format!(
                 "{}\t{}\t{} ({})\t{}\t{}\t{}\t{}\t{}\t{}",
                 report.branch,

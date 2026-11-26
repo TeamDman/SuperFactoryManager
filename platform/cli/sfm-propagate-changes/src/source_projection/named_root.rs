@@ -244,17 +244,17 @@ fn inspect_destination_chain(root: &Path, relative: &Path) -> Result<()> {
 }
 
 #[tracing::instrument(name = "catalog.git_policy_open", skip_all)]
-fn policy_repository(root: &Path) -> Result<gix::Repository> {
+pub(super) fn policy_repository(root: &Path) -> Result<gix::Repository> {
     // Preserve user/system ignore configuration, but never inherit repository,
     // index, namespace or object-database redirection through GIT_* variables.
 
     let mut permissions = Permissions::isolated();
     permissions.config = open_permissions::Config::all();
     permissions.config.env = false;
-    permissions.config.git_binary = true;
     permissions.env.home = Permission::Allow;
     permissions.env.xdg_config_home = Permission::Allow;
-    let repository = gix::open_opts(root, Options::default().permissions(permissions))?;
+    let mut repository = gix::open_opts(root, Options::default().permissions(permissions))?;
+    repository.objects.ignore_replacements = true;
     let reported = repository
         .workdir()
         .ok_or_else(|| eyre::eyre!("catalog generation requires a Git worktree"))?;
@@ -365,17 +365,7 @@ mod tests {
         }
 
         fn with_temp(temp: tempfile::TempDir) -> Self {
-            let init = Command::new("git")
-                .arg("-C")
-                .arg(temp.path())
-                .args(["init", "--quiet"])
-                .output()
-                .unwrap();
-            assert!(
-                init.status.success(),
-                "Git fixture failed: {}",
-                String::from_utf8_lossy(&init.stderr)
-            );
+            crate::git_fixture::init(temp.path());
             let catalog = ProjectionDefinitions::from_json(r#"{
                 "release-looking/custom":{"minecraft_version":"1.19.2","mod_version":"4.34.0","environment":"dev","features":[]},
                 "sfm-dev/custom":{"minecraft_version":"1.21","mod_version":"4.34.0","environment":"release","features":[]}

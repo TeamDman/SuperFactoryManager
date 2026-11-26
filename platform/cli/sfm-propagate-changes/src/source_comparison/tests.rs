@@ -6,10 +6,7 @@ use crate::source_projection::oracle_compare::ComparisonPolicy;
 use crate::source_projection::provenance::sha256;
 use std::collections::BTreeMap;
 use std::fs;
-use std::io::Write as _;
 use std::path::Path;
-use std::process::Command;
-use std::process::Stdio;
 
 fn request(left: ComparisonInput, right: ComparisonInput) -> ComparisonRequest {
     ComparisonRequest {
@@ -32,59 +29,12 @@ fn write(root: &Path, path: &str, bytes: &[u8]) {
     fs::create_dir_all(path.parent().unwrap()).unwrap();
     fs::write(path, bytes).unwrap();
 }
-fn git(root: &Path, args: &[&str], input: Option<&[u8]>) -> String {
-    let mut child = Command::new("git")
-        .arg("-C")
-        .arg(root)
-        .args([
-            "-c",
-            "user.name=Comparison fixture",
-            "-c",
-            "user.email=fixture@example.invalid",
-            "-c",
-            "commit.gpgSign=false",
-        ])
-        .args(args)
-        .env_remove("GIT_DIR")
-        .env_remove("GIT_WORK_TREE")
-        .env_remove("GIT_INDEX_FILE")
-        .env("GIT_AUTHOR_NAME", "Comparison fixture")
-        .env("GIT_AUTHOR_EMAIL", "fixture@example.invalid")
-        .env("GIT_COMMITTER_NAME", "Comparison fixture")
-        .env("GIT_COMMITTER_EMAIL", "fixture@example.invalid")
-        .stdin(if input.is_some() {
-            Stdio::piped()
-        } else {
-            Stdio::null()
-        })
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .unwrap();
-    if let Some(bytes) = input {
-        child.stdin.take().unwrap().write_all(bytes).unwrap();
-    }
-    let result = child.wait_with_output().unwrap();
-    assert!(
-        result.status.success(),
-        "{}",
-        String::from_utf8_lossy(&result.stderr)
-    );
-    String::from_utf8(result.stdout).unwrap().trim().to_owned()
-}
 fn pinned_fixture(root: &Path, bytes: &[u8]) -> (ComparisonInput, String) {
-    git(root, &["init", "--quiet"], None);
-    let blob = git(root, &["hash-object", "-w", "--stdin"], Some(bytes));
-    let tree = git(
-        root,
-        &["mktree"],
-        Some(format!("100644 blob {blob}\tA.txt\n").as_bytes()),
-    );
-    let commit = git(
-        root,
-        &["commit-tree", &tree, "-m", "synthetic comparison fixture"],
-        None,
-    );
+    crate::git_fixture::init(root);
+    write(root, "A.txt", bytes);
+    crate::git_fixture::stage(root, "A.txt");
+    let commit = crate::git_fixture::commit(root, "synthetic comparison fixture");
+    let blob = crate::git_fixture::object_at(root, &commit, "A.txt").to_string();
     (
         ComparisonInput::PinnedGit {
             repository: root.to_str().unwrap().to_owned(),

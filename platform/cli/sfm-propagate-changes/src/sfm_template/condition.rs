@@ -10,11 +10,14 @@ const MAX_TERMS: usize = 32;
 
 /// Disjunction of conjunctions of boolean fields. AND binds more tightly than OR.
 #[derive(Clone, Debug, Eq, Facet, PartialEq)]
+#[facet(opaque, proxy = String)]
 pub(crate) struct Condition {
+    // Inventory identities include the original spelling, including whitespace.
+    source: String,
     groups: Vec<Vec<Flag>>,
 }
 
-#[derive(Clone, Debug, Eq, Facet, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 struct Flag {
     path: String,
     negated: bool,
@@ -48,8 +51,10 @@ impl<'a> Token<'a> {
     }
 }
 
-impl Condition {
-    pub(crate) fn parse(source: &str) -> Result<Self> {
+impl TryFrom<String> for Condition {
+    type Error = eyre::Report;
+
+    fn try_from(source: String) -> Result<Self> {
         let mut tokens = source.split_whitespace().map(Token::lex);
         let mut groups = Vec::new();
         let mut group = Vec::new();
@@ -66,7 +71,7 @@ impl Condition {
                 Some(Token::Or) => groups.push(take(&mut group)),
                 None => {
                     groups.push(group);
-                    return Ok(Self { groups });
+                    return Ok(Self { source, groups });
                 }
                 Some(Token::Flag { .. }) => {
                     return Err(eyre!("expected 'and' or 'or' between fields"));
@@ -74,6 +79,18 @@ impl Condition {
             }
         }
         Err(eyre!("condition exceeds {MAX_TERMS} boolean fields"))
+    }
+}
+
+impl From<&Condition> for String {
+    fn from(condition: &Condition) -> Self {
+        condition.source.clone()
+    }
+}
+
+impl Condition {
+    pub(crate) fn parse(source: &str) -> Result<Self> {
+        Self::try_from(source.to_owned())
     }
 
     pub(crate) fn operands(&self) -> impl Iterator<Item = &str> {

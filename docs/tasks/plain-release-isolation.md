@@ -133,8 +133,10 @@ receipts under `plain-release-isolation-20261025/` are preserved unchanged.
 
 ## Reproduce
 
-Use a new output directory on each run. These commands require existing Git
-witness objects and the existing CLI; they perform no installs or downloads.
+The historical comparisons below use the scripts and CLI source at Git revision
+`a51be0e53`. Run them from a detached worktree at that revision with the recorded
+inputs and a new output directory. For a current checkout use the release
+distance comparison and `source project verify`.
 
 ```bash
 python3 scripts/issue610-cross-version/verify-release-isolation.py \

@@ -25,7 +25,6 @@ fn release_commands() -> Vec<Vec<&'static str>> {
         }
     }
     commands.push(vec!["jar", "collect"]);
-    commands.push(vec!["git", "tag"]);
     commands
 }
 
@@ -34,6 +33,14 @@ fn parse(arguments: &[&str]) -> Result<Cli> {
         .into_result()
         .map(|parsed| parsed.get_silent())
         .map_err(|error| eyre::eyre!("release admission fixture did not parse: {error:?}"))
+}
+
+#[test]
+fn bulk_branch_commands_are_retired_and_status_remains_available() {
+    for verb in ["merge", "add", "commit", "tag", "push"] {
+        assert!(parse(&["git", verb]).is_err(), "{verb}");
+    }
+    assert!(parse(&["git", "status"]).is_ok());
 }
 
 fn homes(root: &Path) -> InvocationHomes {
@@ -87,7 +94,7 @@ fn every_legacy_release_route_rejects_catalog_cwd_before_configuration_or_select
     let invocation_dir = InvocationDirectory::new(&invocation)?;
     let before = snapshot(temporary.path())?;
     let commands = release_commands();
-    assert_eq!(commands.len(), 12);
+    assert_eq!(commands.len(), 11);
     for arguments in commands {
         let cli = parse(&arguments)?;
         assert!(!cli.defers_file_logging());

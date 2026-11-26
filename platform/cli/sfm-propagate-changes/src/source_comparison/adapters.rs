@@ -6,11 +6,8 @@ use crate::cancellation::CancellationToken;
 use crate::source_projection::candidate_lock::checked_directory;
 use crate::source_projection::candidate_lock::checked_file;
 use crate::source_projection::candidate_lock::is_reparse;
+use crate::source_projection::catalog_project_metadata::CatalogProjectMetadata;
 use crate::source_projection::core_catalog::CoreCatalog;
-use crate::source_projection::core_inputs::CoreProjectInputs;
-use crate::source_projection::core_inputs::collect_core_artifacts;
-use crate::source_projection::core_inputs::discover_core_source_files;
-use crate::source_projection::core_inputs::select_core_inputs;
 use crate::source_projection::oracle_git::OracleGitRepository;
 use crate::source_projection::promotion::validate_relative_path;
 use crate::source_projection::provenance::sha256;
@@ -25,6 +22,21 @@ use std::path::Path;
 const MAX_FILE_BYTES: u64 = 64 * 1024 * 1024;
 const MAX_TOTAL_BYTES: usize = 512 * 1024 * 1024;
 const MAX_FILES: usize = 100_000;
+
+#[derive(Copy, Clone)]
+pub(crate) struct DirectoryLimits {
+    pub file_bytes: u64,
+    pub total_bytes: usize,
+    pub entries: usize,
+}
+
+impl DirectoryLimits {
+    pub(super) const DEFAULT: Self = Self {
+        file_bytes: MAX_FILE_BYTES,
+        total_bytes: MAX_TOTAL_BYTES,
+        entries: usize::MAX,
+    };
+}
 
 fn file(bytes: Vec<u8>, mode: Option<u32>) -> ComparisonFile {
     ComparisonFile {
@@ -46,6 +58,56 @@ pub fn snapshot(
     input: &ComparisonInput,
     cancellation: &CancellationToken,
 ) -> Result<ComparisonSnapshot> {
+    snapshot_with_limits(input, cancellation, DirectoryLimits::DEFAULT, None)
+}
+
+struct ProjectionInputs {
+    metadata: CatalogProjectMetadata,
+    inventory_identity: String,
+}
+
+impl ProjectionInputs {
+    fn load(root: &Path) -> Result<Self> {
+        let metadata = CatalogProjectMetadata::load(CoreCatalog::load(root, root)?)?;
+        let inventory_identity = metadata.inventory_identity()?;
+        Ok(Self {
+            metadata,
+            inventory_identity,
+        })
+    }
+}
+
+pub(super) fn snapshot_pair(
+    left: &ComparisonInput,
+    right: &ComparisonInput,
+    cancellation: &CancellationToken,
+    limits: DirectoryLimits,
+) -> Result<(ComparisonSnapshot, ComparisonSnapshot)> {
+    let shared = match (left, right) {
+        (
+            ComparisonInput::Projection { repository: a, .. },
+            ComparisonInput::Projection { repository: b, .. },
+        ) if a == b => {
+            cancellation.bail_if_cancelled()?;
+            Some(ProjectionInputs::load(left.absolute_root()?)?)
+        }
+        _ => None,
+    };
+    let left_snapshot = snapshot_with_limits(left, cancellation, limits, shared.as_ref())?;
+    let right_snapshot = if left == right {
+        left_snapshot.clone()
+    } else {
+        snapshot_with_limits(right, cancellation, limits, shared.as_ref())?
+    };
+    Ok((left_snapshot, right_snapshot))
+}
+
+fn snapshot_with_limits(
+    input: &ComparisonInput,
+    cancellation: &CancellationToken,
+    limits: DirectoryLimits,
+    projection_inputs: Option<&ProjectionInputs>,
+) -> Result<ComparisonSnapshot> {
     cancellation.bail_if_cancelled()?;
     let root = input.absolute_root()?;
     let mut evidence = BTreeMap::new();
@@ -53,7 +115,7 @@ pub fn snapshot(
     let files = match input {
         ComparisonInput::Directory { root } => {
             exclusions.push(".git (Git administration only)".to_owned());
-            directory_files(root, cancellation)?
+            directory_files(root, cancellation, limits)?
         }
         ComparisonInput::PinnedGit { commit, prefix, .. } => {
             let git = OracleGitRepository::open(root)?;
@@ -69,10 +131,17 @@ pub fn snapshot(
                 })
                 .collect()
         }
-        ComparisonInput::Projection {
-            repository,
-            projection,
-        } => projection_files(repository, projection, &mut evidence)?,
+        ComparisonInput::Projection { projection, .. } => {
+            let owned;
+            let inputs = match projection_inputs {
+                Some(shared) => shared,
+                None => {
+                    owned = ProjectionInputs::load(root)?;
+                    &owned
+                }
+            };
+            projection_files(inputs, projection, &mut evidence)?
+        }
     };
     seal(input.clone(), evidence, exclusions, files).wrap_err("cannot seal comparison input")
 }
@@ -206,6 +275,7 @@ fn read_regular(path: &Path) -> Result<fs::File> {
 fn directory_files(
     root: &str,
     cancellation: &CancellationToken,
+    limits: DirectoryLimits,
 ) -> Result<BTreeMap<String, ComparisonFile>> {
     let root = checked_directory(Path::new(root))?;
     let mut files = BTreeMap::new();
@@ -222,8 +292,14 @@ fn directory_files(
                     .to_str()
                     .is_some_and(|name| name.eq_ignore_ascii_case(".git"))
         })
+        .enumerate()
     {
         cancellation.bail_if_cancelled()?;
+        let (ordinal, entry) = entry;
+        ensure!(
+            ordinal <= limits.entries,
+            "comparison directory exceeds entry limit"
+        );
         let entry = entry?;
         ensure!(
             !is_reparse(&fs::symlink_metadata(entry.path())?),
@@ -249,16 +325,17 @@ fn directory_files(
         validate_relative_path(&relative)?;
         let path = checked_file(&root, &relative)?;
         let mut bytes = Vec::new();
+        let remaining = limits.total_bytes.saturating_sub(total) as u64;
         read_regular(&path)?
-            .take(MAX_FILE_BYTES + 1)
+            .take(limits.file_bytes.min(remaining) + 1)
             .read_to_end(&mut bytes)?;
         ensure!(
-            bytes.len() as u64 <= MAX_FILE_BYTES,
+            bytes.len() as u64 <= limits.file_bytes,
             "comparison file exceeds byte limit: {relative}"
         );
         total += bytes.len();
         ensure!(
-            total <= MAX_TOTAL_BYTES && files.len() < MAX_FILES,
+            total <= limits.total_bytes && files.len() < MAX_FILES,
             "comparison directory exceeds inventory budget"
         );
         #[cfg(unix)]
@@ -280,18 +357,12 @@ fn directory_files(
 }
 
 fn projection_files(
-    repository: &str,
+    inputs: &ProjectionInputs,
     projection: &str,
     evidence: &mut BTreeMap<String, String>,
 ) -> Result<BTreeMap<String, ComparisonFile>> {
-    let catalog = CoreCatalog::load(Path::new(repository), Path::new("."))?;
+    let catalog = &inputs.metadata.catalog;
     let context = catalog.context(projection)?;
-    let metadata = CoreProjectInputs::for_catalog(&catalog)?;
-    let core = catalog
-        .repo_root
-        .join("platform/minecraft/core-liquid-template");
-    let inventory = discover_core_source_files(&core)?;
-    let selection = select_core_inputs(&metadata, &context, &inventory)?;
     evidence.insert("catalog_sha256".into(), catalog.catalog_sha256().to_owned());
     evidence.insert(
         "feature_definitions_sha256".into(),
@@ -299,29 +370,41 @@ fn projection_files(
     );
     evidence.insert(
         "authored_source_inventory_sha256".into(),
-        inventory.identity()?,
+        inputs.inventory_identity.clone(),
     );
     evidence.insert(
         "context_identity".into(),
         catalog.catalog.context_identity(projection)?,
     );
     evidence.insert("context_json".into(), facet_json::to_string(&context)?);
-    let files = collect_core_artifacts(&core, &selection, &context)?
+    inputs
+        .metadata
+        .render_comparison_inputs(&context)?
         .into_iter()
         .map(|(path, artifact)| {
-            let mut record = file(
-                artifact.output_bytes,
-                Some(if path == "gradlew" {
+            let source_hash = inputs
+                .metadata
+                .input_identity(&artifact.source_path)?
+                .to_owned();
+            let output_hash = if artifact.source_bytes == artifact.output_bytes {
+                source_hash.clone()
+            } else {
+                sha256(&artifact.output_bytes)
+            };
+            let record = ComparisonFile {
+                mode: Some(if path == "gradlew" {
                     0o100_755
                 } else {
                     0o100_644
                 }),
-            );
-            record.related_references = artifact.related_references;
-            record.source_path = Some(artifact.source_path);
-            record.source_sha256 = Some(sha256(&artifact.source_bytes));
-            (path, record)
+                bytes: artifact.output_bytes,
+                sha256: output_hash,
+                source_path: Some(artifact.source_path),
+                source_sha256: Some(source_hash),
+                related_references: artifact.related_references,
+                git_oid: None,
+            };
+            Ok((path, record))
         })
-        .collect();
-    Ok(files)
+        .collect()
 }

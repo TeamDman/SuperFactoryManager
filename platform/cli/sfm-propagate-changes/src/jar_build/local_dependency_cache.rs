@@ -2,7 +2,6 @@
 //! Full input identity plus rehashed output receipts replace marker/existence trust.
 //! Same-user malicious manifest forgery is outside this developer-cache authority.
 
-use std::env;
 #[cfg(windows)]
 use std::io::ErrorKind;
 #[cfg(windows)]
@@ -134,6 +133,7 @@ impl LocalDependencyCache {
     }
 
     pub(super) fn begin(
+        host: &super::HostEnvironment,
         root: &Path,
         key: LocalDependencyKey,
         cancellation: &CancellationToken,
@@ -144,10 +144,9 @@ impl LocalDependencyCache {
         );
         cancellation.bail_if_cancelled()?;
         ensure!(
-            environment_allows_reuse(),
+            environment_allows_reuse(host),
             "Local dependency cache declined inherited JVM controls"
         );
-        key.validate()?;
         let parent = root
             .parent()
             .ok_or_else(|| eyre::eyre!("Cache root has no owner"))?;
@@ -184,9 +183,6 @@ impl LocalDependencyCache {
         cancellation: &CancellationToken,
     ) -> Result<Option<(PathBuf, PathBuf)>> {
         cancellation.bail_if_cancelled()?;
-        if !environment_allows_reuse() {
-            return Ok(None);
-        }
         ensure!(
             self.lock.is_some(),
             "Cache lookup requires its producer lease"
@@ -233,9 +229,6 @@ impl LocalDependencyCache {
         cancellation: &CancellationToken,
     ) -> Result<bool> {
         cancellation.bail_if_cancelled()?;
-        if !environment_allows_reuse() {
-            return Ok(false);
-        }
         ensure!(
             self.lock.is_some(),
             "Cache publication requires its producer lease"
@@ -386,9 +379,9 @@ impl LocalDependencyCache {
 
 /// These inherited launcher controls are outside the selected SDK/argument key.
 /// Decline reuse/publication rather than changing the established fresh policy.
-pub(super) fn environment_allows_reuse() -> bool {
+pub(super) fn environment_allows_reuse(host: &super::HostEnvironment) -> bool {
     for name in ["_JAVA_OPTIONS", "JDK_ALTERNATE_VM"] {
-        if env::var_os(name).is_some() {
+        if host.present(name) {
             tracing::info!(
                 environment_name = name,
                 "local_dependency_cache_declined_inherited_jvm_control"
@@ -397,7 +390,7 @@ pub(super) fn environment_allows_reuse() -> bool {
         }
     }
     #[cfg(target_os = "linux")]
-    if !linux_controls_allow_reuse(|name| std::env::var_os(name).is_some()) {
+    if !linux_controls_allow_reuse(|name| host.present(name)) {
         return false;
     }
     true
@@ -733,69 +726,49 @@ pub(super) fn lease_artifact_ancestors(directory: &Path) -> Result<Vec<File>> {
 }
 
 fn lease_ancestors_with_share_mode(directory: &Path, share_mode: u32) -> Result<Vec<File>> {
-    #[cfg(not(windows))]
-    let _ = share_mode;
     ensure!(
         directory.is_absolute(),
         "Dependency cache directory must be absolute"
     );
     let mut files = Vec::new();
     for ancestor in directory.ancestors().collect::<Vec<_>>().into_iter().rev() {
-        let metadata = fs::symlink_metadata(ancestor)?;
-        ensure!(
-            metadata.is_dir() && !is_reparse(&metadata),
-            "Dependency ancestry is a link or non-directory"
-        );
-        #[cfg(windows)]
-        {
-            use std::os::windows::fs::OpenOptionsExt as _;
-            let file = OpenOptions::new()
-                .access_mode(0x0081)
-                .share_mode(share_mode)
-                .custom_flags(0x0220_0000)
-                .open(ancestor)?;
-            ensure!(
-                file.metadata()?.is_dir() && !is_reparse(&file.metadata()?),
-                "Opened dependency ancestry is unsafe"
-            );
-            files.push(file);
-        }
+        files.extend(lease_directory(ancestor, share_mode)?);
     }
     Ok(files)
 }
 
-pub(super) fn implementation_identity() -> String {
-    // Only the dependency transformation/transfer implementation is bound.
-    // Report rendering, CLI display and SFM authored Java/test inputs are absent.
-    let mut hash = Sha256::new();
-    for bytes in [
-        include_bytes!("nfrt_host/SFMHostTiming.java").as_slice(),
-        include_bytes!("nfrt_host/SFMNamedHostPreparationMain.java").as_slice(),
-        include_bytes!("nfrt_host/SFMNamedNeoFormLauncher.java").as_slice(),
-        include_bytes!("nfrt_host/SFMNamedEngineFactory.java").as_slice(),
-        include_bytes!("nfrt_host/SFMHostRecompileAction.java").as_slice(),
-        include_bytes!("nfrt_host/SFMHostExternalToolAction.java").as_slice(),
-        include_bytes!("nfrt_host/SFMHostTransformToolAction.java").as_slice(),
-        include_bytes!("nfrt_host/SFMHostTransformPreparation.java").as_slice(),
-        include_bytes!("nfrt_host/SFMHostProjectInputs.java").as_slice(),
-        include_bytes!("nfrt_host/SFMHostChannel.java").as_slice(),
-        include_bytes!("nfrt_host/SFMHostProducerSealer.java").as_slice(),
-        include_bytes!("nfrt_host/SFMHostGraph.java").as_slice(),
-        include_bytes!("nfrt_host/SFMFreshProducerBindings.java").as_slice(),
-        include_bytes!("nfrt_host/SFMClosedDownloadManager.java").as_slice(),
-        include_bytes!("nfrt_host/SFMRustContractConverter.java").as_slice(),
-        include_bytes!("nfrt_owned_host.rs").as_slice(),
-        include_bytes!("nfrt_host_session.rs").as_slice(),
-        include_bytes!("nfrt_host_protocol.rs").as_slice(),
-        include_bytes!("nfrt_child_tool.rs").as_slice(),
-        include_bytes!("nfrt_child_process.rs").as_slice(),
-        include_bytes!("../source_projection/nfrt_input_store.rs").as_slice(),
-        include_bytes!("../source_projection/nfrt_held_producer.rs").as_slice(),
-    ] {
-        hash.update(u64::try_from(bytes.len()).unwrap_or(u64::MAX).to_le_bytes());
-        hash.update(bytes);
+/// The caller already holds or checked the parent. Open just this child
+/// without following reparse points.
+pub(super) fn lease_artifact_directory(directory: &Path) -> Result<Option<File>> {
+    lease_directory(directory, 3)
+}
+
+fn lease_directory(directory: &Path, share_mode: u32) -> Result<Option<File>> {
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt as _;
+        let file = OpenOptions::new()
+            .access_mode(0x0081)
+            .share_mode(share_mode)
+            .custom_flags(0x0220_0000)
+            .open(directory)?;
+        let metadata = file.metadata()?;
+        ensure!(
+            metadata.is_dir() && !is_reparse(&metadata),
+            "Opened dependency ancestry is unsafe"
+        );
+        Ok(Some(file))
     }
-    format!("sha256:{:x}", hash.finalize())
+    #[cfg(not(windows))]
+    {
+        let _ = share_mode;
+        let metadata = fs::symlink_metadata(directory)?;
+        ensure!(
+            metadata.is_dir() && !is_reparse(&metadata),
+            "Dependency ancestry is a link or non-directory"
+        );
+        Ok(None)
+    }
 }
 
 #[cfg(all(test, windows))]

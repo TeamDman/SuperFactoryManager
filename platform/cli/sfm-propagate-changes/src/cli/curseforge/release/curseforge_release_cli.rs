@@ -20,8 +20,12 @@ impl CurseforgeReleaseArgs {
     /// # Errors
     ///
     /// Returns an error if the selected CurseForge release operation fails.
-    pub fn invoke(self, app_home: &AppHome) -> eyre::Result<()> {
-        self.command.invoke(app_home)
+    pub fn invoke(
+        self,
+        app_home: &AppHome,
+        discovery: &crate::curseforge::CurseforgeDiscovery,
+    ) -> eyre::Result<()> {
+        self.command.invoke(app_home, discovery)
     }
 }
 
@@ -43,12 +47,16 @@ impl CurseforgeReleaseCommand {
     /// # Errors
     ///
     /// This function will return an error if the subcommand fails.
-    pub fn invoke(self, app_home: &AppHome) -> eyre::Result<()> {
+    pub fn invoke(
+        self,
+        app_home: &AppHome,
+        discovery: &crate::curseforge::CurseforgeDiscovery,
+    ) -> eyre::Result<()> {
         match self {
-            Self::Check(args) => args.invoke(app_home),
-            Self::Validate(args) => args.invoke(app_home),
+            Self::Check(args) => args.invoke(app_home, discovery),
+            Self::Validate(args) => args.invoke(app_home, discovery),
             Self::Now(args) => args.invoke(app_home),
-            Self::Amend(args) => args.invoke(app_home),
+            Self::Amend(args) => args.invoke(app_home, discovery),
         }
     }
 }

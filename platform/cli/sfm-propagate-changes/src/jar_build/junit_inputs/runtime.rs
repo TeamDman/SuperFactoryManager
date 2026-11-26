@@ -9,12 +9,10 @@ use super::preflight;
 use super::require_complete;
 use super::sha256;
 use crate::jar_build;
-use crate::paths::CacheHomeRequired;
 use crate::source_projection;
-use std::env;
-use std::fs::read;
 use std::fs::write;
 use std::path::PathBuf;
+use std::sync::Arc;
 
 fn authority_target(key: &str) -> Option<&str> {
     let current = key.strip_prefix("sfm-4.35.0/mc-").filter(|version| {
@@ -25,36 +23,87 @@ fn authority_target(key: &str) -> Option<&str> {
     current.or_else(|| super::historical::target(key))
 }
 
+/// The reviewed catalog and artifact closure selected for a single invocation.
+#[derive(Debug)]
+pub(crate) struct JunitAuthority {
+    cache: PathBuf,
+    report: super::PreflightReport,
+}
+
+impl JunitAuthority {
+    pub(crate) fn capture<'a>(
+        repository: &Path,
+        projections: impl Iterator<Item = &'a str>,
+        native_cache: Option<&Path>,
+        cancel: &CancellationToken,
+    ) -> eyre::Result<Option<Arc<Self>>> {
+        let mut ids = projections
+            .filter_map(authority_target)
+            .map(str::to_owned)
+            .collect::<Vec<_>>();
+        ids.sort_unstable();
+        ids.dedup();
+        if ids.is_empty() {
+            return Ok(None);
+        }
+        let cache = super::super::catalog_native_cache_path(repository, native_cache)
+            .join("minecraft-toolchain/maven");
+        let report = preflight::run(repository, &cache, Some(&ids), cancel)?;
+        Ok(Some(Arc::new(Self { cache, report })))
+    }
+
+    fn for_plan(&self, plan: &BuildPlan, version: &str) -> eyre::Result<super::PreflightReport> {
+        eyre::ensure!(
+            dunce::simplified(&self.cache) == dunce::simplified(&plan.maven_cache_dir),
+            "JUnit authority was admitted from a different Maven cache"
+        );
+        self.report.observed.recheck()?;
+        let mut report = self.report.clone();
+        report.targets.retain(|target| target.target_id == version);
+        report.issues.retain(|issue| {
+            issue.target_ids.is_empty() || issue.target_ids.iter().any(|id| id == version)
+        });
+        report.closure_complete = report.issues.is_empty()
+            && matches!(report.targets.as_slice(), [target] if target.closure_complete);
+        require_complete(&report)?;
+        let target = &report.targets[0];
+        report.artifacts.retain(|artifact| {
+            target
+                .selected_pins
+                .iter()
+                .chain(&target.production_base_witnesses)
+                .any(|pin| pin.coordinate == artifact.coordinate)
+        });
+        Ok(report)
+    }
+}
+
 pub(in crate::jar_build::engine) fn enforce_selected(
     options: &BuildOptions,
     cancel: &CancellationToken,
-) -> eyre::Result<()> {
+) -> eyre::Result<Option<Arc<JunitAuthority>>> {
     let jar_build::BuildSelection::Projection {
         repo_root,
         projections,
     } = &options.selection
     else {
-        return Ok(());
+        return Ok(None);
     };
-    let ids: Vec<_> = projections
-        .iter()
-        .filter_map(|projection| authority_target(projection.as_str()).map(str::to_owned))
-        .collect();
-    if ids.is_empty() {
-        return Ok(());
-    }
-    let cache_home = options.cache_home.as_ref().ok_or(CacheHomeRequired)?;
-    let report = preflight::run(
+    let authority = JunitAuthority::capture(
         repo_root.as_path(),
-        &super::super::common_toolchain_cache_dir(cache_home).join("maven"),
-        Some(&ids),
+        projections.iter().map(|projection| projection.as_str()),
+        options.cache_root.as_deref(),
         cancel,
     )?;
-    require_complete(&report)
+    if let Some(authority) = &authority {
+        require_complete(&authority.report)?;
+    }
+    Ok(authority)
 }
 
 pub(in crate::jar_build::engine) fn prepare_for_plan(
     plan: &BuildPlan,
+    options: &jar_build::RunTestOptions,
     cancel: &CancellationToken,
 ) -> eyre::Result<Option<PreparedJunitInputs>> {
     let key = plan.target_label();
@@ -67,13 +116,16 @@ pub(in crate::jar_build::engine) fn prepare_for_plan(
     }
     plan.recheck_named_inputs()?;
     plan.recheck_named_sdk()?;
-    let ids = vec![version.to_owned()];
-    let mut report = preflight::run(
-        plan.repository_root(),
-        &plan.maven_cache_dir,
-        Some(&ids),
-        cancel,
-    )?;
+    let mut report = if let Some(authority) = &options.authority {
+        authority.for_plan(plan, version)?
+    } else {
+        preflight::run(
+            plan.repository_root(),
+            &plan.maven_cache_dir,
+            Some(&[version.to_owned()]),
+            cancel,
+        )?
+    };
     require_complete(&report)?;
     let target = report.targets.remove(0);
     verify_roots(plan, &target)?;
@@ -93,11 +145,12 @@ pub(in crate::jar_build::engine) fn prepare_for_plan(
         target,
         source_snapshot_identity,
         java_identity: plan.java.cache_identity(),
-        cli_sha256: sha256(&read(env::current_exe()?)?),
+        cli_sha256: options.executable.receipt_sha256()?.to_owned(),
         test_source_lock_sha256: report.test_source_lock_sha256,
         test_provenance_sha256: report.test_provenance_sha256,
         configuration_sha256: report.configuration_sha256,
         artifacts: report.artifacts,
+        observed: report.observed,
         annotation_processing_enabled: false,
     };
     prepared.identity = identity(&prepared)?;
@@ -192,15 +245,13 @@ impl PreparedJunitInputs {
         cancel: &CancellationToken,
         effect: impl FnOnce() -> eyre::Result<T>,
     ) -> eyre::Result<T> {
-        checked_effect(
-            &self.identity,
-            || {
-                super::development_compile::prepare_for_compile_plan(plan, cancel)?
-                    .map(|current| current.identity)
-                    .ok_or_else(|| eyre::eyre!("JUnit adapter scope changed"))
-            },
-            effect,
-        )
+        cancel.bail_if_cancelled()?;
+        plan.recheck_named_inputs()?;
+        plan.recheck_named_sdk()?;
+        self.observed.recheck()?;
+        let result = effect()?;
+        self.observed.recheck()?;
+        Ok(result)
     }
 
     pub(in crate::jar_build::engine) fn recheck(
@@ -244,6 +295,7 @@ pub(in crate::jar_build::engine) fn write_execution_receipt(
 
 // The actual optional-test javac subprocess and the mutation regression share
 // this small gate. A fresh valid admission may not replace the original one.
+#[cfg(test)]
 pub(super) fn checked_effect<T>(
     expected_identity: &str,
     verify: impl FnOnce() -> eyre::Result<String>,

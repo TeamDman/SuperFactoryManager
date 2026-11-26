@@ -207,6 +207,7 @@ fn java_analysis_scenario_cache_is_thread_scoped() -> eyre::Result<()> {
                         let homes = scenario_homes(CacheHome(cache_path.clone()))?;
                         eyre::ensure!(homes.cache_home()?.0 == cache_path);
                         let workspace = JavaSourceWorkspace::resolve(
+                            homes.host(),
                             BranchSelector::from("1.19.2".to_owned()),
                             &[Path::new(env!("CARGO_MANIFEST_DIR"))
                                 .join("tests/java_analysis/scenarios/definition_at_position_jdk_object/source")],
@@ -235,12 +236,14 @@ fn partial_index_identity_is_stable_across_isolated_cache_locations() -> eyre::R
     with_partial_index_context(|branch, context, first_cache, homes| {
         let second_cache = tempfile::tempdir()?;
         let (first, _) = scenario_dependency_index_inputs(
+            homes.host(),
             branch,
             context,
             first_cache.clone(),
             homes.app_home(),
         )?;
         let (second, _) = scenario_dependency_index_inputs(
+            homes.host(),
             branch,
             context,
             CacheHome(second_cache.path().to_path_buf()),
@@ -260,6 +263,7 @@ fn partial_index_identity_is_stable_across_isolated_cache_locations() -> eyre::R
 fn partial_index_identity_changes_when_java_release_changes() -> eyre::Result<()> {
     with_partial_index_context(|branch, context, cache_home, homes| {
         let (original, _) = scenario_dependency_index_inputs(
+            homes.host(),
             branch,
             context,
             cache_home.clone(),
@@ -271,8 +275,13 @@ fn partial_index_identity_changes_when_java_release_changes() -> eyre::Result<()
         );
         let mut changed = context.clone();
         changed.java_release = "21".to_owned();
-        let (other_release, _) =
-            scenario_dependency_index_inputs(branch, &changed, cache_home, homes.app_home())?;
+        let (other_release, _) = scenario_dependency_index_inputs(
+            homes.host(),
+            branch,
+            &changed,
+            cache_home,
+            homes.app_home(),
+        )?;
         original.validate()?;
         other_release.validate()?;
         eyre::ensure!(
@@ -288,8 +297,13 @@ fn partial_index_fixture_does_not_acquire_sdk_in_empty_scoped_cache() -> eyre::R
     with_partial_index_context(|branch, context, cache_home, homes| {
         let sdk_cache = cache_home.0.join("minecraft-toolchain/jbrsdk");
         eyre::ensure!(!sdk_cache.exists(), "fixture must begin with no SDK cache");
-        let (identity, _) =
-            scenario_dependency_index_inputs(branch, context, cache_home, homes.app_home())?;
+        let (identity, _) = scenario_dependency_index_inputs(
+            homes.host(),
+            branch,
+            context,
+            cache_home,
+            homes.app_home(),
+        )?;
         identity.validate()?;
         eyre::ensure!(
             !sdk_cache.exists(),
@@ -303,6 +317,7 @@ fn partial_index_fixture_does_not_acquire_sdk_in_empty_scoped_cache() -> eyre::R
 fn partial_index_fixture_runtime_identity_is_explicit_and_scope_restores() -> eyre::Result<()> {
     with_partial_index_context(|branch, context, cache_home, homes| {
         let (original, _) = scenario_dependency_index_inputs(
+            homes.host(),
             branch,
             context,
             cache_home.clone(),
@@ -318,6 +333,7 @@ fn partial_index_fixture_runtime_identity_is_explicit_and_scope_restores() -> ey
             fixture("sfm:scenario_decompiler_runtime/alternate@1"),
             || {
                 scenario_dependency_index_inputs(
+                    homes.host(),
                     branch,
                     context,
                     cache_home.clone(),
@@ -330,10 +346,17 @@ fn partial_index_fixture_runtime_identity_is_explicit_and_scope_restores() -> ey
             "fixture runtime omitted from identity"
         );
         let refused = with_java_analysis_scenario_fixture(fixture(""), || {
-            scenario_dependency_index_inputs(branch, context, cache_home.clone(), homes.app_home())
+            scenario_dependency_index_inputs(
+                homes.host(),
+                branch,
+                context,
+                cache_home.clone(),
+                homes.app_home(),
+            )
         });
         eyre::ensure!(refused.is_err(), "empty fixture identity was accepted");
         let (restored, _) = scenario_dependency_index_inputs(
+            homes.host(),
             branch,
             context,
             cache_home.clone(),
@@ -388,6 +411,7 @@ fn with_partial_index_context<T>(
     };
     with_java_analysis_scenario_fixture(fixture, || {
         let workspace = JavaSourceWorkspace::resolve(
+            homes.host(),
             branch.clone(),
             &[scenario.join("source")],
             JavaClasspathMode::Branch,
@@ -440,6 +464,7 @@ fn assert_java_interaction_map_semantic_matrix(homes: &InvocationHomes) -> eyre:
         .join("semantic_matrix");
     let source_root = scenario.join("source");
     let workspace = JavaSourceWorkspace::resolve(
+        homes.host(),
         BranchSelector::from("1.19.2".to_owned()),
         std::slice::from_ref(&source_root),
         JavaClasspathMode::Isolated,
@@ -673,6 +698,7 @@ fn run_scenario(scenario: &Path) -> eyre::Result<()> {
                 query_cache.0.to_string_lossy().into_owned(),
             ]);
             Some(publish_partial_index_fixture(
+                homes.host(),
                 scenario,
                 &query_cache,
                 homes.app_home(),
@@ -763,12 +789,14 @@ fn is_partial_index_scenario(scenario: &Path) -> bool {
 }
 
 fn publish_partial_index_fixture(
+    host: &sfm_propagate_changes::jar_build::HostEnvironment,
     scenario: &Path,
     cache_home: &CacheHome,
     app_home: &AppHome,
 ) -> eyre::Result<String> {
     let branch = BranchSelector::from("1.19.2".to_owned());
     let workspace = JavaSourceWorkspace::resolve(
+        host,
         branch.clone(),
         &[scenario.join("source")],
         JavaClasspathMode::Branch,
@@ -776,6 +804,7 @@ fn publish_partial_index_fixture(
         app_home,
     )?;
     let (identity, mut source_inputs) = scenario_dependency_index_inputs(
+        host,
         &branch,
         &workspace.context,
         cache_home.clone(),

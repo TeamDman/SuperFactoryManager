@@ -64,7 +64,7 @@ impl RunClientPuppetArgs {
         let client_puppet_keep_open = ClientPuppetKeepOpen::from_cli(self.keep_open.clone())?;
         RunCommand::with_run_options(
             self.into_options(BuildMode::Build, app_home, invocation_dir)?
-                .with_cache_home(homes.available_cache_home()),
+                .with_invocation(homes),
             RunKind::ClientPuppet,
             RunOptions {
                 control_cli_source_root,

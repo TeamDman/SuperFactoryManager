@@ -25,7 +25,11 @@ public final class SFMReleaseReviewSurfaceJsonCodec {
     }
 
     public static SFMReleaseReviewSurfaceV1.Request decodeRequest(String json) {
-        return readRequest(object(JsonParser.parseString(json), "request"));
+        return decodeRequest(JsonParser.parseString(json));
+    }
+
+    public static SFMReleaseReviewSurfaceV1.Request decodeRequest(JsonElement json) {
+        return readRequest(object(json, "request"));
     }
 
     public static String encodeSurface(SFMReleaseReviewSurfaceV1.Surface surface) {
@@ -33,7 +37,11 @@ public final class SFMReleaseReviewSurfaceJsonCodec {
     }
 
     public static SFMReleaseReviewSurfaceV1.Surface decodeSurface(String json) {
-        return readSurface(object(JsonParser.parseString(json), "surface"));
+        return decodeSurface(JsonParser.parseString(json));
+    }
+
+    public static SFMReleaseReviewSurfaceV1.Surface decodeSurface(JsonElement json) {
+        return readSurface(object(json, "surface"));
     }
 
     private static JsonObject writeRequest(SFMReleaseReviewSurfaceV1.Request value) {

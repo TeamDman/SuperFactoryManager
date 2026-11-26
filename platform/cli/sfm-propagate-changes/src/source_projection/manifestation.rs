@@ -1,6 +1,5 @@
 //! File-scoped, invocation-shared rendering. No historical sources or output writes.
 
-use super::SourceRenderCache;
 use super::core_catalog::CoreCatalog;
 use super::core_file_inventory::CoreFileInventory;
 use super::core_inputs::CORE_ROOT;
@@ -23,7 +22,6 @@ use std::io::Write as _;
 use std::path::Path;
 use std::path::PathBuf;
 use std::result::Result as StdResult;
-use std::str::from_utf8;
 
 #[derive(Debug, Default, facet::Facet)]
 pub(crate) struct ManifestReport {
@@ -177,45 +175,24 @@ fn permits_dirty(allow: &Option<Option<String>>, path: &str) -> bool {
 }
 
 fn dirty_paths(repo: &Path, roots: &[String]) -> Result<BTreeSet<String>> {
-    let output = super::release_baseline::frozen_git_command(repo)
-        .args([
-            "-c",
-            "core.fsmonitor=false",
-            "status",
-            "--porcelain=v1",
-            "-z",
-            "--untracked-files=all",
-            "--",
-        ])
-        .args(roots)
-        .output()?;
-    ensure!(
-        output.status.success(),
-        "cannot inspect projection Git status: {}",
-        String::from_utf8_lossy(&output.stderr)
-    );
-    parse_dirty_paths(&output.stdout)
-}
-
-fn parse_dirty_paths(bytes: &[u8]) -> Result<BTreeSet<String>> {
+    let repository =
+        super::named_root::policy_repository(&super::candidate_lock::checked_directory(repo)?)?;
+    let changes = crate::git_read::working_tree_status_interruptible(
+        &repository,
+        gix::status::UntrackedFiles::Files,
+        roots,
+        std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)),
+        usize::MAX,
+        usize::MAX,
+        false,
+    )?;
     let mut paths = BTreeSet::new();
-    let mut records = bytes
-        .split(|byte| *byte == 0)
-        .filter(|record| !record.is_empty());
-    while let Some(record) = records.next() {
-        ensure!(
-            record.len() > 3 && record[2] == b' ',
-            "malformed Git status record"
-        );
-        paths.insert(from_utf8(&record[3..])?.to_owned());
-        if record[..2]
-            .iter()
-            .any(|status| matches!(status, b'R' | b'C'))
-        {
-            let original = records
-                .next()
-                .ok_or_else(|| eyre::eyre!("missing Git rename source"))?;
-            paths.insert(from_utf8(original)?.to_owned());
+    for change in changes {
+        for path in std::iter::once(change.path).chain(change.previous_path) {
+            paths.insert(
+                path.utf8
+                    .ok_or_else(|| eyre::eyre!("projection Git status path is not UTF-8"))?,
+            );
         }
     }
     Ok(paths)
@@ -280,9 +257,12 @@ pub(crate) fn render_selected(
     let metadata = CoreProjectInputs::for_catalog(&loaded)?;
     let core = loaded.repo_root.join(CORE_ROOT);
     let selector = metadata.validated_selector(&loaded.feature_registry)?;
-    let inventory = discover_core_source_files(&core)?;
     let mut snapshot = CoreInputSnapshot::default();
-    let mut template_cache = SourceRenderCache::default();
+    let inventory = if selects_all(files) {
+        super::core_inputs::discover_inputs(&core, Some(&mut snapshot))?
+    } else {
+        discover_core_source_files(&core)?
+    };
     let mut matched_files = BTreeSet::new();
     let mut matched_projections = BTreeSet::new();
     let mut rendered = Vec::new();
@@ -296,6 +276,8 @@ pub(crate) fn render_selected(
         matched_projections.insert(key.clone());
         let context = loaded.context(key)?;
         let bindings = context.bindings()?;
+        let context_identity =
+            super::provenance::sha256(facet_json::to_string(&context)?.as_bytes());
         let mut selection = selector.select_with_snapshot(&context, &inventory, &mut snapshot)?;
         let removed = selected_omissions(&selection, &inventory, files, &mut matched_files);
         selection
@@ -306,14 +288,19 @@ pub(crate) fn render_selected(
         let mut artifacts = BTreeMap::new();
         for (output, input) in &selection.inputs {
             cancellation.bail_if_cancelled()?;
-            let bytes = snapshot.read(&core, &input.input)?;
+            let file = snapshot
+                .files
+                .get(&input.input)
+                .ok_or_else(|| eyre::eyre!("preloaded input missing: {}", input.input))?;
             let artifact = render_core_input_with(
                 output,
                 input,
-                bytes,
+                file.bytes.clone(),
                 &context,
                 &bindings,
-                |source, bindings| template_cache.render(source, bindings),
+                &context_identity,
+                Some(file.identity()),
+                |source| file.prepare(source),
             )?;
             artifacts.insert(output.clone(), artifact);
         }
@@ -404,38 +391,16 @@ mod tests {
     use super::super::projection_definitions::CATALOG_PATH;
     use super::*;
 
-    fn git(root: &Path, args: &[&str]) {
-        let result = super::super::release_baseline::frozen_git_command(root)
-            .args([
-                "-c",
-                "user.name=Fixture",
-                "-c",
-                "user.email=fixture@example.invalid",
-                "-c",
-                "commit.gpgSign=false",
-                "-c",
-                "core.autocrlf=false",
-            ])
-            .args(args)
-            .output()
-            .unwrap();
-        assert!(
-            result.status.success(),
-            "{}",
-            String::from_utf8_lossy(&result.stderr)
-        );
-    }
-
     #[test]
     fn tracked_edits_and_exclusions_use_git_protection_while_ignored_outputs_refresh() {
         let repo = tempfile::tempdir().unwrap();
-        git(repo.path(), &["init", "--quiet"]);
+        crate::git_fixture::init(repo.path());
         let root = repo.path().join("output");
         std::fs::create_dir_all(root.join("src")).unwrap();
         let file = root.join("src/A.java");
         std::fs::write(&file, "baseline").unwrap();
-        git(repo.path(), &["add", "."]);
-        git(repo.path(), &["commit", "--quiet", "-m", "fixture"]);
+        crate::git_fixture::stage(repo.path(), ".");
+        crate::git_fixture::commit(repo.path(), "fixture");
         let mut projection = RenderedProjection {
             key: "example".into(),
             root: root.clone(),
@@ -455,7 +420,7 @@ mod tests {
         for staged in [false, true] {
             std::fs::write(&file, "edited").unwrap();
             if staged {
-                git(repo.path(), &["add", "output/src/A.java"]);
+                crate::git_fixture::stage(repo.path(), "output/src/A.java");
             }
             for dry in [false, true] {
                 assert!(
@@ -507,7 +472,7 @@ mod tests {
     fn file_render_fans_out_without_reading_unselected_source_bodies() {
         let repo = tempfile::tempdir().unwrap();
         write_project_catalog_fixture(repo.path(), "a", "1.19.2").unwrap();
-        git(repo.path(), &["init", "--quiet"]);
+        crate::git_fixture::init(repo.path());
         std::fs::write(
             repo.path().join(CATALOG_PATH),
             r#"{
@@ -558,7 +523,7 @@ mod tests {
                 .join("platform/minecraft/feature-definitions.json"),
             "{}",
         )?;
-        git(repo.path(), &["init", "--quiet"]);
+        crate::git_fixture::init(repo.path());
         std::fs::write(
             repo.path().join(".gitignore"),
             "/platform/minecraft/projections/\n",
@@ -633,15 +598,7 @@ mod tests {
     #[test]
     fn repeated_manifest_protects_dirty_outputs_and_never_writes_unselected_files() {
         let repo = tempfile::tempdir().unwrap();
-        let init = super::super::release_baseline::frozen_git_command(repo.path())
-            .args(["init", "--quiet"])
-            .output()
-            .unwrap();
-        assert!(
-            init.status.success(),
-            "{}",
-            String::from_utf8_lossy(&init.stderr)
-        );
+        crate::git_fixture::init(repo.path());
         let root = repo.path().join("projections/example");
         let mut projection = RenderedProjection {
             key: "example".into(),
@@ -699,12 +656,22 @@ mod tests {
         assert!(permits_dirty(&Some(None), "a/b"));
         assert!(permits_dirty(&Some(Some("a".into())), "a/b"));
         assert!(!permits_dirty(&Some(Some("a".into())), "ab/c"));
-        let paths = parse_dirty_paths(b" M a\0M  b\0?? c\0R  new\0old\0").unwrap();
+        let repo = tempfile::tempdir().unwrap();
+        crate::git_fixture::init(repo.path());
+        let out = repo.path().join("out");
+        std::fs::create_dir(&out).unwrap();
+        std::fs::write(out.join("old"), b"renamed").unwrap();
+        crate::git_fixture::stage(repo.path(), ".");
+        crate::git_fixture::commit(repo.path(), "original");
+        std::fs::rename(out.join("old"), out.join("new")).unwrap();
+        crate::git_fixture::stage(repo.path(), ".");
+        std::fs::write(out.join("untracked"), b"new file").unwrap();
         assert_eq!(
-            paths,
-            ["a", "b", "c", "new", "old"].map(str::to_owned).into()
+            dirty_paths(repo.path(), &["out".into()]).unwrap(),
+            ["out/old", "out/new", "out/untracked"]
+                .map(str::to_owned)
+                .into()
         );
-        assert!(parse_dirty_paths(b"R  new\0").is_err());
     }
 
     #[test]

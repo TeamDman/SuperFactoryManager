@@ -383,24 +383,21 @@ impl ReviewSessionCreateArgs {
         );
         let cancellation = CancellationToken::new();
         let budget = CaptureBudget::with_timeout(&cancellation, Duration::from_secs(10));
-        let top = budget.git(
-            &requested,
-            &["rev-parse", "--show-toplevel"],
-            None,
-            64 * 1024,
+        budget.check()?;
+        let repo = crate::release_review_git::open_review_repository(&requested)?;
+        let root = canonicalize(
+            repo.workdir()
+                .ok_or_else(|| eyre::eyre!("review requires a working tree"))?,
         )?;
-        let root = canonicalize(String::from_utf8(top)?.trim_end_matches(['\r', '\n']))?;
         let resolve_commit = |revision: &str| -> eyre::Result<String> {
-            let object = format!("{revision}^{{commit}}");
-            let bytes = budget.git(
-                &root,
-                &["rev-parse", "--verify", "--end-of-options", &object],
-                None,
-                1024,
-            )?;
-            Ok(String::from_utf8(bytes)?
-                .trim_end_matches(['\r', '\n'])
-                .into())
+            budget.check()?;
+            let id = repo
+                .rev_parse_single(revision)?
+                .object()?
+                .peel_to_kind(gix::objs::Kind::Commit)?
+                .id;
+            budget.check()?;
+            Ok(id.to_string())
         };
         let before = resolve_commit(&self.before)?;
         let after = self.candidate.as_deref().map(resolve_commit).transpose()?;
@@ -1481,8 +1478,9 @@ fn resolve_ledger_at(path: &Path, input: &str) -> eyre::Result<Resolution> {
     let mut roots = BTreeMap::new();
     for target in &ledger.targets {
         let hint = resolve_path(&parent, Path::new(&target.root_hint));
-        let bytes = budget.git(&hint, &["rev-parse", "--show-toplevel"], None, 64 * 1024)?;
-        let root = canonicalize(String::from_utf8(bytes)?.trim_end_matches(['\r', '\n']))?;
+        budget.check()?;
+        let root = review_repository_root(&hint)?;
+        budget.check()?;
         roots.insert(target.id.clone(), root);
     }
     resolve(&ledger, &path, &roots, &cancellation)
@@ -1510,13 +1508,14 @@ fn resolve_bound_repository_root(
     // Resolve only that hinted repository, never scan sibling repositories.
     // Failed discovery retains the hint so the ordinary typed probe reports
     // unavailable, rather than treating missing source as current.
-    let budget = CaptureBudget::with_timeout(&CancellationToken::new(), Duration::from_secs(5));
-    budget
-        .git(&hinted, &["rev-parse", "--show-toplevel"], None, 64 * 1024)
-        .ok()
-        .and_then(|bytes| String::from_utf8(bytes).ok())
-        .and_then(|root| canonicalize(root.trim_end_matches(['\r', '\n'])).ok())
-        .unwrap_or(hinted)
+    review_repository_root(&hinted).unwrap_or(hinted)
+}
+
+fn review_repository_root(hint: &Path) -> eyre::Result<PathBuf> {
+    let repo = crate::release_review_git::open_review_repository(hint)?;
+    Ok(canonicalize(repo.workdir().ok_or_else(|| {
+        eyre::eyre!("review requires a working tree")
+    })?)?)
 }
 
 fn resolve_path(invocation_dir: &Path, requested: &Path) -> PathBuf {
@@ -1598,8 +1597,8 @@ mod tests {
     use crate::cli::Cli;
     use crate::cli::Command;
     use crate::cli::output::OutputFormat;
+    use crate::git_fixture;
     use crate::release_review_v1::test_support;
-    use std::process::Command as ProcessCommand;
 
     fn parse(arguments: &[&str]) -> Cli {
         figue::from_slice::<Cli>(arguments)
@@ -1634,24 +1633,12 @@ mod tests {
     #[cfg(windows)]
     fn working_tree_creation_roundtrips_without_committing_or_clobbering() {
         let repository = tempfile::tempdir().unwrap();
-        git(repository.path(), &["init", "--quiet"]);
+        git_fixture::init(repository.path());
         std::fs::create_dir(repository.path().join("src")).unwrap();
         std::fs::write(repository.path().join("src/A.java"), "class A {}\n").unwrap();
-        git(repository.path(), &["add", "."]);
-        git(
-            repository.path(),
-            &[
-                "-c",
-                "user.name=SFM Fixture",
-                "-c",
-                "user.email=fixture@example.invalid",
-                "commit",
-                "--quiet",
-                "-m",
-                "baseline",
-            ],
-        );
-        let head = git_stdout(repository.path(), &["rev-parse", "HEAD"]);
+        git_fixture::stage(repository.path(), ".");
+        git_fixture::commit(repository.path(), "baseline");
+        let head = git_fixture::head(repository.path());
         let index = std::fs::read(repository.path().join(".git/index")).unwrap();
         std::fs::write(repository.path().join("src/New.java"), "class New {}\n").unwrap();
         let args = || ReviewSessionCreateArgs {
@@ -1734,7 +1721,7 @@ mod tests {
             std::fs::canonicalize(repository.path()).unwrap(),
         );
         assert_eq!(saved, std::fs::read_to_string(&copied).unwrap());
-        assert_eq!(head, git_stdout(repository.path(), &["rev-parse", "HEAD"]));
+        assert_eq!(head, git_fixture::head(repository.path()));
         assert_eq!(
             index,
             std::fs::read(repository.path().join(".git/index")).unwrap()
@@ -1747,48 +1734,24 @@ mod tests {
     #[test]
     fn creation_pins_a_real_git_range_reconciles_it_and_refuses_to_clobber() {
         let repository = tempfile::tempdir().expect("temporary Git repository");
-        git(repository.path(), &["init", "--quiet"]);
+        git_fixture::init(repository.path());
         std::fs::create_dir_all(repository.path().join("src")).expect("source directory");
         std::fs::write(
             repository.path().join("src/Example.java"),
             "class Example { int value() { return 1; } }\n",
         )
         .expect("before source");
-        git(repository.path(), &["add", "."]);
-        git(
-            repository.path(),
-            &[
-                "-c",
-                "user.name=SFM Review Fixture",
-                "-c",
-                "user.email=fixture@example.invalid",
-                "commit",
-                "--quiet",
-                "-m",
-                "before",
-            ],
-        );
-        let before = git_stdout(repository.path(), &["rev-parse", "HEAD"]);
+        git_fixture::stage(repository.path(), ".");
+        git_fixture::commit(repository.path(), "before");
+        let before = git_fixture::head(repository.path());
         std::fs::write(
             repository.path().join("src/Example.java"),
             "class Example { int value() { return 2; } }\n",
         )
         .expect("candidate source");
-        git(repository.path(), &["add", "."]);
-        git(
-            repository.path(),
-            &[
-                "-c",
-                "user.name=SFM Review Fixture",
-                "-c",
-                "user.email=fixture@example.invalid",
-                "commit",
-                "--quiet",
-                "-m",
-                "candidate",
-            ],
-        );
-        let candidate = git_stdout(repository.path(), &["rev-parse", "HEAD"]);
+        git_fixture::stage(repository.path(), ".");
+        git_fixture::commit(repository.path(), "candidate");
+        let candidate = git_fixture::head(repository.path());
         let output = PathBuf::from("docs/reviews/before-to-head.sfm-review.json");
         let create = || ReviewSessionCreateArgs {
             file: output.clone(),
@@ -1830,47 +1793,23 @@ mod tests {
     #[test]
     fn refresh_clears_stale_generation_and_refuses_source_affecting_divergence() {
         let repository = tempfile::tempdir().expect("temporary Git repository");
-        git(repository.path(), &["init", "--quiet"]);
+        git_fixture::init(repository.path());
         std::fs::create_dir_all(repository.path().join("src")).expect("source directory");
         std::fs::write(
             repository.path().join("src/Example.java"),
             "class Example { int value() { return 1; } }\n",
         )
         .expect("before source");
-        git(repository.path(), &["add", "."]);
-        git(
-            repository.path(),
-            &[
-                "-c",
-                "user.name=SFM Review Fixture",
-                "-c",
-                "user.email=fixture@example.invalid",
-                "commit",
-                "--quiet",
-                "-m",
-                "before",
-            ],
-        );
-        let before = git_stdout(repository.path(), &["rev-parse", "HEAD"]);
+        git_fixture::stage(repository.path(), ".");
+        git_fixture::commit(repository.path(), "before");
+        let before = git_fixture::head(repository.path());
         std::fs::write(
             repository.path().join("src/Example.java"),
             "class Example { int value() { return 2; } }\n",
         )
         .expect("candidate source");
-        git(repository.path(), &["add", "."]);
-        git(
-            repository.path(),
-            &[
-                "-c",
-                "user.name=SFM Review Fixture",
-                "-c",
-                "user.email=fixture@example.invalid",
-                "commit",
-                "--quiet",
-                "-m",
-                "candidate",
-            ],
-        );
+        git_fixture::stage(repository.path(), ".");
+        git_fixture::commit(repository.path(), "candidate");
         let relative = PathBuf::from("docs/reviews/refresh.sfm-review.json");
         ReviewSessionCreateArgs {
             file: relative.clone(),
@@ -1932,23 +1871,8 @@ mod tests {
             .collect::<std::collections::BTreeSet<_>>();
         assert_eq!(generated_ids.len(), document.review_units.len());
 
-        git(
-            repository.path(),
-            &["add", "docs/reviews/refresh.sfm-review.json"],
-        );
-        git(
-            repository.path(),
-            &[
-                "-c",
-                "user.name=SFM Review Fixture",
-                "-c",
-                "user.email=fixture@example.invalid",
-                "commit",
-                "--quiet",
-                "-m",
-                "review evidence",
-            ],
-        );
+        git_fixture::stage(repository.path(), "docs/reviews/refresh.sfm-review.json");
+        git_fixture::commit(repository.path(), "review evidence");
         let evidence_only = ReviewSessionRefreshArgs {
             file: relative.clone(),
         }
@@ -1967,20 +1891,8 @@ mod tests {
             "class Example { int value() { return 3; } }\n",
         )
         .expect("diverged source");
-        git(repository.path(), &["add", "src/Example.java"]);
-        git(
-            repository.path(),
-            &[
-                "-c",
-                "user.name=SFM Review Fixture",
-                "-c",
-                "user.email=fixture@example.invalid",
-                "commit",
-                "--quiet",
-                "-m",
-                "source divergence",
-            ],
-        );
+        git_fixture::stage(repository.path(), "src/Example.java");
+        git_fixture::commit(repository.path(), "source divergence");
         let refused = ReviewSessionRefreshArgs { file: relative }
             .invoke_in(repository.path())
             .expect("typed refresh refusal");
@@ -2076,25 +1988,17 @@ mod tests {
     #[test]
     fn status_accepts_exact_and_review_evidence_only_ambient_commits() {
         let repository = tempfile::tempdir().expect("temporary Git repository");
-        git(repository.path(), &["init", "--quiet"]);
+        git_fixture::init(repository.path());
         std::fs::write(repository.path().join("README.md"), "candidate\n")
             .expect("candidate content");
-        git(repository.path(), &["add", "."]);
-        git(
-            repository.path(),
-            &[
-                "-c",
-                "user.name=SFM Review Fixture",
-                "-c",
-                "user.email=fixture@example.invalid",
-                "commit",
-                "--quiet",
-                "-m",
-                "candidate",
-            ],
-        );
-        let candidate = git_stdout(repository.path(), &["rev-parse", "HEAD"]);
-        let tree = git_stdout(repository.path(), &["rev-parse", "HEAD^{tree}"]);
+        git_fixture::stage(repository.path(), ".");
+        git_fixture::commit(repository.path(), "candidate");
+        let candidate = git_fixture::head(repository.path());
+        let tree = gix::open(repository.path())
+            .unwrap()
+            .head_tree_id()
+            .unwrap()
+            .to_string();
         let relative_review_path = PathBuf::from("docs/reviews/ready.sfm-review.json");
         let review_path = repository.path().join(&relative_review_path);
         std::fs::create_dir_all(review_path.parent().expect("review parent"))
@@ -2143,30 +2047,15 @@ mod tests {
         assert!(dirty_json.contains("\"source_dirty\": true"));
         assert!(dirty_json.contains("NewUncommitted.java"));
         assert!(dirty_json.contains("\"status\": \"stale\""));
-        assert_eq!(
-            git_stdout(repository.path(), &["rev-parse", "HEAD"]),
-            candidate
-        );
+        assert_eq!(git_fixture::head(repository.path()), candidate);
         assert_eq!(
             std::fs::read_to_string(&review_path).expect("unchanged review"),
             release_review_v1::to_canonical_json(&document).expect("canonical original")
         );
         std::fs::remove_file(&untracked).expect("remove disposable source fixture");
 
-        git(repository.path(), &["add", "."]);
-        git(
-            repository.path(),
-            &[
-                "-c",
-                "user.name=SFM Review Fixture",
-                "-c",
-                "user.email=fixture@example.invalid",
-                "commit",
-                "--quiet",
-                "-m",
-                "review evidence",
-            ],
-        );
+        git_fixture::stage(repository.path(), ".");
+        git_fixture::commit(repository.path(), "review evidence");
         let evidence_only = ReviewSessionStatusArgs {
             file: relative_review_path,
         }
@@ -2184,22 +2073,10 @@ mod tests {
     #[test]
     fn target_only_creation_is_small_and_resolution_preserves_file_and_git_index() {
         let repository = tempfile::tempdir().unwrap();
-        git(repository.path(), &["init", "--quiet"]);
+        git_fixture::init(repository.path());
         std::fs::write(repository.path().join("A.java"), "class A {}\n").unwrap();
-        git(repository.path(), &["add", "."]);
-        git(
-            repository.path(),
-            &[
-                "-c",
-                "user.name=SFM Fixture",
-                "-c",
-                "user.email=fixture@example.invalid",
-                "commit",
-                "--quiet",
-                "-m",
-                "baseline",
-            ],
-        );
+        git_fixture::stage(repository.path(), ".");
+        git_fixture::commit(repository.path(), "baseline");
         let index = std::fs::read(repository.path().join(".git/index")).unwrap();
         std::fs::write(
             repository.path().join("New.java"),
@@ -2254,35 +2131,5 @@ mod tests {
             args().invoke_ledger_in(repository.path()).is_err(),
             "creation cannot replace an existing review"
         );
-    }
-
-    fn git(repository: &Path, arguments: &[&str]) {
-        let output = ProcessCommand::new("git")
-            .args(arguments)
-            .current_dir(repository)
-            .output()
-            .expect("run Git fixture command");
-        assert!(
-            output.status.success(),
-            "Git fixture command failed: {}",
-            String::from_utf8_lossy(&output.stderr)
-        );
-    }
-
-    fn git_stdout(repository: &Path, arguments: &[&str]) -> String {
-        let output = ProcessCommand::new("git")
-            .args(arguments)
-            .current_dir(repository)
-            .output()
-            .expect("run Git fixture query");
-        assert!(
-            output.status.success(),
-            "Git fixture query failed: {}",
-            String::from_utf8_lossy(&output.stderr)
-        );
-        String::from_utf8(output.stdout)
-            .expect("Git fixture UTF-8 output")
-            .trim()
-            .to_owned()
     }
 }

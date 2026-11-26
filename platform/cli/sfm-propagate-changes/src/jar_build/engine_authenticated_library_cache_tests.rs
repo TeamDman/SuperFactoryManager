@@ -23,6 +23,7 @@ mod authenticated_library_batch_cache_tests {
             fs::write(&path, bytes)?;
             assert_eq!(
                 acquire_named_frozen_download(
+                    None,
                     &cancellation,
                     &client,
                     "https://never-contact.invalid/fixture.jar",
@@ -54,6 +55,7 @@ mod authenticated_library_batch_cache_tests {
         let expected = ContentHash::from_bytes(b"original", ContentHashAlgorithm::Sha1);
         let checks = Cell::new(0);
         let error = acquire_named_frozen_download(
+            None,
             &CancellationToken::new(),
             &client()?,
             "https://never-contact.invalid/fixture.jar",
@@ -85,6 +87,7 @@ mod authenticated_library_batch_cache_tests {
         let expected = ContentHash::from_bytes(bytes, ContentHashAlgorithm::Sha1);
         let checks = Cell::new(0);
         let error = acquire_named_frozen_download(
+            None,
             &CancellationToken::new(),
             &client()?,
             "https://never-contact.invalid/fixture.jar",
@@ -113,6 +116,7 @@ mod authenticated_library_batch_cache_tests {
         let checks = Cell::new(0);
         let expected = ContentHash::from_bytes(b"original", ContentHashAlgorithm::Sha1);
         let error = acquire_named_frozen_download(
+            None,
             &CancellationToken::new(),
             &client()?,
             "https://never-contact.invalid/fixture.jar",
@@ -143,6 +147,7 @@ mod authenticated_library_batch_cache_tests {
         cancellation.request_cancel("fixture cancellation");
         let expected = ContentHash::from_bytes(b"original", ContentHashAlgorithm::Sha1);
         let error = acquire_named_frozen_download(
+            None,
             &cancellation,
             &client()?,
             "https://never-contact.invalid/fixture.jar",
@@ -170,6 +175,7 @@ mod authenticated_library_batch_cache_tests {
         let checks = Cell::new(0);
         let expected = ContentHash::from_bytes(b"original", ContentHashAlgorithm::Sha1);
         let error = acquire_named_frozen_download(
+            None,
             &CancellationToken::new(),
             &client()?,
             "https://never-contact.invalid/fixture.jar",
@@ -216,7 +222,10 @@ mod authenticated_library_batch_cache_tests {
             stream.set_read_timeout(Some(Duration::from_secs(3)))?;
             stream.set_write_timeout(Some(Duration::from_secs(3)))?;
             let mut request = [0_u8; 4096];
-            eyre::ensure!(stream.read(&mut request)? > 0, "fixture HTTP request is empty");
+            eyre::ensure!(
+                stream.read(&mut request)? > 0,
+                "fixture HTTP request is empty"
+            );
             write!(
                 stream,
                 "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
@@ -237,6 +246,7 @@ mod authenticated_library_batch_cache_tests {
         let expected = ContentHash::from_bytes(bytes, ContentHashAlgorithm::Sha1);
         let checks = Cell::new(0);
         let result = acquire_named_frozen_download(
+            None,
             &CancellationToken::new(),
             &client()?,
             &url,
@@ -268,6 +278,7 @@ mod authenticated_library_batch_cache_tests {
         let expected = ContentHash::from_bytes(bytes, ContentHashAlgorithm::Sha1);
         let checks = Cell::new(0);
         let result = acquire_named_frozen_download(
+            None,
             &CancellationToken::new(),
             &client()?,
             &url,
@@ -305,6 +316,7 @@ mod authenticated_library_batch_cache_tests {
         let expected = ContentHash::from_bytes(bytes, ContentHashAlgorithm::Sha1);
         let checks = Cell::new(0);
         let result = acquire_named_frozen_download(
+            None,
             &CancellationToken::new(),
             &client()?,
             &url,

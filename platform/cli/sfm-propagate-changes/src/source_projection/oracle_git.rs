@@ -201,6 +201,7 @@ impl OracleGitRepository {
             .wrap_err_with(|| format!("Cannot open local oracle repository {}", path.display()))?;
         // A repository-local namespace must not reinterpret an explicit full ref.
         let _ = repository.clear_namespace();
+        repository.objects.ignore_replacements = true;
         Ok(Self {
             repository,
             verified_headers: RefCell::new(BTreeMap::new()),

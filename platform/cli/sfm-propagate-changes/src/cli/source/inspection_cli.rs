@@ -15,7 +15,8 @@ use crate::release_review_surface_v1::ReviewSurfaceRequestV1;
 use crate::release_review_surface_v1::ReviewSurfaceSourceV1;
 use crate::release_review_text_diff::produce_text_diff;
 use crate::release_review_v1::ChangeOperationV1;
-use crate::source_comparison::compare;
+use crate::source_comparison::DirectoryLimits;
+use crate::source_comparison::compare_with_limits;
 use crate::source_comparison::file::ComparisonFile;
 use crate::source_comparison::input::ComparisonInput;
 use crate::source_comparison::request::ComparisonRequest;
@@ -30,9 +31,8 @@ use figue as args;
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 use std::fs::File;
-use std::fs::OpenOptions;
-use std::fs::read_dir;
 use std::fs::symlink_metadata;
+use std::io::BufWriter;
 use std::io::Error as IoError;
 use std::io::Read as _;
 use std::io::Result as IoResult;
@@ -40,12 +40,32 @@ use std::io::Write;
 use std::path::Path;
 use std::path::PathBuf;
 use std::str::from_utf8;
+#[cfg(test)]
+mod admission_tests;
+mod javap;
+mod process;
+use process::run_jdk;
+fn jdk_tool(home: &Path, name: &str) -> PathBuf {
+    home.join("bin")
+        .join(format!("{name}{}", std::env::consts::EXE_SUFFIX))
+}
+mod release;
+mod report;
+pub(super) use report::InspectionReportClassesArgs;
+mod qualify;
+mod workspace_port;
+pub(super) use qualify::InspectionQualifyArgs;
+pub(super) use release::InspectionReleaseArgs;
+pub(super) use workspace_port::InspectionWorkspaceTestsArgs;
 
 #[derive(Debug, Facet)]
 pub struct InspectionArgs {
     /// Explicit old/new inputs. No checkout or implicit build is performed.
     #[facet(args::named)]
     pub request: PathBuf,
+    /// Installed JDK disassembler for JAR pairs without imported class evidence.
+    #[facet(default, args::named)]
+    pub javap: Option<PathBuf>,
     /// New workspace JSON file. Existing evidence is never overwritten.
     #[facet(args::named)]
     pub output: PathBuf,
@@ -168,36 +188,86 @@ impl Representation {
     }
 }
 impl InspectionArgs {
-    pub(super) fn invoke(self, cancellation: &CancellationToken) -> Result<CliOutput> {
-        let request: Request = facet_json::from_slice(&read(&self.request, 1024 * 1024)?)?;
-        let workspace = prepare(&request, cancellation)?;
-        let mut bytes = BoundedJson(Vec::new());
-        facet_json::to_writer_std(&mut bytes, &workspace)?;
-        let mut output = OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(&self.output)?;
-        output.write_all(&bytes.0)?;
-        output.sync_all()?;
-        Ok(CliOutput::facet((
-            "sfm:explorer-inspection-prepared@1",
-            self.output.to_string_lossy().into_owned(),
-            workspace.roots.len(),
-            workspace.roots.iter().filter(|r| r.error.is_some()).count(),
-        )))
+    pub(super) fn invoke(
+        mut self,
+        cancellation: &CancellationToken,
+        invocation_dir: &Path,
+    ) -> Result<CliOutput> {
+        let base = crate::paths::InvocationDirectory::new(invocation_dir)?;
+        self.request = base.resolve(&self.request)?;
+        self.output = base.resolve(&self.output)?;
+        ensure!(
+            !self.output.try_exists()?,
+            "Workspace output already exists: {}",
+            self.output.display()
+        );
+        self.javap = self.javap.as_deref().map(|p| base.resolve(p)).transpose()?;
+        let mut request: Request = facet_json::from_slice(&read(&self.request, 1024 * 1024)?)?;
+        for input in &mut request.comparisons {
+            match input {
+                Input::Jar {
+                    old,
+                    new,
+                    class_evidence,
+                    ..
+                } => {
+                    for path in [old, new].into_iter().chain(class_evidence.iter_mut()) {
+                        if !path.is_empty() {
+                            *path = base
+                                .resolve(Path::new(path))?
+                                .to_string_lossy()
+                                .into_owned();
+                        }
+                    }
+                }
+                Input::Source { request, .. } => {
+                    request.left.resolve_root(&base)?;
+                    request.right.resolve_root(&base)?;
+                }
+            }
+        }
+        let workspace = prepare(&request, self.javap.as_deref(), cancellation)?;
+        write_workspace(&self.output, &workspace)
     }
 }
-struct BoundedJson(Vec<u8>);
-impl Write for BoundedJson {
+
+fn write_workspace(output_path: &Path, workspace: &Workspace) -> Result<CliOutput> {
+    let parent = output_path
+        .parent()
+        .ok_or_else(|| eyre::eyre!("Invalid workspace output"))?;
+    let mut output = tempfile::NamedTempFile::new_in(parent)?;
+    {
+        let mut writer = BoundedJson {
+            inner: BufWriter::new(output.as_file_mut()),
+            written: 0,
+        };
+        facet_json::to_writer_std(&mut writer, workspace)?;
+        writer.flush()?;
+    }
+    output.as_file().sync_all()?;
+    output.persist_noclobber(output_path)?;
+    Ok(CliOutput::facet((
+        "sfm:explorer-inspection-prepared@1",
+        output_path.to_string_lossy().into_owned(),
+        workspace.roots.len(),
+        workspace.roots.iter().filter(|r| r.error.is_some()).count(),
+    )))
+}
+struct BoundedJson<W> {
+    inner: W,
+    written: usize,
+}
+impl<W: Write> Write for BoundedJson<W> {
     fn write(&mut self, buf: &[u8]) -> IoResult<usize> {
-        if self.0.len().saturating_add(buf.len()) > 128 * 1024 * 1024 {
+        if self.written.saturating_add(buf.len()) > 128 * 1024 * 1024 {
             return Err(IoError::other("Explorer evidence exceeds 128 MiB"));
         }
-        self.0.extend_from_slice(buf);
-        Ok(buf.len())
+        let n = self.inner.write(buf)?;
+        self.written += n;
+        Ok(n)
     }
     fn flush(&mut self) -> IoResult<()> {
-        Ok(())
+        self.inner.flush()
     }
 }
 fn read(path: &Path, limit: usize) -> Result<Vec<u8>> {
@@ -218,7 +288,11 @@ fn read(path: &Path, limit: usize) -> Result<Vec<u8>> {
     );
     Ok(bytes)
 }
-fn prepare(request: &Request, cancellation: &CancellationToken) -> Result<Workspace> {
+fn prepare(
+    request: &Request,
+    javap: Option<&Path>,
+    cancellation: &CancellationToken,
+) -> Result<Workspace> {
     ensure!(
         request.schema == "sfm:explorer-inspection-request@1",
         "Unsupported inspection request"
@@ -236,21 +310,25 @@ fn prepare(request: &Request, cancellation: &CancellationToken) -> Result<Worksp
         };
         let provenance = facet_json::to_string(input)?;
         let result = match input {
-            Input::Source { request, .. } => source(label, request, cancellation),
+            Input::Source { request, .. } => source(label, request, retained, cancellation),
             Input::Jar {
                 old,
                 new,
                 class_evidence,
                 ..
-            } => jar(label, old, new, class_evidence.as_deref(), cancellation),
+            } => jar(
+                label,
+                old,
+                new,
+                class_evidence.as_deref(),
+                javap,
+                retained,
+                cancellation,
+            ),
         }
-        .and_then(|root| {
-            let mut next = retained;
-            for pair in &root.pairs {
-                account_views(&pair.representations, &mut next)?;
-            }
-            retained = next;
-            Ok(root)
+        .map(|(root, bytes)| {
+            retained = bytes;
+            root
         });
         cancellation.bail_if_cancelled()?;
         roots.push(result.unwrap_or_else(|error| Root {
@@ -269,16 +347,19 @@ fn prepare(request: &Request, cancellation: &CancellationToken) -> Result<Worksp
 fn source(
     label: &str,
     request: &ComparisonRequest,
+    mut retained: usize,
     cancellation: &CancellationToken,
-) -> Result<Root> {
-    for input in [&request.left, &request.right] {
-        if let ComparisonInput::Directory { root } = input {
-            admit_directory(Path::new(root), cancellation)?;
-        }
-    }
-    let report = compare(request, cancellation)?;
+) -> Result<(Root, usize)> {
+    let report = compare_with_limits(
+        request,
+        cancellation,
+        DirectoryLimits {
+            file_bytes: 4 * 1024 * 1024,
+            total_bytes: 32 * 1024 * 1024,
+            entries: 20000,
+        },
+    )?;
     let mut pairs = Vec::new();
-    let mut retained = 0;
     ensure!(
         report.differences.len() <= 20000,
         "Inspection exceeds 20000 pairs"
@@ -356,61 +437,21 @@ fn source(
             representations: views,
         });
     }
-    Ok(Root {
-        label: label.into(),
-        identity: report.comparison_identity,
-        provenance: facet_json::to_string(&(
-            report.request,
-            report.left.identity,
-            report.right.identity,
-            report.limitations,
-        ))?,
-        error: None,
-        pairs,
-    })
-}
-fn admit_directory(root: &Path, cancellation: &CancellationToken) -> Result<()> {
-    ensure!(
-        symlink_metadata(root)?.file_type().is_dir(),
-        "Inspection source must be a real directory"
-    );
-    let mut pending = vec![root.to_owned()];
-    let mut count = 0;
-    let mut total = 0_u64;
-    while let Some(path) = pending.pop() {
-        for entry in read_dir(path)? {
-            cancellation.bail_if_cancelled()?;
-            let entry = entry?;
-            if entry
-                .file_name()
-                .to_string_lossy()
-                .eq_ignore_ascii_case(".git")
-            {
-                continue;
-            }
-            let info = symlink_metadata(entry.path())?;
-            ensure!(
-                !info.file_type().is_symlink(),
-                "Inspection source contains a symbolic link"
-            );
-            count += 1;
-            ensure!(count <= 20000, "Inspection source entry budget exceeded");
-            if info.is_dir() {
-                pending.push(entry.path());
-            } else {
-                ensure!(
-                    info.is_file() && info.len() <= 4 * 1024 * 1024,
-                    "Inspection source file exceeds 4 MiB or is a special file"
-                );
-                total += info.len();
-                ensure!(
-                    total <= 32 * 1024 * 1024,
-                    "Inspection source side exceeds 32 MiB"
-                );
-            }
-        }
-    }
-    Ok(())
+    Ok((
+        Root {
+            label: label.into(),
+            identity: report.comparison_identity,
+            provenance: facet_json::to_string(&(
+                report.request,
+                report.left.identity,
+                report.right.identity,
+                report.limitations,
+            ))?,
+            error: None,
+            pairs,
+        },
+        retained,
+    ))
 }
 fn text(bytes: &[u8]) -> Option<&str> {
     from_utf8(bytes).ok().filter(|s| {
@@ -441,6 +482,12 @@ fn text_views(
         .file_name()
         .and_then(|n| n.to_str())
         .unwrap_or("source.txt");
+    if let (Some(old), Some(new)) = (before, after)
+        && old == new
+    {
+        views.push(Representation::new("Identical text", filename, old));
+        return Ok(());
+    }
     if let Some(s) = before {
         views.push(Representation::new(
             "Old source",
@@ -501,11 +548,6 @@ fn text_views(
                 view.surface_request_json = Some(facet_json::to_string(&request)?);
                 view.surface_json = Some(facet_json::to_string(&surface)?);
                 views.push(view);
-                views.push(Representation::new(
-                    &format!("{name} · mappings and diagnostics"),
-                    "surface.json",
-                    facet_json::to_string(&surface)?,
-                ));
             }
             Err(error) => views.push(Representation::new(
                 "Diff unavailable",
@@ -654,18 +696,15 @@ fn instruction_bodies(view: &str) -> Option<BTreeMap<String, String>> {
     }
     Some(output)
 }
-fn instruction_view(view: &str) -> Option<String> {
-    Some(
-        instruction_bodies(view)?
-            .into_iter()
-            .fold(String::new(), |mut text, (method, body)| {
-                text.push_str(&method);
-                text.push('\n');
-                text.push_str(&body);
-                text.push('\n');
-                text
-            }),
-    )
+fn instruction_view(bodies: &BTreeMap<String, String>) -> String {
+    let mut text = String::new();
+    for (method, body) in bodies {
+        text.push_str(method);
+        text.push('\n');
+        text.push_str(body);
+        text.push('\n');
+    }
+    text
 }
 fn instructions_changed(a: &BTreeMap<String, String>, b: &BTreeMap<String, String>) -> bool {
     if a.iter()
@@ -758,32 +797,34 @@ fn checked_class_evidence(
     Ok(e)
 }
 
-fn class_evidence_classification(row: &ClassEntry) -> &'static str {
-    match row.status.as_str() {
-        "representation" => match (
-            instruction_bodies(&row.before),
-            instruction_bodies(&row.after),
-        ) {
-            (Some(a), Some(b)) if instructions_changed(&a, &b) => "instruction-view-changed",
-            (Some(_), Some(_)) => "class-view-changed",
-            _ => "changed",
-        },
-        "debug-view" => "printed-debug-only",
-        "unrepresented-bytes" => "unrepresented-byte-change",
-        _ => "changed",
-    }
-}
-
 fn class_evidence_views(
     views: &mut Vec<Representation>,
     row: &ClassEntry,
     old_present: bool,
     new_present: bool,
-) -> Result<()> {
+) -> Result<&'static str> {
+    let mut classification = match row.status.as_str() {
+        "debug-view" => "printed-debug-only",
+        "unrepresented-bytes" => "unrepresented-byte-change",
+        _ => "changed",
+    };
     if row.status == "representation" {
         let mut representations = Vec::new();
-        if let (Some(a), Some(b)) = (instruction_view(&row.before), instruction_view(&row.after)) {
-            text_views(&mut representations, "instructions.txt", Some(&a), Some(&b))?;
+        if let (Some(a), Some(b)) = (
+            instruction_bodies(&row.before),
+            instruction_bodies(&row.after),
+        ) {
+            classification = if instructions_changed(&a, &b) {
+                "instruction-view-changed"
+            } else {
+                "class-view-changed"
+            };
+            text_views(
+                &mut representations,
+                "instructions.txt",
+                Some(&instruction_view(&a)),
+                Some(&instruction_view(&b)),
+            )?;
         } else {
             representations.push(Representation::new("Unavailable", "unavailable.txt", "Printed method identity or descriptor could not be parsed. Instruction classification remains unknown."));
         }
@@ -801,19 +842,43 @@ fn class_evidence_views(
             views.push(Representation::new(&format!("{name} · equal printed view"), "equal.txt",
                 "The retained producer records equal printed views and omits their repeated text. This does not establish raw class or semantic equality."));
         } else {
-            text_views(
-                &mut representations,
-                "class.txt",
-                old_present.then_some(x.as_str()),
-                new_present.then_some(y.as_str()),
-            )?;
+            // These are javap listings. The source-mapped instruction bodies and Java
+            // sources are separate views; a debug table can contain thousands of rows.
+            if old_present {
+                representations.push(Representation::new(
+                    "Old listing",
+                    "old-class.txt",
+                    x.as_str(),
+                ));
+            }
+            if new_present {
+                representations.push(Representation::new(
+                    "New listing",
+                    "new-class.txt",
+                    y.as_str(),
+                ));
+            }
+            let input = gix::diff::blob::InternedInput::new(x.as_str(), y.as_str());
+            let diff = gix::diff::blob::diff_with_slider_heuristics(
+                gix::diff::blob::Algorithm::Histogram,
+                &input,
+            );
+            let writer = gix::diff::blob::unified_diff::ConsumeBinaryHunk::new(String::new(), "\n");
+            let patch =
+                gix::diff::blob::UnifiedDiff::new(&diff, &input, writer, Default::default())
+                    .consume()?;
+            representations.push(Representation::new(
+                "Text diff · Histogram",
+                "view.diff",
+                patch,
+            ));
             for mut view in representations {
                 view.label = format!("{name} · {}", view.label);
                 views.push(view);
             }
         }
     }
-    Ok(())
+    Ok(classification)
 }
 
 fn member_classification(before: Option<&[u8]>, after: Option<&[u8]>) -> &'static str {
@@ -833,36 +898,54 @@ fn jar(
     old: &str,
     new: &str,
     evidence_path: Option<&str>,
+    javap: Option<&Path>,
+    mut retained: usize,
     cancellation: &CancellationToken,
-) -> Result<Root> {
+) -> Result<(Root, usize)> {
     ensure!(
         !old.is_empty() && !new.is_empty(),
         "Select both release JAR paths; no release artifacts were inferred or built"
     );
-    let old_hash = sha256(&read(Path::new(old), 128 * 1024 * 1024)?);
-    let new_hash = sha256(&read(Path::new(new), 128 * 1024 * 1024)?);
-    let a = entries_for_inspection(old, &old_hash)?;
-    let b = entries_for_inspection(new, &new_hash)?;
+    let admit = |path: &str| -> Result<_> {
+        let bytes = read(Path::new(path), 128 * 1024 * 1024)?;
+        Ok((sha256(&bytes), entries_for_inspection(&bytes)?))
+    };
+    let (old_hash, a) = admit(old)?;
+    let (new_hash, b) = admit(new)?;
     let evidence_bytes = evidence_path
         .map(|p| read(Path::new(p), 32 * 1024 * 1024))
         .transpose()?;
     let evidence_hash = evidence_bytes.as_ref().map(|bytes| sha256(bytes));
-    let evidence = evidence_bytes
-        .as_ref()
-        .map(|bytes| checked_class_evidence(bytes, &old_hash, &new_hash, &a, &b))
-        .transpose()?;
+    let evidence = match (evidence_bytes, javap) {
+        (Some(bytes), _) => Some(checked_class_evidence(
+            &bytes, &old_hash, &new_hash, &a, &b,
+        )?),
+        (None, Some(tool)) => Some(javap::capture(
+            tool,
+            &old_hash,
+            &new_hash,
+            &a,
+            &b,
+            cancellation,
+        )?),
+        (None, None) => None,
+    };
     let class_rows: BTreeMap<_, _> = evidence
         .as_ref()
         .map(|e| e.classes.iter().map(|r| (r.path.as_str(), r)).collect())
         .unwrap_or_default();
     let mut pairs = Vec::new();
-    let mut retained = 0;
     let paths: BTreeSet<_> = a.keys().chain(b.keys()).collect();
     for path in paths {
         cancellation.bail_if_cancelled()?;
         let before = a.get(path).map(Vec::as_slice);
         let after = b.get(path).map(Vec::as_slice);
         let classification = member_classification(before, after);
+        let class_row = class_rows.get(path.as_str()).copied();
+        let original = |bytes: &[u8], digest: Option<&String>| {
+            let hash = digest.map_or_else(|| sha256(bytes), |s| format!("sha256:{s}"));
+            ("base64", hash, STANDARD.encode(bytes))
+        };
         let mut views = vec![Representation::new(
             "Original member bytes and hashes",
             "evidence.json",
@@ -871,20 +954,21 @@ fn jar(
                 (new, &new_hash),
                 path,
                 (
-                    before.map(|v| ("base64", sha256(v), STANDARD.encode(v))),
-                    after.map(|v| ("base64", sha256(v), STANDARD.encode(v))),
+                    before.map(|v| original(v, class_row.map(|r| &r.before_sha256))),
+                    after.map(|v| original(v, class_row.map(|r| &r.after_sha256))),
                 ),
             ))?,
         )];
         let mut classification = classification.to_owned();
-        if let Some(row) = class_rows.get(path.as_str()) {
+        if let Some(row) = class_row {
+            let class_status =
+                class_evidence_views(&mut views, row, before.is_some(), after.is_some())?;
             if classification == "changed" {
-                classification = class_evidence_classification(row).into();
+                classification = class_status.into();
             }
-            class_evidence_views(&mut views, row, before.is_some(), after.is_some())?;
         } else if is_class_entry(path) && classification != "exact" {
             views.push(Representation::new("Instruction view unavailable", "unavailable.txt",
-                "No hash-bound class evidence supplied. Raw class differences are unclassified. Prepare evidence with release_report/scripts/prepare_class_evidence.py."));
+                "No printed class evidence is available. Supply --javap to classify changed classes."));
         }
         if before.is_some_and(|v| text(v).is_none()) || after.is_some_and(|v| text(v).is_none()) {
             views.push(Representation::new("Text diff unavailable", "unavailable.txt", "At least one present member is binary or unsupported text. It is not an absent side. Original bytes remain above."));
@@ -896,7 +980,8 @@ fn jar(
                 after.and_then(|v| text(v)),
             )?;
         }
-        account_views(&views, &mut retained)?;
+        account_views(&views, &mut retained)
+            .map_err(|e| eyre::eyre!("{e} at JAR member {path}"))?;
         pairs.push(Pair {
             path: path.clone(),
             classification,
@@ -913,13 +998,16 @@ fn jar(
         ),
         "Printed debug-only means instruction/signature view equal while printed debug differs. Other attributes are not exhausted. No whitespace cause or behavioral equivalence is inferred.",
     ))?;
-    Ok(Root {
-        label: label.into(),
-        identity: sha256(provenance.as_bytes()),
-        provenance,
-        error: None,
-        pairs,
-    })
+    Ok((
+        Root {
+            label: label.into(),
+            identity: sha256(provenance.as_bytes()),
+            provenance,
+            error: None,
+            pairs,
+        },
+        retained,
+    ))
 }
 
 #[cfg(test)]
@@ -965,9 +1053,9 @@ mod tests {
         assert!(instruction_bodies(&a.replace("()V", "(garbage")).is_none());
         assert!(instruction_bodies(&a.replace("       0: return\n", "")).is_none());
         let switch = "Compiled from \"A.java\"\nclass A {\nvoid f();\ndescriptor: ()V\nCode:\n0: lookupswitch { // 1\n-1: 20\ndefault: 30\n}\n20: return\nException table:\nfrom to target type\n}\n";
-        assert!(instruction_view(switch).unwrap().contains("default: 30"));
-        assert!(instruction_view(switch).unwrap().contains("-1: 20"));
-        assert!(!instruction_view(switch).unwrap().contains("Exception"));
+        assert!(instruction_view(&instruction_bodies(switch).unwrap()).contains("default: 30"));
+        assert!(instruction_view(&instruction_bodies(switch).unwrap()).contains("-1: 20"));
+        assert!(!instruction_view(&instruction_bodies(switch).unwrap()).contains("Exception"));
     }
     #[test]
     fn missing_inputs_are_error_roots_never_equal_empty_trees() {
@@ -980,7 +1068,7 @@ mod tests {
                 class_evidence: None,
             }],
         };
-        let w = prepare(&request, &CancellationToken::new()).unwrap();
+        let w = prepare(&request, None, &CancellationToken::new()).unwrap();
         assert!(w.roots[0].error.is_some());
         assert!(w.roots[0].pairs.is_empty());
     }

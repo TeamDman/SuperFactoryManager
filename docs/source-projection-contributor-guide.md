@@ -25,6 +25,8 @@ sfm-propagate-changes --output-format json source project sync --repo-root . --p
 sfm-propagate-changes --output-format json source project check --repo-root . --projection sfm-dev/mc-1.19.2
 ```
 
+The `check` report compares generated files with the catalog and template bytes captured by that invocation. It also checks that every file under the projection’s `src/` belongs to the selection. Run it again after editing an input to compare against the new contents.
+
 ### Write a template expression
 
 SFM recognizes control directives on their own lines. Use `if`, `elsif` and `else` to select text using boolean feature or target flags. Prefix a flag with `!` to negate it. In an expression such as `features.a or features.b and features.c`, `and` groups the last two flags together. Use `case` and `when` to match a reflected string such as `minecraft_version` or `projection.mod_version`. The same boolean expressions work in file membership and path directives.
@@ -57,6 +59,12 @@ When the same logical file changes location between projections, put it at its u
 The default destination is the template's own path. Each condition takes one quoted destination. At most one destination condition may match in a projection. Membership guards can still omit the file altogether. Select the authored file with `manifest --file` to refresh its active destination and remove stale copies at the other declared destinations. The [disk reset recipe](../platform/minecraft/core-liquid-template/src/generated/resources/data/sfm/recipes/disk_reset.json) also handles Minecraft's change from `recipes/` to `recipe/`.
 
 Import the shared [IntelliJ Java code style](../platform/intellij-idea/intellij-java-code-style.xml) into the IDE once. The project generator does not distribute the scheme.
+
+### Verify the catalog
+
+Run `sfm-propagate-changes source project verify --repo-root .` to compare every selected output and omission with the files on disk. It reads the authored tree once and passes that snapshot to Rust workers. Use `--jobs` to set the maximum number of projections checked together. A stale generated Java file, changed output or missing file fails the command.
+
+Add new release checks as Rust subcommands. Call the underlying operation when another check needs it. Resolve the working directory, homes and environment at startup and pass those inputs to the operation. Keep parsed inputs and cached results within the invocation. Each projection reports its duration through tracing. The CLI writes an NDJSON log under the selected cache's `logs` directory.
 
 ### Refresh selected files
 

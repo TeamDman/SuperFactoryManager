@@ -1,3 +1,4 @@
+use crate::jar_build::java_trust::JavaTrustConfig;
 use crate::paths::AppHome;
 #[cfg(test)]
 use crate::paths::CACHE_ROOT_FILE;
@@ -8,6 +9,19 @@ use crate::paths::SelectedCacheHome;
 use eyre::Report;
 use eyre::Result;
 use eyre::eyre;
+use std::ffi::OsStr;
+use std::ffi::OsString;
+
+#[derive(Default)]
+struct ProcessArguments(Vec<String>);
+
+impl std::fmt::Debug for ProcessArguments {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ProcessArguments")
+            .field("count", &self.0.len())
+            .finish()
+    }
+}
 
 /// Homes selected at the CLI boundary for one invocation.
 ///
@@ -15,11 +29,28 @@ use eyre::eyre;
 /// only need application settings can still run. Accessors perform no discovery.
 #[derive(Debug)]
 pub struct InvocationHomes {
+    container_cargo_home: Option<std::path::PathBuf>,
+    arguments: ProcessArguments,
+    discovery: crate::curseforge::CurseforgeDiscovery,
+    github_notes_directory: Option<std::path::PathBuf>,
     app_home: AppHome,
     cache_home: Result<SelectedCacheHome>,
+    host: crate::jar_build::HostEnvironment,
+    java_trust: JavaTrustConfig,
+    search_path: OsString,
+    legacy_definition_pipeline: bool,
 }
 
 impl InvocationHomes {
+    pub(crate) fn with_arguments(mut self, arguments: Vec<String>) -> Self {
+        self.arguments = ProcessArguments(arguments);
+        self
+    }
+
+    pub(crate) fn arguments(&self) -> &[String] {
+        &self.arguments.0
+    }
+
     #[must_use]
     pub fn new(app_home: AppHome, cache_home: Result<CacheHome>) -> Self {
         Self::new_selected(
@@ -34,9 +65,100 @@ impl InvocationHomes {
     #[must_use]
     pub fn new_selected(app_home: AppHome, cache_home: Result<SelectedCacheHome>) -> Self {
         Self {
+            arguments: ProcessArguments::default(),
+            discovery: Default::default(),
+            github_notes_directory: None,
+            container_cargo_home: None,
             app_home,
             cache_home,
+            host: Default::default(),
+            java_trust: JavaTrustConfig::default(),
+            search_path: OsString::new(),
+            legacy_definition_pipeline: false,
         }
+    }
+
+    pub(crate) fn with_discovery(
+        mut self,
+        discovery: crate::curseforge::CurseforgeDiscovery,
+    ) -> Self {
+        self.discovery = discovery;
+        self
+    }
+
+    pub(crate) fn discovery(&self) -> &crate::curseforge::CurseforgeDiscovery {
+        &self.discovery
+    }
+
+    pub(crate) fn with_github_notes_directory(mut self, directory: std::path::PathBuf) -> Self {
+        self.github_notes_directory = Some(directory);
+        self
+    }
+
+    pub(crate) fn github_notes_directory(&self) -> Result<&std::path::Path> {
+        self.github_notes_directory
+            .as_deref()
+            .ok_or_else(|| eyre!("GitHub release notes directory was not supplied"))
+    }
+
+    pub(crate) fn with_container_cargo_home(mut self, home: Option<std::path::PathBuf>) -> Self {
+        self.container_cargo_home = home;
+        self
+    }
+
+    pub(crate) fn container_cargo_home(&self) -> Option<&std::path::Path> {
+        self.container_cargo_home.as_deref()
+    }
+
+    pub(crate) fn with_executable(mut self, path: std::path::PathBuf) -> Self {
+        self.host.executable = super::invocation_executable::InvocationExecutable::at(
+            path,
+            cfg!(target_os = "linux")
+                && (self.host.present("SFM_CONTAINER_CONTROL_CLI_MANIFEST")
+                    || self.host.present("SFM_AGENT_DERIVED_EXPORT_ROOT")),
+        );
+        self
+    }
+
+    pub(crate) fn executable(&self) -> &super::invocation_executable::InvocationExecutable {
+        &self.host.executable
+    }
+
+    pub(crate) fn with_process_options(
+        mut self,
+        search_path: OsString,
+        legacy_definition_pipeline: bool,
+    ) -> Self {
+        self.search_path = search_path;
+        self.legacy_definition_pipeline = legacy_definition_pipeline;
+        self
+    }
+
+    pub(crate) fn search_path(&self) -> &OsStr {
+        &self.search_path
+    }
+
+    pub(crate) fn legacy_definition_pipeline(&self) -> bool {
+        self.legacy_definition_pipeline
+    }
+
+    pub(crate) fn with_build_environment(
+        mut self,
+        host: crate::jar_build::HostEnvironment,
+        java_trust: JavaTrustConfig,
+    ) -> Self {
+        self.host = host;
+        self.java_trust = java_trust;
+        self
+    }
+
+    #[must_use]
+    pub fn host(&self) -> &crate::jar_build::HostEnvironment {
+        &self.host
+    }
+
+    pub(crate) fn java_trust(&self) -> &JavaTrustConfig {
+        &self.java_trust
     }
 
     /// # Errors

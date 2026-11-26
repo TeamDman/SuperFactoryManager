@@ -40,6 +40,7 @@ fn exercise(
         frozen: Arc::new(project),
     };
     plan.derived_cache_root = Some(root.path().to_path_buf());
+    plan.cache_owner = Some(root.clone());
     plan.java.home = Some(home.clone());
     plan.java.executable = home.join("bin/java");
     plan.java.selection = "explicit-java-home".to_owned();

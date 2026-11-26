@@ -36,9 +36,9 @@ pub struct RunClientArgs {
     /// Open a prepared Explorer workspace at the title screen, or after a puppet yields in-world.
     #[facet(default, args::named)]
     pub inspection_workspace: Option<PathBuf>,
-    /// Existing Python executable for optional on-demand JAR class evidence.
+    /// Override the JDK javap executable for optional on-demand JAR class evidence.
     #[facet(default, args::named)]
-    pub inspection_python: Option<PathBuf>,
+    pub inspection_javap: Option<PathBuf>,
     /// Open the SFM text editor when the client first reaches the title screen.
     #[facet(default, args::named)]
     pub text_editor: bool,
@@ -97,7 +97,7 @@ impl ProjectionClientOptions {
         let app_home = homes.app_home();
         RunCommand::with_run_options(
             self.into_options(BuildMode::Build, app_home, invocation_dir)?
-                .with_cache_home(homes.available_cache_home()),
+                .with_invocation(homes),
             kind,
             run_options,
             cancellation,
@@ -127,7 +127,7 @@ impl RunClientArgs {
             share_runtime,
             control_cli_source_root,
             inspection_workspace,
-            inspection_python,
+            inspection_javap,
             text_editor,
             input_diag,
             title_screen,
@@ -167,7 +167,7 @@ impl RunClientArgs {
                     client_hotswap_port,
                     control_cli_source_root,
                     inspection_workspace,
-                    inspection_python,
+                    inspection_javap,
                     ..RunOptions::default()
                 },
                 cancellation_token,
@@ -198,7 +198,7 @@ impl RunClientArgs {
                 share_runtime,
                 client_title_screen: title_screen,
                 inspection_workspace,
-                inspection_python,
+                inspection_javap,
                 control_cli_source_root,
                 client_solo: solo,
                 client_hotswap_port,
@@ -217,10 +217,10 @@ impl RunClientArgs {
             self.inspection_workspace.as_deref(),
             "--inspection-workspace",
         )?;
-        self.inspection_python = resolve_inspection_file(
+        self.inspection_javap = resolve_inspection_file(
             &directory,
-            self.inspection_python.as_deref(),
-            "--inspection-python",
+            self.inspection_javap.as_deref(),
+            "--inspection-javap",
         )?;
         self.control_cli_source_root = self
             .control_cli_source_root
@@ -237,7 +237,7 @@ impl RunClientArgs {
         );
         validate_inspection_launch(
             self.inspection_workspace.as_deref(),
-            self.inspection_python.as_deref(),
+            self.inspection_javap.as_deref(),
             self.puppet.as_deref(),
             self.smoke,
             self.text_editor || self.input_diag || self.title_screen.is_some(),
@@ -282,7 +282,7 @@ impl RunClientArgs {
                 && self.game_test.is_none()
                 && self.control_cli_source_root.is_none()
                 && self.inspection_workspace.is_none()
-                && self.inspection_python.is_none(),
+                && self.inspection_javap.is_none(),
             "--smoke cannot be combined with interactive or puppet-only flags."
         );
         Ok(())
@@ -304,7 +304,7 @@ fn resolve_inspection_file(
 
 fn validate_inspection_launch(
     workspace: Option<&Path>,
-    python: Option<&Path>,
+    javap: Option<&Path>,
     puppet: Option<&str>,
     smoke: bool,
     another_screen: bool,
@@ -315,8 +315,8 @@ fn validate_inspection_launch(
             "--inspection-workspace cannot be combined with --smoke or another launch screen"
         );
     }
-    if python.is_some() && puppet.is_some() && workspace.is_none() {
-        eyre::bail!("--inspection-python with --puppet requires --inspection-workspace");
+    if javap.is_some() && puppet.is_some() && workspace.is_none() {
+        eyre::bail!("--inspection-javap with --puppet requires --inspection-workspace");
     }
     if workspace.is_some() && puppet.is_some() {
         eyre::ensure!(
@@ -351,7 +351,7 @@ mod inspection_launch_tests {
         let directory = InvocationDirectory::new(invocation.path())?;
         for (path, option) in [
             ("workspace.json", "--inspection-workspace"),
-            ("python", "--inspection-python"),
+            ("javap", "--inspection-javap"),
         ] {
             let file = invocation.path().join(path);
             fs::write(&file, b"fixture")?;

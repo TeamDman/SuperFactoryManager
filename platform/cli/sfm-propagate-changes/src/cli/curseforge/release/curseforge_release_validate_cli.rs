@@ -55,7 +55,11 @@ impl CurseforgeReleaseValidateArgs {
     /// # Errors
     ///
     /// Returns an error if remote file hashes do not match local release jars.
-    pub fn invoke(self, app_home: &AppHome) -> eyre::Result<()> {
+    pub fn invoke(
+        self,
+        app_home: &AppHome,
+        discovery: &crate::curseforge::CurseforgeDiscovery,
+    ) -> eyre::Result<()> {
         validate_release_hashes(
             self.branch,
             self.project,
@@ -63,6 +67,7 @@ impl CurseforgeReleaseValidateArgs {
             self.token,
             self.op_secret,
             app_home,
+            discovery,
         )
     }
 }
@@ -74,6 +79,7 @@ fn validate_release_hashes(
     token: Option<String>,
     op_secret: Option<String>,
     app_home: &AppHome,
+    discovery: &crate::curseforge::CurseforgeDiscovery,
 ) -> eyre::Result<()> {
     let branch_query = branch.into_query(app_home)?;
     let project_id = resolve_project_id(project, app_home)?;
@@ -87,7 +93,7 @@ fn validate_release_hashes(
     let jars = filter_release_jars_by_branch(all_jars, &branch_query, app_home)?;
 
     let (core_key, credential_source) =
-        CurseforgeApiSecret::resolve_core(api_key, token, op_secret)?;
+        CurseforgeApiSecret::resolve_core(discovery, api_key, token, op_secret)?;
     let core_client = CurseforgeHttpClient::new_core_api(core_key)?;
     let project_files = fetch_project_files(&core_client, project_id, &credential_source)?;
 

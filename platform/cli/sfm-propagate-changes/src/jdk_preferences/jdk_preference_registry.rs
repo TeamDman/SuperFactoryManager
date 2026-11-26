@@ -154,9 +154,14 @@ impl JdkPreferenceRegistry {
     ///
     /// # Errors
     /// Fails on invalid JDK identity, conflicting ID or unsafe storage state.
-    pub fn add(&self, id: &str, home: &Path) -> eyre::Result<JdkPreference> {
+    pub fn add(
+        &self,
+        host: &crate::jar_build::HostEnvironment,
+        id: &str,
+        home: &Path,
+    ) -> eyre::Result<JdkPreference> {
         validate_id(id)?;
-        let record = inspect_home(id, home)?;
+        let record = inspect_home(host, id, home)?;
         let _lock = self.lock()?;
         let mut document = self.read()?;
         ensure!(
@@ -254,7 +259,11 @@ fn release_property<'a>(release: &'a str, key: &str) -> Option<&'a str> {
     })
 }
 
-fn inspect_home(id: &str, requested: &Path) -> eyre::Result<JdkPreference> {
+fn inspect_home(
+    host: &crate::jar_build::HostEnvironment,
+    id: &str,
+    requested: &Path,
+) -> eyre::Result<JdkPreference> {
     ensure!(requested.is_absolute(), "JDK home must be absolute");
     ensure!(
         requested.is_dir(),
@@ -263,7 +272,7 @@ fn inspect_home(id: &str, requested: &Path) -> eyre::Result<JdkPreference> {
     );
     let home = dunce::canonicalize(requested)
         .wrap_err_with(|| format!("Cannot resolve JDK home {}", requested.display()))?;
-    let runtime = jdk::resolve_java(Some(&home), 1)?;
+    let runtime = jdk::resolve_java(host, Some(&home), 1)?;
     let version = runtime
         .version_output
         .split('"')
@@ -358,7 +367,11 @@ mod tests {
         validate_id("jbr17").unwrap();
         let root = tempfile::tempdir().unwrap();
         let store = JdkPreferenceRegistry::new(root.path().join("config"));
-        assert!(store.add("jbr17", &root.path().join("missing")).is_err());
+        assert!(
+            store
+                .add(&Default::default(), "jbr17", &root.path().join("missing"))
+                .is_err()
+        );
         assert!(!store.path().exists());
     }
 }

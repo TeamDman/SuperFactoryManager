@@ -1,9 +1,10 @@
 //! Bounded diagnostics for registered version checkouts, separate from Git pins.
-//! gix discovers worktrees; native Git observes status with no index/ref writes.
+//! gix reads registered worktrees, indexes and ignore rules without updating them.
 
 use super::candidate_lock::checked_directory;
 use super::oracle::in_scope;
 use super::projection_definition::SUPPORTED_TARGETS;
+#[cfg(test)]
 use super::release_baseline::frozen_git_command;
 use crate::cancellation::CancellationToken;
 use eyre::Result;
@@ -13,21 +14,13 @@ use facet::Facet;
 use gix::bstr::ByteSlice;
 use gix::open::Options;
 use std::collections::BTreeMap;
-use std::collections::BTreeSet;
-use std::io::Read as _;
-use std::io::Seek as _;
 use std::path::Path;
-use std::process::Child;
-use std::process::ExitStatus;
-use std::process::Stdio;
 use std::str::from_utf8;
-use std::thread::sleep;
 use std::time::Duration;
 use std::time::Instant;
 
 const MAX_WORKTREES: usize = 128;
-const MAX_OUTPUT: u64 = 2 * 1024 * 1024;
-const MAX_STDERR: u64 = 64 * 1024;
+const MAX_OUTPUT: usize = 2 * 1024 * 1024;
 const MAX_RECORDS: usize = 20_000;
 const PREFIX: &str = "platform/minecraft/";
 
@@ -93,7 +86,7 @@ pub fn observe(root: &Path, cancellation: &CancellationToken) -> Result<Checkout
     cancellation.bail_if_cancelled()?;
     let mut report = CheckoutObservations {
         schema: "sfm:oracle_checkout_observations@1".into(),
-        method: "isolated_gix_discovery_and_bounded_read_only_git".into(),
+        method: "bounded_read_only_gix".into(),
         complete: false,
         ignored_policy: "Ignored source/gradle/codestyles files are listed separately; they are not ordinary untracked authoring. Build/cache/world/IDE output outside oracle scope is not enumerated. Configured external filters are disabled during observation.".into(),
         errors: Vec::new(),
@@ -168,6 +161,7 @@ fn discover(root: &Path, budget: &Budget<'_>) -> Result<BTreeMap<String, Vec<gix
     for mut repository in repositories {
         budget.check()?;
         let _ = repository.clear_namespace();
+        repository.objects.ignore_replacements = true;
         if let Some(branch) = repository.head_name()? {
             let branch = branch.as_bstr().to_str()?;
             if let Some(target) = branch
@@ -203,52 +197,76 @@ fn inspect(
             .workdir()
             .ok_or_else(|| eyre::eyre!("Registered checkout has no working directory"))?,
     )?;
-    // Reading config key names executes no configured command. Status can run
-    // clean/process filters, so every configured driver is overridden first.
-    let keys = budget.git(
-        &root,
-        &["config", "--includes", "--null", "--name-only", "--list"],
-        &[],
-    )?;
-    let filters = disabled_filters(&keys)?;
-    let bytes = budget.git(
-        &root,
-        &[
-            "status",
-            "--porcelain=v1",
-            "-z",
-            "--untracked-files=all",
-            "--ignore-submodules=all",
-            "--",
-            "platform/minecraft",
-        ],
-        &filters,
-    )?;
-    let (changes, excluded) = parse_status(&bytes)?;
-    row.excluded_status_records = excluded;
-    for change in &changes {
-        let code = change.status.as_bytes();
-        if change.status == "??" {
-            row.untracked += 1;
+    let mut status_repository = super::named_root::policy_repository(&root)?;
+    {
+        let mut config = status_repository.config_snapshot_mut();
+        let filters: Vec<_> = config
+            .sections_by_name("filter")
+            .into_iter()
+            .flatten()
+            .map(|section| section.id())
+            .collect();
+        ensure!(
+            filters.len() <= 128,
+            "Too many configured filters to inspect safely"
+        );
+        for id in filters {
+            config.remove_section_by_id(id);
+        }
+        config.commit()?;
+    }
+    let mut status_size = 0;
+    for entry in budget.status(&status_repository)? {
+        let path = entry
+            .path
+            .utf8
+            .ok_or_else(|| eyre::eyre!("Checkout status path is not UTF-8"))?;
+        let previous = entry
+            .previous_path
+            .map(|path| {
+                path.utf8
+                    .ok_or_else(|| eyre::eyre!("Checkout rename origin is not UTF-8"))
+            })
+            .transpose()?;
+        status_size += path.len() + 4 + previous.as_ref().map_or(0, |p| p.len() + 1);
+        ensure!(
+            status_size <= MAX_OUTPUT,
+            "Checkout status exceeds its output budget"
+        );
+        if relevant(&path) || previous.as_deref().is_some_and(relevant) {
+            let status = format!("{}{}", entry.index_status, entry.worktree_status);
+            if status == "??" {
+                row.untracked += 1;
+            } else {
+                row.staged += usize::from(entry.index_status != ' ');
+                row.unstaged += usize::from(entry.worktree_status != ' ');
+            }
+            row.changes.push(CheckoutChange {
+                status,
+                path,
+                original_path: previous,
+            });
         } else {
-            row.staged += usize::from(code[0] != b' ');
-            row.unstaged += usize::from(code[1] != b' ');
+            row.excluded_status_records += 1;
         }
     }
-    row.changes = changes;
-    let indexed = budget.git(
-        &root,
-        &["ls-files", "-v", "-z", "--", "platform/minecraft"],
-        &filters,
-    )?;
-    for record in nul_records(&indexed)? {
-        ensure!(
-            record.len() >= 3 && record[1] == b' ',
-            "Malformed index flag record"
-        );
-        let path = text_path(&record[2..])?;
-        if relevant(&path) && (record[0] == b'S' || record[0].is_ascii_lowercase()) {
-            row.hidden_index_paths.push(path);
+    row.changes.sort_by(|a, b| {
+        (&a.path, &a.original_path, &a.status).cmp(&(&b.path, &b.original_path, &b.status))
+    });
+    let index = status_repository.index_or_empty()?;
+    for entry in index.entries() {
+        budget.check()?;
+        let bytes = entry.path(&index);
+        if bytes.starts_with(PREFIX.as_bytes()) {
+            let path = text_path(bytes)?;
+            if relevant(&path)
+                && entry.flags.intersects(
+                    gix::index::entry::Flags::SKIP_WORKTREE
+                        | gix::index::entry::Flags::ASSUME_VALID,
+                )
+            {
+                row.hidden_index_paths.push(path.clone());
+            }
         }
     }
     if !row.hidden_index_paths.is_empty() {
@@ -257,26 +275,22 @@ fn inspect(
                 .into(),
         );
     }
-    let ignored = budget.git(
-        &root,
-        &[
-            "ls-files",
-            "--others",
-            "--ignored",
-            "--exclude-standard",
-            "-z",
-            "--",
-            "platform/minecraft/src",
-            "platform/minecraft/gradle",
-            "platform/minecraft/codestyles",
-        ],
-        &filters,
-    )?;
-    row.ignored_source_paths = nul_records(&ignored)?
-        .into_iter()
-        .map(text_path)
-        .collect::<Result<_>>()?;
-    row.ignored_source_paths.sort();
+    let mut ignored = IgnoredSources::default();
+    let options = status_repository
+        .dirwalk_options()?
+        .empty_patterns_match_prefix(false)
+        .emit_ignored(Some(gix::dir::walk::EmissionMode::Matching));
+    let patterns = ["src", "gradle", "codestyles"]
+        .map(|name| gix::bstr::BString::from(format!(":(top,literal)platform/minecraft/{name}")));
+    budget.interruptible(|flag| {
+        status_repository.dirwalk(&index, patterns, &flag, options, &mut ignored)?;
+        Ok(())
+    })?;
+    if let Some(error) = ignored.error {
+        return Err(error);
+    }
+    ignored.paths.sort();
+    row.ignored_source_paths = ignored.paths;
     row.hidden_index_paths.sort();
     ensure!(
         repository.head_name()?.as_ref() == Some(&branch)
@@ -284,109 +298,6 @@ fn inspect(
         "Version checkout HEAD changed during observation; rerun before accepting it"
     );
     Ok(())
-}
-
-fn disabled_filters(bytes: &[u8]) -> Result<Vec<String>> {
-    let mut drivers = BTreeSet::new();
-    for key in nul_records(bytes)? {
-        let key = from_utf8(key)?;
-        if let Some(rest) = key.strip_prefix("filter.")
-            && let Some((driver, member)) = rest.rsplit_once('.')
-            && matches!(member, "clean" | "smudge" | "process" | "required")
-        {
-            ensure!(
-                !driver.is_empty() && !driver.chars().any(char::is_control),
-                "Invalid filter driver name"
-            );
-            drivers.insert(driver.to_owned());
-        }
-    }
-    ensure!(
-        drivers.len() <= 128,
-        "Too many configured filter drivers to inspect safely"
-    );
-    Ok(drivers
-        .into_iter()
-        .flat_map(|driver| {
-            ["clean", "smudge", "process", "required"]
-                .into_iter()
-                .flat_map(move |member| {
-                    [
-                        "-c".into(),
-                        format!(
-                            "filter.{driver}.{member}={}",
-                            if member == "required" { "false" } else { "" }
-                        ),
-                    ]
-                })
-        })
-        .collect())
-}
-
-fn parse_status(bytes: &[u8]) -> Result<(Vec<CheckoutChange>, usize)> {
-    let records = nul_records(bytes)?;
-    let mut records = records.into_iter();
-    let mut changes = Vec::new();
-    let mut excluded = 0;
-    while let Some(record) = records.next() {
-        ensure!(
-            record.len() >= 4 && record[2] == b' ',
-            "Malformed checkout status record"
-        );
-        let status = from_utf8(&record[..2])?.to_owned();
-        ensure!(
-            record[..2].iter().all(|byte| b" MADRCUT?!".contains(byte)),
-            "Unknown checkout status code"
-        );
-        let path = text_path(&record[3..])?;
-        let original_path = if record[..2].contains(&b'R') || record[..2].contains(&b'C') {
-            Some(text_path(
-                records
-                    .next()
-                    .ok_or_else(|| eyre::eyre!("Missing rename/copy origin"))?,
-            )?)
-        } else {
-            None
-        };
-        ensure!(
-            status != "!!",
-            "Ignored records are not ordinary checkout status"
-        );
-        if relevant(&path) || original_path.as_deref().is_some_and(relevant) {
-            changes.push(CheckoutChange {
-                status,
-                path,
-                original_path,
-            });
-        } else {
-            excluded += 1;
-        }
-    }
-    changes.sort_by(|a, b| {
-        a.path
-            .cmp(&b.path)
-            .then(a.original_path.cmp(&b.original_path))
-            .then(a.status.cmp(&b.status))
-    });
-    Ok((changes, excluded))
-}
-
-fn nul_records(bytes: &[u8]) -> Result<Vec<&[u8]>> {
-    if bytes.is_empty() {
-        return Ok(Vec::new());
-    }
-    ensure!(
-        bytes.last() == Some(&0),
-        "Incomplete NUL-delimited Git output"
-    );
-    let records = bytes[..bytes.len() - 1]
-        .split(|byte| *byte == 0)
-        .collect::<Vec<_>>();
-    ensure!(
-        records.len() <= MAX_RECORDS && records.iter().all(|record| !record.is_empty()),
-        "Invalid or oversized Git record inventory"
-    );
-    Ok(records)
 }
 
 fn text_path(bytes: &[u8]) -> Result<String> {
@@ -401,6 +312,42 @@ fn text_path(bytes: &[u8]) -> Result<String> {
 
 fn relevant(path: &str) -> bool {
     path.strip_prefix(PREFIX).is_some_and(in_scope)
+}
+
+#[derive(Default)]
+struct IgnoredSources {
+    paths: Vec<String>,
+    bytes: usize,
+    error: Option<eyre::Report>,
+}
+
+impl gix::dir::walk::Delegate for IgnoredSources {
+    fn emit(
+        &mut self,
+        entry: gix::dir::EntryRef<'_>,
+        _: Option<gix::dir::entry::Status>,
+    ) -> gix::dir::walk::Action {
+        if matches!(entry.status, gix::dir::entry::Status::Ignored(_))
+            && entry.disk_kind != Some(gix::dir::entry::Kind::Directory)
+        {
+            self.bytes += entry.rela_path.len() + 1;
+            let path = if self.paths.len() >= MAX_RECORDS || self.bytes > MAX_OUTPUT {
+                Err(eyre::eyre!(
+                    "Ignored checkout paths exceed the observation budget"
+                ))
+            } else {
+                text_path(&entry.rela_path)
+            };
+            match path {
+                Ok(path) => self.paths.push(path),
+                Err(error) => {
+                    self.error = Some(error);
+                    return std::ops::ControlFlow::Break(());
+                }
+            }
+        }
+        std::ops::ControlFlow::Continue(())
+    }
 }
 
 struct Budget<'a> {
@@ -418,84 +365,50 @@ impl Budget<'_> {
         Ok(())
     }
 
-    fn git(&self, root: &Path, args: &[&str], filter_overrides: &[String]) -> Result<Vec<u8>> {
-        self.check()?;
-        let mut stdout = tempfile::NamedTempFile::new()?;
-        let stderr = tempfile::NamedTempFile::new()?;
-        let mut command = frozen_git_command(root);
-        command
-            .args([
-                "--no-optional-locks",
-                "--no-pager",
-                "--literal-pathspecs",
-                "-c",
-                "core.fsmonitor=false",
-                "-c",
-                "core.untrackedCache=false",
-                "-c",
-                "protocol.allow=never",
-            ])
-            .args(filter_overrides)
-            .args(args)
-            .env("GIT_TERMINAL_PROMPT", "0")
-            .stdin(Stdio::null())
-            .stdout(Stdio::from(stdout.reopen()?))
-            .stderr(Stdio::from(stderr.reopen()?));
-        let mut child = command
-            .spawn()
-            .wrap_err("Cannot launch checkout Git diagnostic")?;
-        let waited = (|| -> Result<ExitStatus> {
-            loop {
-                self.check()?;
-                ensure!(
-                    stdout.as_file().metadata()?.len() <= MAX_OUTPUT
-                        && stderr.as_file().metadata()?.len() <= MAX_STDERR,
-                    "Checkout Git diagnostic exceeded its output budget"
-                );
-                if let Some(status) = child.try_wait()? {
-                    return Ok(status);
-                }
-                sleep(Duration::from_millis(10));
-            }
-        })();
-        let status = match waited {
-            Ok(status) => status,
-            Err(error) => {
-                reap_owned(&mut child)?;
-                return Err(error);
-            }
-        };
-        ensure!(
-            status.success(),
-            "Checkout Git diagnostic {:?} failed with {status}",
-            args.first()
-        );
-        stdout.as_file_mut().rewind()?;
-        let mut bytes = Vec::new();
-        stdout
-            .as_file_mut()
-            .take(MAX_OUTPUT + 1)
-            .read_to_end(&mut bytes)?;
-        ensure!(
-            bytes.len() as u64 <= MAX_OUTPUT,
-            "Checkout Git output grew beyond its bound"
-        );
-        Ok(bytes)
+    fn status(
+        &self,
+        repository: &gix::Repository,
+    ) -> Result<Vec<crate::release_review_git::WorkingTreeChange>> {
+        self.interruptible(|flag| {
+            crate::git_read::working_tree_status_interruptible(
+                repository,
+                gix::status::UntrackedFiles::Files,
+                &["platform/minecraft".to_owned()],
+                flag,
+                MAX_RECORDS,
+                MAX_OUTPUT,
+                true,
+            )
+        })
     }
-}
 
-fn reap_owned(child: &mut Child) -> Result<()> {
-    let _ = child.kill();
-    let deadline = Instant::now() + Duration::from_secs(2);
-    loop {
-        if child.try_wait()?.is_some() {
-            return Ok(());
-        }
-        ensure!(
-            Instant::now() < deadline,
-            "Owned checkout Git diagnostic did not terminate; cleanup remains unproven"
-        );
-        sleep(Duration::from_millis(10));
+    fn interruptible<T>(
+        &self,
+        operation: impl FnOnce(std::sync::Arc<std::sync::atomic::AtomicBool>) -> Result<T>,
+    ) -> Result<T> {
+        self.check()?;
+        let interrupt = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let result = std::thread::scope(|scope| {
+            let (done, completion) = std::sync::mpsc::channel::<()>();
+            let flag = interrupt.clone();
+            scope.spawn(move || {
+                loop {
+                    if self.check().is_err() {
+                        flag.store(true, std::sync::atomic::Ordering::Release);
+                        break;
+                    }
+                    match completion.recv_timeout(Duration::from_millis(10)) {
+                        Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {}
+                        _ => break,
+                    }
+                }
+            });
+            let result = operation(interrupt);
+            drop(done);
+            result
+        });
+        self.check()?;
+        result
     }
 }
 
@@ -528,25 +441,6 @@ mod tests {
     }
 
     #[test]
-    fn status_parser_preserves_spaces_unicode_and_rename_origin() {
-        let bytes = "MM platform/minecraft/src/main/java/A.java\0?? platform/minecraft/src/test/resources/é file.txt\0R  elsewhere/B.java\0platform/minecraft/src/main/java/Old.java\0?? platform/minecraft/build/noise.bin\0".as_bytes();
-        let (changes, excluded) = parse_status(bytes).unwrap();
-        assert_eq!((changes.len(), excluded), (3, 1));
-        assert_eq!(
-            changes[0].original_path.as_deref(),
-            Some("platform/minecraft/src/main/java/Old.java")
-        );
-        assert_eq!(
-            changes[2].path,
-            "platform/minecraft/src/test/resources/é file.txt"
-        );
-        assert!(parse_status(b"R  platform/minecraft/src/New.java\0").is_err());
-        assert!(parse_status(b"?? platform/minecraft/src/a").is_err());
-        assert!(parse_status(b"!! platform/minecraft/src/a\0").is_err());
-        assert!(parse_status(b"?? platform/minecraft/src/\xff\0").is_err());
-    }
-
-    #[test]
     fn observer_preserves_index_refs_sources_and_disables_configured_commands() {
         let temp = tempfile::tempdir().unwrap();
         let linked = tempfile::tempdir().unwrap();
@@ -565,8 +459,8 @@ mod tests {
             "platform/minecraft/src/main/java/A.java filter=oracle_fixture\n",
         )
         .unwrap();
-        git(root, &["add", "."]);
-        git(root, &["commit", "--quiet", "-m", "fixture"]);
+        crate::git_fixture::stage(root, ".");
+        crate::git_fixture::commit(root, "fixture");
         git(
             root,
             &[
@@ -579,7 +473,7 @@ mod tests {
             ],
         );
         fs::write(&source, "class A { int staged; }\n").unwrap();
-        git(root, &["add", "platform/minecraft/src/main/java/A.java"]);
+        crate::git_fixture::stage(root, "platform/minecraft/src/main/java/A.java");
         fs::write(&source, "class A { int staged; int unstaged; }\n").unwrap();
         fs::write(
             root.join("platform/minecraft/src/main/java/new file.java"),
@@ -611,7 +505,7 @@ mod tests {
             .git_dir()
             .join("index");
         let before_linked_index = fs::read(&linked_index).unwrap();
-        let before_head = git(root, &["rev-parse", "HEAD"]);
+        let before_head = crate::git_fixture::head(root);
         let before_source = fs::read(&source).unwrap();
         let report = observe(root, &CancellationToken::new()).unwrap();
         let row = &report.targets[0];
@@ -635,7 +529,7 @@ mod tests {
             .map(|path| fs::read(root.join(path)).unwrap())
         );
         assert_eq!(before_linked_index, fs::read(linked_index).unwrap());
-        assert_eq!(before_head, git(root, &["rev-parse", "HEAD"]));
+        assert_eq!(before_head, crate::git_fixture::head(root));
         assert_eq!(before_source, fs::read(source).unwrap());
         assert_eq!(
             report.targets[1].observation, "inspected",
@@ -652,18 +546,5 @@ mod tests {
                 .iter()
                 .all(|row| row.observation == "no_registered_checkout")
         );
-    }
-
-    #[test]
-    fn malformed_filter_names_and_output_framing_refuse_before_status() {
-        let overrides = disabled_filters(
-            b"filter.example.clean\0filter.example.process\0filter.example.required\0",
-        )
-        .unwrap();
-        assert_eq!(overrides.len(), 8);
-        assert!(overrides.contains(&"filter.example.process=".into()));
-        assert!(overrides.contains(&"filter.example.required=false".into()));
-        assert!(disabled_filters(b"filter.bad\nname.clean\0").is_err());
-        assert!(nul_records(b"unterminated").is_err());
     }
 }

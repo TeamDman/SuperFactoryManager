@@ -89,7 +89,7 @@ pub(super) fn key(
     append(&mut hash, &base_identity);
     append(&mut hash, stable_recipe(receipt)?.as_bytes());
     append(&mut hash, sdk.identity().as_bytes());
-    append(&mut hash, &fs::read(env::current_exe()?)?);
+    append(&mut hash, prepared.host.executable.support_image_bytes()?);
     // Bind every SDK distribution file, including native libraries/plugins.
     let home = sdk
         .executable()
@@ -275,18 +275,15 @@ pub(super) fn lookup(key: &str) -> Option<ImmutableProfile> {
 /// Called only inside successful fresh held-output consumption. Export is a
 /// candidate for separate trusted image composition, never runtime authority.
 pub(super) fn export(
+    root: &Path,
     key: &str,
     contract: &str,
     classes: &Path,
     sources: &Path,
     receipts: &[&source_projection::nfrt_producer_output_receipt::NfrtProducerOutputReceipt; 2],
 ) -> Result<()> {
-    let Some(root) = env::var_os("SFM_AGENT_DERIVED_EXPORT_ROOT") else {
-        return Ok(());
-    };
-    let root = PathBuf::from(root);
     ensure!(
-        root.is_absolute() && root.is_dir() && !fs::symlink_metadata(&root)?.is_symlink(),
+        root.is_absolute() && root.is_dir() && !fs::symlink_metadata(root)?.is_symlink(),
         "Unsafe export root"
     );
     let staging = root.join(format!(

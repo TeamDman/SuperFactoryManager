@@ -23,6 +23,7 @@ impl Resolver {
         let catalog_path = self.cache_dir.join("maven-metadata-pins.json");
         if catalog_path.exists() {
             let _catalog_guard = acquire_artifact_path_read_lock_cancellable(
+                self.cache_owner.as_deref(),
                 &catalog_path,
                 &self.cancellation_token,
             )?;
@@ -75,8 +76,11 @@ impl Resolver {
                             .any(|r| metadata_repository_matches(&r.url, &repository)),
                     "metadata origin is not a configured repository: {coordinate}"
                 );
-                let _pom_guard =
-                    acquire_artifact_path_read_lock_cancellable(&path, &self.cancellation_token)?;
+                let _pom_guard = acquire_artifact_path_read_lock_cancellable(
+                    self.cache_owner.as_deref(),
+                    &path,
+                    &self.cancellation_token,
+                )?;
                 let raw = bounded_regular_read(&path, &self.cache_dir, 2 * 1024 * 1024)
                     .wrap_err_with(|| format!("offline Maven metadata missing/unreadable: {coordinate}; expected pinned POM at {}", path.display()))?;
                 eyre::ensure!(
@@ -115,6 +119,7 @@ impl Resolver {
             let jar_path = maven_cache_path_for(&self.cache_dir, &jar);
             if jar_path.exists() {
                 let _guard = acquire_artifact_path_read_lock_cancellable(
+                    self.cache_owner.as_deref(),
                     &jar_path,
                     &self.cancellation_token,
                 )?;

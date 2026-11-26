@@ -5,6 +5,7 @@ use crate::cancellation::CancellationToken;
 use crate::jar_build::build_snapshot_receipt::checked_descendant;
 use crate::jar_build::build_snapshot_receipt::ensure_owned_directory;
 use crate::jar_build::build_snapshot_receipt::read_bounded;
+use crate::jar_build::nfrt_preparation_phase::NfrtPreparationPhase;
 use crate::source_projection;
 use crate::source_projection::candidate_lock::checked_directory;
 use crate::source_projection::candidate_lock::is_reparse;
@@ -42,7 +43,86 @@ struct Manifest {
     files: BTreeMap<String, Entry>,
 }
 
+#[derive(Default)]
+struct FixtureObservation {
+    #[cfg(windows)]
+    ancestors: source_projection::core_input_leases::DirectoryLeases,
+    #[cfg(any(windows, target_os = "linux"))]
+    trees: Vec<source_projection::release_input_observation::ReleaseInputObservation>,
+    #[cfg(windows)]
+    held_files: Vec<fs::File>,
+    absent: Vec<PathBuf>,
+}
+
+impl FixtureObservation {
+    #[cfg(any(windows, target_os = "linux"))]
+    fn observe_tree(&mut self, root: &Path) -> Result<()> {
+        #[cfg(windows)]
+        self.ancestors.prepare(root, MANIFEST)?;
+        self.trees.push(
+            source_projection::release_input_observation::ReleaseInputObservation::begin_tree(
+                root,
+            )?,
+        );
+        Ok(())
+    }
+
+    #[cfg(target_os = "linux")]
+    fn observe_entry(&self, path: &Path, directory: bool) -> Result<()> {
+        // The caller enumerates one tree at a time, registering each entry
+        // before reading it. Windows already observes the entire subtree.
+        if let Some(tree) = self.trees.last() {
+            tree.entry(path, directory)?;
+        }
+        Ok(())
+    }
+
+    fn read(&mut self, file: fs::File) -> Result<Vec<u8>> {
+        let metadata = file.metadata()?;
+        ensure!(
+            metadata.is_file() && !is_reparse(&metadata) && metadata.len() <= MAX_FILE,
+            "JUnit fixture input is not a bounded regular file"
+        );
+        let mut bytes = Vec::with_capacity(usize::try_from(metadata.len())?);
+        (&file).take(MAX_FILE + 1).read_to_end(&mut bytes)?;
+        ensure!(
+            bytes.len() as u64 == metadata.len(),
+            "JUnit fixture file changed while being read"
+        );
+        #[cfg(windows)]
+        self.held_files.push(file);
+        Ok(bytes)
+    }
+
+    fn check(&self) -> Result<()> {
+        #[cfg(any(windows, target_os = "linux"))]
+        for tree in &self.trees {
+            tree.check()?;
+        }
+        for path in &self.absent {
+            let result = fs::symlink_metadata(path);
+            ensure!(
+                matches!(result, Err(ref error) if error.kind() == ErrorKind::NotFound),
+                "previously absent JUnit fixture input appeared: {}",
+                path.display()
+            );
+            for parent in path.ancestors().skip(1) {
+                match fs::symlink_metadata(parent) {
+                    Err(error) if error.kind() == ErrorKind::NotFound => continue,
+                    result => {
+                        result?;
+                        checked_directory(parent)?;
+                        break;
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
 struct Snapshot {
+    sources: FixtureObservation,
     manifest: Manifest,
     payload: BTreeMap<String, Vec<u8>>,
     total: u64,
@@ -51,6 +131,7 @@ struct Snapshot {
 impl Snapshot {
     fn new(owner: String) -> Self {
         Self {
+            sources: FixtureObservation::default(),
             manifest: Manifest {
                 // The external logging launch contract must not reuse a failed
                 // v1 fixture containing relative JVM log output.
@@ -79,6 +160,11 @@ impl Snapshot {
     }
 
     fn file(&mut self, relative: &str, bytes: Vec<u8>) -> Result<()> {
+        let digest = sha256(&bytes);
+        self.file_with_identity(relative, bytes, digest)
+    }
+
+    fn file_with_identity(&mut self, relative: &str, bytes: Vec<u8>, digest: String) -> Result<()> {
         ensure!(
             bytes.len() as u64 <= MAX_FILE,
             "JUnit fixture input exceeds the single-file bound"
@@ -97,7 +183,7 @@ impl Snapshot {
         self.directory(&portable(parent)?)?;
         let entry = Entry {
             bytes: bytes.len() as u64,
-            sha256: sha256(&bytes),
+            sha256: digest,
         };
         ensure!(
             self.manifest
@@ -123,19 +209,8 @@ impl Snapshot {
     ) -> Result<bool> {
         match fs::symlink_metadata(source) {
             Err(error) if error.kind() == ErrorKind::NotFound && !required => {
-                let mut parent = source.parent();
-                while let Some(directory) = parent {
-                    match fs::symlink_metadata(directory) {
-                        Err(error) if error.kind() == ErrorKind::NotFound => {
-                            parent = directory.parent();
-                        }
-                        result => {
-                            result?;
-                            checked_directory(directory)?;
-                            break;
-                        }
-                    }
-                }
+                self.sources.absent.push(source.to_owned());
+                self.sources.check()?;
                 return Ok(false);
             }
             result => {
@@ -143,6 +218,8 @@ impl Snapshot {
             }
         }
         let source = checked_directory(source)?;
+        #[cfg(any(windows, target_os = "linux"))]
+        self.sources.observe_tree(&source)?;
         self.directory(prefix)?;
         for entry in walkdir::WalkDir::new(&source)
             .follow_links(false)
@@ -161,6 +238,9 @@ impl Snapshot {
                 !is_reparse(&metadata),
                 "JUnit fixture source contains a link or reparse point"
             );
+            #[cfg(target_os = "linux")]
+            self.sources
+                .observe_entry(entry.path(), metadata.is_dir())?;
             let relative = format!(
                 "{prefix}/{}",
                 portable(entry.path().strip_prefix(&source)?)?
@@ -172,7 +252,12 @@ impl Snapshot {
                     metadata.is_file(),
                     "JUnit fixture source is not a regular file"
                 );
-                self.file(&relative, read_bounded(entry.path(), MAX_FILE)?)?;
+                let bytes =
+                    self.sources
+                        .read(crate::jar_build::build_snapshot_receipt::open_read(
+                            entry.path(),
+                        )?)?;
+                self.file(&relative, bytes)?;
             }
         }
         Ok(true)
@@ -198,6 +283,9 @@ impl Snapshot {
                 !is_reparse(&metadata),
                 "JUnit selected source directory contains a link"
             );
+            #[cfg(target_os = "linux")]
+            self.sources
+                .observe_entry(entry.path(), metadata.is_dir())?;
             let relative = format!("src/{}", portable(entry.path().strip_prefix(&source)?)?);
             if metadata.is_dir() {
                 self.directory(&relative)?;
@@ -266,17 +354,30 @@ fn selected(plan: &BuildPlan) -> bool {
 }
 
 fn capture(plan: &BuildPlan, cancel: &CancellationToken) -> Result<Snapshot> {
+    let mut phase = NfrtPreparationPhase::start("junit.fixture_source_capture");
     cancel.bail_if_cancelled()?;
-    plan.recheck_named_inputs()?;
     let project = plan
         .named_project()
         .ok_or_else(|| eyre::eyre!("JUnit fixture requires its retained catalog owner"))?
         .project();
-    let mut snapshot = Snapshot::new(sha256(facet_json::to_string(project.receipt())?.as_bytes()));
+    let mut snapshot = Snapshot::new(project.ownership_identity()?);
+    if let Some(observation) = project.release_input_observation() {
+        observation?;
+    } else {
+        plan.recheck_named_inputs()?;
+        #[cfg(any(windows, target_os = "linux"))]
+        snapshot
+            .sources
+            .observe_tree(&checked_directory(&project.project_root().join("src"))?)?;
+    }
     for input in project.retained_selected_inputs()? {
         cancel.bail_if_cancelled()?;
         if input.output_path().starts_with("src/") {
-            snapshot.file(input.output_path(), input.output_bytes().to_vec())?;
+            snapshot.file_with_identity(
+                input.output_path(),
+                input.output_bytes().to_vec(),
+                input.output_sha256().to_owned(),
+            )?;
         }
     }
     ensure!(
@@ -299,7 +400,10 @@ fn capture(plan: &BuildPlan, cancel: &CancellationToken) -> Result<Snapshot> {
         false,
         cancel,
     )?;
+    snapshot.sources.check()?;
     plan.recheck_named_inputs()?;
+    phase.work(snapshot.manifest.files.len() as u64, snapshot.total);
+    phase.success();
     Ok(snapshot)
 }
 
@@ -311,7 +415,11 @@ struct Pointer {
 }
 
 pub(super) struct JunitFixture {
+    sources: FixtureObservation,
+    outputs: FixtureObservation,
+    owner_identity: String,
     root: PathBuf,
+    #[cfg(any(test, not(any(windows, target_os = "linux"))))]
     manifest: String,
     identity: String,
 }
@@ -322,7 +430,13 @@ impl JunitFixture {
             return Ok(None);
         }
         let snapshot = capture(plan, cancel)?;
-        let fixture = publish(&plan.cache_dir, &snapshot, cancel)?;
+        let mut fixture = publish(
+            plan.cache_owner.as_deref(),
+            &plan.cache_dir,
+            &snapshot,
+            cancel,
+        )?;
+        fixture.sources = snapshot.sources;
         fixture.recheck(plan, cancel)?;
         Ok(Some(fixture))
     }
@@ -336,12 +450,28 @@ impl JunitFixture {
 
     pub(super) fn recheck(&self, plan: &BuildPlan, cancel: &CancellationToken) -> Result<()> {
         ensure!(selected(plan), "JUnit fixture owner scope changed");
-        let current = capture(plan, cancel)?;
+        cancel.bail_if_cancelled()?;
+        plan.recheck_named_inputs()?;
+        let project = plan
+            .named_project()
+            .ok_or_else(|| eyre::eyre!("JUnit fixture lost its selected project"))?
+            .project();
         ensure!(
-            current.validate(plan.repository_root())? == self.manifest,
-            "JUnit fixture source inputs or membership changed"
+            project.ownership_identity()? == self.owner_identity,
+            "JUnit fixture source owner changed"
         );
-        verify(&self.root, &current.manifest, &self.manifest, cancel)
+        self.sources.check()?;
+        self.outputs.check()?;
+        #[cfg(not(any(windows, target_os = "linux")))]
+        {
+            let current = capture(plan, cancel)?;
+            ensure!(
+                current.validate(plan.repository_root())? == self.manifest,
+                "JUnit fixture source inputs changed"
+            );
+            verify(&self.root, &current.manifest, &self.manifest, cancel)?;
+        }
+        Ok(())
     }
 }
 
@@ -361,7 +491,12 @@ fn write_new(owner: &Path, path: &Path, bytes: &[u8]) -> Result<()> {
     Ok(())
 }
 
-fn publish(cache: &Path, snapshot: &Snapshot, cancel: &CancellationToken) -> Result<JunitFixture> {
+fn publish(
+    cache_owner: Option<&super::native_cache_root::NativeCacheRoot>,
+    cache: &Path,
+    snapshot: &Snapshot,
+    cancel: &CancellationToken,
+) -> Result<JunitFixture> {
     // Match native cache ownership's canonical Win32 spelling after rejecting
     // every reparse ancestor; Java also consumes this directory as its CWD.
     let cache = dunce::canonicalize(checked_directory(cache)?)?;
@@ -369,12 +504,17 @@ fn publish(cache: &Path, snapshot: &Snapshot, cancel: &CancellationToken) -> Res
     let identity = sha256(manifest.as_bytes());
     let root = cache.join("junit-fixtures");
     ensure_owned_directory(&cache, &root)?;
-    let index = root.join(format!(
-        "input-{}.json",
-        identity.trim_start_matches("sha256:")
-    ));
-    let _lock = super::acquire_artifact_path_lock_cancellable(&index, cancel)?;
-    let directory = if index.exists() {
+    let name = format!("input-{}.json", identity.trim_start_matches("sha256:"));
+    let legacy_index = root.join(&name);
+    let _lock = super::acquire_artifact_path_lock_cancellable(cache_owner, &legacy_index, cancel)?;
+    let indexes = root.join("indexes");
+    let index = if legacy_index.try_exists()? {
+        legacy_index
+    } else {
+        ensure_owned_directory(&root, &indexes)?;
+        indexes.join(name)
+    };
+    let (directory, outputs) = if index.exists() {
         let pointer: Pointer = facet_json::from_slice(&read_bounded(&index, MAX_FILE)?)?;
         ensure!(
             pointer.schema == "sfm:junit_fixture_index@1"
@@ -384,7 +524,9 @@ fn publish(cache: &Path, snapshot: &Snapshot, cancel: &CancellationToken) -> Res
             "JUnit fixture index differs from its selected inputs"
         );
         checked_descendant(&root, &root.join(&pointer.directory))?;
-        root.join(pointer.directory)
+        let directory = root.join(pointer.directory);
+        let outputs = verify(&directory, &snapshot.manifest, &manifest, cancel)?;
+        (directory, outputs)
     } else {
         let staging = tempfile::Builder::new()
             .prefix("fixture-")
@@ -402,7 +544,7 @@ fn publish(cache: &Path, snapshot: &Snapshot, cancel: &CancellationToken) -> Res
             &staging.path().join(MANIFEST),
             manifest.as_bytes(),
         )?;
-        verify(staging.path(), &snapshot.manifest, &manifest, cancel)?;
+        let outputs = verify(staging.path(), &snapshot.manifest, &manifest, cancel)?;
         let directory = staging.keep();
         let pointer = Pointer {
             schema: "sfm:junit_fixture_index@1".to_owned(),
@@ -413,28 +555,46 @@ fn publish(cache: &Path, snapshot: &Snapshot, cancel: &CancellationToken) -> Res
                 .to_owned(),
             manifest_sha256: identity.clone(),
         };
-        let mut pending = tempfile::NamedTempFile::new_in(&root)?;
-        pending.write_all(facet_json::to_string(&pointer)?.as_bytes())?;
+        let pointer = facet_json::to_string(&pointer)?;
+        // Publish in a sibling directory so the verified fixture's Windows ancestry
+        // leases can stay held throughout the atomic rename.
+        let mut pending = tempfile::NamedTempFile::new_in(&indexes)?;
+        pending.write_all(pointer.as_bytes())?;
         pending.as_file().sync_all()?;
         pending
             .persist_noclobber(&index)
             .map_err(|error| error.error)?;
-        directory
+        (directory, outputs)
     };
-    verify(&directory, &snapshot.manifest, &manifest, cancel)?;
+    outputs.check()?;
     Ok(JunitFixture {
+        sources: FixtureObservation::default(),
+        outputs,
+        owner_identity: snapshot.manifest.source_owner_sha256.clone(),
         root: directory,
+        #[cfg(any(test, not(any(windows, target_os = "linux"))))]
         manifest,
         identity,
     })
 }
 
-fn verify(root: &Path, manifest: &Manifest, text: &str, cancel: &CancellationToken) -> Result<()> {
+fn verify(
+    root: &Path,
+    manifest: &Manifest,
+    text: &str,
+    cancel: &CancellationToken,
+) -> Result<FixtureObservation> {
+    let mut phase = NfrtPreparationPhase::start("junit.fixture_output_admission");
     let root = checked_directory(root)?;
-    ensure!(
-        fixture_bytes(&root.join(MANIFEST))? == text.as_bytes(),
-        "JUnit fixture manifest changed"
-    );
+    let mut observation = FixtureObservation::default();
+    #[cfg(windows)]
+    {
+        observation.ancestors.prepare(&root, MANIFEST)?;
+        observation.trees.push(source_projection::release_input_observation::ReleaseInputObservation::begin_held_output_tree(&root)?);
+    }
+    #[cfg(target_os = "linux")]
+    observation.observe_tree(&root)?;
+    let mut saw_manifest = false;
     let mut files = BTreeSet::new();
     let mut directories = BTreeSet::new();
     for entry in walkdir::WalkDir::new(&root)
@@ -454,6 +614,8 @@ fn verify(root: &Path, manifest: &Manifest, text: &str, cancel: &CancellationTok
             !is_reparse(&metadata),
             "JUnit fixture output contains a link or reparse point"
         );
+        #[cfg(target_os = "linux")]
+        observation.observe_entry(entry.path(), metadata.is_dir())?;
         let relative = portable(entry.path().strip_prefix(&root)?)?;
         ensure!(
             files.len() + directories.len() <= MAX_ENTRIES,
@@ -470,12 +632,19 @@ fn verify(root: &Path, manifest: &Manifest, text: &str, cancel: &CancellationTok
                 metadata.is_file(),
                 "JUnit fixture manifest is not a regular file"
             );
+            ensure!(
+                observation.read(super::project_compilation_cache::open_read(entry.path())?)?
+                    == text.as_bytes(),
+                "JUnit fixture manifest changed"
+            );
+            saw_manifest = true;
         } else {
             let expected = manifest
                 .files
                 .get(&relative)
                 .ok_or_else(|| eyre::eyre!("JUnit fixture contains an unexpected file"))?;
-            let bytes = fixture_bytes(entry.path())?;
+            let bytes =
+                observation.read(super::project_compilation_cache::open_read(entry.path())?)?;
             ensure!(
                 bytes.len() as u64 == expected.bytes && sha256(&bytes) == expected.sha256,
                 "JUnit fixture output bytes changed"
@@ -484,25 +653,16 @@ fn verify(root: &Path, manifest: &Manifest, text: &str, cancel: &CancellationTok
         }
     }
     ensure!(
-        files == manifest.files.keys().cloned().collect() && directories == manifest.directories,
+        saw_manifest && files.len() == manifest.files.len() && directories == manifest.directories,
         "JUnit fixture output membership changed"
     );
-    Ok(())
-}
-
-fn fixture_bytes(path: &Path) -> Result<Vec<u8>> {
-    let file = super::project_compilation_cache::open_read(path)?;
-    ensure!(
-        file.metadata()?.len() <= MAX_FILE,
-        "JUnit fixture file exceeds its bound"
+    observation.check()?;
+    phase.work(
+        files.len() as u64,
+        manifest.files.values().map(|file| file.bytes).sum(),
     );
-    let mut bytes = Vec::new();
-    file.take(MAX_FILE + 1).read_to_end(&mut bytes)?;
-    ensure!(
-        bytes.len() as u64 <= MAX_FILE,
-        "JUnit fixture file grew beyond its bound"
-    );
-    Ok(bytes)
+    phase.success();
+    Ok(observation)
 }
 
 #[derive(Facet)]

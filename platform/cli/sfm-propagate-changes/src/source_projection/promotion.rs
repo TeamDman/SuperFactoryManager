@@ -32,7 +32,7 @@ use std::path::Component;
 use std::path::MAIN_SEPARATOR;
 use std::path::Path;
 use std::path::PathBuf;
-#[cfg(any(unix, test))]
+#[cfg(test)]
 use std::process::Command;
 use std::str::from_utf8;
 use walkdir::WalkDir;
@@ -1811,6 +1811,7 @@ fn promotion_repository(root: &Path) -> Result<gix::Repository> {
         ]),
     )?;
     let _ = repository.clear_namespace();
+    repository.objects.ignore_replacements = true;
     Ok(repository)
 }
 
@@ -1879,32 +1880,46 @@ fn promotion_index_matches_head(root: &Path, evidence_path: &str) -> Result<bool
 
 #[cfg(unix)]
 fn ensure_unstaged_executable_modes_match_index(root: &Path) -> Result<()> {
-    let output = Command::new("git")
-        .arg("-C")
-        .arg(root)
-        .args([
-            "-c",
-            "core.filemode=true",
-            "diff-files",
-            "--summary",
-            "--",
-            "platform/minecraft/mc-version/",
-        ])
-        .output()?;
-    ensure!(
-        output.status.success(),
-        "could not inspect unstaged modes in checked-in projection roots: {}",
-        String::from_utf8_lossy(&output.stderr).trim()
-    );
-    // The transaction itself may have removed or created files. A mode or
-    // file-type change on a path that still exists is relevant here.
-    let summary = String::from_utf8(output.stdout)?;
-    ensure!(
-        !summary
-            .lines()
-            .any(|line| line.trim_start().starts_with("mode change ")),
-        "checked-in projection roots have an unstaged executable mode or file-type change"
-    );
+    let repository = promotion_repository(root)?;
+    let index = repository.index_or_empty()?;
+    for entry in index.entries() {
+        let path = entry.path(&index);
+        if !path.starts_with(b"platform/minecraft/mc-version/")
+            || entry
+                .flags
+                .intersects(GitIndexFlags::ASSUME_VALID | GitIndexFlags::SKIP_WORKTREE)
+        {
+            continue;
+        }
+        let relative = gix::path::from_bstr(path);
+        let metadata = match fs::symlink_metadata(root.join(relative)) {
+            Ok(metadata) => metadata,
+            Err(error)
+                if matches!(
+                    error.kind(),
+                    std::io::ErrorKind::NotFound | std::io::ErrorKind::NotADirectory
+                ) =>
+            {
+                continue;
+            }
+            Err(error) => return Err(error.into()),
+        };
+        let actual = if metadata.is_file() {
+            if metadata.permissions().mode() & 0o100 == 0 {
+                0o100644
+            } else {
+                0o100755
+            }
+        } else if metadata.is_symlink() {
+            0o120000
+        } else {
+            continue;
+        };
+        ensure!(
+            entry.mode.bits() == actual,
+            "checked-in projection roots have an unstaged executable mode or file-type change"
+        );
+    }
     Ok(())
 }
 
@@ -2063,20 +2078,9 @@ mod tests {
                     },
                 );
             }
-            git(&repository_root, &["init", "-q"]);
-            git(&repository_root, &["add", "."]);
-            git(
-                &repository_root,
-                &[
-                    "-c",
-                    "user.name=Test",
-                    "-c",
-                    "user.email=test@example.invalid",
-                    "commit",
-                    "-qm",
-                    "fixture",
-                ],
-            );
+            crate::git_fixture::init(&repository_root);
+            crate::git_fixture::stage(&repository_root, ".");
+            crate::git_fixture::commit(&repository_root, "fixture");
             let reviewed_head_commit = git_head_commit(&repository_root).unwrap();
             let reviewed_source_manifest_sha256 =
                 sha256(&fs::read(repository_root.join(SOURCE_MANIFEST)).unwrap());
@@ -2238,19 +2242,8 @@ mod tests {
         let root = tempfile::tempdir().unwrap();
         gix::init(root.path()).unwrap();
         fs::write(root.path().join("baseline.txt"), "baseline").unwrap();
-        git(root.path(), &["add", "."]);
-        git(
-            root.path(),
-            &[
-                "-c",
-                "user.name=Test",
-                "-c",
-                "user.email=test@example.invalid",
-                "commit",
-                "-qm",
-                "baseline",
-            ],
-        );
+        crate::git_fixture::stage(root.path(), ".");
+        crate::git_fixture::commit(root.path(), "baseline");
         let check = |expected| {
             let output = Command::new("git")
                 .arg("-C")
@@ -2276,13 +2269,13 @@ mod tests {
         };
         check(true);
         fs::write(root.path().join("outside.txt"), "outside scope").unwrap();
-        git(root.path(), &["add", "outside.txt"]);
+        crate::git_fixture::stage(root.path(), "outside.txt");
         check(true);
         fs::create_dir_all(root.path().join("platform/minecraft")).unwrap();
         fs::write(root.path().join(SOURCE_MANIFEST), "new source").unwrap();
         git(root.path(), &["add", "--intent-to-add", SOURCE_MANIFEST]);
         check(true);
-        git(root.path(), &["add", SOURCE_MANIFEST]);
+        crate::git_fixture::stage(root.path(), SOURCE_MANIFEST);
         check(false);
     }
 
@@ -2383,19 +2376,7 @@ mod tests {
             if point == ApplyHookPoint::BeforeInstall
                 && destination.ends_with(Path::new("1.19.2").join("add.txt"))
             {
-                git(
-                    &root,
-                    &[
-                        "-c",
-                        "user.name=Test",
-                        "-c",
-                        "user.email=test@example.invalid",
-                        "commit",
-                        "--allow-empty",
-                        "-qm",
-                        "concurrent empty commit",
-                    ],
-                );
+                crate::git_fixture::commit(&root, "concurrent empty commit");
             }
             Ok(())
         };
@@ -2424,7 +2405,7 @@ mod tests {
                 && destination.ends_with(Path::new("1.19.2").join("add.txt"))
             {
                 fs::write(&evidence, b"concurrent staged evidence\n")?;
-                git(&root, &["add", "--", TEST_EVIDENCE_PATH]);
+                crate::git_fixture::stage(&root, TEST_EVIDENCE_PATH);
                 fs::write(&evidence, &original_evidence)?;
             }
             Ok(())
@@ -2655,7 +2636,7 @@ mod tests {
         let relative = "platform/minecraft/mc-version/1.19.2/keep.txt";
         let destination = fixture.request.repository_root.join(relative);
         fs::write(&destination, b"staged-only\n").unwrap();
-        git(&fixture.request.repository_root, &["add", "--", relative]);
+        crate::git_fixture::stage(&fixture.request.repository_root, relative);
         fs::write(&destination, b"old\n").unwrap();
         assert_eq!(fs::read(&destination).unwrap(), b"old\n");
         assert!(
@@ -2673,7 +2654,7 @@ mod tests {
         let evidence = fixture.request.repository_root.join(relative);
         let original = fs::read(&evidence).unwrap();
         fs::write(&evidence, b"unreviewed staged evidence\n").unwrap();
-        git(&fixture.request.repository_root, &["add", "--", relative]);
+        crate::git_fixture::stage(&fixture.request.repository_root, relative);
         fs::write(&evidence, &original).unwrap();
         assert_eq!(fs::read(&evidence).unwrap(), original);
         assert!(

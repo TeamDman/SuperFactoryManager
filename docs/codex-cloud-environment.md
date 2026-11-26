@@ -248,8 +248,8 @@ python3 -B platform/cli/sfm-propagate-changes/scripts/cloud-offline-readiness.py
 The gate executes the supported native `source project check`, `compile`, and
 `jar` commands anew for each exact target, with explicit cache root, SDK and
 historical recipe. It does not reuse matrix pass receipts. Direct native stage
-commands are necessary because `matrix` currently cannot forward `--cache-root`
-and `--java-home`. Normal verified compilation caches remain permitted;
+commands produce the individual reports used by this gate. The everyday
+`matrix` command also accepts `--cache-root` and `--java-home`. Normal verified compilation caches remain permitted;
 `completed_or_valid_compile_cache` is not an independent empty-root compile.
 Each invocation retains stdout, stderr, command, exit status and a new receipt;
 a failure/timeout cannot produce a passing aggregate. No source sync, dependency
@@ -277,7 +277,7 @@ is a user/platform action, never performed by this script.
 
 After publication, start a fresh Codex Cloud task selecting the saved `SuperFactoryManager` environment. Record the task's source commit, image digest, CLI, catalog, declared scope, lock and tool identities before running fresh declared `check`, `compile` and `jar` operations. Confirm all declared dependency/tool inputs are present at task start and that normal validation publishes no new managed dependency/tool bytes. Record the network policy or other enforced egress-denial witness separately; zero logged requests alone is an observation, not enforced isolation. A task using an older source/image, missing one declared target or acquiring an artifact is a failed publication qualification. Do not infer this fresh-task outcome from a desktop repeat or the container check alone.
 
-Any changed source commit, projection catalog, CLI binary, target lock, JDK/tool pin or declared target set needs a refreshed scope, cache preparation, networkless gate and a **new image publication**. A changed lock must not be served by an older image. Keep the prior image for its original pins until the new one passes. Retain failure receipts for diagnosis. `matrix` remains the everyday resumable validation command; its default reuse is appropriate after publication, while the offline publication gate executes supported native stages directly with the exact declared cache/SDK inputs.
+Any changed source commit, projection catalog, CLI binary, target lock, JDK/tool pin or declared target set needs a refreshed scope, cache preparation, networkless gate and a **new image publication**. A changed lock must not be served by an older image. Keep the prior image for its original pins until the new one passes. Retain failure receipts for diagnosis. For everyday validation, `matrix` checks the selected projections together and calls each requested native stage in the same process. Each invocation writes new receipts. The build engine owns incremental compilation.
 
 At the start of each deployed session, run the lightweight `cloud-offline-readiness.py check` with the image's declared scope, repo and CLI paths. It rejects changed source/catalog/CLI/lock identities without rebuilding. Keep normal build traffic offline after deployment; new dependency acquisition belongs to a new prepared image, not a running session.
 

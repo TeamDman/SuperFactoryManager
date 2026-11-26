@@ -417,6 +417,7 @@ impl LegacySourceArgs {
                     cancellation,
                     invocation_dir,
                     SourceGradleMode::Build,
+                    homes.host(),
                     homes.cache_home()?,
                 );
             }
@@ -425,6 +426,7 @@ impl LegacySourceArgs {
                     cancellation,
                     invocation_dir,
                     SourceGradleMode::Run,
+                    homes.host(),
                     homes.cache_home()?,
                 );
             }
@@ -780,6 +782,7 @@ impl SourceGradleArgs {
         cancellation: &CancellationToken,
         invocation_dir: &Path,
         mode: SourceGradleMode,
+        host: &crate::jar_build::HostEnvironment,
         cache_home: &CacheHome,
     ) -> Result<CliOutput> {
         cancellation.bail_if_cancelled()?;
@@ -823,6 +826,7 @@ impl SourceGradleArgs {
             }
         });
         let resolved_java = resolve_exact_java_for_minecraft_dir(
+            host,
             &output_root,
             java_major,
             explicit_java_home.as_deref(),

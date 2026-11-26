@@ -254,7 +254,7 @@ Staging avoids observed startup corrections but does not disable Forge saves or
 watcher callbacks and is not a fix for mod/Forge reload races. Dynamic
 SophisticatedCore77-item defaults apply only to this exact pinned graph.
 Focused offline synthetic validation: `python config_seed_tests.py` from this
-directory. No engine/game is required. Required Rust gates remain `check-all.ps1`.
+directory. No engine/game is required. Run `sfm-propagate-changes dev check` for the Rust contributor checks.
 
 
 ## Support-agent catalog profile (incremental Linux capability)

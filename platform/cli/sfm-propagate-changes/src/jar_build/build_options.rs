@@ -15,6 +15,8 @@ use std::path::PathBuf;
 )]
 pub struct BuildOptions {
     pub app_home: AppHome,
+    pub host: super::HostEnvironment,
+    pub java_trust: super::JavaTrustConfig,
     /// Application cache fallback; selected native roots take precedence.
     pub cache_home: Option<CacheHome>,
     pub selection: BuildSelection,
@@ -55,6 +57,12 @@ impl BuildOptions {
     pub fn with_cache_home(mut self, cache_home: Option<&CacheHome>) -> Self {
         self.cache_home = cache_home.cloned();
         self
+    }
+
+    pub(crate) fn with_invocation(mut self, homes: &crate::cli::InvocationHomes) -> Self {
+        self.host = homes.host().clone();
+        self.java_trust = homes.java_trust().clone();
+        self.with_cache_home(homes.available_cache_home())
     }
 
     pub(crate) fn worktree_query(&self) -> eyre::Result<&BranchQuery> {

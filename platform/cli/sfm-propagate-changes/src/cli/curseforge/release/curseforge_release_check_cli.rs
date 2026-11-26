@@ -53,7 +53,11 @@ impl CurseforgeReleaseCheckArgs {
     /// # Errors
     ///
     /// Returns an error if computed metadata does not match historical uploads.
-    pub fn invoke(self, app_home: &AppHome) -> eyre::Result<()> {
+    pub fn invoke(
+        self,
+        app_home: &AppHome,
+        discovery: &crate::curseforge::CurseforgeDiscovery,
+    ) -> eyre::Result<()> {
         check_minecraft_version_metadata(
             self.branch,
             self.project,
@@ -61,6 +65,7 @@ impl CurseforgeReleaseCheckArgs {
             self.token,
             self.op_secret,
             app_home,
+            discovery,
         )
     }
 }
@@ -72,6 +77,7 @@ fn check_minecraft_version_metadata(
     token: Option<String>,
     op_secret: Option<String>,
     app_home: &AppHome,
+    discovery: &crate::curseforge::CurseforgeDiscovery,
 ) -> eyre::Result<()> {
     let branch_query = branch.into_query(app_home)?;
     let project_id = resolve_project_id(project, app_home)?;
@@ -90,7 +96,8 @@ fn check_minecraft_version_metadata(
     let game_version_index = CurseforgeGameVersionId::build_index(&game_versions);
     let metadata_plans = build_resolved_metadata_plans(&jars, &game_version_index)?;
 
-    let (core_key, credential_source) = CurseforgeApiSecret::resolve_core(api_key, None, None)?;
+    let (core_key, credential_source) =
+        CurseforgeApiSecret::resolve_core(discovery, api_key, None, None)?;
     let core_client = CurseforgeHttpClient::new_core_api(core_key)?;
     let project_files = fetch_project_files(&core_client, project_id, &credential_source)?;
 

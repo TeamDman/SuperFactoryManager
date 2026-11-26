@@ -60,7 +60,10 @@ pub mod projection_definitions;
 mod projection_document_tests;
 pub mod projection_environment;
 pub(crate) mod projection_name;
+#[cfg(any(windows, target_os = "linux"))]
+pub(crate) mod release_input_observation;
 mod template_render;
+pub(crate) mod verify_matrix;
 pub use projection_name::ProjectionName;
 pub(crate) mod projection_pattern;
 mod projections_document;
@@ -97,12 +100,15 @@ pub(crate) mod core_release_project_role_fixtures;
 mod core_slice_test_support;
 
 use crate::sfm_template::Bindings;
+pub(crate) mod action_services;
+pub(crate) mod issue610;
 use context::ProjectionContext;
 use directive_scanner::ScannedSource;
 use directive_scanner::ScannedTemplate;
 use directive_scanner::scan;
 use eyre::Result;
 use eyre::ensure;
+#[cfg(test)]
 use std::collections::BTreeMap;
 
 /// Render one primary Java source file for a validated target and preset.
@@ -129,10 +135,14 @@ enum PreparedSource {
 
 impl PreparedSource {
     fn parse(source: &str) -> Result<Self> {
-        Ok(match scan(source)? {
+        Ok(Self::from_scan(scan(source)?))
+    }
+
+    fn from_scan(scanned: ScannedSource<'_>) -> Self {
+        match scanned {
             ScannedSource::Identity(text) => Self::Identity(text.to_owned()),
             ScannedSource::Template(scanned) => Self::Template(scanned),
-        })
+        }
     }
 
     fn render(&self, bindings: &Bindings) -> Result<String> {
@@ -153,47 +163,32 @@ impl PreparedSource {
     }
 }
 
-/// Invocation-local parsed templates; context validation still runs on every render.
-#[derive(Default)]
-pub(super) struct SourceRenderCache(BTreeMap<String, PreparedSource>);
-
-impl SourceRenderCache {
-    pub(super) fn render(&mut self, source: &str, bindings: &Bindings) -> Result<String> {
-        if !self.0.contains_key(source) {
-            self.0
-                .insert(source.to_owned(), PreparedSource::parse(source)?);
-        }
-        self.0
-            .get(source)
-            .ok_or_else(|| {
-                eyre::eyre!("parsed source template was not retained in the render cache")
-            })?
-            .render(bindings)
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
     fn parsed_cache_reuses_templates_but_not_context_values_or_validation() {
-        let mut cache = SourceRenderCache::default();
         let source = "{% if features.touch_display %}\nyes\n{% else %}\nno\n{% endif %}\n";
+        let file = core_inputs::SnapshotInput::new(source.as_bytes().to_vec());
+        let prepared = file.prepare(source).unwrap();
         let mut context = context();
         context.features.insert("touch_display".into(), true);
         assert_eq!(
-            cache.render(source, &context.bindings().unwrap()).unwrap(),
+            prepared.render(&context.bindings().unwrap()).unwrap(),
             "yes\n"
         );
         context.features.insert("touch_display".into(), false);
         assert_eq!(
-            cache.render(source, &context.bindings().unwrap()).unwrap(),
+            prepared.render(&context.bindings().unwrap()).unwrap(),
             "no\n"
         );
-        assert_eq!(cache.0.len(), 1);
+        assert!(std::sync::Arc::ptr_eq(
+            &prepared,
+            &file.prepare(source).unwrap()
+        ));
         context.features.remove("touch_display");
-        assert!(cache.render(source, &context.bindings().unwrap()).is_err());
+        assert!(prepared.render(&context.bindings().unwrap()).is_err());
     }
 
     #[test]

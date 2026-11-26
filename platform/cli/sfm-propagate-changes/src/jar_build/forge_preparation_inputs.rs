@@ -84,7 +84,7 @@ pub(in crate::jar_build::engine) struct ForgePreparationInputs {
     // Mutually exclusive bounded role bytes: Forge AT or the remap mapping.
     at: Option<Vec<u8>>,
     #[cfg(target_os = "linux")]
-    trust: Option<crate::jar_build::java_trust::JavaTrust>,
+    trust: Option<std::sync::Arc<crate::jar_build::java_trust::JavaTrust>>,
     #[cfg(target_os = "linux")]
     trust_identity: String,
 }
@@ -96,10 +96,11 @@ impl ForgePreparationInputs {
         kind: &str,
         extra: &Path,
     ) -> Result<Self> {
-        let trust = crate::jar_build::java_trust::JavaTrust::from_environment_for_major(
-            context.plan.java.major_version,
-        )?;
-        let trust_identity = trust.as_ref().map_or_else(
+        let trust = context
+            .plan
+            .java_trust
+            .for_major(context.plan.java.major_version)?;
+        let trust_identity = trust.as_deref().map_or_else(
             || "jdk-default".to_owned(),
             crate::jar_build::java_trust::JavaTrust::identity,
         );
@@ -175,7 +176,7 @@ impl ForgePreparationInputs {
         let Some((project, lock_sha256)) = selected_project(context) else {
             return Ok(None);
         };
-        if !supported(context) || !clean_environment() {
+        if !supported(context) || !clean_environment(&context.plan.host) {
             return Ok(None);
         }
         let Some(sdk_identity) = &context.plan.java.execution_identity else {
@@ -188,11 +189,12 @@ impl ForgePreparationInputs {
         context.plan.recheck_named_inputs()?;
         verify_named_sdk_identity(&context.plan.java)?;
         #[cfg(target_os = "linux")]
-        let trust = crate::jar_build::java_trust::JavaTrust::from_environment_for_major(
-            context.plan.java.major_version,
-        )?;
+        let trust = context
+            .plan
+            .java_trust
+            .for_major(context.plan.java.major_version)?;
         #[cfg(target_os = "linux")]
-        let trust_identity = trust.as_ref().map_or_else(
+        let trust_identity = trust.as_deref().map_or_else(
             || "jdk-default".to_owned(),
             crate::jar_build::java_trust::JavaTrust::identity,
         );
@@ -372,7 +374,7 @@ impl ForgePreparationInputs {
     fn recheck_selection(&self, context: &ExecutionContext<'_>) -> Result<()> {
         context.bail_if_cancelled()?;
         ensure!(
-            clean_environment(),
+            clean_environment(&context.plan.host),
             "Inherited Java environment changed during preparation"
         );
         ensure!(
@@ -387,16 +389,18 @@ impl ForgePreparationInputs {
             Arc::ptr_eq(held_image, &context.held_forge_sdk_image()?),
             "Selected SDK image owner changed"
         );
-        crate::jar_build::java_trust::JavaTrust::recheck_optional(self.trust.as_ref())?;
+        crate::jar_build::java_trust::JavaTrust::recheck_optional(self.trust.as_deref())?;
         ensure!(
-            crate::jar_build::java_trust::JavaTrust::from_environment_for_major(
-                context.plan.java.major_version
-            )?
-            .as_ref()
-            .map_or_else(
-                || "jdk-default".to_owned(),
-                crate::jar_build::java_trust::JavaTrust::identity
-            ) == self.trust_identity,
+            context
+                .plan
+                .java_trust
+                .for_major(context.plan.java.major_version)?
+                .as_deref()
+                .map_or_else(
+                    || "jdk-default".to_owned(),
+                    crate::jar_build::java_trust::JavaTrust::identity
+                )
+                == self.trust_identity,
             "selected producer Java trust changed"
         );
         Ok(())
@@ -791,7 +795,7 @@ fn recheck_captured_inputs(
 ) -> Result<()> {
     context.bail_if_cancelled()?;
     ensure!(
-        clean_environment(),
+        clean_environment(&context.plan.host),
         "Inherited Java environment changed during preparation"
     );
     ensure!(
@@ -845,12 +849,14 @@ fn validate_selected_lock(current: &[u8], selected: &[u8], expected: &str) -> Re
     Ok(())
 }
 
-fn clean_environment() -> bool {
-    if cfg!(target_os = "linux") && !jar_build::local_dependency_cache::environment_allows_reuse() {
+fn clean_environment(host: &crate::jar_build::HostEnvironment) -> bool {
+    if cfg!(target_os = "linux")
+        && !jar_build::local_dependency_cache::environment_allows_reuse(host)
+    {
         return false;
     }
     environment_is_clean(|name| {
-        let value = env::var_os(name);
+        let value = host.value(name);
         if value.is_some() {
             tracing::info!(
                 environment_name = name,

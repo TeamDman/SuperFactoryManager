@@ -1,42 +1,55 @@
-//! Resumable catalog-scoped synchronization and validation.
+//! Catalog-scoped synchronization and validation with per-invocation receipts.
 
 use crate::artifact_lock::ArtifactLock;
 use crate::artifact_lock::ArtifactLockWaitPolicy;
 use crate::cancellation::CancellationToken;
+use crate::cli::InvocationHomes;
 use crate::cli::output::CliOutput;
-use crate::jar_build::java_trust::JavaTrust;
+use crate::cli::output::OutputFormat;
+use crate::cli::source::CoreProjectArgs;
+use crate::cli::source::CoreProjectCommand;
+use crate::cli::source::CoreProjectCompileArgs;
+use crate::cli::source::CoreProjectSelectionArgs;
+use crate::jar_build::BuildMode;
+use crate::jar_build::BuildOptions;
+use crate::jar_build::BuildSelection;
+use crate::jar_build::RunKind;
+use crate::jar_build::RunOptions;
+use crate::jar_build::RunTestAction;
+use crate::jar_build::RunTestOptions;
+use crate::jar_build::engine::CompiledProjection;
+use crate::jar_build::engine::PreparedProjection;
+use crate::jar_build::engine::ProjectionOperation;
+use crate::source_projection::ProjectionName;
+use crate::source_projection::catalog_project_metadata::CatalogProjectMetadata;
 use crate::source_projection::core_catalog::CoreCatalog;
-use crate::source_projection::core_features::FEATURE_DEFINITIONS_PATH;
-use crate::source_projection::core_inputs::CORE_ROOT;
 use crate::source_projection::projection_definition::ProjectionDefinition;
-use crate::source_projection::projection_definitions::CATALOG_PATH;
+use crate::source_projection::verify_matrix::ProjectionCounts;
+use crate::source_projection::verify_matrix::verify_selected;
 use eyre::Context;
+use eyre::Result;
 use eyre::ensure;
 use facet::Facet;
 use figue as args;
-use rayon::prelude::*;
-use sha2::Digest;
-use sha2::Sha256;
+use std::cell::OnceCell;
 use std::collections::BTreeMap;
-use std::env::current_exe;
-use std::fs::File;
 use std::fs::OpenOptions;
 use std::fs::{self};
-use std::io::Read;
 use std::io::Write;
 #[cfg(windows)]
 use std::os::windows::ffi::OsStrExt;
 use std::path::Path;
 use std::path::PathBuf;
-use std::process::Command;
-use std::process::Stdio;
 use std::process::id as process_id;
 #[cfg(windows)]
 use std::ptr::null_mut;
-use std::thread;
+use std::sync::Arc;
+use std::sync::OnceLock;
+use std::sync::atomic::AtomicUsize;
+use std::sync::atomic::Ordering;
 use std::time::Duration;
 
-const SCHEMA: &str = "sfm:check_everything_native@1";
+const SCHEMA: &str = "sfm:check_everything_native@2";
 
 #[derive(Debug, Facet)]
 pub struct CheckEverythingArgs {
@@ -49,9 +62,27 @@ pub struct CheckEverythingArgs {
     /// Repository root, otherwise the containing Git checkout.
     #[facet(default, args::named)]
     pub repo_root: Option<PathBuf>,
+    /// Verify the entire source catalog before building the selected family.
+    #[facet(default = false, args::named)]
+    pub check_all_projections: bool,
+    /// Complete every selected stage, then fail the matrix if total elapsed time exceeds this limit.
+    #[facet(default, args::named)]
+    pub max_seconds: Option<u64>,
     /// Maximum concurrent read-only source checks.
     #[facet(default = 2, args::named)]
     pub read_workers: usize,
+    /// Maximum number of independent projections building or testing at once in matrix mode.
+    #[facet(default = 1, args::named)]
+    pub build_workers: usize,
+    /// Explicit JUnit test selector for the optional junit stage.
+    #[facet(default, args::named)]
+    pub junit_filter: Option<String>,
+    /// Create-only candidate JAR basename in each selected projection's build/libs.
+    #[facet(default, args::named)]
+    pub output_name: Option<String>,
+    /// Compare newly built JARs from one complete release family against this published download inventory.
+    #[facet(default, args::named)]
+    pub published_inventory: Option<PathBuf>,
     /// Exact `GameTest` selector. Unbounded visual/extended selection is refused.
     #[facet(default = "*", args::named)]
     pub headless_filter: String,
@@ -61,10 +92,16 @@ pub struct CheckEverythingArgs {
     /// Minimum free bytes on the projection drive before a mutable stage.
     #[facet(default = 2_000_000_000, args::named)]
     pub min_free_bytes: u64,
+    /// Explicit native cache root for compile, package and GameTest stages.
+    #[facet(default, args::named)]
+    pub cache_root: Option<PathBuf>,
+    /// Explicit JDK home for compile, package and GameTest stages.
+    #[facet(default, args::named)]
+    pub java_home: Option<PathBuf>,
     /// Print the selected manifest without executing or writing receipts.
     #[facet(default = false, args::named)]
     pub plan_only: bool,
-    /// Execute selected stages even when matching passing receipts exist. Intended for offline image qualification.
+    /// Require a clean JAR destination for fresh image qualification. Every stage executes on each run.
     #[facet(default = false, args::named)]
     pub fresh: bool,
 }
@@ -75,6 +112,7 @@ enum Stage {
     Check,
     Compile,
     Jar,
+    Junit,
     Headless,
 }
 
@@ -85,8 +123,11 @@ impl Stage {
             "check" => Ok(Self::Check),
             "compile" => Ok(Self::Compile),
             "jar" => Ok(Self::Jar),
+            "junit" => Ok(Self::Junit),
             "headless" => Ok(Self::Headless),
-            _ => eyre::bail!("unknown stage {text:?}; use sync, check, compile, jar, headless"),
+            _ => eyre::bail!(
+                "unknown stage {text:?}; use sync, check, compile, jar, junit, headless"
+            ),
         }
     }
     const fn label(self) -> &'static str {
@@ -95,6 +136,7 @@ impl Stage {
             Self::Check => "check",
             Self::Compile => "compile",
             Self::Jar => "jar",
+            Self::Junit => "junit",
             Self::Headless => "headless",
         }
     }
@@ -112,8 +154,12 @@ struct Manifest {
     schema: String,
     projections: Vec<String>,
     stages: Vec<String>,
+    source_check_projections: Vec<String>,
     read_workers: usize,
     mutable_workers: usize,
+    junit_filter: Option<String>,
+    output_name: Option<String>,
+    published_inventory: Option<String>,
     headless_filter: String,
     released_recipe: Option<String>,
     state_root: String,
@@ -134,7 +180,6 @@ struct Receipt {
     exit_code: Option<i32>,
     log: String,
     artifact_path: Option<String>,
-    artifact_sha256: Option<String>,
 }
 
 #[derive(Clone, Debug, Facet)]
@@ -143,7 +188,6 @@ struct JarPreservation {
     projection: String,
     source: String,
     retained: String,
-    sha256: String,
     recorded_utc: String,
 }
 
@@ -171,6 +215,10 @@ struct Summary {
     schema: String,
     manifest: Manifest,
     rows: Vec<Row>,
+    elapsed_ms: u64,
+    max_seconds: Option<u64>,
+    time_limit_exceeded: bool,
+    jar_distance: Option<super::source::catalog_release_distance::DistanceReport>,
     passed: usize,
     reused: usize,
     failed: usize,
@@ -180,14 +228,77 @@ struct Summary {
     path: String,
 }
 
-struct ContextState {
-    root: PathBuf,
+struct MatrixInputs {
+    catalog: Arc<CoreCatalog>,
+    snapshot: OnceLock<Result<CatalogProjectMetadata, String>>,
+}
+
+impl MatrixInputs {
+    fn snapshot(&self) -> Result<&CatalogProjectMetadata> {
+        self.snapshot
+            .get_or_init(|| {
+                CatalogProjectMetadata::load_shared(Arc::clone(&self.catalog))
+                    .map_err(|error| format!("{error:#}"))
+            })
+            .as_ref()
+            .map_err(|error| eyre::eyre!("{error}"))
+    }
+}
+
+struct TargetPipeline<'a> {
+    key: &'a str,
+    native: OnceCell<Result<PreparedProjection, String>>,
+}
+
+impl<'a> TargetPipeline<'a> {
+    fn new(key: &'a str) -> Self {
+        Self {
+            key,
+            native: OnceCell::new(),
+        }
+    }
+
+    fn native(
+        &self,
+        ctx: &ContextState<'_>,
+        cancel: &CancellationToken,
+    ) -> Result<&PreparedProjection> {
+        self.native
+            .get_or_init(|| {
+                (|| -> Result<_> {
+                    PreparedProjection::new(
+                        ctx.inputs.snapshot()?,
+                        self.key,
+                        build_options(ctx, self.key)?,
+                        cancel,
+                    )
+                })()
+                .map_err(|error| format!("{error:#}"))
+            })
+            .as_ref()
+            .map_err(|error| eyre::eyre!("{error}"))
+    }
+}
+
+struct ContextState<'a> {
+    selected: &'a [String],
+    junit: OnceLock<Result<Option<Arc<crate::jar_build::engine::JunitAuthority>>, String>>,
+    inputs: &'a MatrixInputs,
+    catalog: &'a CoreCatalog,
+    homes: &'a InvocationHomes,
     state_root: PathBuf,
-    exe: PathBuf,
     filter: String,
+    junit_filter: Option<String>,
+    output_name: Option<String>,
     recipe: Option<String>,
+    java_home: Option<PathBuf>,
+    cache_root: Option<PathBuf>,
     min_free_bytes: u64,
     fresh: bool,
+    run_id: String,
+    checks: BTreeMap<String, Result<ProjectionCounts>>,
+    checks_started: String,
+    checks_ended: String,
 }
 
 impl CheckEverythingArgs {
@@ -199,8 +310,9 @@ impl CheckEverythingArgs {
         self,
         cancellation: &CancellationToken,
         invocation_dir: &Path,
+        homes: &InvocationHomes,
     ) -> eyre::Result<CliOutput> {
-        self.invoke_mode(cancellation, invocation_dir, RunMode::Matrix)
+        self.invoke_mode(cancellation, invocation_dir, homes, RunMode::Matrix)
     }
 
     /// Run the ordinary incremental sync path with the same durable stage engine.
@@ -211,8 +323,9 @@ impl CheckEverythingArgs {
         self,
         cancellation: &CancellationToken,
         invocation_dir: &Path,
+        homes: &InvocationHomes,
     ) -> eyre::Result<CliOutput> {
-        self.invoke_mode(cancellation, invocation_dir, RunMode::Sync)
+        self.invoke_mode(cancellation, invocation_dir, homes, RunMode::Sync)
     }
 
     /// Run strict source checking, incremental compilation, and create-only packaging.
@@ -223,8 +336,9 @@ impl CheckEverythingArgs {
         self,
         cancellation: &CancellationToken,
         invocation_dir: &Path,
+        homes: &InvocationHomes,
     ) -> eyre::Result<CliOutput> {
-        self.invoke_mode(cancellation, invocation_dir, RunMode::Build)
+        self.invoke_mode(cancellation, invocation_dir, homes, RunMode::Build)
     }
 
     #[expect(
@@ -235,6 +349,7 @@ impl CheckEverythingArgs {
         self,
         cancellation: &CancellationToken,
         invocation_dir: &Path,
+        homes: &InvocationHomes,
         mode: RunMode,
     ) -> eyre::Result<CliOutput> {
         ensure!(
@@ -245,17 +360,22 @@ impl CheckEverythingArgs {
             (1..=8).contains(&self.read_workers),
             "--read-workers must be between 1 and 8"
         );
-        let root = match self.repo_root.as_deref() {
-            Some(root) => root.to_path_buf(),
-            None => gix::discover(invocation_dir)?
-                .workdir()
-                .ok_or_else(|| {
-                    eyre::eyre!("check-everything requires a Git checkout or --repo-root")
-                })?
-                .to_path_buf(),
+        let started = std::time::Instant::now();
+        ensure!(
+            self.max_seconds
+                .is_none_or(|limit| mode == RunMode::Matrix && limit > 0),
+            "--max-seconds requires a matrix and a positive time limit"
+        );
+        let inputs = MatrixInputs {
+            catalog: Arc::new(CoreCatalog::load_for_invocation(
+                self.repo_root.as_deref(),
+                invocation_dir,
+            )?),
+            snapshot: OnceLock::new(),
         };
-        let catalog = CoreCatalog::load(&root, invocation_dir)?;
-        let root = PathBuf::from(catalog.repo_root);
+        let catalog = &inputs.catalog;
+        let root = catalog.repo_root.as_path();
+
         let selected = select_keys(
             &catalog.catalog.0,
             selection_pattern(&self.projection, mode)?,
@@ -267,8 +387,71 @@ impl CheckEverythingArgs {
             );
         }
         let stages = selected_stages(&self.stage, mode)?;
+        ensure!(self.build_workers > 0, "--build-workers must be positive");
+        let build_workers = self.build_workers.min(selected.len());
+        let distance = if let Some(published_inventory) = self.published_inventory {
+            use crate::source_projection::projection_definition::SUPPORTED_TARGETS;
+            use crate::source_projection::projection_environment::ProjectionEnvironment;
+            let same_release_family = selected.iter().all(|key| {
+                key.split_once('/')
+                    .is_some_and(|(family, _)| family == self.projection)
+                    && catalog
+                        .catalog
+                        .entry(key)
+                        .is_ok_and(|entry| entry.environment == ProjectionEnvironment::Release)
+            });
+            ensure!(
+                mode == RunMode::Matrix
+                    && selected.len() == SUPPORTED_TARGETS.len()
+                    && same_release_family,
+                "--published-inventory needs a complete plain release family"
+            );
+            let output_name = self
+                .output_name
+                .clone()
+                .ok_or_else(|| eyre::eyre!("--published-inventory requires --output-name"))?;
+            Some(super::source::catalog_release_distance::JarDistanceArgs {
+                repo_root: root.to_owned(),
+                family: self.projection.clone(),
+                published_inventory,
+                output_name,
+                jobs: build_workers,
+            })
+        } else {
+            None
+        };
+        ensure!(
+            mode == RunMode::Matrix || self.build_workers == 1,
+            "--build-workers applies to matrix"
+        );
+        ensure!(
+            !stages.contains(&Stage::Junit)
+                || self
+                    .junit_filter
+                    .as_deref()
+                    .is_some_and(|value| !value.trim().is_empty()),
+            "--stage junit requires an explicit --junit-filter"
+        );
+        ensure!(
+            self.output_name.is_none() || stages.contains(&Stage::Jar),
+            "--output-name requires the jar stage"
+        );
+        crate::jar_build::engine::preflight_named_jar_output_name(self.output_name.as_deref())?;
         let state_root = root.join("sfm-toolchain-data/check-everything-native");
+        ensure!(
+            !self.check_all_projections
+                || (mode == RunMode::Matrix && stages.contains(&Stage::Check)),
+            "--check-all-projections requires a matrix check stage"
+        );
+        let check_keys = if self.check_all_projections {
+            catalog.catalog.0.keys().cloned().collect()
+        } else if stages.contains(&Stage::Check) {
+            selected.clone()
+        } else {
+            Vec::new()
+        };
         let manifest = Manifest {
+            source_check_projections: check_keys.clone(),
             schema: SCHEMA.to_owned(),
             projections: selected.clone(),
             stages: stages
@@ -276,7 +459,15 @@ impl CheckEverythingArgs {
                 .map(|stage| stage.label().to_owned())
                 .collect(),
             read_workers: self.read_workers,
-            mutable_workers: 1,
+            mutable_workers: build_workers,
+            junit_filter: self.junit_filter.clone(),
+            output_name: self.output_name.clone(),
+            published_inventory: distance.as_ref().map(|args| {
+                invocation_dir
+                    .join(&args.published_inventory)
+                    .display()
+                    .to_string()
+            }),
             headless_filter: self.headless_filter.clone(),
             released_recipe: self.released_recipe.clone(),
             state_root: state_root.display().to_string(),
@@ -285,76 +476,154 @@ impl CheckEverythingArgs {
         if self.plan_only {
             return Ok(CliOutput::facet(manifest));
         }
+        let distance = distance
+            .map(|args| -> Result<_> {
+                let inventory = args.read_inventory(invocation_dir)?;
+                Ok((args, inventory))
+            })
+            .transpose()?;
         fs::create_dir_all(&state_root)?;
-        let policy = ArtifactLockWaitPolicy::default()
-            .with_max_wait(Duration::from_secs(30))
-            .with_cancellation(cancellation.clone());
-        let _lock = ArtifactLock::acquire_with_policy(
-            root.join("sfm-toolchain-data/check-everything.global.lock"),
-            "check-everything",
-            &policy,
-        )?;
+        let _mutation_lock = if stages.iter().any(|stage| *stage != Stage::Check) {
+            let policy = ArtifactLockWaitPolicy::default()
+                .with_max_wait(Duration::from_secs(30))
+                .with_cancellation(cancellation.clone());
+            Some(ArtifactLock::acquire_with_policy(
+                root.join("sfm-toolchain-data/check-everything.global.lock"),
+                "check-everything",
+                &policy,
+            )?)
+        } else {
+            None
+        };
+        let reservation = tempfile::Builder::new()
+            .prefix(&format!("{}-{}-", stamp(), process_id()))
+            .tempfile_in(&state_root)?;
+        let run_id = reservation
+            .path()
+            .file_name()
+            .and_then(|name| name.to_str())
+            .ok_or_else(|| eyre::eyre!("matrix run identifier is not UTF-8"))?
+            .to_owned();
+        let checks_started = stamp();
+        let checks = if stages.contains(&Stage::Check) {
+            inputs
+                .snapshot()
+                .and_then(|metadata| {
+                    verify_selected(metadata, &check_keys, self.read_workers, cancellation)
+                })
+                .unwrap_or_else(|error| {
+                    let reason = format!("{error:#}");
+                    check_keys
+                        .iter()
+                        .map(|key| (key.clone(), Err(eyre::eyre!("{reason}"))))
+                        .collect()
+                })
+        } else {
+            BTreeMap::new()
+        };
         let ctx = ContextState {
-            root,
+            selected: &selected,
+            junit: OnceLock::new(),
+            checks_started,
+            checks_ended: stamp(),
+            inputs: &inputs,
+            catalog,
+            homes,
             state_root: state_root.clone(),
-            exe: current_exe()?,
             filter: self.headless_filter,
+            junit_filter: self.junit_filter,
+            output_name: self.output_name,
             recipe: self.released_recipe,
+            java_home: self.java_home.map(|path| invocation_dir.join(path)),
+            cache_root: self.cache_root.map(|path| invocation_dir.join(path)),
             min_free_bytes: self.min_free_bytes,
             fresh: self.fresh,
+            run_id,
+            checks,
         };
         let mut rows = Vec::new();
         if mode == RunMode::Matrix {
             if stages.contains(&Stage::Check) {
-                let pool = rayon::ThreadPoolBuilder::new()
-                    .num_threads(self.read_workers)
-                    .build()?;
-                rows.extend(pool.install(|| {
-                    selected
-                        .par_iter()
-                        .map(|key| run_one(&ctx, key, Stage::Check, cancellation))
-                        .collect::<Vec<_>>()
+                rows.extend(check_keys.iter().map(|key| {
+                    run_one(&ctx, &TargetPipeline::new(key), Stage::Check, cancellation)
                 }));
             }
-            for key in &selected {
-                let checked = rows
+
+            let parent = tracing::Span::current();
+            let run_target = |key: &String| {
+                let target = TargetPipeline::new(key);
+                let _span = tracing::info_span!(parent: &parent, "matrix_target", projection = key)
+                    .entered();
+                let checked = !rows
                     .iter()
-                    .find(|row| row.projection == *key && row.stage == "check");
-                if stages.contains(&Stage::Check) && !checked.is_some_and(is_success) {
-                    for stage in stages.iter().filter(|stage| **stage != Stage::Check) {
-                        rows.push(skipped(key, *stage, "source check did not pass"));
-                    }
-                    continue;
+                    .any(|row| row.projection == *key && row.stage == "check" && !is_success(row));
+                run_target_stages(&ctx, &target, &stages, checked, cancellation)
+            };
+            // A build can enter Rayon itself. Dedicated lanes keep the bound on
+            // live build contexts and JVMs even when a nested Rayon job yields.
+            let next = AtomicUsize::new(0);
+            let mut indexed = std::thread::scope(|scope| -> Result<Vec<_>> {
+                let mut lanes = Vec::new();
+                for _ in 0..build_workers {
+                    lanes.push(scope.spawn(|| {
+                        let mut completed = Vec::new();
+                        loop {
+                            let i = next.fetch_add(1, Ordering::Relaxed);
+                            let Some(key) = selected.get(i) else { break };
+                            completed.push((i, run_target(key)));
+                        }
+                        completed
+                    }));
                 }
-                let mut compile_ok = true;
-                for stage in stages.iter().filter(|stage| **stage != Stage::Check) {
-                    if !compile_ok {
-                        rows.push(skipped(key, *stage, "compile did not pass"));
-                        continue;
-                    }
-                    let row = run_one(&ctx, key, *stage, cancellation);
-                    if *stage == Stage::Compile && !is_success(&row) {
-                        compile_ok = false;
-                    }
-                    rows.push(row);
+                let mut completed = Vec::with_capacity(selected.len());
+                for lane in lanes {
+                    completed.extend(
+                        lane.join()
+                            .map_err(|_| eyre::eyre!("matrix worker panicked"))?,
+                    );
                 }
-            }
+                Ok(completed)
+            })?;
+            indexed.sort_unstable_by_key(|(index, _)| *index);
+            rows.extend(indexed.into_iter().flat_map(|(_, rows)| rows));
         } else {
             let mut stopped = false;
             for key in &selected {
+                let target = TargetPipeline::new(key);
                 for stage in &stages {
                     if stopped {
                         rows.push(skipped(key, *stage, "stopped after first failed stage"));
                         continue;
                     }
-                    let result = run_one(&ctx, key, *stage, cancellation);
+                    let result = run_one(&ctx, &target, *stage, cancellation);
                     stopped = !is_success(&result);
                     rows.push(result);
                 }
             }
         }
 
+        let jar_distance = distance
+            .map(|(args, inventory)| {
+                let packaged = rows
+                    .iter()
+                    .filter(|row| row.stage == "jar" && is_success(row))
+                    .map(|row| row.projection.as_str())
+                    .collect();
+                args.compare(catalog, &inventory, Some(&packaged), cancellation)
+            })
+            .transpose()?;
+        let distance_failures = jar_distance
+            .as_ref()
+            .map_or(0, |report| report.failures.len());
+        let elapsed = started.elapsed();
+        let time_limit_exceeded = self
+            .max_seconds
+            .is_some_and(|limit| elapsed > Duration::from_secs(limit));
         let mut summary = Summary {
+            elapsed_ms: elapsed.as_millis() as u64,
+            max_seconds: self.max_seconds,
+            time_limit_exceeded,
+            jar_distance,
             schema: SCHEMA.to_owned(),
             manifest,
             passed: count(&rows, "passed"),
@@ -367,10 +636,13 @@ impl CheckEverythingArgs {
         };
         let runs = state_root.join("runs");
         fs::create_dir_all(&runs)?;
-        let path = runs.join(format!("summary-{}-{}.json", stamp(), process_id()));
+        let path = runs.join(format!("summary-{}.json", ctx.run_id));
         summary.path = path.display().to_string();
         write_new_json(&path, &summary)?;
-        let exit = u8::from(summary.failed + summary.blocked + summary.skipped > 0);
+        let exit = u8::from(
+            time_limit_exceeded
+                || summary.failed + summary.blocked + summary.skipped + distance_failures > 0,
+        );
         Ok(CliOutput::facet_with_status(summary, exit))
     }
 }
@@ -384,6 +656,9 @@ fn select_keys(
         .iter()
         .filter(|(key, entry)| {
             pattern.matches(key)
+                || key
+                    .split_once('/')
+                    .is_some_and(|(family, _)| family == selector)
                 || (!selector.contains('/')
                     && (pattern.matches(&entry.minecraft_version)
                         || key
@@ -427,6 +702,7 @@ fn selected_stages(values: &[String], mode: RunMode) -> eyre::Result<Vec<Stage>>
         Stage::Check,
         Stage::Compile,
         Stage::Jar,
+        Stage::Junit,
         Stage::Headless,
     ] {
         if requested
@@ -483,498 +759,508 @@ fn row(
     }
 }
 
-fn run_one(ctx: &ContextState, key: &str, stage: Stage, cancellation: &CancellationToken) -> Row {
-    let result = match execute_one(ctx, key, stage, cancellation) {
+fn run_target_stages(
+    ctx: &ContextState<'_>,
+    target: &TargetPipeline<'_>,
+    stages: &[Stage],
+    checked: bool,
+    cancellation: &CancellationToken,
+) -> Vec<Row> {
+    let key = target.key;
+    let stages: Vec<_> = stages
+        .iter()
+        .copied()
+        .filter(|stage| *stage != Stage::Check)
+        .collect();
+    let mut rows = Vec::with_capacity(stages.len());
+    let mut prerequisite = (!checked).then_some("source check did not pass");
+    let candidate = ctx.output_name.is_some() && ctx.recipe.is_none();
+    let mut allow_shared = true;
+    while rows.len() < stages.len() {
+        let remaining = &stages[rows.len()..];
+        let stage = remaining[0];
+        if let Some(reason) = prerequisite {
+            rows.extend(remaining.iter().map(|&stage| skipped(key, stage, reason)));
+            break;
+        }
+        let mut first = Some(StartedStage::open(ctx, key, stage));
+        let eligible = remaining.iter().all(|stage| match stage {
+            Stage::Compile | Stage::Jar => candidate,
+            Stage::Junit | Stage::Headless => true,
+            Stage::Sync | Stage::Check => false,
+        });
+        if allow_shared
+            && eligible
+            && remaining.len() > 1
+            && first
+                .as_ref()
+                .is_some_and(|started| started.as_ref().is_ok_and(|s| s.preflight.is_ok()))
+        {
+            let mut pending = Vec::new();
+            let shared = target.native(ctx, cancellation).and_then(|native| {
+                if stage == Stage::Compile && native.admitted_compile_eligible() {
+                    return Ok(());
+                }
+                let output = ctx
+                    .output_name
+                    .as_deref()
+                    .filter(|_| remaining.contains(&Stage::Jar));
+                native.with_compiled(output, cancellation, |compiled| {
+                    for &stage in remaining {
+                        let started = first
+                            .take()
+                            .unwrap_or_else(|| StartedStage::open(ctx, key, stage));
+                        let result = started.and_then(|started| {
+                            execute_one(ctx, target, stage, cancellation, started, Some(compiled))
+                        });
+                        let passed = result
+                            .as_ref()
+                            .is_ok_and(|(_, receipt)| receipt.status == "passed");
+                        pending.push((stage, result));
+                        if !passed {
+                            break;
+                        }
+                    }
+                })
+            });
+            // A checked NeoForm consumer can still fail its final image/source recheck.
+            // Publish terminal receipts after the owner accepts the entire callback.
+            let guard_error = shared.as_ref().err().map(|err| format!("{err:#}"));
+            if !pending.is_empty() {
+                for (stage, result) in pending {
+                    let row = finish_stage(key, stage, result, guard_error.as_deref());
+                    if stage == Stage::Compile && !is_success(&row) {
+                        prerequisite = Some("compile did not pass");
+                    }
+                    rows.push(row);
+                }
+                // Failed package/test output may be partial. Reenter the ordinary
+                // path for subsequent independent witnesses after dropping all holds.
+                allow_shared = false;
+                continue;
+            }
+            if let Some(reason) = guard_error {
+                tracing::debug!(projection = key, %reason, "shared build preparation failed; using individual stage admissions");
+                allow_shared = false;
+            }
+        }
+        let result = first
+            .take()
+            .expect("unconsumed first matrix stage")
+            .and_then(|started| execute_one(ctx, target, stage, cancellation, started, None));
+        let row = finish_stage(key, stage, result, None);
+        if stage == Stage::Compile && !is_success(&row) {
+            prerequisite = Some("compile did not pass");
+        }
+        rows.push(row);
+    }
+    rows
+}
+
+fn run_one(
+    ctx: &ContextState<'_>,
+    target: &TargetPipeline<'_>,
+    stage: Stage,
+    cancellation: &CancellationToken,
+) -> Row {
+    let key = target.key;
+    let result = StartedStage::open(ctx, key, stage)
+        .and_then(|started| execute_one(ctx, target, stage, cancellation, started, None));
+    finish_stage(key, stage, result, None)
+}
+
+fn finish_stage(
+    key: &str,
+    stage: Stage,
+    result: Result<(PathBuf, Receipt)>,
+    guard_error: Option<&str>,
+) -> Row {
+    let result = match result.and_then(|(terminal, mut receipt)| {
+        if let Some(reason) = guard_error.filter(|_| receipt.status == "passed") {
+            receipt.status = "failed".into();
+            receipt.reason = reason.to_owned();
+            receipt.exit_code = Some(1);
+            receipt.artifact_path = None;
+            receipt.ended_utc = stamp();
+            writeln!(
+                OpenOptions::new().append(true).open(&receipt.log)?,
+                "{reason}"
+            )?;
+        }
+        write_new_json(&terminal, &receipt)?;
+        Ok(row(
+            key,
+            stage,
+            &receipt.status,
+            &receipt.reason,
+            Some(terminal.display().to_string()),
+            Some(receipt.identity),
+        ))
+    }) {
         Ok(row) => row,
         Err(error) => row(key, stage, "failed", &format!("{error:#}"), None, None),
     };
-    eprintln!(
-        "check-everything {} {}: {} {}",
-        key,
-        stage.label(),
-        result.status,
-        result.reason
+    tracing::info!(
+        projection = key,
+        stage = stage.label(),
+        status = result.status,
+        reason = result.reason,
+        "matrix stage finished"
     );
     result
 }
 
-#[expect(
-    clippy::too_many_lines,
-    reason = "one receipt transaction owns preflight, execution, and atomic terminal publication"
-)]
+struct StartedStage {
+    project: PathBuf,
+    terminal: PathBuf,
+    started: String,
+    log_path: PathBuf,
+    log: std::fs::File,
+    preflight: Result<()>,
+}
+
+impl StartedStage {
+    fn open(ctx: &ContextState<'_>, key: &str, stage: Stage) -> Result<Self> {
+        let project = ctx
+            .catalog
+            .repo_root
+            .join(ctx.catalog.catalog.project_dir(key)?);
+        let dir = ctx
+            .state_root
+            .join("receipts")
+            .join(key.replace('/', "_"))
+            .join(stage.label());
+        fs::create_dir_all(&dir)?;
+        let path = |suffix: &str| dir.join(format!("{}.{suffix}", ctx.run_id));
+        let started = if stage == Stage::Check {
+            ctx.checks_started.clone()
+        } else {
+            stamp()
+        };
+        write_new_json(
+            &path("started.json"),
+            &Started {
+                schema: SCHEMA.to_owned(),
+                identity: ctx.run_id.clone(),
+                pid: process_id(),
+                at_utc: started.clone(),
+            },
+        )?;
+        let log_path = path("result.log");
+        let log = OpenOptions::new()
+            .create_new(true)
+            .write(true)
+            .open(&log_path)?;
+        let preflight = stage_preflight(ctx, key, &project, stage);
+        Ok(Self {
+            project,
+            terminal: path("receipt.json"),
+            started,
+            log_path,
+            log,
+            preflight,
+        })
+    }
+}
+
+#[tracing::instrument(level = "info", skip_all, fields(projection = target.key, stage = stage.label()))]
 fn execute_one(
-    ctx: &ContextState,
-    key: &str,
+    ctx: &ContextState<'_>,
+    target: &TargetPipeline<'_>,
     stage: Stage,
     cancellation: &CancellationToken,
-) -> eyre::Result<Row> {
-    cancellation.bail_if_cancelled()?;
-    let project = ctx.root.join("platform/minecraft/projections").join(key);
-    let mut inputs = input_state(ctx, &project, stage)?;
-    inputs.insert("stage".to_owned(), stage.label().to_owned());
-    inputs.insert(
-        "selector".to_owned(),
-        if stage == Stage::Headless {
-            ctx.filter.clone()
-        } else {
-            String::new()
-        },
-    );
-    inputs.insert(
-        "recipe".to_owned(),
-        if matches!(stage, Stage::Compile | Stage::Jar) {
-            ctx.recipe.clone().unwrap_or_default()
-        } else {
-            String::new()
-        },
-    );
-    let mut identity = hash_bytes(facet_json::to_string(&inputs)?.as_bytes());
-    let receipt_dir = ctx
-        .state_root
-        .join("receipts")
-        .join(key.replace('/', "_"))
-        .join(stage.label());
-    fs::create_dir_all(&receipt_dir)?;
-    let mut pass_path = receipt_dir.join(format!("{identity}.pass.json"));
-    if pass_path.exists() {
-        let prior: Receipt = facet_json::from_slice(&fs::read(&pass_path)?)?;
-        ensure!(
-            prior.schema == SCHEMA && prior.identity == identity && prior.status == "passed",
-            "invalid passing receipt {}",
-            pass_path.display()
-        );
-        let available = output_available(&prior, stage, &project)?;
-        if available && !ctx.fresh {
-            return Ok(row(
-                key,
-                stage,
-                "reused",
-                "exact passing inputs and output present",
-                Some(pass_path.display().to_string()),
-                Some(identity),
-            ));
-        }
-        if !available {
-            return Ok(row(
-                key,
-                stage,
-                "blocked",
-                "passing receipt output is missing or changed; inspect before replacement",
-                Some(pass_path.display().to_string()),
-                Some(identity),
-            ));
-        }
-        if ctx.fresh && stage == Stage::Jar {
-            return Ok(row(
-                key,
-                stage,
-                "blocked",
-                "fresh JAR validation requires a candidate without prior matrix pass receipts",
-                Some(pass_path.display().to_string()),
-                Some(identity),
-            ));
-        }
-    }
-    let reason = if ctx.fresh && pass_path.exists() {
-        "explicit fresh execution".to_owned()
-    } else {
-        invalidation(&receipt_dir, &inputs)?
-    };
-    let attempt = next_attempt(&receipt_dir, &identity)?;
-    let base = receipt_dir.join(format!("{identity}.attempt-{attempt:03}"));
-    let started_path = PathBuf::from(format!("{}.started.json", base.display()));
-    let terminal_path = PathBuf::from(format!("{}.receipt.json", base.display()));
-    let log_path = PathBuf::from(format!("{}.console.log", base.display()));
-    let started = stamp();
-    write_new_json(
-        &started_path,
-        &Started {
-            schema: SCHEMA.to_owned(),
-            identity: identity.clone(),
-            pid: process_id(),
-            at_utc: started.clone(),
-        },
-    )?;
-    eprintln!(
-        "check-everything {key} {}: running ({reason})",
-        stage.label()
-    );
-    let (status, detail, code, artifact_path, artifact_sha256) =
-        operation(ctx, key, &project, stage, &log_path, cancellation);
-    let after = input_state(ctx, &project, stage);
-    let (status, detail) = match after {
-        Ok(mut after) => {
-            after.insert("stage".to_owned(), stage.label().to_owned());
-            after.insert("selector".to_owned(), inputs["selector"].clone());
-            after.insert("recipe".to_owned(), inputs["recipe"].clone());
-            if stage == Stage::Sync
-                && sync_authoring_stable(ctx, &inputs, &after)?
-                && status == "passed"
-            {
-                inputs = after;
-                identity = hash_bytes(facet_json::to_string(&inputs)?.as_bytes());
-                pass_path = receipt_dir.join(format!("{identity}.pass.json"));
-                (status, detail)
-            } else if after == inputs {
-                (status, detail)
-            } else {
-                (
-                    "failed".to_owned(),
-                    "relevant source, lock, CLI or artifact changed during the operation"
-                        .to_owned(),
-                )
+    started: StartedStage,
+    compiled: Option<&mut CompiledProjection<'_, '_>>,
+) -> Result<(PathBuf, Receipt)> {
+    let key = target.key;
+    let StartedStage {
+        project,
+        terminal,
+        started,
+        log_path,
+        mut log,
+        preflight,
+    } = started;
+    let (status, detail, code, artifact) = match preflight {
+        Err(error) => ("blocked", format!("{error:#}"), None, None),
+        Ok(()) => match invoke_stage(ctx, target, &project, stage, cancellation, compiled) {
+            Ok((output, artifact)) => {
+                let code = output.exit_code();
+                output.emit_to(&mut log, Some(OutputFormat::Json), false)?;
+                if code == 0 {
+                    ("passed", String::new(), Some(0), artifact)
+                } else {
+                    (
+                        "failed",
+                        format!("native operation returned {code}"),
+                        Some(i32::from(code)),
+                        artifact,
+                    )
+                }
             }
-        }
-        Err(error) => (
-            "failed".to_owned(),
-            format!("cannot recheck frozen inputs: {error:#}"),
-        ),
+            Err(error) => ("failed", format!("{error:#}"), Some(1), None),
+        },
     };
-    let message = if status == "passed" {
-        format!("fresh validation; {reason}")
-    } else {
-        detail
-    };
+    if !detail.is_empty() {
+        writeln!(log, "{detail}")?;
+    }
+    let mut inputs = BTreeMap::from([("stage".to_owned(), stage.label().to_owned())]);
+    if let Some(recipe) = &ctx.recipe {
+        inputs.insert("recipe".to_owned(), recipe.clone());
+    }
+    if let Some(name) = ctx.output_name.as_ref().filter(|_| stage == Stage::Jar) {
+        inputs.insert("output_name".to_owned(), name.clone());
+    }
+    if let Some(filter) = ctx.junit_filter.as_ref().filter(|_| stage == Stage::Junit) {
+        inputs.insert("selector".to_owned(), filter.clone());
+    }
+    if stage == Stage::Headless {
+        inputs.insert("selector".to_owned(), ctx.filter.clone());
+    }
     let receipt = Receipt {
         schema: SCHEMA.to_owned(),
         projection: key.to_owned(),
         stage: stage.label().to_owned(),
-        identity: identity.clone(),
-        status: status.clone(),
-        reason: message.clone(),
+        identity: ctx.run_id.clone(),
+        status: status.to_owned(),
+        reason: detail.clone(),
         inputs,
         started_utc: started,
-        ended_utc: stamp(),
+        ended_utc: if stage == Stage::Check {
+            ctx.checks_ended.clone()
+        } else {
+            stamp()
+        },
         exit_code: code,
         log: log_path.display().to_string(),
-        artifact_path,
-        artifact_sha256,
+        artifact_path: artifact.map(|p| p.display().to_string()),
     };
-    write_new_json(&terminal_path, &receipt)?;
-    if status == "passed" {
-        if pass_path.exists() {
-            let prior: Receipt = facet_json::from_slice(&fs::read(&pass_path)?)?;
-            ensure!(
-                prior.schema == SCHEMA
-                    && prior.identity == identity
-                    && prior.status == "passed"
-                    && output_available(&prior, stage, &project)?,
-                "existing passing receipt is not valid: {}",
-                pass_path.display()
-            );
-        } else {
-            write_new_json(&pass_path, &receipt)?;
-        }
+    Ok((terminal, receipt))
+}
+
+fn stage_preflight(ctx: &ContextState<'_>, key: &str, project: &Path, stage: Stage) -> Result<()> {
+    if !matches!(stage, Stage::Check | Stage::Sync) && ctx.min_free_bytes > 0 {
+        let free = free_bytes(project)?;
+        ensure!(
+            free >= ctx.min_free_bytes,
+            "free space {free} below {} bytes",
+            ctx.min_free_bytes
+        );
     }
-    Ok(row(
-        key,
-        stage,
-        &status,
-        &message,
-        Some(terminal_path.display().to_string()),
-        Some(identity),
-    ))
+    ensure!(
+        !matches!(stage, Stage::Compile | Stage::Jar)
+            || !is_plain(key)
+            || ctx.recipe.is_some()
+            || ctx.output_name.is_some(),
+        "use --output-name for a catalog candidate JAR or --released-recipe for a historical reconstruction"
+    );
+    ensure!(
+        stage != Stage::Headless
+            || ctx.filter != "*"
+            || !(key.contains("extended") || key.contains("visual")),
+        "manual visual GameTest may be selected; supply a bounded --headless-filter"
+    );
+    Ok(())
 }
 
-fn sync_authoring_stable(
-    ctx: &ContextState,
-    before: &BTreeMap<String, String>,
-    after: &BTreeMap<String, String>,
-) -> eyre::Result<bool> {
-    Ok(["core_tree", "catalog", "feature_definitions", "cli"]
-        .iter()
-        .all(|name| before.get(*name) == after.get(*name))
-        && hash_bytes(&git_bytes(
-            &ctx.root,
-            &["diff", "--binary", "HEAD", "--", CORE_ROOT],
-        )?) == before["sync_core_diff"]
-        && hash_untracked(&ctx.root, &[CORE_ROOT])? == before["sync_core_untracked"])
+impl ContextState<'_> {
+    fn junit_authority(
+        &self,
+        cancel: &CancellationToken,
+    ) -> Result<Option<Arc<crate::jar_build::engine::JunitAuthority>>> {
+        self.junit
+            .get_or_init(|| {
+                crate::jar_build::engine::JunitAuthority::capture(
+                    self.catalog.repo_root.as_path(),
+                    self.selected.iter().map(String::as_str),
+                    self.cache_root.as_deref(),
+                    cancel,
+                )
+                .map_err(|error| format!("{error:#}"))
+            })
+            .as_ref()
+            .cloned()
+            .map_err(|error| eyre::eyre!("{error}"))
+    }
 }
 
-fn invalidation(dir: &Path, inputs: &BTreeMap<String, String>) -> eyre::Result<String> {
-    let mut passes = fs::read_dir(dir)?
-        .filter_map(Result::ok)
-        .map(|entry| entry.path())
-        .filter(|path| path.to_string_lossy().ends_with(".pass.json"))
-        .collect::<Vec<_>>();
-    passes.sort_by_key(|path| {
-        fs::metadata(path)
-            .and_then(|metadata| metadata.modified())
-            .ok()
-    });
-    let Some(path) = passes.pop() else {
-        return Ok("no prior passing receipt".to_owned());
-    };
-    let prior: Receipt = facet_json::from_slice(&fs::read(path)?)?;
-    let changed = inputs
-        .iter()
-        .filter(|(name, value)| prior.inputs.get(*name) != Some(*value))
-        .map(|(name, _)| name.as_str())
-        .collect::<Vec<_>>();
-    Ok(if changed.is_empty() {
-        "prior receipt schema or identity changed".to_owned()
-    } else {
-        format!("input changed: {}", changed.join(", "))
+fn build_options(ctx: &ContextState<'_>, key: &str) -> Result<BuildOptions> {
+    Ok(BuildOptions {
+        app_home: ctx.homes.app_home().clone(),
+        host: ctx.homes.host().clone(),
+        java_trust: ctx.homes.java_trust().clone(),
+        cache_home: ctx.homes.available_cache_home().cloned(),
+        selection: BuildSelection::Projection {
+            repo_root: ctx.catalog.repo_root.clone(),
+            projections: vec![ProjectionName::parse(key)?],
+        },
+        cache_root: ctx.cache_root.clone(),
+        refresh: false,
+        skip_source_checks: false,
+        explain_rebuild: false,
+        plan_json: None,
+        output_name: None,
+        java_home: ctx.java_home.clone(),
+        dry_run: false,
+        allow_local_artifact_cache: false,
+        artifact_sources: Vec::new(),
+        require_portable_artifacts: false,
+        error_action: Default::default(),
+        parallelism: Default::default(),
+        wait_for_build_lock: false,
+        mode: BuildMode::Build,
     })
 }
 
-fn next_attempt(dir: &Path, identity: &str) -> eyre::Result<usize> {
-    Ok(1 + fs::read_dir(dir)?
-        .filter_map(Result::ok)
-        .filter(|entry| {
-            entry
-                .file_name()
-                .to_string_lossy()
-                .starts_with(&format!("{identity}.attempt-"))
-                && entry
-                    .file_name()
-                    .to_string_lossy()
-                    .ends_with(".started.json")
-        })
-        .count())
-}
-
-fn output_available(prior: &Receipt, stage: Stage, project: &Path) -> eyre::Result<bool> {
-    match stage {
-        Stage::Jar => {
-            let (Some(path), Some(hash)) = (&prior.artifact_path, &prior.artifact_sha256) else {
-                return Ok(false);
-            };
-            Ok(Path::new(path).is_file() && hash_file(Path::new(path))? == *hash)
-        }
-        Stage::Compile => {
-            let output = project.join("build/sfm-toolchain/native-project");
-            Ok(output.is_dir() && fs::read_dir(output)?.next().is_some())
-        }
-        Stage::Sync | Stage::Check | Stage::Headless => Ok(true),
-    }
-}
-
-#[expect(
-    clippy::too_many_lines,
-    reason = "all guarded child stages share one bounded launch and result path"
-)]
-fn operation(
-    ctx: &ContextState,
-    key: &str,
+fn invoke_stage(
+    ctx: &ContextState<'_>,
+    target: &TargetPipeline<'_>,
     project: &Path,
     stage: Stage,
-    log: &Path,
     cancellation: &CancellationToken,
-) -> (String, String, Option<i32>, Option<String>, Option<String>) {
-    let blocked = |message: &str| ("blocked".to_owned(), message.to_owned(), None, None, None);
-    if !matches!(stage, Stage::Sync | Stage::Check) {
-        match free_bytes(project) {
-            Ok(free) if free < ctx.min_free_bytes => {
-                return blocked(&format!(
-                    "free space {free} below {} bytes",
-                    ctx.min_free_bytes
-                ));
-            }
-            Err(error) => return blocked(&format!("cannot measure free space: {error:#}")),
-            _ => {}
-        }
-    }
-    if matches!(stage, Stage::Compile | Stage::Jar) && is_plain(key) && ctx.recipe.is_none() {
-        return blocked("historical plain projection requires an exact --released-recipe");
-    }
-    if stage == Stage::Headless
-        && ctx.filter == "*"
-        && (key.contains("extended") || key.contains("visual"))
+    mut compiled: Option<&mut CompiledProjection<'_, '_>>,
+) -> Result<(CliOutput, Option<PathBuf>)> {
+    let key = target.key;
+    cancellation.bail_if_cancelled()?;
+    let selection = CoreProjectSelectionArgs {
+        repo_root: Some(ctx.catalog.repo_root.as_path().to_owned()),
+        projection: key.to_owned(),
+    };
+    let mut native = |operation: ProjectionOperation<'_>, output_name: Option<&str>| match compiled
+        .as_deref_mut()
     {
-        return blocked(
-            "manual visual GameTest may be selected; supply a bounded --headless-filter",
-        );
-    }
-    let libs = project.join("build/libs");
-    let mut command = Command::new(&ctx.exe);
-    command.current_dir(project);
-    match stage {
-        Stage::Sync => {
-            command.args([
-                "source",
-                "project",
-                "sync",
-                "--projection",
-                key,
-                "--output-format",
-                "json",
-            ]);
-        }
+        Some(compiled) => compiled.invoke(operation),
+        None => target
+            .native(ctx, cancellation)?
+            .invoke(operation, output_name, cancellation),
+    };
+    let command = match stage {
         Stage::Check => {
-            command.args([
-                "source",
-                "project",
-                "check",
-                "--projection",
-                key,
-                "--output-format",
-                "json",
-            ]);
-        }
-        Stage::Compile | Stage::Jar => {
-            command.args(["source", "project", stage.label(), "--projection", key]);
-            if let Some(recipe) = &ctx.recipe {
-                command.args(["--released-recipe", recipe]);
-            } else {
-                command.args(["--dependency-profile", "rust-toolchain"]);
-            }
+            let counts = ctx
+                .checks
+                .get(key)
+                .ok_or_else(|| eyre::eyre!("matrix result missing for {key}"))?
+                .as_ref()
+                .map_err(|error| eyre::eyre!("{error:#}"))?;
+            return Ok((
+                CliOutput::facet(BTreeMap::from([
+                    ("selected", counts.selected),
+                    ("omitted", counts.omitted),
+                ])),
+                None,
+            ));
         }
         Stage::Headless => {
-            command.args([
-                "game-test",
-                "run-server",
-                "--projection",
-                key,
-                "--filter",
-                &ctx.filter,
-            ]);
+            native(
+                ProjectionOperation::Run(
+                    RunKind::GameTestServer,
+                    &RunOptions {
+                        game_test_filter: Some(ctx.filter.clone()),
+                        ..Default::default()
+                    },
+                ),
+                None,
+            )?;
+            return Ok((CliOutput::facet("GameTest server passed"), None));
         }
-    }
-    let file = match OpenOptions::new().write(true).create_new(true).open(log) {
-        Ok(file) => file,
-        Err(error) => {
-            return (
-                "failed".to_owned(),
-                format!("cannot create log: {error}"),
+        Stage::Junit => {
+            let filter = ctx.junit_filter.clone();
+            native(
+                ProjectionOperation::Test(&RunTestOptions {
+                    authority: ctx.junit_authority(cancellation)?,
+                    executable: ctx.homes.executable().clone(),
+                    action: RunTestAction::Run,
+                    filter,
+                    ..Default::default()
+                }),
                 None,
+            )?;
+            return Ok((CliOutput::facet("JUnit passed"), None));
+        }
+        Stage::Compile if ctx.output_name.is_some() && ctx.recipe.is_none() => {
+            native(
+                ProjectionOperation::Test(&RunTestOptions {
+                    authority: ctx.junit_authority(cancellation)?,
+                    executable: ctx.homes.executable().clone(),
+                    action: RunTestAction::Compile,
+                    ..Default::default()
+                }),
                 None,
-                None,
+            )?;
+            return Ok((CliOutput::facet("Compilation passed"), None));
+        }
+        Stage::Jar if ctx.output_name.is_some() && ctx.recipe.is_none() => {
+            let name = ctx
+                .output_name
+                .as_ref()
+                .ok_or_else(|| eyre::eyre!("missing candidate JAR name"))?;
+            native(ProjectionOperation::Build, Some(name))?;
+            let artifact = project.join("build/libs").join(name);
+            ensure!(
+                artifact.is_file(),
+                "candidate JAR missing after packaging: {}",
+                artifact.display()
             );
+            return Ok((CliOutput::facet("Candidate JAR built"), Some(artifact)));
         }
-    };
-    let stderr = match file.try_clone() {
-        Ok(stderr) => stderr,
-        Err(error) => {
-            return (
-                "failed".to_owned(),
-                format!("cannot clone log handle: {error}"),
-                None,
-                None,
-                None,
-            );
-        }
-    };
-    command
-        .stdout(Stdio::from(file))
-        .stderr(Stdio::from(stderr));
-    if stage == Stage::Jar
-        && let Err(error) = preserve_generated_jar(ctx, key, &libs)
-    {
-        return (
-            "blocked".to_owned(),
-            format!("cannot safely preserve prior generated JAR: {error:#}"),
-            None,
-            None,
-            None,
-        );
-    }
-    let mut child = match command.spawn() {
-        Ok(child) => child,
-        Err(error) => {
-            return (
-                "failed".to_owned(),
-                format!("cannot start CLI: {error}"),
-                None,
-                None,
-                None,
-            );
-        }
-    };
-    let code = loop {
-        if cancellation.is_cancelled() {
-            let _ = child.kill();
-            let _ = child.wait();
-            return (
-                "failed".to_owned(),
-                "cancelled; child stopped, retry on next invocation".to_owned(),
-                None,
-                None,
-                None,
-            );
-        }
-        match child.try_wait() {
-            Ok(Some(exit)) => break exit.code(),
-            Ok(None) => thread::sleep(Duration::from_millis(100)),
-            Err(error) => {
-                return (
-                    "failed".to_owned(),
-                    format!("cannot wait for child: {error}"),
-                    None,
-                    None,
-                    None,
-                );
+        Stage::Sync => CoreProjectCommand::Sync(selection),
+        Stage::Compile | Stage::Jar => {
+            let args = CoreProjectCompileArgs {
+                project: selection,
+                released_recipe: ctx.recipe.clone(),
+                dependency_profile: ctx.recipe.is_none().then(|| "rust-toolchain".to_owned()),
+                java_home: ctx.java_home.clone(),
+                cache_root: ctx.cache_root.clone(),
+                isolated_project_cache: None,
+                rebuild_shared_mcp: false,
+                output_name: (stage == Stage::Jar)
+                    .then(|| ctx.output_name.clone())
+                    .flatten(),
+                explain_rebuild: false,
+                wait_for_build_lock: false,
+            };
+            if stage == Stage::Compile {
+                CoreProjectCommand::Compile(args)
+            } else {
+                if ctx.output_name.is_none() {
+                    preserve_generated_jar(
+                        &ctx.state_root,
+                        key,
+                        &project.join("build/libs"),
+                        &ctx.run_id,
+                        ctx.fresh,
+                    )?;
+                }
+                CoreProjectCommand::Jar(args)
             }
         }
     };
-    let content = fs::read_to_string(log).unwrap_or_default();
-    let marker = match stage {
-        Stage::Sync => content.contains("\"operation\": \"sync\""),
-        Stage::Check => {
-            content.contains("\"writes_performed\": false")
-                && content.contains("\"operation\": \"check\"")
-        }
-        Stage::Compile => content.contains("\"compilation\": \"completed\""),
-        Stage::Jar => content.contains("\"jar_packaging\": \"completed\""),
-        Stage::Headless => passed_game_tests(&content),
+    let output = CoreProjectArgs { command }.invoke_in(cancellation, project, ctx.homes)?;
+    let artifact = if stage == Stage::Jar && output.exit_code() == 0 {
+        let libs = project.join("build/libs");
+        let jars = if let Some(name) = &ctx.output_name {
+            vec![libs.join(name)]
+        } else {
+            generated_jars(&libs)?
+        };
+        let [jar] = jars.as_slice() else {
+            eyre::bail!("expected one generated JAR in {}", project.display())
+        };
+        ensure!(jar.is_file(), "generated JAR is missing: {}", jar.display());
+        Some(jar.clone())
+    } else {
+        None
     };
-    if code != Some(0) || !marker {
-        let tail = content
-            .lines()
-            .rfind(|line| !line.trim().is_empty())
-            .unwrap_or("");
-        return (
-            "failed".to_owned(),
-            format!(
-                "exit={code:?}, completion marker={marker}; {}",
-                truncate(tail, 240)
-            ),
-            code,
-            None,
-            None,
-        );
-    }
-    if stage == Stage::Jar {
-        match generated_jars(&libs) {
-            Ok(jars) if jars.len() == 1 => match hash_file(&jars[0]) {
-                Ok(hash) => {
-                    return (
-                        "passed".to_owned(),
-                        String::new(),
-                        code,
-                        Some(jars[0].display().to_string()),
-                        Some(hash),
-                    );
-                }
-                Err(error) => {
-                    return (
-                        "failed".to_owned(),
-                        format!("cannot hash generated JAR: {error:#}"),
-                        code,
-                        None,
-                        None,
-                    );
-                }
-            },
-            _ => {
-                return (
-                    "failed".to_owned(),
-                    "expected one generated JAR".to_owned(),
-                    code,
-                    None,
-                    None,
-                );
-            }
-        }
-    }
-    ("passed".to_owned(), String::new(), code, None, None)
+    Ok((output, artifact))
 }
 
 fn preserve_generated_jar(
-    ctx: &ContextState,
+    state_root: &Path,
     key: &str,
     libs: &Path,
-) -> eyre::Result<Option<PathBuf>> {
+    run_id: &str,
+    fresh: bool,
+) -> Result<Option<PathBuf>> {
     let jars = generated_jars(libs)?;
     ensure!(
         jars.len() <= 1,
@@ -984,54 +1270,37 @@ fn preserve_generated_jar(
     let Some(source) = jars.into_iter().next() else {
         return Ok(None);
     };
-    let sha256 = hash_file(&source)?;
+    ensure!(
+        !fresh,
+        "fresh JAR validation requires a clean destination: {}",
+        source.display()
+    );
     let name = source
         .file_name()
         .ok_or_else(|| eyre::eyre!("generated JAR has no filename"))?
         .to_string_lossy();
-    let recorded_utc = stamp();
-    let retained = libs.join(format!(
-        "{name}.pre-native-{}-{recorded_utc}",
-        &sha256[..12]
-    ));
+    let retained = libs.join(format!("{name}.pre-native-{run_id}"));
     ensure!(
         !retained.exists(),
         "retained JAR collision: {}",
         retained.display()
     );
-    let manifest_dir = ctx
-        .state_root
+    let manifests = state_root
         .join("preserved-jars")
         .join(key.replace('/', "_"));
-    fs::create_dir_all(&manifest_dir)?;
-    let manifest = manifest_dir.join(format!("{recorded_utc}-{}.json", &sha256[..12]));
+    fs::create_dir_all(&manifests)?;
     write_new_json(
-        &manifest,
+        &manifests.join(format!("{run_id}.json")),
         &JarPreservation {
             schema: SCHEMA.to_owned(),
             projection: key.to_owned(),
             source: source.display().to_string(),
             retained: retained.display().to_string(),
-            sha256: sha256.clone(),
-            recorded_utc,
+            recorded_utc: stamp(),
         },
     )?;
-    ensure!(
-        hash_file(&source)? == sha256,
-        "generated JAR changed during preservation preflight"
-    );
-    fs::rename(&source, &retained).wrap_err_with(|| {
-        format!(
-            "cannot retain generated JAR {} as {}",
-            source.display(),
-            retained.display()
-        )
-    })?;
-    ensure!(
-        hash_file(&retained)? == sha256,
-        "retained JAR hash changed after same-volume rename: {}",
-        retained.display()
-    );
+    fs::rename(&source, &retained)
+        .wrap_err_with(|| format!("retaining {} at {}", source.display(), retained.display()))?;
     Ok(Some(retained))
 }
 
@@ -1047,192 +1316,6 @@ fn generated_jars(dir: &Path) -> eyre::Result<Vec<PathBuf>> {
                 .is_some_and(|name| name.to_string_lossy().ends_with("rust.jar"))
         })
         .collect())
-}
-
-fn passed_game_tests(content: &str) -> bool {
-    content.lines().any(|line| {
-        line.find(" required game tests passed").is_some_and(|at| {
-            line[..at]
-                .split_whitespace()
-                .last()
-                .and_then(|number| number.parse::<usize>().ok())
-                .is_some_and(|count| count > 0)
-        })
-    })
-}
-fn truncate(text: &str, max: usize) -> String {
-    text.chars().take(max).collect()
-}
-
-fn input_state(
-    ctx: &ContextState,
-    project: &Path,
-    stage: Stage,
-) -> eyre::Result<BTreeMap<String, String>> {
-    let mut fingerprints = BTreeMap::new();
-    fingerprints.insert("java_trust".to_owned(), JavaTrust::environment_identity()?);
-    let project_relative = project
-        .strip_prefix(&ctx.root)?
-        .to_string_lossy()
-        .replace('\\', "/");
-    fingerprints.insert(
-        "core_tree".to_owned(),
-        hash_bytes(&git_bytes(
-            &ctx.root,
-            &["ls-tree", "HEAD", "--", CORE_ROOT],
-        )?),
-    );
-    fingerprints.insert(
-        "source_diff".to_owned(),
-        hash_bytes(&git_bytes(
-            &ctx.root,
-            &[
-                "diff",
-                "--binary",
-                "HEAD",
-                "--",
-                CORE_ROOT,
-                &project_relative,
-            ],
-        )?),
-    );
-    fingerprints.insert(
-        "untracked".to_owned(),
-        hash_untracked(&ctx.root, &[CORE_ROOT, &project_relative])?,
-    );
-    fingerprints.insert("project_source".to_owned(), hash_project_sources(project)?);
-    if stage == Stage::Sync {
-        fingerprints.insert(
-            "sync_core_diff".to_owned(),
-            hash_bytes(&git_bytes(
-                &ctx.root,
-                &["diff", "--binary", "HEAD", "--", CORE_ROOT],
-            )?),
-        );
-        fingerprints.insert(
-            "sync_core_untracked".to_owned(),
-            hash_untracked(&ctx.root, &[CORE_ROOT])?,
-        );
-    }
-    for (name, path) in [
-        ("catalog", ctx.root.join(CATALOG_PATH)),
-        (
-            "feature_definitions",
-            ctx.root.join(FEATURE_DEFINITIONS_PATH),
-        ),
-        ("lock", project.join("sfm-toolchain.lock.json")),
-        ("cli", ctx.exe.clone()),
-    ] {
-        fingerprints.insert(name.to_owned(), hash_file(&path)?);
-    }
-    if stage == Stage::Headless {
-        let jars = generated_jars(&project.join("build/libs"))?;
-        let mut hashes = Vec::new();
-        for jar in jars {
-            hashes.push((
-                jar.file_name()
-                    .ok_or_else(|| {
-                        eyre::eyre!("generated JAR has no file name: {}", jar.display())
-                    })?
-                    .to_string_lossy()
-                    .to_string(),
-                hash_file(&jar)?,
-            ));
-        }
-        hashes.sort();
-        fingerprints.insert(
-            "generated_jar".to_owned(),
-            hash_bytes(facet_json::to_string(&hashes)?.as_bytes()),
-        );
-    }
-    Ok(fingerprints)
-}
-
-fn hash_project_sources(project: &Path) -> eyre::Result<String> {
-    let mut paths = Vec::new();
-    for entry in fs::read_dir(project)? {
-        let entry = entry?;
-        if entry.file_type()?.is_file() {
-            paths.push(entry.path());
-        }
-    }
-    for subdir in ["src", "gradle"] {
-        let dir = project.join(subdir);
-        if !dir.exists() {
-            continue;
-        }
-        for entry in walkdir::WalkDir::new(dir).follow_links(false) {
-            let entry = entry?;
-            ensure!(
-                !entry.file_type().is_symlink(),
-                "projection source link: {}",
-                entry.path().display()
-            );
-            if entry.file_type().is_file() {
-                paths.push(entry.path().to_path_buf());
-            }
-        }
-    }
-    paths.sort();
-    let mut digest = Sha256::new();
-    for path in paths {
-        let relative = path
-            .strip_prefix(project)?
-            .to_string_lossy()
-            .replace('\\', "/");
-        digest.update(relative.len().to_le_bytes());
-        digest.update(relative.as_bytes());
-        digest.update(fs::metadata(&path)?.len().to_le_bytes());
-        digest.update(hash_file(&path)?.as_bytes());
-    }
-    Ok(format!("{:X}", digest.finalize()))
-}
-
-fn hash_untracked(root: &Path, paths: &[&str]) -> eyre::Result<String> {
-    let mut args = vec!["ls-files", "--others", "--exclude-standard", "--"];
-    args.extend_from_slice(paths);
-    let text = git(root, &args)?;
-    let mut digest = Sha256::new();
-    for relative in text.lines() {
-        let path = root.join(relative);
-        ensure!(path.is_file(), "untracked source disappeared: {relative}");
-        digest.update(relative.as_bytes());
-        digest.update(hash_file(&path)?.as_bytes());
-    }
-    Ok(format!("{:X}", digest.finalize()))
-}
-fn git(root: &Path, args: &[&str]) -> eyre::Result<String> {
-    Ok(String::from_utf8(git_bytes(root, args)?)?)
-}
-fn git_bytes(root: &Path, args: &[&str]) -> eyre::Result<Vec<u8>> {
-    let output = Command::new("git")
-        .arg("-C")
-        .arg(root)
-        .args(args)
-        .output()?;
-    ensure!(
-        output.status.success(),
-        "git {} failed: {}",
-        args.join(" "),
-        String::from_utf8_lossy(&output.stderr)
-    );
-    Ok(output.stdout)
-}
-fn hash_file(path: &Path) -> eyre::Result<String> {
-    let mut file = File::open(path).wrap_err_with(|| format!("cannot read {}", path.display()))?;
-    let mut digest = Sha256::new();
-    let mut buffer = [0_u8; 16 * 1024];
-    loop {
-        let count = file.read(&mut buffer)?;
-        if count == 0 {
-            break;
-        }
-        digest.update(&buffer[..count]);
-    }
-    Ok(format!("{:X}", digest.finalize()))
-}
-fn hash_bytes(bytes: &[u8]) -> String {
-    format!("{:X}", Sha256::digest(bytes))
 }
 
 fn write_new_json<T: for<'a> Facet<'a>>(path: &Path, value: &T) -> eyre::Result<()> {
@@ -1280,7 +1363,13 @@ fn free_bytes(path: &Path) -> eyre::Result<u64> {
     ensure!(ok != 0, "cannot measure free space for {}", path.display());
     Ok(available)
 }
-#[cfg(not(windows))]
+#[cfg(target_os = "linux")]
+fn free_bytes(path: &Path) -> Result<u64> {
+    let available = rustix::fs::statvfs(path)?;
+    Ok(available.f_bavail.saturating_mul(available.f_frsize))
+}
+
+#[cfg(not(any(windows, target_os = "linux")))]
 fn free_bytes(_path: &Path) -> eyre::Result<u64> {
     eyre::bail!("check-everything capacity preflight is not implemented on this OS")
 }
@@ -1306,6 +1395,59 @@ mod tests {
     }
 
     #[test]
+    fn final_guard_failure_is_recorded_before_a_stage_can_pass() -> Result<()> {
+        let fixture = tempfile::tempdir()?;
+        let path = fixture.path().join("receipt.json");
+        let log = fixture.path().join("result.log");
+        fs::write(&log, b"operation completed\n")?;
+        let jar = fixture.path().join("candidate.jar");
+        fs::write(&jar, b"fixture")?;
+        let receipt = Receipt {
+            schema: SCHEMA.into(),
+            projection: "fixture".into(),
+            stage: "jar".into(),
+            identity: "run".into(),
+            status: "passed".into(),
+            reason: String::new(),
+            inputs: BTreeMap::new(),
+            started_utc: "start".into(),
+            ended_utc: "end".into(),
+            exit_code: Some(0),
+            log: log.display().to_string(),
+            artifact_path: Some(jar.display().to_string()),
+        };
+        let passing = fixture.path().join("passing.json");
+        let row = finish_stage(
+            "fixture",
+            Stage::Jar,
+            Ok((passing.clone(), receipt.clone())),
+            None,
+        );
+        assert!(is_success(&row));
+        let saved: Receipt = facet_json::from_slice(&fs::read(passing)?)?;
+        assert_eq!(
+            saved.artifact_path.as_deref().map(Path::new),
+            Some(jar.as_path())
+        );
+        assert_eq!(Path::new(&saved.log), log);
+        let row = finish_stage(
+            "fixture",
+            Stage::Jar,
+            Ok((path.clone(), receipt)),
+            Some("SDK ownership changed"),
+        );
+        assert!(!is_success(&row));
+        let saved: Receipt = facet_json::from_slice(&fs::read(path)?)?;
+        assert_eq!(saved.status, "failed");
+        assert_eq!(saved.artifact_path, None);
+        assert!(jar.is_file());
+        assert_eq!(saved.exit_code, Some(1));
+        assert_eq!(saved.reason, row.reason);
+        assert!(fs::read_to_string(log)?.contains(&saved.reason));
+        Ok(())
+    }
+
+    #[test]
     fn stage_selection_is_ordered_and_rejects_unknown() {
         assert_eq!(
             selected_stages(
@@ -1314,6 +1456,10 @@ mod tests {
             )
             .unwrap(),
             vec![Stage::Check, Stage::Headless]
+        );
+        assert_eq!(
+            selected_stages(&["junit".to_owned()], RunMode::Matrix).unwrap(),
+            [Stage::Junit]
         );
         assert!(selected_stages(&["graphics".to_owned()], RunMode::Matrix).is_err());
         assert_eq!(
@@ -1326,26 +1472,6 @@ mod tests {
             selected_stages(&[], RunMode::Build).unwrap(),
             vec![Stage::Check, Stage::Compile, Stage::Jar]
         );
-    }
-
-    #[test]
-    fn interrupted_attempt_retries_and_pass_receipt_reuses() {
-        let temporary = tempfile::tempdir().unwrap();
-        let dir = temporary.path();
-        fs::write(dir.join("abc.attempt-001.started.json"), "{}").unwrap();
-        assert_eq!(next_attempt(dir, "abc").unwrap(), 2);
-        assert_eq!(
-            invalidation(dir, &BTreeMap::new()).unwrap(),
-            "no prior passing receipt"
-        );
-        fs::write(dir.join("abc.attempt-002.started.json"), "{}").unwrap();
-        assert_eq!(next_attempt(dir, "abc").unwrap(), 3);
-    }
-
-    #[test]
-    fn headless_requires_a_positive_selected_count() {
-        assert!(!passed_game_tests("Validated 0 required game tests passed"));
-        assert!(passed_game_tests("Validated 1 required game tests passed"));
     }
 }
 
@@ -1397,136 +1523,28 @@ mod resume_tests {
             select_keys(&entries, "1.21.0").unwrap(),
             ["sfm-dev/mc-1.21.0"]
         );
+        assert_eq!(select_keys(&entries, "sfm-dev").unwrap().len(), 3);
         assert!(select_keys(&entries, "../*").is_err());
     }
 
     #[test]
-    fn interrupted_attempt_does_not_publish_a_pass_and_new_attempt_retains_history() {
-        let temp = tempfile::tempdir().unwrap();
-        let dir = temp.path();
-        let identity = "identity";
-        write_new_json(
-            &dir.join("identity.attempt-001.started.json"),
-            &Started {
-                schema: SCHEMA.to_owned(),
-                identity: identity.to_owned(),
-                pid: 3,
-                at_utc: "time".to_owned(),
-            },
-        )
-        .unwrap();
-        assert!(!dir.join("identity.pass.json").exists());
-        assert_eq!(next_attempt(dir, identity).unwrap(), 2);
-        write_new_json(
-            &dir.join("identity.attempt-002.started.json"),
-            &Started {
-                schema: SCHEMA.to_owned(),
-                identity: identity.to_owned(),
-                pid: 4,
-                at_utc: "later".to_owned(),
-            },
-        )
-        .unwrap();
-        assert_eq!(next_attempt(dir, identity).unwrap(), 3);
-        assert!(dir.join("identity.attempt-001.started.json").exists());
-    }
-
-    #[test]
-    fn changed_input_explains_invalidation_and_old_pass_remains() {
-        let temp = tempfile::tempdir().unwrap();
-        let dir = temp.path();
-        let old = BTreeMap::from([
-            ("lock".to_owned(), "first".to_owned()),
-            ("cli".to_owned(), "same".to_owned()),
-        ]);
-        let pass = Receipt {
-            schema: SCHEMA.to_owned(),
-            projection: "sfm-dev/mc-1.21.1".to_owned(),
-            stage: "compile".to_owned(),
-            identity: "old".to_owned(),
-            status: "passed".to_owned(),
-            reason: String::new(),
-            inputs: old,
-            started_utc: String::new(),
-            ended_utc: String::new(),
-            exit_code: Some(0),
-            log: String::new(),
-            artifact_path: None,
-            artifact_sha256: None,
-        };
-        write_new_json(&dir.join("old.pass.json"), &pass).unwrap();
-        let changed = BTreeMap::from([
-            ("lock".to_owned(), "second".to_owned()),
-            ("cli".to_owned(), "same".to_owned()),
-        ]);
-        assert_eq!(invalidation(dir, &changed).unwrap(), "input changed: lock");
-        assert!(dir.join("old.pass.json").is_file());
-        assert!(write_new_json(&dir.join("old.pass.json"), &pass).is_err());
-    }
-
-    #[test]
-    fn missing_compiler_output_invalidates_reuse() {
-        let temp = tempfile::tempdir().unwrap();
-        let project = temp.path();
-        let pass = Receipt {
-            schema: SCHEMA.to_owned(),
-            projection: String::new(),
-            stage: "compile".to_owned(),
-            identity: String::new(),
-            status: "passed".to_owned(),
-            reason: String::new(),
-            inputs: BTreeMap::new(),
-            started_utc: String::new(),
-            ended_utc: String::new(),
-            exit_code: Some(0),
-            log: String::new(),
-            artifact_path: None,
-            artifact_sha256: None,
-        };
-        assert!(!output_available(&pass, Stage::Compile, project).unwrap());
-        fs::create_dir_all(project.join("build/sfm-toolchain/native-project")).unwrap();
-        assert!(!output_available(&pass, Stage::Compile, project).unwrap());
-        fs::write(
-            project.join("build/sfm-toolchain/native-project/entry"),
-            b"ok",
-        )
-        .unwrap();
-        assert!(output_available(&pass, Stage::Compile, project).unwrap());
-    }
-
-    #[test]
-    fn build_preserves_prior_generated_jar_with_hash_manifest() {
-        let temp = tempfile::tempdir().unwrap();
-        let libs = temp.path().join("build/libs");
+    fn packaging_preserves_prior_jar_without_reading_it_for_receipt_reuse() {
+        let root = tempfile::tempdir().unwrap();
+        let libs = root.path().join("build/libs");
         fs::create_dir_all(&libs).unwrap();
-        let source = libs.join("sfm-rust.jar");
-        fs::write(&source, b"previous generated package").unwrap();
-        let hash = hash_file(&source).unwrap();
-        let ctx = ContextState {
-            root: temp.path().to_path_buf(),
-            state_root: temp.path().join("state"),
-            exe: temp.path().join("unused.exe"),
-            filter: "*".to_owned(),
-            recipe: None,
-            min_free_bytes: 0,
-            fresh: false,
-        };
-        let retained = preserve_generated_jar(&ctx, "sfm-dev/mc-1.20.1", &libs)
+        let jar = libs.join("sfm-rust.jar");
+        fs::write(&jar, b"previous package").unwrap();
+        assert!(preserve_generated_jar(root.path(), "test/target", &libs, "one", true).is_err());
+        assert!(jar.is_file());
+        let retained = preserve_generated_jar(root.path(), "test/target", &libs, "two", false)
             .unwrap()
             .unwrap();
-        assert!(!source.exists());
-        assert_eq!(hash_file(&retained).unwrap(), hash);
-        assert!(generated_jars(&libs).unwrap().is_empty());
-        let manifests = ctx.state_root.join("preserved-jars/sfm-dev_mc-1.20.1");
-        let path = fs::read_dir(manifests)
-            .unwrap()
-            .next()
-            .unwrap()
-            .unwrap()
-            .path();
-        let recorded: JarPreservation = facet_json::from_slice(&fs::read(path).unwrap()).unwrap();
-        assert_eq!(recorded.sha256, hash);
-        assert_eq!(Path::new(&recorded.source), source);
-        assert_eq!(Path::new(&recorded.retained), retained);
+        assert_eq!(fs::read(retained).unwrap(), b"previous package");
+        assert!(!jar.exists());
+        assert!(
+            root.path()
+                .join("preserved-jars/test_target/two.json")
+                .is_file()
+        );
     }
 }

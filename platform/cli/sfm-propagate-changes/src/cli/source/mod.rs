@@ -2,6 +2,7 @@ mod candidate_lock_cli;
 mod catalog_commands;
 mod catalog_release_args;
 mod catalog_release_command;
+pub(crate) mod catalog_release_distance;
 #[cfg(test)]
 mod catalog_release_logging_tests;
 mod catalog_release_operation;
@@ -34,6 +35,9 @@ pub use candidate_lock_cli::CandidateVerifyArgs;
 pub use catalog_commands::SourceArgs;
 pub use catalog_commands::SourceCommand;
 pub use core_project_cli::CoreProjectArgs;
+pub(crate) use core_project_cli::CoreProjectCommand;
+pub(crate) use core_project_cli::CoreProjectCompileArgs;
+pub(crate) use core_project_cli::CoreProjectSelectionArgs;
 pub use frozen_preset_stage_cli::FrozenPresetStageArgs;
 pub use oracle_cli::SourceOracleArgs;
 pub use projection::SourceProjectionArgs;

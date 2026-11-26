@@ -10,7 +10,7 @@ use super::manifest::ReleaseProjectFixtures;
 use super::provenance::sha256;
 use super::release_baseline::GitBlobHasher;
 use super::release_baseline::ImportFile;
-use super::release_baseline::git_text;
+use super::release_baseline::baseline_worktree;
 use super::release_baseline::insert_import_file;
 use super::release_baseline::stage_and_install_imports;
 use super::sync::ProjectedArtifact;
@@ -28,7 +28,6 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::Component;
 use std::path::Path;
 use std::path::PathBuf;
-use std::process::Command;
 use std::str::from_utf8;
 use walkdir::WalkDir;
 
@@ -92,15 +91,9 @@ pub fn materialize_development_project_fixtures(
         "expected fixture file count is empty"
     );
     let root = repository_root(repo_root)?;
+    let repository = baseline_worktree(&root)?;
     for commit in [&spec.canonical_commit, &spec.target_commit] {
-        let resolved = git_text(
-            &root,
-            &["rev-parse", "--verify", &format!("{commit}^{{commit}}")],
-        )?;
-        ensure!(
-            resolved == *commit,
-            "pinned development commit '{commit}' moved"
-        );
+        repository.find_commit(gix::ObjectId::from_hex(commit.as_bytes())?)?;
     }
     let tree = collect_fixture_tree(&root, &spec.target_commit)?;
     ensure!(
@@ -121,7 +114,7 @@ pub fn materialize_development_project_fixtures(
         files: BTreeMap::new(),
     };
     let mut desired = BTreeMap::<String, ImportFile>::new();
-    let mut blobs = GitBlobHasher::start(&root)?;
+    let blobs = GitBlobHasher::start(&root)?;
     for (path, entry) in tree {
         let bytes = blobs.read(&entry.blob_oid)?;
         ensure!(
@@ -147,7 +140,6 @@ pub fn materialize_development_project_fixtures(
             &entry.git_mode,
         )?;
     }
-    blobs.finish()?;
     let mut json = facet_json::to_string_pretty(&provenance)?;
     json.push('\n');
     let provenance_bytes = json.into_bytes();
@@ -288,22 +280,15 @@ pub fn collect_pinned_release_examples(
         "release examples tree OID must be a Git SHA"
     );
     let root = repository_root(repo_root)?;
-    let resolved = git_text(
-        &root,
-        &["rev-parse", "--verify", &format!("{commit}^{{commit}}")],
-    )?;
-    ensure!(resolved == commit, "release fixture commit moved");
-    let tree_oid = git_text(
-        &root,
-        &["rev-parse", "--verify", &format!("{commit}:examples")],
-    )?;
+    let repository = baseline_worktree(&root)?;
+    let pinned = repository.find_commit(gix::ObjectId::from_hex(commit.as_bytes())?)?;
+    let examples = pinned
+        .tree()?
+        .lookup_entry_by_path("examples")?
+        .ok_or_else(|| eyre::eyre!("release examples tree is missing"))?;
     ensure!(
-        tree_oid == expected.examples_tree_oid,
+        examples.mode().is_tree() && examples.object_id().to_string() == expected.examples_tree_oid,
         "release examples tree differs from the pinned OID"
-    );
-    ensure!(
-        git_text(&root, &["cat-file", "-t", &tree_oid])? == "tree",
-        "release examples path is not a Git tree"
     );
     let tree = collect_fixture_tree_at(&root, commit, &["examples"])?;
     ensure!(
@@ -313,7 +298,7 @@ pub fn collect_pinned_release_examples(
         expected.file_count
     );
     let mut artifacts = BTreeMap::new();
-    let mut blobs = GitBlobHasher::start(&root)?;
+    let blobs = GitBlobHasher::start(&root)?;
     for (path, entry) in tree {
         ensure!(
             path.starts_with("examples/"),
@@ -339,7 +324,6 @@ pub fn collect_pinned_release_examples(
             },
         );
     }
-    blobs.finish()?;
     Ok(artifacts)
 }
 
@@ -352,62 +336,44 @@ fn collect_fixture_tree_at(
     commit: &str,
     roots: &[&str],
 ) -> Result<BTreeMap<String, TreeFile>> {
-    let output = Command::new("git")
-        .current_dir(root)
-        .env("GIT_OPTIONAL_LOCKS", "0")
-        .args(["ls-tree", "-r", "-z", "--full-tree", commit, "--"])
-        .args(roots)
-        .output()
-        .wrap_err("cannot read pinned fixture Git tree")?;
-    ensure!(
-        output.status.success(),
-        "cannot read pinned fixture Git tree: {}",
-        String::from_utf8_lossy(&output.stderr).trim()
-    );
-    parse_fixture_tree(&output.stdout)
-}
-
-fn parse_fixture_tree(output: &[u8]) -> Result<BTreeMap<String, TreeFile>> {
-    ensure!(
-        output.is_empty() || output.last() == Some(&0),
-        "fixture Git tree is not NUL-terminated"
-    );
+    let repository = baseline_worktree(root)?;
+    let tree = repository
+        .find_commit(gix::ObjectId::from_hex(commit.as_bytes())?)?
+        .tree()?;
+    let mut pending = Vec::new();
+    for &path in roots {
+        if let Some(entry) = tree.lookup_entry_by_path(path)? {
+            pending.push((path.to_owned(), entry.mode(), entry.object_id()));
+        }
+    }
     let mut files = BTreeMap::new();
-    for record in output
-        .split(|byte| *byte == 0)
-        .filter(|record| !record.is_empty())
-    {
-        let tab = record
-            .iter()
-            .position(|byte| *byte == b'\t')
-            .ok_or_else(|| eyre::eyre!("malformed fixture Git tree record"))?;
-        let metadata = from_utf8(&record[..tab])?;
-        let path = from_utf8(&record[tab + 1..])?;
-        let mut fields = metadata.split(' ');
-        let mode = fields.next().unwrap_or_default();
-        let kind = fields.next().unwrap_or_default();
-        let oid = fields.next().unwrap_or_default();
-        ensure!(
-            fields.next().is_none() && kind == "blob" && matches!(mode, "100644" | "100755"),
-            "unsupported fixture Git mode/type at '{path}'"
-        );
-        ensure!(
-            is_lower_hex(oid, 40),
-            "invalid fixture Git blob ID at '{path}'"
-        );
-        validate_fixture_path(path)?;
-        ensure!(
-            files
-                .insert(
-                    path.to_owned(),
-                    TreeFile {
-                        git_mode: mode.to_owned(),
-                        blob_oid: oid.to_owned(),
-                    }
-                )
-                .is_none(),
-            "duplicate fixture Git path '{path}'"
-        );
+    while let Some((path, mode, id)) = pending.pop() {
+        if mode.is_tree() {
+            for entry in repository.find_tree(id)?.iter() {
+                let entry = entry?;
+                let name = from_utf8(entry.filename().as_ref())?;
+                pending.push((format!("{path}/{name}"), entry.mode(), entry.object_id()));
+            }
+        } else {
+            let git_mode = format!("{:o}", mode.value());
+            ensure!(
+                matches!(git_mode.as_str(), "100644" | "100755"),
+                "unsupported fixture Git mode/type at '{path}'"
+            );
+            validate_fixture_path(&path)?;
+            ensure!(
+                files
+                    .insert(
+                        path.clone(),
+                        TreeFile {
+                            git_mode,
+                            blob_oid: id.to_string()
+                        }
+                    )
+                    .is_none(),
+                "duplicate fixture Git path '{path}'"
+            );
+        }
     }
     ensure!(!files.is_empty(), "pinned fixture Git tree is empty");
     validate_path_inventory(files.keys().map(String::as_str))?;
@@ -591,11 +557,7 @@ fn repository_directory(path: &Path) -> Result<PathBuf> {
 
 fn repository_root(path: &Path) -> Result<PathBuf> {
     let root = repository_directory(path)?;
-    let git_root = fs::canonicalize(git_text(&root, &["rev-parse", "--show-toplevel"])?)?;
-    ensure!(
-        root == git_root,
-        "fixture import requires the Git worktree root"
-    );
+    baseline_worktree(&root)?;
     Ok(root)
 }
 
@@ -663,22 +625,6 @@ fn verify_unix_mode(path: &Path, expected: &str) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::io::Write;
-    use std::process::Stdio;
-
-    fn git(root: &Path, args: &[&str]) -> String {
-        let output = Command::new("git")
-            .current_dir(root)
-            .args(args)
-            .output()
-            .unwrap();
-        assert!(
-            output.status.success(),
-            "git {args:?} failed: {}",
-            String::from_utf8_lossy(&output.stderr)
-        );
-        String::from_utf8(output.stdout).unwrap().trim().to_owned()
-    }
 
     fn write(root: &Path, path: &str, bytes: &[u8]) {
         let destination = root.join(path);
@@ -688,17 +634,16 @@ mod tests {
 
     fn fixture_repo(root: &Path) -> DevelopmentHeadSpec {
         fs::create_dir_all(root.join("platform/minecraft")).unwrap();
-        git(root, &["init", "-q"]);
-        git(root, &["config", "user.name", "SFM Test"]);
-        git(root, &["config", "user.email", "sfm-test@example.invalid"]);
+        crate::git_fixture::init(root);
+
         write(
             root,
             "platform/minecraft/src/main/java/Example.java",
             b"class Example {}\n",
         );
-        git(root, &["add", "--", "platform/minecraft/src"]);
-        git(root, &["commit", "-qm", "canonical"]);
-        let canonical_commit = git(root, &["rev-parse", "HEAD"]);
+        crate::git_fixture::stage(root, "platform/minecraft/src");
+        crate::git_fixture::commit(root, "canonical");
+        let canonical_commit = crate::git_fixture::head(root);
         write(root, "examples/01.sfm", b"pinned example\n");
         write(
             root,
@@ -706,12 +651,13 @@ mod tests {
             b"{\"pinned\":true}\n",
         );
         write(root, "docs/architecture/other.json", b"not a fixture\n");
-        git(root, &["add", "--", "examples", "docs/architecture"]);
-        git(root, &["commit", "-qm", "target"]);
+        crate::git_fixture::stage(root, "examples");
+        crate::git_fixture::stage(root, "docs/architecture");
+        crate::git_fixture::commit(root, "target");
         DevelopmentHeadSpec {
             target_id: "test".to_owned(),
             canonical_commit,
-            target_commit: git(root, &["rev-parse", "HEAD"]),
+            target_commit: crate::git_fixture::head(root),
         }
     }
 
@@ -744,10 +690,8 @@ mod tests {
         let temp = tempfile::tempdir().unwrap();
         let root = temp.path();
         let spec = fixture_repo(root);
-        let tree_oid = git(
-            root,
-            &["rev-parse", &format!("{}:examples", spec.target_commit)],
-        );
+        let tree_oid =
+            crate::git_fixture::object_at(root, &spec.target_commit, "examples").to_string();
         let expected = ReleaseProjectFixtures {
             examples_tree_oid: tree_oid,
             file_count: 1,
@@ -774,10 +718,8 @@ mod tests {
         let temp = tempfile::tempdir().unwrap();
         let root = temp.path();
         let spec = fixture_repo(root);
-        let tree_oid = git(
-            root,
-            &["rev-parse", &format!("{}:examples", spec.target_commit)],
-        );
+        let tree_oid =
+            crate::git_fixture::object_at(root, &spec.target_commit, "examples").to_string();
         let mut expected = ReleaseProjectFixtures {
             examples_tree_oid: "0".repeat(40),
             file_count: 1,
@@ -831,8 +773,7 @@ mod tests {
     }
 
     #[test]
-    fn parser_rejects_unsafe_paths_modes_and_case_collisions() {
-        let oid = "a".repeat(40);
+    fn fixture_inventory_rejects_unsafe_paths_and_case_collisions() {
         for path in [
             "examples/../outside",
             "examples/CON.txt",
@@ -840,26 +781,14 @@ mod tests {
             "examples/back\\slash",
             "docs/architecture/other.json",
         ] {
-            let record = format!("100644 blob {oid}\t{path}\0");
-            assert!(
-                parse_fixture_tree(record.as_bytes()).is_err(),
-                "accepted {path}"
-            );
+            assert!(validate_fixture_path(path).is_err(), "accepted {path}");
         }
-        let symlink = format!("120000 blob {oid}\texamples/link\0");
-        assert!(parse_fixture_tree(symlink.as_bytes()).is_err());
-        let unterminated = format!("100644 blob {oid}\texamples/one.sfm");
-        assert!(parse_fixture_tree(unterminated.as_bytes()).is_err());
-        let case_collision = format!(
-            "100644 blob {oid}\texamples/A.sfm\0\
-             100644 blob {oid}\texamples/a.sfm\0"
-        );
-        assert!(parse_fixture_tree(case_collision.as_bytes()).is_err());
-        let directory_case_collision = format!(
-            "100644 blob {oid}\texamples/A/one.sfm\0\
-             100644 blob {oid}\texamples/a/two.sfm\0"
-        );
-        assert!(parse_fixture_tree(directory_case_collision.as_bytes()).is_err());
+        for paths in [
+            ["examples/A.sfm", "examples/a.sfm"],
+            ["examples/A/one.sfm", "examples/a/two.sfm"],
+        ] {
+            assert!(validate_path_inventory(paths.into_iter()).is_err());
+        }
     }
 
     #[test]
@@ -867,33 +796,19 @@ mod tests {
         let temp = tempfile::tempdir().unwrap();
         let root = temp.path();
         let mut spec = fixture_repo(root);
-        let mut child = Command::new("git")
-            .current_dir(root)
-            .args(["hash-object", "-w", "--stdin"])
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .spawn()
-            .unwrap();
-        child
-            .stdin
-            .take()
+        let oid = gix::open(root)
             .unwrap()
-            .write_all(b"../elsewhere")
-            .unwrap();
-        let output = child.wait_with_output().unwrap();
-        assert!(output.status.success());
-        let oid = String::from_utf8(output.stdout).unwrap();
-        git(
+            .write_blob(b"../elsewhere")
+            .unwrap()
+            .detach();
+        crate::git_fixture::stage_object(
             root,
-            &[
-                "update-index",
-                "--add",
-                "--cacheinfo",
-                &format!("120000,{},examples/link", oid.trim()),
-            ],
+            "examples/link",
+            gix::objs::tree::EntryKind::Link,
+            oid,
         );
-        git(root, &["commit", "-qm", "symlink fixture"]);
-        spec.target_commit = git(root, &["rev-parse", "HEAD"]);
+        crate::git_fixture::commit(root, "symlink fixture");
+        spec.target_commit = crate::git_fixture::head(root);
         let error = materialize_development_project_fixtures(root, &spec, 3).unwrap_err();
         assert!(format!("{error:?}").contains("unsupported fixture Git mode/type"));
     }

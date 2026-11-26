@@ -9,15 +9,11 @@ use std::fs::Metadata;
 use std::fs::OpenOptions;
 use std::io;
 use std::io::Read as _;
-use std::io::Write as _;
 use std::path::Path;
+#[cfg(all(test, windows))]
 use std::process::Command;
-use std::process::Stdio;
-use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 use std::sync::atomic::Ordering;
-use std::thread::sleep;
-use std::thread::spawn;
 use std::time::Duration;
 use std::time::Instant;
 
@@ -52,118 +48,36 @@ impl CaptureBudget {
         Ok(())
     }
 
-    pub(crate) fn git(
-        &self,
-        root: &Path,
-        args: &[&str],
-        input: Option<Vec<u8>>,
-        limit: u64,
-    ) -> eyre::Result<Vec<u8>> {
-        self.check()?;
-        let mut child = Command::new("git")
-            .arg("--no-pager")
-            .arg("--literal-pathspecs")
-            .args([
-                "-c",
-                "core.fsmonitor=false",
-                "-c",
-                "core.untrackedCache=false",
-            ])
-            .arg("-C")
-            .arg(root)
-            .args(args)
-            .env("GIT_OPTIONAL_LOCKS", "0")
-            .env("GIT_TERMINAL_PROMPT", "0")
-            .env("GIT_NO_LAZY_FETCH", "1")
-            .env("GIT_NO_REPLACE_OBJECTS", "1")
-            .stdin(if input.is_some() {
-                Stdio::piped()
-            } else {
-                Stdio::null()
-            })
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
-            .wrap_err("launch read-only capture Git command")?;
-        let overflow = Arc::new(AtomicBool::new(false));
-        let out_flag = Arc::clone(&overflow);
-        let err_flag = Arc::clone(&overflow);
-        let stdout = child
-            .stdout
-            .take()
-            .ok_or_else(|| eyre!("capture Git stdout unavailable"))?;
-        let stderr = child
-            .stderr
-            .take()
-            .ok_or_else(|| eyre!("capture Git stderr unavailable"))?;
-        let out = spawn(move || read_pipe(stdout, limit, &out_flag));
-        let err = spawn(move || read_pipe(stderr, 1024 * 1024, &err_flag));
-        let writer = if let Some(input) = input {
-            let mut stdin = child
-                .stdin
-                .take()
-                .ok_or_else(|| eyre!("capture Git stdin unavailable"))?;
-            Some(spawn(move || stdin.write_all(&input)))
-        } else {
-            None
-        };
-        let status = loop {
-            if let Err(error) = self.check() {
-                let _ = child.kill();
-                let _ = child.wait();
-                break Err(error);
-            }
-            if overflow.load(Ordering::Acquire) {
-                let _ = child.kill();
-                let _ = child.wait();
-                break Err(eyre!("capture Git output exceeded its bound"));
-            }
-            match child.try_wait() {
-                Ok(Some(status)) => break Ok(status),
-                Ok(None) => sleep(Duration::from_millis(5)),
-                Err(error) => {
-                    let _ = child.kill();
-                    let _ = child.wait();
-                    break Err(error.into());
-                }
-            }
-        };
-        let output = out
-            .join()
-            .map_err(|_panic| eyre!("capture stdout reader panicked"))?;
-        let errors = err
-            .join()
-            .map_err(|_panic| eyre!("capture stderr reader panicked"))?;
-        let written = writer.map(|writer| {
-            writer
-                .join()
-                .map_err(|_panic| eyre!("capture stdin writer panicked"))
-        });
-        let status = status?;
-        let output = output?;
-        let errors = errors?;
-        if !status.success() {
-            return Err(eyre!(
-                "capture Git {:?} failed: {}",
-                args.first(),
-                String::from_utf8_lossy(&errors)
-            ));
-        }
-        if let Some(written) = written {
-            written??;
-        }
-        Ok(output)
+    fn time_left(&self) -> Duration {
+        self.deadline.saturating_duration_since(Instant::now())
     }
-}
 
-fn read_pipe(pipe: impl io::Read, limit: u64, overflow: &AtomicBool) -> io::Result<Vec<u8>> {
-    let mut bytes = Vec::new();
-    pipe.take(limit + 1).read_to_end(&mut bytes)?;
-    if bytes.len() as u64 > limit {
-        overflow.store(true, Ordering::Release);
-        return Err(io::Error::other("capture pipe byte limit exceeded"));
+    pub(crate) fn interruptible<T>(
+        &self,
+        work: impl FnOnce(&AtomicBool) -> eyre::Result<T>,
+    ) -> eyre::Result<T> {
+        self.check()?;
+        let interrupt = AtomicBool::new(false);
+        let result = std::thread::scope(|scope| {
+            let (done, stop) = std::sync::mpsc::channel::<()>();
+            let flag = &interrupt;
+            scope.spawn(move || {
+                while self.check().is_ok() {
+                    if stop.recv_timeout(self.time_left().min(Duration::from_millis(25)))
+                        != Err(std::sync::mpsc::RecvTimeoutError::Timeout)
+                    {
+                        return;
+                    }
+                }
+                flag.store(true, Ordering::Release);
+            });
+            let result = work(&interrupt);
+            drop(done);
+            result
+        });
+        self.check()?;
+        result
     }
-    Ok(bytes)
 }
 
 #[derive(Debug)]

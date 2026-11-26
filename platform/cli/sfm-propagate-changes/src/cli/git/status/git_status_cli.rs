@@ -1,11 +1,9 @@
 use super::StatusAllArgs;
 use super::StatusDirtyArgs;
 use super::StatusSummaryArgs;
-use crate::git_read::is_merging as is_git_merge_in_progress;
 use crate::paths::AppHome;
 use crate::terminal_output::stdout_blank_line;
 use crate::terminal_output::stdout_line;
-use crate::terminal_output::stdout_prompt;
 use crate::worktree::Worktree;
 use crate::worktree::get_sorted_worktrees;
 use color_eyre::owo_colors::OwoColorize;
@@ -13,48 +11,27 @@ use eyre::Context;
 use eyre::bail;
 use facet::Facet;
 use figue as args;
-use std::io::stdin;
 use std::path::PathBuf;
-use std::process::Command;
-use tracing::info;
 
 /// Get the git status for a worktree
 fn get_worktree_status(worktree: &Worktree, short: bool) -> eyre::Result<WorktreeStatus> {
-    // Check if we're in a merge state
-
-    let is_merging = is_git_merge_in_progress(&worktree.path)?;
-
-    // Get porcelain status for parsing
-    let output = Command::new("git")
-        .args(["status", "--porcelain=v1"])
-        .current_dir(&worktree.path)
-        .output()
-        .wrap_err_with(|| format!("Failed to get status in {}", worktree.path.display()))?;
-
-    if !output.status.success() {
-        bail!(
-            "git status failed in {}: {}",
-            worktree.path.display(),
-            String::from_utf8_lossy(&output.stderr)
-        );
-    }
-
-    let stdout = String::from_utf8_lossy(&output.stdout);
-    let lines: Vec<&str> = stdout.lines().collect();
-
+    let repo = gix::discover(&worktree.path)
+        .wrap_err_with(|| format!("reading repository at {}", worktree.path.display()))?;
+    let is_merging = crate::git_read::is_merging(&repo)?;
+    let changes =
+        crate::git_read::working_tree_status(&repo, gix::status::UntrackedFiles::Collapsed, &[])?;
     let mut staged = Vec::new();
     let mut unstaged = Vec::new();
     let mut untracked = Vec::new();
     let mut conflicts = Vec::new();
 
-    for line in &lines {
-        if line.len() < 3 {
-            continue;
-        }
-        let index_status = line.chars().next().unwrap_or(' ');
-        let worktree_status = line.chars().nth(1).unwrap_or(' ');
-        let file = &line[3..];
-
+    for change in changes {
+        let index_status = change.index_status;
+        let worktree_status = change.worktree_status;
+        let file = match change.previous_path {
+            Some(previous) => format!("{} -> {}", previous.display, change.path.display),
+            None => change.path.display,
+        };
         // Check for conflicts (both modified, or various unmerged states)
         if matches!(
             (index_status, worktree_status),
@@ -75,26 +52,7 @@ fn get_worktree_status(worktree: &Worktree, short: bool) -> eyre::Result<Worktre
         }
     }
 
-    // Get ahead/behind info
-    let output = Command::new("git")
-        .args(["rev-list", "--left-right", "--count", "@{upstream}...HEAD"])
-        .current_dir(&worktree.path)
-        .output();
-
-    let (ahead, behind) = match output {
-        Ok(out) if out.status.success() => {
-            let stdout = String::from_utf8_lossy(&out.stdout);
-            let parts: Vec<&str> = stdout.trim().split('\t').collect();
-            if parts.len() == 2 {
-                let behind = parts[0].parse().unwrap_or(0);
-                let ahead = parts[1].parse().unwrap_or(0);
-                (ahead, behind)
-            } else {
-                (0, 0)
-            }
-        }
-        _ => (0, 0), // No upstream or error
-    };
+    let (ahead, behind) = branch_divergence(&repo)?;
 
     Ok(WorktreeStatus {
         branch: worktree.branch.clone(),
@@ -110,34 +68,49 @@ fn get_worktree_status(worktree: &Worktree, short: bool) -> eyre::Result<Worktre
     })
 }
 
-/// Ensure all worktrees are clean. If only generated resources changed, prompt to auto-commit.
-///
-/// # Errors
-///
-/// Returns an error if any worktree has uncommitted changes outside generated resources
-/// or if the user declines the auto-commit prompt.
-pub(crate) fn assert_worktrees_clean_or_autocommit_generated(
-    worktrees: &[Worktree],
-) -> eyre::Result<()> {
-    for wt in worktrees {
-        let status = get_worktree_status(wt, false)?;
-        if status.is_clean() && !status.is_merging {
-            continue;
-        }
-
-        status.display()?;
-
-        if status.only_generated_changes() {
-            let committed = prompt_autocommit_generated(&status)?;
-            if committed {
-                continue;
-            }
-            bail!("Uncommitted generated changes left uncommitted; aborting");
-        }
-
-        bail!("Uncommitted changes found; aborting");
+fn branch_divergence(repo: &gix::Repository) -> eyre::Result<(usize, usize)> {
+    let head = repo.head()?;
+    let Some(branch) = head.referent_name() else {
+        return Ok((0, 0));
+    };
+    let Some(upstream) = repo
+        .branch_remote_tracking_ref_name(branch, gix::remote::Direction::Fetch)
+        .transpose()?
+    else {
+        return Ok((0, 0));
+    };
+    let Some(mut upstream) = repo.try_find_reference(upstream.as_ref())? else {
+        return Ok((0, 0));
+    };
+    let Some(head) = head.id() else {
+        return Ok((0, 0));
+    };
+    let head = head.detach();
+    let upstream = upstream.peel_to_id()?.detach();
+    if head == upstream {
+        return Ok((0, 0));
     }
+    let count = |start, excluded| -> eyre::Result<usize> {
+        Ok(repo
+            .rev_walk([start])
+            .with_hidden([excluded])
+            .all()?
+            .try_fold(0, |n, item| item.map(|_| n + 1))?)
+    };
+    Ok((count(head, upstream)?, count(upstream, head)?))
+}
 
+pub(crate) fn assert_worktrees_clean(worktrees: &[Worktree]) -> eyre::Result<()> {
+    for worktree in worktrees {
+        let status = get_worktree_status(worktree, false)?;
+        if !status.is_clean() {
+            status.display()?;
+            bail!(
+                "worktree has uncommitted changes or an ongoing merge: {}",
+                worktree.path.display()
+            );
+        }
+    }
     Ok(())
 }
 
@@ -156,49 +129,6 @@ struct WorktreeStatus {
 }
 
 impl WorktreeStatus {
-    fn changed_paths(&self) -> Vec<String> {
-        let mut paths: Vec<String> = Vec::new();
-        let parse_entry = |entry: &String| -> String {
-            entry
-                .split_once(' ')
-                .map_or(entry.as_str(), |(_, path)| path)
-                .trim_matches('"')
-                .to_string()
-        };
-
-        for entry in &self.staged {
-            paths.push(parse_entry(entry));
-        }
-        for entry in &self.unstaged {
-            paths.push(parse_entry(entry));
-        }
-        for entry in &self.untracked {
-            paths.push(parse_entry(entry));
-        }
-        for entry in &self.conflicts {
-            paths.push(entry.clone());
-        }
-
-        paths
-    }
-
-    fn only_generated_changes(&self) -> bool {
-        if self.is_merging || !self.conflicts.is_empty() {
-            return false;
-        }
-
-        let paths = self.changed_paths();
-        if paths.is_empty() {
-            return false;
-        }
-
-        paths.iter().all(|path| {
-            let normalized = path.replace('\\', "/");
-            normalized.starts_with("platform/minecraft/src/generated/")
-                || normalized == "platform/minecraft/src/generated"
-        })
-    }
-
     fn is_clean(&self) -> bool {
         !self.is_merging
             && self.staged.is_empty()
@@ -310,58 +240,6 @@ impl WorktreeStatus {
     }
 }
 
-fn prompt_autocommit_generated(status: &WorktreeStatus) -> eyre::Result<bool> {
-    info!(
-        "{}",
-        "Only generated resources changed under platform/minecraft/src/generated."
-            .yellow()
-            .bold()
-    );
-    stdout_prompt("Would you like to auto-commit these changes? [Y/n] ")?;
-
-    let mut input = String::new();
-    stdin()
-        .read_line(&mut input)
-        .wrap_err("Failed to read user input")?;
-    let input = input.trim().to_lowercase();
-    let should_commit = input.is_empty() || input == "y" || input == "yes";
-
-    if !should_commit {
-        return Ok(false);
-    }
-
-    let add_output = Command::new("git")
-        .args(["add", "platform/minecraft/src/generated"])
-        .current_dir(&status.path)
-        .output()
-        .wrap_err("Failed to stage generated resources")?;
-
-    if !add_output.status.success() {
-        bail!(
-            "git add failed in {}: {}",
-            status.path.display(),
-            String::from_utf8_lossy(&add_output.stderr)
-        );
-    }
-
-    let message = format!("{{{}}} - resources - datagen", status.branch);
-    let commit_output = Command::new("git")
-        .args(["commit", "-m", &message])
-        .current_dir(&status.path)
-        .output()
-        .wrap_err("Failed to commit generated resources")?;
-
-    if !commit_output.status.success() {
-        bail!(
-            "git commit failed in {}: {}",
-            status.path.display(),
-            String::from_utf8_lossy(&commit_output.stderr)
-        );
-    }
-
-    Ok(true)
-}
-
 /// Status command - show git status for all worktrees
 #[derive(Facet, Debug)]
 pub struct GitStatusArgs {
@@ -422,9 +300,6 @@ pub(super) fn run_all(short: bool, app_home: &AppHome) -> eyre::Result<()> {
     for wt in &worktrees {
         let status = get_worktree_status(wt, short)?;
         status.display()?;
-        if !status.is_clean() && !status.is_merging && status.only_generated_changes() {
-            let _ = prompt_autocommit_generated(&status)?;
-        }
     }
     Ok(())
 }
@@ -459,9 +334,6 @@ pub(super) fn run_dirty(short: bool, app_home: &AppHome) -> eyre::Result<()> {
         ))?;
         for status in statuses {
             status.display()?;
-            if !status.is_merging && status.only_generated_changes() {
-                let _ = prompt_autocommit_generated(&status)?;
-            }
         }
     }
 

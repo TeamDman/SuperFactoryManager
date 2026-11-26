@@ -8,6 +8,7 @@ use std::time::Duration;
 fn fixture_cache() -> Result<(tempfile::TempDir, LocalDependencyCache)> {
     let fixture = tempfile::tempdir()?;
     let cache = LocalDependencyCache::begin(
+        &Default::default(),
         &fixture.path().join("dependency-cache"),
         super::super::local_dependency_key::fixture_key(),
         &CancellationToken::new(),
@@ -179,13 +180,10 @@ fn dependency_producer_lock_is_per_key_and_releases_before_consumption_lifetime(
     let (fixture, mut first) = fixture_cache()?;
     let producer_path = first.directory.join("producer.lock");
     assert!(ArtifactLock::try_acquire(&producer_path, "same-key probe")?.is_none());
-    let mut other_key = first.key.clone();
-    other_key.descriptor_json = other_key.descriptor_json.replace(
-        &crate::source_projection::provenance::sha256(b"host-implementation"),
-        &crate::source_projection::provenance::sha256(b"other-host-implementation"),
-    );
+    let other_key = super::super::local_dependency_key::fixture_key_with_transformer(None);
     assert_ne!(other_key.digest(), first.key.digest());
     let other = LocalDependencyCache::begin(
+        &Default::default(),
         first.directory.parent().unwrap(),
         other_key,
         &CancellationToken::new(),
@@ -245,6 +243,7 @@ fn cancelled_dependency_admission_creates_no_cache_root() -> Result<()> {
     cancellation.request_cancel("cancelled before cache admission");
     assert!(
         LocalDependencyCache::begin(
+            &Default::default(),
             &root,
             super::super::local_dependency_key::fixture_key(),
             &cancellation,
@@ -306,7 +305,8 @@ fn dependency_pointer_refuses_existing_hardlink_and_preserves_its_target() -> Re
     // Install the hostile pre-existing alias before the strong ancestry
     // lease. Creating a new hardlink under that lease is itself forbidden.
     fs::hard_link(&evidence, &pointer)?;
-    let cache = LocalDependencyCache::begin(&root, key, &CancellationToken::new())?;
+    let cache =
+        LocalDependencyCache::begin(&Default::default(), &root, key, &CancellationToken::new())?;
     let entry = cache.directory.join("entry-complete");
     fs::create_dir(&entry)?;
     assert!(cache.read_entry(&CancellationToken::new()).is_err());
@@ -377,7 +377,8 @@ fn same_key_waiter_rechecks_committed_pair_before_producing() -> Result<()> {
     let waiter_cancel = cancellation.clone();
     let waiter = std::thread::spawn(move || -> Result<()> {
         entered.send(())?;
-        let mut cache = LocalDependencyCache::begin(&root, key, &waiter_cancel)?;
+        let mut cache =
+            LocalDependencyCache::begin(&Default::default(), &root, key, &waiter_cancel)?;
         if cache.read_entry(&CancellationToken::new())?.is_none() {
             waiter_count.fetch_add(1, Ordering::SeqCst);
             seed_entry(&cache, "entry-duplicate")?;
@@ -411,65 +412,34 @@ fn same_key_waiter_rechecks_committed_pair_before_producing() -> Result<()> {
 
 #[test]
 fn inherited_jvm_control_presence_declines_cache_without_poisoning() -> Result<()> {
-    let cases = [
-        (None, "absent"),
-        (Some(("_JAVA_OPTIONS", "")), "present"),
-        (Some(("_JAVA_OPTIONS", "fixture-options")), "present"),
-        (Some(("JDK_ALTERNATE_VM", "")), "present"),
-        (Some(("JDK_ALTERNATE_VM", "fixture-vm")), "present"),
-    ];
-    for (setting, expected) in cases {
-        let mut child = std::process::Command::new(std::env::current_exe()?);
-        let name = concat!(module_path!(), "::inherited_jvm_control_child");
-        let name = name.split_once("::").map_or(name, |(_, name)| name);
-        child
-            .args(["--exact", name, "--nocapture"])
-            .env_remove("_JAVA_OPTIONS")
-            .env_remove("JDK_ALTERNATE_VM")
-            .env("SFM_LOCAL_CACHE_ENV_FIXTURE", expected);
+    for setting in [
+        None,
+        Some(("_JAVA_OPTIONS", "")),
+        Some(("_JAVA_OPTIONS", "fixture-options")),
+        Some(("JDK_ALTERNATE_VM", "")),
+        Some(("JDK_ALTERNATE_VM", "fixture-vm")),
+    ] {
+        let mut host = crate::jar_build::HostEnvironment::default();
         if let Some((name, value)) = setting {
-            child.env(name, value);
+            host.observe(name.as_ref(), value.as_ref());
         }
-        let output = child.output()?;
-        ensure!(
-            output.status.success(),
-            "Isolated cache environment policy fixture failed: {}",
-            String::from_utf8_lossy(&output.stderr)
+        assert_eq!(environment_allows_reuse(&host), setting.is_none());
+        let fixture = tempfile::tempdir()?;
+        let root = fixture.path().join("cache-admission");
+        let sentinel = fixture.path().join("retained-history.bin");
+        fs::write(&sentinel, b"retained producer evidence")?;
+        let admitted = LocalDependencyCache::begin(
+            &host,
+            &root,
+            super::super::local_dependency_key::fixture_key(),
+            &CancellationToken::new(),
         );
-        ensure!(
-            String::from_utf8_lossy(&output.stdout).contains("SFM_CACHE_ENV_CASE_VERIFIED"),
-            "Isolated environment fixture did not actually execute its exact child test"
-        );
+        assert_eq!(admitted.is_ok(), setting.is_none());
+        if setting.is_some() {
+            assert!(!root.exists());
+        }
+        assert_eq!(fs::read(sentinel)?, b"retained producer evidence");
     }
-    Ok(())
-}
-
-#[test]
-fn inherited_jvm_control_child() -> Result<()> {
-    let Some(expected) = std::env::var_os("SFM_LOCAL_CACHE_ENV_FIXTURE") else {
-        return Ok(());
-    };
-    let allowed = expected == "absent";
-    assert_eq!(environment_allows_reuse(), allowed);
-    let fixture = tempfile::tempdir()?;
-    let root = fixture.path().join("cache-admission");
-    let sentinel = fixture.path().join("retained-history.bin");
-    fs::write(&sentinel, b"retained producer evidence")?;
-    let admitted = LocalDependencyCache::begin(
-        &root,
-        super::super::local_dependency_key::fixture_key(),
-        &CancellationToken::new(),
-    );
-    assert_eq!(admitted.is_ok(), allowed);
-    if !allowed {
-        assert!(
-            !root.exists(),
-            "Unbound inherited VM settings must not create cache state"
-        );
-    }
-    assert_eq!(fs::read(sentinel)?, b"retained producer evidence");
-    drop(admitted);
-    println!("SFM_CACHE_ENV_CASE_VERIFIED");
     Ok(())
 }
 

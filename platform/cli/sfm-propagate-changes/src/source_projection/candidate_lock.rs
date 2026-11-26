@@ -31,7 +31,6 @@ use std::path::Component;
 use std::path::MAIN_SEPARATOR;
 use std::path::Path;
 use std::path::PathBuf;
-use std::process::Command;
 use std::result::Result as StdResult;
 use std::str::from_utf8;
 use walkdir::WalkDir;
@@ -306,6 +305,7 @@ impl SourceCandidateLock {
                 .config_overrides(["gitoxide.objects.noReplace=true"]),
         )?;
         let _ = repository.clear_namespace();
+        repository.objects.ignore_replacements = true;
         ensure!(
             repository
                 .workdir()
@@ -560,26 +560,23 @@ fn ensure_authored_checkout(
     manifest: &SourceProjectionManifest,
     preset_id: &str,
 ) -> Result<()> {
-    let repository = gix::open_opts(root, Options::isolated())?;
+    let repository = crate::source_projection::release_baseline::baseline_worktree(root)?;
     let head = repository.head_commit()?.id.to_string();
     ensure!(
         head == source_commit,
         "candidate source commit must be the authored checkout HEAD"
     );
-    // One status snapshot covers both index/worktree differences and untracked
-    // inputs. Keep native Git's ignore and worktree semantics at this boundary.
+    let changes = crate::git_read::working_tree_status_interruptible(
+        &repository,
+        gix::status::UntrackedFiles::Files,
+        &["platform/minecraft".to_owned()],
+        std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)),
+        usize::MAX,
+        usize::MAX,
+        false,
+    )?;
     ensure!(
-        git_output(
-            root,
-            &[
-                "status",
-                "--porcelain=v1",
-                "--untracked-files=all",
-                "--",
-                "platform/minecraft"
-            ]
-        )?
-        .is_empty(),
+        changes.is_empty(),
         "authored platform/minecraft inputs differ from source commit or contain untracked inputs"
     );
     let index = repository.index()?;
@@ -669,16 +666,6 @@ fn ensure_tracked_tree(root: &Path, relative: &str, tracked: &BTreeSet<String>) 
         );
     }
     Ok(())
-}
-
-fn git_output(root: &Path, args: &[&str]) -> Result<Vec<u8>> {
-    let output = Command::new("git")
-        .arg("-C")
-        .arg(root)
-        .args(args)
-        .output()?;
-    ensure!(output.status.success(), "candidate Git inspection failed");
-    Ok(output.stdout)
 }
 
 #[tracing::instrument(level = "info", skip_all, name = "candidate_git_blob")]
@@ -955,12 +942,12 @@ pub(crate) mod tests {
 
     impl Fixture {
         pub(crate) fn snapshot(&self) -> FixtureSeed {
-            // This is an owned temporary fixture, never a contributor checkout.
-            // Pack once before copying so each independent repo needs two pack
-            // files instead of recreating dozens of loose-object directories.
-            git(&self.repo, &["repack", "-a", "-d", "-q"]);
-            let files = WalkDir::new(self._temp.path())
+            let pack = tempfile::tempdir().unwrap();
+            let (pack_path, index_path) = pack_fixture_objects(&self.repo, pack.path());
+            let object_dir = self.repo.join(".git/objects");
+            let mut files: BTreeMap<_, _> = WalkDir::new(self._temp.path())
                 .into_iter()
+                .filter_entry(|entry| entry.path() != object_dir)
                 .map(|entry| entry.unwrap())
                 .filter(|entry| entry.file_type().is_file())
                 .map(|entry| {
@@ -977,6 +964,15 @@ pub(crate) mod tests {
                     )
                 })
                 .collect();
+            for source in [pack_path, index_path] {
+                files.insert(
+                    Path::new("repo/.git/objects/pack").join(source.file_name().unwrap()),
+                    (
+                        fs::read(&source).unwrap(),
+                        fs::metadata(source).unwrap().permissions(),
+                    ),
+                );
+            }
             FixtureSeed {
                 files,
                 lock: self.lock.clone(),
@@ -1007,53 +1003,9 @@ pub(crate) mod tests {
         }
 
         pub(crate) fn new() -> Self {
-            // Cache immutable seed bytes, never a mutable repository or live
-            // TempDir. Each caller still owns independent files and Git state.
-            static SEED: std::sync::OnceLock<(BTreeMap<PathBuf, Vec<u8>>, SourceCandidateLock)> =
-                std::sync::OnceLock::new();
-            let (files, lock) = SEED.get_or_init(|| {
-                let seed = Self::new_with_version("4.35.0", false);
-                git(&seed.repo, &["repack", "-a", "-d", "-q"]);
-                let files = WalkDir::new(seed._temp.path())
-                    .into_iter()
-                    .map(|entry| entry.unwrap())
-                    .filter(|entry| entry.file_type().is_file())
-                    .map(|entry| {
-                        (
-                            entry
-                                .path()
-                                .strip_prefix(seed._temp.path())
-                                .unwrap()
-                                .to_owned(),
-                            fs::read(entry.path()).unwrap(),
-                        )
-                    })
-                    .collect();
-                (files, seed.lock.clone())
-            });
-            let temp = tempfile::tempdir().unwrap();
-            create_fixture_directories(temp.path(), files.keys());
-            for (path, bytes) in files {
-                let output = temp.path().join(path);
-                fs::write(output, bytes).unwrap();
-            }
-            let repo = temp.path().join("repo");
-            let roots = lock
-                .targets
-                .iter()
-                .map(|target| {
-                    (
-                        target.target_id.clone(),
-                        temp.path().join("candidates").join(&target.target_id),
-                    )
-                })
-                .collect();
-            Self {
-                _temp: temp,
-                repo,
-                roots,
-                lock: lock.clone(),
-            }
+            static SEED: std::sync::OnceLock<FixtureSeed> = std::sync::OnceLock::new();
+            SEED.get_or_init(|| Self::new_with_version("4.35.0", false).snapshot())
+                .materialize()
         }
 
         fn new_with_version(mod_version: &str, include_refmap: bool) -> Self {
@@ -1226,15 +1178,11 @@ pub(crate) mod tests {
                 "platform/minecraft/src/main/java/Hidden.java\n/platform/minecraft/.sfm-source-promotion-stage-*/\n",
             )
             .unwrap();
-            git(&repo, &["init", "-q"]);
-            git(&repo, &["config", "user.name", "Candidate Test"]);
-            git(
-                &repo,
-                &["config", "user.email", "candidate@example.invalid"],
-            );
-            git(&repo, &["add", "."]);
-            git(&repo, &["commit", "-qm", "reviewed source"]);
-            let source_commit = git(&repo, &["rev-parse", "HEAD"]);
+            crate::git_fixture::init(&repo);
+
+            crate::git_fixture::stage(&repo, ".");
+            crate::git_fixture::commit(&repo, "reviewed source");
+            let source_commit = crate::git_fixture::head(&repo);
             let source_commit = source_commit.trim().to_owned();
             let homes = InvocationHomes::new(
                 AppHome(temp.path().join("application")),
@@ -1410,13 +1358,9 @@ pub(crate) mod tests {
                     },
                 );
             }
-            git(&fixture.repo, &["add", "."]);
-            git(
-                &fixture.repo,
-                &["commit", "-qm", "checked-in old projection roots"],
-            );
-            fixture.lock.source_commit =
-                git(&fixture.repo, &["rev-parse", "HEAD"]).trim().to_owned();
+            crate::git_fixture::stage(&fixture.repo, ".");
+            crate::git_fixture::commit(&fixture.repo, "checked-in old projection roots");
+            fixture.lock.source_commit = crate::git_fixture::head(&fixture.repo).trim().to_owned();
             let refmap_sha256 = sha256(
                 &fs::read(
                     fixture
@@ -1536,26 +1480,60 @@ pub(crate) mod tests {
         let first = Fixture::new();
         let second = Fixture::new();
         fs::write(first.repo.join("docs/compatibility.md"), "edited").unwrap();
-        git(&first.repo, &["add", "docs/compatibility.md"]);
+        crate::git_fixture::stage(&first.repo, "docs/compatibility.md");
         assert!(first.verify().is_err());
         second.verify().unwrap();
         assert_ne!(first.repo, second.repo);
     }
 
-    fn git(repo: &Path, args: &[&str]) -> String {
-        let output = Command::new("git")
-            .arg("-C")
-            .arg(repo)
-            .args(args)
-            .output()
+    fn pack_fixture_objects(root: &Path, destination: &Path) -> (PathBuf, PathBuf) {
+        use gix_pack::data::output::Count;
+        use gix_pack::data::output::Entry;
+        use gix_pack::data::output::bytes::FromEntriesIter;
+        let repo = gix::open_opts(root, gix::open::Options::isolated()).unwrap();
+        let mut ids: Vec<_> = repo
+            .objects
+            .iter()
+            .unwrap()
+            .collect::<Result<_, _>>()
             .unwrap();
-        assert!(
-            output.status.success(),
-            "git {:?}: {}",
-            args,
-            String::from_utf8_lossy(&output.stderr)
+        ids.sort_unstable();
+        let count = ids.len().try_into().unwrap();
+        let entries = ids.into_iter().map(|id| {
+            let obj = repo.find_object(id).unwrap();
+            let data = gix::objs::Data {
+                kind: obj.kind,
+                object_hash: repo.object_hash(),
+                data: &obj.data,
+            };
+            let entry = Entry::from_data(&Count::from_data(id, None), &data).unwrap();
+            Ok::<_, std::convert::Infallible>(vec![entry])
+        });
+        let mut pack = FromEntriesIter::new(
+            entries,
+            Vec::new(),
+            count,
+            gix_pack::data::Version::V2,
+            repo.object_hash(),
         );
-        String::from_utf8(output.stdout).unwrap()
+        for step in &mut pack {
+            step.unwrap();
+        }
+        let bytes = pack.into_write();
+        let output = gix_pack::Bundle::write_to_directory(
+            &mut bytes.as_slice(),
+            Some(destination),
+            &mut gix::progress::Discard,
+            &std::sync::atomic::AtomicBool::new(false),
+            None::<gix::OdbHandle>,
+            gix_pack::bundle::write::Options {
+                thread_limit: Some(1),
+                object_hash: repo.object_hash(),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        (output.data_path.unwrap(), output.index_path.unwrap())
     }
 
     #[test]
@@ -1602,11 +1580,7 @@ pub(crate) mod tests {
             assert_ne!(gradle.source_sha256, gradle.output_sha256);
         }
         fixture.verify_release().unwrap();
-        assert!(
-            git(&fixture.repo, &["status", "--porcelain"])
-                .trim()
-                .is_empty()
-        );
+        assert!(crate::git_fixture::clean(&fixture.repo));
 
         let changed = fixture.roots["1.19.2"].join("gradle.properties");
         fs::write(
@@ -1620,9 +1594,10 @@ pub(crate) mod tests {
     #[test]
     fn explicit_preset_version_verifies_inventory_without_flat_properties() {
         let mut fixture = Fixture::new_with_release_version_override();
-        git(&fixture.repo, &["rm", LEGACY_GRADLE_PROPERTIES]);
-        git(&fixture.repo, &["commit", "-qm", "Retire flat properties"]);
-        fixture.lock.source_commit = git(&fixture.repo, &["rev-parse", "HEAD"]).trim().to_owned();
+        fs::remove_file(fixture.repo.join(LEGACY_GRADLE_PROPERTIES)).unwrap();
+        crate::git_fixture::stage(&fixture.repo, LEGACY_GRADLE_PROPERTIES);
+        crate::git_fixture::commit(&fixture.repo, "Retire flat properties");
+        fixture.lock.source_commit = crate::git_fixture::head(&fixture.repo).trim().to_owned();
 
         fixture.verify().unwrap();
     }
@@ -1844,7 +1819,7 @@ pub(crate) mod tests {
         let mut fixture = Fixture::new();
         fixture.lock.source_commit = "a".repeat(40);
         let _ = fixture.verify().unwrap_err();
-        fixture.lock.source_commit = git(&fixture.repo, &["rev-parse", "HEAD"]).trim().to_owned();
+        fixture.lock.source_commit = crate::git_fixture::head(&fixture.repo).trim().to_owned();
         fs::write(fixture.repo.join("docs/compatibility.md"), "edited").unwrap();
         let _ = fixture.verify().unwrap_err();
         fs::write(
@@ -1861,7 +1836,7 @@ pub(crate) mod tests {
         let fixture = Fixture::new();
         let path = fixture.repo.join("docs/compatibility.md");
         fs::write(&path, "staged change\n").unwrap();
-        git(&fixture.repo, &["add", "docs/compatibility.md"]);
+        crate::git_fixture::stage(&fixture.repo, "docs/compatibility.md");
         fs::write(&path, "Reviewed compatibility differences.\n").unwrap();
         assert!(
             fixture
@@ -1881,11 +1856,9 @@ pub(crate) mod tests {
         )
         .unwrap();
         let _ = fixture.verify().unwrap_err();
-        git(
-            &fixture.repo,
-            &["commit", "-qam", "Change fallback version"],
-        );
-        fixture.lock.source_commit = git(&fixture.repo, &["rev-parse", "HEAD"]).trim().to_owned();
+        crate::git_fixture::stage(&fixture.repo, LEGACY_GRADLE_PROPERTIES);
+        crate::git_fixture::commit(&fixture.repo, "Change fallback version");
+        fixture.lock.source_commit = crate::git_fixture::head(&fixture.repo).trim().to_owned();
         assert!(
             fixture
                 .verify()

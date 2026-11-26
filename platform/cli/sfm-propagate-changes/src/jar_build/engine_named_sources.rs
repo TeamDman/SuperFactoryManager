@@ -80,7 +80,7 @@ pub(crate) fn invoke_named_source_outputs(
             && !options.rebuild_shared_mcp
             && !options.explain_rebuild
             && !options.wait_for_build_lock
-            && super::local_dependency_cache::environment_allows_reuse(),
+            && super::local_dependency_cache::environment_allows_reuse(&options.host),
         "released sources require a managed root and no project-build overrides"
     );
     let identity = BuildProjectIdentity::Catalog {
@@ -89,6 +89,8 @@ pub(crate) fn invoke_named_source_outputs(
     let owner = selected_named_cache_owner(options, &identity, cancellation)?;
     let planning = NativePlanningOptions {
         cache_home: options.cache_home.clone(),
+        host: options.host.clone(),
+        java_trust: options.java_trust.clone(),
         output_name: None,
         derived_cache_root: owner,
         pinned_sdk: options.pinned_sdk.clone(),

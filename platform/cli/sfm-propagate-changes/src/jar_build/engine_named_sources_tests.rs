@@ -92,8 +92,12 @@ fn released_source_consumer_reuses_verified_archive_and_tree_without_project_out
     let temp = tempfile::tempdir()?;
     let input = model::prepared("source-view-model");
     let cancel = CancellationToken::new();
-    let mut cache =
-        LocalDependencyCache::begin(&temp.path().join("cache"), model::key(&input), &cancel)?;
+    let mut cache = LocalDependencyCache::begin(
+        &Default::default(),
+        &temp.path().join("cache"),
+        model::key(&input),
+        &cancel,
+    )?;
     model::produce(&mut cache, &input, temp.path())?;
     let archive = cache.paths(&cancel)?.1;
     cache.release_producer();
@@ -178,8 +182,12 @@ fn released_source_consumer_rejects_unsafe_archive_without_extraction() -> eyre:
     let temp = tempfile::tempdir()?;
     let input = model::prepared("unsafe-source-view-model");
     let cancel = CancellationToken::new();
-    let mut cache =
-        LocalDependencyCache::begin(&temp.path().join("cache"), model::key(&input), &cancel)?;
+    let mut cache = LocalDependencyCache::begin(
+        &Default::default(),
+        &temp.path().join("cache"),
+        model::key(&input),
+        &cancel,
+    )?;
     model::produce_with_source_entries(
         &mut cache,
         &input,
@@ -228,14 +236,16 @@ fn released_source_consumers_concurrently_publish_one_persistent_tree() -> eyre:
     let input = model::prepared("concurrent-source-view-model");
     let cancel = CancellationToken::new();
     let root = temp.path().join("cache");
-    let mut producer = LocalDependencyCache::begin(&root, model::key(&input), &cancel)?;
+    let mut producer =
+        LocalDependencyCache::begin(&Default::default(), &root, model::key(&input), &cancel)?;
     model::produce(&mut producer, &input, temp.path())?;
     producer.release_producer();
     drop(producer);
     // Finish fallible setup before the barrier: failures cannot strand a peer.
     let mut readers = Vec::new();
     for _ in 0..2 {
-        let mut cache = LocalDependencyCache::begin(&root, model::key(&input), &cancel)?;
+        let mut cache =
+            LocalDependencyCache::begin(&Default::default(), &root, model::key(&input), &cancel)?;
         let sources = cache.lookup(&input, &cancel)?.unwrap().1;
         cache.release_producer();
         readers.push((cache, sources));

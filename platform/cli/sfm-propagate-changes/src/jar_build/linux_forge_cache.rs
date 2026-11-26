@@ -160,7 +160,8 @@ pub(super) fn prepare(
     existing_only: bool,
 ) -> eyre::Result<()> {
     eyre::ensure!(
-        eligible(context.plan) && super::super::local_dependency_cache::environment_allows_reuse(),
+        eligible(context.plan)
+            && super::super::local_dependency_cache::environment_allows_reuse(&context.plan.host),
         "Linux Forge cache requires reviewed released inputs and an unmodified Java environment"
     );
     eyre::ensure!(
@@ -274,7 +275,7 @@ fn remap(
                 let output = attempt.path.join("remapped.jar");
                 context.run_dependency_specialsource_selected(
                     artifact,
-                    &intermediate,
+                    super::SpecialSourceOutput::Direct(&intermediate),
                     &mapping,
                     mapping_hash,
                     coordinate,

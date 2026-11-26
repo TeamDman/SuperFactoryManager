@@ -43,10 +43,12 @@ impl DependencyRefreshArgs {
         cancellation_token: &CancellationToken,
         cache_home: &CacheHome,
         app_home: &AppHome,
+        discovery: &crate::curseforge::CurseforgeDiscovery,
     ) -> eyre::Result<()> {
         cancellation_token.bail_if_cancelled()?;
         let inventory = load_inventory(self.branch, cache_home, app_home)?;
         let reports = refresh_dependencies(
+            discovery,
             inventory,
             self.target.as_deref(),
             cancellation_token,
@@ -78,6 +80,7 @@ struct RefreshCandidate {
 }
 
 fn refresh_dependencies(
+    discovery: &crate::curseforge::CurseforgeDiscovery,
     mut inventory: DependencyInventory,
     target: Option<&str>,
     cancellation_token: &CancellationToken,
@@ -90,11 +93,12 @@ fn refresh_dependencies(
     let mut reports = Vec::new();
     for candidate in candidates.values() {
         cancellation_token.bail_if_cancelled()?;
-        let (bytes, resolved_url, direct_curseforge_download) =
-            match fetcher.fetch(&candidate.url, cancellation_token)? {
-                Some(bytes) => (bytes, candidate.url.clone(), false),
-                None => fetch_curseforge_fallback(candidate, cancellation_token, fetcher)?,
-            };
+        let (bytes, resolved_url, direct_curseforge_download) = match fetcher
+            .fetch(&candidate.url, cancellation_token)?
+        {
+            Some(bytes) => (bytes, candidate.url.clone(), false),
+            None => fetch_curseforge_fallback(discovery, candidate, cancellation_token, fetcher)?,
+        };
         let hash = ContentHash::from_bytes(&bytes, ContentHashAlgorithm::Blake3);
         let local_path = inventory.local_path(&candidate.cache_path)?;
         write_cache_file_atomically(&local_path, &bytes)?;
@@ -175,6 +179,7 @@ fn refresh_candidates(
 }
 
 fn fetch_curseforge_fallback(
+    discovery: &crate::curseforge::CurseforgeDiscovery,
     candidate: &RefreshCandidate,
     cancellation_token: &CancellationToken,
     fetcher: &dyn ArtifactFetcher,
@@ -182,7 +187,7 @@ fn fetch_curseforge_fallback(
     let Some((project_id, file_id)) = candidate.curseforge_file else {
         eyre::bail!("Remote artifact not found: {}", candidate.url);
     };
-    let (api_key, _) = CurseforgeApiSecret::resolve_core(None, None, None)?;
+    let (api_key, _) = CurseforgeApiSecret::resolve_core(discovery, None, None, None)?;
     let client = CurseforgeHttpClient::new_core_api(api_key)?;
     let file = client.fetch_project_file(project_id, file_id)?;
     let url = file.download_url.ok_or_else(|| {

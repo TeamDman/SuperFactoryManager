@@ -13,6 +13,14 @@ use facet::Facet;
 use figue as args;
 use std::path::Path;
 
+mod action_services;
+mod issue610_controls;
+mod issue610_projections;
+mod issue610_rounding;
+mod java_fixture;
+mod recipe_namespaces;
+mod vox_control;
+
 /// Discover and run Java `JUnit` tests.
 #[derive(Facet, Debug)]
 pub struct TestArgs {
@@ -24,6 +32,18 @@ pub struct TestArgs {
 #[derive(Facet, Debug)]
 #[repr(u8)]
 pub enum TestCommand {
+    /// Check the recipe and advancement migration against the preceding release on every target.
+    RecipeNamespaces(recipe_namespaces::RecipeNamespacesArgs),
+    /// Check projected action-service membership and exercise its headless Java policy contract.
+    ActionServices(action_services::ActionServicesArgs),
+    /// Exercise the generated Issue 610 scheduler with a JDK and no Minecraft process.
+    Issue610Controls(issue610_controls::Issue610ControlsArgs),
+    /// Compare the portable Issue 610 fixtures with their generated release counterparts.
+    Issue610Projections(issue610_projections::Issue610ProjectionsArgs),
+    /// Exercise the actual Mekanism energy adapter with its resolved 1.21.1 classpath.
+    Issue610Rounding(issue610_rounding::Issue610RoundingArgs),
+    /// Exercise the generated Java control service against the Rust sfm client over loopback.
+    VoxControl(vox_control::VoxControlArgs),
     /// Verify all ten approved `JUnit` dependency closures before any build or Java.
     Preflight(TestPreflightArgs),
     /// Compile and run Java `JUnit` tests.
@@ -66,12 +86,30 @@ impl TestArgs {
         }
         let app_home = homes.app_home();
         match self.command {
+            TestCommand::ActionServices(args) => {
+                return args.invoke(invocation_dir, &cancellation_token);
+            }
+            TestCommand::Issue610Controls(args) => {
+                return args.invoke(invocation_dir, &cancellation_token);
+            }
+            TestCommand::Issue610Projections(args) => {
+                return args.invoke(invocation_dir, &cancellation_token);
+            }
+            TestCommand::Issue610Rounding(args) => {
+                return args.invoke(invocation_dir, &cancellation_token);
+            }
+            TestCommand::VoxControl(args) => {
+                return args.invoke(invocation_dir, &cancellation_token);
+            }
+            TestCommand::RecipeNamespaces(args) => {
+                return args.invoke(invocation_dir, &cancellation_token);
+            }
             TestCommand::Preflight(_) => unreachable!("handled above"),
             TestCommand::Run(args) => args.invoke(cancellation_token, invocation_dir, homes),
             TestCommand::List(args) => SourceCatalogCommand::new(
                 args.options
                     .into_options(BuildMode::Plan, app_home, invocation_dir)?
-                    .with_cache_home(homes.available_cache_home()),
+                    .with_invocation(homes),
                 SourceCatalogQuery {
                     category: SourceCatalogCategory::Test,
                     action: SourceCatalogAction::List,
@@ -82,7 +120,7 @@ impl TestArgs {
             TestCommand::Show(args) => SourceCatalogCommand::new(
                 args.options
                     .into_options(BuildMode::Plan, app_home, invocation_dir)?
-                    .with_cache_home(homes.available_cache_home()),
+                    .with_invocation(homes),
                 SourceCatalogQuery {
                     category: SourceCatalogCategory::Test,
                     action: SourceCatalogAction::Show { id: args.id },

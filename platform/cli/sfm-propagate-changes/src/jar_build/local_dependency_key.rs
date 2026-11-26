@@ -10,18 +10,19 @@ use super::nfrt_launch_contract::PreparedNfrtInvocationInput;
 use crate::source_projection::provenance::sha256;
 use eyre::Result;
 use eyre::ensure;
-use facet::Facet;
 use local_dependency_descriptor::LocalDependencyDescriptor;
 
-const SCHEMA: &str = "sfm:local_dependency_key@1";
-const DESCRIPTOR_SCHEMA: &str = "sfm:local_dependency_descriptor@1";
+const DESCRIPTOR_SCHEMA: &str = "sfm:local_dependency_descriptor@2";
+// Bump when the host or child tool changes the bytes produced for the same pinned recipe.
+const PRODUCER_FORMAT_REVISION: u32 = 1;
 const MAX_DESCRIPTOR_BYTES: usize = 4 * 1024 * 1024;
 
-#[derive(Clone, Debug, Eq, Facet, PartialEq)]
-#[facet(deny_unknown_fields)]
+#[derive(Clone, Debug, PartialEq)]
 pub(super) struct LocalDependencyKey {
-    pub schema: String,
-    pub descriptor_json: String,
+    descriptor: LocalDependencyDescriptor,
+    descriptor_json: String,
+    digest: String,
+    producer_sdk_sha256: String,
 }
 
 impl LocalDependencyKey {
@@ -29,14 +30,12 @@ impl LocalDependencyKey {
         prepared: &PreparedNfrtInvocationInput,
         sdk_identity: &str,
         full_sdk_identity: &str,
-        host_implementation_identity: &str,
         access_transformer: Option<&[u8]>,
     ) -> Result<Self> {
         Self::from_receipt(
             prepared.receipt().clone(),
             sdk_identity,
             full_sdk_identity,
-            host_implementation_identity,
             access_transformer,
         )
     }
@@ -45,96 +44,69 @@ impl LocalDependencyKey {
         mut receipt: NamedNfrtInvocationInput,
         sdk_identity: &str,
         full_sdk_identity: &str,
-        host_implementation_identity: &str,
         access_transformer: Option<&[u8]>,
     ) -> Result<Self> {
         ensure!(
             access_transformer.is_none_or(|bytes| bytes.len() <= 128 * 1024),
             "Local dependency access transformer exceeds its bound"
         );
-        // Source ownership is rechecked independently. Preserve the raw lock,
-        // actual artifact pins and ordered tool recipe rather than these labels.
         clear_owner_labels(&mut receipt);
-        // Each tuple stays within Facet's pinned tuple-arity limit.
-        let descriptor = (
-            (
-                DESCRIPTOR_SCHEMA.to_owned(),
-                env::consts::OS.to_owned(),
-                env::consts::ARCH.to_owned(),
-            ),
-            (
-                canonical_sha256(sdk_identity)?,
-                canonical_sha256(full_sdk_identity)?,
-                canonical_sha256(host_implementation_identity)?,
-            ),
-            (access_transformer.map(sha256), receipt),
-        );
-        let key = Self {
-            schema: SCHEMA.to_owned(),
-            descriptor_json: facet_json::to_string(&descriptor)?,
+        Self::validate_recipe(&receipt)?;
+        let producer_sdk_sha256 = sha256(facet_json::to_string(&receipt.tool_sdk)?.as_bytes());
+        let descriptor = LocalDependencyDescriptor {
+            schema: DESCRIPTOR_SCHEMA.to_owned(),
+            producer_format_revision: PRODUCER_FORMAT_REVISION,
+            os: env::consts::OS.to_owned(),
+            arch: env::consts::ARCH.to_owned(),
+            sdk_identity: canonical_sha256(sdk_identity)?,
+            sdk_image_identity: canonical_sha256(full_sdk_identity)?,
+            access_transformer_sha256: access_transformer.map(sha256),
+            recipe: receipt,
         };
-        key.validate()?;
-        Ok(key)
+        let descriptor_json = facet_json::to_string(&descriptor)?;
+        ensure!(
+            descriptor_json.len() <= MAX_DESCRIPTOR_BYTES,
+            "Oversized local dependency key"
+        );
+        let digest = sha256(descriptor_json.as_bytes())
+            .trim_start_matches("sha256:")
+            .to_owned();
+        Ok(Self {
+            descriptor,
+            descriptor_json,
+            digest,
+            producer_sdk_sha256,
+        })
     }
 
-    /// Persistent lookup digest only; descriptor equality is checked directly.
     pub(super) fn digest(&self) -> String {
-        sha256(self.descriptor_json.as_bytes())
-            .trim_start_matches("sha256:")
-            .to_owned()
+        self.digest.clone()
+    }
+
+    pub(super) fn descriptor_json(&self) -> &str {
+        &self.descriptor_json
     }
 
     pub(super) fn matches_prepared(&self, prepared: &PreparedNfrtInvocationInput) -> Result<()> {
-        self.validate()?;
-        let descriptor: LocalDependencyDescriptor = facet_json::from_str(&self.descriptor_json)?;
-        let mut receipt = prepared.receipt().clone();
-        clear_owner_labels(&mut receipt);
+        let mut current = prepared.receipt().clone();
+        clear_owner_labels(&mut current);
         ensure!(
-            descriptor.2.1 == receipt,
+            self.descriptor.recipe == current,
             "Local dependency key differs from the current admitted input recipe"
         );
         Ok(())
     }
 
-    /// Small persisted metadata identities for historical producer scope checks.
-    pub(super) fn producer_binding(&self) -> Result<(String, String, String)> {
-        let descriptor: LocalDependencyDescriptor = facet_json::from_str(&self.descriptor_json)?;
-        let receipt = descriptor.2.1;
-        // Matches NfrtHostSession::accept_graph: this is the serialized transfer,
-        // not NfrtToolSdk::identity() or the additional SDK image digest.
-        let sdk = sha256(facet_json::to_string(&receipt.tool_sdk)?.as_bytes());
-        Ok((receipt.recipe_id, receipt.source_lock_sha256, sdk))
+    /// Historical receipts use the digest of the serialized SDK transfer.
+    pub(super) fn producer_binding(&self) -> (&str, &str, &str) {
+        (
+            &self.descriptor.recipe.recipe_id,
+            &self.descriptor.recipe.source_lock_sha256,
+            &self.producer_sdk_sha256,
+        )
     }
 
-    pub(super) fn validate(&self) -> Result<()> {
-        ensure!(
-            self.schema == SCHEMA
-                && !self.descriptor_json.is_empty()
-                && self.descriptor_json.len() <= MAX_DESCRIPTOR_BYTES,
-            "Invalid or oversized local dependency key"
-        );
-        let descriptor: LocalDependencyDescriptor = facet_json::from_str(&self.descriptor_json)?;
-        ensure!(
-            facet_json::to_string(&descriptor)? == self.descriptor_json,
-            "Local dependency descriptor is not exact canonical typed JSON"
-        );
-        let ((schema, os, arch), identities, (transformer, receipt)) = descriptor;
-        ensure!(
-            schema == DESCRIPTOR_SCHEMA && os == env::consts::OS && arch == env::consts::ARCH,
-            "Local dependency platform or descriptor schema differs"
-        );
-        for digest in [&identities.0, &identities.1, &identities.2] {
-            ensure!(
-                canonical_sha256(digest)? == *digest,
-                "Noncanonical identity"
-            );
-        }
-        if let Some(digest) = transformer {
-            ensure!(
-                canonical_sha256(&digest)? == digest,
-                "Invalid transformer identity"
-            );
-        }
+    fn validate_recipe(receipt: &NamedNfrtInvocationInput) -> Result<()> {
         ensure!(
             receipt.schema == "sfm:named_nfrt_invocation_input@1"
                 && receipt.invocation_id.is_empty()
@@ -194,12 +166,16 @@ fn canonical_sha256(value: &str) -> Result<String> {
 
 #[cfg(test)]
 pub(super) fn fixture_key() -> LocalDependencyKey {
+    fixture_key_with_transformer(Some(b"access transformer"))
+}
+
+#[cfg(test)]
+pub(super) fn fixture_key_with_transformer(transformer: Option<&[u8]>) -> LocalDependencyKey {
     LocalDependencyKey::from_receipt(
         fixture_receipt(),
         &sha256(b"held-sdk"),
         &sha256(b"full-sdk"),
-        &sha256(b"host-implementation"),
-        Some(b"access transformer"),
+        transformer,
     )
     .unwrap()
 }
@@ -268,7 +244,6 @@ mod tests {
             receipt,
             &sha256(b"held-sdk"),
             &sha256(b"full-sdk"),
-            &sha256(b"host-implementation"),
             transformer,
         )
         .unwrap()
@@ -335,48 +310,38 @@ mod tests {
     }
 
     #[test]
-    fn sdk_native_and_host_implementation_identities_are_bound() {
-        let original = fixture_key();
-        for field in 0..3 {
-            let identities = [
-                sha256(b"held-sdk"),
-                sha256(b"full-sdk"),
-                sha256(b"host-implementation"),
-            ];
-            let mut changed = identities;
-            changed[field] = sha256(b"changed actual implementation or native input");
-            let candidate = LocalDependencyKey::from_receipt(
+    fn sdk_and_image_are_bound_independently() {
+        for (sdk, image) in [
+            (b"other-sdk".as_slice(), b"full-sdk".as_slice()),
+            (b"held-sdk", b"other-image"),
+        ] {
+            let changed = LocalDependencyKey::from_receipt(
                 fixture_receipt(),
-                &changed[0],
-                &changed[1],
-                &changed[2],
+                &sha256(sdk),
+                &sha256(image),
                 Some(b"access transformer"),
             )
             .unwrap();
-            assert_ne!(candidate, original);
+            assert_ne!(changed.digest(), fixture_key().digest());
         }
     }
 
     #[test]
-    fn key_roundtrip_is_deterministic_and_rejects_noncanonical_or_hidden_fields() {
-        let original = fixture_key();
-        assert_eq!(original, fixture_key());
-        assert_eq!(original.digest().len(), 64);
-        let encoded = facet_json::to_string(&original).unwrap();
-        let restored: LocalDependencyKey = facet_json::from_str(&encoded).unwrap();
-        restored.validate().unwrap();
-        assert_eq!(restored, original);
-        let mut changed = original.clone();
-        changed.descriptor_json = changed.descriptor_json.replace(
-            "\"invocation_id\":\"\"",
-            "\"invocation_id\":\"hidden-owner\"",
+    fn serialized_keys_include_the_producer_revision() {
+        let key = fixture_key();
+        assert_eq!(key, fixture_key());
+        let mut descriptor: LocalDependencyDescriptor =
+            facet_json::from_str(key.descriptor_json()).unwrap();
+        assert_eq!(
+            descriptor.producer_format_revision,
+            PRODUCER_FORMAT_REVISION
         );
-        assert!(changed.validate().is_err());
-        let mut changed = original;
-        changed.descriptor_json = changed.descriptor_json.replace(
-            "\"invocation_id\":\"\"",
-            "\"invocation_id\":\"\",\"unadmitted\":true",
+        assert_eq!(
+            facet_json::to_string(&descriptor).unwrap(),
+            key.descriptor_json()
         );
-        assert!(changed.validate().is_err());
+        descriptor.producer_format_revision += 1;
+        let next = sha256(facet_json::to_string(&descriptor).unwrap().as_bytes());
+        assert_ne!(next.trim_start_matches("sha256:"), key.digest());
     }
 }

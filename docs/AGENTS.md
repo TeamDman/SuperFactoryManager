@@ -57,8 +57,12 @@ The `sfm-propagate-changes` source is
 [here](../platform/cli/sfm-propagate-changes/src/cli/cli.rs).
 [The installer](../platform/cli/sfm-propagate-changes/install.ps1) updates the EXE
 on PATH; do not assume an installed binary includes current uncommitted source.
-After Rust changes, run
-[`check-all.ps1`](../platform/cli/sfm-propagate-changes/check-all.ps1).
+After Rust changes, run `sfm-propagate-changes dev check --repo-root .` with
+an up-to-date CLI. The command checks direct dependencies, nightly formatting,
+all-feature Clippy, builds and tests, and finishes with a default-feature CLI
+build. Use `--jobs` to bound Cargo jobs and test threads. When running an EXE
+from its own Cargo target directory on Windows, use `--target-dir` to select
+a separate build destination.
 
 The Codex harness buffers stdio by default. If a CLI command hangs, use
 `--log-file` to write progress to a chosen file. The log obeys `RUST_LOG`;
@@ -112,14 +116,6 @@ inputs instead of relying on an arbitrary branch's local build directory.
 
 ## Historical branch checkouts
 
-Version branches and pre-consolidation checkouts retain their historical source
-layout. Only when explicitly working on those checkouts, start with the oldest
-version that needs the change and use `sfm-propagate-changes git merge` for branch
-propagation. Feature worktrees whose names are not Minecraft versions are skipped.
-The default merge behavior is to keep existing changes and graft the intended
-behavior carefully, especially around version-specific build configuration.
-
-These branch-propagation rules do not select inputs for the current catalog
-checkout. Historical snapshot/preset operations are under `source legacy`.
+Version branches preserve the pre-consolidation layout. For current changes, edit the canonical source tree and run the projection checks. Historical snapshot/preset operations are under `source legacy`.
 Do not recreate retired trees in the current checkout to make a legacy command
 work.

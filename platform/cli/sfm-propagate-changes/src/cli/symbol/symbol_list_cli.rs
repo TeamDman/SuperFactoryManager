@@ -6,7 +6,6 @@ use crate::java_analysis::SymbolListOutput;
 use crate::paths::AppHome;
 use facet::Facet;
 use figue::{self as args};
-use std::env::current_dir;
 use std::path::Path;
 
 #[derive(Facet, Debug)]
@@ -19,14 +18,6 @@ pub struct SymbolListArgs {
 }
 
 impl SymbolListArgs {
-    /// # Errors
-    ///
-    /// Returns an error when workspace resolution, parsing, or indexing fails.
-    pub fn invoke(self, app_home: &AppHome) -> eyre::Result<CliOutput> {
-        let invocation_dir = current_dir()?;
-        self.invoke_in(&CancellationToken::new(), &invocation_dir, app_home)
-    }
-
     /// Run symbol enumeration against an explicit invocation directory.
     ///
     /// # Errors
@@ -34,19 +25,22 @@ impl SymbolListArgs {
     /// Returns an error when workspace resolution, parsing, or indexing fails.
     pub fn invoke_in(
         self,
+        host: &crate::jar_build::HostEnvironment,
         cancellation_token: &CancellationToken,
         invocation_dir: &Path,
         app_home: &AppHome,
     ) -> eyre::Result<CliOutput> {
         let pattern = JavaSymbolGlob::new(self.pattern);
-        let resolved = self.workspace.resolve(invocation_dir, app_home)?;
+        let resolved = self.workspace.resolve(host, invocation_dir, app_home)?;
         let project_diagnostics = super::project_jdk_diagnostics(&resolved);
         let result = super::build_query_index(
+            host,
             &resolved,
             false,
             super::DependencySymbolQuery::List(&pattern),
             cancellation_token,
             app_home,
+            false,
         )?;
         let mut report = result.index.list(&pattern);
         if let Some(dependency_index) = result.dependency_index {
@@ -134,7 +128,7 @@ mod tests {
             .join("platform/minecraft/projections/1.19.2");
         let resolved = workspace
             .clone()
-            .resolve(temporary.path(), app_home)
+            .resolve(&Default::default(), temporary.path(), app_home)
             .unwrap();
         assert_eq!(resolved.workspace.context.branch, "project:1.19.2");
         assert!(resolved.generated_project);
@@ -144,7 +138,12 @@ mod tests {
             pattern: Some("example.Example".to_owned()),
             workspace: workspace.clone(),
         }
-        .invoke_in(&CancellationToken::new(), temporary.path(), app_home)
+        .invoke_in(
+            &Default::default(),
+            &CancellationToken::new(),
+            temporary.path(),
+            app_home,
+        )
         .expect("generated-project symbol list");
         assert_eq!(list.exit_code(), 0);
         let list_json = list
@@ -164,7 +163,12 @@ mod tests {
             column: None,
             workspace: workspace.clone(),
         }
-        .invoke_in(&CancellationToken::new(), temporary.path(), app_home)
+        .invoke_in(
+            &Default::default(),
+            &CancellationToken::new(),
+            temporary.path(),
+            app_home,
+        )
         .expect("generated-project definition");
         assert_eq!(definition.exit_code(), 0);
         let definition_json = definition
@@ -183,7 +187,12 @@ mod tests {
             column: None,
             workspace,
         }
-        .invoke_in(&CancellationToken::new(), temporary.path(), app_home)
+        .invoke_in(
+            &Default::default(),
+            &CancellationToken::new(),
+            temporary.path(),
+            app_home,
+        )
         .expect("generated-project usages");
         let usage_json = usages
             .render(Some(OutputFormat::Json), false)
@@ -252,7 +261,12 @@ mod tests {
                     column: None,
                     workspace: workspace.clone(),
                 }
-                .invoke_in(&CancellationToken::new(), temporary.path(), app_home)
+                .invoke_in(
+                    &Default::default(),
+                    &CancellationToken::new(),
+                    temporary.path(),
+                    app_home,
+                )
                 .unwrap();
                 let json = definition
                     .render(Some(OutputFormat::Json), false)
@@ -270,7 +284,12 @@ mod tests {
                     column: None,
                     workspace,
                 }
-                .invoke_in(&CancellationToken::new(), temporary.path(), app_home)
+                .invoke_in(
+                    &Default::default(),
+                    &CancellationToken::new(),
+                    temporary.path(),
+                    app_home,
+                )
                 .unwrap();
                 assert_eq!(usages.exit_code(), 0);
                 let json = usages
@@ -338,7 +357,12 @@ mod tests {
                         column: None,
                         workspace: workspace.clone(),
                     }
-                    .invoke_in(&CancellationToken::new(), temporary.path(), app_home)
+                    .invoke_in(
+                        &Default::default(),
+                        &CancellationToken::new(),
+                        temporary.path(),
+                        app_home,
+                    )
                     .unwrap()
                 };
                 for member in ["VALUE", "get()I", "get(I)I"] {
@@ -441,7 +465,7 @@ mod tests {
             .join("platform/minecraft/projections/1.19.2");
         let resolved = workspace
             .clone()
-            .resolve(temporary.path(), app_home)
+            .resolve(&Default::default(), temporary.path(), app_home)
             .unwrap();
         let source_file = resolved
             .workspace
@@ -464,7 +488,12 @@ mod tests {
             column: Some(class_column),
             workspace: workspace.clone(),
         }
-        .invoke_in(&CancellationToken::new(), temporary.path(), app_home)
+        .invoke_in(
+            &Default::default(),
+            &CancellationToken::new(),
+            temporary.path(),
+            app_home,
+        )
         .expect("generated-project definition at location");
         let definition_json = definition
             .render(Some(OutputFormat::Json), false)
@@ -483,7 +512,12 @@ mod tests {
             column: Some(usage_column),
             workspace,
         }
-        .invoke_in(&CancellationToken::new(), temporary.path(), app_home)
+        .invoke_in(
+            &Default::default(),
+            &CancellationToken::new(),
+            temporary.path(),
+            app_home,
+        )
         .expect("generated-project usages at location");
         let usage_json = usages
             .render(Some(OutputFormat::Json), false)
@@ -511,7 +545,7 @@ mod tests {
         workspace.project_root = Some(PathBuf::from("missing-project"));
         let missing = workspace
             .clone()
-            .resolve(temporary.path(), app_home)
+            .resolve(&Default::default(), temporary.path(), app_home)
             .err()
             .expect("missing project root must fail");
         assert_eq!(
@@ -533,7 +567,7 @@ mod tests {
         )
         .unwrap();
         let invalid = workspace
-            .resolve(temporary.path(), app_home)
+            .resolve(&Default::default(), temporary.path(), app_home)
             .err()
             .expect("malformed project catalog must fail");
         assert!(format!("{invalid:#}").contains("could not parse projections catalog"));

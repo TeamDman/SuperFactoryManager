@@ -12,7 +12,6 @@ use eyre::Result;
 use eyre::ensure;
 use facet::Facet;
 use std::collections::BTreeMap;
-use std::env;
 use std::fs::read_to_string;
 use std::path::Path;
 use std::path::PathBuf;
@@ -31,6 +30,7 @@ struct Spec {
 }
 
 pub(super) struct PreparedSdk {
+    host: super::HostEnvironment,
     spec: Spec,
     selection: policy::Selection,
 }
@@ -92,6 +92,7 @@ fn checked_spec() -> Result<Spec> {
 
 /// No checkout, acquisition, Java probe or child environment mutation here.
 pub(super) fn preflight(
+    host: &super::HostEnvironment,
     coordinate: &str,
     remote: &str,
     commit: &str,
@@ -119,12 +120,16 @@ pub(super) fn preflight(
         },
     )
     .map_err(|error| eyre::eyre!(error))?;
-    if let Some(name) = policy::unexpected_ambient(|name| env::var_os(name)) {
+    if let Some(name) = policy::unexpected_ambient(|name| host.value(name)) {
         eyre::bail!(
             "Pinned Vox producer refuses ambient {name}; its value is not logged or erased"
         );
     }
-    Ok(Some(PreparedSdk { spec, selection }))
+    Ok(Some(PreparedSdk {
+        host: host.clone(),
+        spec,
+        selection,
+    }))
 }
 
 impl PreparedSdk {
@@ -169,7 +174,12 @@ impl PreparedSdk {
             selection: self.selection,
         };
         sdk.recheck(cancel)?;
-        jdk::resolve_pinned_java_from_verified_home(sdk.image.home(), &sdk.pin, &sdk.artifact)?;
+        jdk::resolve_pinned_java_from_verified_home(
+            &self.host,
+            sdk.image.home(),
+            &sdk.pin,
+            &sdk.artifact,
+        )?;
         sdk.recheck(cancel)?;
         cancel.bail_if_cancelled()?;
         Ok(sdk)
@@ -183,11 +193,6 @@ impl SelectedSdk {
         cancel: &CancellationToken,
     ) -> Result<()> {
         self.recheck(cancel)?;
-        if let Some(name) = policy::unexpected_ambient(|name| env::var_os(name)) {
-            eyre::bail!(
-                "Pinned Vox producer refuses ambient {name}; its value is not logged or erased"
-            );
-        }
         // These are declarations in the SFM recipe, not controls understood by
         // this exact Vox source. Only its supported effective key reaches it.
         policy::configure_child(self.selection, self.image.home(), command)

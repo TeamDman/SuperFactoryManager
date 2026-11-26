@@ -3,8 +3,6 @@ use crate::logging::logging_config::LoggingConfig;
 use crate::logging::stop_after_layer::StopAfterLayer;
 use crate::logging::terminal_event_layer::TerminalEventLayer;
 use crate::startup_argv;
-#[cfg(feature = "tracy")]
-use std::env;
 use std::path::PathBuf;
 use tracing::info;
 use tracing_error::ErrorLayer;
@@ -14,9 +12,6 @@ use tracing_subscriber::fmt;
 use tracing_subscriber::fmt::writer::BoxMakeWriter;
 use tracing_subscriber::prelude::*;
 use tracing_subscriber::util::SubscriberInitExt;
-
-#[cfg(feature = "tracy")]
-const SFM_ENABLE_TRACY_LAYER_ENV: &str = "SFM_ENABLE_TRACY_LAYER";
 
 fn build_env_filter(config: &LoggingConfig, json: bool) -> EnvFilter {
     let directive = if json {
@@ -31,27 +26,10 @@ fn build_env_filter(config: &LoggingConfig, json: bool) -> EnvFilter {
     };
     let builder = EnvFilter::builder().with_default_directive(directive.clone());
     if read_env {
-        builder.from_env_lossy()
+        builder.parse_lossy(config.environment.rust_log.as_deref().unwrap_or_default())
     } else {
         EnvFilter::default().add_directive(directive.clone())
     }
-}
-
-#[cfg(feature = "tracy")]
-fn env_flag_enabled(value: Option<&str>) -> bool {
-    let Some(value) = value else {
-        return false;
-    };
-
-    matches!(
-        value.trim().to_ascii_lowercase().as_str(),
-        "1" | "true" | "yes" | "on"
-    )
-}
-
-#[cfg(feature = "tracy")]
-fn tracy_layer_requested() -> bool {
-    env_flag_enabled(env::var(SFM_ENABLE_TRACY_LAYER_ENV).ok().as_deref())
 }
 
 /// Initialize logging based on the provided configuration.
@@ -87,7 +65,10 @@ pub(super) fn configured_subscriber(
     bool,
 )> {
     let subscriber = Registry::default();
-    let terminal_layer = TerminalEventLayer.with_filter(build_env_filter(config, false));
+    let terminal_layer = TerminalEventLayer {
+        decorate: config.environment.terminal_color,
+    }
+    .with_filter(build_env_filter(config, false));
     let subscriber = subscriber.with(ErrorLayer::default()).with(terminal_layer);
     let subscriber = subscriber.with(
         config
@@ -112,7 +93,7 @@ pub(super) fn configured_subscriber(
     });
     let subscriber = subscriber.with(json_layer);
     #[cfg(feature = "tracy")]
-    let tracy_requested = tracy_layer_requested();
+    let tracy_requested = config.environment.tracy_requested;
     #[cfg(not(feature = "tracy"))]
     let tracy_requested = false;
     #[cfg(feature = "tracy")]

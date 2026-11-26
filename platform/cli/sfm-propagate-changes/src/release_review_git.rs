@@ -1,33 +1,58 @@
 //! Read-only, commit-pinned Git domain production for release review.
 //!
-//! This module intentionally has no CLI or application-runtime coupling.  It
-//! shells out to Git without a command shell, resolves both requested
-//! revisions before doing any comparison, and only reads objects.  Callers can
-//! therefore build a review corpus for arbitrary commits without checking them
-//! out or changing the repository's refs/index/worktree.
+//! Resolve both revisions before comparing their trees and blobs through gix.
+//! The candidate tree supplies file attributes even when the worktree is on a different revision.
 
 use std::cmp::Ordering;
 use std::collections::BTreeSet;
 use std::error::Error;
-use std::ffi::OsStr;
 use std::fmt::Display;
 use std::fmt::Formatter;
 use std::fmt::{self};
 use std::io::Error as IoError;
 use std::path::Path;
 use std::path::PathBuf;
-use std::process::Command;
-use std::process::Output;
 use std::str::from_utf8;
 use std::time::SystemTime;
 use std::time::UNIX_EPOCH;
 
+pub(crate) fn open_review_repository(root: &Path) -> Result<gix::Repository, gix::discover::Error> {
+    let mut repository = gix::discover(root)?;
+    repository.objects.ignore_replacements = true;
+    Ok(repository)
+}
+
+pub(crate) fn read_pinned_blob(
+    tree: &gix::Tree<'_>,
+    path: &[u8],
+    expected: &str,
+    limit: Option<u64>,
+) -> eyre::Result<Option<Vec<u8>>> {
+    let Some(entry) = tree.lookup_entry(path.split(|byte| *byte == b'/'))? else {
+        return Ok(None);
+    };
+    let id = entry.id();
+    if id.to_string() != expected {
+        return Ok(None);
+    }
+    if let Some(limit) = limit {
+        let Some(header) = id.try_header()? else {
+            return Ok(None);
+        };
+        eyre::ensure!(
+            header.size() <= limit,
+            "historical Git blob exceeds {limit} bytes"
+        );
+    }
+    Ok(id
+        .try_object()?
+        .and_then(|object| object.try_into_blob().ok())
+        .map(|mut blob| blob.take_data()))
+}
+
 pub const GIT_DOMAIN_SCHEMA: &str = "sfm.release-review.git-domain/1";
 pub const AMBIENT_REPOSITORY_RELATIONSHIP_SCHEMA: &str =
     "sfm.release-review.ambient-repository-relationship/1";
-
-const RENAME_OPTION: &str = "--find-renames=50%";
-const COPY_OPTION: &str = "--find-copies=50%";
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct GitReviewDomain {
@@ -290,22 +315,16 @@ pub fn inspect_working_tree(
         }],
     };
     let inspect = || -> Result<WorkingTreeEvidence, GitDomainError> {
-        let before = resolve_revision(repository_root, "HEAD")?;
-        let output = run_git(
-            repository_root,
-            [
-                "status",
-                "--porcelain=v1",
-                "-z",
-                "--untracked-files=all",
-                "--ignore-submodules=none",
-                "--renames",
-            ],
-            None,
-            "inspecting staged, unstaged and untracked paths",
-        )?;
-        let changes = parse_working_tree_status(&output.stdout, review_evidence_paths)?;
-        let after = resolve_revision(repository_root, "HEAD")?;
+        let repo = open_review_repository(repository_root)
+            .map_err(|error| git_error("opening working tree", error))?;
+        let before = resolve_revision(&repo, "HEAD")?;
+        let changes = crate::git_read::working_tree_status(
+            &repo,
+            gix::status::UntrackedFiles::Files,
+            review_evidence_paths,
+        )
+        .map_err(|error| git_error("inspecting staged, unstaged and untracked paths", error))?;
+        let after = resolve_revision(&repo, "HEAD")?;
         if before.commit_id != after.commit_id {
             return Err(GitDomainError::Invariant {
                 detail: "HEAD changed during the working-tree probe; retry".to_owned(),
@@ -408,12 +427,14 @@ impl Display for GitDomainError {
             }
             Self::Git {
                 operation,
-                status_code,
+                status_code: Some(code),
                 stderr,
-            } => write!(
-                f,
-                "{operation} failed with status {status_code:?}: {stderr}"
-            ),
+            } => write!(f, "{operation} failed with status {code}: {stderr}"),
+            Self::Git {
+                operation,
+                status_code: None,
+                stderr,
+            } => write!(f, "{operation} failed: {stderr}"),
             Self::Parse { stream, detail } => {
                 write!(f, "could not parse Git {stream}: {detail}")
             }
@@ -473,20 +494,25 @@ pub fn classify_ambient_repository_relationship(
             }],
         };
 
-    if let Err(error) = run_git(
-        repository_root,
-        ["rev-parse", "--show-toplevel"],
-        None,
-        "locating ambient Git repository",
-    ) {
-        return failed(
-            None,
-            "ambient.repository-unavailable",
-            format!("could not locate ambient Git repository: {error}"),
-        );
-    }
+    let repo = match open_review_repository(repository_root) {
+        Ok(repo) if repo.workdir().is_some() => repo,
+        Ok(_) => {
+            return failed(
+                None,
+                "ambient.repository-unavailable",
+                "ambient repository has no working tree".to_owned(),
+            );
+        }
+        Err(error) => {
+            return failed(
+                None,
+                "ambient.repository-unavailable",
+                format!("could not locate ambient Git repository: {error}"),
+            );
+        }
+    };
 
-    let candidate = match resolve_revision(repository_root, candidate_commit) {
+    let candidate = match resolve_revision(&repo, candidate_commit) {
         Ok(candidate) => candidate,
         Err(error) => {
             return failed(
@@ -496,7 +522,7 @@ pub fn classify_ambient_repository_relationship(
             );
         }
     };
-    let ambient = match resolve_revision(repository_root, "HEAD") {
+    let ambient = match resolve_revision(&repo, "HEAD") {
         Ok(ambient) => ambient,
         Err(error) => {
             return failed(
@@ -526,30 +552,8 @@ pub fn classify_ambient_repository_relationship(
         };
     }
 
-    let ancestor = match run_git_allow_status(
-        repository_root,
-        [
-            "merge-base",
-            "--is-ancestor",
-            candidate.commit_id.as_str(),
-            ambient.commit_id.as_str(),
-        ],
-        None,
-        "checking whether candidate is an ancestor of ambient HEAD",
-    ) {
-        Ok(output) if output.status.success() => true,
-        Ok(output) if output.status.code() == Some(1) => false,
-        Ok(output) => {
-            return failed(
-                Some(ambient.commit_id),
-                "ambient.ancestor-check-failed",
-                format!(
-                    "Git ancestor check failed with status {:?}: {}",
-                    output.status.code(),
-                    String::from_utf8_lossy(&output.stderr).trim()
-                ),
-            );
-        }
+    let ancestor = match is_ancestor(&repo, &candidate.commit_id, &ambient.commit_id) {
+        Ok(ancestor) => ancestor,
         Err(error) => {
             return failed(
                 Some(ambient.commit_id),
@@ -579,7 +583,7 @@ pub fn classify_ambient_repository_relationship(
     }
 
     let intervening_commits =
-        match intervening_commits(repository_root, &candidate.commit_id, &ambient.commit_id) {
+        match intervening_commits(&repo, &candidate.commit_id, &ambient.commit_id) {
             Ok(commits) => commits,
             Err(error) => {
                 return failed(
@@ -589,7 +593,7 @@ pub fn classify_ambient_repository_relationship(
                 );
             }
         };
-    let changed_git_paths = match paths_touched_by_commits(repository_root, &intervening_commits) {
+    let changed_git_paths = match paths_touched_by_commits(&repo, &intervening_commits) {
         Ok(paths) => paths,
         Err(error) => {
             return failed(
@@ -654,61 +658,72 @@ pub fn classify_ambient_repository_relationship(
     }
 }
 
+fn git_error(operation: &str, error: impl Display) -> GitDomainError {
+    GitDomainError::Git {
+        operation: operation.to_owned(),
+        status_code: None,
+        stderr: error.to_string(),
+    }
+}
+
+fn is_ancestor(repo: &gix::Repository, candidate: &str, head: &str) -> eyre::Result<bool> {
+    let candidate = gix::ObjectId::from_hex(candidate.as_bytes())?;
+    let head = gix::ObjectId::from_hex(head.as_bytes())?;
+    for commit in repo.rev_walk([head]).all()? {
+        if commit?.id == candidate {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
 fn intervening_commits(
-    repository_root: &Path,
-    candidate_commit: &str,
-    ambient_head: &str,
-) -> Result<Vec<String>, GitDomainError> {
-    let range = format!("{candidate_commit}..{ambient_head}");
-    let output = run_git(
-        repository_root,
-        ["rev-list", "--reverse", "--topo-order", range.as_str()],
-        None,
-        "enumerating intervening commits",
-    )?;
-    let text = from_utf8(&output.stdout).map_err(|error| GitDomainError::Parse {
-        stream: "rev-list",
-        detail: format!("commit list was not UTF-8/ASCII: {error}"),
-    })?;
-    text.lines()
-        .filter(|line| !line.is_empty())
-        .map(|line| parse_object_id(line.as_bytes(), "rev-list"))
-        .collect()
+    repo: &gix::Repository,
+    candidate: &str,
+    head: &str,
+) -> eyre::Result<Vec<String>> {
+    let candidate = gix::ObjectId::from_hex(candidate.as_bytes())?;
+    let head = gix::ObjectId::from_hex(head.as_bytes())?;
+    let walk =
+        gix::traverse::commit::topo::Builder::from_iters(&repo.objects, [head], Some([candidate]))
+            .sorting(gix::traverse::commit::topo::Sorting::TopoOrder)
+            .build()?;
+    let mut commits = walk
+        .map(|entry| entry.map(|info| info.id.to_string()))
+        .collect::<Result<Vec<_>, _>>()?;
+    commits.reverse();
+    Ok(commits)
 }
 
 fn paths_touched_by_commits(
-    repository_root: &Path,
+    repo: &gix::Repository,
     commits: &[String],
-) -> Result<Vec<GitPath>, GitDomainError> {
+) -> eyre::Result<Vec<GitPath>> {
     let mut paths = BTreeSet::new();
-    for commit in commits {
-        let output = run_git(
-            repository_root,
-            [
-                "diff-tree",
-                "--root",
-                "-m",
-                "--no-commit-id",
-                "--name-only",
-                "-z",
-                "-r",
-                "--no-renames",
-                commit.as_str(),
-                "--",
-            ],
-            None,
-            &format!("enumerating changed paths for commit {commit}"),
-        )?;
-        for bytes in output.stdout.split(|byte| *byte == 0) {
-            if !bytes.is_empty() {
-                paths.insert(GitPath::from_bytes(bytes.to_vec()));
+    let mut options = gix::diff::Options::default();
+    options.track_path().track_rewrites(None);
+    for id in commits {
+        let commit = repo.find_commit(gix::ObjectId::from_hex(id.as_bytes())?)?;
+        let tree = commit.tree()?;
+        let mut parents = commit
+            .parent_ids()
+            .map(|id| repo.find_commit(id)?.tree().map_err(eyre::Report::from))
+            .collect::<eyre::Result<Vec<_>>>()?;
+        if parents.is_empty() {
+            parents.push(repo.empty_tree());
+        }
+        for parent in parents {
+            for change in repo.diff_tree_to_tree(&parent, &tree, options)? {
+                if !change.entry_mode().is_tree() {
+                    paths.insert(GitPath::from_bytes(change.location().to_vec()));
+                }
             }
         }
     }
     Ok(paths.into_iter().collect())
 }
 
-fn path_witness(path: &GitPath) -> AmbientGitPathWitness {
+pub(crate) fn path_witness(path: &GitPath) -> AmbientGitPathWitness {
     AmbientGitPathWitness {
         utf8: path.as_utf8().map(str::to_owned),
         display: path.display_lossy(),
@@ -744,46 +759,12 @@ pub fn produce_git_review_domain(
     candidate: &str,
 ) -> Result<GitReviewDomain, GitDomainError> {
     let repository_root = repository_root.to_path_buf();
-    let before = resolve_revision(&repository_root, before)?;
-    let candidate = resolve_revision(&repository_root, candidate)?;
-
-    let raw_output = run_diff_tree(
-        &repository_root,
-        &before.commit_id,
-        &candidate.commit_id,
-        &candidate.commit_id,
-        &["--raw", "-z", "--full-index", "--no-abbrev"],
-        "enumerating raw Git changes",
-    )?;
-    let mut raw_changes = parse_raw_changes(&raw_output.stdout)?;
-
-    let numstat_output = run_diff_tree(
-        &repository_root,
-        &before.commit_id,
-        &candidate.commit_id,
-        &candidate.commit_id,
-        &["--numstat", "-z"],
-        "classifying Git changes with numstat",
-    )?;
-    let numstats = parse_numstats(&numstat_output.stdout)?;
-    attach_numstats(&mut raw_changes, numstats)?;
-
-    let patch_output = run_diff_tree(
-        &repository_root,
-        &before.commit_id,
-        &candidate.commit_id,
-        &candidate.commit_id,
-        &[
-            "--patch",
-            "--unified=0",
-            "--full-index",
-            "--no-color",
-            "--no-ext-diff",
-            "--no-textconv",
-        ],
-        "collecting zero-context Git hunks",
-    )?;
-    attach_patch_hunks(&mut raw_changes, &patch_output.stdout)?;
+    let repo = open_review_repository(&repository_root)
+        .map_err(|error| git_error("opening review repository", error))?;
+    let before = resolve_revision(&repo, before)?;
+    let candidate = resolve_revision(&repo, candidate)?;
+    let raw_changes = tree_changes(&repo, &before.tree_id, &candidate.tree_id)
+        .map_err(|error| git_error("comparing review trees and blobs", error))?;
 
     let mut changes = build_changes(&before.tree_id, &candidate.tree_id, raw_changes);
     changes.sort_by(compare_changes);
@@ -810,7 +791,7 @@ pub fn produce_git_review_domain(
 }
 
 fn resolve_revision(
-    repository_root: &Path,
+    repo: &gix::Repository,
     requested: &str,
 ) -> Result<ResolvedGitRevision, GitDomainError> {
     if requested.is_empty() {
@@ -819,136 +800,21 @@ fn resolve_revision(
             detail: "commit-ish must not be empty".to_owned(),
         });
     }
-    let commit_expression = format!("{requested}^{{commit}}");
-    let commit_output = run_git(
-        repository_root,
-        [
-            "rev-parse",
-            "--verify",
-            "--end-of-options",
-            &commit_expression,
-        ],
-        None,
-        &format!("resolving commit-ish '{requested}'"),
-    )?;
-    let commit_id = parse_object_id(&commit_output.stdout, "revision")?;
-    let tree_expression = format!("{commit_id}^{{tree}}");
-    let tree_output = run_git(
-        repository_root,
-        [
-            "rev-parse",
-            "--verify",
-            "--end-of-options",
-            &tree_expression,
-        ],
-        None,
-        &format!("resolving tree for '{requested}'"),
-    )?;
-    let tree_id = parse_object_id(&tree_output.stdout, "revision tree")?;
+    let commit = repo
+        .rev_parse_single(requested)
+        .map_err(|error| git_error("resolving commit-ish", error))?
+        .object()
+        .map_err(|error| git_error("opening commit-ish", error))?
+        .peel_to_commit()
+        .map_err(|error| git_error("peeling commit-ish", error))?;
     Ok(ResolvedGitRevision {
         requested: requested.to_owned(),
-        commit_id,
-        tree_id,
+        commit_id: commit.id.to_string(),
+        tree_id: commit
+            .tree_id()
+            .map_err(|error| git_error("reading commit tree", error))?
+            .to_string(),
     })
-}
-
-fn parse_object_id(bytes: &[u8], stream: &'static str) -> Result<String, GitDomainError> {
-    let value = from_utf8(bytes)
-        .map_err(|error| GitDomainError::Parse {
-            stream,
-            detail: format!("object ID was not UTF-8: {error}"),
-        })?
-        .trim();
-    if value.len() < 40 || !value.bytes().all(|byte| byte.is_ascii_hexdigit()) {
-        return Err(GitDomainError::Parse {
-            stream,
-            detail: format!("expected a full hexadecimal object ID, got '{value}'"),
-        });
-    }
-    Ok(value.to_ascii_lowercase())
-}
-
-fn run_diff_tree(
-    repository_root: &Path,
-    before_commit: &str,
-    candidate_commit: &str,
-    attribute_source: &str,
-    output_options: &[&str],
-    operation: &str,
-) -> Result<Output, GitDomainError> {
-    let mut arguments = vec![
-        "diff-tree",
-        "-r",
-        "--no-commit-id",
-        RENAME_OPTION,
-        COPY_OPTION,
-        "--find-copies-harder",
-        "-l0",
-    ];
-    arguments.extend_from_slice(output_options);
-    arguments.push(before_commit);
-    arguments.push(candidate_commit);
-    arguments.push("--");
-    run_git(
-        repository_root,
-        arguments,
-        Some(attribute_source),
-        operation,
-    )
-}
-
-fn run_git<I, S>(
-    repository_root: &Path,
-    arguments: I,
-    attribute_source: Option<&str>,
-    operation: &str,
-) -> Result<Output, GitDomainError>
-where
-    I: IntoIterator<Item = S>,
-    S: AsRef<OsStr>,
-{
-    let output = run_git_allow_status(repository_root, arguments, attribute_source, operation)?;
-    if output.status.success() {
-        Ok(output)
-    } else {
-        Err(GitDomainError::Git {
-            operation: operation.to_owned(),
-            status_code: output.status.code(),
-            stderr: String::from_utf8_lossy(&output.stderr).trim().to_owned(),
-        })
-    }
-}
-
-fn run_git_allow_status<I, S>(
-    repository_root: &Path,
-    arguments: I,
-    attribute_source: Option<&str>,
-    operation: &str,
-) -> Result<Output, GitDomainError>
-where
-    I: IntoIterator<Item = S>,
-    S: AsRef<OsStr>,
-{
-    let mut command = Command::new("git");
-    command
-        .arg("-C")
-        .arg(repository_root)
-        .arg("-c")
-        .arg("diff.algorithm=myers")
-        .arg("-c")
-        .arg("core.quotePath=false")
-        .args(arguments)
-        .env("GIT_OPTIONAL_LOCKS", "0")
-        .env("LC_ALL", "C")
-        .env("LANG", "C");
-    if let Some(attribute_source) = attribute_source {
-        command.env("GIT_ATTR_SOURCE", attribute_source);
-    }
-    let output = command.output().map_err(|source| GitDomainError::Io {
-        operation: operation.to_owned(),
-        source,
-    })?;
-    Ok(output)
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -964,413 +830,257 @@ struct RawChange {
     hunks: Vec<GitHunkRange>,
 }
 
-fn parse_raw_changes(bytes: &[u8]) -> Result<Vec<RawChange>, GitDomainError> {
-    let mut cursor = NulCursor::new(bytes);
-    let mut changes = Vec::new();
-    while let Some(header) = cursor.next("raw diff header")? {
-        if header.is_empty() {
-            return Err(GitDomainError::Parse {
-                stream: "raw diff",
-                detail: "encountered an empty raw header".to_owned(),
-            });
+fn tree_changes(
+    repo: &gix::Repository,
+    before: &str,
+    candidate: &str,
+) -> eyre::Result<Vec<RawChange>> {
+    use gix::diff::rewrites::Copies;
+    use gix::diff::rewrites::CopySource;
+    let before = repo.find_tree(gix::ObjectId::from_hex(before.as_bytes())?)?;
+    let candidate = repo.find_tree(gix::ObjectId::from_hex(candidate.as_bytes())?)?;
+    let candidate_index = repo.index_from_tree(&candidate.id)?;
+    let attributes = repo.attributes_only(
+        &candidate_index,
+        gix::worktree::stack::state::attributes::Source::IdMapping,
+    )?;
+    let mut cache = gix::diff::resource_cache(
+        repo,
+        gix::diff::blob::pipeline::Mode::ToGit,
+        attributes.detach(),
+        Default::default(),
+    )?;
+    let mut options = gix::diff::Options::default();
+    options
+        .track_path()
+        .track_rewrites(Some(gix::diff::Rewrites {
+            percentage: Some(0.5),
+            copies: Some(Copies {
+                source: CopySource::FromSetOfModifiedFilesAndAllSources,
+                percentage: Some(0.5),
+            }),
+            limit: 0,
+            track_empty: true,
+        }));
+    let mut native_changes = Vec::new();
+    gix::diff::tree_with_rewrites(
+        gix::objs::TreeRefIter::from_bytes(&before.data, before.id.kind()),
+        gix::objs::TreeRefIter::from_bytes(&candidate.data, candidate.id.kind()),
+        &mut cache,
+        &mut Default::default(),
+        &repo.objects,
+        |change| -> Result<_, std::convert::Infallible> {
+            native_changes.push(change.into_owned());
+            Ok(std::ops::ControlFlow::Continue(()))
+        },
+        options.into(),
+    )?;
+    let mut attributes = gix::AttributeStack::new(cache.attr_stack, repo);
+    let mut selected = attributes.selected_attribute_matches(["diff"]);
+    let mut changes = Vec::with_capacity(native_changes.len());
+    for change in native_changes {
+        if change.entry_mode().is_tree() {
+            continue;
         }
-        let header = from_utf8(header).map_err(|error| GitDomainError::Parse {
-            stream: "raw diff",
-            detail: format!("raw header was not ASCII/UTF-8: {error}"),
-        })?;
-        let fields = header.split_ascii_whitespace().collect::<Vec<_>>();
-        if fields.len() != 5 || !fields[0].starts_with(':') {
-            return Err(GitDomainError::Parse {
-                stream: "raw diff",
-                detail: format!("expected five raw-header fields, got '{header}'"),
-            });
+        // The attribute stack requires a native filesystem path. Git objects can also
+        // name files that the host cannot represent. Retain those bytes as an unsupported path.
+        if gix::path::try_from_byte_slice(change.location()).is_err() {
+            changes.push(blob_change(repo, &change, None)?);
+            continue;
         }
-        let status = parse_status(fields[4])?;
-        let first_path = GitPath::from_bytes(
-            cursor
-                .next("raw diff path")?
-                .ok_or_else(|| GitDomainError::Parse {
-                    stream: "raw diff",
-                    detail: format!("status '{}' had no path", status.raw),
-                })?
-                .to_vec(),
-        );
-        let (old_path, new_path) = match status.kind {
-            GitChangeKind::Added => (None, Some(first_path)),
-            GitChangeKind::Deleted => (Some(first_path), None),
-            GitChangeKind::Renamed | GitChangeKind::Copied => {
-                let second_path = GitPath::from_bytes(
-                    cursor
-                        .next("raw diff destination path")?
-                        .ok_or_else(|| GitDomainError::Parse {
-                            stream: "raw diff",
-                            detail: format!("status '{}' had no destination path", status.raw),
-                        })?
-                        .to_vec(),
-                );
-                (Some(first_path), Some(second_path))
-            }
-            GitChangeKind::Modified | GitChangeKind::TypeChanged | GitChangeKind::Unsupported => {
-                (Some(first_path.clone()), Some(first_path))
-            }
-        };
-        changes.push(RawChange {
-            status,
-            old_path,
-            new_path,
-            old_mode: parse_optional_mode(fields[0].trim_start_matches(':'))?,
-            new_mode: parse_optional_mode(fields[1])?,
-            old_blob_id: parse_optional_raw_object_id(fields[2])?,
-            new_blob_id: parse_optional_raw_object_id(fields[3])?,
-            numstat: None,
-            hunks: Vec::new(),
-        });
+        attributes
+            .at_entry(change.location(), None)?
+            .matching_attributes(&mut selected);
+        let binary =
+            selected
+                .iter_selected()
+                .next()
+                .and_then(|matched| match matched.assignment.state {
+                    gix::attrs::StateRef::Set => Some(false),
+                    gix::attrs::StateRef::Unset => Some(true),
+                    gix::attrs::StateRef::Value(driver) => {
+                        let driver = from_utf8(driver.as_bstr()).ok()?;
+                        repo.config_snapshot()
+                            .boolean(format!("diff.{driver}.binary").as_str())
+                    }
+                    gix::attrs::StateRef::Unspecified => None,
+                });
+        changes.push(blob_change(repo, &change, binary)?);
     }
     Ok(changes)
 }
 
-fn parse_status(raw: &str) -> Result<GitChangeStatus, GitDomainError> {
-    let mut bytes = raw.bytes();
-    let Some(code) = bytes.next() else {
-        return Err(GitDomainError::Parse {
-            stream: "raw diff",
-            detail: "empty change status".to_owned(),
-        });
-    };
-    if !code.is_ascii_uppercase() {
-        return Err(GitDomainError::Parse {
-            stream: "raw diff",
-            detail: format!("invalid change status '{raw}'"),
-        });
-    }
-    let suffix = bytes.collect::<Vec<_>>();
-    let similarity_percent = if suffix.is_empty() {
-        None
-    } else {
-        let suffix = from_utf8(&suffix).map_err(|error| GitDomainError::Parse {
-            stream: "raw diff",
-            detail: format!("invalid similarity in status '{raw}': {error}"),
-        })?;
-        let value = suffix
-            .parse::<u8>()
-            .map_err(|error| GitDomainError::Parse {
-                stream: "raw diff",
-                detail: format!("invalid similarity in status '{raw}': {error}"),
-            })?;
-        if value > 100 {
-            return Err(GitDomainError::Parse {
-                stream: "raw diff",
-                detail: format!("similarity exceeded 100 in status '{raw}'"),
-            });
-        }
-        Some(value)
-    };
-    let kind = match code {
-        b'A' => GitChangeKind::Added,
-        b'D' => GitChangeKind::Deleted,
-        b'M' => GitChangeKind::Modified,
-        b'R' => GitChangeKind::Renamed,
-        b'C' => GitChangeKind::Copied,
-        b'T' => GitChangeKind::TypeChanged,
-        _ => GitChangeKind::Unsupported,
-    };
-    if matches!(kind, GitChangeKind::Renamed | GitChangeKind::Copied)
-        && similarity_percent.is_none()
-    {
-        return Err(GitDomainError::Parse {
-            stream: "raw diff",
-            detail: format!("rename/copy status '{raw}' omitted its similarity"),
-        });
-    }
-    Ok(GitChangeStatus {
-        kind,
-        raw: raw.to_owned(),
-        similarity_percent,
-    })
-}
+type TreeEntry<'a> = (
+    &'a gix::bstr::BStr,
+    gix::object::tree::EntryMode,
+    gix::ObjectId,
+);
 
-fn parse_optional_mode(raw: &str) -> Result<Option<String>, GitDomainError> {
-    if raw.len() != 6 || !raw.bytes().all(|byte| matches!(byte, b'0'..=b'7')) {
-        return Err(GitDomainError::Parse {
-            stream: "raw diff",
-            detail: format!("invalid Git mode '{raw}'"),
-        });
-    }
-    Ok((raw != "000000").then(|| raw.to_owned()))
-}
-
-fn parse_optional_raw_object_id(raw: &str) -> Result<Option<String>, GitDomainError> {
-    if raw.len() < 40 || !raw.bytes().all(|byte| byte.is_ascii_hexdigit()) {
-        return Err(GitDomainError::Parse {
-            stream: "raw diff",
-            detail: format!("invalid object ID '{raw}'"),
-        });
-    }
-    Ok((!raw.bytes().all(|byte| byte == b'0')).then(|| raw.to_ascii_lowercase()))
-}
-
-#[derive(Clone, Debug, Eq, PartialEq)]
-struct NumstatRecord {
-    old_path: Option<GitPath>,
-    new_path: GitPath,
-    value: GitNumstat,
-}
-
-fn parse_numstats(bytes: &[u8]) -> Result<Vec<NumstatRecord>, GitDomainError> {
-    let mut cursor = NulCursor::new(bytes);
-    let mut records = Vec::new();
-    while let Some(prefix) = cursor.next("numstat record")? {
-        let first_tab = prefix
-            .iter()
-            .position(|byte| *byte == b'\t')
-            .ok_or_else(|| GitDomainError::Parse {
-                stream: "numstat",
-                detail: "record omitted additions separator".to_owned(),
-            })?;
-        let second_tab = prefix[first_tab + 1..]
-            .iter()
-            .position(|byte| *byte == b'\t')
-            .map(|position| position + first_tab + 1)
-            .ok_or_else(|| GitDomainError::Parse {
-                stream: "numstat",
-                detail: "record omitted deletions separator".to_owned(),
-            })?;
-        let additions = &prefix[..first_tab];
-        let deletions = &prefix[first_tab + 1..second_tab];
-        let first_path = &prefix[second_tab + 1..];
-        let value = parse_numstat_value(additions, deletions)?;
-        let (old_path, new_path) = if first_path.is_empty() {
-            let old_path = cursor.next("numstat rename/copy source")?.ok_or_else(|| {
-                GitDomainError::Parse {
-                    stream: "numstat",
-                    detail: "rename/copy omitted source path".to_owned(),
-                }
-            })?;
-            let new_path = cursor
-                .next("numstat rename/copy destination")?
-                .ok_or_else(|| GitDomainError::Parse {
-                    stream: "numstat",
-                    detail: "rename/copy omitted destination path".to_owned(),
-                })?;
+fn blob_change(
+    repo: &gix::Repository,
+    change: &gix::object::tree::diff::ChangeDetached,
+    binary: Option<bool>,
+) -> eyre::Result<RawChange> {
+    use gix::object::tree::diff::ChangeDetached as Change;
+    let (code, kind, score, old, new): (
+        char,
+        _,
+        Option<u8>,
+        Option<TreeEntry<'_>>,
+        Option<TreeEntry<'_>>,
+    ) = match change {
+        Change::Addition {
+            location,
+            entry_mode,
+            id,
+            ..
+        } => (
+            'A',
+            GitChangeKind::Added,
+            None,
+            None,
+            Some((location.as_ref(), *entry_mode, *id)),
+        ),
+        Change::Deletion {
+            location,
+            entry_mode,
+            id,
+            ..
+        } => (
+            'D',
+            GitChangeKind::Deleted,
+            None,
+            Some((location.as_ref(), *entry_mode, *id)),
+            None,
+        ),
+        Change::Modification {
+            location,
+            previous_entry_mode,
+            previous_id,
+            entry_mode,
+            id,
+        } => {
+            let (code, kind) =
+                if previous_entry_mode.value() & 0o170000 == entry_mode.value() & 0o170000 {
+                    ('M', GitChangeKind::Modified)
+                } else {
+                    ('T', GitChangeKind::TypeChanged)
+                };
             (
-                Some(GitPath::from_bytes(old_path.to_vec())),
-                GitPath::from_bytes(new_path.to_vec()),
+                code,
+                kind,
+                None,
+                Some((location.as_ref(), *previous_entry_mode, *previous_id)),
+                Some((location.as_ref(), *entry_mode, *id)),
             )
-        } else {
-            (None, GitPath::from_bytes(first_path.to_vec()))
-        };
-        records.push(NumstatRecord {
-            old_path,
-            new_path,
-            value,
-        });
-    }
-    Ok(records)
-}
-
-fn parse_numstat_value(additions: &[u8], deletions: &[u8]) -> Result<GitNumstat, GitDomainError> {
-    if additions == b"-" || deletions == b"-" {
-        if additions != b"-" || deletions != b"-" {
-            return Err(GitDomainError::Parse {
-                stream: "numstat",
-                detail: "binary marker appeared on only one side".to_owned(),
-            });
         }
-        return Ok(GitNumstat {
-            additions: None,
-            deletions: None,
-            binary: true,
-        });
-    }
-    let additions = parse_ascii_u64(additions, "numstat additions")?;
-    let deletions = parse_ascii_u64(deletions, "numstat deletions")?;
-    Ok(GitNumstat {
-        additions: Some(additions),
-        deletions: Some(deletions),
-        binary: false,
-    })
-}
-
-fn parse_ascii_u64(bytes: &[u8], field: &'static str) -> Result<u64, GitDomainError> {
-    let value = from_utf8(bytes).map_err(|error| GitDomainError::Parse {
-        stream: "numstat",
-        detail: format!("{field} was not ASCII: {error}"),
-    })?;
-    value.parse::<u64>().map_err(|error| GitDomainError::Parse {
-        stream: "numstat",
-        detail: format!("invalid {field} '{value}': {error}"),
-    })
-}
-
-fn attach_numstats(
-    changes: &mut [RawChange],
-    mut records: Vec<NumstatRecord>,
-) -> Result<(), GitDomainError> {
-    for change in changes {
-        let Some(index) = records
-            .iter()
-            .position(|record| numstat_matches(change, record))
-        else {
-            continue;
-        };
-        change.numstat = Some(records.remove(index).value);
-    }
-    if !records.is_empty() {
-        let paths = records
-            .iter()
-            .map(|record| record.new_path.display_lossy())
-            .collect::<Vec<_>>()
-            .join(", ");
-        return Err(GitDomainError::Invariant {
-            detail: format!(
-                "Git numstat contained {} entries absent from the raw diff: {paths}",
-                records.len()
-            ),
-        });
-    }
-    Ok(())
-}
-
-fn numstat_matches(change: &RawChange, record: &NumstatRecord) -> bool {
-    match change.status.kind {
-        GitChangeKind::Renamed | GitChangeKind::Copied => {
-            record.old_path.as_ref() == change.old_path.as_ref()
-                && Some(&record.new_path) == change.new_path.as_ref()
-        }
-        GitChangeKind::Added
-        | GitChangeKind::Deleted
-        | GitChangeKind::Modified
-        | GitChangeKind::TypeChanged
-        | GitChangeKind::Unsupported => {
-            record.old_path.is_none()
-                && change
-                    .new_path
-                    .as_ref()
-                    .or(change.old_path.as_ref())
-                    .is_some_and(|path| path == &record.new_path)
-        }
-    }
-}
-
-fn attach_patch_hunks(changes: &mut [RawChange], patch: &[u8]) -> Result<(), GitDomainError> {
-    let sections = parse_patch_sections(patch)?;
-    if sections.len() != changes.len() {
-        return Err(GitDomainError::Invariant {
-            detail: format!(
-                "Git patch/raw cardinality mismatch: {} patch sections for {} raw changes",
-                sections.len(),
-                changes.len()
-            ),
-        });
-    }
-    for (change, section) in changes.iter_mut().zip(sections) {
-        change.hunks = section.hunks;
-    }
-    Ok(())
-}
-
-#[derive(Clone, Debug, Eq, PartialEq)]
-struct PatchSection {
-    hunks: Vec<GitHunkRange>,
-}
-
-fn parse_patch_sections(bytes: &[u8]) -> Result<Vec<PatchSection>, GitDomainError> {
-    let mut sections = Vec::new();
-    let mut current: Option<PatchSection> = None;
-    for line in bytes.split(|byte| *byte == b'\n') {
-        let line = line.strip_suffix(b"\r").unwrap_or(line);
-        if line.starts_with(b"diff --git ") {
-            if let Some(section) = current.take() {
-                sections.push(section);
-            }
-            current = Some(PatchSection { hunks: Vec::new() });
-        } else if line.starts_with(b"@@ -") {
-            let Some(section) = current.as_mut() else {
-                return Err(GitDomainError::Parse {
-                    stream: "patch",
-                    detail: "hunk appeared before a diff section".to_owned(),
-                });
+        Change::Rewrite {
+            source_location,
+            source_entry_mode,
+            source_id,
+            location,
+            entry_mode,
+            id,
+            copy,
+            diff,
+            ..
+        } => {
+            let (code, kind) = if *copy {
+                ('C', GitChangeKind::Copied)
+            } else {
+                ('R', GitChangeKind::Renamed)
             };
-            section.hunks.push(parse_hunk_header(line)?);
-        } else if current.is_none() && !line.is_empty() {
-            return Err(GitDomainError::Parse {
-                stream: "patch",
-                detail: format!(
-                    "content appeared before the first diff section: '{}'",
-                    String::from_utf8_lossy(line)
-                ),
+            let score = diff.map_or(100, |stats| {
+                (stats.similarity.clamp(0.0, 1.0) * 100.0) as u8
             });
+            (
+                code,
+                kind,
+                Some(score),
+                Some((source_location.as_ref(), *source_entry_mode, *source_id)),
+                Some((location.as_ref(), *entry_mode, *id)),
+            )
         }
-    }
-    if let Some(section) = current {
-        sections.push(section);
-    }
-    Ok(sections)
-}
-
-fn parse_hunk_header(line: &[u8]) -> Result<GitHunkRange, GitDomainError> {
-    let line = from_utf8(line).map_err(|error| GitDomainError::Parse {
-        stream: "patch",
-        detail: format!("hunk header was not UTF-8/ASCII: {error}"),
-    })?;
-    let Some(rest) = line.strip_prefix("@@ ") else {
-        return Err(GitDomainError::Parse {
-            stream: "patch",
-            detail: format!("invalid hunk header '{line}'"),
-        });
     };
-    let Some((ranges, _context)) = rest.split_once(" @@") else {
-        return Err(GitDomainError::Parse {
-            stream: "patch",
-            detail: format!("hunk header omitted closing marker: '{line}'"),
-        });
+    let (numstat, hunks) = if old.zip(new).is_some_and(|(old, new)| old.2 == new.2) {
+        (
+            GitNumstat {
+                additions: Some(0),
+                deletions: Some(0),
+                binary: false,
+            },
+            Vec::new(),
+        )
+    } else {
+        let contents = |entry: Option<TreeEntry<'_>>| -> eyre::Result<Vec<u8>> {
+            match entry {
+                None => Ok(Vec::new()),
+                Some((_, mode, id)) if mode.kind() == gix::object::tree::EntryKind::Commit => {
+                    Ok(format!("Subproject commit {id}\n").into_bytes())
+                }
+                Some((_, _, id)) => Ok(repo.find_blob(id)?.take_data()),
+            }
+        };
+        diff_blob_bytes(&contents(old)?, &contents(new)?, binary)
     };
-    let mut ranges = ranges.split_ascii_whitespace();
-    let old = ranges.next().ok_or_else(|| GitDomainError::Parse {
-        stream: "patch",
-        detail: format!("hunk header omitted old range: '{line}'"),
-    })?;
-    let new = ranges.next().ok_or_else(|| GitDomainError::Parse {
-        stream: "patch",
-        detail: format!("hunk header omitted new range: '{line}'"),
-    })?;
-    if ranges.next().is_some() {
-        return Err(GitDomainError::Parse {
-            stream: "patch",
-            detail: format!("hunk header had extra ranges: '{line}'"),
-        });
-    }
-    let (before_start, before_lines) = parse_hunk_range(old, '-')?;
-    let (candidate_start, candidate_lines) = parse_hunk_range(new, '+')?;
-    Ok(GitHunkRange {
-        before_start,
-        before_lines,
-        candidate_start,
-        candidate_lines,
+    Ok(RawChange {
+        status: GitChangeStatus {
+            kind,
+            raw: score.map_or_else(|| code.to_string(), |percent| format!("{code}{percent:03}")),
+            similarity_percent: score,
+        },
+        old_path: old.map(|(path, _, _)| GitPath::from_bytes(path.to_vec())),
+        new_path: new.map(|(path, _, _)| GitPath::from_bytes(path.to_vec())),
+        old_mode: old.map(|(_, mode, _)| format!("{mode:06o}")),
+        new_mode: new.map(|(_, mode, _)| format!("{mode:06o}")),
+        old_blob_id: old.map(|(_, _, id)| id.to_string()),
+        new_blob_id: new.map(|(_, _, id)| id.to_string()),
+        numstat: Some(numstat),
+        hunks,
     })
 }
 
-fn parse_hunk_range(raw: &str, prefix: char) -> Result<(u64, u64), GitDomainError> {
-    let Some(raw) = raw.strip_prefix(prefix) else {
-        return Err(GitDomainError::Parse {
-            stream: "patch",
-            detail: format!("range '{raw}' omitted '{prefix}'"),
-        });
-    };
-    let (start, lines) = raw.split_once(',').unwrap_or((raw, "1"));
-    let start = start
-        .parse::<u64>()
-        .map_err(|error| GitDomainError::Parse {
-            stream: "patch",
-            detail: format!("invalid range start '{start}': {error}"),
-        })?;
-    let lines = lines
-        .parse::<u64>()
-        .map_err(|error| GitDomainError::Parse {
-            stream: "patch",
-            detail: format!("invalid range length '{lines}': {error}"),
-        })?;
-    Ok((start, lines))
+fn diff_blob_bytes(
+    before: &[u8],
+    after: &[u8],
+    binary: Option<bool>,
+) -> (GitNumstat, Vec<GitHunkRange>) {
+    use gix::diff::blob;
+    if binary.unwrap_or_else(|| {
+        [before, after]
+            .into_iter()
+            .any(|data| data.iter().take(8000).any(|byte| *byte == 0))
+    }) {
+        return (
+            GitNumstat {
+                additions: None,
+                deletions: None,
+                binary: true,
+            },
+            Vec::new(),
+        );
+    }
+    let input = blob::InternedInput::new(before, after);
+    let diff = blob::diff_with_slider_heuristics(blob::Algorithm::Myers, &input);
+    let hunks = diff
+        .hunks()
+        .map(|hunk| GitHunkRange {
+            before_start: u64::from(hunk.before.start) + u64::from(!hunk.before.is_empty()),
+            before_lines: hunk.before.len() as u64,
+            candidate_start: u64::from(hunk.after.start) + u64::from(!hunk.after.is_empty()),
+            candidate_lines: hunk.after.len() as u64,
+        })
+        .collect::<Vec<_>>();
+    let additions = hunks.iter().map(|hunk| hunk.candidate_lines).sum();
+    let deletions = hunks.iter().map(|hunk| hunk.before_lines).sum();
+    (
+        GitNumstat {
+            additions: Some(additions),
+            deletions: Some(deletions),
+            binary: false,
+        },
+        hunks,
+    )
 }
 
 fn build_changes(
@@ -1646,66 +1356,31 @@ impl<'a> NulCursor<'a> {
 }
 
 #[cfg(test)]
-mod parser_tests {
+mod tests {
     use super::*;
 
     #[test]
-    fn raw_parser_recognizes_copy_and_type_change() {
-        let old = "1".repeat(40);
-        let new = "2".repeat(40);
-        let input = format!(
-            ":100644 100644 {old} {new} C087\0old name.txt\0new name.txt\0\
-             :100644 120000 {old} {new} T\0kind.txt\0"
-        );
-        let changes = parse_raw_changes(input.as_bytes()).expect("raw diff should parse");
-        assert_eq!(changes.len(), 2);
-        assert_eq!(changes[0].status.kind, GitChangeKind::Copied);
-        assert_eq!(changes[0].status.similarity_percent, Some(87));
+    fn native_myers_diff_preserves_empty_sides_binary_attributes_and_last_newlines() {
+        let (stats, hunks) = diff_blob_bytes(b"", b"first\nsecond\n", None);
+        assert_eq!(stats.additions, Some(2));
         assert_eq!(
-            changes[0].old_path.as_ref().unwrap().as_utf8(),
-            Some("old name.txt")
-        );
-        assert_eq!(
-            changes[0].new_path.as_ref().unwrap().as_utf8(),
-            Some("new name.txt")
-        );
-        assert_eq!(changes[1].status.kind, GitChangeKind::TypeChanged);
-        assert_eq!(changes[1].old_mode.as_deref(), Some("100644"));
-        assert_eq!(changes[1].new_mode.as_deref(), Some("120000"));
-    }
-
-    #[test]
-    fn hunk_parser_preserves_zero_length_sides() {
-        assert_eq!(
-            parse_hunk_header(b"@@ -0,0 +1,2 @@").expect("hunk should parse"),
-            GitHunkRange {
+            hunks,
+            vec![GitHunkRange {
                 before_start: 0,
                 before_lines: 0,
                 candidate_start: 1,
-                candidate_lines: 2,
-            }
+                candidate_lines: 2
+            }]
+        );
+        assert!(diff_blob_bytes(b"before", b"after", Some(true)).0.binary);
+        assert!(
+            !diff_blob_bytes(b"before\0", b"after\0", Some(false))
+                .0
+                .binary
         );
         assert_eq!(
-            parse_hunk_header(b"@@ -7 +8,0 @@ method").expect("hunk should parse"),
-            GitHunkRange {
-                before_start: 7,
-                before_lines: 1,
-                candidate_start: 8,
-                candidate_lines: 0,
-            }
+            diff_blob_bytes(b"newline", b"newline\n", None).0.deletions,
+            Some(1)
         );
-    }
-
-    #[test]
-    fn numstat_parser_preserves_whitespace_paths_and_rename_pairs() {
-        let records = parse_numstats(b"1\t2\twhite space.txt\x000\t0\t\0old path\0new path\0")
-            .expect("numstat should parse");
-        assert_eq!(records.len(), 2);
-        assert_eq!(records[0].new_path.as_utf8(), Some("white space.txt"));
-        assert_eq!(
-            records[1].old_path.as_ref().unwrap().as_utf8(),
-            Some("old path")
-        );
-        assert_eq!(records[1].new_path.as_utf8(), Some("new path"));
     }
 }

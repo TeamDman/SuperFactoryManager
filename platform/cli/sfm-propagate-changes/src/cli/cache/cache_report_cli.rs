@@ -21,7 +21,6 @@ use std::fs;
 use std::path::Component;
 use std::path::Path;
 use std::path::PathBuf;
-use std::process::Command;
 
 #[path = "cache_report_owners.rs"]
 mod owner_claims;
@@ -273,20 +272,7 @@ pub(super) fn checked_existing_root(logical: &Path) -> eyre::Result<PathBuf> {
 }
 
 fn checkout_revision(root: &Path) -> eyre::Result<String> {
-    let output = Command::new("git")
-        .args([
-            "-C",
-            &root.to_string_lossy(),
-            "rev-parse",
-            "--verify",
-            "HEAD",
-        ])
-        .output()?;
-    ensure!(
-        output.status.success(),
-        "cannot read selected checkout HEAD"
-    );
-    Ok(String::from_utf8(output.stdout)?.trim().to_owned())
+    crate::git_read::head_revision(root).wrap_err("cannot read selected checkout HEAD")
 }
 
 fn unavailable_lock_reason(path: &Path, error: &eyre::Report) -> String {

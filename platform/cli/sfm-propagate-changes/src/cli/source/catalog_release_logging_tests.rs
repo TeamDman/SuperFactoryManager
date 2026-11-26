@@ -81,13 +81,23 @@ fn release_plan_logging_worker() -> Result<()> {
     assert!(expected_cache.is_absolute());
     let cwd = std::env::current_dir()?;
     let invocation_dir = InvocationDirectory::new(&cwd)?;
-    let app_home = AppHome::resolve(&invocation_dir)?;
+    let platform_dirs = ProjectDirs::from("", "teamdman", APP_CACHE_DIR_NAME);
+    let app_override = std::env::var_os(APP_HOME_ENV_VAR);
+    let app_home = AppHome::resolve(
+        &invocation_dir,
+        app_override.as_deref().map(std::path::Path::new),
+        platform_dirs.as_ref().map(ProjectDirs::config_dir),
+    )?;
     let homes = if platform_default {
         // Supply the platform default without reading a user's persisted override.
         InvocationHomes::new(app_home, Ok(CacheHome(expected_cache.clone())))
     } else {
         assert_eq!(app_home.0, cwd.join("application-home"));
-        let cache_home = CacheHome::resolve(&app_home);
+        let cache_home = CacheHome::resolve(
+            &app_home,
+            std::env::var_os(APP_CACHE_ENV_VAR).map(PathBuf::from),
+            platform_dirs.as_ref().map(ProjectDirs::cache_dir),
+        );
         InvocationHomes::new_selected(app_home, cache_home)
     };
     let cli = parse(&[

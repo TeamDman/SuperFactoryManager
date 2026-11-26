@@ -1,6 +1,7 @@
 use crate::cancellation::CancellationToken;
 use crate::cli::Cli;
 use crate::cli::Command as CliCommand;
+use crate::cli::InvocationHomes;
 use crate::cli::dependency::DependencyArgs;
 use crate::cli::dependency::DependencyCommand;
 use crate::cli::dependency::DependencySourceAcquireArgs;
@@ -17,7 +18,6 @@ use crate::jar_build::Parallelism;
 use crate::jar_build::SourceOutputCommand;
 use crate::jar_build::SourceOutputLayout;
 use crate::jar_build::SourceOutputOptions;
-use crate::paths::AppHome;
 use crate::payload_fetcher::http_fetcher;
 use crate::source_decompile::acquire_locked_decompiled_sources;
 use crate::source_git::acquire_locked_git_sources;
@@ -391,7 +391,7 @@ pub(crate) fn acquire_selected_sources(
     parallelism: Parallelism,
     java_home: Option<&Path>,
     cancellation_token: &CancellationToken,
-    app_home: &AppHome,
+    homes: &InvocationHomes,
 ) -> eyre::Result<()> {
     let platform = targets
         .iter()
@@ -419,10 +419,10 @@ pub(crate) fn acquire_selected_sources(
                 platform.first().copied(),
                 java_home,
                 token,
-                app_home,
+                homes,
             )
         },
-        |target, token| acquire_independent_source(inventory, target, token),
+        |target, token| acquire_independent_source(homes.host(), inventory, target, token),
     )
 }
 
@@ -455,6 +455,7 @@ fn coordinate_acquisition(
 }
 
 fn acquire_independent_source(
+    host: &crate::jar_build::HostEnvironment,
     inventory: &DependencyInventory,
     target: &SourceAcquisitionTarget<'_>,
     cancellation_token: &CancellationToken,
@@ -468,6 +469,7 @@ fn acquire_independent_source(
             acquire_locked_git_sources(inventory, provider, cancellation_token)
         }
         SourceProviderV3::Decompile(provider) => acquire_locked_decompiled_sources(
+            host,
             inventory,
             provider,
             cancellation_token,
@@ -554,7 +556,7 @@ fn acquire_platform_sources(
     provider: Option<&toolchain_lockfile_schema::version::v3::PlatformPipelineSourceProviderV3>,
     java_home: Option<&Path>,
     cancellation_token: &CancellationToken,
-    app_home: &AppHome,
+    homes: &InvocationHomes,
 ) -> eyre::Result<()> {
     let catalog =
         provider.and_then(|provider| provider.derived_checks.catalog_projection.as_deref());
@@ -595,13 +597,15 @@ fn acquire_platform_sources(
         )
     } else {
         (
-            jar_build::BuildSelection::Worktree(branch.into_query(app_home)?),
+            jar_build::BuildSelection::Worktree(branch.into_query(homes.app_home())?),
             None,
             None,
         )
     };
     let build = jar_build::BuildOptions {
-        app_home: app_home.clone(),
+        app_home: homes.app_home().clone(),
+        host: homes.host().clone(),
+        java_trust: homes.java_trust().clone(),
         cache_home: Some(inventory.cache_home.clone()),
         selection,
         cache_root,

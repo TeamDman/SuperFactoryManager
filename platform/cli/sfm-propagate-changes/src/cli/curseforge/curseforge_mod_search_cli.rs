@@ -37,9 +37,9 @@ impl CurseforgeModSearchArgs {
     /// # Errors
     ///
     /// Returns an error when credentials cannot be resolved or the Core API query fails.
-    pub fn invoke(self) -> eyre::Result<()> {
+    pub fn invoke(self, discovery: &crate::curseforge::CurseforgeDiscovery) -> eyre::Result<()> {
         let (key, _credential_source) =
-            CurseforgeApiSecret::resolve_core(self.api_key, self.token, self.op_secret)?;
+            CurseforgeApiSecret::resolve_core(discovery, self.api_key, self.token, self.op_secret)?;
         let client = CurseforgeHttpClient::new_core_api(key)?;
         let mods = search_mods(&client, &self.query, &self.minecraft, self.loader)?;
         print_mods(&mods)

@@ -4,7 +4,7 @@ use super::GradleLogTldrArgs;
 use super::GradleRunArgs;
 use crate::branch_targets::discover_worktree_targets;
 use crate::cli::InvocationHomes;
-use crate::cli::git::status::assert_worktrees_clean_or_autocommit_generated;
+use crate::cli::git::status::assert_worktrees_clean;
 use crate::paths::AppHome;
 use crate::paths::CacheHome;
 use crate::terminal_output::stderr_text;
@@ -1414,7 +1414,7 @@ impl GradleRunArgs {
         info!("Gradle run logs: {}", run_log_dir.display());
 
         if tasks.iter().any(GradleTask::needs_generated_preflight) {
-            assert_worktrees_clean_or_autocommit_generated(&worktrees)?;
+            assert_worktrees_clean(&worktrees)?;
         }
 
         let mut branches: Vec<BranchRun> = worktrees

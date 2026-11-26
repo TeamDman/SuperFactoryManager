@@ -42,8 +42,12 @@ impl CurseforgePopularArgs {
     /// # Errors
     ///
     /// Returns an error if the selected popularity command fails.
-    pub fn invoke(self, app_home: &AppHome) -> eyre::Result<()> {
-        self.command.invoke(app_home)
+    pub fn invoke(
+        self,
+        app_home: &AppHome,
+        discovery: &crate::curseforge::CurseforgeDiscovery,
+    ) -> eyre::Result<()> {
+        self.command.invoke(app_home, discovery)
     }
 }
 
@@ -65,12 +69,16 @@ impl CurseforgePopularCommand {
     /// # Errors
     ///
     /// Returns an error if the subcommand fails.
-    pub fn invoke(self, app_home: &AppHome) -> eyre::Result<()> {
+    pub fn invoke(
+        self,
+        app_home: &AppHome,
+        discovery: &crate::curseforge::CurseforgeDiscovery,
+    ) -> eyre::Result<()> {
         match self {
             Self::Add(args) => args.invoke(app_home),
             Self::Remove(args) => args.invoke(app_home),
             Self::List(args) => args.invoke(app_home),
-            Self::Sync(args) => args.invoke(app_home),
+            Self::Sync(args) => args.invoke(app_home, discovery),
         }
     }
 }
@@ -169,7 +177,11 @@ impl CurseforgePopularSyncArgs {
     /// # Errors
     ///
     /// Returns an error if CurseForge cannot be queried or the cache cannot be updated.
-    pub fn invoke(self, app_home: &AppHome) -> eyre::Result<()> {
+    pub fn invoke(
+        self,
+        app_home: &AppHome,
+        discovery: &crate::curseforge::CurseforgeDiscovery,
+    ) -> eyre::Result<()> {
         sync_popular_minecraft_versions(
             self.project,
             self.api_key,
@@ -177,6 +189,7 @@ impl CurseforgePopularSyncArgs {
             self.op_secret,
             self.threshold,
             app_home,
+            discovery,
         )
     }
 }
@@ -237,9 +250,11 @@ fn sync_popular_minecraft_versions(
     op_secret: Option<String>,
     threshold: u64,
     app_home: &AppHome,
+    discovery: &crate::curseforge::CurseforgeDiscovery,
 ) -> eyre::Result<()> {
     let project_id = resolve_project_id(project, app_home)?;
-    let (key, credential_source) = CurseforgeApiSecret::resolve_core(api_key, token, op_secret)?;
+    let (key, credential_source) =
+        CurseforgeApiSecret::resolve_core(discovery, api_key, token, op_secret)?;
     let core_client = CurseforgeHttpClient::new_core_api(key)?;
     let public_client = Client::builder()
         .timeout(Duration::from_mins(2))

@@ -42,11 +42,7 @@ Compact static patches reuse the existing bounded gix Histogram producer (3 cont
 
 The optional `class_evidence_path` and `class_evidence_sha256` on each JAR pair
 load `sfm:jar-class-evidence@1` from the report's bounded asset root. Evidence is
-bound to both actual JAR SHA256s before rendering. Prepare it offline with
-`scripts/prepare_class_evidence.py --manifest INPUT --output ASSET_DIRECTORY
---output-manifest NEW_INPUT --asset-prefix RELATIVE_ASSET_DIRECTORY --javap
-ABSOLUTE_PINNED_JAVAP`. Use one javap version for every baseline/candidate and
-retain the generated tool/version/hash provenance and raw output cache.
+bound to both actual JAR SHA256s before rendering. Prepare it with `sfm-propagate-changes source inspect-report-classes --manifest INPUT --asset-root ASSETS --asset-prefix classes --output-manifest NEW_INPUT --javap JAVAP`. Use a new evidence directory under the asset root and a new manifest path. Rust admits each selected JAR once and the selected JDK disassembles changed classes. The emitted manifest records the identity of each evidence file for the report renderer.
 
 The existing bounded Histogram renderer counts inserted/deleted representation
 lines. Constant-pool operand slot numbers are normalized; symbolic comments,

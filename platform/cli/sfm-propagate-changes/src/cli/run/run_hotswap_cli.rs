@@ -154,7 +154,7 @@ impl RunHotswapArgs {
                 repo_root,
                 projections,
             )?
-            .with_cache_home(homes.available_cache_home());
+            .with_invocation(homes);
         let temporary = tempfile::tempdir()?;
         let plan_path = options
             .plan_json
@@ -164,9 +164,12 @@ impl RunHotswapArgs {
         JarBuildRunTestCommand::new(
             options,
             RunTestOptions {
+                authority: None,
+                executable: homes.executable().clone(),
                 action: RunTestAction::Compile,
                 filter: None,
                 no_capture: false,
+                icon_coverage: None,
             },
             cancellation,
         )

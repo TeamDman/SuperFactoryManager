@@ -66,7 +66,7 @@ impl ControlBlock {
 
 #[derive(Clone, Debug, Eq, facet::Facet, PartialEq)]
 pub(super) struct ProjectFileDirective {
-    pub(super) expression: String,
+    pub(super) expression: Condition,
     pub(super) unless: bool,
     pub(super) output: Option<String>,
 }
@@ -76,7 +76,7 @@ enum Directive<'a> {
     Base64Output,
     NoFinalNewline,
     Crlf,
-    ProjectFile(ProjectFileDirective, Condition),
+    ProjectFile(ProjectFileDirective),
     Reference(super::source_reference::SourceReference),
     If(Condition),
     Elsif(Condition),
@@ -95,6 +95,14 @@ enum Directive<'a> {
 /// quoted literal alternatives separated by commas or `or`.
 /// A line beginning `\{%` emits a literal line beginning `{%`.
 pub(crate) fn scan(source: &str) -> eyre::Result<ScannedSource<'_>> {
+    scan_with_header(source, &[])
+}
+
+pub(super) fn scan_with_header<'a>(
+    source: &'a str,
+    header: &[ProjectFileDirective],
+) -> eyre::Result<ScannedSource<'a>> {
+    let mut known = header.iter();
     let mut template = ScannedTemplate::default();
     let mut raw = String::new();
     let mut text_line = 1;
@@ -133,7 +141,13 @@ pub(crate) fn scan(source: &str) -> eyre::Result<ScannedSource<'_>> {
             continue;
         }
 
-        let directive = parse_directive(trimmed, line_number)?;
+        let directive = if is_project_file_directive(trimmed)
+            && let Some(directive) = known.next()
+        {
+            Directive::ProjectFile(directive.clone())
+        } else {
+            parse_directive(trimmed, line_number)?
+        };
         projected = true;
         flush_text(&mut template, text_line, &mut raw);
         text_line = line_number + 1;
@@ -178,8 +192,8 @@ fn push_directive(
             template.base64_output = true;
             return Ok(());
         }
-        Directive::ProjectFile(directive, condition) => {
-            record_condition(template, &condition, line);
+        Directive::ProjectFile(directive) => {
+            record_condition(template, &directive.expression, line);
             template.file_directives.push(directive);
             return Ok(());
         }
@@ -317,15 +331,11 @@ fn parse_directive(line: &str, line_number: usize) -> eyre::Result<Directive<'_>
         ["project_file_encoding", "base64"] => Ok(Directive::Base64Output),
         [kind @ ("project_file_if" | "project_file_unless"), ..] => {
             let expression = body[kind.len()..].trim();
-            let condition = parse_condition(expression, line_number)?;
-            Ok(Directive::ProjectFile(
-                ProjectFileDirective {
-                    expression: expression.to_owned(),
-                    unless: *kind == "project_file_unless",
-                    output: None,
-                },
-                condition,
-            ))
+            Ok(Directive::ProjectFile(ProjectFileDirective {
+                expression: parse_condition(expression, line_number)?,
+                unless: *kind == "project_file_unless",
+                output: None,
+            }))
         }
         [
             kind @ ("project_file_path_if" | "project_file_path_unless"),
@@ -354,14 +364,11 @@ fn parse_directive(line: &str, line_number: usize) -> eyre::Result<Directive<'_>
                     eyre::eyre!("line {line_number}: expected one quoted output path")
                 })?;
             super::core_inputs::validate_output_path(path)?;
-            Ok(Directive::ProjectFile(
-                ProjectFileDirective {
-                    expression: expression.to_owned(),
-                    unless: *kind == "project_file_path_unless",
-                    output: Some(path.to_owned()),
-                },
-                condition,
-            ))
+            Ok(Directive::ProjectFile(ProjectFileDirective {
+                expression: condition,
+                unless: *kind == "project_file_path_unless",
+                output: Some(path.to_owned()),
+            }))
         }
         [kind @ ("issue" | "pr" | "discussion"), number] => Ok(Directive::Reference(
             super::source_reference::SourceReference::parse(kind, None, number)?,
@@ -432,7 +439,7 @@ pub(super) fn project_file_directive(
     line_number: usize,
 ) -> eyre::Result<ProjectFileDirective> {
     match parse_directive(line.trim_end(), line_number)? {
-        Directive::ProjectFile(directive, _) => Ok(directive),
+        Directive::ProjectFile(directive) => Ok(directive),
         _ => Err(eyre::eyre!(
             "line {line_number}: expected a project file directive"
         )),

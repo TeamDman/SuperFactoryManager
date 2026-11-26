@@ -84,6 +84,7 @@ pub(crate) fn select_jdk_source<'a>(
 /// caller-owned so tests and future offline entry points can use the same
 /// policy without changing process-global environment variables.
 pub(crate) fn resolve_java_for_lockfile(
+    host: &crate::jar_build::HostEnvironment,
     explicit_java_home: Option<&Path>,
     pins: Option<&[JdkPinV4]>,
     required_major: u32,
@@ -92,12 +93,12 @@ pub(crate) fn resolve_java_for_lockfile(
 ) -> eyre::Result<ResolvedJava> {
     let platform = host_jbrsdk_platform().unwrap_or("unsupported-host");
     match select_jdk_source(explicit_java_home, pins, required_major, platform)? {
-        JdkSource::Explicit(home) => resolve_java(Some(home), required_major),
-        JdkSource::LegacyDiscovery => resolve_java(None, required_major),
+        JdkSource::Explicit(home) => resolve_java(host, Some(home), required_major),
+        JdkSource::LegacyDiscovery => resolve_java(host, None, required_major),
         JdkSource::Pinned { pin, artifact } => {
             let home =
                 jdk_artifact_cache::acquire_pinned_jbrsdk_zip(pin, artifact, cache_root, offline)?;
-            resolve_pinned_java_from_verified_home(&home, pin, artifact)
+            resolve_pinned_java_from_verified_home(host, &home, pin, artifact)
         }
     }
 }
@@ -105,11 +106,12 @@ pub(crate) fn resolve_java_for_lockfile(
 /// Use only after the caller has authenticated and holds the pinned SDK image.
 /// This checks the live java/javac identity without acquiring the archive again.
 pub(crate) fn resolve_pinned_java_from_verified_home(
+    host: &crate::jar_build::HostEnvironment,
     home: &Path,
     pin: &JdkPinV4,
     artifact: &JdkArtifactV4,
 ) -> eyre::Result<ResolvedJava> {
-    let jdk = JdkInstallation::from_home(home, "exact JBRSDK lockfile pin".to_owned())?;
+    let jdk = JdkInstallation::from_home(host, home, "exact JBRSDK lockfile pin".to_owned())?;
     verify_pinned_runtime(&jdk, pin)?;
     let mut resolved = jdk.into_resolved_java();
     "lockfile-pin".clone_into(&mut resolved.selection);
@@ -122,30 +124,32 @@ pub(crate) fn resolve_pinned_java_from_verified_home(
 /// Preserve that rule for legacy release locks while using the same exact SDK
 /// catalog when present; reading the catalog never migrates lockfile contents.
 pub(crate) fn resolve_exact_java_for_minecraft_dir(
+    host: &crate::jar_build::HostEnvironment,
     minecraft_dir: &Path,
     required_major: u32,
     explicit_java_home: Option<&Path>,
     cache_home: &CacheHome,
 ) -> eyre::Result<ResolvedJava> {
     if let Some(home) = explicit_java_home {
-        return resolve_exact_java_at_home(required_major, home);
+        return resolve_exact_java_at_home(host, required_major, home);
     }
     let lockfile_path = minecraft_dir.join("sfm-toolchain.lock.json");
     let input = fs::read_to_string(&lockfile_path)
         .wrap_err_with(|| format!("Failed to read {}", lockfile_path.display()))?;
     let pins = toolchain_lockfile_schema::read_jdk_pins(&input)?;
     let Some(pins) = pins else {
-        return resolve_exact_java(required_major);
+        return resolve_exact_java(host, required_major);
     };
     let cache_root = cache_home.0.join("minecraft-toolchain").join("jbrsdk");
-    resolve_java_for_lockfile(None, Some(&pins), required_major, &cache_root, false)
+    resolve_java_for_lockfile(host, None, Some(&pins), required_major, &cache_root, false)
 }
 
 pub(crate) fn resolve_exact_java_at_home(
+    host: &crate::jar_build::HostEnvironment,
     required_major: u32,
     home: &Path,
 ) -> eyre::Result<ResolvedJava> {
-    let resolved = resolve_java(Some(home), required_major)?;
+    let resolved = resolve_java(host, Some(home), required_major)?;
     if resolved.major_version != required_major {
         eyre::bail!(
             "Java {} is required for this Prism runtime, but --java-home resolved Java {}",
@@ -209,16 +213,18 @@ fn pinned_runtime_identity_matches(version_output: &str, pin: &JdkPinV4) -> bool
 }
 
 #[instrument]
-pub(crate) fn list_jdks() -> eyre::Result<Vec<JdkInstallation>> {
-    let jdk_homes = discover_jdk_homes();
+pub(crate) fn list_jdks(
+    host: &crate::jar_build::HostEnvironment,
+) -> eyre::Result<Vec<JdkInstallation>> {
+    let jdk_homes = discover_jdk_homes(host);
     let (home_results, path_result) = rayon::join(
         || {
             jdk_homes
                 .into_par_iter()
-                .map(|(home, source)| JdkInstallation::from_home(&home, source))
+                .map(|(home, source)| JdkInstallation::from_home(host, &home, source))
                 .collect::<Vec<_>>()
         },
-        JdkInstallation::from_path,
+        || JdkInstallation::from_path(host),
     );
 
     let mut jdks = Vec::with_capacity(home_results.len() + 1);
@@ -234,18 +240,19 @@ pub(crate) fn list_jdks() -> eyre::Result<Vec<JdkInstallation>> {
 
 #[instrument]
 pub(crate) fn resolve_java(
+    host: &crate::jar_build::HostEnvironment,
     explicit_java_home: Option<&Path>,
     required_major: u32,
 ) -> eyre::Result<ResolvedJava> {
     if let Some(home) = explicit_java_home {
-        let jdk = JdkInstallation::from_home(home, "--java-home".to_string())?;
+        let jdk = JdkInstallation::from_home(host, home, "--java-home".to_string())?;
         ensure_jdk_meets_requirement(&jdk, required_major)?;
         let mut resolved = jdk.into_resolved_java();
         "explicit-java-home".clone_into(&mut resolved.selection);
         return Ok(resolved);
     }
 
-    let jdks = list_jdks()?;
+    let jdks = list_jdks(host)?;
     if let Some(jdk) = select_jdk(&jdks, required_major) {
         return Ok(jdk.clone().into_resolved_java());
     }
@@ -271,8 +278,11 @@ pub(crate) fn resolve_java(
 }
 
 #[instrument]
-pub(crate) fn resolve_exact_java(required_major: u32) -> eyre::Result<ResolvedJava> {
-    let jdks = list_jdks()?;
+pub(crate) fn resolve_exact_java(
+    host: &crate::jar_build::HostEnvironment,
+    required_major: u32,
+) -> eyre::Result<ResolvedJava> {
+    let jdks = list_jdks(host)?;
     if let Some(jdk) = jdks.iter().find(|jdk| jdk.major_version == required_major) {
         return Ok(jdk.clone().into_resolved_java());
     }
@@ -415,20 +425,20 @@ fn dedup_jdks(jdks: Vec<JdkInstallation>) -> Vec<JdkInstallation> {
 }
 
 #[instrument]
-fn discover_jdk_homes() -> Vec<(PathBuf, String)> {
+fn discover_jdk_homes(host: &crate::jar_build::HostEnvironment) -> Vec<(PathBuf, String)> {
     let mut homes = Vec::new();
-    if let Some(user_profile) = env_path("USERPROFILE").or_else(|| env_path("HOME")) {
+    if let Some(user_profile) = env_path(host, "USERPROFILE").or_else(|| env_path(host, "HOME")) {
         push_child_directories(&mut homes, &user_profile.join(".jdks"), "user .jdks");
     }
     for variable in ["JAVA_HOME", "JDK_HOME"] {
-        if let Some(path) = env_path(variable) {
+        if let Some(path) = env_path(host, variable) {
             homes.push((path, variable.to_string()));
         }
     }
 
     if cfg!(windows) {
         for variable in ["ProgramFiles", "ProgramFiles(x86)"] {
-            if let Some(root) = env_path(variable) {
+            if let Some(root) = env_path(host, variable) {
                 for directory in ["Java", "Eclipse Adoptium", "Microsoft", "JetBrains"] {
                     push_child_directories(
                         &mut homes,
@@ -464,15 +474,19 @@ fn jdk_home_has_executables(home: &Path) -> bool {
     java_executable_for_home(home).is_file() && javac_executable_for_home(home).is_file()
 }
 
-fn env_path(name: &str) -> Option<PathBuf> {
-    env::var_os(name)
+fn env_path(host: &crate::jar_build::HostEnvironment, name: &str) -> Option<PathBuf> {
+    host.value(name)
         .filter(|value| !value.as_os_str().is_empty())
         .map(PathBuf::from)
 }
 
 impl JdkInstallation {
     #[instrument]
-    fn from_home(home: &Path, source: String) -> eyre::Result<Self> {
+    fn from_home(
+        host: &crate::jar_build::HostEnvironment,
+        home: &Path,
+        source: String,
+    ) -> eyre::Result<Self> {
         let runtime_executable = java_executable_for_home(home);
         let compiler_executable = javac_executable_for_home(home);
         if !runtime_executable.is_file() {
@@ -482,6 +496,7 @@ impl JdkInstallation {
             eyre::bail!("{} does not exist", compiler_executable.display());
         }
         Self::from_parts(
+            host,
             Some(home.to_path_buf()),
             runtime_executable,
             compiler_executable,
@@ -490,23 +505,39 @@ impl JdkInstallation {
     }
 
     #[instrument(level = "debug")]
-    fn from_path() -> eyre::Result<Self> {
+    fn from_path(host: &crate::jar_build::HostEnvironment) -> eyre::Result<Self> {
+        let executable = |name: &str| -> eyre::Result<PathBuf> {
+            let name = if cfg!(windows) {
+                format!("{name}.exe")
+            } else {
+                name.to_owned()
+            };
+            host.search_directories
+                .iter()
+                .map(|dir| dir.join(&name))
+                .find(|file| file.is_file())
+                .ok_or_else(|| eyre::eyre!("{name} was absent from the invocation's PATH"))
+        };
         Self::from_parts(
+            host,
             None,
-            PathBuf::from(if cfg!(windows) { "java.exe" } else { "java" }),
-            PathBuf::from(if cfg!(windows) { "javac.exe" } else { "javac" }),
+            executable("java")?,
+            executable("javac")?,
             "PATH".to_string(),
         )
     }
 
     #[instrument]
     fn from_parts(
+        host: &crate::jar_build::HostEnvironment,
         home: Option<PathBuf>,
         runtime_executable: PathBuf,
         compiler_executable: PathBuf,
         source: String,
     ) -> eyre::Result<Self> {
-        let output = Command::new(&runtime_executable)
+        let mut command = Command::new(&runtime_executable);
+        host.configure_java_process(&mut command);
+        let output = command
             .arg("-version")
             .output()
             .wrap_err_with(|| format!("Failed to run {} -version", runtime_executable.display()))?;
@@ -518,7 +549,7 @@ impl JdkInstallation {
             );
         }
 
-        let version_output = String::from_utf8_lossy(&output.stderr).trim().to_string();
+        let version_output = java_version_banner(&output.stderr);
         let major_version = parse_java_major_version(&version_output)
             .ok_or_else(|| eyre::eyre!("Could not parse Java version from: {version_output}"))?;
         let lower_home = home
@@ -567,10 +598,29 @@ fn canonicalize_existing(path: &Path) -> eyre::Result<PathBuf> {
     Ok(path.to_path_buf())
 }
 
+fn java_version_banner(stderr: &[u8]) -> String {
+    // SDK cache identities include the banner's original line endings.
+    String::from_utf8_lossy(stderr)
+        .split_inclusive('\n')
+        .filter(|line| {
+            ![
+                "Picked up JAVA_TOOL_OPTIONS:",
+                "Picked up _JAVA_OPTIONS:",
+                "NOTE: Picked up JDK_JAVA_OPTIONS:",
+            ]
+            .iter()
+            .any(|prefix| line.starts_with(prefix))
+        })
+        .collect::<String>()
+        .trim()
+        .to_owned()
+}
+
 #[cfg(test)]
 mod tests {
     use super::JdkInstallation;
     use super::JdkSource;
+    use super::java_version_banner;
     use super::parse_java_major_version;
     use super::push_child_directories;
     use super::select_jdk;
@@ -580,6 +630,28 @@ mod tests {
     use std::fs;
     use std::path::Path;
     use std::path::PathBuf;
+
+    #[test]
+    fn version_banner_preserves_sdk_identity_and_omits_jvm_override_notices() {
+        for newline in ["\r\n", "\n"] {
+            let banner = ["openjdk version \"21.0.11\"", "Runtime Environment", "VM"].join(newline);
+            assert_eq!(
+                java_version_banner(format!("{banner}{newline}").as_bytes()),
+                banner
+            );
+            let with_notices = [
+                "NOTE: Picked up JDK_JAVA_OPTIONS: option-one",
+                "Picked up JAVA_TOOL_OPTIONS: option-two",
+                "openjdk version \"21.0.11\"",
+                "Picked up _JAVA_OPTIONS: option-three",
+                "Runtime Environment",
+                "VM",
+                "",
+            ]
+            .join(newline);
+            assert_eq!(java_version_banner(with_notices.as_bytes()), banner);
+        }
+    }
 
     #[test]
     fn parses_java_major_versions() {

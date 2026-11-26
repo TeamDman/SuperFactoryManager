@@ -80,7 +80,9 @@ impl JarCommand {
             JarCommand::Compare(args) => {
                 args.invoke(cancellation_token, invocation_dir, homes.app_home())
             }
-            JarCommand::CleanLoaderProbe(args) => args.invoke(cancellation_token, invocation_dir),
+            JarCommand::CleanLoaderProbe(args) => {
+                args.invoke(homes, cancellation_token, invocation_dir)
+            }
             JarCommand::AuditArtifacts(args) => args.invoke(
                 cancellation_token,
                 invocation_dir,

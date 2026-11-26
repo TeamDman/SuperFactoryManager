@@ -4,6 +4,8 @@ use crate::cancellation::CancellationToken;
 use crate::release_review_capture_io;
 use crate::release_review_capture_io::CaptureBudget;
 use crate::release_review_git;
+use crate::release_review_git::open_review_repository;
+use crate::release_review_git::read_pinned_blob;
 use crate::release_review_ledger::Document;
 use crate::release_review_ledger::GitReference;
 use crate::release_review_ledger::ReviewLedger;
@@ -23,7 +25,6 @@ use std::collections::BTreeSet;
 use std::iter::once;
 use std::path::Path;
 use std::path::PathBuf;
-use std::str::from_utf8;
 use std::time::Instant;
 
 #[derive(Debug, Facet)]
@@ -290,6 +291,7 @@ fn hydrate_history(
     diagnostics: &mut Vec<String>,
 ) -> eyre::Result<()> {
     let budget = CaptureBudget::new(cancellation);
+    let mut repositories = BTreeMap::new();
     let contents: BTreeMap<_, _> = ledger
         .evidence
         .contents
@@ -336,7 +338,16 @@ fn hydrate_history(
             let (Some(root), None) = (candidates.next(), candidates.next()) else {
                 return Err(eyre!("unknown or ambiguous historical Git repository"));
             };
-            match read_historical_git(&budget, root, storage_path, reference) {
+            let bytes = (|| {
+                let repo = match repositories.entry(root) {
+                    std::collections::btree_map::Entry::Occupied(entry) => entry.into_mut(),
+                    std::collections::btree_map::Entry::Vacant(entry) => {
+                        entry.insert(open_review_repository(root)?)
+                    }
+                };
+                read_historical_git(&budget, repo, storage_path, reference)
+            })();
+            match bytes {
                 Ok(bytes) => {
                     if session::sha256(&bytes) != evidence.sha256 {
                         return Err(eyre!("historical Git evidence hash mismatch"));
@@ -362,28 +373,23 @@ fn hydrate_history(
 
 fn read_historical_git(
     budget: &CaptureBudget,
-    root: &Path,
+    repo: &gix::Repository,
     path: &str,
     reference: &GitReference,
 ) -> eyre::Result<Vec<u8>> {
-    let address = format!("{}:{path}", reference.commit);
-    let actual = budget.git(
-        root,
-        &["rev-parse", "--verify", "--end-of-options", &address],
-        None,
-        1024,
-    )?;
-    if from_utf8(&actual)?.trim() != reference.blob {
-        return Err(eyre!(
-            "historical Git commit/path does not identify the recorded blob"
-        ));
-    }
-    budget.git(
-        root,
-        &["cat-file", "blob", &reference.blob],
-        None,
-        release_review_capture_io::FILE_LIMIT,
-    )
+    budget.check()?;
+    let commit = gix::ObjectId::from_hex(reference.commit.as_bytes())?;
+    let tree = repo.find_commit(commit)?.tree()?;
+    budget.check()?;
+    let bytes = read_pinned_blob(
+        &tree,
+        path.as_bytes(),
+        &reference.blob,
+        Some(release_review_capture_io::FILE_LIMIT),
+    )?
+    .ok_or_else(|| eyre!("historical Git commit/path does not identify the recorded blob"))?;
+    budget.check()?;
+    Ok(bytes)
 }
 
 fn add_history(
@@ -445,36 +451,15 @@ fn add_history(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::git_fixture;
     use crate::review_session_v2 as comments;
-    use std::process::Command;
-
-    fn git(root: &Path, args: &[&str]) -> String {
-        let output = Command::new("git")
-            .arg("-C")
-            .arg(root)
-            .args(args)
-            .output()
-            .unwrap();
-        assert!(
-            output.status.success(),
-            "{}",
-            String::from_utf8_lossy(&output.stderr)
-        );
-        String::from_utf8(output.stdout).unwrap().trim().into()
-    }
 
     fn fixture() -> (tempfile::TempDir, ReviewLedger) {
         let root = tempfile::tempdir().unwrap();
-        git(root.path(), &["init", "--quiet"]);
-        git(root.path(), &["config", "user.name", "Review test"]);
-        git(
-            root.path(),
-            &["config", "user.email", "review@example.invalid"],
-        );
+        git_fixture::init(root.path());
         std::fs::write(root.path().join("A.java"), "class A { int x = 1; }\r\n").unwrap();
-        git(root.path(), &["add", "A.java"]);
-        git(root.path(), &["commit", "--quiet", "-m", "baseline"]);
-        let before = git(root.path(), &["rev-parse", "HEAD"]);
+        git_fixture::stage(root.path(), "A.java");
+        let before = git_fixture::commit(root.path(), "baseline");
         let mut state = review::parse(include_str!(
             "../../../../docs/architecture/fixtures/release-review-v1.json"
         ))
@@ -526,9 +511,8 @@ mod tests {
         std::fs::write(root.path().join("A.java"), "class A { int x = 2; }\r\n").unwrap();
         std::fs::write(root.path().join("review.json"), "original evidence").unwrap();
         std::fs::write(root.path().join("copy.json"), "export evidence").unwrap();
-        git(root.path(), &["add", "."]);
-        git(root.path(), &["commit", "--quiet", "-m", "candidate"]);
-        ledger.targets[0].after_commit = Some(git(root.path(), &["rev-parse", "HEAD"]));
+        git_fixture::stage(root.path(), ".");
+        ledger.targets[0].after_commit = Some(git_fixture::commit(root.path(), "candidate"));
         ledger.targets[0].after_kind = "git".into();
         let serialized = ledger::to_json(&ledger).unwrap();
         let resolution = resolve(
@@ -572,7 +556,7 @@ mod tests {
     fn historical_git_requires_commit_path_membership_not_only_an_existing_blob() {
         let (root, ledger) = fixture();
         let commit = &ledger.targets[0].before_commit;
-        let blob = git(root.path(), &["rev-parse", &format!("{commit}:A.java")]);
+        let blob = git_fixture::object_at(root.path(), commit.as_str(), "A.java").to_string();
         let reference = GitReference {
             repository_id: "fixture".into(),
             commit: commit.clone(),
@@ -584,32 +568,59 @@ mod tests {
             sha256: String::new(),
             git: Some(reference.clone()),
         };
+        let repo = open_review_repository(root.path()).unwrap();
         let budget = CaptureBudget::new(&CancellationToken::new());
-        assert!(read_historical_git(&budget, root.path(), &evidence.path, &reference).is_ok());
+        assert!(read_historical_git(&budget, &repo, &evidence.path, &reference).is_ok());
         evidence.path = "Missing.java".into();
-        assert!(read_historical_git(&budget, root.path(), &evidence.path, &reference).is_err());
+        assert!(read_historical_git(&budget, &repo, &evidence.path, &reference).is_err());
         evidence.path = "A.java".into();
+        let tree = repo.head_commit().unwrap().tree().unwrap();
+        assert!(
+            read_pinned_blob(&tree, evidence.path.as_bytes(), &reference.blob, Some(1)).is_err()
+        );
+        let replacement = repo.write_blob(b"unrelated bytes").unwrap();
+        git_fixture::point_ref(
+            root.path(),
+            &format!("refs/replace/{}", reference.blob),
+            &replacement.to_string(),
+        );
+        let mut config = std::fs::OpenOptions::new()
+            .append(true)
+            .open(root.path().join(".git/config"))
+            .unwrap();
+        std::io::Write::write_all(&mut config, b"\n[core]\n\tuseReplaceRefs = false\n").unwrap();
+        drop(config);
+        let pinned = open_review_repository(root.path()).unwrap();
+        assert_eq!(
+            read_historical_git(&budget, &pinned, "A.java", &reference).unwrap(),
+            std::fs::read(root.path().join("A.java")).unwrap()
+        );
         let mut wrong_blob = reference;
         wrong_blob.blob = "a".repeat(40);
-        assert!(read_historical_git(&budget, root.path(), &evidence.path, &wrong_blob).is_err());
+        assert!(read_historical_git(&budget, &repo, &evidence.path, &wrong_blob).is_err());
     }
 
     #[test]
     fn separate_git_storage_restores_original_non_git_identity() {
         let (root, mut ledger) = fixture();
         let commit = ledger.targets[0].before_commit.clone();
-        let body = git(root.path(), &["show", &format!("{commit}:A.java")]);
-        // git helper trims output: use exact blob bytes for the content digest.
+        let body = std::fs::read(root.path().join("A.java")).unwrap();
         let token = CancellationToken::new();
         let budget = CaptureBudget::new(&token);
-        let blob = git(root.path(), &["rev-parse", &format!("{commit}:A.java")]);
+        let blob = git_fixture::object_at(root.path(), commit.as_str(), "A.java").to_string();
         let reference = GitReference {
             repository_id: "fixture".into(),
             commit: commit.clone(),
             blob: blob.clone(),
         };
-        let bytes = read_historical_git(&budget, root.path(), "A.java", &reference).unwrap();
-        assert!(String::from_utf8_lossy(&bytes).starts_with(&body));
+        let bytes = read_historical_git(
+            &budget,
+            &open_review_repository(root.path()).unwrap(),
+            "A.java",
+            &reference,
+        )
+        .unwrap();
+        assert_eq!(bytes, body);
         let original = Document {
             revision_id: "historical-disk-capture".into(),
             path: "before-rename.java".into(),

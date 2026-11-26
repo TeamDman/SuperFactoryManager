@@ -1,10 +1,14 @@
 # sfm-propagate-changes
 
-(note that this readme was written before the rust code was written, so it is more eager and may be out of date.)
-
-This tool is responsible for executing the git merge commands that apply changes to later versions of Minecraft.
+This CLI renders Minecraft projections from the SFM source tree, builds their JARs, and compares release candidates with published artifacts.
 
 ## Rust parser and serialization baseline
+
+Run `sfm-propagate-changes dev check` from the checkout to check dependency
+policy, formatting, Clippy, the all-feature build and tests, and the final
+default-feature build. Cargo uses locked, offline dependencies. Each stage
+reports its duration. Use `--jobs` to bound workers and `--timeout-secs` to
+bound each stage.
 
 The CLI uses the published `teamy-facet` family at `0.50.0-rc.7` and
 `teamy-figue` at `6.0.0-rc.2`, matching Cloud-Terrastodon revision
@@ -15,14 +19,6 @@ CSV support comes from `TeamDman/facet-format` revision
 `1bd90d49eb0d9f78d00b14ba85d79612dd78c927` because there is no published
 `teamy-facet-csv` package. Its sibling-path dependencies are patched to the same
 published Teamy reflection/format packages rather than a second reflection identity.
-
-Styx has no published Teamy adapter for this baseline. The private
-`crates/sfm-styx-state` package therefore retains the previous immutable Styx
-source solely to preserve existing `state.styx` bytes and schema. Its old Facet
-types are private wire types; only an owned status and strings cross into the
-CLI. Compatibility tests compare both statuses and escaped/Unicode paths to the
-original state schema and path proxy. The Java Vox artifact baseline is independent
-of the Rust parser graph and is unchanged by this migration.
 
 The JSON baseline no longer exposes the old `JsonWeavyPlan` optimization. The
 dependency-index reader uses typed `facet_json::from_str` for retained records;
@@ -186,59 +182,5 @@ resolutions that modify the CLI), any later CLI source tree that differs from `1
 `@MCVersionDependentBehaviour` declaration. Propagation merges whose CLI tree exactly matches a
 parent are treated as expected propagation, not warnings. The audit is advisory so existing Java
 surface-area debt remains visible without blocking unrelated work.
-
-For example:
-
-Exists:
-
-- `C:\sfm\repos\1.19.2\` (repo root)
-- `C:\sfm\repos\1.19.4\` (git worktree)
-- `C:\sfm\repos\1.20\` (git worktree)
-
-Changes:
-
-- `C:\sfm\repos\1.19.2\platform\minecraft\src\SFM.java` is modified
-
-Propagation:
-
-- `sfm-propagate-changes repo-root set C:\sfm\repos\1.19.2`
-    - The canonicalized path is saved to `$SFM_PROPAGATE_CHANGES_HOME\repo_root.txt`
-- `sfm-propagate-changes.exe` is ran
-    - `$SFM_PROPAGATE_CHANGES_HOME\repo_root.txt` is read to identify the repo root
-    - The set of branches (repo root + worktrees) is determined
-    - Non-version worktrees such as feature branches are skipped; only semver-like Minecraft version branches participate in propagation
-    - The branches are sorted by semver
-    - If there are any uncommitted changes in any of the branches, bail
-    - The branches are merged via sliding window size 2, oldest to newest
-        - 1.19.2 is merged into 1.19.4
-        - if there are any merge conflicts: bail informing user to manually resolve conflicts
-        - merge commit
-        - 1.19.4 is merged into 1.20
-        - if there are any merge conflicts: bail informing user to manually resolve conflicts
-        - merge commit
-
-Note that if there is a merge conflict and the user's resolution of the merge conflict results in no files being changed in the merged-into repo, then an empty commit is necessary to complete the merge.
-
-So it's like
-
-```rust
-enum State {
-    Idle,
-    MergingWithConflict {
-        source: (BranchName, PathBuf),
-        dest: (BranchName, PathBuf)
-    }
-}
-```
-
-The state is saved to `$SFM_PROPAGATE_CHANGES_HOME/state.json`
-
-When the CLI is ran, if the state is `Idle`, then it will initiate the merge oldest to newest behaviour.
-If during that behaviour a merge conflict is detected, then the state is updated to MergingWithConflict and the program bails.
-
-When the CLI is ran, if the state is `MergingWithConflicts`, then it will check if there are any remaining merge conflicts.
-If merging with any conflicts, it will bail indicating that the user needs to resolve the conflicts.
-If merging with no conflicts, then it will commit using a commit message like "Propagate changes: merge 1.19.2 into 1.19.4"
-If not in the middle of a merge, change state to Idle and start over.
 
 The report class explorer is losslessly DEFLATE-compressed in the single HTML using the existing ZIP dependency. JavaScript expands it locally with `DecompressionStream`, verifies the expanded size and SHA-256, and enforces a 32 MiB expansion budget. Full package/class navigation and class/debug details require JavaScript and a compatible browser. Without JavaScript or expansion support, the ten-projection status summary, representative instruction diff, authored source diffs, all captures and full JAR provenance remain readable. The optional pinned Monaco viewer is still desktop-only; mobile uses the expanded static diffs. No game evidence is fetched or rebuilt.

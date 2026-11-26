@@ -35,6 +35,14 @@ pub struct SourceArgs {
 pub enum SourceCommand {
     /// Prepare comparison roots and representation children for the in-game Explorer.
     InspectPrepare(super::inspection_cli::InspectionArgs),
+    /// Prepare class evidence for the JAR pairs in a release-report manifest.
+    InspectReportClasses(super::inspection_cli::InspectionReportClassesArgs),
+    /// Compare two release projections and their built JARs in Explorer.
+    InspectRelease(super::inspection_cli::InspectionReleaseArgs),
+    /// Exercise the native inspection pipeline and headless Java probes.
+    InspectQualify(super::inspection_cli::InspectionQualifyArgs),
+    /// Run focused JUnit workspace tests against a native Java build.
+    InspectWorkspaceTests(super::inspection_cli::InspectionWorkspaceTestsArgs),
     /// Prepare reusable comparison evidence, captured sides and the HTML viewer.
     ComparePrepare(SourceComparisonArgs),
     /// Query declared issue relevance for one file in an explicitly selected input.
@@ -75,7 +83,11 @@ impl SourceArgs {
         homes: &InvocationHomes,
     ) -> Result<CliOutput> {
         match self.command {
-            SourceCommand::InspectPrepare(args) => args.invoke(cancellation),
+            SourceCommand::InspectPrepare(args) => args.invoke(cancellation, invocation_dir),
+            SourceCommand::InspectReportClasses(args) => args.invoke(cancellation, invocation_dir),
+            SourceCommand::InspectRelease(args) => args.invoke(cancellation, invocation_dir),
+            SourceCommand::InspectQualify(args) => args.invoke(cancellation, invocation_dir),
+            SourceCommand::InspectWorkspaceTests(args) => args.invoke(cancellation, invocation_dir),
             SourceCommand::ComparePrepare(args) => args.invoke(cancellation, invocation_dir),
             SourceCommand::References(args) => args.invoke(cancellation),
             SourceCommand::ReleaseReport(args) => args.invoke(cancellation),

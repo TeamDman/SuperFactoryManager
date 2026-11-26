@@ -61,6 +61,7 @@ fn targeted_refresh_updates_only_cc_tweaked_in_injected_cache() {
     let bytes = b"refreshed CC:Tweaked bytes".to_vec();
 
     let reports = refresh_dependencies(
+        &Default::default(),
         inventory,
         Some("cc-tweaked"),
         &CancellationToken::new(),
@@ -117,6 +118,7 @@ fn platform_only_target_has_no_refreshable_remote_artifacts() {
     artifact.provenance = ArtifactProvenanceV3::ToolchainGenerated;
     artifact.url = None;
     let error = refresh_dependencies(
+        &Default::default(),
         inventory,
         Some("minecraft"),
         &CancellationToken::new(),

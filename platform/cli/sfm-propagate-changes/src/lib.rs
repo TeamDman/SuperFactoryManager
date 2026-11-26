@@ -16,6 +16,8 @@ pub(crate) mod dependency_inventory;
 pub(crate) mod dependency_locked_sources;
 pub(crate) mod dependency_sources;
 mod file_identity;
+#[cfg(test)]
+pub(crate) mod git_fixture;
 pub(crate) mod git_read;
 pub mod github_issue_tracker_url;
 pub mod github_username;
@@ -51,7 +53,6 @@ pub mod panic;
 pub mod paths;
 pub(crate) mod payload_fetcher;
 pub mod prism;
-pub mod propagate;
 pub mod raw_gradle_properties_document;
 pub mod release_report;
 pub mod release_review_capture;
@@ -96,7 +97,6 @@ pub(crate) mod source_maven;
 pub mod source_projection;
 pub(crate) mod source_provider;
 mod startup_argv;
-pub mod state;
 pub mod syntax_highlight;
 pub mod terminal_output;
 pub mod toolchain_lockfile_schema;
@@ -177,7 +177,7 @@ pub fn main() -> eyre::Result<ExitCode> {
             .build(),
     )
     .run();
-    let cli: Cli = match startup_argv::finish_parse(parsed)? {
+    let mut cli: Cli = match startup_argv::finish_parse(parsed)? {
         ControlFlow::Continue(cli) => cli,
         ControlFlow::Break(exit_code) => return Ok(exit_code),
     };
@@ -188,15 +188,96 @@ pub fn main() -> eyre::Result<ExitCode> {
 
     let cwd = env::current_dir()?;
     let invocation_dir = InvocationDirectory::new(&cwd)?;
-    let app_home = paths::AppHome::resolve(&invocation_dir)?;
-    let cache_home = paths::CacheHome::resolve(&app_home);
-    let homes = cli::InvocationHomes::new_selected(app_home, cache_home);
-
-    logging::init_logging(
-        &cli.logging_config(&invocation_dir, &homes)?,
-        &cancellation_token,
+    let platform_dirs =
+        directories_next::ProjectDirs::from("", "teamdman", paths::APP_HOME_DIR_NAME);
+    let app_override = env::var_os(paths::APP_HOME_ENV_VAR);
+    let app_home = paths::AppHome::resolve(
+        &invocation_dir,
+        app_override.as_deref().map(std::path::Path::new),
+        platform_dirs
+            .as_ref()
+            .map(directories_next::ProjectDirs::config_dir),
     )?;
+    let cache_home = paths::CacheHome::resolve(
+        &app_home,
+        env::var_os(paths::APP_CACHE_ENV_VAR).map(std::path::PathBuf::from),
+        platform_dirs
+            .as_ref()
+            .map(directories_next::ProjectDirs::cache_dir),
+    );
+    let mut host = jar_build::HostEnvironment::default();
+    let java_trust = jar_build::java_trust::JavaTrustConfig::from_variables(
+        env::vars_os().inspect(|(name, value)| host.observe(name, value)),
+    );
+    let temporary_directory = env::temp_dir();
+    host.select_paths(invocation_dir.as_path(), temporary_directory.clone());
+    let search_path = host.value("PATH").unwrap_or_default();
+    let legacy_definition_pipeline = env::var_os("SFM_JAVA_DEFINITION_PIPELINE")
+        .is_some_and(|value| value.eq_ignore_ascii_case("legacy"));
+    let homes = cli::InvocationHomes::new_selected(app_home, cache_home)
+        .with_build_environment(host, java_trust)
+        .with_executable(env::current_exe()?)
+        .with_process_options(search_path, legacy_definition_pipeline);
+
+    let discovery_inputs = |inherit: bool| {
+        let key = if inherit {
+            env::var_os(curseforge::CURSEFORGE_CORE_API_KEY_ENV_VAR)
+        } else {
+            None
+        };
+        curseforge::CurseforgeDiscovery::new(
+            key.as_deref(),
+            platform_dirs
+                .as_ref()
+                .map(directories_next::ProjectDirs::data_local_dir),
+        )
+    };
+    let homes = match &mut cli.command {
+        cli::Command::Container(args)
+            if matches!(&args.command, cli::container::ContainerCommand::Build(_)) =>
+        {
+            let home = env::var_os("CARGO_HOME")
+                .map(|path| invocation_dir.as_path().join(path))
+                .or_else(|| {
+                    directories_next::UserDirs::new().map(|dirs| dirs.home_dir().join(".cargo"))
+                });
+            homes.with_container_cargo_home(home)
+        }
+        cli::Command::Modrinth(args) => {
+            args.supply_token(|| env::var_os(modrinth::MODRINTH_TOKEN_ENV_VAR));
+            homes
+        }
+        cli::Command::Curseforge(args) => {
+            homes.with_discovery(discovery_inputs(args.inherits_discovery_key()))
+        }
+        cli::Command::Dependency(args) => match &args.command {
+            cli::dependency::DependencyCommand::Add(add) if add.curseforge_project.is_some() => {
+                homes.with_discovery(discovery_inputs(add.curseforge_api_key.is_none()))
+            }
+            cli::dependency::DependencyCommand::Refresh(_) => {
+                homes.with_discovery(discovery_inputs(true))
+            }
+            _ => homes,
+        },
+        cli::Command::Github(_) => homes.with_github_notes_directory(temporary_directory),
+        _ => homes,
+    };
+
+    let mut logging = cli.logging_config(&invocation_dir, &homes)?;
+    logging.environment = logging::LoggingEnvironment {
+        rust_log: env::var("RUST_LOG").ok(),
+        terminal_color: std::io::IsTerminal::is_terminal(&std::io::stderr())
+            && env::var_os("NO_COLOR").is_none(),
+        tracy_requested: env::var("SFM_ENABLE_TRACY_LAYER").is_ok_and(|value| {
+            matches!(
+                value.trim().to_ascii_lowercase().as_str(),
+                "1" | "true" | "yes" | "on"
+            )
+        }),
+    };
+    logging::init_logging(&logging, &cancellation_token)?;
     startup_argv::log::<Cli>(&arguments)?;
+    let homes = homes.with_arguments(arguments);
 
     #[cfg(windows)]
     {

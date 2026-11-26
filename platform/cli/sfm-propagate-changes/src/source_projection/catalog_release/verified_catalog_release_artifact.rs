@@ -39,17 +39,17 @@ impl VerifiedCatalogReleaseArtifact {
     ) -> Result<Self> {
         cancellation.bail_if_cancelled()?;
         CatalogReleaseArtifactReceipt::validate_relative(jar_relative)?;
-        let metadata = CatalogReleasePlan::prepare(request, cancellation)?;
         let project = collect_catalog_project(
             request.repo_root(),
             request.repo_root(),
             request.projection(),
         )?
         .check_current()?;
-        ensure!(
-            metadata.ownership_identity() == project.ownership_identity()?,
-            "release metadata changed during artifact admission"
-        );
+        let metadata = CatalogReleasePlan::prepare_from_owner(
+            &project,
+            request.expected_mod_version(),
+            cancellation,
+        )?;
         let receipt_file = CatalogReleaseArtifactFile::read(
             project.project_root(),
             &CatalogReleaseArtifactReceipt::sidecar_relative(jar_relative),

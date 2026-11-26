@@ -69,7 +69,7 @@ fn default_debug_file_preserves_terminal_and_explicit_level_configuration() -> R
     assert_eq!(default.json_default_directive, LevelFilter::DEBUG.into());
     assert!(default.json_log_directory.is_some() && default.json_log_path.is_none());
     assert_eq!(default.json_log_directory, Some(cache_home.join("logs")));
-    assert!(default.read_env_filter && default.json_read_env_filter);
+    assert!(default.read_env_filter && !default.json_read_env_filter);
     let explicit = parse(&["--log-file", "fixture.ndjson", "jdk", "list"])?
         .logging_config(&invocation_dir, &homes)?;
     assert_eq!(
@@ -99,6 +99,60 @@ fn default_debug_file_preserves_terminal_and_explicit_level_configuration() -> R
             .json_log_directory
             .is_none()
     );
+    Ok(())
+}
+
+#[test]
+fn silent_terminal_keeps_file_timings_and_honors_explicit_file_level() -> Result<()> {
+    use crate::cli::global_args::GlobalArgs;
+
+    let fixture = tempfile::tempdir()?;
+    let invocation = InvocationDirectory::new(fixture.path())?;
+    let homes = InvocationHomes::new(
+        AppHome(fixture.path().join("settings")),
+        Ok(CacheHome(fixture.path().join("cache"))),
+    );
+    let token = CancellationToken::new();
+    for (file, level, expected) in [
+        (None, None, &["detail", "timing", "diagnostic"][..]),
+        (Some("selected.ndjson"), None, &["timing", "diagnostic"][..]),
+        (Some("filtered.ndjson"), Some("warn"), &["diagnostic"][..]),
+    ] {
+        let args = GlobalArgs {
+            log_file: file.map(PathBuf::from),
+            log_filter: level.map(str::to_owned),
+            ..Default::default()
+        };
+        let mut settings = args.logging_config(&invocation, &homes)?;
+        settings.environment.rust_log = Some("off".to_owned());
+        let path = capture(&settings, &token, || {
+            tracing::debug!("detail");
+            tracing::info!(elapsed_ms = 17, "timing");
+            tracing::warn!("diagnostic");
+        })?;
+        let rows = events(&path)?;
+        assert_eq!(
+            rows.iter().filter_map(message).collect::<Vec<_>>(),
+            expected
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn each_subscriber_uses_its_invocations_log_filter() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let token = CancellationToken::new();
+    for (filter, expected) in [("error", 1), ("info", 2)] {
+        let mut settings = config(dir.path());
+        settings.environment.rust_log = Some(filter.to_owned());
+        settings.json_read_env_filter = true;
+        let log = capture(&settings, &token, || {
+            tracing::info!("starting projection");
+            tracing::error!("projection failed");
+        })?;
+        assert_eq!(events(&log)?.len(), expected);
+    }
     Ok(())
 }
 

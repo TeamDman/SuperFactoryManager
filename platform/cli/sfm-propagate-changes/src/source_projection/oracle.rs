@@ -2306,11 +2306,7 @@ mod tests {
     #[test]
     fn manifested_observation_checks_ownership_and_unowned_source_membership_without_writes() {
         let temp = tempfile::tempdir().unwrap();
-        let initialized = super::super::release_baseline::frozen_git_command(temp.path())
-            .args(["init", "--quiet"])
-            .output()
-            .unwrap();
-        assert!(initialized.status.success());
+        crate::git_fixture::init(temp.path());
         let directory = temp.path().join("projection");
         let identity = CatalogProjectionIdentity {
             target_id: "1.19.2".into(),

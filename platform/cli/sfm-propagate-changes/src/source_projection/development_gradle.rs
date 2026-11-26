@@ -9,8 +9,8 @@ use super::manifest::BaselineKind;
 use super::manifest::ReleaseBaselineBinding;
 use super::provenance::sha256;
 use super::release_baseline::GitBlobHasher;
+use super::release_baseline::baseline_worktree;
 use super::release_baseline::collect_tagged_gradle_tree;
-use super::release_baseline::git_text;
 use super::release_baseline::insert_import_file;
 use super::release_baseline::stage_and_install_imports;
 use super::sync::ProjectedArtifact;
@@ -125,15 +125,9 @@ pub fn materialize_development_gradle_inputs(
         "duplicate expected development Gradle difference"
     );
     let root = repository_root(repo_root)?;
+    let repository = baseline_worktree(&root)?;
     for commit in [&spec.canonical_commit, &spec.target_commit] {
-        let resolved = git_text(
-            &root,
-            &["rev-parse", "--verify", &format!("{commit}^{{commit}}")],
-        )?;
-        ensure!(
-            resolved == *commit,
-            "pinned development commit '{commit}' moved"
-        );
+        repository.find_commit(gix::ObjectId::from_hex(commit.as_bytes())?)?;
     }
 
     let canonical = collect_tagged_gradle_tree(&root, &spec.canonical_commit)?;
@@ -177,7 +171,7 @@ pub fn materialize_development_gradle_inputs(
         files: BTreeMap::new(),
     };
     let mut desired = BTreeMap::new();
-    let mut blobs = GitBlobHasher::start(&root)?;
+    let blobs = GitBlobHasher::start(&root)?;
     for (path, entry) in target {
         let bytes = blobs.read(&entry.oid)?;
         ensure!(
@@ -203,7 +197,6 @@ pub fn materialize_development_gradle_inputs(
             &entry.mode,
         )?;
     }
-    blobs.finish()?;
     let mut provenance_json = facet_json::to_string_pretty(&provenance)?;
     provenance_json.push('\n');
     let provenance_bytes = provenance_json.into_bytes();
@@ -614,11 +607,7 @@ fn scan_import_paths(root: &Path) -> Result<BTreeSet<String>> {
 
 fn repository_root(path: &Path) -> Result<PathBuf> {
     let root = repository_directory(path)?;
-    let git_root = git_text(&root, &["rev-parse", "--show-toplevel"])?;
-    ensure!(
-        fs::canonicalize(git_root).wrap_err("cannot resolve Git worktree root")? == root,
-        "development Gradle import requires the Git worktree root"
-    );
+    baseline_worktree(&root)?;
     Ok(root)
 }
 

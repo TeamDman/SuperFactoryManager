@@ -262,16 +262,13 @@ circuit does not need an inventory insertion grant.
 
 ## Remote multiplayer boundary
 
-Run the isolated, loopback-only dedicated server and remote-client proof:
+Run the projection’s focused multiplayer unit tests from the repository root.
 
 ```pwsh
-pwsh -File scripts/test-multiplayer-packet-boundary.ps1
+sfm-propagate-changes test run --repo-root . --projection sfm-dev/mc-1.19.2 --filter SFMMultiplayer
 ```
 
-This runner prepares canonical launch files, holds the shared build lock,
-owns both test processes and retains their logs. Its offline userdev server
-tests the remote transport boundary, not Mojang account authentication.
-Do not treat its test grants as a public-server policy template.
+These tests exercise packet policy and fixture contracts in the JVM. The recorded September transport proof involved two independently running JVMs on loopback, a dedicated Forge server and a reconnecting preview client. Its historical runner requires the `feat/1.19.2/packet-computation` worktree, its native CLI and its branch-local build cache layout. This projection checkout has no two-process proof command. [Historical proof revision](https://github.com/TeamDman/SuperFactoryManager/commit/7979f4e485ddaf6677e9b8c501d0fc36f64f4878)
 
 Real servers deny remote packet operations until an owner grants exact scopes.
 The following examples use placeholders for a real player's UUID and the grant

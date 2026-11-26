@@ -273,10 +273,8 @@ impl SnapshotSourceCapture {
                 .all(|path| receipt.files.contains_key(&format!("project/{path}")))
     }
 
-    /// A published managed snapshot is content-sealed already. Hold selected
-    /// classpath files against replacement for the owned JVM without reading
-    /// all payloads again on every warm launch.
-    pub(super) fn hold_selected_without_hash(
+    /// Verify the published bytes once while acquiring the handles kept through JVM exit.
+    pub(super) fn hold_selected(
         &mut self,
         receipt: &BuildSnapshotReceipt,
         selected: &[&str],
@@ -294,11 +292,10 @@ impl SnapshotSourceCapture {
             }
             cancellation.bail_if_cancelled()?;
             let path = self.ancestry.prepare(&self.project, relative)?;
-            let file = open_read(&path)?;
-            let metadata = file.metadata()?;
+            let (file, raw) = Self::read_source(&path, cancellation)?;
             ensure!(
-                metadata.is_file() && !is_reparse(&metadata) && metadata.len() <= MAX_FILE_BYTES,
-                "shared runtime snapshot input is not a bounded regular file"
+                receipt.files.get(&format!("project/{relative}")) == Some(&digest(&raw)),
+                "shared runtime snapshot input changed: {relative}"
             );
             self.held_files.push(file);
         }

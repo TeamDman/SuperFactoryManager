@@ -422,6 +422,8 @@ fn real_engine_entry_refuses_before_projection_planning_or_java() -> eyre::Resul
         "1.19.2",
     )?;
     let options = BuildOptions {
+        host: Default::default(),
+        java_trust: Default::default(),
         app_home: crate::paths::AppHome(temp.path().join("app-home")),
         cache_home: Some(crate::paths::CacheHome(
             temp.path().join("application-cache"),
@@ -447,9 +449,12 @@ fn real_engine_entry_refuses_before_projection_planning_or_java() -> eyre::Resul
         mode: BuildMode::Build,
     };
     let test_options = RunTestOptions {
+        authority: None,
+        executable: Default::default(),
         action: RunTestAction::Run,
         filter: None,
         no_capture: false,
+        icon_coverage: None,
     };
     let error =
         super::super::invoke_run_test(&options, &test_options, &CancellationToken::default())
@@ -607,6 +612,7 @@ fn ordered_classpaths_keep_old_root_first_tail_and_base_precedence() -> eyre::Re
             .collect();
         artifacts.sort_by(|a, b| a.coordinate.cmp(&b.coordinate)); // deliberately differs from binding order
         let prepared = PreparedJunitInputs {
+            observed: Default::default(),
             schema: "fixture".to_owned(),
             identity: "fixture".to_owned(),
             target,

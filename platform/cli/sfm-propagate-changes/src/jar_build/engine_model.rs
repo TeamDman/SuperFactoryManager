@@ -62,7 +62,13 @@ struct BuildPlan {
     #[facet(default, proxy = JsonOptionalPath, skip_serializing_if = Option::is_none)]
     derived_cache_root: Option<PathBuf>,
     #[facet(skip_serializing, opaque)]
+    cache_owner: Option<Arc<native_cache_root::NativeCacheRoot>>,
+    #[facet(skip_serializing, opaque)]
     pinned_sdk: Option<Arc<NamedPinnedSdk>>,
+    #[facet(skip_serializing, opaque)]
+    host: super::HostEnvironment,
+    #[facet(skip_serializing, opaque)]
+    java_trust: super::JavaTrustConfig,
 }
 
 #[derive(Clone, Debug, Facet)]

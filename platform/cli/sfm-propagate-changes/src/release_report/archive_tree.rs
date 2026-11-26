@@ -22,11 +22,8 @@ pub(crate) fn entries(path: &str, expected: &str) -> Result<BTreeMap<String, Vec
     entries_bounded(path, expected, 16 * 1024 * 1024, 512 * 1024 * 1024)
 }
 /// Interactive inspections use tighter admission before retaining two complete sides.
-pub(crate) fn entries_for_inspection(
-    path: &str,
-    expected: &str,
-) -> Result<BTreeMap<String, Vec<u8>>> {
-    entries_bounded(path, expected, 4 * 1024 * 1024, 32 * 1024 * 1024)
+pub(crate) fn entries_for_inspection(bytes: &[u8]) -> Result<BTreeMap<String, Vec<u8>>> {
+    unpack_entries(bytes, 4 * 1024 * 1024, 32 * 1024 * 1024, None)
 }
 fn entries_bounded(
     path: &str,
@@ -36,13 +33,50 @@ fn entries_bounded(
 ) -> Result<BTreeMap<String, Vec<u8>>> {
     let bytes = read_bounded(Path::new(path), 128 * 1024 * 1024)?;
     ensure!(sha256(&bytes) == expected, "archive raw identity mismatch");
+    unpack_entries(&bytes, member_limit, expanded_limit, None)
+}
+pub(crate) fn unpack_entries(
+    bytes: &[u8],
+    member_limit: u64,
+    expanded_limit: u64,
+    mut class_metadata: Option<&mut BTreeMap<String, Vec<u8>>>,
+) -> Result<BTreeMap<String, Vec<u8>>> {
     let mut zip = zip::ZipArchive::new(Cursor::new(bytes))?;
     ensure!(zip.len() <= 20000, "archive entry budget exceeded");
     let mut result = BTreeMap::new();
     let mut total = 0_u64;
+    let mut next_header = usize::try_from(zip.central_directory_start())?;
     for i in 0..zip.len() {
         let entry = zip.by_index(i)?;
         let name = entry.name().to_owned();
+        // zip 2.x collapses duplicate names into one indexed member. Its surviving
+        // headers must still account for the complete sequence of central records.
+        ensure!(
+            usize::try_from(entry.central_header_start())? == next_header,
+            "Duplicate or missing archive entry before {name}"
+        );
+        let header = bytes
+            .get(next_header..next_header + 46)
+            .ok_or_else(|| eyre::eyre!("Truncated central header"))?;
+        let field_len = |at| usize::from(u16::from_le_bytes([header[at], header[at + 1]]));
+        let end = next_header + 46 + field_len(28) + field_len(30) + field_len(32);
+        let record = bytes
+            .get(next_header..end)
+            .ok_or_else(|| eyre::eyre!("Truncated archive metadata"))?;
+        if let Some(meta) = class_metadata.as_deref_mut()
+            && name.ends_with(".class")
+        {
+            // Bytes 42..46 locate the member. Moving an entry in the archive
+            // does not change its timestamps, flags, compression or attributes.
+            let mut data = record[..42].to_vec();
+            data.extend_from_slice(&record[46..]);
+            meta.insert(name.clone(), data);
+        }
+        next_header = end;
+        ensure!(
+            !entry.is_symlink() && !entry.encrypted() && name.len() <= 4096,
+            "Unsupported archive entry: {name}"
+        );
         source_projection::promotion::validate_relative_path(name.trim_end_matches('/'))?;
         ensure!(
             !result.contains_key(&name),
@@ -65,6 +99,10 @@ fn entries_bounded(
         );
         result.insert(name, bytes);
     }
+    ensure!(
+        !bytes[next_header..].starts_with(b"PK\x01\x02"),
+        "Duplicate archive entry"
+    );
     Ok(result)
 }
 fn side(bytes: Option<&Vec<u8>>, path: &str) -> String {

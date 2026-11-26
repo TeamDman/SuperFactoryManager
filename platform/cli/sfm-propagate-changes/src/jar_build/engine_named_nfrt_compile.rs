@@ -185,6 +185,7 @@ fn development_neoform_source<'a>(
 
 #[cfg(any(windows, target_os = "linux"))]
 fn resolve_development_minecraft_plan(
+    cache_owner: Option<&native_cache_root::NativeCacheRoot>,
     project: &source_projection::catalog_owned_project::CatalogOwnedProject,
     profile: &str,
     minecraft_cache: &Path,
@@ -203,6 +204,7 @@ fn resolve_development_minecraft_plan(
     let minecraft = &source.dependencies.receipt().minecraft_version;
     let path = frozen_version_metadata_path(minecraft_cache, minecraft, url)?;
     let raw = acquire_named_frozen_download(
+        cache_owner,
         cancellation,
         client,
         url,
@@ -236,6 +238,7 @@ fn resolve_development_minecraft_plan(
 
 #[cfg(not(any(windows, target_os = "linux")))]
 fn resolve_development_minecraft_plan(
+    _: Option<&native_cache_root::NativeCacheRoot>,
     _: &crate::source_projection::catalog_owned_project::CatalogOwnedProject,
     _: &str,
     _: &Path,
@@ -375,9 +378,10 @@ fn acquire_named_neoform_inputs(
 ) -> eyre::Result<super::nfrt_launch_contract::PreparedNfrtInvocationInput> {
     let project = source.owner();
     let catalog = source.catalog();
-    let trust =
-        super::java_trust::JavaTrust::from_environment_for_major(context.plan.java.major_version)?
-            .map(Arc::new);
+    let trust = context
+        .plan
+        .java_trust
+        .for_major(context.plan.java.major_version)?;
     context.plan.recheck_named_inputs()?;
     context.plan.recheck_named_sdk()?;
     let java = &context.plan.java;
@@ -397,7 +401,7 @@ fn acquire_named_neoform_inputs(
     tracing::info!(target = %export.declaration().target_id,
         invocation = %export.declaration().invocation_id, "Acquiring exact named NeoForm inputs");
     let resolver = context.plan.resolver(&context.cancellation_token)?;
-    let acquired = export.acquire_inputs(
+    let mut acquired = export.acquire_inputs(
         project,
         |request| {
             context.bail_if_cancelled()?;
@@ -421,6 +425,7 @@ fn acquire_named_neoform_inputs(
             };
             context.assert_allowed_input(&path)?;
             acquire_named_frozen_download(
+                context.plan.cache_owner.as_deref(),
                 &context.cancellation_token,
                 &resolver.client,
                 request.exact_transport_url().unwrap_or(""),
@@ -447,6 +452,7 @@ fn acquire_named_neoform_inputs(
             context.assert_allowed_input(&path)?;
             let size = u64::try_from(request.bytes())?;
             acquire_named_frozen_download_verified(
+                context.plan.cache_owner.as_deref(),
                 &context.cancellation_token,
                 &resolver.client,
                 request.exact_url(),
@@ -477,6 +483,7 @@ fn acquire_named_neoform_inputs(
             };
             context.assert_allowed_input(&path)?;
             acquire_named_frozen_download(
+                context.plan.cache_owner.as_deref(),
                 &context.cancellation_token,
                 &resolver.client,
                 request.url(),
@@ -489,6 +496,7 @@ fn acquire_named_neoform_inputs(
         },
     )?;
     context.plan.recheck_named_sdk()?;
+    acquired.host = context.plan.host.clone();
     acquired.with_java_trust(trust)
 }
 
@@ -604,7 +612,7 @@ fn with_named_neoform_context<T>(
         }
     }
     if let Some(image) = &execution_image
-        && super::local_dependency_cache::environment_allows_reuse()
+        && super::local_dependency_cache::environment_allows_reuse(&context.plan.host)
     {
         let attempt = (|| -> eyre::Result<_> {
             const AT: &str = "src/main/resources/META-INF/accesstransformer.cfg";
@@ -617,10 +625,10 @@ fn with_named_neoform_context<T>(
                 &prepared,
                 sdk.identity(),
                 image.identity(),
-                &super::local_dependency_cache::implementation_identity(),
                 selected_at.as_ref().map(crate::source_projection::catalog_owned_project::CatalogOwnedInput::output_bytes),
             )?;
             let cache = NamedDependencyCache::begin(
+                &context.plan.host,
                 &context
                     .plan
                     .derived_cache_root
@@ -684,6 +692,7 @@ fn with_named_neoform_context<T>(
         &mut sdk,
         &context.cancellation_token,
         context.plan.derived_cache_root.as_deref(),
+        profile_key,
         |classes, sources, receipts| {
             if let Some(image) = &execution_image {
                 image.recheck(&context.cancellation_token)?;
@@ -812,6 +821,7 @@ mod named_neoform_compile_tests {
         let token = CancellationToken::new();
         let acquire = |digest| {
             acquire_named_frozen_download_verified(
+                None,
                 &token,
                 &client,
                 "https://never-contact.invalid/tool.jar",

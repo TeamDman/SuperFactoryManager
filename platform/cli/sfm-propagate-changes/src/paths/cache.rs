@@ -1,10 +1,8 @@
 use super::AppHome;
 use super::CacheHomeSource;
 use super::SelectedCacheHome;
-use directories_next::ProjectDirs;
 use eyre::Context;
 use eyre::ensure;
-use std::env;
 use std::fs::read_to_string;
 use std::fs::symlink_metadata;
 use std::ops;
@@ -61,16 +59,16 @@ impl CacheHome {
     /// # Errors
     ///
     /// This function will return an error if the cache directory cannot be determined.
-    pub(crate) fn resolve(app_home: &AppHome) -> eyre::Result<SelectedCacheHome> {
-        resolve_selected_cache_root(
-            env::var_os(super::APP_CACHE_ENV_VAR).map(PathBuf::from),
-            &app_home.file_path(CACHE_ROOT_FILE),
-            || {
-                ProjectDirs::from("", "teamdman", super::APP_CACHE_DIR_NAME)
-                    .map(|dirs| dirs.cache_dir().to_path_buf())
-                    .ok_or_else(|| eyre::eyre!("Could not determine cache directory"))
-            },
-        )
+    pub(crate) fn resolve(
+        app_home: &AppHome,
+        override_dir: Option<PathBuf>,
+        platform_default: Option<&Path>,
+    ) -> eyre::Result<SelectedCacheHome> {
+        resolve_selected_cache_root(override_dir, &app_home.file_path(CACHE_ROOT_FILE), || {
+            platform_default
+                .map(Path::to_owned)
+                .ok_or_else(|| eyre::eyre!("Could not determine cache directory"))
+        })
     }
 }
 

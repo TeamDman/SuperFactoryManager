@@ -60,8 +60,8 @@ impl JdkCommand {
                     args.install(cancel, invocation_dir.as_path())?,
                 ));
             }
-            Self::Add(args) => args.invoke_in(invocation_dir, homes.app_home()),
-            Self::List(args) => args.invoke(homes.app_home()),
+            Self::Add(args) => args.invoke_in(homes.host(), invocation_dir, homes.app_home()),
+            Self::List(args) => args.invoke(homes.host(), homes.app_home()),
             Self::Remove(args) => args.invoke(homes.app_home()),
             Self::Show(args) => args.invoke(homes.app_home()),
         }?;

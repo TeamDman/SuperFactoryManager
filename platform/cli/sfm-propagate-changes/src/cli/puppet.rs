@@ -105,7 +105,7 @@ impl PuppetArgs {
                     Ok(args
                         .options
                         .into_options(BuildMode::Build, app_home, invocation_dir)?
-                        .with_cache_home(homes.available_cache_home()))
+                        .with_invocation(homes))
                 },
                 &args.puppet,
                 args.game_test,
@@ -122,7 +122,7 @@ impl PuppetArgs {
             PuppetCommand::List(args) => SourceCatalogCommand::new(
                 args.options
                     .into_options(BuildMode::Plan, app_home, invocation_dir)?
-                    .with_cache_home(homes.available_cache_home()),
+                    .with_invocation(homes),
                 SourceCatalogQuery {
                     category: SourceCatalogCategory::Puppet,
                     action: SourceCatalogAction::List,
@@ -133,7 +133,7 @@ impl PuppetArgs {
             PuppetCommand::Show(args) => SourceCatalogCommand::new(
                 args.options
                     .into_options(BuildMode::Plan, app_home, invocation_dir)?
-                    .with_cache_home(homes.available_cache_home()),
+                    .with_invocation(homes),
                 SourceCatalogQuery {
                     category: SourceCatalogCategory::Puppet,
                     action: SourceCatalogAction::Show { id: args.id },

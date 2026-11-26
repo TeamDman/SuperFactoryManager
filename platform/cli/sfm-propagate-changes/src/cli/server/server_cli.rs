@@ -16,7 +16,8 @@ use figue as args;
 use glob::Pattern;
 use std::env::join_paths;
 use std::env::split_paths;
-use std::env::var_os;
+use std::ffi::OsStr;
+use std::ffi::OsString;
 use std::fs::read_to_string;
 use std::fs::write;
 use std::path::Path;
@@ -45,8 +46,13 @@ impl ServerArgs {
     /// # Errors
     ///
     /// Returns an error if the selected server command fails.
-    pub fn invoke(self, app_home: &AppHome) -> eyre::Result<()> {
-        self.command.invoke(app_home)
+    pub fn invoke(
+        self,
+        host: &crate::jar_build::HostEnvironment,
+        app_home: &AppHome,
+        search_path: &OsStr,
+    ) -> eyre::Result<()> {
+        self.command.invoke(host, app_home, search_path)
     }
 }
 
@@ -68,12 +74,17 @@ impl ServerCommand {
     /// # Errors
     ///
     /// This function will return an error if the operation fails.
-    pub fn invoke(self, app_home: &AppHome) -> eyre::Result<()> {
+    pub fn invoke(
+        self,
+        host: &crate::jar_build::HostEnvironment,
+        app_home: &AppHome,
+        search_path: &OsStr,
+    ) -> eyre::Result<()> {
         match self {
             ServerCommand::Add(args) => args.invoke(app_home),
             ServerCommand::Remove(args) => args.invoke(app_home),
             ServerCommand::List(args) => args.invoke(app_home),
-            ServerCommand::Launch(args) => args.invoke(app_home),
+            ServerCommand::Launch(args) => args.invoke(host, app_home, search_path),
         }
     }
 }
@@ -176,9 +187,11 @@ pub(super) fn list_servers(
 }
 
 pub(super) fn launch_servers(
+    host: &crate::jar_build::HostEnvironment,
     branch: BranchSelector,
     java_home: Option<&Path>,
     app_home: &AppHome,
+    search_path: &OsStr,
 ) -> eyre::Result<()> {
     let mut targets = load_server_targets(app_home)?;
 
@@ -203,9 +216,12 @@ pub(super) fn launch_servers(
             );
         }
 
-        let java =
-            resolve_server_java(java_home, required_server_java_release(&target.mc_version)?)?;
-        let path = prepend_java_to_path(&java.executable)?;
+        let java = resolve_server_java(
+            host,
+            java_home,
+            required_server_java_release(&target.mc_version)?,
+        )?;
+        let path = prepend_java_to_path(&java.executable, search_path)?;
         info!(
             path = %target.path.display(),
             mc_version = %target.mc_version,
@@ -217,6 +233,7 @@ pub(super) fn launch_servers(
         let status = if cfg!(windows) {
             let mut command = Command::new("cmd");
             command.args(["/C", "run.bat"]);
+            host.configure_java_process(&mut command);
             command.current_dir(&target.path);
             command.env("PATH", &path);
             if let Some(home) = &java.home {
@@ -230,6 +247,7 @@ pub(super) fn launch_servers(
             })?
         } else {
             let mut command = Command::new(&run_bat);
+            host.configure_java_process(&mut command);
             command.current_dir(&target.path);
             command.env("PATH", &path);
             if let Some(home) = &java.home {
@@ -270,12 +288,13 @@ fn server_java_source(java_home: Option<&Path>) -> ServerJavaSource<'_> {
 }
 
 fn resolve_server_java(
+    host: &crate::jar_build::HostEnvironment,
     java_home: Option<&Path>,
     required_major: u32,
 ) -> eyre::Result<ResolvedJava> {
     let java = match server_java_source(java_home) {
-        ServerJavaSource::ExplicitHome(home) => resolve_java(Some(home), required_major)?,
-        ServerJavaSource::UnpinnedLocalDiscovery => resolve_exact_java(required_major)?,
+        ServerJavaSource::ExplicitHome(home) => resolve_java(host, Some(home), required_major)?,
+        ServerJavaSource::UnpinnedLocalDiscovery => resolve_exact_java(host, required_major)?,
     };
     ensure_exact_server_java_major(&java, required_major)?;
     Ok(java)
@@ -303,19 +322,17 @@ fn required_server_java_release(mc_version: &str) -> eyre::Result<u32> {
     }
 }
 
-fn prepend_java_to_path(java_executable: &Path) -> eyre::Result<String> {
+fn prepend_java_to_path(java_executable: &Path, search_path: &OsStr) -> eyre::Result<OsString> {
     let Some(java_bin) = java_executable.parent() else {
         eyre::bail!(
             "Java executable has no parent directory: {}",
             java_executable.display()
         );
     };
-    let current_path = var_os("PATH").unwrap_or_default();
-    let mut paths = split_paths(&current_path).collect::<Vec<_>>();
+    let mut paths = split_paths(search_path).collect::<Vec<_>>();
     paths.insert(0, java_bin.to_path_buf());
     join_paths(paths)
         .wrap_err_with(|| format!("Failed to prepend Java bin to PATH: {}", java_bin.display()))
-        .map(|path| path.to_string_lossy().into_owned())
 }
 
 fn apply_branch_filter(

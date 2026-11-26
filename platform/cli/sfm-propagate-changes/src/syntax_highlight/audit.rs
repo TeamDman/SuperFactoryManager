@@ -11,7 +11,6 @@ use std::collections::BTreeMap;
 use std::fs::File;
 use std::io::Read;
 use std::path::Path;
-use std::process::Command;
 
 #[derive(Debug, Facet)]
 pub struct SyntaxCoverageReport {
@@ -69,37 +68,38 @@ pub fn audit_repository(
 ) -> eyre::Result<SyntaxCoverageReport> {
     let root = root.canonicalize()?;
     cancellation.bail_if_cancelled()?;
-    let top = Command::new("git")
-        .arg("-C")
-        .arg(&root)
-        .args(["rev-parse", "--show-toplevel"])
-        .output()?;
-    if !top.status.success()
-        || Path::new(String::from_utf8(top.stdout)?.trim()).canonicalize()? != root
+    let repository = gix::discover(&root)?;
+    if repository
+        .workdir()
+        .map(Path::canonicalize)
+        .transpose()?
+        .as_deref()
+        != Some(&root)
     {
         eyre::bail!("syntax audit requires the repository root, not a subdirectory");
     }
-    let listing = Command::new("git")
-        .arg("-C")
-        .arg(&root)
-        .args([
-            "ls-files",
-            "--cached",
-            "--others",
-            "--exclude-standard",
-            "-z",
-        ])
-        .output()?;
-    if !listing.status.success() {
-        eyre::bail!("git file enumeration failed");
+    let index = repository.index_or_empty()?;
+    let mut paths = index
+        .entries()
+        .iter()
+        .map(|entry| std::str::from_utf8(entry.path(&index)).map(str::to_owned))
+        .collect::<Result<std::collections::BTreeSet<_>, _>>()?;
+    let mut untracked = gix::dir::walk::delegate::Collect::default();
+    repository.dirwalk(
+        &index,
+        std::iter::empty::<&gix::bstr::BStr>(),
+        &std::sync::atomic::AtomicBool::new(false),
+        repository
+            .dirwalk_options()?
+            .empty_patterns_match_prefix(false)
+            .emit_untracked(gix::dir::walk::EmissionMode::Matching),
+        &mut untracked,
+    )?;
+    for (entry, _) in untracked.unorded_entries {
+        if entry.status == gix::dir::entry::Status::Untracked {
+            paths.insert(std::str::from_utf8(&entry.rela_path)?.to_owned());
+        }
     }
-    let mut paths: Vec<_> = String::from_utf8(listing.stdout)?
-        .split('\0')
-        .filter(|path| !path.is_empty())
-        .map(str::to_owned)
-        .collect();
-    paths.sort();
-    paths.dedup();
     let mut groups: BTreeMap<String, SyntaxExtensionCoverage> = BTreeMap::new();
     let mut engine = SyntaxHighlightEngine::new(SyntaxHighlightEngineLimits::default())?;
     for path in paths {
@@ -227,15 +227,7 @@ mod tests {
     #[test]
     fn repository_audit_measures_real_spans_without_counting_unknown_or_empty_as_covered() {
         let temp = tempfile::tempdir().unwrap();
-        assert!(
-            Command::new("git")
-                .arg("init")
-                .arg(temp.path())
-                .output()
-                .unwrap()
-                .status
-                .success()
-        );
+        gix::init(temp.path()).unwrap();
         std::fs::write(
             temp.path().join("example.rs"),
             "pub fn example() { let number = 42; println!(\"{number}\"); }\n",

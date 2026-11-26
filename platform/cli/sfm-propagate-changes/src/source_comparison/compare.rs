@@ -21,6 +21,14 @@ pub fn compare(
     request: &ComparisonRequest,
     cancellation: &CancellationToken,
 ) -> Result<ComparisonReport> {
+    compare_with_limits(request, cancellation, super::DirectoryLimits::DEFAULT)
+}
+
+pub(crate) fn compare_with_limits(
+    request: &ComparisonRequest,
+    cancellation: &CancellationToken,
+    limits: super::DirectoryLimits,
+) -> Result<ComparisonReport> {
     ensure!(
         request.schema == "sfm:source-comparison-request@1",
         "unsupported comparison request schema"
@@ -33,8 +41,8 @@ pub fn compare(
         !request.policy.allow_settings_project_identity_override,
         "generic comparison does not infer a target for settings identity overrides"
     );
-    let left = super::snapshot(&request.left, cancellation)?;
-    let right = super::snapshot(&request.right, cancellation)?;
+    let (left, right) =
+        super::adapters::snapshot_pair(&request.left, &request.right, cancellation, limits)?;
     let paths: BTreeSet<_> = left.files.keys().chain(right.files.keys()).collect();
     let moves = unique_moves(&left, &right);
     let moved_from: BTreeSet<_> = moves.values().copied().collect();

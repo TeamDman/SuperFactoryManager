@@ -81,6 +81,7 @@ impl GlobalArgs {
             Some(path) => (Some(path), None),
         };
         Ok(LoggingConfig {
+            environment: Default::default(),
             default_directive: level.into(),
             read_env_filter: !explicit_filter,
             json_log_path,
@@ -92,7 +93,7 @@ impl GlobalArgs {
                 level
             }
             .into(),
-            json_read_env_filter: !explicit_filter,
+            json_read_env_filter: false,
             stop_after: self.stop_after.clone(),
         })
     }

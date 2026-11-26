@@ -30,11 +30,14 @@ impl RunCompileArgs {
         JarBuildRunTestCommand::new(
             self.options
                 .into_options(BuildMode::Build, app_home, invocation_dir)?
-                .with_cache_home(homes.available_cache_home()),
+                .with_invocation(homes),
             RunTestOptions {
+                authority: None,
+                executable: homes.executable().clone(),
                 action: RunTestAction::Compile,
                 filter: None,
                 no_capture: false,
+                icon_coverage: None,
             },
             cancellation_token,
         )

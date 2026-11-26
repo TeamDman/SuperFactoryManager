@@ -56,17 +56,22 @@ pub struct CurseforgeAuthLoginArgs {
 impl CurseforgeAuthArgs {
     /// # Errors
     /// Returns an error when authorization or secure credential lifecycle operations fail.
-    pub fn invoke(self) -> eyre::Result<()> {
+    pub fn invoke(self, homes: &crate::cli::InvocationHomes) -> eyre::Result<()> {
         match self.command {
-            CurseforgeAuthCommand::Login(args) => {
-                stdout_line(discovery_login(&args.ttl, args.op_secret.as_deref())?)
-            }
-            CurseforgeAuthCommand::Status => stdout_line(discovery_status()?),
+            CurseforgeAuthCommand::Login(args) => stdout_line(discovery_login(
+                homes.discovery(),
+                homes.executable().path()?,
+                &args.ttl,
+                args.op_secret.as_deref(),
+            )?),
+            CurseforgeAuthCommand::Status => stdout_line(discovery_status(homes.discovery())?),
             CurseforgeAuthCommand::Logout => stdout_line(format!(
                 "Removed {} discovery lease(s). The underlying API key was not revoked.",
-                discovery_logout()?
+                discovery_logout(homes.discovery())?
             )),
-            CurseforgeAuthCommand::Cleanup(args) => discovery_cleanup(&args.lease),
+            CurseforgeAuthCommand::Cleanup(args) => {
+                discovery_cleanup(homes.discovery(), &args.lease)
+            }
         }
     }
 }

@@ -15,7 +15,6 @@ use crate::java_analysis::definition_workspace_fingerprint;
 use crate::paths::AppHome;
 use facet::Facet;
 use figue::{self as args};
-use std::env::current_dir;
 use std::fs::read_to_string;
 use std::path::Path;
 
@@ -41,14 +40,6 @@ pub struct SymbolListUsagesArgs {
 }
 
 impl SymbolListUsagesArgs {
-    /// # Errors
-    ///
-    /// Returns an error when workspace resolution, parsing, or indexing fails.
-    pub fn invoke(self, app_home: &AppHome) -> eyre::Result<CliOutput> {
-        let invocation_dir = current_dir()?;
-        self.invoke_in(&CancellationToken::new(), &invocation_dir, app_home)
-    }
-
     /// Run usage analysis against an explicit invocation directory.
     ///
     /// # Errors
@@ -61,22 +52,25 @@ impl SymbolListUsagesArgs {
     )]
     pub fn invoke_in(
         self,
+        host: &crate::jar_build::HostEnvironment,
         cancellation_token: &CancellationToken,
         invocation_dir: &Path,
         app_home: &AppHome,
     ) -> eyre::Result<CliOutput> {
         let input = self.input()?;
-        let resolved = self.workspace.resolve(invocation_dir, app_home)?;
+        let resolved = self.workspace.resolve(host, invocation_dir, app_home)?;
         let project_diagnostics = super::project_jdk_diagnostics(&resolved);
         let workspace = &resolved.workspace;
         match input {
             SymbolListUsagesInput::Selector(selector) => {
                 let result = super::build_query_index(
+                    host,
                     &resolved,
                     true,
                     super::DependencySymbolQuery::Usages(&selector),
                     cancellation_token,
                     app_home,
+                    false,
                 )?;
                 let mut report = result.index.usages(&selector);
                 if let Some(dependency_index) = result.dependency_index {
@@ -117,6 +111,7 @@ impl SymbolListUsagesArgs {
                     });
                 let (dependencies, dependency_index, dependency_source_roots) =
                     super::load_definition_at_position_dependencies(
+                        host,
                         &resolved,
                         cancellation_token,
                         app_home,

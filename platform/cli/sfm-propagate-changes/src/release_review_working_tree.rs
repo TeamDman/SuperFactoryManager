@@ -13,6 +13,7 @@ use crate::release_review_capture_io::read_disk;
 use crate::review_session_v1::sha256;
 use eyre::Context as _;
 use eyre::eyre;
+use gix::bstr::BString;
 use gix::hash::ObjectId;
 use gix::objs;
 use gix::open;
@@ -67,7 +68,7 @@ pub struct WorkingTreeReviewInputs {
 struct Observation {
     head: String,
     tree: String,
-    index_hash: String,
+    index: BTreeMap<String, GitEntry>,
     entries: Vec<WorkingTreeEntryV1>,
     exclusions: Vec<String>,
     texts: BTreeMap<String, String>,
@@ -128,9 +129,12 @@ fn capture_observed(
 ) -> eyre::Result<WorkingTreeReviewInputs> {
     let root =
         dunce::canonicalize(&config.repository_root).wrap_err("resolve capture repository")?;
-    let git_root = budget.git(&root, &["rev-parse", "--show-toplevel"], None, 16 * 1024)?;
-    let git_root = PathBuf::from(from_utf8(&git_root)?.trim());
-    if dunce::canonicalize(&git_root)? != root {
+    budget.check()?;
+    let repo = capture_repository(&root)?;
+    let git_root = repo
+        .workdir()
+        .ok_or_else(|| eyre!("working tree required"))?;
+    if dunce::canonicalize(git_root)? != root {
         return Err(eyre!("capture root must be the Git top-level"));
     }
     if config.lane_id.trim().is_empty() || config.repository_id.trim().is_empty() {
@@ -144,12 +148,12 @@ fn capture_observed(
     let mut exclusions = config.excluded_paths.clone();
     exclusions.push(config.review_evidence_path.clone());
     let exclusions = canonical_prefixes(exclusions)?;
-    let before_commit = resolve(budget, &root, &config.before, "commit")?;
-    let before_tree = resolve(budget, &root, &before_commit, "tree")?;
-    let before_entries = tree_entries(budget, &root, &before_commit, &scopes)?;
+    let before_commit = resolve(budget, &repo, &config.before, "commit")?;
+    let before_tree = resolve(budget, &repo, &before_commit, "tree")?;
+    let before_entries = tree_entries(budget, &repo, &before_tree, &scopes)?;
     let first = observe(
         budget,
-        &root,
+        &repo,
         &scopes,
         &exclusions,
         config.include_untracked,
@@ -158,7 +162,7 @@ fn capture_observed(
     between_passes();
     let second = observe(
         budget,
-        &root,
+        &repo,
         &scopes,
         &exclusions,
         config.include_untracked,
@@ -166,7 +170,7 @@ fn capture_observed(
     )?;
     if first.head != second.head
         || first.tree != second.tree
-        || first.index_hash != second.index_hash
+        || first.index != second.index
         || first.entries != second.entries
         || first.exclusions != second.exclusions
     {
@@ -220,7 +224,7 @@ fn capture_observed(
     let before_bytes = if include_before_bytes {
         read_blobs(
             budget,
-            &root,
+            &repo,
             &changed,
             first.bytes_read.max(second.bytes_read),
         )?
@@ -255,143 +259,228 @@ pub(crate) fn document_id(
     format!("review-document:sha256:{digest}")
 }
 
+fn capture_repository(root: &Path) -> eyre::Result<gix::Repository> {
+    let mut repo = gix::open_opts(
+        root,
+        open::Options::isolated().config_overrides(["gitoxide.objects.allocLimit=67108864"]),
+    )?;
+    repo.objects.ignore_replacements = true;
+    Ok(repo)
+}
+
 fn resolve(
     budget: &CaptureBudget,
-    root: &Path,
+    repo: &gix::Repository,
     revision: &str,
     kind: &str,
 ) -> eyre::Result<String> {
     budget.check()?;
-    // Observation passes repeatedly resolve HEAD and already-pinned commits.
-    // These local object reads must not spawn Git and two pipe-reader threads
-    // each time; under load that consumed the entire freshness-check budget.
-    if revision == "HEAD"
-        || (revision.len() == 40 && revision.bytes().all(|byte| byte.is_ascii_hexdigit()))
-    {
-        let repository = gix::open_opts(
-            root,
-            open::Options::isolated().config_overrides([
-                "gitoxide.objects.noReplace=true",
-                "gitoxide.objects.allocLimit=67108864",
-            ]),
-        )?;
-        let object = if revision == "HEAD" {
-            repository.find_object(repository.head_commit()?.id)?
-        } else {
-            repository.find_object(ObjectId::from_hex(revision.as_bytes())?)?
-        };
-        let target = match kind {
-            "commit" => objs::Kind::Commit,
-            "tree" => objs::Kind::Tree,
-            _ => return Err(eyre!("unsupported capture revision kind: {kind}")),
-        };
-        let value = object.peel_to_kind(target)?.id.to_string();
-        budget.check()?;
-        return Ok(value);
-    }
-    // Arbitrary user revision expressions still use Git's revision parser.
-    let reference = format!("{revision}^{{{kind}}}");
-    let bytes = budget.git(
-        root,
-        &["rev-parse", "--verify", "--end-of-options", &reference],
-        None,
-        256,
-    )?;
-    let value = from_utf8(&bytes)?.trim();
-    if value.len() != 40
-        || !value
-            .bytes()
-            .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())
-    {
-        return Err(eyre!("capture requires a resolved SHA-1 Git {kind}"));
-    }
-    Ok(value.into())
-}
-
-fn scoped_git(
-    budget: &CaptureBudget,
-    root: &Path,
-    arguments: &[&str],
-    scopes: &[String],
-) -> eyre::Result<Vec<u8>> {
-    let mut args = arguments.to_vec();
-    args.push("--");
-    args.extend(scopes.iter().map(String::as_str));
-    budget.git(root, &args, None, LIST_LIMIT)
+    let target = match kind {
+        "commit" => objs::Kind::Commit,
+        "tree" => objs::Kind::Tree,
+        _ => return Err(eyre!("unsupported capture revision kind: {kind}")),
+    };
+    let id = repo
+        .rev_parse_single(revision.as_bytes())?
+        .object()?
+        .peel_to_kind(target)?
+        .id;
+    eyre::ensure!(
+        id.kind() == gix::hash::Kind::Sha1,
+        "capture requires a SHA-1 Git {kind}"
+    );
+    budget.check()?;
+    Ok(id.to_string())
 }
 
 fn tree_entries(
     budget: &CaptureBudget,
-    root: &Path,
-    commit: &str,
+    repo: &gix::Repository,
+    tree_id: &str,
     scopes: &[String],
 ) -> eyre::Result<BTreeMap<String, GitEntry>> {
-    let bytes = scoped_git(
-        budget,
-        root,
-        &["ls-tree", "-r", "-z", "--full-tree", commit],
-        scopes,
-    )?;
+    let tree = repo.find_tree(ObjectId::from_hex(tree_id.as_bytes())?)?;
+    let mut pending = Vec::new();
     let mut entries = BTreeMap::new();
-    for record in records(&bytes)? {
-        let (header, path) = record
-            .split_once('\t')
-            .ok_or_else(|| eyre!("invalid Git tree entry"))?;
-        let fields = header.split(' ').collect::<Vec<_>>();
-        if fields.len() != 3 {
-            return Err(eyre!("invalid Git tree header"));
+    let mut size = 0;
+    let mut record =
+        |path: String, mode: gix::objs::tree::EntryMode, id: ObjectId| -> eyre::Result<()> {
+            release_review_capture::validate_path(&path, false)?;
+            size += path.len() as u64 + 55;
+            eyre::ensure!(
+                size <= LIST_LIMIT && entries.len() < PATH_LIMIT,
+                "capture Git tree listing exceeds limit"
+            );
+            entries.insert(
+                path,
+                GitEntry {
+                    mode: format!("{:06o}", mode.value()),
+                    object: id.to_string(),
+                },
+            );
+            Ok(())
+        };
+    for scope in scopes {
+        budget.check()?;
+        if scope == "." {
+            pending.push((String::new(), tree.id));
+        } else if let Some(entry) = tree.lookup_entry_by_path(scope)? {
+            if entry.mode().is_tree() {
+                pending.push((scope.clone(), entry.object_id()));
+            } else {
+                record(scope.clone(), entry.mode(), entry.object_id())?;
+            }
         }
+    }
+    while let Some((prefix, id)) = pending.pop() {
+        for entry in repo.find_tree(id)?.iter() {
+            budget.check()?;
+            let entry = entry?;
+            let name = from_utf8(entry.filename())
+                .wrap_err("capture cannot represent non-UTF-8 Git paths")?;
+            let path = if prefix.is_empty() {
+                name.to_owned()
+            } else {
+                format!("{prefix}/{name}")
+            };
+            if entry.mode().is_tree() {
+                release_review_capture::validate_path(&path, false)?;
+                eyre::ensure!(
+                    pending.len() < PATH_LIMIT,
+                    "capture exceeds directory limit"
+                );
+                pending.push((path, entry.object_id()));
+            } else {
+                record(path, entry.mode(), entry.object_id())?;
+            }
+        }
+    }
+    Ok(entries)
+}
+
+struct IndexObservation {
+    entries: BTreeMap<String, GitEntry>,
+    untracked: BTreeSet<String>,
+}
+
+fn read_index(
+    repo: &gix::Repository,
+    budget: &CaptureBudget,
+    scopes: &[String],
+    include_untracked: bool,
+) -> eyre::Result<IndexObservation> {
+    budget.check()?;
+    // Each pass needs an independent observation, even for a replaced index with the same mtime.
+    let index = if repo.index_path().try_exists()? {
+        repo.open_index()?
+    } else {
+        gix::index::File::from_state(
+            gix::index::State::new(repo.object_hash()),
+            repo.index_path(),
+        )
+    };
+    let prefixes: BTreeSet<&[u8]> = scopes.iter().map(String::as_bytes).collect();
+    let mut entries = BTreeMap::new();
+    let mut path_bytes = 0usize;
+    for entry in index.entries() {
+        budget.check()?;
+        let path: &[u8] = entry.path(&index);
+        if !prefixes.contains(&b"."[..])
+            && !prefixes.contains(path)
+            && !path
+                .iter()
+                .enumerate()
+                .any(|(i, ch)| *ch == b'/' && prefixes.contains(&path[..i]))
+        {
+            continue;
+        }
+        let path = from_utf8(path).wrap_err("capture cannot represent non-UTF-8 Git paths")?;
         release_review_capture::validate_path(path, false)?;
-        entries.insert(
-            path.to_owned(),
-            GitEntry {
-                mode: fields[0].into(),
-                object: fields[2].into(),
-            },
+        eyre::ensure!(
+            entry.stage() == gix::index::entry::Stage::Unconflicted,
+            "working-tree capture refuses unmerged/conflicted index entries"
+        );
+        let mode = format!("{:06o}", entry.mode.bits());
+        let object = entry.id.to_string();
+        path_bytes += path.len() + 60;
+        eyre::ensure!(
+            entries.len() < PATH_LIMIT && path_bytes as u64 <= LIST_LIMIT,
+            "capture Git index listing exceeds limit"
+        );
+        eyre::ensure!(
+            entries
+                .insert(path.to_owned(), GitEntry { mode, object })
+                .is_none(),
+            "duplicate Git index path"
         );
     }
-    Ok(entries)
+    let untracked = if include_untracked {
+        untracked_paths(repo, &index, budget, scopes)?
+    } else {
+        BTreeSet::new()
+    };
+    Ok(IndexObservation { entries, untracked })
 }
 
-fn index_entries(bytes: &[u8]) -> eyre::Result<BTreeMap<String, GitEntry>> {
-    let mut entries = BTreeMap::new();
-    for record in records(bytes)? {
-        let (header, path) = record
-            .split_once('\t')
-            .ok_or_else(|| eyre!("invalid Git index entry"))?;
-        let fields = header.split(' ').collect::<Vec<_>>();
-        if fields.len() != 3 || fields[2] != "0" {
-            return Err(eyre!(
-                "working-tree capture refuses unmerged/conflicted index entries"
-            ));
+fn untracked_paths(
+    repo: &gix::Repository,
+    index: &gix::index::State,
+    budget: &CaptureBudget,
+    scopes: &[String],
+) -> eyre::Result<BTreeSet<String>> {
+    struct Paths {
+        entries: BTreeSet<String>,
+        size: usize,
+        error: Option<eyre::Report>,
+    }
+    impl gix::dir::walk::Delegate for Paths {
+        fn emit(
+            &mut self,
+            entry: gix::dir::EntryRef<'_>,
+            _: Option<gix::dir::entry::Status>,
+        ) -> gix::dir::walk::Action {
+            if entry.status == gix::dir::entry::Status::Untracked {
+                let result = (|| -> eyre::Result<()> {
+                    self.size += entry.rela_path.len() + 1;
+                    eyre::ensure!(
+                        self.entries.len() < PATH_LIMIT && self.size as u64 <= LIST_LIMIT,
+                        "capture untracked listing exceeds limit"
+                    );
+                    let path = from_utf8(&entry.rela_path)
+                        .wrap_err("capture cannot represent non-UTF-8 Git paths")?;
+                    release_review_capture::validate_path(path, false)?;
+                    self.entries.insert(path.to_owned());
+                    Ok(())
+                })();
+                if let Err(error) = result {
+                    self.error = Some(error);
+                    return std::ops::ControlFlow::Break(());
+                }
+            }
+            std::ops::ControlFlow::Continue(())
         }
-        release_review_capture::validate_path(path, false)?;
-        if entries
-            .insert(
-                path.into(),
-                GitEntry {
-                    mode: fields[0].into(),
-                    object: fields[1].into(),
-                },
-            )
-            .is_some()
-        {
-            return Err(eyre!("duplicate Git index path"));
-        }
     }
-    Ok(entries)
-}
-
-fn records(bytes: &[u8]) -> eyre::Result<Vec<&str>> {
-    let text = from_utf8(bytes).wrap_err("capture cannot represent non-UTF-8 Git paths")?;
-    if !text.is_empty() && !text.ends_with('\0') {
-        return Err(eyre!("truncated Git path listing"));
+    let mut paths = Paths {
+        entries: BTreeSet::new(),
+        size: 0,
+        error: None,
+    };
+    let patterns = scopes
+        .iter()
+        .filter(|p| p.as_str() != ".")
+        .map(|p| BString::from(format!(":(top,literal){p}")));
+    let options = repo
+        .dirwalk_options()?
+        .empty_patterns_match_prefix(false)
+        .emit_untracked(gix::dir::walk::EmissionMode::Matching);
+    budget.interruptible(|interrupt| {
+        repo.dirwalk(index, patterns, interrupt, options, &mut paths)?;
+        Ok(())
+    })?;
+    if let Some(error) = paths.error {
+        return Err(error);
     }
-    let values = text.split_terminator('\0').collect::<Vec<_>>();
-    if values.len() > PATH_LIMIT {
-        return Err(eyre!("capture exceeds {PATH_LIMIT} enumerated paths"));
-    }
-    Ok(values)
+    Ok(paths.entries)
 }
 
 #[expect(
@@ -400,37 +489,27 @@ fn records(bytes: &[u8]) -> eyre::Result<Vec<&str>> {
 )]
 fn observe(
     budget: &CaptureBudget,
-    root: &Path,
+    repo: &gix::Repository,
     scopes: &[String],
     exclusions: &[String],
     untracked: bool,
     before: &BTreeMap<String, GitEntry>,
 ) -> eyre::Result<Observation> {
-    let head = resolve(budget, root, "HEAD", "commit")?;
-    let tree = resolve(budget, root, &head, "tree")?;
-    let index_bytes = scoped_git(budget, root, &["ls-files", "--stage", "-z"], scopes)?;
-    let index = index_entries(&index_bytes)?;
+    let root = repo
+        .workdir()
+        .ok_or_else(|| eyre!("working tree required"))?;
+    let head = resolve(budget, repo, "HEAD", "commit")?;
+    let tree = resolve(budget, repo, &head, "tree")?;
+    let IndexObservation {
+        entries: index,
+        untracked: others,
+    } = read_index(repo, budget, scopes, untracked)?;
     let mut paths = before
         .keys()
         .chain(index.keys())
         .cloned()
         .collect::<BTreeSet<_>>();
-    let others = if untracked {
-        scoped_git(
-            budget,
-            root,
-            &["ls-files", "--others", "--exclude-standard", "-z"],
-            scopes,
-        )?
-    } else {
-        Vec::new()
-    };
-    if untracked {
-        for path in records(&others)? {
-            release_review_capture::validate_path(path, false)?;
-            paths.insert(path.into());
-        }
-    }
+    paths.extend(others.iter().cloned());
     if paths.len() > PATH_LIMIT {
         return Err(eyre!("capture exceeds {PATH_LIMIT} combined paths"));
     }
@@ -530,15 +609,10 @@ fn observe(
         entries.push(entry);
     }
     // Re-observe HEAD and index after the file reads within each pass as well.
-    if resolve(budget, root, "HEAD", "commit")? != head
-        || scoped_git(budget, root, &["ls-files", "--stage", "-z"], scopes)? != index_bytes
-        || (untracked
-            && scoped_git(
-                budget,
-                root,
-                &["ls-files", "--others", "--exclude-standard", "-z"],
-                scopes,
-            )? != others)
+    let end = read_index(repo, budget, scopes, untracked)?;
+    if resolve(budget, repo, "HEAD", "commit")? != head
+        || end.entries != index
+        || end.untracked != others
     {
         return Err(eyre!(
             "HEAD/index/untracked paths changed during working-tree capture"
@@ -547,7 +621,7 @@ fn observe(
     Ok(Observation {
         head,
         tree,
-        index_hash: sha256(&index_bytes),
+        index,
         entries,
         exclusions,
         texts,
@@ -557,89 +631,39 @@ fn observe(
 
 fn read_blobs(
     budget: &CaptureBudget,
-    root: &Path,
+    repo: &gix::Repository,
     paths: &BTreeMap<String, GitEntry>,
     mut total: u64,
 ) -> eyre::Result<BTreeMap<String, Vec<u8>>> {
-    let objects = paths
-        .values()
-        .map(|entry| entry.object.as_str())
-        .collect::<BTreeSet<_>>();
-    if objects.is_empty() {
-        return Ok(BTreeMap::new());
-    }
-    let mut input = Vec::new();
-    for id in &objects {
-        input.extend_from_slice(id.as_bytes());
-        input.push(b'\n');
-    }
-    // Read sizes first so a huge before object is never fetched merely to discover its limit.
-    let sizes = budget.git(
-        root,
-        &["cat-file", "--batch-check"],
-        Some(input.clone()),
-        LIST_LIMIT,
-    )?;
-    let mut lengths = BTreeMap::new();
-    for line in from_utf8(&sizes)?.lines() {
-        let fields = line.split(' ').collect::<Vec<_>>();
-        if fields.len() != 3 || fields[1] != "blob" || !objects.contains(fields[0]) {
-            return Err(eyre!("unexpected Git blob size response"));
-        }
-        let length: u64 = fields[2].parse()?;
-        if length > FILE_LIMIT {
-            return Err(eyre!(
-                "before blob {} exceeds {FILE_LIMIT}-byte read limit",
-                fields[0]
-            ));
-        }
-        lengths.insert(fields[0], length);
-    }
-    if lengths.len() != objects.len() {
-        return Err(eyre!("missing before blob size evidence"));
-    }
-    for (path, entry) in paths {
-        total += lengths[entry.object.as_str()];
-        if total > TOTAL_LIMIT {
-            return Err(eyre!(
-                "capture including before bytes exceeds {TOTAL_LIMIT} at {path}"
-            ));
-        }
-    }
-    let output = budget.git(
-        root,
-        &["cat-file", "--batch"],
-        Some(input),
-        TOTAL_LIMIT + LIST_LIMIT,
-    )?;
-    let mut cursor = output.as_slice();
     let mut bodies = BTreeMap::new();
-    for expected in objects {
-        let end = cursor
-            .iter()
-            .position(|b| *b == b'\n')
-            .ok_or_else(|| eyre!("truncated Git blob header"))?;
-        let fields = from_utf8(&cursor[..end])?.split(' ').collect::<Vec<_>>();
-        if fields.len() != 3 || fields[0] != expected || fields[1] != "blob" {
-            return Err(eyre!("unexpected Git blob response"));
-        }
-        let size = fields[2].parse::<usize>()?;
-        if size as u64 > FILE_LIMIT {
-            return Err(eyre!("before blob exceeds {FILE_LIMIT}-byte read limit"));
-        }
-        cursor = &cursor[end + 1..];
-        if cursor.len() <= size || cursor[size] != b'\n' {
-            return Err(eyre!("truncated Git blob body"));
-        }
-        bodies.insert(expected, cursor[..size].to_vec());
-        cursor = &cursor[size + 1..];
-    }
-    if !cursor.is_empty() {
-        return Err(eyre!("unexpected trailing Git blob data"));
-    }
     let mut result = BTreeMap::new();
     for (path, entry) in paths {
-        let bytes = &bodies[entry.object.as_str()];
+        budget.check()?;
+        let id = ObjectId::from_hex(entry.object.as_bytes())?;
+        let bytes = match bodies.entry(id) {
+            std::collections::btree_map::Entry::Occupied(found) => found.into_mut(),
+            std::collections::btree_map::Entry::Vacant(vacant) => {
+                let header = repo.find_header(id)?;
+                eyre::ensure!(
+                    header.kind() == objs::Kind::Blob,
+                    "expected before blob {id}"
+                );
+                eyre::ensure!(
+                    header.size() <= FILE_LIMIT,
+                    "before blob {id} exceeds {FILE_LIMIT}-byte read limit"
+                );
+                eyre::ensure!(
+                    header.size() <= TOTAL_LIMIT - total,
+                    "capture including before bytes exceeds {TOTAL_LIMIT} at {path}"
+                );
+                vacant.insert(repo.find_object(id)?.detach().data)
+            }
+        };
+        total += bytes.len() as u64;
+        eyre::ensure!(
+            total <= TOTAL_LIMIT,
+            "capture including before bytes exceeds {TOTAL_LIMIT} at {path}"
+        );
         result.insert(path.clone(), bytes.clone());
     }
     Ok(result)
@@ -743,11 +767,8 @@ mod tests {
             std::fs::write(root.path().join("src").join(name), text).unwrap();
         }
         std::fs::write(root.path().join(".gitignore"), "src/ignored.txt\n").unwrap();
-        git(root.path(), &["add", "."]);
-        git(
-            root.path(),
-            &["commit", "--quiet", "-m", "capture fixture baseline"],
-        );
+        crate::git_fixture::stage(root.path(), ".");
+        crate::git_fixture::commit(root.path(), "capture fixture baseline");
         let config = WorkingTreeReviewConfig {
             repository_root: root.path().to_owned(),
             lane_id: "1.19.2".into(),
@@ -766,7 +787,8 @@ mod tests {
         let (root, _) = fixture();
         let cancellation = CancellationToken::new();
         let budget = CaptureBudget::new(&cancellation);
-        let head = resolve(&budget, root.path(), "HEAD", "commit").unwrap();
+        let repo = capture_repository(root.path()).unwrap();
+        let head = resolve(&budget, &repo, "HEAD", "commit").unwrap();
         for revision in ["HEAD", head.as_str()] {
             for kind in ["commit", "tree"] {
                 let expected = git(
@@ -774,14 +796,14 @@ mod tests {
                     &["rev-parse", &format!("{revision}^{{{kind}}}")],
                 );
                 assert_eq!(
-                    resolve(&budget, root.path(), revision, kind).unwrap(),
+                    resolve(&budget, &repo, revision, kind).unwrap(),
                     std::str::from_utf8(&expected).unwrap().trim()
                 );
             }
         }
         let expired = CaptureBudget::with_timeout(&cancellation, std::time::Duration::ZERO);
         assert!(
-            resolve(&expired, root.path(), "HEAD", "commit")
+            resolve(&expired, &repo, "HEAD", "commit")
                 .unwrap_err()
                 .to_string()
                 .contains("deadline")
@@ -792,7 +814,7 @@ mod tests {
     fn captured_files_use_disk_not_index_and_preserve_git_and_source_bytes() {
         let (root, config) = fixture();
         std::fs::write(root.path().join("src/A.java"), "class A { int staged; }\n").unwrap();
-        git(root.path(), &["add", "src/A.java"]);
+        crate::git_fixture::stage(root.path(), "src/A.java");
         std::fs::write(
             root.path().join("src/A.java"),
             "class A { int finalDisk; }\n",
@@ -808,7 +830,7 @@ mod tests {
         std::fs::write(root.path().join("src/ignored.txt"), "ignored sentinel").unwrap();
         std::fs::write(root.path().join("src/.env"), "secret sentinel").unwrap();
         let index_before = std::fs::read(root.path().join(".git/index")).unwrap();
-        let head_before = git(root.path(), &["rev-parse", "HEAD"]);
+        let head_before = crate::git_fixture::head(root.path());
         let captured = capture(&config, &CancellationToken::new()).unwrap();
         assert_eq!(
             captured.after_text["src/A.java"],
@@ -858,7 +880,7 @@ mod tests {
             index_before,
             std::fs::read(root.path().join(".git/index")).unwrap()
         );
-        assert_eq!(head_before, git(root.path(), &["rev-parse", "HEAD"]));
+        assert_eq!(head_before, crate::git_fixture::head(root.path()));
         assert_eq!(
             std::fs::read_to_string(root.path().join("src/A.java")).unwrap(),
             captured.after_text["src/A.java"]
@@ -873,8 +895,8 @@ mod tests {
             "dirty tracked and untracked bytes are current when they match the capture"
         );
         std::fs::write(root.path().join("outside.txt"), "not in scope").unwrap();
-        git(root.path(), &["add", "outside.txt"]);
-        git(root.path(), &["commit", "--quiet", "-m", "outside scope"]);
+        crate::git_fixture::stage(root.path(), "outside.txt");
+        crate::git_fixture::commit(root.path(), "outside scope");
         assert!(
             scope_matches(&config, &captured.capture, &CancellationToken::new())
                 .unwrap()
@@ -1012,12 +1034,21 @@ mod tests {
     }
 
     #[test]
-    fn source_parser_rejects_conflict_stages_and_non_utf8_paths() {
-        assert!(
-            index_entries(format!("100644 {} 2\tsrc/A.java\0", "a".repeat(40)).as_bytes()).is_err()
-        );
-        assert!(records(&[0xff, 0]).is_err());
-        assert!(records(b"unterminated").is_err());
+    fn capture_rejects_conflicted_index_entries_and_unsafe_scopes() {
+        let (root, config) = fixture();
+        let repo = capture_repository(root.path()).unwrap();
+        let mut index = repo.open_index().unwrap();
+        let pos = index
+            .entry_index_by_path_and_stage(
+                "src/A.java".into(),
+                gix::index::entry::Stage::Unconflicted,
+            )
+            .unwrap();
+        let entry = &mut index.entries_mut()[pos];
+        entry.flags |= gix::index::entry::Flags::STAGE_MASK;
+        index.write(Default::default()).unwrap();
+        let err = capture(&config, &CancellationToken::new()).unwrap_err();
+        assert!(err.to_string().contains("unmerged/conflicted"), "{err:#}");
         assert!(canonical_prefixes(vec!["src/../escape".into()]).is_err());
         assert_eq!(
             canonical_prefixes(vec!["src/sub".into(), "src".into(), "src".into()]).unwrap(),
@@ -1028,11 +1059,17 @@ mod tests {
     #[test]
     fn staged_deletion_retains_disk_content_and_mode_only_changes_are_represented() {
         let (root, config) = fixture();
-        git(root.path(), &["rm", "--cached", "src/A.java"]);
-        git(
-            root.path(),
-            &["update-index", "--chmod=+x", "src/Keep.java"],
-        );
+        let repo = capture_repository(root.path()).unwrap();
+        let mut index = repo.open_index().unwrap();
+        index.remove_entries(|_, path, _| path == "src/A.java");
+        index
+            .entry_mut_by_path_and_stage(
+                "src/Keep.java".into(),
+                gix::index::entry::Stage::Unconflicted,
+            )
+            .unwrap()
+            .mode = gix::index::entry::Mode::FILE_EXECUTABLE;
+        index.write(Default::default()).unwrap();
         let input = capture(&config, &CancellationToken::new()).unwrap();
         assert_eq!(
             input

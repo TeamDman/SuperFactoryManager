@@ -89,8 +89,12 @@ pub(crate) fn read_descriptor(path: &Path) -> eyre::Result<SfmGameInstanceDescri
 
 pub(crate) async fn discover_instances() -> eyre::Result<DiscoverySnapshot> {
     let directory = instance_descriptor_dir()?;
+    discover_instances_in(&directory).await
+}
+
+pub(crate) async fn discover_instances_in(directory: &Path) -> eyre::Result<DiscoverySnapshot> {
     let mut paths = if directory.exists() {
-        std::fs::read_dir(&directory)
+        std::fs::read_dir(directory)
             .wrap_err_with(|| format!("failed to enumerate {}", directory.display()))?
             .filter_map(Result::ok)
             .map(|entry| entry.path())

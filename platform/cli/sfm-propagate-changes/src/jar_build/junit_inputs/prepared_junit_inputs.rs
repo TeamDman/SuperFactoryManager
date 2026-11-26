@@ -3,6 +3,8 @@ use super::verified_test_artifact::VerifiedTestArtifact;
 use facet::Facet;
 #[derive(Clone, Debug, Facet)]
 pub(crate) struct PreparedJunitInputs {
+    #[facet(skip_serializing, opaque)]
+    pub(super) observed: super::observed_inputs::ObservedInputs,
     pub schema: String,
     pub identity: String,
     pub target: TargetReport,

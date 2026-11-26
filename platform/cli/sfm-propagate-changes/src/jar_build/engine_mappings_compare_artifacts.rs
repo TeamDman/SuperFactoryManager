@@ -1806,29 +1806,26 @@ fn source_git_provenance(path: &Path) -> Option<SourceGitProvenance> {
         .head_name()
         .ok()?
         .map_or_else(|| "HEAD".to_owned(), |name| name.shorten().to_string());
-    let status = git_stdout(&root, ["status", "--porcelain"])?;
-    let remote_url = git_stdout(&root, ["remote", "get-url", "origin"]);
+    let dirty = crate::git_read::working_tree_dirty(&repository, None).ok()?;
+    let remote_url = repository
+        .try_find_remote("origin")
+        .and_then(Result::ok)
+        .and_then(|remote| {
+            String::from_utf8(
+                remote
+                    .url(gix::remote::Direction::Fetch)?
+                    .to_bstring()
+                    .to_vec(),
+            )
+            .ok()
+        });
     Some(SourceGitProvenance {
         root,
         commit,
         branch,
-        dirty: !status.trim().is_empty(),
+        dirty,
         remote_url,
     })
-}
-
-fn git_stdout<const N: usize>(working_dir: &Path, args: [&str; N]) -> Option<String> {
-    let output = Command::new("git")
-        .arg("-C")
-        .arg(working_dir)
-        .args(args)
-        .output()
-        .ok()?;
-    if !output.status.success() {
-        return None;
-    }
-    let stdout = String::from_utf8(output.stdout).ok()?;
-    Some(stdout.trim().to_string())
 }
 
 #[instrument(level = "debug", skip_all, fields(source = ?source, coordinate, repository, url, original_path = ?original_path, source_git = ?source_git))]
@@ -1956,35 +1953,9 @@ fn source_build_checkout_key(remote_url: &str, commit: &str) -> String {
     .hex()
 }
 
-/// Return the physical root used for source builds that may invoke Windows
-/// tools with path-sensitive behavior (notably `javac`).
-///
-/// `SFM_SOURCE_BUILD_ROOT` is an explicit escape hatch for installations that
-/// have a suitable short writable directory elsewhere. On Windows, prefer an
-/// existing directory directly below the system drive when available; the
-/// normal per-user temp directory can still be long enough to make a Cargo
-/// checkout's generated Java class paths fail even when long-path support is
-/// enabled. Other platforms retain the normal temp-directory behavior.
-fn source_build_root() -> PathBuf {
-    if let Some(root) = env::var_os("SFM_SOURCE_BUILD_ROOT")
-        && !root.is_empty()
-    {
-        return PathBuf::from(root);
-    }
-
-    #[cfg(windows)]
-    if let Some(system_drive) = env::var_os("SystemDrive") {
-        let drive = system_drive.to_string_lossy();
-        let short_root = PathBuf::from(format!(r"{}\tmp", drive.trim_end_matches(['\\', '/'])));
-        if short_root.is_dir() {
-            return short_root;
-        }
-    }
-
-    env::temp_dir()
-}
-
 fn materialize_source_build(
+    host: &super::HostEnvironment,
+    trust_config: &super::JavaTrustConfig,
     cancellation_token: &CancellationToken,
     checkout: SourceBuildCheckout<'_>,
     coordinate: &MavenCoordinate,
@@ -2005,6 +1976,7 @@ fn materialize_source_build(
     .map_err(|error| eyre::eyre!(error))?;
     match source_build.build_system {
         SourceBuildSystem::GradleWrapper => materialize_gradle_wrapper_source_build(
+            trust_config,
             cancellation_token,
             remote_url,
             commit,
@@ -2013,6 +1985,8 @@ fn materialize_source_build(
             repository_dir,
         ),
         SourceBuildSystem::CargoCommand => materialize_cargo_source_build(
+            host,
+            trust_config,
             cancellation_token,
             checkout,
             coordinate,
@@ -2043,6 +2017,8 @@ fn protected_vox_gradle_dispatch_refuses_before_checkout_or_sdk_effects() -> eyr
             output_path: PathBuf::from("java/target/teamy-vox-java-0.10.0-rc.7.jar"),
         };
         let error = materialize_source_build(
+            &Default::default(),
+            &Default::default(),
             &cancellation,
             SourceBuildCheckout {
                 remote_url: super::vox_producer_contract::REMOTE,
@@ -2066,6 +2042,8 @@ fn protected_vox_gradle_dispatch_refuses_before_checkout_or_sdk_effects() -> eyr
 }
 
 fn materialize_cargo_source_build(
+    host: &super::HostEnvironment,
+    trust_config: &super::JavaTrustConfig,
     cancellation_token: &CancellationToken,
     checkout: SourceBuildCheckout<'_>,
     coordinate: &MavenCoordinate,
@@ -2085,15 +2063,16 @@ fn materialize_cargo_source_build(
     // Protect the coordinate itself: a missing environment key must never
     // downgrade this producer to the generic Cargo/trust route.
     let prepared_sdk = super::cargo_source_jdk::preflight(
+        host,
         &coordinate.to_string(),
         remote_url,
         commit,
         source_build,
     )?;
     let trust = if prepared_sdk.is_some() {
-        super::java_trust::JavaTrust::from_environment_for_major(21)?
+        trust_config.for_major(21)?
     } else {
-        super::java_trust::JavaTrust::from_environment()?
+        trust_config.shared()?
     };
     if prepared_sdk.is_some() {
         // The pinned Vox xtask has no explicit per-tool trust mechanism.
@@ -2118,7 +2097,7 @@ fn materialize_cargo_source_build(
         "running Cargo source build"
     );
     let mut command = Command::new("cargo");
-    let cargo_target_dir = cargo_source_build_target_dir(checkout_dir);
+    let cargo_target_dir = cargo_source_build_target_dir(host.source_build_root()?, checkout_dir);
     command
         .current_dir(checkout_dir)
         .args(&source_build.tasks)
@@ -2156,16 +2135,15 @@ fn materialize_cargo_source_build(
     result
 }
 
-fn cargo_source_build_target_dir(checkout_dir: &Path) -> PathBuf {
+fn cargo_source_build_target_dir(root: &Path, checkout_dir: &Path) -> PathBuf {
     let checkout_name = checkout_dir
         .file_name()
         .map_or_else(|| PathBuf::from("source-build"), PathBuf::from);
-    source_build_root()
-        .join("sfm-cargo-target")
-        .join(checkout_name)
+    root.join("sfm-cargo-target").join(checkout_name)
 }
 
 fn materialize_gradle_wrapper_source_build(
+    trust_config: &super::JavaTrustConfig,
     cancellation_token: &CancellationToken,
     remote_url: &str,
     commit: &str,
@@ -2211,7 +2189,7 @@ fn materialize_gradle_wrapper_source_build(
     for (key, value) in &source_build.environment {
         command.env(key, value);
     }
-    let trust = super::java_trust::JavaTrust::from_environment()?;
+    let trust = trust_config.shared()?;
     if let Some(trust) = &trust {
         trust.apply_nested(&mut command)?;
     }
@@ -2220,7 +2198,7 @@ fn materialize_gradle_wrapper_source_build(
         &mut command,
         "source-build-gradle-wrapper",
     );
-    super::java_trust::JavaTrust::recheck_optional(trust.as_ref())?;
+    super::java_trust::JavaTrust::recheck_optional(trust.as_deref())?;
     result?;
     Ok(())
 }
@@ -2238,6 +2216,7 @@ struct VerifiedProducerToolchain {
 /// lease keeps source and verified input handles alive through output copying.
 #[cfg(test)]
 fn run_verified_gradle_source_build(
+    trust_config: &super::JavaTrustConfig,
     cancellation_token: &CancellationToken,
     source_build: &SourceBuildProvenance,
     staged: crate::jar_build::source_build_external_inputs::StagedGradleInputs,
@@ -2288,7 +2267,7 @@ fn run_verified_gradle_source_build(
             command.env(key, value);
         }
     }
-    let trust = super::java_trust::JavaTrust::from_environment()?;
+    let trust = trust_config.shared()?;
     if let Some(trust) = &trust {
         trust.apply_nested(&mut command)?;
     }
@@ -2297,7 +2276,7 @@ fn run_verified_gradle_source_build(
         &mut command,
         "source-build-verified-gradle",
     );
-    super::java_trust::JavaTrust::recheck_optional(trust.as_ref())?;
+    super::java_trust::JavaTrust::recheck_optional(trust.as_deref())?;
     result?;
     let output = source_build_output::resolve(staged.project_root(), &source_build.output_path)?;
     eyre::ensure!(
@@ -2460,15 +2439,17 @@ where
 }
 
 fn download_to_path(
+    cache_owner: Option<&native_cache_root::NativeCacheRoot>,
     cancellation_token: &CancellationToken,
     client: &Client,
     url: &str,
     path: &Path,
 ) -> eyre::Result<()> {
-    download_to_path_overwrite(cancellation_token, client, url, path, false)
+    download_to_path_overwrite(cache_owner, cancellation_token, client, url, path, false)
 }
 
 fn download_to_path_overwrite_with_expected_hash(
+    cache_owner: Option<&native_cache_root::NativeCacheRoot>,
     cancellation_token: &CancellationToken,
     client: &Client,
     url: &str,
@@ -2477,7 +2458,7 @@ fn download_to_path_overwrite_with_expected_hash(
     expected_hash: &ContentHash,
 ) -> eyre::Result<()> {
     cancellation_token.bail_if_cancelled()?;
-    let _lock = acquire_artifact_path_lock_cancellable(path, cancellation_token)?;
+    let _lock = acquire_artifact_path_lock_cancellable(cache_owner, path, cancellation_token)?;
     download_to_path_overwrite_locked(
         cancellation_token,
         client,
@@ -2489,6 +2470,7 @@ fn download_to_path_overwrite_with_expected_hash(
 }
 
 fn download_to_path_overwrite(
+    cache_owner: Option<&native_cache_root::NativeCacheRoot>,
     cancellation_token: &CancellationToken,
     client: &Client,
     url: &str,
@@ -2496,7 +2478,7 @@ fn download_to_path_overwrite(
     overwrite: bool,
 ) -> eyre::Result<()> {
     cancellation_token.bail_if_cancelled()?;
-    let _lock = acquire_artifact_path_lock_cancellable(path, cancellation_token)?;
+    let _lock = acquire_artifact_path_lock_cancellable(cache_owner, path, cancellation_token)?;
     download_to_path_overwrite_locked(cancellation_token, client, url, path, overwrite, None)
 }
 
@@ -2662,10 +2644,12 @@ fn acquire_artifact_path_lock(path: &Path) -> eyre::Result<ArtifactLock> {
 }
 
 fn acquire_artifact_path_lock_cancellable(
+    cache_owner: Option<&native_cache_root::NativeCacheRoot>,
     path: &Path,
     cancellation_token: &CancellationToken,
 ) -> eyre::Result<GuardedArtifactLock> {
     let ancestry = native_cache_root::NativeCacheRoot::guard_artifact_parent_if_owned(
+        cache_owner,
         path,
         cancellation_token,
     )?;
@@ -2681,10 +2665,12 @@ fn acquire_artifact_path_lock_cancellable(
 }
 
 fn acquire_artifact_path_read_lock_cancellable(
+    cache_owner: Option<&native_cache_root::NativeCacheRoot>,
     path: &Path,
     cancellation_token: &CancellationToken,
 ) -> eyre::Result<GuardedArtifactReadLock> {
     let ancestry = native_cache_root::NativeCacheRoot::guard_artifact_parent_if_owned(
+        cache_owner,
         path,
         cancellation_token,
     )?;

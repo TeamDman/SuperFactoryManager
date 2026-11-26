@@ -2,8 +2,6 @@ use crate::cancellation::CancellationToken;
 use crate::cli::InvocationHomes;
 use crate::cli::curseforge::CurseforgeArgs;
 use crate::cli::curseforge::CurseforgeCommand;
-use crate::cli::git::GitArgs;
-use crate::cli::git::GitCommand;
 use crate::cli::github::GithubArgs;
 use crate::cli::github::GithubCommand;
 use crate::cli::global_args::GlobalArgs;
@@ -22,13 +20,9 @@ use crate::paths::InvocationDirectory;
 use facet::Facet;
 use figue::FigueBuiltins;
 use figue::{self as args};
-use std::env::current_dir;
 use std::path::Path;
 
-/// A tool for propagating git changes across Minecraft version worktrees.
-///
-/// This CLI manages merging changes from older Minecraft version branches
-/// to newer ones in a sequential manner.
+/// Build, verify, and review SFM Minecraft projections.
 #[derive(Facet, Debug)]
 pub struct Cli {
     /// Global arguments that apply to all commands.
@@ -73,18 +67,6 @@ impl Cli {
         )
     }
 
-    /// # Errors
-    ///
-    /// This function will return an error if the command fails.
-    pub fn invoke(
-        self,
-        cancellation_token: CancellationToken,
-        homes: &InvocationHomes,
-    ) -> eyre::Result<CliOutput> {
-        let invocation_dir = current_dir()?;
-        self.invoke_in(cancellation_token, &invocation_dir, homes)
-    }
-
     /// Invoke with an explicit base directory for relative command arguments.
     /// This is the production seam used by scenario tests; it does not mutate
     /// process-wide current-directory state.
@@ -110,13 +92,15 @@ impl Cli {
 pub enum Command {
     /// Audit tracked Rust and Java source policy violations.
     Audit(super::audit::AuditArgs),
-    /// Legacy name for the resumable validation matrix.
+    /// Contributor tooling for the Rust CLI.
+    Dev(super::dev::DevArgs),
+    /// Legacy name for the validation matrix.
     CheckEverything(super::check_everything::CheckEverythingArgs),
     /// Synchronize selected generated projections.
     Sync(super::check_everything::CheckEverythingArgs),
     /// Incrementally compile and package selected projections.
     Build(super::check_everything::CheckEverythingArgs),
-    /// Select and resume strict validation stages across catalog projections.
+    /// Run selected validation stages across catalog projections and record their results.
     Matrix(super::check_everything::CheckEverythingArgs),
     /// Run arbitrary gradle task(s) for each worktree in strict sequence
     Gradle(super::gradle::GradleArgs),
@@ -171,18 +155,6 @@ pub enum Command {
 }
 
 impl Command {
-    /// # Errors
-    ///
-    /// This function will return an error if the subcommand fails.
-    pub fn invoke(
-        self,
-        cancellation_token: CancellationToken,
-        homes: &InvocationHomes,
-    ) -> eyre::Result<CliOutput> {
-        let invocation_dir = current_dir()?;
-        self.invoke_in(cancellation_token, &invocation_dir, homes)
-    }
-
     /// Invoke with an explicit base directory for relative command arguments.
     ///
     /// # Errors
@@ -204,22 +176,29 @@ impl Command {
         };
         let result = match self {
             Command::Audit(args) => legacy_output(args.invoke_in(invocation_dir, homes.app_home())),
+            Command::Dev(args) => args.invoke(invocation_dir, &cancellation_token),
             Command::CheckEverything(args) | Command::Matrix(args) => {
-                args.invoke_in(&cancellation_token, invocation_dir)
+                args.invoke_in(&cancellation_token, invocation_dir, homes)
             }
-            Command::Sync(args) => args.invoke_sync_in(&cancellation_token, invocation_dir),
-            Command::Build(args) => args.invoke_build_in(&cancellation_token, invocation_dir),
+            Command::Sync(args) => args.invoke_sync_in(&cancellation_token, invocation_dir, homes),
+            Command::Build(args) => {
+                args.invoke_build_in(&cancellation_token, invocation_dir, homes)
+            }
             Command::Gradle(args) => legacy_output(args.invoke(invocation_dir, homes)),
             Command::Client(args) => legacy_output(args.invoke(homes)),
             Command::Container(args) => args.invoke_in(&cancellation_token, invocation_dir, homes),
-            Command::Server(args) => legacy_output(args.invoke(homes.app_home())),
+            Command::Server(args) => {
+                legacy_output(args.invoke(homes.host(), homes.app_home(), homes.search_path()))
+            }
             Command::Git(args) => legacy_output(args.invoke(homes.app_home())),
-            Command::Github(args) => legacy_output(args.invoke(homes.app_home())),
+            Command::Github(args) => {
+                legacy_output(args.invoke(homes.app_home(), homes.github_notes_directory()?))
+            }
             Command::Home(args) => legacy_output(args.invoke(homes.app_home())),
             Command::Cache(args) => {
                 legacy_output(args.invoke_in(&InvocationDirectory::new(invocation_dir)?, homes))
             }
-            Command::Curseforge(args) => legacy_output(args.invoke(homes.app_home())),
+            Command::Curseforge(args) => legacy_output(args.invoke(homes)),
             Command::Dependency(args) => {
                 legacy_output(args.invoke(cancellation_token, invocation_dir, homes))
             }
@@ -229,7 +208,7 @@ impl Command {
                 homes,
             ),
             Command::Loader(args) => {
-                legacy_output(args.invoke(homes.app_home(), homes.cache_home()?))
+                legacy_output(args.invoke(homes.host(), homes.app_home(), homes.cache_home()?))
             }
             Command::Modrinth(args) => legacy_output(args.invoke(homes.app_home())),
             Command::Jar(args) => {
@@ -273,8 +252,6 @@ impl Command {
                 command: ModrinthCommand::Release(_),
             }) | Command::Jar(JarArgs {
                 command: JarCommand::Collect(_),
-            }) | Command::Git(GitArgs {
-                command: GitCommand::Tag(_),
             })
         )
     }

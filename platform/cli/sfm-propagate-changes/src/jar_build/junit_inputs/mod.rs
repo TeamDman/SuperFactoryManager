@@ -22,6 +22,7 @@ mod development_compile_tests;
 mod execution_receipt;
 mod historical;
 mod launch_inputs;
+mod observed_inputs;
 pub(super) use launch_inputs::LaunchInputs;
 mod exclusion_witness;
 mod preflight;
@@ -55,6 +56,7 @@ pub(crate) use preflight::preflight;
 use preflight_issue::PreflightIssue;
 use preflight_report::PreflightReport;
 pub(super) use prepared_junit_inputs::PreparedJunitInputs;
+pub(crate) use runtime::JunitAuthority;
 pub(super) use runtime::enforce_selected;
 pub(super) use runtime::prepare_for_plan;
 pub(super) use runtime::write_execution_receipt;
@@ -102,7 +104,12 @@ fn read_input(
         report.bytes_read < MAX_TOTAL_BYTES,
         "JUnit preflight read budget exhausted"
     );
-    let bytes = read_bounded_input(root, path, limit.min(MAX_TOTAL_BYTES - report.bytes_read))?;
+    let bytes = report.observed.read(
+        root,
+        path,
+        limit.min(MAX_TOTAL_BYTES - report.bytes_read),
+        limit <= MAX_METADATA_BYTES,
+    )?;
     report.files_checked += 1;
     report.bytes_read += bytes.len() as u64;
     Ok(bytes)

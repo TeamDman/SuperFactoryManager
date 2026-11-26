@@ -453,7 +453,6 @@ fn oracle_location(
 mod tests {
     use super::*;
     use std::fs;
-    use std::process::Command;
 
     const FILE: &str = "src/main/java/A.java";
 
@@ -523,34 +522,6 @@ mod tests {
         fs::write(path, bytes).unwrap();
     }
 
-    fn git(root: &Path, args: &[&str]) -> String {
-        let output = Command::new("git")
-            .arg("-C")
-            .arg(root)
-            .args([
-                "-c",
-                "user.name=Fixture",
-                "-c",
-                "user.email=fixture@example.invalid",
-                "-c",
-                "commit.gpgSign=false",
-                "-c",
-                "core.autocrlf=false",
-            ])
-            .args(args)
-            .env_remove("GIT_DIR")
-            .env_remove("GIT_WORK_TREE")
-            .env_remove("GIT_INDEX_FILE")
-            .output()
-            .unwrap();
-        assert!(
-            output.status.success(),
-            "{}",
-            String::from_utf8_lossy(&output.stderr)
-        );
-        String::from_utf8(output.stdout).unwrap().trim().to_owned()
-    }
-
     #[test]
     fn pinned_projection_verifies_memory_ignores_disk_and_rejects_changes() {
         let temp = tempfile::tempdir().unwrap();
@@ -570,7 +541,7 @@ mod tests {
             .to_string_lossy()
             .replace('\\', "/");
         write(root, &format!("{prefix}/{FILE}"), b"class A {}\n");
-        git(root, &["init", "--quiet"]);
+        crate::git_fixture::init(root);
         let catalog_before = fs::read(root.join(CATALOG_PATH)).unwrap();
         write(
             root,
@@ -585,21 +556,13 @@ mod tests {
             &format!("{prefix}/gradle.properties"),
             properties.as_bytes(),
         );
-        git(root, &["add", "."]);
-        git(
-            root,
-            &[
-                "commit",
-                "--quiet",
-                "-m",
-                "baseline before catalog mod_version",
-            ],
-        );
-        let prior_commit = git(root, &["rev-parse", "HEAD"]);
+        crate::git_fixture::stage(root, ".");
+        crate::git_fixture::commit(root, "baseline before catalog mod_version");
+        let prior_commit = crate::git_fixture::head(root);
         write(root, CATALOG_PATH, &catalog_before);
-        git(root, &["add", "."]);
-        git(root, &["commit", "--quiet", "-m", "baseline"]);
-        let commit = git(root, &["rev-parse", "HEAD"]);
+        crate::git_fixture::stage(root, ".");
+        crate::git_fixture::commit(root, "baseline");
+        let commit = crate::git_fixture::head(root);
         let mut args = SimplifyVerifyArgs {
             repo_root: root.to_owned(),
             file: FILE.into(),
@@ -643,8 +606,8 @@ mod tests {
             ComparisonClassification::WhitespaceOnly
         );
         write(root, &format!("{prefix}/{FILE}"), b"class ChangedDisk {}\n");
-        git(root, &["add", "."]);
-        git(root, &["commit", "--quiet", "-m", "move HEAD"]);
+        crate::git_fixture::stage(root, ".");
+        crate::git_fixture::commit(root, "move HEAD");
         assert!(
             verify(&args, &CancellationToken::new(), root)
                 .unwrap()

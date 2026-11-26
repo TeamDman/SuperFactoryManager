@@ -230,16 +230,10 @@ pub(super) mod tests {
             }
             fs::write(destination.join(MANIFEST_FILE), manifest_bytes).unwrap();
         }
-        git(
-            fixture.repo(),
-            &["add", "--", "platform/minecraft/mc-version"],
-        );
+        crate::git_fixture::stage(fixture.repo(), "platform/minecraft/mc-version");
         fixture.stage_executable_wrappers("platform/minecraft/mc-version");
-        git(
-            fixture.repo(),
-            &["commit", "-qm", "promote synthetic target plan fixture"],
-        );
-        git(fixture.repo(), &["rev-parse", "HEAD"])
+        crate::git_fixture::commit(fixture.repo(), "promote synthetic target plan fixture");
+        crate::git_fixture::head(fixture.repo())
     }
 
     pub(in crate::cli::source) fn packaged_candidate() -> (Fixture, ReleaseTargetPlanArgs) {
@@ -362,7 +356,7 @@ pub(super) mod tests {
                 .is_file()
         );
         assert_eq!(
-            git(second.repo(), &["rev-parse", "HEAD"]),
+            crate::git_fixture::head(second.repo()),
             second_args.reviewed_release_commit
         );
     }
@@ -428,9 +422,10 @@ pub(super) mod tests {
         );
         assert!(git(fixture.repo(), &["status", "--porcelain"]).is_empty());
 
-        git(
+        crate::git_fixture::point_ref(
             fixture.repo(),
-            &["tag", "4.35.0-1.21.0", &args.reviewed_release_commit],
+            "refs/tags/4.35.0-1.21.0",
+            &args.reviewed_release_commit,
         );
         let matching = args.plan_in(&CancellationToken::new()).unwrap();
         assert_eq!(matching.local_tag_state, "matches-reviewed-release-commit");
@@ -488,9 +483,10 @@ pub(super) mod tests {
         )
         .unwrap();
 
-        git(
+        crate::git_fixture::point_ref(
             fixture.repo(),
-            &["tag", "4.35.0-1.21.0", &fixture.lock().source_commit],
+            "refs/tags/4.35.0-1.21.0",
+            &fixture.lock().source_commit,
         );
         assert!(
             args.plan_in(&CancellationToken::new())

@@ -71,7 +71,8 @@ mod tests {
             &mapping,
         )?;
         assert_eq!(args[3], attempt.outputs[0].1.to_str().unwrap());
-        let scratch = crate::jar_build::engine::RetainedSpecialSourceScratch::create()?;
+        let scratch =
+            crate::jar_build::engine::RetainedSpecialSourceScratch::create(&std::env::temp_dir())?;
         assert!(
             crate::jar_build::engine::specialsource_path_utf16_units(&scratch.path)?
                 < crate::jar_build::engine::SPECIALSOURCE_LAUNCH_CWD_LIMIT

@@ -419,7 +419,7 @@ fn produce(
         .join(key);
     context.run_dependency_specialsource(
         &producer.artifact,
-        &outputs[0].1,
+        super::SpecialSourceOutput::Direct(&outputs[0].1),
         mapping,
         producer.mapping_hash(),
         &producer.coordinate,

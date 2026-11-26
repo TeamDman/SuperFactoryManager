@@ -115,7 +115,6 @@ use std::process::Stdio;
 use std::process::id as process_id;
 use std::slice::from_ref;
 use std::str::from_utf8;
-use std::sync;
 use std::sync::Arc;
 use std::sync::Mutex;
 use std::sync::atomic::AtomicBool;
@@ -144,6 +143,7 @@ mod consumed_maven_pom;
 mod fresh_jar_output;
 #[path = "junit_inputs/mod.rs"]
 pub(crate) mod junit_inputs;
+pub(crate) use junit_inputs::JunitAuthority;
 #[path = "maven_metadata_catalog.rs"]
 mod maven_metadata_catalog;
 #[path = "maven_metadata_pin.rs"]
@@ -377,11 +377,12 @@ pub(crate) fn invoke_run_test(
     test_options: &RunTestOptions,
     cancellation_token: &CancellationToken,
 ) -> eyre::Result<()> {
-    junit_inputs::enforce_selected(options, cancellation_token)?;
     if matches!(options.selection, super::BuildSelection::Projection { .. }) {
+        let mut admitted = test_options.clone();
+        admitted.authority = junit_inputs::enforce_selected(options, cancellation_token)?;
         return invoke_projection_operation(
             options,
-            ProjectionOperation::Test(test_options),
+            ProjectionOperation::Test(&admitted),
             cancellation_token,
         );
     }
@@ -941,10 +942,11 @@ fn publish_run_snapshot(
         &plan.properties,
     ))?;
     let (_source_ancestry, snapshot_cache_dir) = if let Some(root) = &plan.derived_cache_root {
-        eyre::ensure!(
-            native_cache_root::NativeCacheRoot::is_active(root)?,
-            "shared compiler source lost its guarded cache root"
-        );
+        let owner = plan
+            .cache_owner
+            .as_ref()
+            .filter(|owner| owner.path() == root)
+            .ok_or_else(|| eyre::eyre!("shared compiler source lost its guarded cache root"))?;
         eyre::ensure!(
             !super::build_snapshot_receipt::checked_descendant(root, &plan.cache_dir)?
                 .as_os_str()
@@ -952,10 +954,7 @@ fn publish_run_snapshot(
             "shared compiler source is outside its guarded cache root"
         );
         let source = plan.cache_dir.join("project");
-        let ancestry = native_cache_root::NativeCacheRoot::guard_artifact_parent_if_owned(
-            &source,
-            cancellation,
-        )?;
+        let ancestry = owner.guard_artifact_parent(&source, cancellation)?;
         eyre::ensure!(
             !ancestry.is_empty(),
             "shared compiler source has no retained ancestry"
@@ -2048,7 +2047,7 @@ fn audit_locked_artifact(
     };
 
     let _cache_read_lock =
-        acquire_artifact_path_read_lock_cancellable(&artifact_path, cancellation_token)?;
+        acquire_artifact_path_read_lock_cancellable(None, &artifact_path, cancellation_token)?;
     let actual_hash = ContentHash::from_path(&artifact_path, artifact.hash.algorithm)?;
     if actual_hash != artifact.hash {
         if let Some(weak) = artifact.weak.as_ref() {

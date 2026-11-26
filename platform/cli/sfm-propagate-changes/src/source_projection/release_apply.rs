@@ -1080,7 +1080,6 @@ mod tests {
     use crate::source_projection::manifest::VersionSourceSelection;
     use crate::source_projection::provenance::ProjectedFileProvenance;
     use crate::source_projection::provenance::ProjectionProvenance;
-    use std::process::Command;
     use tempfile::TempDir;
 
     fn artifact(path: &str, bytes: &[u8]) -> ProjectedArtifact {
@@ -1813,39 +1812,24 @@ mod tests {
     #[test]
     fn changed_canonical_output_requires_pinned_import_and_enabled_feature() {
         let root = tempfile::tempdir().unwrap();
-        git(root.path(), &["init", "-q"]);
+        crate::git_fixture::init(root.path());
         let path = "src/main/java/example/RegexCache.java";
         let source = root.path().join("platform/minecraft").join(path);
         fs::create_dir_all(source.parent().unwrap()).unwrap();
         let old_source = b"class RegexCache { boolean match() { return true; } }\n";
         fs::write(&source, old_source).unwrap();
-        git(
+        crate::git_fixture::stage(
             root.path(),
-            &[
-                "add",
-                "platform/minecraft/src/main/java/example/RegexCache.java",
-            ],
+            "platform/minecraft/src/main/java/example/RegexCache.java",
         );
-        git(
+        crate::git_fixture::commit(root.path(), "development head");
+        let commit = crate::git_fixture::head(root.path());
+        let oid = crate::git_fixture::object_at(
             root.path(),
-            &[
-                "-c",
-                "user.name=SFM Test",
-                "-c",
-                "user.email=sfm@example.invalid",
-                "commit",
-                "-qm",
-                "development head",
-            ],
-        );
-        let commit = git(root.path(), &["rev-parse", "HEAD"]);
-        let oid = git(
-            root.path(),
-            &[
-                "rev-parse",
-                "HEAD:platform/minecraft/src/main/java/example/RegexCache.java",
-            ],
-        );
+            &crate::git_fixture::head(root.path()),
+            "platform/minecraft/src/main/java/example/RegexCache.java",
+        )
+        .to_string();
         let mut pinned_record = record(
             BaselinePathClass::Unchanged,
             Some(old_source),
@@ -2113,25 +2097,10 @@ mod tests {
         assert_eq!(artifacts, original);
     }
 
-    fn git(root: &Path, args: &[&str]) -> String {
-        let output = Command::new("git")
-            .arg("-C")
-            .arg(root)
-            .args(args)
-            .output()
-            .unwrap();
-        assert!(
-            output.status.success(),
-            "git failed: {}",
-            String::from_utf8_lossy(&output.stderr)
-        );
-        String::from_utf8(output.stdout).unwrap().trim().to_owned()
-    }
-
     #[test]
     fn development_unchanged_sources_use_canonical_tree_without_target_commit() {
         let root = tempfile::tempdir().unwrap();
-        git(root.path(), &["init", "-q"]);
+        crate::git_fixture::init(root.path());
         let ordinary = "src/main/java/example/Ordinary.java";
         let reviewed = "src/main/java/example/Reviewed.java";
         let test = "src/test/java/example/PortableTest.java";
@@ -2147,31 +2116,24 @@ mod tests {
             let source = root.path().join("platform/minecraft").join(path);
             fs::create_dir_all(source.parent().unwrap()).unwrap();
             fs::write(&source, bytes).unwrap();
-            git(root.path(), &["add", &format!("platform/minecraft/{path}")]);
+            crate::git_fixture::stage(root.path(), &format!("platform/minecraft/{path}"));
         }
-        git(
-            root.path(),
-            &[
-                "-c",
-                "user.name=SFM Test",
-                "-c",
-                "user.email=sfm@example.invalid",
-                "commit",
-                "-qm",
-                "canonical",
-            ],
-        );
-        let canonical = git(root.path(), &["rev-parse", "HEAD"]);
+        crate::git_fixture::commit(root.path(), "canonical");
+        let canonical = crate::git_fixture::head(root.path());
         for (path, bytes) in [
             (ordinary, old_ordinary.as_slice()),
             (reviewed, old_reviewed.as_slice()),
             (test, old_test.as_slice()),
         ] {
             let mut pinned = record(BaselinePathClass::Unchanged, Some(bytes), Some(bytes), None);
-            pinned.release_blob_oid = Some(git(
-                root.path(),
-                &["rev-parse", &format!("HEAD:platform/minecraft/{path}")],
-            ));
+            pinned.release_blob_oid = Some(
+                crate::git_fixture::object_at(
+                    root.path(),
+                    &crate::git_fixture::head(root.path()),
+                    &format!("platform/minecraft/{path}"),
+                )
+                .to_string(),
+            );
             paths.insert(path.to_owned(), pinned);
         }
         let absent_target = "f".repeat(40);
@@ -2242,7 +2204,7 @@ mod tests {
     #[test]
     fn development_follow_primary_propagates_semantic_edits_without_adopting_overlays() {
         let root = tempfile::tempdir().unwrap();
-        git(root.path(), &["init", "-q"]);
+        crate::git_fixture::init(root.path());
         let shared = "src/main/java/example/Shared.java";
         let changed = "src/main/java/example/VersionSpecific.java";
         let canonical_only = "src/main/java/example/NewerOnly.java";
@@ -2258,31 +2220,24 @@ mod tests {
             let source = root.path().join("platform/minecraft").join(path);
             fs::create_dir_all(source.parent().unwrap()).unwrap();
             fs::write(source, bytes).unwrap();
-            git(root.path(), &["add", &format!("platform/minecraft/{path}")]);
+            crate::git_fixture::stage(root.path(), &format!("platform/minecraft/{path}"));
         }
-        git(
-            root.path(),
-            &[
-                "-c",
-                "user.name=SFM Test",
-                "-c",
-                "user.email=sfm@example.invalid",
-                "commit",
-                "-qm",
-                "canonical",
-            ],
-        );
-        let canonical = git(root.path(), &["rev-parse", "HEAD"]);
+        crate::git_fixture::commit(root.path(), "canonical");
+        let canonical = crate::git_fixture::head(root.path());
         let mut shared_record = record(
             BaselinePathClass::Unchanged,
             Some(old_shared),
             Some(old_shared),
             None,
         );
-        shared_record.release_blob_oid = Some(git(
-            root.path(),
-            &["rev-parse", &format!("HEAD:platform/minecraft/{shared}")],
-        ));
+        shared_record.release_blob_oid = Some(
+            crate::git_fixture::object_at(
+                root.path(),
+                &crate::git_fixture::head(root.path()),
+                &format!("platform/minecraft/{shared}"),
+            )
+            .to_string(),
+        );
         let overlay = format!("platform/minecraft/development-baselines/1.19.2/overlays/{changed}");
         let mut target = report(
             &"f".repeat(40),
@@ -2385,39 +2340,24 @@ mod tests {
     #[test]
     fn development_canonical_fallback_rejects_wrong_identity_and_release_stays_tag_bound() {
         let root = tempfile::tempdir().unwrap();
-        git(root.path(), &["init", "-q"]);
+        crate::git_fixture::init(root.path());
         let path = "src/main/java/example/Ordinary.java";
         let source = root.path().join("platform/minecraft").join(path);
         fs::create_dir_all(source.parent().unwrap()).unwrap();
         let old = b"class Ordinary {\n    void retained() {}\n}\n";
         fs::write(&source, old).unwrap();
-        git(
+        crate::git_fixture::stage(
             root.path(),
-            &[
-                "add",
-                "platform/minecraft/src/main/java/example/Ordinary.java",
-            ],
+            "platform/minecraft/src/main/java/example/Ordinary.java",
         );
-        git(
+        crate::git_fixture::commit(root.path(), "canonical");
+        let canonical = crate::git_fixture::head(root.path());
+        let oid = crate::git_fixture::object_at(
             root.path(),
-            &[
-                "-c",
-                "user.name=SFM Test",
-                "-c",
-                "user.email=sfm@example.invalid",
-                "commit",
-                "-qm",
-                "canonical",
-            ],
-        );
-        let canonical = git(root.path(), &["rev-parse", "HEAD"]);
-        let oid = git(
-            root.path(),
-            &[
-                "rev-parse",
-                "HEAD:platform/minecraft/src/main/java/example/Ordinary.java",
-            ],
-        );
+            &crate::git_fixture::head(root.path()),
+            "platform/minecraft/src/main/java/example/Ordinary.java",
+        )
+        .to_string();
         let mut pinned = record(BaselinePathClass::Unchanged, Some(old), Some(old), None);
         pinned.release_blob_oid = Some(oid.clone());
         let absent_target = "f".repeat(40);
@@ -2510,28 +2450,19 @@ mod tests {
     #[test]
     fn canonical_drift_recovers_exact_pinned_git_blob() {
         let root = tempfile::tempdir().unwrap();
-        git(root.path(), &["init", "-q"]);
+        crate::git_fixture::init(root.path());
         let source = root.path().join("platform/minecraft/src/Same.java");
         fs::create_dir_all(source.parent().unwrap()).unwrap();
         fs::write(&source, b"class Same {}\n").unwrap();
-        git(root.path(), &["add", "platform/minecraft/src/Same.java"]);
-        git(
+        crate::git_fixture::stage(root.path(), "platform/minecraft/src/Same.java");
+        crate::git_fixture::commit(root.path(), "release");
+        let commit = crate::git_fixture::head(root.path());
+        let oid = crate::git_fixture::object_at(
             root.path(),
-            &[
-                "-c",
-                "user.name=SFM Test",
-                "-c",
-                "user.email=sfm@example.invalid",
-                "commit",
-                "-qm",
-                "release",
-            ],
-        );
-        let commit = git(root.path(), &["rev-parse", "HEAD"]);
-        let oid = git(
-            root.path(),
-            &["rev-parse", "HEAD:platform/minecraft/src/Same.java"],
-        );
+            &crate::git_fixture::head(root.path()),
+            "platform/minecraft/src/Same.java",
+        )
+        .to_string();
         let mut pinned = record(
             BaselinePathClass::Unchanged,
             Some(b"class Same {}\n"),

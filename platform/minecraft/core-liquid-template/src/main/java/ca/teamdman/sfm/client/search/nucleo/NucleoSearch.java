@@ -2,7 +2,7 @@
 {% project_file_if features.inspection_workspace or !targets.mc_1_21_1 %}
 {% project_file_if features.client_control_cli or features.editor_search or features.explorer_compaction or features.explorer_navigation or features.explorer_search or features.file_explorer or features.java_symbols or features.registry_explorer or features.release_review or features.workspace_counterfactuals or targets.mc_1_21_1 %}
 /* SPDX-License-Identifier: MPL-2.0
- * SFM batch adapter for the Nucleo matcher port. See scripts/nucleo-parity/README.md.
+ * SFM batch adapter for the Nucleo matcher port. See docs/nucleo-parity/README.md.
  */
 package ca.teamdman.sfm.client.search.nucleo;
 

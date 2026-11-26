@@ -1,4 +1,5 @@
 use super::CatalogReleasePlan;
+#[cfg(test)]
 use super::CatalogReleaseRequest;
 use super::CatalogReleaseVersion;
 use super::catalog_release_artifact_file::CatalogReleaseArtifactFile;
@@ -9,7 +10,6 @@ use crate::jar_build::engine::expand_catalog_release_metadata;
 use crate::jar_build::engine::verify_catalog_release_main_class;
 use crate::jar_build::hash::ContentHash;
 use crate::jar_build::hash::ContentHashAlgorithm;
-use crate::sfm_gradle_dot_properties_file_content::SfmGradleDotPropertiesFileContent;
 use crate::source_projection::catalog_owned_project::CatalogOwnedProject;
 #[cfg(test)]
 use crate::source_projection::catalog_owned_project::collect_catalog_project;
@@ -98,7 +98,7 @@ impl CatalogReleaseArtifactReceipt {
         cancellation: &CancellationToken,
     ) -> Result<()> {
         cancellation.bail_if_cancelled()?;
-        project.recheck()?;
+        project.recheck_for_invocation()?;
         ensure!(
             recipe.ownership == *project.receipt(),
             "package recipe and catalog ownership disagree"
@@ -107,20 +107,8 @@ impl CatalogReleaseArtifactReceipt {
             recipe.immutable_source_lock,
             "release artifact requires an immutable native recipe"
         );
-        let properties = SfmGradleDotPropertiesFileContent::from_bytes(
-            project.selected_input("gradle.properties")?.output_bytes(),
-        )?;
-        let version = CatalogReleaseVersion::parse(&properties.mod_version().to_string())?;
-        let request = CatalogReleaseRequest::new(
-            project.repo_root(),
-            project.receipt().projection_key.clone(),
-            version,
-        )?;
-        let metadata = CatalogReleasePlan::prepare(&request, cancellation)?;
-        ensure!(
-            metadata.ownership_identity() == project.ownership_identity()?,
-            "package owner changed before receipt"
-        );
+        let version = CatalogReleaseVersion::parse(&recipe.project_mod_version)?;
+        let metadata = CatalogReleasePlan::prepare_from_owner(project, &version, cancellation)?;
         let relative = dunce::simplified(jar)
             .strip_prefix(dunce::simplified(project.project_root()))?
             .to_str()
@@ -139,12 +127,12 @@ impl CatalogReleaseArtifactReceipt {
         )?;
         receipt.validate(&metadata, project, &relative)?;
         Self::check_archive(&metadata, project, file.bytes(), cancellation)?;
-        project.recheck()?;
+        project.recheck_for_invocation()?;
         file.recheck()?;
         cancellation.bail_if_cancelled()?;
         receipt.publish(project.project_root(), cancellation)?;
         file.recheck()?;
-        project.recheck()?;
+        project.recheck_for_invocation()?;
         Ok(())
     }
 
@@ -221,19 +209,27 @@ impl CatalogReleaseArtifactReceipt {
                 && self.jar_relative == relative,
             "native release receipt does not bind this current projection and JAR"
         );
+        let recipe_identity = if let Some(observed) = project.release_input_observation() {
+            observed?;
+            project
+                .recipe_configurations()
+                .get(project.repo_root(), expected_configuration)?
+                .identity
+                .clone()
+        } else {
+            sha256(&read_bounded_catalog_input(
+                project.repo_root(),
+                expected_configuration,
+            )?)
+        };
         ensure!(
-            self.source_lock_sha256
-                == sha256(
-                    project
-                        .selected_input("sfm-toolchain.lock.json")?
-                        .output_bytes()
-                )
+            project
+                .receipt()
+                .files
+                .get("sfm-toolchain.lock.json")
+                .is_some_and(|lock| self.source_lock_sha256 == lock.output_sha256)
                 && self.recipe_configuration_path == expected_configuration
-                && self.recipe_review_sha256
-                    == sha256(&read_bounded_catalog_input(
-                        project.repo_root(),
-                        &self.recipe_configuration_path
-                    )?),
+                && self.recipe_review_sha256 == recipe_identity,
             "native release receipt source lock or recipe configuration changed"
         );
         ensure!(

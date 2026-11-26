@@ -232,19 +232,19 @@ impl ReleasedNativeInputs {
 }
 
 #[derive(Clone, Debug, Facet)]
-struct ReviewDocument {
-    schema: String,
-    targets: Vec<ReviewedRecipe>,
+pub(super) struct ReviewDocument {
+    pub(super) schema: String,
+    pub(super) targets: Vec<ReviewedRecipe>,
 }
 
 #[derive(Clone, Debug, Facet)]
-struct ReviewedRecipe {
-    target: String,
-    minecraft_version: String,
-    recipe_id: String,
-    source_lock: SourceLockWitness,
-    role_input_hashes: Vec<RoleInputWitness>,
-    platform: PlatformWitness,
+pub(super) struct ReviewedRecipe {
+    pub(super) target: String,
+    pub(super) minecraft_version: String,
+    pub(super) recipe_id: String,
+    pub(super) source_lock: SourceLockWitness,
+    pub(super) role_input_hashes: Vec<RoleInputWitness>,
+    pub(super) platform: PlatformWitness,
     artifact_pin_witnesses: Vec<ArtifactWitness>,
     recorded_dependency_roles: Vec<RecordedRole>,
     released_gradle_supplements: Vec<SupplementalRole>,
@@ -268,9 +268,9 @@ fn witness_field<T: for<'facet> Facet<'facet>>(
 }
 
 #[derive(Clone, Debug, Facet)]
-struct SourceLockWitness {
-    path: String,
-    sha256: String,
+pub(super) struct SourceLockWitness {
+    pub(super) path: String,
+    pub(super) sha256: String,
     bytes: usize,
     schema_version: u32,
     minecraft_version: String,
@@ -281,18 +281,18 @@ struct SourceLockWitness {
 }
 
 #[derive(Clone, Debug, Facet)]
-struct RoleInputWitness {
-    path: String,
-    sha256: String,
+pub(super) struct RoleInputWitness {
+    pub(super) path: String,
+    pub(super) sha256: String,
 }
 
 #[derive(Clone, Debug, Facet)]
-struct PlatformWitness {
-    kind: String,
+pub(super) struct PlatformWitness {
+    pub(super) kind: String,
     base_coordinate: String,
     gradle_configuration: String,
     component_artifacts: Vec<CoordinateWitness>,
-    java_major: u16,
+    pub(super) java_major: u16,
     jdk_pin: Option<String>,
     mapping_properties: BTreeMap<String, String>,
 }
@@ -364,6 +364,7 @@ struct ExclusionWitness {
 /// Rejects unknown recipes, refresh, context/hash/pin mismatches, incomplete
 /// role evidence, ambiguous bindings and unavailable source provenance.
 #[tracing::instrument(name = "released_inputs.review", skip_all)]
+#[cfg(test)]
 pub(crate) fn review_released_native_inputs_from_configuration(
     configuration: &str,
     request: &ReleasedNativeRequest<'_>,
@@ -374,7 +375,26 @@ pub(crate) fn review_released_native_inputs_from_configuration(
         !request.refresh,
         "released native input is immutable; --refresh is not supported"
     );
-    let document = parse_configuration(configuration)?;
+    review_released_native_inputs_from_document(
+        &parse_configuration(configuration)?,
+        &sha256(configuration.as_bytes()),
+        request,
+        raw_lock,
+        role_input_bytes,
+    )
+}
+
+pub(super) fn review_released_native_inputs_from_document(
+    document: &ReviewDocument,
+    configuration_identity: &str,
+    request: &ReleasedNativeRequest<'_>,
+    raw_lock: &[u8],
+    role_input_bytes: &BTreeMap<String, Vec<u8>>,
+) -> Result<ReleasedNativeInputReview> {
+    ensure!(
+        !request.refresh,
+        "released native input is immutable; --refresh is not supported"
+    );
     let recipe = document
         .targets
         .iter()
@@ -415,7 +435,7 @@ pub(crate) fn review_released_native_inputs_from_configuration(
     let receipt = ReleasedNativeReceipt {
         schema: "sfm:released_native_input_review@1".to_owned(),
         recipe_id: recipe.recipe_id.clone(),
-        recipe_review_sha256: sha256(configuration.as_bytes()),
+        recipe_review_sha256: configuration_identity.to_owned(),
         source_lock_sha256: sha256(raw_lock),
         target_id: recipe.target.clone(),
         minecraft_version: recipe.minecraft_version.clone(),
@@ -463,7 +483,7 @@ pub fn prepare_released_native_inputs(
 }
 
 #[tracing::instrument(name = "released_inputs.parse_configuration", skip_all)]
-fn parse_configuration(configuration: &str) -> Result<ReviewDocument> {
+pub(super) fn parse_configuration(configuration: &str) -> Result<ReviewDocument> {
     ensure!(
         configuration.len() <= MAX_REVIEW_BYTES,
         "released-native build configuration exceeds its bounded limit"

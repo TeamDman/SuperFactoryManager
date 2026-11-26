@@ -1,10 +1,10 @@
 use super::CurseforgeCoreCredential;
+use super::CurseforgeDiscovery;
 use super::DISCOVERY_LOGIN_HINT;
 use super::load_discovery_credential;
 use crate::one_password::OnePasswordSecretReference;
 use crate::one_password::OnePasswordSecretValue;
 use facet::Facet;
-use std::env;
 use std::fmt;
 use std::ops::Deref;
 
@@ -53,6 +53,7 @@ impl CurseforgeApiSecret {
         reason = "Own and discard legacy credential arguments; never retain them as discovery sources"
     )]
     pub fn resolve_core(
+        discovery: &CurseforgeDiscovery,
         api_key: Option<String>,
         token: Option<String>,
         op_secret: Option<String>,
@@ -71,16 +72,14 @@ impl CurseforgeApiSecret {
                 "--api-key".to_owned(),
             ));
         }
-        if let Ok(value) = env::var(CURSEFORGE_CORE_API_KEY_ENV_VAR)
-            && !value.trim().is_empty()
-        {
+        if let Some(key) = &discovery.inherited_key {
             return Ok((
-                CurseforgeCoreCredential::explicit(Self::new(value)?),
+                CurseforgeCoreCredential::explicit(key.clone()),
                 CURSEFORGE_CORE_API_KEY_ENV_VAR.to_owned(),
             ));
         }
         Ok((
-            load_discovery_credential()?,
+            load_discovery_credential(discovery)?,
             "local discovery lease".to_owned(),
         ))
     }
@@ -128,11 +127,54 @@ mod tests {
     use super::*;
     #[test]
     fn core_rejects_author_and_implicit_one_password_sources() {
-        assert!(CurseforgeApiSecret::resolve_core(None, Some("dummy".to_owned()), None).is_err());
         assert!(
-            CurseforgeApiSecret::resolve_core(None, None, Some("op://dummy".to_owned())).is_err()
+            CurseforgeApiSecret::resolve_core(
+                &CurseforgeDiscovery::default(),
+                None,
+                Some("dummy".to_owned()),
+                None
+            )
+            .is_err()
+        );
+        assert!(
+            CurseforgeApiSecret::resolve_core(
+                &CurseforgeDiscovery::default(),
+                None,
+                None,
+                Some("op://dummy".to_owned())
+            )
+            .is_err()
         );
     }
+    #[test]
+    fn discovery_inputs_are_invocation_local_and_redacted() -> eyre::Result<()> {
+        let one = CurseforgeDiscovery::new(Some("first-private-key".as_ref()), None);
+        let two = CurseforgeDiscovery::new(Some("second-private-key".as_ref()), None);
+        for (inputs, expected) in [(&one, "first-private-key"), (&two, "second-private-key")] {
+            let (credential, source) = CurseforgeApiSecret::resolve_core(inputs, None, None, None)?;
+            assert_eq!(credential.secret.as_str(), expected);
+            assert_eq!(source, CURSEFORGE_CORE_API_KEY_ENV_VAR);
+            assert!(!format!("{inputs:?}").contains(expected));
+            let (credential, source) =
+                CurseforgeApiSecret::resolve_core(inputs, Some("explicit".to_owned()), None, None)?;
+            assert_eq!(credential.secret.as_str(), "explicit");
+            assert_eq!(source, "--api-key");
+        }
+        Ok(())
+    }
+
+    #[cfg(any(windows, unix))]
+    #[test]
+    fn non_unicode_environment_key_is_unavailable_for_discovery() {
+        #[cfg(windows)]
+        let value =
+            <std::ffi::OsString as std::os::windows::ffi::OsStringExt>::from_wide(&[0xd800]);
+        #[cfg(unix)]
+        let value = <std::ffi::OsString as std::os::unix::ffi::OsStringExt>::from_vec(vec![0xff]);
+        let discovery = CurseforgeDiscovery::new(Some(&value), None);
+        assert!(discovery.inherited_key.is_none());
+    }
+
     #[test]
     fn author_requires_explicit_authorization() {
         assert!(CurseforgeApiSecret::resolve(None, None).is_err());
@@ -145,9 +187,13 @@ mod tests {
     }
     #[test]
     fn credential_debug_is_redacted() {
-        let (core, _) =
-            CurseforgeApiSecret::resolve_core(Some("secret-test-sentinel".to_owned()), None, None)
-                .unwrap();
+        let (core, _) = CurseforgeApiSecret::resolve_core(
+            &CurseforgeDiscovery::default(),
+            Some("secret-test-sentinel".to_owned()),
+            None,
+            None,
+        )
+        .unwrap();
         assert!(!format!("{core:?}").contains("secret-test-sentinel"));
     }
 }

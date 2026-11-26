@@ -1,6 +1,6 @@
 {
   "schema": "sfm.shared-platform-source-binding/1",
-  "base_lock_sha256": "sha256:625d3c74bdc76559833ffaca7075b38c889b26292e796bde15e60e74161a91ad",
+  "base_lock_sha256": "sha256:74359f00e630570119ea7599b4941c956ab50b2cd971711a9f43bbf263b11b4c",
   "project_keys": [
     "sfm-4.35.0-extended/mc-1.21.1",
     "sfm-4.35.0-issue610/mc-1.21.1"

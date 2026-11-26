@@ -32,14 +32,12 @@ use crate::paths::AppHome;
 use crate::paths::CacheHome;
 use crate::source_projection::candidate_lock::checked_directory;
 use crate::source_projection::candidate_lock::checked_file;
-use crate::source_projection::catalog_owned_project::collect_catalog_project;
-use crate::source_projection::catalog_owned_project::collect_development_invocation;
+use crate::source_projection::catalog_owned_project::collect_catalog_project_from_metadata;
+use crate::source_projection::catalog_project_metadata::CatalogProjectMetadata;
 use crate::source_projection::core_catalog::CoreCatalog;
 use crate::source_projection::core_inputs::CORE_ROOT;
 use crate::source_projection::core_inputs::CoreProjectInputs;
-use crate::source_projection::core_inputs::collect_core_artifacts;
 use crate::source_projection::core_inputs::discover_core_source_files;
-use crate::source_projection::core_inputs::select_core_inputs;
 use crate::source_projection::manifestation::manifest_with_inventory;
 use crate::source_projection::manifestation::render_selected;
 use crate::source_projection::named_root::catalog_selection_root;
@@ -49,9 +47,9 @@ use crate::source_projection::native_project_target::native_tool_java_major;
 use crate::source_projection::native_project_target::validate_collected_native_profile;
 use crate::source_projection::projection_environment::ProjectionEnvironment;
 use crate::source_projection::provenance::sha256;
-use crate::source_projection::sync::CatalogProjectionIdentity;
 use crate::source_projection::sync::ProjectedArtifact;
 use crate::source_projection::sync::SyncMode;
+use crate::source_projection::sync::SyncReport;
 use crate::source_projection::sync::sync_catalog_selection;
 use eyre::Result;
 use eyre::WrapErr;
@@ -63,8 +61,6 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
 use std::path::PathBuf;
-use std::process::Command;
-use std::str::from_utf8;
 use std::sync::Arc;
 
 #[path = "core_project_sources.rs"]
@@ -82,6 +78,8 @@ pub struct CoreProjectArgs {
 pub enum CoreProjectCommand {
     /// Render selected authored files into selected projections using Git dirty protection.
     Manifest(CoreManifestArgs),
+    /// Compare every catalog projection's selected files and omissions against disk.
+    Verify(CoreVerifyArgs),
     /// Preview core-owned generation and conflict checks without writing.
     DryRun(CoreProjectSelectionArgs),
     /// Require a named project's sources and ownership to match current inputs.
@@ -98,6 +96,15 @@ pub enum CoreProjectCommand {
     Jar(CoreProjectCompileArgs),
     /// Run a selected project without changing another projection or its saves.
     Run(CoreProjectGradleArgs),
+}
+
+#[derive(Debug, Facet)]
+pub struct CoreVerifyArgs {
+    #[facet(args::named)]
+    pub repo_root: PathBuf,
+    /// Maximum simultaneous projections. Defaults to eight.
+    #[facet(default, args::named)]
+    pub jobs: Option<usize>,
 }
 
 #[derive(Debug, Facet)]
@@ -148,24 +155,12 @@ impl CoreProjectSelectionArgs {
 }
 
 pub(super) fn discover_source_repo_root(invocation_dir: &Path) -> Result<PathBuf> {
-    let output = Command::new("git")
-        .arg("-C")
-        .arg(invocation_dir)
-        .args(["rev-parse", "--show-toplevel"])
-        .output()
+    let repository = gix::discover(invocation_dir)
         .wrap_err("cannot discover the SFM checkout from this directory; pass --repo-root")?;
-    ensure!(
-        output.status.success() && output.stdout.len() <= 16 * 1024,
-        "cannot discover the SFM checkout from this directory; pass --repo-root"
-    );
-    let text =
-        from_utf8(&output.stdout).wrap_err("discovered Git root is not UTF-8; pass --repo-root")?;
-    let root = PathBuf::from(text.trim_end_matches(['\r', '\n']));
-    ensure!(
-        root.is_absolute(),
-        "discovered Git root is not absolute; pass --repo-root"
-    );
-    let loaded = CoreCatalog::load(&root, invocation_dir)
+    let root = repository
+        .workdir()
+        .ok_or_else(|| eyre::eyre!("SFM checkout requires a worktree; pass --repo-root"))?;
+    let loaded = CoreCatalog::load(root, invocation_dir)
         .wrap_err("discovered Git root is not a valid SFM checkout; pass --repo-root")?;
     Ok(loaded.repo_root.into())
 }
@@ -266,11 +261,12 @@ struct CoreProjectReport {
 #[derive(Clone, Copy)]
 enum GenerationPolicy {
     Requested(SyncMode),
+    CheckSnapshot,
     BuildRun,
 }
 
 impl CoreProjectArgs {
-    pub(super) fn invoke_in(
+    pub(crate) fn invoke_in(
         self,
         cancellation: &CancellationToken,
         invocation_dir: &Path,
@@ -278,7 +274,7 @@ impl CoreProjectArgs {
     ) -> Result<CliOutput> {
         let mut command = self.command;
         let selected = match &mut command {
-            CoreProjectCommand::Manifest(_) => None,
+            CoreProjectCommand::Manifest(_) | CoreProjectCommand::Verify(_) => None,
             CoreProjectCommand::DryRun(args)
             | CoreProjectCommand::Check(args)
             | CoreProjectCommand::Sync(args) => Some(args),
@@ -293,7 +289,17 @@ impl CoreProjectArgs {
         if let Some(selected) = selected {
             selected.resolve_root(invocation_dir)?;
         }
-        let (args, mode, operation) = match command {
+        let (args, policy, operation) = match command {
+            CoreProjectCommand::Verify(args) => {
+                return Ok(CliOutput::facet(
+                    crate::source_projection::verify_matrix::verify(
+                        &args.repo_root,
+                        invocation_dir,
+                        args.jobs,
+                        cancellation,
+                    )?,
+                ));
+            }
             CoreProjectCommand::Manifest(args) => {
                 let (root, inventory, rendered) = render_selected(
                     &args.repo_root,
@@ -321,6 +327,7 @@ impl CoreProjectArgs {
             }
             CoreProjectCommand::Build(args) => {
                 return invoke_gradle(
+                    homes.host(),
                     args,
                     false,
                     cancellation,
@@ -330,6 +337,7 @@ impl CoreProjectArgs {
             }
             CoreProjectCommand::Run(args) => {
                 return invoke_gradle(
+                    homes.host(),
                     args,
                     true,
                     cancellation,
@@ -337,27 +345,17 @@ impl CoreProjectArgs {
                     homes.cache_home()?,
                 );
             }
-            CoreProjectCommand::DryRun(args) => (args, SyncMode::DryRun, "dry_run"),
-            CoreProjectCommand::Check(args) => (args, SyncMode::Check, "check"),
-            CoreProjectCommand::Sync(args) => (args, SyncMode::Apply, "sync"),
+            CoreProjectCommand::DryRun(args) => (
+                args,
+                GenerationPolicy::Requested(SyncMode::DryRun),
+                "dry_run",
+            ),
+            CoreProjectCommand::Check(args) => (args, GenerationPolicy::CheckSnapshot, "check"),
+            CoreProjectCommand::Sync(args) => {
+                (args, GenerationPolicy::Requested(SyncMode::Apply), "sync")
+            }
         };
-        let report = project_report(
-            &args,
-            GenerationPolicy::Requested(mode),
-            operation,
-            cancellation,
-            invocation_dir,
-        )?;
-        if mode == SyncMode::Check {
-            // Bind the compatibility report to the same ownership check as native compile.
-            let checked = collect_catalog_project(args.root()?, invocation_dir, &args.projection)?
-                .check_current()?;
-            ensure!(
-                checked.receipt().authored_source_inventory_sha256
-                    == report.authored_source_inventory_sha256,
-                "named source check metadata changed after generation",
-            );
-        }
+        let report = project_report(&args, policy, operation, cancellation, invocation_dir)?;
         Ok(CliOutput::facet(report))
     }
 }
@@ -373,7 +371,7 @@ fn invoke_native_compile(
         "--output-name is only supported by source project jar with a released recipe"
     );
     if args.dependency_profile.is_some() {
-        return invoke_native_development(args, false, cancellation, invocation_dir);
+        return invoke_native_development(args, false, cancellation, invocation_dir, homes);
     }
     ensure!(
         args.isolated_project_cache.is_none() && !args.rebuild_shared_mcp,
@@ -389,43 +387,16 @@ fn invoke_native_compile(
     let initial = CoreCatalog::load(args.project.root()?, invocation_dir)?;
     let entry = initial.catalog.entry(&args.project.projection)?;
     preflight_named_compile_recipe(entry.target_id()?, &entry.minecraft_version, recipe)?;
-    let sdk = select_native_sdk(args, &initial, invocation_dir, cancellation)?;
-    let report = project_report(
-        &args.project,
-        GenerationPolicy::BuildRun,
-        "prepare_native_compile",
-        cancellation,
-        invocation_dir,
-    )?;
-    let loaded = CoreCatalog::load(args.project.root()?, invocation_dir)?;
-    ensure!(
-        loaded.catalog_sha256() == report.catalog_sha256.as_str()
-            && loaded.feature_definitions_sha256() == report.feature_definitions_sha256.as_str()
-            && loaded.catalog.context_identity(&args.project.projection)?
-                == report.context_identity,
-        "named compile catalog changed after generation"
-    );
-    let collected = collect_catalog_project(
-        args.project.root()?,
-        invocation_dir,
-        &args.project.projection,
-    )?;
-    let checked = collected.check_current()?;
-    ensure!(
-        checked.receipt().authored_source_inventory_sha256
-            == report.authored_source_inventory_sha256,
-        "named compile build metadata changed after generation"
-    );
-    ensure!(
-        sdk.recheck(args, &loaded, invocation_dir, cancellation)?,
-        "selected Java changed after generation; retry with the current lock"
-    );
+    let (checked, sdk) =
+        admit_named_project(homes.host(), args, initial, invocation_dir, cancellation)?;
     let frozen =
         prepare_named_frozen_recipe_project(checked, recipe, homes.available_cache_home())?;
     let result = invoke_named_compile(
         frozen,
         &NamedCompileOptions {
             cache_home: homes.available_cache_home().cloned(),
+            host: homes.host().clone(),
+            java_trust: homes.java_trust().clone(),
             java_home: sdk.home,
             cache_root: Some(sdk.cache_root),
             pinned_sdk: sdk.pinned,
@@ -454,7 +425,7 @@ fn invoke_native_jar(
             args.output_name.is_none(),
             "--output-name requires a released recipe"
         );
-        return invoke_native_development(args, true, cancellation, invocation_dir);
+        return invoke_native_development(args, true, cancellation, invocation_dir, homes);
     }
     let recipe = args.released_recipe.as_deref().ok_or_else(|| {
         eyre::eyre!("native jar requires exactly one of --released-recipe or --dependency-profile")
@@ -465,37 +436,8 @@ fn invoke_native_jar(
     let initial = CoreCatalog::load(args.project.root()?, invocation_dir)?;
     let entry = initial.catalog.entry(&args.project.projection)?;
     preflight_named_compile_recipe(entry.target_id()?, &entry.minecraft_version, recipe)?;
-    let sdk = select_native_sdk(args, &initial, invocation_dir, cancellation)?;
-    let report = project_report(
-        &args.project,
-        GenerationPolicy::BuildRun,
-        "prepare_native_jar",
-        cancellation,
-        invocation_dir,
-    )?;
-    let loaded = CoreCatalog::load(args.project.root()?, invocation_dir)?;
-    ensure!(
-        loaded.catalog_sha256() == report.catalog_sha256.as_str()
-            && loaded.feature_definitions_sha256() == report.feature_definitions_sha256.as_str()
-            && loaded.catalog.context_identity(&args.project.projection)?
-                == report.context_identity,
-        "named jar catalog changed after generation"
-    );
-    let collected = collect_catalog_project(
-        args.project.root()?,
-        invocation_dir,
-        &args.project.projection,
-    )?;
-    let checked = collected.check_current()?;
-    ensure!(
-        checked.receipt().authored_source_inventory_sha256
-            == report.authored_source_inventory_sha256,
-        "named jar build metadata changed after generation"
-    );
-    ensure!(
-        sdk.recheck(args, &loaded, invocation_dir, cancellation)?,
-        "selected Java changed after generation; retry with the current lock"
-    );
+    let (checked, sdk) =
+        admit_named_project(homes.host(), args, initial, invocation_dir, cancellation)?;
     let frozen =
         prepare_named_frozen_recipe_project(checked, recipe, homes.available_cache_home())?;
     frozen.recheck(false)?;
@@ -503,6 +445,8 @@ fn invoke_native_jar(
         frozen,
         &NamedCompileOptions {
             cache_home: homes.available_cache_home().cloned(),
+            host: homes.host().clone(),
+            java_trust: homes.java_trust().clone(),
             java_home: sdk.home,
             cache_root: Some(sdk.cache_root),
             pinned_sdk: sdk.pinned,
@@ -522,6 +466,7 @@ fn invoke_native_development(
     package: bool,
     cancellation: &CancellationToken,
     invocation_dir: &Path,
+    homes: &InvocationHomes,
 ) -> Result<CliOutput> {
     let profile = args
         .dependency_profile
@@ -562,26 +507,38 @@ fn invoke_native_development(
         "development native admission requires a development projection"
     );
     development_native_loader(entry.target_id()?, &entry.minecraft_version)?;
-    let collected = collect_development_invocation(
-        args.project.root()?,
-        invocation_dir,
-        &args.project.projection,
-    )?;
+    let metadata =
+        crate::source_projection::catalog_project_metadata::CatalogProjectMetadata::load(initial)?;
+    let collected =
+        crate::source_projection::catalog_owned_project::collect_catalog_project_from_metadata(
+            &metadata,
+            &args.project.projection,
+            false,
+        )?;
     validate_collected_native_profile(&collected, profile)?;
-    let sdk = select_native_sdk(args, &initial, invocation_dir, cancellation)?;
+    let sdk = select_native_sdk(
+        homes.host(),
+        args,
+        &metadata.catalog,
+        collected.build_target().java_major,
+        invocation_dir,
+        cancellation,
+    )?;
     cancellation.bail_if_cancelled()?;
     // Verify the complete source snapshot once after guarded sync. This owner
     // can safely recheck held remap inputs while a per-key cache lock is held.
     let checked = collected.prepare_development_invocation(false)?;
     ensure!(
-        sdk.recheck(args, &initial, invocation_dir, cancellation)?,
+        sdk.recheck(args, &metadata.catalog, invocation_dir, cancellation)?,
         "selected Java changed after generation; retry with the current lock"
     );
     Ok(CliOutput::facet(invoke_development_project(
         checked,
         profile,
         &NamedCompileOptions {
-            cache_home: None,
+            cache_home: homes.available_cache_home().cloned(),
+            host: homes.host().clone(),
+            java_trust: homes.java_trust().clone(),
             java_home: sdk.home,
             cache_root: Some(sdk.cache_root),
             pinned_sdk: sdk.pinned,
@@ -595,7 +552,58 @@ fn invoke_native_development(
     )?))
 }
 
+fn admit_named_project(
+    host: &crate::jar_build::HostEnvironment,
+    args: &CoreProjectCompileArgs,
+    catalog: CoreCatalog,
+    invocation_dir: &Path,
+    cancellation: &CancellationToken,
+) -> Result<(
+    crate::source_projection::catalog_owned_project::CatalogOwnedProject,
+    NativeSdkSelection,
+)> {
+    use crate::source_projection::catalog_owned_project::collect_catalog_project_from_metadata;
+    use crate::source_projection::catalog_project_metadata::CatalogProjectMetadata;
+    let metadata = CatalogProjectMetadata::load(catalog)?;
+    let collected =
+        collect_catalog_project_from_metadata(&metadata, &args.project.projection, false)?;
+    let compiler_major = collected.build_target().java_major;
+    cancellation.bail_if_cancelled()?;
+    let (checked, sdk) = match collected.environment() {
+        ProjectionEnvironment::Release => {
+            let checked = collected.admit_release_invocation()?;
+            let sdk = select_native_sdk(
+                host,
+                args,
+                &metadata.catalog,
+                compiler_major,
+                invocation_dir,
+                cancellation,
+            )?;
+            (checked, sdk)
+        }
+        ProjectionEnvironment::Dev => {
+            let sdk = select_native_sdk(
+                host,
+                args,
+                &metadata.catalog,
+                compiler_major,
+                invocation_dir,
+                cancellation,
+            )?;
+            let checked = collected.prepare_development_invocation(false)?;
+            ensure!(
+                sdk.recheck(args, &metadata.catalog, invocation_dir, cancellation)?,
+                "selected Java changed during development synchronization"
+            );
+            (checked, sdk)
+        }
+    };
+    Ok((checked, sdk))
+}
+
 struct NativeSdkSelection {
+    host: crate::jar_build::HostEnvironment,
     home: PathBuf,
     cache_root: PathBuf,
     pinned: Option<Arc<NamedPinnedSdk>>,
@@ -626,23 +634,25 @@ impl NativeSdkSelection {
             )?;
             return Ok(pinned.home() == self.home);
         }
-        Ok(resolve_native_sdk_home(args, selected, invocation_dir)? == self.home)
+        Ok(resolve_native_sdk_home(
+            &self.host,
+            args,
+            selected,
+            self.required_major,
+            invocation_dir,
+        )? == self.home)
     }
 }
 
 fn select_native_sdk(
+    host: &crate::jar_build::HostEnvironment,
     args: &CoreProjectCompileArgs,
     selected: &CoreCatalog,
+    compiler_major: u16,
     invocation_dir: &Path,
     cancellation: &CancellationToken,
 ) -> Result<NativeSdkSelection> {
     let entry = selected.catalog.entry(&args.project.projection)?;
-    let metadata = CoreProjectInputs::for_catalog(selected)?;
-    let compiler_major = metadata
-        .targets
-        .get(entry.target_id()?)
-        .ok_or_else(|| eyre::eyre!("missing named build target"))?
-        .java_major;
     let required_major =
         native_tool_java_major(entry.target_id()?, &entry.minecraft_version, compiler_major)?;
     let project = selected
@@ -651,6 +661,7 @@ fn select_native_sdk(
     let root = catalog_native_cache_path(&selected.repo_root, args.cache_root.as_deref());
     if args.java_home.is_none()
         && let Some(pinned) = select_named_pinned_sdk(
+            host,
             &root,
             &selected.repo_root,
             &project,
@@ -659,15 +670,17 @@ fn select_native_sdk(
         )?
     {
         return Ok(NativeSdkSelection {
+            host: host.clone(),
             home: pinned.home().to_path_buf(),
             cache_root: pinned.cache_root().to_path_buf(),
             pinned: Some(pinned),
             required_major,
         });
     }
-    let home = resolve_native_sdk_home(args, selected, invocation_dir)?;
+    let home = resolve_native_sdk_home(host, args, selected, required_major, invocation_dir)?;
     let cache_root = preflight_named_cache_root(&root, &selected.repo_root, &project, &home)?;
     Ok(NativeSdkSelection {
+        host: host.clone(),
         home,
         cache_root,
         pinned: None,
@@ -676,22 +689,15 @@ fn select_native_sdk(
 }
 
 fn resolve_native_sdk_home(
+    host: &crate::jar_build::HostEnvironment,
     args: &CoreProjectCompileArgs,
     selected: &CoreCatalog,
+    tool_major: u32,
     invocation_dir: &Path,
 ) -> Result<PathBuf> {
     if let Some(explicit) = args.java_home.as_deref() {
         return preflight_native_sdk_home(explicit, invocation_dir);
     }
-    let entry = selected.catalog.entry(&args.project.projection)?;
-    let metadata = CoreProjectInputs::for_catalog(selected)?;
-    let compiler_major = metadata
-        .targets
-        .get(entry.target_id()?)
-        .ok_or_else(|| eyre::eyre!("missing named build target"))?
-        .java_major;
-    let tool_major =
-        native_tool_java_major(entry.target_id()?, &entry.minecraft_version, compiler_major)?;
     let project_root = selected
         .repo_root
         .join(selected.catalog.project_dir(&args.project.projection)?);
@@ -700,7 +706,7 @@ fn resolve_native_sdk_home(
         args.cache_root.as_deref(),
     ));
     let resolved =
-        resolve_exact_java_for_minecraft_dir(&project_root, tool_major, None, &cache_home)
+        resolve_exact_java_for_minecraft_dir(host, &project_root, tool_major, None, &cache_home)
             .wrap_err(
                 "cannot select the projection's JDK; synchronize its lock or pass --java-home",
             )?;
@@ -859,6 +865,7 @@ mod named_native_sdk_preflight_tests {
 }
 
 fn invoke_gradle(
+    host: &crate::jar_build::HostEnvironment,
     args: CoreProjectGradleArgs,
     run: bool,
     cancellation: &CancellationToken,
@@ -915,6 +922,7 @@ fn invoke_gradle(
         }
     });
     let resolved = resolve_exact_java_for_minecraft_dir(
+        host,
         &project_root,
         java_major,
         explicit_home.as_deref(),
@@ -965,47 +973,40 @@ fn project_report(
     invocation_dir: &Path,
 ) -> Result<CoreProjectReport> {
     cancellation.bail_if_cancelled()?;
-    let loaded = CoreCatalog::load(args.root()?, invocation_dir)?;
-    let context = loaded.context(&args.projection)?;
+    let metadata = CatalogProjectMetadata::load(CoreCatalog::load(args.root()?, invocation_dir)?)?;
+    let loaded = &metadata.catalog;
     let entry = loaded.catalog.entry(&args.projection)?;
     let mode = match policy {
         GenerationPolicy::Requested(mode) => mode,
+        GenerationPolicy::CheckSnapshot => SyncMode::Check,
         GenerationPolicy::BuildRun => match entry.environment {
             ProjectionEnvironment::Release => SyncMode::Check,
             ProjectionEnvironment::Dev => SyncMode::Apply,
         },
     };
-    let metadata = CoreProjectInputs::for_catalog(&loaded)?;
-    let core = loaded.repo_root.join(CORE_ROOT);
-    let inventory = discover_core_source_files(&core)?;
-    let selection = select_core_inputs(&metadata, &context, &inventory)?;
-    let artifacts = collect_core_artifacts(&core, &selection, &context)?;
+    let collected = collect_catalog_project_from_metadata(&metadata, &args.projection, false)?;
     cancellation.bail_if_cancelled()?;
+    let artifacts = collected.artifacts();
+    let omitted = collected.omitted_paths();
+    let inventory = collected.source_inventory();
+    let identity = collected.identity();
     let root = catalog_selection_root(
         &loaded.repo_root,
         &loaded.catalog,
         &args.projection,
-        &artifacts,
-        &selection.omitted_paths,
+        artifacts,
+        omitted,
     )?;
-    let context_identity = loaded.catalog.context_identity(&args.projection)?;
-    let identity = CatalogProjectionIdentity {
-        target_id: entry.target_id()?.to_owned(),
-        minecraft_version: entry.minecraft_version.clone(),
-        projection_key: args.projection.clone(),
-        environment: entry.environment,
-        context_identity: context_identity.clone(),
+    let sync = if matches!(policy, GenerationPolicy::CheckSnapshot) {
+        collected.check_generated_snapshot(&root)?;
+        SyncReport {
+            unchanged: artifacts.keys().cloned().collect(),
+            ..SyncReport::default()
+        }
+    } else {
+        // The writer repeats conflict checks before replacing generated files.
+        sync_catalog_selection(&root, identity, artifacts, omitted, mode, Some(inventory))?
     };
-    // The transaction repeats conflict checks before applying. Cancellation is
-    // observed before the transaction, not mid-replacement of an owned project.
-    let sync = sync_catalog_selection(
-        &root,
-        &identity,
-        &artifacts,
-        &selection.omitted_paths,
-        mode,
-        Some(&inventory),
-    )?;
     let mut enabled_features = entry.features.clone();
     enabled_features.sort();
     Ok(CoreProjectReport {
@@ -1013,10 +1014,10 @@ fn project_report(
         scope: "core_owned_source_generation_not_compilation_or_release_acceptance".to_owned(),
         operation: operation.to_owned(),
         projection_key: args.projection.clone(),
-        target_id: identity.target_id,
+        target_id: identity.target_id.clone(),
         minecraft_version: entry.minecraft_version.clone(),
         environment: entry.environment.as_str().to_owned(),
-        context_identity,
+        context_identity: identity.context_identity.clone(),
         project_dir: loaded
             .catalog
             .project_dir(&args.projection)?
@@ -1026,8 +1027,8 @@ fn project_report(
         feature_definitions_sha256: loaded.feature_definitions_sha256().to_owned(),
         authored_source_inventory_sha256: inventory.identity()?,
         enabled_features,
-        omitted_source_paths: selection.omitted_paths.into_iter().collect(),
-        artifacts: artifact_reports(&artifacts),
+        omitted_source_paths: omitted.iter().cloned().collect(),
+        artifacts: artifact_reports(&metadata, artifacts)?,
         writes_performed: sync.needs_write()
             && matches!(mode, SyncMode::Apply | SyncMode::Reconcile),
         created: sync.created,
@@ -1041,20 +1042,21 @@ fn project_report(
 }
 
 fn artifact_reports(
+    metadata: &CatalogProjectMetadata,
     artifacts: &BTreeMap<String, ProjectedArtifact>,
-) -> BTreeMap<String, CoreArtifactReport> {
+) -> Result<BTreeMap<String, CoreArtifactReport>> {
     artifacts
         .iter()
         .map(|(output, artifact)| {
-            (
+            Ok((
                 output.clone(),
                 CoreArtifactReport {
                     authored_input: artifact.source_path.clone(),
-                    source_sha256: sha256(&artifact.source_bytes),
+                    source_sha256: metadata.input_identity(&artifact.source_path)?.to_owned(),
                     output_sha256: sha256(&artifact.output_bytes),
                     output_bytes: artifact.output_bytes.len() as u64,
                 },
-            )
+            ))
         })
         .collect()
 }
@@ -1091,7 +1093,7 @@ mod tests {
         assert!(error.to_string().contains("--repo-root"), "{error:?}");
 
         let other_git = tempfile::tempdir()?;
-        git(other_git.path(), &["init", "--quiet"]);
+        crate::git_fixture::init(other_git.path());
         let error = discover_source_repo_root(other_git.path()).unwrap_err();
         assert!(
             error.to_string().contains("valid SFM checkout"),
@@ -1131,9 +1133,15 @@ mod tests {
             wait_for_build_lock: false,
         };
         let cancellation = CancellationToken::new();
-        let invalid = invoke_native_development(&args, false, &cancellation, Path::new("."))
-            .unwrap_err()
-            .to_string();
+        let invalid = invoke_native_development(
+            &args,
+            false,
+            &cancellation,
+            Path::new("."),
+            &unavailable_cache_homes(),
+        )
+        .unwrap_err()
+        .to_string();
         assert!(invalid.contains("ASCII label"), "{invalid}");
         args.isolated_project_cache = Some("pinned_rebuild_1".to_owned());
         let package = invoke_native_jar(
@@ -1147,9 +1155,15 @@ mod tests {
         assert!(package.contains("compile-only"), "{package}");
         args.isolated_project_cache = None;
         args.rebuild_shared_mcp = true;
-        let missing = invoke_native_development(&args, false, &cancellation, Path::new("."))
-            .unwrap_err()
-            .to_string();
+        let missing = invoke_native_development(
+            &args,
+            false,
+            &cancellation,
+            Path::new("."),
+            &unavailable_cache_homes(),
+        )
+        .unwrap_err()
+        .to_string();
         assert!(missing.contains("--isolated-project-cache"));
     }
 
@@ -1279,13 +1293,20 @@ mod tests {
             explain_rebuild: false,
             wait_for_build_lock: false,
         };
-        let error = resolve_native_sdk_home(&args, &selected, temp.path())
+        let error = resolve_native_sdk_home(&Default::default(), &args, &selected, 17, temp.path())
             .unwrap_err()
             .to_string();
         assert!(error.contains("synchronize its lock"), "{error}");
-        let missing = select_native_sdk(&args, &selected, temp.path(), &CancellationToken::new())
-            .err()
-            .expect("an absent generated lock cannot select a pinned SDK");
+        let missing = select_native_sdk(
+            &Default::default(),
+            &args,
+            &selected,
+            17,
+            temp.path(),
+            &CancellationToken::new(),
+        )
+        .err()
+        .expect("an absent generated lock cannot select a pinned SDK");
         assert!(missing.to_string().contains("sfm-toolchain.lock.json"));
         assert!(!selected.repo_root.join("sfm-toolchain-data").exists());
 
@@ -1310,12 +1331,19 @@ mod tests {
         }
         args.java_home = Some(jdk.clone());
         assert!(
-            resolve_native_sdk_home(&args, &selected, temp.path())
+            resolve_native_sdk_home(&Default::default(), &args, &selected, 17, temp.path())
                 .unwrap()
                 .ends_with("jdk")
         );
-        let explicit =
-            select_native_sdk(&args, &selected, temp.path(), &CancellationToken::new()).unwrap();
+        let explicit = select_native_sdk(
+            &Default::default(),
+            &args,
+            &selected,
+            17,
+            temp.path(),
+            &CancellationToken::new(),
+        )
+        .unwrap();
         assert!(explicit.pinned.is_none());
         assert_eq!(
             dunce::simplified(&explicit.home),
@@ -1327,21 +1355,9 @@ mod tests {
         );
     }
 
-    fn git(root: &Path, args: &[&str]) {
-        assert!(
-            Command::new("git")
-                .arg("-C")
-                .arg(root)
-                .args(args)
-                .status()
-                .unwrap()
-                .success()
-        );
-    }
-
     fn fixture() -> (tempfile::TempDir, CoreProjectSelectionArgs) {
         let temp = tempfile::tempdir().unwrap();
-        git(temp.path(), &["init", "--quiet"]);
+        crate::git_fixture::init(temp.path());
         fs::write(
             temp.path().join(".gitignore"),
             "/platform/minecraft/projections/ignored/\n",
@@ -1399,11 +1415,61 @@ mod tests {
     ) -> Result<CoreProjectReport> {
         project_report(
             args,
-            GenerationPolicy::Requested(mode),
+            match mode {
+                SyncMode::Check => GenerationPolicy::CheckSnapshot,
+                other => GenerationPolicy::Requested(other),
+            },
             "test",
             &CancellationToken::new(),
             root,
         )
+    }
+
+    #[test]
+    fn batch_verification_matches_single_project_checks_and_detects_edit_on_next_invocation()
+    -> Result<()> {
+        let (temp, mut args) = fixture();
+        let root = temp.path();
+        for key in ["released/nested", "ignored/nested"] {
+            args.projection = key.into();
+            invoke(&args, SyncMode::Apply, root)?;
+        }
+        let cancel = CancellationToken::new();
+        let catalog = CoreCatalog::load(root, root)?;
+        let keys = catalog.catalog.0.keys().cloned().collect::<Vec<_>>();
+        let verify = || {
+            let snapshot =
+                crate::source_projection::catalog_project_metadata::CatalogProjectMetadata::load(
+                    CoreCatalog::load(root, root)?,
+                )?;
+            crate::source_projection::verify_matrix::verify_selected(&snapshot, &keys, 2, &cancel)
+        };
+        assert!(verify()?.values().all(Result::is_ok));
+        let current = invoke(&args, SyncMode::Check, root)?;
+        assert_eq!(current.unchanged.len(), current.artifacts.len());
+        assert!(!current.writes_performed);
+        let output = root
+            .join(&current.project_dir)
+            .join("src/main/java/Shared.java");
+        let bytes = fs::read(&output)?;
+        fs::remove_file(&output)?;
+        assert!(invoke(&args, SyncMode::Check, root).is_err());
+        assert!(verify()?[&args.projection].is_err());
+        fs::write(output, bytes)?;
+        fs::write(
+            root.join(CORE_ROOT).join("src/main/java/Shared.java"),
+            b"class Changed {}",
+        )?;
+        assert!(invoke(&args, SyncMode::Check, root).is_err());
+        for result in verify()?.into_values() {
+            assert!(
+                result
+                    .unwrap_err()
+                    .to_string()
+                    .contains("src/main/java/Shared.java")
+            );
+        }
+        Ok(())
     }
 
     #[test]
@@ -1565,13 +1631,9 @@ mod tests {
             .unwrap(),
             release_manifest
         );
-        git(
+        crate::git_fixture::stage_forced(
             temp.path(),
-            &[
-                "add",
-                "--force",
-                "platform/minecraft/projections/ignored/nested/src/main/java/Shared.java",
-            ],
+            Path::new("platform/minecraft/projections/ignored/nested/src/main/java/Shared.java"),
         );
         assert!(invoke(&args, SyncMode::DryRun, temp.path()).is_err());
     }
@@ -1671,6 +1733,7 @@ mod tests {
                 offline: true,
             };
             let error = invoke_gradle(
+                &Default::default(),
                 args,
                 false,
                 &CancellationToken::new(),

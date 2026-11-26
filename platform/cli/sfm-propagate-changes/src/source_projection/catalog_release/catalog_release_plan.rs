@@ -2,6 +2,7 @@ use super::CatalogReleaseArtifactReadiness;
 use super::CatalogReleaseChangelog;
 use super::CatalogReleaseProviderReadiness;
 use super::CatalogReleaseRequest;
+use super::CatalogReleaseVersion;
 use super::catalog_release_properties::CatalogReleaseProperties;
 use crate::cancellation::CancellationToken;
 use crate::sfm_gradle_dot_properties_file_content::SfmGradleDotPropertiesFileContent;
@@ -77,12 +78,28 @@ impl CatalogReleasePlan {
         );
         cancellation.bail_if_cancelled()?;
         let project = collected.check_current()?;
+        Self::prepare_from_owner(&project, request.expected_mod_version(), cancellation)
+    }
+
+    pub(super) fn prepare_from_owner(
+        project: &CatalogOwnedProject,
+        expected_version: &CatalogReleaseVersion,
+        cancellation: &CancellationToken,
+    ) -> Result<Self> {
+        ensure!(
+            project.receipt().environment == ProjectionEnvironment::Release,
+            "release planning requires environment=release"
+        );
+        ensure!(
+            project.context().mod_version.as_deref() == Some(expected_version.as_str()),
+            "catalog mod_version disagrees with expected mod version"
+        );
         let gradle_properties = SfmGradleDotPropertiesFileContent::from_bytes(
             project.selected_input("gradle.properties")?.output_bytes(),
         )?;
         let properties = CatalogReleaseProperties::from_gradle_properties(&gradle_properties)?;
         ensure!(
-            &properties.mod_version == request.expected_mod_version(),
+            &properties.mod_version == expected_version,
             "selected mod_version disagrees with expected mod version"
         );
         let owner = project.receipt();
@@ -95,9 +112,9 @@ impl CatalogReleasePlan {
             &properties.mod_version,
         )?;
         cancellation.bail_if_cancelled()?;
-        project.recheck()?;
+        project.recheck_for_invocation()?;
         cancellation.bail_if_cancelled()?;
-        Self::from_checked_project(&project, &properties, changelog)
+        Self::from_checked_project(project, &properties, changelog)
     }
 
     pub(crate) fn projection_key(&self) -> &str {

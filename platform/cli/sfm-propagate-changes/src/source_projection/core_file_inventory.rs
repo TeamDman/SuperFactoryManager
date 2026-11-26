@@ -6,7 +6,6 @@ use super::directive_scanner::is_file_header;
 use super::directive_scanner::is_project_file_directive;
 use super::directive_scanner::project_file_directive;
 use crate::sfm_template::Bindings;
-use crate::sfm_template::Condition;
 use eyre::Result;
 use eyre::WrapErr;
 use eyre::ensure;
@@ -73,7 +72,7 @@ impl CoreFileInventory {
         Ok(inventory)
     }
 
-    pub(super) fn discover_file(&mut self, path: String, file: impl Read) -> Result<()> {
+    pub(crate) fn discover_file(&mut self, path: String, file: impl Read) -> Result<()> {
         let mut reader = BufReader::new(file.take(MAX_CORE_FILE_BYTES + 1));
         let mut directives = Vec::new();
         if Path::new(&path)
@@ -146,6 +145,10 @@ impl CoreFileInventory {
         Ok(())
     }
 
+    pub(super) fn file_header(&self, path: &str) -> &[ProjectFileDirective] {
+        self.file_directives.get(path).map_or(&[], Vec::as_slice)
+    }
+
     pub(super) fn file_decision(
         &self,
         input: &str,
@@ -185,10 +188,9 @@ pub(super) fn evaluate_file_directives<'a>(
 ) -> Result<FileDecision<'a>> {
     let mut included = true;
     let mut output = None;
-    for condition in directives {
-        let matched =
-            Condition::parse(&condition.expression)?.evaluate(bindings)? != condition.unless;
-        if let Some(destination) = condition.output.as_deref() {
+    for directive in directives {
+        let matched = directive.expression.evaluate(bindings)? != directive.unless;
+        if let Some(destination) = directive.output.as_deref() {
             if matched {
                 ensure!(
                     output.replace(destination).is_none(),
@@ -200,4 +202,39 @@ pub(super) fn evaluate_file_directives<'a>(
         }
     }
     Ok(FileDecision { included, output })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn persisted_file_guards_preserve_inventory_bytes_and_selection() -> Result<()> {
+        let mut inventory = CoreFileInventory::default();
+        inventory.discover_file(
+            "file.txt".to_owned(),
+            &b"{% project_file_if features.a  or !features.b %}\n{% project_file_path_unless features.b 'old.txt' %}\nbody"[..],
+        )?;
+        let historical = concat!(
+            r#"{"paths":["file.txt"],"file_directives":{"file.txt":["#,
+            r#"{"expression":"features.a  or !features.b","unless":false,"output":null},"#,
+            r#"{"expression":"features.b","unless":true,"output":"old.txt"}]},"#,
+            r#""path_owners":{"old.txt":"file.txt"},"text_templates":["file.txt"]}"#,
+        );
+        assert_eq!(facet_json::to_string(&inventory)?, historical);
+        let restored: CoreFileInventory = facet_json::from_str(historical)?;
+        assert_eq!(restored, inventory);
+        for (a, b, included, output) in [
+            (true, true, true, None),
+            (false, true, false, None),
+            (false, false, true, Some("old.txt")),
+        ] {
+            let flags = BTreeMap::from([("features", BTreeMap::from([("a", a), ("b", b)]))]);
+            let decision = restored.file_decision("file.txt", &Bindings::reflect(&flags)?)?;
+            assert_eq!((decision.included, decision.output), (included, output));
+        }
+        let broken = historical.replace("features.a  or !features.b", "features.a and");
+        assert!(facet_json::from_str::<CoreFileInventory>(&broken).is_err());
+        Ok(())
+    }
 }

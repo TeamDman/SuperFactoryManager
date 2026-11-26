@@ -1095,7 +1095,7 @@ sfm-propagate-changes.exe run compile --branch feat/1.19.2/packet-computation
 sfm-propagate-changes.exe run client --branch feat/1.19.2/packet-computation --wait-for-build-lock
 ```
 
-Use the repository's frozen dependency posture unless a goal explicitly authorises a dependency change. Establish process/cache ownership before long launches; use bounded waits and a log file/filter if build progress is buffered. If the propagation CLI itself changes, run `platform/cli/sfm-propagate-changes/check-all.ps1` and perform its final installer/freshness proof after the last tooling edit. Java/docs-only changes do not require reinstalling the CLI.
+Use the repository's frozen dependency posture unless a goal explicitly authorises a dependency change. Establish process/cache ownership before long launches; use bounded waits and a log file/filter if build progress is buffered. If the propagation CLI itself changes, run `sfm-propagate-changes dev check` and perform its final installer/freshness proof after the last tooling edit. Java/docs-only changes do not require reinstalling the CLI.
 
 Implement gameplay changes on the oldest supported target, normally 1.19.2. Feature worktrees are intentionally skipped by ordinary propagation. After work reaches the version branch, preserve newer-version adaptations and run this before and after propagation from the CLI project:
 

@@ -287,7 +287,7 @@ fn run_matrix_target(
                     repo_root.clone(),
                     vec![target.projection.clone()],
                 )?
-                .with_cache_home(homes.available_cache_home()))
+                .with_invocation(homes))
         },
         puppet_selection,
         game_test,

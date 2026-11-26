@@ -1,7 +1,8 @@
-//! Read repository metadata without starting Git. Mutating Git operations and
-//! porcelain status remain separate so their hooks and worktree semantics survive.
-use gix::index::entry::Stage;
-use std::collections::BTreeSet;
+//! Read repository objects and working tree state with gix.
+#[path = "git_read_status.rs"]
+mod status;
+pub(crate) use status::working_tree_status;
+pub(crate) use status::working_tree_status_interruptible;
 use std::fs;
 use std::io::ErrorKind;
 use std::path::Path;
@@ -11,15 +12,23 @@ pub(crate) fn head_revision(path: &Path) -> eyre::Result<String> {
     Ok(gix::discover(path)?.head_id()?.to_string())
 }
 
-pub(crate) fn is_merging(path: &Path) -> eyre::Result<bool> {
-    Ok(gix::discover(path)?
-        .git_dir()
-        .join("MERGE_HEAD")
-        .try_exists()?)
+pub(crate) fn working_tree_dirty(
+    repository: &gix::Repository,
+    untracked: Option<gix::status::UntrackedFiles>,
+) -> eyre::Result<bool> {
+    validate_index_length(repository)?;
+    let mut status = repository.status(gix::progress::Discard)?;
+    if let Some(untracked) = untracked {
+        status = status.untracked_files(untracked);
+    }
+    Ok(status.into_iter([])?.next().transpose()?.is_some())
 }
 
-pub(crate) fn conflicted_paths(path: &Path) -> eyre::Result<Vec<String>> {
-    let repository = gix::discover(path)?;
+pub(crate) fn is_merging(repository: &gix::Repository) -> eyre::Result<bool> {
+    Ok(repository.git_dir().join("MERGE_HEAD").try_exists()?)
+}
+
+fn validate_index_length(repository: &gix::Repository) -> eyre::Result<()> {
     // The pinned gix-index version subtracts the checksum length before
     // validating a truncated file. Reject that corrupt input before decoding.
     match fs::metadata(repository.index_path()) {
@@ -30,14 +39,7 @@ pub(crate) fn conflicted_paths(path: &Path) -> eyre::Result<Vec<String>> {
         Err(error) if error.kind() == ErrorKind::NotFound => {}
         Err(error) => return Err(error.into()),
     }
-    let index = repository.index_or_empty()?;
-    let paths = index
-        .entries()
-        .iter()
-        .filter(|entry| entry.stage() != Stage::Unconflicted)
-        .map(|entry| from_utf8(entry.path(&index)).map(str::to_owned))
-        .collect::<Result<BTreeSet<_>, _>>()?;
-    Ok(paths.into_iter().collect())
+    Ok(())
 }
 
 pub(crate) fn tag_names(path: &Path) -> eyre::Result<Vec<String>> {
@@ -129,22 +131,63 @@ mod tests {
         assert_eq!(head_revision(&nested).unwrap(), expected);
         git(temp.path(), &["checkout", "--detach"], None);
         assert_eq!(head_revision(temp.path()).unwrap(), expected);
-        assert!(!is_merging(temp.path()).unwrap());
+        assert!(!is_merging(&gix::open(temp.path()).unwrap()).unwrap());
     }
 
     #[test]
-    fn conflict_paths_are_unique_unquoted_and_fail_on_corrupt_index() {
-        let temp = tempfile::tempdir().unwrap();
-        committed_repository(temp.path());
-        let blob = git(temp.path(), &["hash-object", "-w", "--stdin"], Some("data"));
+    fn dirty_status_includes_untracked_files_and_respects_excludes() -> eyre::Result<()> {
+        let fixture = tempfile::tempdir()?;
+        let repo = gix::init(fixture.path())?;
+        let info = repo.git_dir().join("info");
+        fs::create_dir_all(&info)?;
+        fs::write(info.join("exclude"), "ignored.java\n")?;
+        fs::write(fixture.path().join("ignored.java"), "ignored")?;
+        assert!(!working_tree_dirty(&repo, None)?);
+        fs::write(fixture.path().join("new.java"), "tracked later")?;
+        assert!(working_tree_dirty(
+            &repo,
+            Some(gix::status::UntrackedFiles::Files)
+        )?);
+        assert!(!working_tree_dirty(
+            &repo,
+            Some(gix::status::UntrackedFiles::None)
+        )?);
+        Ok(())
+    }
+
+    #[test]
+    fn status_reports_one_unmerged_path_and_rejects_a_truncated_index() -> eyre::Result<()> {
+        use gix::bstr::ByteSlice;
+        use gix::index::entry::Flags;
+        use gix::index::entry::Mode;
+        use gix::index::entry::Stage;
+        let temp = tempfile::tempdir()?;
+        let repo = gix::init(temp.path())?;
+        let blob = repo.write_blob(b"data")?.detach();
+        let mut index = repo.index_from_tree(&repo.empty_tree().id)?;
         let name = "space and café.java";
-        let input = format!(
-            "100644 {blob} 1\t{name}\n100644 {blob} 2\t{name}\n100644 {blob} 3\t{name}\n100644 {blob} 0\tclean.java\n"
+        for stage in [Stage::Base, Stage::Ours, Stage::Theirs] {
+            index.dangerously_push_entry(
+                Default::default(),
+                blob,
+                Flags::from_stage(stage),
+                Mode::FILE,
+                name.as_bytes().as_bstr(),
+            );
+        }
+        index.sort_entries();
+        index.write(Default::default())?;
+        let changes = working_tree_status(&repo, gix::status::UntrackedFiles::None, &[])?;
+        assert_eq!(changes.len(), 1);
+        assert_eq!(changes[0].path.utf8.as_deref(), Some(name));
+        assert_eq!(
+            (changes[0].index_status, changes[0].worktree_status),
+            ('U', 'U')
         );
-        git(temp.path(), &["update-index", "--index-info"], Some(&input));
-        assert_eq!(conflicted_paths(temp.path()).unwrap(), [name]);
-        std::fs::write(temp.path().join(".git/index"), b"corrupt").unwrap();
-        assert!(conflicted_paths(temp.path()).is_err());
+        fs::write(repo.index_path(), b"corrupt")?;
+        assert!(working_tree_status(&repo, gix::status::UntrackedFiles::None, &[]).is_err());
+        assert!(working_tree_dirty(&repo, None).is_err());
+        Ok(())
     }
 
     #[test]
@@ -174,8 +217,8 @@ mod tests {
             head_revision(&main).unwrap(),
         )
         .unwrap();
-        assert!(is_merging(&linked).unwrap());
-        assert!(!is_merging(&main).unwrap());
+        assert!(is_merging(&repo).unwrap());
+        assert!(!is_merging(&gix::open(&main).unwrap()).unwrap());
         std::fs::remove_file(repo.git_dir().join("MERGE_HEAD")).unwrap();
         git(&linked, &["checkout", "--detach"], None);
         assert_eq!(crate::worktree::get_worktrees(&main).unwrap().len(), 1);
@@ -186,7 +229,12 @@ mod tests {
         let temp = tempfile::tempdir().unwrap();
         gix::init(temp.path()).unwrap();
         assert!(head_revision(temp.path()).is_err());
-        assert!(conflicted_paths(temp.path()).unwrap().is_empty());
+        let repo = gix::open(temp.path()).unwrap();
+        assert!(
+            working_tree_status(&repo, gix::status::UntrackedFiles::None, &[])
+                .unwrap()
+                .is_empty()
+        );
         assert!(tag_names(temp.path()).unwrap().is_empty());
     }
 }

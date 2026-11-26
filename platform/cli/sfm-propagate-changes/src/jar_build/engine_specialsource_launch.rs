@@ -316,16 +316,15 @@ fn open_specialsource_directory(path: &Path) -> eyre::Result<File> {
 }
 
 impl RetainedSpecialSourceScratch {
-    fn create() -> eyre::Result<Self> {
-        let root = env::temp_dir();
+    fn create(root: &Path) -> eyre::Result<Self> {
         eyre::ensure!(
-            specialsource_path_utf16_units(&root)? + 32 < SPECIALSOURCE_LAUNCH_CWD_LIMIT,
+            specialsource_path_utf16_units(root)? + 32 < SPECIALSOURCE_LAUNCH_CWD_LIMIT,
             "reviewed SpecialSource temp root cannot provide a bounded short cwd"
         );
-        source_projection::candidate_lock::checked_directory(&root)?;
+        source_projection::candidate_lock::checked_directory(root)?;
         let owner = tempfile::Builder::new()
             .prefix("sfm-ss-")
-            .tempdir_in(&root)?;
+            .tempdir_in(root)?;
         // Keep every first-proof scratch directory, including errors/crashes.
         // No Drop cleanup can erase a JVM's hs_err report after a failure.
         let path = keep_specialsource_scratch(owner);
@@ -503,11 +502,16 @@ impl OwnedDependencyRemapOutput<'_> {
     }
 }
 
+enum SpecialSourceOutput<'a> {
+    Direct(&'a Path),
+    Pending(&'a PendingDependencyJar<'a>),
+}
+
 impl ExecutionContext<'_> {
     fn run_dependency_specialsource(
         &self,
         input: &ArtifactPlan,
-        output: &Path,
+        destination: SpecialSourceOutput<'_>,
         mapping: &Path,
         mapping_hash: ContentHash,
         coordinate: &MavenCoordinate,
@@ -515,7 +519,7 @@ impl ExecutionContext<'_> {
     ) -> eyre::Result<()> {
         self.run_dependency_specialsource_selected(
             input,
-            output,
+            destination,
             mapping,
             mapping_hash,
             coordinate,
@@ -532,13 +536,17 @@ impl ExecutionContext<'_> {
     fn run_dependency_specialsource_selected(
         &self,
         input: &ArtifactPlan,
-        output: &Path,
+        destination: SpecialSourceOutput<'_>,
         mapping: &Path,
         mapping_hash: ContentHash,
         coordinate: &MavenCoordinate,
         diagnostic_dir: &Path,
         owned: Option<&OwnedDependencyRemapOutput<'_>>,
     ) -> eyre::Result<()> {
+        let (output, recipe_output) = match destination {
+            SpecialSourceOutput::Direct(path) => (path, path),
+            SpecialSourceOutput::Pending(pending) => (pending.path(), pending.destination),
+        };
         if let Some(owned) = owned {
             owned.require(self, output, diagnostic_dir, mapping)?;
             match fs::symlink_metadata(output) {
@@ -558,7 +566,8 @@ impl ExecutionContext<'_> {
                 // SpecialSource file arguments are validated absolute paths.
                 let args = specialsource_dependency_arguments(&input.cache_path, output, mapping)?;
                 create_specialsource_diagnostic_directory(&self.plan.cache_dir, diagnostic_dir)?;
-                let scratch = RetainedSpecialSourceScratch::create()?;
+                let scratch =
+                    RetainedSpecialSourceScratch::create(self.plan.host.temporary_directory()?)?;
                 return self.run_java_tool_with_classpath_and_scratch(
                     "tool-specialsource",
                     &[],
@@ -610,7 +619,7 @@ impl ExecutionContext<'_> {
             specialsource_path_utf16_units(&self.plan.java.executable)? < 260,
             "reviewed SpecialSource requires a verified normal short SDK executable spelling; no executable normalization is performed"
         );
-        refuse_specialsource_jvm_overrides(|name| env::var_os(name))?;
+        refuse_specialsource_jvm_overrides(|name| self.plan.host.value(name))?;
         let tool = self.artifact(ArtifactId::from("tool-specialsource"))?;
         let request = prepared.coordinate(SPECIALSOURCE_REVIEWED_COORDINATE, false)?;
         eyre::ensure!(
@@ -645,7 +654,7 @@ impl ExecutionContext<'_> {
             owned.require(self, output, diagnostic_dir, mapping)?;
             true
         } else {
-            output == expected_output
+            recipe_output == expected_output
                 && diagnostic_dir == expected_diagnostic
                 && mapping == expected_mapping
         };
@@ -657,10 +666,12 @@ impl ExecutionContext<'_> {
         self.assert_allowed_input(&input.cache_path)?;
         self.assert_allowed_input(mapping)?;
         let _tool_lock = acquire_artifact_path_read_lock_cancellable(
+            self.plan.cache_owner.as_deref(),
             &tool.cache_path,
             &self.cancellation_token,
         )?;
         let _input_lock = acquire_artifact_path_read_lock_cancellable(
+            self.plan.cache_owner.as_deref(),
             &input.cache_path,
             &self.cancellation_token,
         )?;
@@ -678,7 +689,7 @@ impl ExecutionContext<'_> {
         require_specialsource_normal_absolute_path(diagnostic_dir)?;
         source_projection::candidate_lock::checked_directory(&original_output_root)?;
         create_specialsource_diagnostic_directory(&original_output_root, diagnostic_dir)?;
-        let scratch = RetainedSpecialSourceScratch::create()?;
+        let scratch = RetainedSpecialSourceScratch::create(self.plan.host.temporary_directory()?)?;
         let cache_identity = self
             .plan
             .cache_dir
@@ -701,8 +712,10 @@ impl ExecutionContext<'_> {
         let original_argfile = diagnostic_dir.join("tool-specialsource.java.args");
         fs::write(&original_argfile, &argfile_contents)?;
         let transport = java_tool_argfile_transport(argfile_contents.as_bytes())?;
-        let java_trust =
-            super::java_trust::JavaTrust::from_environment_for_major(self.plan.java.major_version)?;
+        let java_trust = self
+            .plan
+            .java_trust
+            .for_major(self.plan.java.major_version)?;
         let mut receipt = SpecialSourceLaunchReceipt {
             schema: "sfm:java_tool_launch_receipt@1".to_owned(),
             invocation_id: scratch
@@ -720,7 +733,7 @@ impl ExecutionContext<'_> {
             cache_identity: cache_identity.to_owned(),
             sdk_identity: self.plan.java.cache_identity(),
             java_trust_sha256: java_trust
-                .as_ref()
+                .as_deref()
                 .map(super::java_trust::JavaTrust::identity),
             java_executable: require_specialsource_normal_absolute_path(
                 &self.plan.java.executable,
@@ -761,8 +774,8 @@ impl ExecutionContext<'_> {
             if let Some(owned) = owned {
                 owned.require(self, output, diagnostic_dir, mapping)?;
             }
-            refuse_specialsource_jvm_overrides(|name| env::var_os(name))?;
-            super::java_trust::JavaTrust::recheck_optional(java_trust.as_ref())?;
+            refuse_specialsource_jvm_overrides(|name| self.plan.host.value(name))?;
+            super::java_trust::JavaTrust::recheck_optional(java_trust.as_deref())?;
             tool_file.recheck()?;
             input_file.recheck()?;
             mapping_file.recheck()?;
@@ -781,6 +794,7 @@ impl ExecutionContext<'_> {
         let started = Instant::now();
         let log_path = diagnostic_dir.join("console.log");
         let mut command = Command::new(&self.plan.java.executable);
+        self.plan.host.configure_java_process(&mut command);
         if let Some(trust) = &java_trust {
             trust.apply_java(&mut command)?;
         }
@@ -797,7 +811,7 @@ impl ExecutionContext<'_> {
                 observer_error = receipt.persist_secondary();
             },
         );
-        super::java_trust::JavaTrust::recheck_optional(java_trust.as_ref())?;
+        super::java_trust::JavaTrust::recheck_optional(java_trust.as_deref())?;
         if let Some(owned) = owned {
             owned.require(
                 self,

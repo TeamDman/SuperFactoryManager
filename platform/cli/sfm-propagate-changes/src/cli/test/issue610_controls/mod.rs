@@ -1,0 +1,2 @@
+mod test_issue610_controls_cli;
+pub use test_issue610_controls_cli::Issue610ControlsArgs;

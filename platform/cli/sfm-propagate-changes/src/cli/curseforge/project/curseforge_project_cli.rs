@@ -18,8 +18,12 @@ impl CurseforgeProjectArgs {
     /// # Errors
     ///
     /// Returns an error if the selected project command fails.
-    pub fn invoke(self, app_home: &AppHome) -> eyre::Result<()> {
-        self.command.invoke(app_home)
+    pub fn invoke(
+        self,
+        app_home: &AppHome,
+        discovery: &crate::curseforge::CurseforgeDiscovery,
+    ) -> eyre::Result<()> {
+        self.command.invoke(app_home, discovery)
     }
 }
 
@@ -37,10 +41,14 @@ impl CurseforgeProjectCommand {
     /// # Errors
     ///
     /// This function will return an error if the subcommand fails.
-    pub fn invoke(self, app_home: &AppHome) -> eyre::Result<()> {
+    pub fn invoke(
+        self,
+        app_home: &AppHome,
+        discovery: &crate::curseforge::CurseforgeDiscovery,
+    ) -> eyre::Result<()> {
         match self {
             Self::Default(args) => args.invoke(app_home),
-            Self::File(args) => args.invoke(app_home),
+            Self::File(args) => args.invoke(app_home, discovery),
         }
     }
 }

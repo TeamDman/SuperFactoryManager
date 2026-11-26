@@ -1,7 +1,6 @@
 use crate::one_password::OnePasswordSecretReference;
 use crate::one_password::OnePasswordSecretValue;
 use facet::Facet;
-use std::env;
 use std::fmt;
 use std::ops::Deref;
 
@@ -33,10 +32,6 @@ impl ModrinthApiSecret {
             return Self::from_cli_argument(&value, "--token");
         }
 
-        if let Some(secret) = Self::from_environment(MODRINTH_TOKEN_ENV_VAR)? {
-            return Ok(secret);
-        }
-
         let secret_reference = op_secret
             .map(OnePasswordSecretReference::new)
             .transpose()?
@@ -53,19 +48,6 @@ impl ModrinthApiSecret {
 
     fn from_cli_argument(value: &str, argument_name: &str) -> eyre::Result<Self> {
         Self::from_raw(value, &format!("Provided {argument_name} was empty"))
-    }
-
-    fn from_environment(env_var: &str) -> eyre::Result<Option<Self>> {
-        let Ok(value) = env::var(env_var) else {
-            return Ok(None);
-        };
-
-        let trimmed = value.trim();
-        if trimmed.is_empty() {
-            return Ok(None);
-        }
-
-        Ok(Some(Self::new(trimmed)?))
     }
 
     fn from_raw(value: &str, empty_message: &str) -> eyre::Result<Self> {

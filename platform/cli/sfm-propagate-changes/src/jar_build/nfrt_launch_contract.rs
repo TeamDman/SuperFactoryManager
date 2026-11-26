@@ -202,6 +202,7 @@ pub struct NfrtExportPlan {
 /// Immutable in-memory snapshots; a future writer still needs OS ownership.
 #[derive(Clone, Debug)]
 pub struct PreparedNfrtInvocationInput {
+    pub(crate) host: super::HostEnvironment,
     receipt: NamedNfrtInvocationInput,
     snapshots: Vec<Arc<[u8]>>,
     serialized: String,
@@ -302,6 +303,7 @@ fn external_java_trust_is_bound_to_contract_and_rechecked() -> Result<()> {
         snapshots: Vec::new(),
         serialized,
         source_pin_origin: "synthetic-no-inputs",
+        host: Default::default(),
         java_trust: None,
     };
     let prepared = prepared.with_java_trust(Some(trust))?;
@@ -314,11 +316,24 @@ fn external_java_trust_is_bound_to_contract_and_rechecked() -> Result<()> {
         "trust digest missing"
     );
     prepared.recheck_java_trust()?;
-    std::fs::write(&path, b"changed store")?;
-    ensure!(
-        prepared.recheck_java_trust().is_err(),
-        "mutated trust store accepted"
-    );
+    #[cfg(windows)]
+    {
+        assert_eq!(
+            std::fs::write(&path, b"changed store")
+                .unwrap_err()
+                .raw_os_error(),
+            Some(32)
+        );
+        prepared.recheck_java_trust()?;
+    }
+    #[cfg(not(windows))]
+    {
+        std::fs::write(&path, b"changed store")?;
+        ensure!(
+            prepared.recheck_java_trust().is_err(),
+            "mutated trust store accepted"
+        );
+    }
     Ok(())
 }
 
@@ -1036,6 +1051,7 @@ impl NfrtExportPlan {
             snapshots,
             serialized,
             source_pin_origin: self.original.source_pin_origin(),
+            host: Default::default(),
             java_trust: None,
         })
     }

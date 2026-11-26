@@ -4,7 +4,6 @@ use crate::logging::terminal_hyperlink::TerminalTextExt;
 use crate::logging::terminal_hyperlink::vscode_file_uri_for_path;
 use crate::logging::terminal_span_fields::TerminalSpanFields;
 use color_eyre::owo_colors::OwoColorize;
-use std::env;
 use std::fmt::Debug;
 use std::io;
 use std::io::Write;
@@ -20,7 +19,9 @@ use tracing_subscriber::layer::Context;
 use tracing_subscriber::registry::LookupSpan;
 
 #[derive(Debug, Default)]
-pub struct TerminalEventLayer;
+pub struct TerminalEventLayer {
+    pub(super) decorate: bool,
+}
 
 impl<S> Layer<S> for TerminalEventLayer
 where
@@ -56,12 +57,8 @@ where
         let mut fields = CapturedFields::default();
         event.record(&mut fields);
 
-        let decorate = {
-            use std::io::IsTerminal as _;
-            io::stderr().is_terminal() && env::var_os("NO_COLOR").is_none()
-        };
         let event_fields = &fields;
-        let prefix = render_prefix(event, &ctx, event_fields, decorate);
+        let prefix = render_prefix(event, &ctx, event_fields, self.decorate);
         let mut stderr = io::stderr().lock();
         let e: io::Result<()> = (move || {
             write!(stderr, "[")?;
