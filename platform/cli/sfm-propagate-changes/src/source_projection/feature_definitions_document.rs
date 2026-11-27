@@ -4,7 +4,7 @@ use eyre::Result;
 use eyre::WrapErr;
 use facet::Facet;
 
-/// V1 of `feature-definitions.json`, a flat map keyed by feature name.
+/// Unversioned feature map used by historical Git checkpoints.
 #[derive(Facet)]
 #[facet(transparent)]
 pub(crate) struct FeatureDefinitionsDocument(pub(super) SfmProjectionFeatureRegistry);

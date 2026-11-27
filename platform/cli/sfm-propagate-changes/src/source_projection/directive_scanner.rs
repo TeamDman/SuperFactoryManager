@@ -33,6 +33,7 @@ pub(super) enum Instruction {
     End,
     NoFinalNewline,
     Crlf,
+    JsonPatch,
 }
 
 #[derive(Debug)]
@@ -74,6 +75,7 @@ pub(super) struct ProjectFileDirective {
 #[derive(Debug)]
 enum Directive<'a> {
     Base64Output,
+    JsonPatch,
     NoFinalNewline,
     Crlf,
     ProjectFile(ProjectFileDirective),
@@ -176,6 +178,10 @@ fn push_directive(
     line: usize,
 ) -> eyre::Result<()> {
     let instruction = match directive {
+        Directive::JsonPatch => {
+            ensure_case_branch(blocks, line, "json_patch")?;
+            Instruction::JsonPatch
+        }
         Directive::Crlf => {
             ensure_case_branch(blocks, line, "line_endings")?;
             Instruction::Crlf
@@ -326,6 +332,7 @@ fn parse_directive(line: &str, line_number: usize) -> eyre::Result<Directive<'_>
         .trim();
     let parts: Vec<&str> = body.split_whitespace().collect();
     match parts.as_slice() {
+        ["json_patch"] => Ok(Directive::JsonPatch),
         ["line_endings", "crlf"] => Ok(Directive::Crlf),
         ["no_final_newline"] => Ok(Directive::NoFinalNewline),
         ["project_file_encoding", "base64"] => Ok(Directive::Base64Output),

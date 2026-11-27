@@ -508,13 +508,8 @@ pub(crate) fn project_dependency_source_provider(
             if let Some(archive) = checks.source_jar_sha256.as_deref() {
                 identity.push(property("source-jar-sha256", archive));
             }
-            if let Some(binding) = checks.source_binding_sha256.as_deref() {
-                // An exact tracked binding may intentionally share one immutable
-                // source payload across separately checked project owners.
-                identity.push(property("source-binding-sha256", binding));
-            } else {
-                // An unbound projection-private tree must not inherit another
-                // project's index just because its mapping fingerprint matches.
+            if checks.source_payload_sha256.is_none() {
+                // A mapping fingerprint alone cannot identify a projection's source tree.
                 identity.push(property("source-owner", view.owner_identity()));
             }
             (
@@ -882,8 +877,6 @@ mod tests {
                         PathBuf::from("$sfm-cache/sources/platform/fixture/shared.filetree");
                     provider.derived_checks.source_payload_sha256 =
                         Some(format!("sha256:{}", "1".repeat(64)));
-                    provider.derived_checks.source_binding_sha256 =
-                        Some(format!("sha256:{}", "2".repeat(64)));
                 }
             }
         }

@@ -396,6 +396,7 @@ fn current_catalog_selections_stay_distinct_from_historical_feature_off_controls
         } else if key == "sfm-4.35.0-issue610/mc-1.21.1" {
             let mut expected = release_features();
             expected.extend([
+                "shared_neoforge_1211_sources",
                 "extended_release_regressions",
                 "locked_dependency_projection",
                 "issue_610_progress_tests",
@@ -428,6 +429,8 @@ fn current_catalog_selections_stay_distinct_from_historical_feature_off_controls
             .iter()
             .map(String::as_str)
             .collect::<BTreeSet<_>>();
+        // Visual fixtures use private source trees; only the acceptance project opts in.
+        expected.remove("shared_neoforge_1211_sources");
         expected.extend([
             "canvas_indexed_document",
             "canvas_text_editor",
@@ -671,6 +674,17 @@ fn historical_2612_lock_is_isolated_from_all_runnable_catalog_contexts() -> Resu
             historical_keys.push(key.as_str());
             continue;
         }
+        let bytes = if context.features["shared_neoforge_1211_sources"] {
+            let owner = format!(r#""catalog_projection": "{key}""#);
+            assert_eq!(bytes.matches(&owner).count(), 2, "{key}");
+            let mut private = context.clone();
+            private
+                .features
+                .insert("shared_neoforge_1211_sources".into(), false);
+            render(&private)?
+        } else {
+            bytes
+        };
         let expected = match key.as_str() {
             "sfm-dev/mc-1.21.0" => {
                 "sha256:544aec8a496f97c6642b799ebee0dea2ae7623c905cd0f3e575d4feaa1544ad8".into()

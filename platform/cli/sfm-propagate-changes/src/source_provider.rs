@@ -3,7 +3,6 @@ use crate::dependency_inventory::DependencyInventory;
 use crate::dependency_inventory::SourceStatus;
 use crate::source_archive::archive_payload_sha256;
 use crate::source_archive::extracted_tree_matches_archive;
-use crate::source_binding::still_matches;
 use crate::source_decompile::completed_tree_matches;
 use crate::source_git::locked_git_tree_matches_commit;
 use crate::source_projection::provenance::sha256;
@@ -154,16 +153,6 @@ impl<'a> SourceProviderView<'a> {
             SourceProviderV3::PlatformPipeline(provider) => {
                 let tree = self.tree_path()?;
                 let source_jar = tree.with_extension("jar");
-                if provider
-                    .derived_checks
-                    .source_binding_sha256
-                    .as_deref()
-                    .is_some_and(|digest| {
-                        !still_matches(&self.inventory.target.worktree_path, digest)
-                    })
-                {
-                    return Ok(SourceStatus::Stale);
-                }
                 let archive_matches_lock = provider
                     .derived_checks
                     .source_jar_sha256
@@ -237,19 +226,8 @@ impl<'a> SourceProviderView<'a> {
             SourceProviderV3::Decompile(_) => {
                 Some("decompiled tree is missing or does not match its locked fingerprint")
             }
-            SourceProviderV3::PlatformPipeline(provider) => {
-                if provider
-                    .derived_checks
-                    .source_binding_sha256
-                    .as_deref()
-                    .is_some_and(|digest| {
-                        !still_matches(&self.inventory.target.worktree_path, digest)
-                    })
-                {
-                    Some("tracked shared source binding changed after selection")
-                } else {
-                    Some("platform source filetree is missing or differs from its source JAR")
-                }
+            SourceProviderV3::PlatformPipeline(_) => {
+                Some("platform source filetree is missing or differs from its locked source")
             }
         })
     }

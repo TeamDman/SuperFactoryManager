@@ -6,7 +6,6 @@ use crate::jar_build;
 use crate::paths;
 use crate::paths::AppHome;
 use crate::paths::CacheHome;
-use crate::source_binding;
 use crate::source_projection;
 use crate::source_provider::SourceProviderView;
 use crate::toolchain_lockfile_schema;
@@ -76,9 +75,8 @@ impl DependencyInventory {
             .join("sfm-toolchain.lock.json");
         let input = read_to_string(&lockfile_path)
             .wrap_err_with(|| format!("Failed to read {}", lockfile_path.display()))?;
-        let mut lockfile = read_editable(&input)
+        let lockfile = read_editable(&input)
             .wrap_err_with(|| format!("Failed to load {}", lockfile_path.display()))?;
-        source_binding::apply_for_project(&catalog.repo_root, &key, &input, &mut lockfile)?;
         let target = WorktreeTarget {
             branch: branch_targets::BranchName::new(format!("project:{key}")),
             worktree_path: branch_targets::WorktreePath::new(catalog.repo_root),
@@ -102,17 +100,7 @@ impl DependencyInventory {
 
     /// Persist edits without replacing schema-4 feature/profile authority with a runtime projection.
     pub(crate) fn to_canonical_json(&self) -> eyre::Result<String> {
-        let mut effective = self.lockfile.clone();
-        if let Some(key) = self.target.branch.as_str().strip_prefix("project:") {
-            let base = read_editable(&self.original_input)?;
-            source_binding::restore_base_providers(
-                &self.target.worktree_path,
-                key,
-                &self.original_input,
-                &base,
-                &mut effective,
-            )?;
-        }
+        let effective = &self.lockfile;
         match parse_document(&self.original_input)? {
             ToolchainLockfileDocument::V4(mut document) => {
                 document.platform = effective.platform.clone();
@@ -583,5 +571,76 @@ mod tests {
             original_input: input.to_owned(),
             lockfile: read_current(input).expect("v3 fixture"),
         }
+    }
+
+    #[test]
+    fn emitted_shared_source_providers_survive_whitespace_and_dependency_edits() -> eyre::Result<()>
+    {
+        use crate::source_projection::core_catalog::CoreCatalog;
+        use crate::source_projection::core_inputs::CORE_ROOT;
+        use crate::source_projection::manifestation::render_output;
+        use crate::source_projection::projection_definitions::CATALOG_PATH;
+        use crate::toolchain_lockfile_schema::version::v3::SourceProviderV3;
+        use std::fs;
+
+        const KEY: &str = "sfm-4.35.0-extended/mc-1.21.1";
+        const LOCK: &str = "sfm-toolchain.lock.json";
+        let fixture = tempfile::tempdir()?;
+        let repo = fixture.path();
+        let checkout = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .ancestors()
+            .nth(3)
+            .unwrap();
+        let core = repo.join(CORE_ROOT);
+        fs::create_dir_all(&core)?;
+        fs::copy(checkout.join(CATALOG_PATH), repo.join(CATALOG_PATH))?;
+        fs::copy(checkout.join(CORE_ROOT).join(LOCK), core.join(LOCK))?;
+        let catalog = CoreCatalog::load(repo, repo)?;
+        let project = repo.join(catalog.catalog.project_dir(KEY)?);
+        fs::create_dir_all(&project)?;
+        let mut bytes = render_output(&catalog, KEY, LOCK)?.output_bytes;
+        bytes.extend_from_slice(b" \n\t\n");
+        fs::write(project.join(LOCK), bytes)?;
+
+        let cache = CacheHome(repo.join("unused-cache"));
+        let mut inventory = DependencyInventory::load_project(&project, cache.clone())?;
+        let shared_providers = |inventory: &DependencyInventory| {
+            inventory
+                .lockfile
+                .dependencies
+                .iter()
+                .flat_map(|dependency| &dependency.components)
+                .flat_map(|component| &component.source_providers)
+                .filter_map(|provider| match provider {
+                    SourceProviderV3::PlatformPipeline(pipeline)
+                        if pipeline.derived_checks.source_payload_sha256.is_some() =>
+                    {
+                        Some(pipeline.clone())
+                    }
+                    _ => None,
+                })
+                .collect::<Vec<_>>()
+        };
+        let expected = shared_providers(&inventory);
+        assert_eq!(
+            expected.len(),
+            2,
+            "both Minecraft and NeoForge share the source tree"
+        );
+        for pipeline in &expected {
+            assert_eq!(
+                pipeline.derived_checks.catalog_projection.as_deref(),
+                Some(KEY)
+            );
+        }
+        inventory.lockfile.dependencies[0].notes = Some("an unrelated dependency note".into());
+        fs::write(&inventory.lockfile_path, inventory.to_canonical_json()?)?;
+        let reloaded = DependencyInventory::load_project(&project, cache)?;
+        assert_eq!(shared_providers(&reloaded), expected);
+        assert_eq!(
+            reloaded.lockfile.dependencies[0].notes.as_deref(),
+            Some("an unrelated dependency note")
+        );
+        Ok(())
     }
 }

@@ -2342,7 +2342,7 @@ fn derived_cache_namespaces_separate_two_projections_of_the_same_minecraft_versi
     loaded.catalog.0.insert(alternate.to_owned(), entry);
     fs::write(
         fixture.repository().join(CATALOG_PATH),
-        loaded.catalog.to_json(&loaded.feature_registry)?,
+        loaded.to_document_json()?,
     )?;
     fixture.publish(alternate);
     let alternate = prepare_frozen_recipe_project_with_witness_loader(

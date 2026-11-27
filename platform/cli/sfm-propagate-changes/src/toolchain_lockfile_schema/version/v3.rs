@@ -298,7 +298,7 @@ pub(crate) struct PlatformPipelineSourceDerivedChecksV3 {
     /// vary while the complete named, decompressed source payload is stable.
     #[facet(default, skip_serializing_if = Option::is_none)]
     pub(crate) source_payload_sha256: Option<String>,
-    /// Digest of a tracked effective-lock source binding. Emitted locks omit it.
+    /// Older locks can carry the digest of the sidecar that supplied this provider.
     #[facet(default, skip_serializing_if = Option::is_none)]
     pub(crate) source_binding_sha256: Option<String>,
 }

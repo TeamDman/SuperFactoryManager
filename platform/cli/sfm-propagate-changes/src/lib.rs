@@ -88,7 +88,6 @@ pub mod software_license;
 pub mod software_license_declaration;
 pub mod source_archive;
 pub mod source_audit;
-pub(crate) mod source_binding;
 pub mod source_cache;
 pub mod source_comparison;
 

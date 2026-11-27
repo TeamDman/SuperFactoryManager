@@ -11,12 +11,9 @@ use crate::cli::output::OutputFormat;
 use crate::paths::AppHome;
 use crate::paths::CacheHome;
 use crate::source_projection::catalog_owned_project::recheck_observation;
-use crate::source_projection::core_features::FEATURE_DEFINITIONS_PATH;
 use crate::source_projection::core_inputs::CORE_ROOT;
 use crate::source_projection::projection_definitions::CATALOG_PATH;
-use crate::source_projection::projection_definitions::ProjectionDefinitions;
 use crate::source_projection::provenance::sha256;
-use crate::source_projection::sfm_projection_feature_registry::SfmProjectionFeatureRegistry;
 use eyre::Result;
 use std::cell::Cell;
 use std::fs;
@@ -146,16 +143,12 @@ fn exact_unknown_and_unsafe_selectors_never_write_fixture_state() -> Result<()> 
 #[test]
 fn release_looking_contexts_cannot_replace_environment_and_version_admission() -> Result<()> {
     let mut fixture = CatalogReleaseFixture::new("1.19.2")?;
-    let definitions = SfmProjectionFeatureRegistry::from_json(&fs::read_to_string(
-        fixture.repository().join(FEATURE_DEFINITIONS_PATH),
-    )?)?;
+    let mut loaded = fixture.owned.load_catalog()?;
     let catalog_path = fixture.repository().join(CATALOG_PATH);
-    let mut catalog =
-        ProjectionDefinitions::from_json(&fs::read_to_string(&catalog_path)?, &definitions)?;
-    let dev_entry = catalog.0.remove(&fixture.dev_key).unwrap();
+    let dev_entry = loaded.catalog.0.remove(&fixture.dev_key).unwrap();
     fixture.dev_key = "sfm-4.35.0/mc-1.19.2".to_owned();
-    catalog.0.insert(fixture.dev_key.clone(), dev_entry);
-    fs::write(catalog_path, catalog.to_json(&definitions)?)?;
+    loaded.catalog.0.insert(fixture.dev_key.clone(), dev_entry);
+    fs::write(catalog_path, loaded.to_document_json()?)?;
     let before = inventory(fixture.repository())?;
     let error = CatalogReleasePlan::prepare(
         &fixture.request(&fixture.dev_key)?,
@@ -175,18 +168,14 @@ fn release_looking_contexts_cannot_replace_environment_and_version_admission() -
 fn later_release_retains_the_same_behavior_and_renders_its_own_version() -> Result<()> {
     let mut fixture = CatalogReleaseFixture::new("1.19.2")?;
     let catalog_path = fixture.repository().join(CATALOG_PATH);
-    let registry = SfmProjectionFeatureRegistry::from_json(&fs::read_to_string(
-        fixture.repository().join(FEATURE_DEFINITIONS_PATH),
-    )?)?;
-    let mut catalog =
-        ProjectionDefinitions::from_json(&fs::read_to_string(&catalog_path)?, &registry)?;
-    catalog
+    let mut loaded = fixture.owned.load_catalog()?;
+    loaded.catalog
         .0
         .get_mut(&fixture.key)
         .unwrap()
         .features
         .push(BEHAVIOR.to_owned());
-    fs::write(&catalog_path, catalog.to_json(&registry)?)?;
+    fs::write(&catalog_path, loaded.to_document_json()?)?;
     let core = fixture.repository().join(CORE_ROOT);
     let behavior = "src/main/resources/retained.txt";
     fs::write(
@@ -203,11 +192,11 @@ fn later_release_retains_the_same_behavior_and_renders_its_own_version() -> Resu
     fixture.prepare()?;
     let previous = fs::read(fixture.root().join(behavior))?;
 
-    let mut next = catalog.entry(&fixture.key)?.clone();
+    let mut next = loaded.catalog.entry(&fixture.key)?.clone();
     next.mod_version = crate::mod_version::ModVersion::parse("4.36.0")?;
     fixture.key = "another-generation/slot-0".to_owned();
-    catalog.0.insert(fixture.key.clone(), next);
-    fs::write(catalog_path, catalog.to_json(&registry)?)?;
+    loaded.catalog.0.insert(fixture.key.clone(), next);
+    fs::write(catalog_path, loaded.to_document_json()?)?;
     fixture.publish();
     let request = super::CatalogReleaseRequest::new(
         fixture.repository(),

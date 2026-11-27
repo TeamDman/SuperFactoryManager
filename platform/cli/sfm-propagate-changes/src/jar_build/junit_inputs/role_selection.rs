@@ -6,7 +6,6 @@ use super::read_input;
 use crate::source_projection::context::ProjectionContext;
 use crate::source_projection::core_catalog::CoreCatalog;
 use crate::source_projection::core_catalog::MAX_CATALOG_INPUT_BYTES;
-use crate::source_projection::core_features::FEATURE_DEFINITIONS_PATH;
 use crate::source_projection::core_file_inventory::CoreFileInventory;
 use crate::source_projection::core_inputs::CORE_ROOT;
 use crate::source_projection::core_inputs::CoreProjectInputs;
@@ -33,13 +32,7 @@ impl RoleSelection {
     ) -> eyre::Result<Self> {
         let repo_root = SfmRepoPath::try_from(repo)?;
         let catalog_raw = read_input(report, &repo_root, CATALOG_PATH, MAX_CATALOG_INPUT_BYTES)?;
-        let features_raw = read_input(
-            report,
-            &repo_root,
-            FEATURE_DEFINITIONS_PATH,
-            MAX_CATALOG_INPUT_BYTES,
-        )?;
-        let catalog = CoreCatalog::from_captured_metadata(repo_root, catalog_raw, features_raw)?;
+        let catalog = CoreCatalog::from_captured_metadata(repo_root, catalog_raw)?;
         let metadata = CoreProjectInputs::for_catalog(&catalog)?;
         let core_prefix = format!("{CORE_ROOT}/");
         let core_paths = config

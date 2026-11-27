@@ -243,12 +243,7 @@ fn projection_adapter_uses_current_catalog_rendering_and_binds_authored_inputs()
     let repo = temp.path().join("repo");
     let core = repo.join("platform/minecraft/core-liquid-template");
     write(&repo, "platform/minecraft/projections.json",
-        br#"{"fixture/release":{"minecraft_version":"1.19.2","mod_version":"4.34.0","environment":"release","features":[]}}"#);
-    write(
-        &repo,
-        crate::source_projection::core_features::FEATURE_DEFINITIONS_PATH,
-        b"{}",
-    );
+        br#"{"schema_version":1,"features":{},"projections":{"fixture/release":{"minecraft_version":"1.19.2","mod_version":"4.34.0","environment":"release","features":[]}}}"#);
     write(&core, "src/main/java/Example.java",
         b"{% if targets.mc_1_19_2 %}\nclass Example { int value = 1; }\n{% else %}\nclass Example {}\n{% endif %}\n");
     for output in [

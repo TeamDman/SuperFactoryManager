@@ -773,7 +773,6 @@ pub(crate) mod tests {
     use crate::source_projection::catalog_owned_project::source_check_observation;
     use crate::source_projection::catalog_owned_project::tests::Fixture;
     use crate::source_projection::core_catalog::CoreCatalog;
-    use crate::source_projection::core_features::FEATURE_DEFINITIONS_PATH;
     use crate::source_projection::core_inputs::CORE_ROOT;
     use crate::source_projection::core_inputs::CoreProjectInputs;
     use crate::source_projection::core_inputs::authored_input_selector;
@@ -1993,7 +1992,6 @@ pub(crate) mod tests {
         let prepared = prepare(&fixture, &key, &recipe)?;
         for relative in [
             CATALOG_PATH,
-            FEATURE_DEFINITIONS_PATH,
             BUILD_CONFIGURATION_PATH,
         ] {
             let path = fixture.repository().join(relative);

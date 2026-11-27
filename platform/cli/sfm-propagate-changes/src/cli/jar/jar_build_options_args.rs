@@ -185,11 +185,9 @@ impl JarBuildOptionsArgs {
 mod tests {
     use super::*;
     use crate::source_projection::core_catalog::write_project_catalog_fixture;
-    use crate::source_projection::core_features::FEATURE_DEFINITIONS_PATH;
-    use std::fs;
 
     #[test]
-    fn projection_options_resolve_paths_and_expand_glob_without_feature_registry()
+    fn projection_options_resolve_paths_and_expand_glob()
     -> eyre::Result<()> {
         let app_home = AppHome(PathBuf::from("fixture-app-home"));
         let base_directory = tempfile::tempdir()?;
@@ -197,7 +195,6 @@ mod tests {
         let repo = invocation_dir.join("checkout");
         let projection = "sfm-4.35.0-extended/mc-1.19.2";
         write_project_catalog_fixture(&repo, projection, "1.19.2")?;
-        fs::remove_file(repo.join(FEATURE_DEFINITIONS_PATH))?;
         let options = JarBuildOptionsArgs {
             projection: "sfm-4.35.0-extended/*".to_owned(),
             repo_root: Some("checkout".into()),

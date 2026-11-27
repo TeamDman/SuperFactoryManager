@@ -8,7 +8,6 @@ use crate::cli::output::CliOutput;
 use crate::source_projection::context::ProjectionContext;
 use crate::source_projection::core_catalog::CoreCatalog as LoadedCatalog;
 use crate::source_projection::core_catalog::read_bounded_catalog_input;
-use crate::source_projection::core_features::FEATURE_DEFINITIONS_PATH;
 use crate::source_projection::core_file_inventory::CoreFileInventory;
 use crate::source_projection::core_inputs::CoreProjectInputs;
 use crate::source_projection::core_inputs::authored_input_path;
@@ -67,7 +66,6 @@ pub struct SourceRenderArgs {
 struct CatalogInputsReport {
     catalog_path: String,
     catalog_sha256: String,
-    feature_definitions_path: String,
     feature_definitions_sha256: String,
 }
 
@@ -246,7 +244,6 @@ impl LoadedCatalog {
         CatalogInputsReport {
             catalog_path: CATALOG_PATH.to_owned(),
             catalog_sha256: self.catalog_sha256().to_owned(),
-            feature_definitions_path: FEATURE_DEFINITIONS_PATH.to_owned(),
             feature_definitions_sha256: self.feature_definitions_sha256().to_owned(),
         }
     }
@@ -281,6 +278,7 @@ fn load_catalog(repo_root: &Path, invocation_dir: &Path) -> Result<LoadedCatalog
 mod tests {
     use super::*;
     use crate::cli::output::OutputFormat;
+    use crate::source_projection::core_catalog::fixture_catalog_json;
     use crate::source_projection::core_catalog::MAX_CATALOG_INPUT_BYTES as MAX_INPUT_BYTES;
     use std::collections::BTreeSet;
     use std::fs;
@@ -304,13 +302,16 @@ mod tests {
             let temp = tempfile::tempdir().unwrap();
             let repo = temp.path().join("repository");
             let fixture = Self { temp, repo };
-            fixture.write(CATALOG_PATH, CATALOG.as_bytes());
-            fixture.write(FEATURE_DEFINITIONS_PATH, REGISTRY.as_bytes());
+            fixture.write_catalog(CATALOG, REGISTRY);
             fixture.write(&format!("{CORE_ROOT}/{JAVA_PATH}"), TEMPLATE.as_bytes());
             // This deliberately invalid legacy file must never be opened by
             // list/show/render; a snapshot is not a template input.
             fixture.write("platform/minecraft/source-projection.json", b"not JSON");
             fixture
+        }
+
+        fn write_catalog(&self, projections: &str, features: &str) {
+            self.write(CATALOG_PATH, fixture_catalog_json(projections, features).as_bytes());
         }
 
         fn write(&self, relative: &str, bytes: &[u8]) {
@@ -415,7 +416,7 @@ mod tests {
         let rewritten = CATALOG
             .replace("1.20.1", "1.21")
             .replace("\"features\":[\"alpha\"]", "\"features\":[]");
-        fixture.write(CATALOG_PATH, rewritten.as_bytes());
+        fixture.write_catalog(&rewritten, REGISTRY);
         let loaded = load_catalog(&fixture.repo, fixture.temp.path()).unwrap();
         let context = loaded.context("dev/old-package-new-loader").unwrap();
         assert_eq!(context.minecraft_version, "1.21");
@@ -595,7 +596,6 @@ mod tests {
             fixture.write(CATALOG_PATH, bytes);
             assert!(load_catalog(&fixture.repo, fixture.temp.path()).is_err());
         }
-        fixture.write(CATALOG_PATH, CATALOG.as_bytes());
         for invalid in [
             "not JSON".to_owned(),
             REGISTRY.replace("\"requires\":[]", "\"requires\":[],\"unexpected\":true"),
@@ -605,7 +605,7 @@ mod tests {
             ),
             REGISTRY.replace("\"alpha\":", "\"Alpha\":"),
         ] {
-            fixture.write(FEATURE_DEFINITIONS_PATH, invalid.as_bytes());
+            fixture.write_catalog(CATALOG, &invalid);
             assert!(
                 load_catalog(&fixture.repo, fixture.temp.path()).is_err(),
                 "accepted {invalid}"
@@ -624,7 +624,7 @@ mod tests {
                 "\"features\":[\"alpha\",\"beta\"]",
             ),
         ] {
-            fixture.write(CATALOG_PATH, invalid.as_bytes());
+            fixture.write_catalog(&invalid, REGISTRY);
             assert!(
                 load_catalog(&fixture.repo, fixture.temp.path()).is_err(),
                 "accepted {invalid}"
@@ -657,7 +657,7 @@ mod tests {
                 "\"supported_targets\":[\"26.1.2\"],\"requires\":[\"alpha\"]",
             ),
         ] {
-            fixture.write(FEATURE_DEFINITIONS_PATH, invalid.as_bytes());
+            fixture.write_catalog(CATALOG, &invalid);
             assert!(
                 load_catalog(&fixture.repo, fixture.temp.path()).is_err(),
                 "accepted {invalid}"
@@ -698,12 +698,10 @@ mod tests {
     fn catalog_registry_and_source_reads_are_bounded() {
         let fixture = Fixture::new();
         let oversized = vec![b' '; usize::try_from(MAX_INPUT_BYTES + 1).unwrap()];
-        for path in [CATALOG_PATH, FEATURE_DEFINITIONS_PATH] {
-            let old = fs::read(fixture.repo.join(path)).unwrap();
-            fixture.write(path, &oversized);
-            assert!(load_catalog(&fixture.repo, fixture.temp.path()).is_err());
-            fixture.write(path, &old);
-        }
+        let old = fs::read(fixture.repo.join(CATALOG_PATH)).unwrap();
+        fixture.write(CATALOG_PATH, &oversized);
+        assert!(load_catalog(&fixture.repo, fixture.temp.path()).is_err());
+        fixture.write(CATALOG_PATH, &old);
         fixture.write(&format!("{CORE_ROOT}/{JAVA_PATH}"), &oversized);
         assert!(render_report(&fixture.render_args("dev/example"), fixture.temp.path()).is_err());
     }
@@ -716,7 +714,6 @@ mod tests {
         fs::write(&external, TEMPLATE).unwrap();
         for path in [
             CATALOG_PATH,
-            FEATURE_DEFINITIONS_PATH,
             &format!("{CORE_ROOT}/{JAVA_PATH}"),
         ] {
             let local = fixture.repo.join(path);

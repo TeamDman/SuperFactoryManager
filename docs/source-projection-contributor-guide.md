@@ -33,6 +33,32 @@ SFM recognizes control directives on their own lines. Use `if`, `elsif` and `els
 
 Use `@@sfm.<path>@@` to insert a reflected string or boolean in a line of ordinary source. For example, `mod_version=@@sfm.projection.mod_version@@` in `gradle.properties` writes the SFM version from the catalog. Java templates can use `@@sfm.registry.label_gun.java_field@@` to insert the registered field name. SFM reports unknown paths during rendering. Ordinary braces, including Java's `{{1, 2}, {3, 4}}` array initializer, are copied literally.
 
+### Apply a conditional JSON patch
+
+Put `{% json_patch %}` on the first line to write the whole file as an RFC 6902 operation array. The initial document is `null`. Set the root with an empty path, then apply the operations for each enabled feature. An empty array produces `null`.
+
+```text
+{% json_patch %}
+[
+  {"op": "add", "path": "", "value": {"libraries": ["core"]}}
+{% if features.mekanism_producer_outputs %}
+  ,{"op": "add", "path": "/libraries/-", "value": "mekanism"}
+{% endif %}
+]
+```
+
+If most projections share an existing document, write the base JSON first. Then put the marker and patch inside the branch that changes it.
+
+```text
+{"libraries": ["core"]}
+{% if features.mekanism_producer_outputs %}
+{% json_patch %}
+[{"op": "add", "path": "/libraries/-", "value": "mekanism"}]
+{% endif %}
+```
+
+Each active marker starts a new patch array. Operations run in source order. A missing target or failed `test` stops rendering before the file is written. With no active marker, an empty patch, or only successful `test` operations, the renderer preserves the base text. A patch that writes a value produces two-space-indented JSON with LF line endings and preserves object member order. The `line_endings crlf` and `no_final_newline` directives still apply. [JSON Patch operations](https://www.rfc-editor.org/rfc/rfc6902) · [JSON Pointer paths](https://www.rfc-editor.org/rfc/rfc6901)
+
 ### Put a project file in the template
 
 Use the path you want the generated project to have. For example, edit `core-liquid-template/settings.gradle` to change `settings.gradle` in a projection. Gradle creates `build/` when someone builds a generated project. Minecraft resources belong at their actual output paths, such as `src/main/resources/assets/sfm/`.
@@ -276,7 +302,7 @@ remains enabled.
 
 ### Review one feature at a time
 
-`platform/minecraft/feature-definitions.json` declares the available features, their supported targets and their prerequisites. Each entry in `projections.json` declares the Minecraft version, SFM `mod_version`, environment and enabled features. The template writes the declared SFM version into `gradle.properties` with `@@sfm.projection.mod_version@@`. When preparing another release, carry forward the features it should ship and add a changelog section for its version. The file at each project-relative path in the core declares its own membership.
+The versioned catalog in `platform/minecraft/projections.json` has a `features` map for available features, supported targets and prerequisites. Its sibling `projections` map declares the Minecraft version, SFM `mod_version`, environment and enabled features for each project. A projection can carry an `oracle` that identifies its historical Git baseline. The template writes the declared SFM version into `gradle.properties` with `@@sfm.projection.mod_version@@`. When preparing another release, carry forward the features it should ship and add a changelog section for its version. The file at each project-relative path in the core declares its own membership.
 
 1. Add a separate development entry in `platform/minecraft/projections.json`, using a nested key under `sfm-dev/`. Copy the relevant version's context, then change its explicit feature list. Keep the existing 20 oracle contexts unchanged.
 2. Run `source show`, `source project dry-run`, `sync` and `check` with the new exact key. Unknown flags, unsupported targets and missing prerequisites fail validation; do not widen prerequisites simply to silence a failure.
@@ -305,7 +331,7 @@ need the complete evidence report. Do not print the complete report into a worke
 conversation merely to find its next whitespace edit.
 
 This renders the current template in memory and compares complete Java with
-the immutable commit/path bindings in `projection-oracles.json`. Exit 0 means
+the immutable commit and path in the projection's `oracle` in `projections.json`. Exit 0 means
 all selected oracle comparisons passed (exact or whitespace-only); it does not
 mean all candidate gaps were eliminated. Inspect `all_oracles_verified`,
 `pairs_with_whitespace_candidates`, `simplification_complete`, and diagnostics.

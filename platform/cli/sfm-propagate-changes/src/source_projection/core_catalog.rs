@@ -4,7 +4,7 @@
 //! participates in loading a named projection's explicit template context.
 
 use super::context::ProjectionContext;
-use super::core_features::FEATURE_DEFINITIONS_PATH;
+use super::oracle_compare::ComparisonPolicy;
 #[cfg(test)]
 use super::projection_definition::ProjectionDefinition;
 use super::projection_definition::SUPPORTED_TARGETS;
@@ -12,17 +12,18 @@ use super::projection_definitions::CATALOG_PATH;
 use super::projection_definitions::ProjectionDefinitions;
 #[cfg(test)]
 use super::projection_environment::ProjectionEnvironment;
+use super::projections_document::ProjectionCatalogV1;
 use super::provenance::sha256;
 use super::sfm_projection_feature_registry::SfmProjectionFeatureRegistry;
 pub use super::sfm_repo_path::MAX_CATALOG_INPUT_BYTES;
 use super::sfm_repo_path::SfmRepoPath;
 pub(crate) use super::sfm_repo_path::read_bounded_input;
 use eyre::Result;
-use eyre::WrapErr;
 use eyre::ensure;
 use std::collections::BTreeMap;
 #[cfg(test)]
 use std::fs;
+use std::ops::Range;
 use std::path::Path;
 #[cfg(test)]
 use std::path::PathBuf;
@@ -35,7 +36,8 @@ pub struct CoreCatalog {
     pub catalog: ProjectionDefinitions,
     pub feature_registry: SfmProjectionFeatureRegistry,
     catalog_bytes: Box<[u8]>,
-    feature_definitions_bytes: Box<[u8]>,
+    pub comparison_policy: ComparisonPolicy,
+    feature_section: Range<usize>,
     catalog_sha256: OnceLock<String>,
     feature_definitions_sha256: OnceLock<String>,
     read_pool: OnceLock<Result<rayon::ThreadPool, String>>,
@@ -98,39 +100,26 @@ impl CoreCatalog {
     /// Rejects invalid, oversized, or inaccessible metadata.
     #[tracing::instrument(level = "info", skip_all, name = "projection_catalog_load")]
     pub fn load_path(repo_root: SfmRepoPath) -> Result<Self> {
-        let registry_bytes =
-            repo_root.read_metadata(FEATURE_DEFINITIONS_PATH, MAX_CATALOG_INPUT_BYTES)?;
         let catalog_bytes = repo_root.read_metadata(CATALOG_PATH, MAX_CATALOG_INPUT_BYTES)?;
-        Self::from_captured_metadata(repo_root, catalog_bytes, registry_bytes)
+        Self::from_captured_metadata(repo_root, catalog_bytes)
     }
 
     pub(crate) fn from_captured_metadata(
         repo_root: SfmRepoPath,
         catalog_bytes: Vec<u8>,
-        registry_bytes: Vec<u8>,
     ) -> Result<Self> {
         ensure!(
-            catalog_bytes.len() as u64 <= MAX_CATALOG_INPUT_BYTES
-                && registry_bytes.len() as u64 <= MAX_CATALOG_INPUT_BYTES,
+            catalog_bytes.len() as u64 <= MAX_CATALOG_INPUT_BYTES,
             "catalog metadata exceeds the {MAX_CATALOG_INPUT_BYTES}-byte limit"
         );
-        let registry_text =
-            from_utf8(&registry_bytes).wrap_err("core feature definitions are not UTF-8")?;
-        let feature_registry = SfmProjectionFeatureRegistry::from_json(registry_text)?;
-        let catalog_text =
-            from_utf8(&catalog_bytes).wrap_err("projections catalog is not UTF-8")?;
-        let catalog = ProjectionDefinitions::from_json(catalog_text, &feature_registry)?;
-        for (key, entry) in &catalog.0 {
-            feature_registry
-                .validate_entry(entry)
-                .wrap_err_with(|| format!("projection `{key}`"))?;
-        }
+        let (document, feature_section) = ProjectionCatalogV1::parse(from_utf8(&catalog_bytes)?)?;
         Ok(Self {
             repo_root,
-            catalog,
-            feature_registry,
+            catalog: document.projections,
+            feature_registry: document.features,
+            comparison_policy: document.comparison_policy,
+            feature_section,
             catalog_bytes: catalog_bytes.into_boxed_slice(),
-            feature_definitions_bytes: registry_bytes.into_boxed_slice(),
             catalog_sha256: OnceLock::new(),
             feature_definitions_sha256: OnceLock::new(),
             read_pool: OnceLock::new(),
@@ -142,9 +131,16 @@ impl CoreCatalog {
         &self.catalog_bytes
     }
 
-    #[must_use]
-    pub(crate) fn feature_definitions_bytes(&self) -> &[u8] {
-        &self.feature_definitions_bytes
+    pub(crate) fn to_document_json(&self) -> Result<String> {
+        let document = ProjectionCatalogV1 {
+            schema_version: 1,
+            features: self.feature_registry.clone(),
+            projections: self.catalog.clone(),
+            comparison_policy: self.comparison_policy.clone(),
+        };
+        let mut json = facet_json::to_string_pretty(&document)?;
+        json.push('\n');
+        Ok(json)
     }
 
     /// SHA-256 provenance for the exact catalog bytes parsed at load time.
@@ -154,11 +150,11 @@ impl CoreCatalog {
             .get_or_init(|| sha256(self.catalog_bytes()))
     }
 
-    /// SHA-256 provenance for the exact feature registry bytes parsed at load time.
+    /// Identity of the feature declarations, independent of other catalog metadata.
     #[must_use]
     pub fn feature_definitions_sha256(&self) -> &str {
         self.feature_definitions_sha256
-            .get_or_init(|| sha256(self.feature_definitions_bytes()))
+            .get_or_init(|| sha256(&self.catalog_bytes[self.feature_section.clone()]))
     }
 
     /// Resolve the exact typed template context of one safe catalog key.
@@ -197,6 +193,11 @@ pub fn read_bounded_catalog_input(root: &Path, relative: &str) -> Result<Vec<u8>
     read_bounded_input(root, relative, MAX_CATALOG_INPUT_BYTES)
 }
 
+#[cfg(test)]
+pub(crate) fn fixture_catalog_json(projections: &str, features: &str) -> String {
+    format!(r#"{{"schema_version":1,"features":{features},"projections":{projections}}}"#)
+}
+
 /// Minimal catalog fixture for consumers of generated projects; no source or
 /// generation-history snapshots are involved.
 #[cfg(test)]
@@ -205,9 +206,7 @@ pub(crate) fn write_project_catalog_fixture(
     key: &str,
     version: &str,
 ) -> Result<PathBuf> {
-    let registry = repo.join(FEATURE_DEFINITIONS_PATH);
-    fs::create_dir_all(registry.parent().unwrap())?;
-    fs::write(registry, "{}")?;
+    fs::create_dir_all(repo.join(CATALOG_PATH).parent().unwrap())?;
     let catalog = ProjectionDefinitions(BTreeMap::from([(
         key.to_owned(),
         ProjectionDefinition {
@@ -215,11 +214,15 @@ pub(crate) fn write_project_catalog_fixture(
             minecraft_version: version.to_owned(),
             environment: ProjectionEnvironment::Release,
             features: vec![],
+            oracle: None,
         },
     )]));
     fs::write(
         repo.join(CATALOG_PATH),
-        catalog.to_json(&SfmProjectionFeatureRegistry::test_registry([]))?,
+        fixture_catalog_json(
+            &catalog.to_json(&SfmProjectionFeatureRegistry::test_registry([]))?,
+            "{}",
+        ),
     )?;
     let root = repo.join(catalog.project_dir(key)?);
     fs::create_dir_all(&root)?;
@@ -233,15 +236,8 @@ mod tests {
     #[test]
     fn project_lookup_uses_catalog_values_without_generation_history() {
         let temp = tempfile::tempdir().unwrap();
-        let registry = temp.path().join(FEATURE_DEFINITIONS_PATH);
-        fs::create_dir_all(registry.parent().unwrap()).unwrap();
-        fs::write(
-            registry,
-            r#"{"echo":{"supported_targets":["1.21.0"],"requires":[]}}"#,
-        )
-        .unwrap();
-        fs::write(temp.path().join(CATALOG_PATH),
-            r#"{"custom/mc-1.19.2":{"minecraft_version":"1.21","mod_version":"4.34.0","environment":"dev","features":[]}}"#).unwrap();
+        fs::create_dir_all(temp.path().join(CATALOG_PATH).parent().unwrap()).unwrap();
+        fs::write(temp.path().join(CATALOG_PATH), fixture_catalog_json(r#"{"custom/mc-1.19.2":{"minecraft_version":"1.21","mod_version":"4.34.0","environment":"dev","features":[]}}"#, r#"{"echo":{"supported_targets":["1.21.0"],"requires":[]}}"#)).unwrap();
         let project = temp
             .path()
             .join("platform/minecraft/projections/custom/mc-1.19.2");
@@ -263,17 +259,8 @@ mod tests {
     #[test]
     fn catalog_values_not_nested_key_spelling_choose_runtime_and_flags() {
         let temp = tempfile::tempdir().unwrap();
-        let registry = temp.path().join(FEATURE_DEFINITIONS_PATH);
-        fs::create_dir_all(registry.parent().unwrap()).unwrap();
-        fs::write(
-            registry,
-            r#"{"echo":{"supported_targets":["1.21.0"],"requires":[]}}"#,
-        )
-        .unwrap();
-        fs::write(
-            temp.path().join(CATALOG_PATH),
-            r#"{"custom/mc-1.19.2":{"minecraft_version":"1.21","mod_version":"4.34.0","environment":"dev","features":[]}}"#,
-        )
+        fs::create_dir_all(temp.path().join(CATALOG_PATH).parent().unwrap()).unwrap();
+        fs::write(temp.path().join(CATALOG_PATH), fixture_catalog_json(r#"{"custom/mc-1.19.2":{"minecraft_version":"1.21","mod_version":"4.34.0","environment":"dev","features":[]}}"#, r#"{"echo":{"supported_targets":["1.21.0"],"requires":[]}}"#))
         .unwrap();
         let loaded = CoreCatalog::load(Path::new("."), temp.path()).unwrap();
         let context = loaded.context("custom/mc-1.19.2").unwrap();

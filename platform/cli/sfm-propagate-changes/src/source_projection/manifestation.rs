@@ -388,6 +388,7 @@ fn require_matches(selectors: &[String], matched: &BTreeSet<String>, kind: &str)
 #[cfg(test)]
 mod tests {
     use super::super::core_catalog::write_project_catalog_fixture;
+    use super::super::core_catalog::fixture_catalog_json;
     use super::super::projection_definitions::CATALOG_PATH;
     use super::*;
 
@@ -475,10 +476,10 @@ mod tests {
         crate::git_fixture::init(repo.path());
         std::fs::write(
             repo.path().join(CATALOG_PATH),
-            r#"{
+            fixture_catalog_json(r#"{
             "a":{"minecraft_version":"1.19.2","mod_version":"4.34.0","environment":"release","features":[]},
             "b":{"minecraft_version":"1.19.4","mod_version":"4.34.0","environment":"release","features":[]}
-        }"#,
+        }"#, "{}"),
         )
         .unwrap();
         let core = repo.path().join(CORE_ROOT);
@@ -516,12 +517,7 @@ mod tests {
         std::fs::create_dir_all(&project)?;
         std::fs::write(
             repo.path().join(CATALOG_PATH),
-            r#"{"example":{"minecraft_version":"1.19.2","mod_version":"4.34.0","environment":"dev","features":[]}}"#,
-        )?;
-        std::fs::write(
-            repo.path()
-                .join("platform/minecraft/feature-definitions.json"),
-            "{}",
+            fixture_catalog_json(r#"{"example":{"minecraft_version":"1.19.2","mod_version":"4.34.0","environment":"dev","features":[]}}"#, "{}"),
         )?;
         crate::git_fixture::init(repo.path());
         std::fs::write(

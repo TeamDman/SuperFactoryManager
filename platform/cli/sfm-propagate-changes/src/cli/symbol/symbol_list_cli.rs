@@ -571,7 +571,10 @@ mod tests {
             .resolve(&Default::default(), temporary.path(), app_home)
             .err()
             .expect("malformed project catalog must fail");
-        assert!(format!("{invalid:#}").contains("could not parse projections catalog"));
+        assert!(
+            format!("{invalid:#}").contains("invalid projections.json header"),
+            "{invalid:#}"
+        );
         assert!(!temporary.path().join("sfm-toolchain-data").exists());
         assert!(!project_root.join(".gradle").exists());
         assert!(!project_root.join("build").exists());

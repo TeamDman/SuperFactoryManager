@@ -2,7 +2,6 @@ use super::artifact::put_bytes;
 use super::context_manifest::ContextManifest;
 use crate::source_projection::catalog_owned_project::CatalogOwnedProject;
 use crate::source_projection::core_catalog::read_bounded_input;
-use crate::source_projection::core_features::FEATURE_DEFINITIONS_PATH;
 use crate::source_projection::core_inputs::CORE_ROOT;
 use crate::source_projection::projection_definitions::CATALOG_PATH;
 use crate::source_projection::provenance::sha256;
@@ -84,10 +83,8 @@ pub(super) fn inputs(
             }
         }
     }
-    for relative in [CATALOG_PATH, FEATURE_DEFINITIONS_PATH] {
-        let bytes = read_bounded_input(project.repo_root(), relative, 16 * 1024 * 1024)?;
-        inputs.insert(format!("snapshot/{relative}"), (bytes, owner.clone()));
-    }
+    let catalog = read_bounded_input(project.repo_root(), CATALOG_PATH, 16 * 1024 * 1024)?;
+    inputs.insert(format!("snapshot/{CATALOG_PATH}"), (catalog, owner.clone()));
     let configuration = "platform/minecraft/build-configuration/released-native.json";
     if project.repo_root().join(configuration).exists() {
         let bytes = read_bounded_input(project.repo_root(), configuration, 1024 * 1024)?;

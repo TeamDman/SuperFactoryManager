@@ -1449,17 +1449,11 @@ mod tests {
         fs::create_dir_all(core.join("src/main/java")).unwrap();
         fs::write(
             temp.path()
-                .join(crate::source_projection::core_features::FEATURE_DEFINITIONS_PATH),
-            "{}",
-        )
-        .unwrap();
-        fs::write(
-            temp.path()
                 .join(crate::source_projection::projection_definitions::CATALOG_PATH),
-            r#"{
+            r#"{"schema_version":1,"features":{},"projections":{
             "released/nested":{"minecraft_version":"1.19.2","mod_version":"4.34.0","environment":"release","features":[]},
             "ignored/nested":{"minecraft_version":"1.19.2","mod_version":"4.34.0","environment":"dev","features":[]}
-        }"#,
+        }}"#,
         )
         .unwrap();
         fs::write(core.join("src/main/java/Shared.java"), b"class Shared {}\n").unwrap();

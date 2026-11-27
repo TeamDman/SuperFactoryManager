@@ -2,7 +2,7 @@ use super::candidate_lock::checked_directory;
 use super::candidate_lock::checked_file;
 use super::projection_definitions::CATALOG_PATH;
 use super::projection_definitions::ProjectionDefinitions;
-use super::projections_document::ProjectionsDocument;
+use super::projections_document::ProjectionCatalogV1;
 use eyre::Result;
 use eyre::WrapErr;
 use eyre::ensure;
@@ -48,9 +48,8 @@ impl SfmRepoPath {
     pub(crate) fn read_projections(&self) -> Result<ProjectionDefinitions> {
         let bytes = self.read_metadata(CATALOG_PATH, MAX_CATALOG_INPUT_BYTES)?;
         let text = from_utf8(&bytes).wrap_err("projections catalog is not UTF-8")?;
-        let ProjectionsDocument(definitions) = ProjectionsDocument::from_json(text)?;
-        definitions.validate_layout()?;
-        Ok(definitions)
+        let (document, _) = ProjectionCatalogV1::parse(text)?;
+        Ok(document.projections)
     }
 
     /// Resolve an explicit path or discover the enclosing Git worktree.

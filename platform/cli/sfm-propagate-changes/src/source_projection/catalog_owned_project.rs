@@ -13,7 +13,6 @@ use super::catalog_project_metadata::CatalogProjectMetadata;
 use super::context::ProjectionContext;
 use super::core_catalog::CoreCatalog;
 use super::core_catalog::MAX_CATALOG_INPUT_BYTES;
-use super::core_features::FEATURE_DEFINITIONS_PATH;
 use super::core_file_inventory::CoreFileInventory;
 use super::core_inputs::BuildTargetMetadata;
 use super::core_inputs::CORE_ROOT;
@@ -594,14 +593,6 @@ impl CollectedCatalogProject {
                 )?
                 .as_slice()
                 == self.loaded.catalog_bytes()
-                && reader
-                    .read(
-                        &self.loaded.repo_root,
-                        FEATURE_DEFINITIONS_PATH,
-                        MAX_CATALOG_INPUT_BYTES
-                    )?
-                    .as_slice()
-                    == self.loaded.feature_definitions_bytes()
                 && discover_core_source_files(&self.core)? == self.source_inventory,
             "catalog authored metadata or source inventory changed during collection"
         );
@@ -740,15 +731,7 @@ impl CatalogOwnedProject {
             reader
                 .read(self.repo_root(), CATALOG_PATH, MAX_CATALOG_INPUT_BYTES)?
                 .as_slice()
-                == self.collected.loaded.catalog_bytes()
-                && reader
-                    .read(
-                        self.repo_root(),
-                        FEATURE_DEFINITIONS_PATH,
-                        MAX_CATALOG_INPUT_BYTES
-                    )?
-                    .as_slice()
-                    == self.collected.loaded.feature_definitions_bytes(),
+                == self.collected.loaded.catalog_bytes(),
             "retained authority catalog context metadata changed"
         );
         // Keep the existing current destination and Git ownership policy. It
@@ -1400,12 +1383,11 @@ fn portable_path(path: &Path) -> Result<String> {
 
 #[cfg(test)]
 pub(crate) mod tests {
+    use super::super::core_catalog::fixture_catalog_json;
     use super::super::core_inputs::authored_input_path;
     use super::super::core_release_project_role_fixtures::projected_test_lock;
     use super::super::projection_definition::SUPPORTED_TARGETS;
-    use super::super::projection_definitions::ProjectionDefinitions;
     use super::super::reference_associations::ReferenceAssociations;
-    use super::super::sfm_projection_feature_registry::SfmProjectionFeatureRegistry;
     use super::*;
     use std::cell::RefCell;
     use std::io::Write as _;
@@ -1478,7 +1460,6 @@ pub(crate) mod tests {
                 )
                 .unwrap(),
             );
-            fs::write(temp.path().join(FEATURE_DEFINITIONS_PATH), definitions).unwrap();
             let mut entries = Vec::new();
             let mut targets = Vec::new();
             let mut roles = BTreeMap::<String, BTreeMap<String, Vec<u8>>>::new();
@@ -1534,7 +1515,7 @@ pub(crate) mod tests {
             }
             fs::write(
                 temp.path().join(CATALOG_PATH),
-                format!("{{{}}}", entries.join(",")),
+                fixture_catalog_json(&format!("{{{}}}", entries.join(",")), &definitions),
             )
             .unwrap();
             let fixture = Self {
@@ -1621,12 +1602,8 @@ pub(crate) mod tests {
             original_key: &str,
             fixture_key: &str,
         ) -> Result<()> {
-            let path = self
-                .temp
-                .path()
-                .join(super::super::core_features::FEATURE_DEFINITIONS_PATH);
-            let mut definitions =
-                SfmProjectionFeatureRegistry::from_json(&fs::read_to_string(&path)?)?;
+            let mut loaded = self.load_catalog()?;
+            let definitions = &mut loaded.feature_registry;
             for (name, definition) in &original.feature_registry.0 {
                 ensure!(
                     !definitions.0.contains_key(name),
@@ -1635,17 +1612,12 @@ pub(crate) mod tests {
                 definitions.0.insert(name.clone(), definition.clone());
             }
             definitions.validate()?;
-            let catalog_path = self.temp.path().join(CATALOG_PATH);
-            let mut catalog = ProjectionDefinitions::from_json(
-                &fs::read_to_string(&catalog_path)?,
-                &definitions,
-            )?;
             let original_entry = original
                 .catalog
                 .0
                 .get(original_key)
                 .ok_or_else(|| eyre::eyre!("original fixture context missing"))?;
-            let entry = catalog
+            let entry = loaded.catalog
                 .0
                 .get_mut(fixture_key)
                 .ok_or_else(|| eyre::eyre!("destination fixture context missing"))?;
@@ -1656,9 +1628,11 @@ pub(crate) mod tests {
             entry.mod_version.clone_from(&original_entry.mod_version);
             entry.features.clone_from(&original_entry.features);
             definitions.validate_entry(entry)?;
-            fs::write(path, facet_json::to_string_pretty(&definitions)?)?;
-            fs::write(catalog_path, catalog.to_json(&definitions)?)?;
+            fs::write(self.repository().join(CATALOG_PATH), loaded.to_document_json()?)?;
             Ok(())
+        }
+        pub(crate) fn load_catalog(&self) -> Result<CoreCatalog> {
+            CoreCatalog::load(self.repository(), self.repository())
         }
         /// Replace only one target's selected project role in this temp fixture.
         /// The fixture authors the override at its canonical output path.
@@ -2308,7 +2282,6 @@ pub(crate) mod tests {
     fn collection_and_checked_handle_refuse_changed_snapshots_without_writes() -> Result<()> {
         for relative in [
             format!("{CORE_ROOT}/{JAVA}"),
-            FEATURE_DEFINITIONS_PATH.to_owned(),
             CATALOG_PATH.to_owned(),
             authored_input_path(ROLE_INPUT),
         ] {

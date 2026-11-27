@@ -15,7 +15,6 @@ import time
 
 CLI = '/opt/sfm/cargo/bin/sfm-propagate-changes'
 CATALOG = 'platform/minecraft/projections.json'
-FEATURE_DEFINITIONS = 'platform/minecraft/feature-definitions.json'
 CORE = 'platform/minecraft/core-liquid-template'
 CONFIGURATION = 'platform/minecraft/build-configuration'
 FORGE_LINUX = {'1.19.2', '1.19.4', '1.20', '1.20.1'}
@@ -268,7 +267,10 @@ def main():
     for key in ('JAVA_TOOL_OPTIONS', 'JDK_JAVA_OPTIONS', '_JAVA_OPTIONS'):
         if os.environ.get(key):
             raise ValueError('JVM environment override refused')
-    catalog = load(args.source / CATALOG)
+    catalog_document = load(args.source / CATALOG)
+    if catalog_document.get('schema_version') != 1:
+        raise ValueError('unsupported SFM projection catalog version')
+    catalog = catalog_document['projections']
     recipes = load(args.source / CONFIGURATION / 'released-native.json')['targets']
     targets = {row['minecraft_version']: {
         'target': row['target'],
@@ -321,7 +323,6 @@ def main():
             (root / '.home').mkdir()
             (root / 'platform/minecraft').mkdir(parents=True)
             shutil.copytree(args.source / CORE, root / CORE)
-            shutil.copyfile(args.source / FEATURE_DEFINITIONS, root / FEATURE_DEFINITIONS)
             shutil.copytree(args.source / CONFIGURATION, root / CONFIGURATION)
             selected = args.projection
             if args.op == 'generate':
@@ -333,7 +334,8 @@ def main():
                     raise ValueError('derivative collides with existing catalog entry')
                 catalog[selected] = {**catalog[args.projection], 'environment': 'dev',
                                      'features': sorted(set(catalog[args.projection]['features'] + args.feature))}
-            write(root / CATALOG, catalog)
+                catalog[selected].pop('oracle', None)
+            write(root / CATALOG, catalog_document)
             # Preserve canonical environment policy: only dev output roots are ignored.
             (root / '.gitignore').write_text(''.join('/platform/minecraft/projections/' + k + '/\n'
                 for k, v in catalog.items() if v['environment'] == 'dev') + '/.home/\n/agent-*\n')

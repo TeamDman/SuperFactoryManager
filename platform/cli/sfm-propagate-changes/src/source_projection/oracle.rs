@@ -32,7 +32,9 @@ use super::oracle_git::ValidatedGitInventory;
 use super::oracle_index::CellIdentityRef;
 use super::oracle_index::ComparisonCell;
 use super::oracle_index::ComparisonIndex;
+use super::projection_definition::ProjectionDefinition;
 use super::projection_definition::SUPPORTED_TARGETS;
+use super::projection_definitions::CATALOG_PATH;
 use super::projection_name::ProjectionName;
 use super::provenance::sha256;
 use super::release_baseline::RELEASE_4_34_0_TAGS;
@@ -43,7 +45,6 @@ use super::sync::sync_catalog_projection;
 use crate::cancellation::CancellationToken;
 use crate::paths::CacheHome;
 use eyre::Result;
-use eyre::WrapErr;
 use eyre::ensure;
 use facet::Facet;
 use gix::diff::blob;
@@ -61,14 +62,11 @@ use std::path::Component;
 use std::path::Path;
 use std::str::from_utf8;
 use std::sync::Arc;
-
-pub const ORACLES_PATH: &str = "platform/minecraft/projection-oracles.json";
 const BINDINGS_SCHEMA: &str = "sfm:projection_oracles@1";
 const SCOPE: &str = "sfm:minecraft_project_inputs@1";
 const PREFIX: &str = "platform/minecraft";
-const MAX_BINDINGS_BYTES: u64 = 1024 * 1024;
 
-#[derive(Clone, Debug, Facet)]
+#[derive(Clone, Debug, Eq, Facet, PartialEq)]
 #[facet(deny_unknown_fields)]
 pub struct OracleBindings {
     pub schema: String,
@@ -77,7 +75,19 @@ pub struct OracleBindings {
     pub bindings: Vec<OracleBinding>,
 }
 
-#[derive(Clone, Debug, Facet)]
+/// Historical Git evidence attached to one named projection.
+#[derive(Clone, Debug, Eq, Facet, PartialEq)]
+#[facet(deny_unknown_fields)]
+pub struct ProjectionOracle {
+    pub reference: String,
+    pub commit: String,
+    pub tree: String,
+    pub source_prefix: String,
+    pub expected_files: usize,
+    pub inventory_identity: String,
+}
+
+#[derive(Clone, Debug, Eq, Facet, PartialEq)]
 #[facet(deny_unknown_fields)]
 pub struct OracleBinding {
     pub projection: String,
@@ -263,7 +273,7 @@ pub fn freeze(
     refresh: bool,
     cancellation: &CancellationToken,
 ) -> Result<OracleFreezeReport> {
-    let catalog = CoreCatalog::load(repo_root, invocation_dir)?;
+    let mut catalog = CoreCatalog::load(repo_root, invocation_dir)?;
     let git = OracleGitRepository::open(&catalog.repo_root)?;
     let mut bindings = Vec::new();
     for (environment, prefix) in [("release", "sfm-4.34.0"), ("dev", "sfm-dev")] {
@@ -309,65 +319,61 @@ pub fn freeze(
     let proposed = OracleBindings {
         schema: BINDINGS_SCHEMA.into(),
         scope: SCOPE.into(),
-        comparison_policy: ComparisonPolicy {
-            normalize_crlf: true,
-            allow_final_newline_difference: true,
-            allow_settings_project_identity_override: true,
-            ..ComparisonPolicy::default()
-        },
+        comparison_policy: catalog.comparison_policy.clone(),
         bindings,
     };
     validate_bindings(&proposed)?;
-    let mut bytes = facet_json::to_string_pretty(&proposed)?.into_bytes();
-    bytes.push(b'\n');
-    let parent = checked_directory(&catalog.repo_root.join(PREFIX))?;
-    let destination = parent.join("projection-oracles.json");
-    let previous = if destination.try_exists()? {
-        Some(read_bounded(
-            &catalog.repo_root,
-            ORACLES_PATH,
-            MAX_BINDINGS_BYTES,
-        )?)
-    } else {
-        None
-    };
-    let old = previous
-        .as_ref()
-        .map(|bytes| parse_bindings(bytes))
-        .transpose()?;
-    let changed_projections = proposed
+    let previous = OracleBindings::from_catalog(&catalog)?;
+    // Refresh the original release and development rows while retaining any
+    // additional baselines attached to other named projections.
+    let changed_projections: Vec<_> = proposed
         .bindings
         .iter()
         .filter(|row| {
-            old.as_ref()
-                .is_some_and(|old| old.comparison_policy != proposed.comparison_policy)
-                || old
-                    .as_ref()
-                    .and_then(|old| {
-                        old.bindings
-                            .iter()
-                            .find(|old| old.projection == row.projection)
-                    })
-                    .is_none_or(|old| {
-                        old.commit != row.commit
-                            || old.tree != row.tree
-                            || old.inventory_identity != row.inventory_identity
-                    })
+            previous
+                .bindings
+                .iter()
+                .find(|old| old.projection == row.projection)
+                != Some(*row)
         })
         .map(|row| row.projection.clone())
         .collect();
+    let previous_identity = if previous.bindings.is_empty() {
+        None
+    } else {
+        Some(previous.identity()?)
+    };
+    for row in &proposed.bindings {
+        let entry = catalog
+            .catalog
+            .0
+            .get_mut(&row.projection)
+            .ok_or_else(|| eyre::eyre!("Missing catalog row {}", row.projection))?;
+        entry.oracle = Some(ProjectionOracle::from(row));
+    }
+    let proposed = OracleBindings::from_catalog(&catalog)?;
     let checkout_observations = super::oracle_checkout::observe(&catalog.repo_root, cancellation)?;
-    let writes_performed = apply && previous.as_deref() != Some(bytes.as_slice());
+    let writes_performed = apply && !changed_projections.is_empty();
     if writes_performed {
-        persist_pins(&parent, &bytes, previous.as_deref(), refresh, cancellation)?;
+        ensure!(
+            previous_identity.is_none() || refresh,
+            "Oracle pins already exist; preview changes, then explicitly use --apply --refresh"
+        );
+        let parent = checked_directory(&catalog.repo_root.join(PREFIX))?;
+        persist_pins(
+            &parent,
+            catalog.to_document_json()?.as_bytes(),
+            catalog.catalog_bytes(),
+            cancellation,
+        )?;
     }
     Ok(OracleFreezeReport {
         schema: "sfm:projection_oracle_freeze@1".into(),
         operation: if apply { "apply" } else { "preview" }.into(),
-        binding_path: ORACLES_PATH.into(),
+        binding_path: CATALOG_PATH.into(),
         writes_performed,
-        previous_identity: previous.as_deref().map(sha256),
-        proposed_identity: sha256(&bytes),
+        previous_identity,
+        proposed_identity: proposed.identity()?,
         changed_projections,
         source_checkout_observation: checkout_observations.summary(),
         source_checkout_details: Some(checkout_observations),
@@ -378,31 +384,25 @@ pub fn freeze(
 fn persist_pins(
     parent: &Path,
     bytes: &[u8],
-    previous: Option<&[u8]>,
-    refresh: bool,
+    previous: &[u8],
     cancellation: &CancellationToken,
 ) -> Result<()> {
-    let destination = parent.join("projection-oracles.json");
-    ensure!(
-        previous.is_none() || refresh,
-        "Oracle pins already exist; preview changes, then explicitly use --apply --refresh"
-    );
+    let destination = parent.join("projections.json");
     cancellation.bail_if_cancelled()?;
     let mut staged = tempfile::NamedTempFile::new_in(parent)?;
     staged.write_all(bytes)?;
     staged.as_file().sync_all()?;
-    if let Some(expected) = previous {
-        ensure!(
-            read_bounded(parent, "projection-oracles.json", MAX_BINDINGS_BYTES)?.as_slice()
-                == expected,
-            "Oracle bindings changed during refresh; refusing overwrite"
-        );
-        staged.persist(&destination).map_err(|error| error.error)?;
-    } else {
-        staged
-            .persist_noclobber(&destination)
-            .map_err(|error| error.error)?;
-    }
+    ensure!(
+        read_bounded(
+            parent,
+            "projections.json",
+            super::core_catalog::MAX_CATALOG_INPUT_BYTES
+        )?
+        .as_slice()
+            == previous,
+        "Projection catalog changed during oracle refresh; refusing overwrite"
+    );
+    staged.persist(&destination).map_err(|error| error.error)?;
     Ok(())
 }
 
@@ -441,8 +441,11 @@ fn status_with_inspections(
         "full status must bypass comparison index"
     );
     let catalog = CoreCatalog::load(repo_root, invocation_dir)?;
-    let bytes = read_bounded(&catalog.repo_root, ORACLES_PATH, MAX_BINDINGS_BYTES)?;
-    let bindings = parse_bindings(&bytes)?;
+    let bindings = OracleBindings::from_catalog(&catalog)?;
+    ensure!(
+        !bindings.bindings.is_empty(),
+        "No oracle baselines are declared in projections.json"
+    );
     let metadata = CoreProjectInputs::for_catalog(&catalog)?;
     let selector = metadata.validated_selector(&catalog.feature_registry)?;
     let git = OracleGitRepository::open(&catalog.repo_root)?;
@@ -503,7 +506,7 @@ fn status_with_inspections(
                 .into(),
         ],
         excluded_paths: scope_exclusions(),
-        binding_identity: sha256(&bytes),
+        binding_identity: bindings.identity()?,
         catalog_identity: catalog.catalog_sha256().to_owned(),
         feature_registry_identity: catalog.feature_definitions_sha256().to_owned(),
         project_inputs_identity: inventory.identity()?,
@@ -1150,11 +1153,7 @@ pub fn diff(
     );
     cancellation.bail_if_cancelled()?;
     let catalog = CoreCatalog::load(repo_root, invocation_dir)?;
-    let bindings = parse_bindings(&read_bounded(
-        &catalog.repo_root,
-        ORACLES_PATH,
-        MAX_BINDINGS_BYTES,
-    )?)?;
+    let bindings = OracleBindings::from_catalog(&catalog)?;
     let binding = bindings
         .bindings
         .iter()
@@ -1218,11 +1217,98 @@ pub fn diff(
     })
 }
 
-pub(super) fn parse_bindings(bytes: &[u8]) -> Result<OracleBindings> {
-    let parsed: OracleBindings =
-        facet_json::from_str(from_utf8(bytes)?).wrap_err("Cannot parse oracle bindings")?;
-    validate_bindings(&parsed)?;
-    Ok(parsed)
+impl From<&OracleBinding> for ProjectionOracle {
+    fn from(row: &OracleBinding) -> Self {
+        Self {
+            reference: row.reference.clone(),
+            commit: row.commit.clone(),
+            tree: row.tree.clone(),
+            source_prefix: row.source_prefix.clone(),
+            expected_files: row.expected_files,
+            inventory_identity: row.inventory_identity.clone(),
+        }
+    }
+}
+
+impl ProjectionOracle {
+    pub(super) fn validate(&self, key: &str, entry: &ProjectionDefinition) -> Result<()> {
+        for oid in [&self.commit, &self.tree] {
+            ensure!(
+                oid.len() == 40 && oid.bytes().all(|byte| byte.is_ascii_hexdigit()),
+                "Invalid oracle object ID for {key}"
+            );
+        }
+        ensure!(
+            self.source_prefix == PREFIX,
+            "Unsupported oracle source prefix for {key}"
+        );
+        ensure!(
+            self.reference.starts_with("refs/") && !self.reference.contains(['\n', '\r']),
+            "Invalid oracle reference for {key}"
+        );
+        ensure!(
+            self.expected_files > 0
+                && self
+                    .inventory_identity
+                    .strip_prefix("sha256:")
+                    .is_some_and(|digest| digest.len() == 64
+                        && digest.bytes().all(|b| b.is_ascii_hexdigit())),
+            "Invalid oracle inventory for {key}"
+        );
+        let target = entry.target_id()?;
+        if let Some(published_target) = key.strip_prefix("sfm-4.34.0/mc-") {
+            let (_, _, reviewed) = RELEASE_4_34_0_TAGS
+                .iter()
+                .find(|(id, _, _)| *id == target)
+                .ok_or_else(|| eyre::eyre!("Missing reviewed release target {target}"))?;
+            ensure!(
+                target == published_target
+                    && entry.environment.as_str() == "release"
+                    && self.reference == format!("refs/tags/4.34.0-{target}")
+                    && self.commit == *reviewed,
+                "Published release pin cannot change"
+            );
+        } else if let Some(development_target) = key.strip_prefix("sfm-dev/mc-") {
+            ensure!(
+                target == development_target
+                    && entry.environment.as_str() == "dev"
+                    && self.reference == format!("refs/heads/{target}"),
+                "Invalid development oracle for {key}"
+            );
+        }
+        Ok(())
+    }
+}
+
+impl OracleBindings {
+    pub(crate) fn from_catalog(catalog: &CoreCatalog) -> Result<Self> {
+        let mut bindings = Vec::new();
+        for (projection, entry) in &catalog.catalog.0 {
+            if let Some(oracle) = &entry.oracle {
+                bindings.push(OracleBinding {
+                    projection: projection.clone(),
+                    target_id: entry.target_id()?.to_owned(),
+                    environment: entry.environment.as_str().to_owned(),
+                    reference: oracle.reference.clone(),
+                    commit: oracle.commit.clone(),
+                    tree: oracle.tree.clone(),
+                    source_prefix: oracle.source_prefix.clone(),
+                    expected_files: oracle.expected_files,
+                    inventory_identity: oracle.inventory_identity.clone(),
+                });
+            }
+        }
+        Ok(Self {
+            schema: BINDINGS_SCHEMA.into(),
+            scope: SCOPE.into(),
+            comparison_policy: catalog.comparison_policy.clone(),
+            bindings,
+        })
+    }
+
+    pub(crate) fn identity(&self) -> Result<String> {
+        Ok(sha256(facet_json::to_string(self)?.as_bytes()))
+    }
 }
 
 fn validate_bindings(bindings: &OracleBindings) -> Result<()> {

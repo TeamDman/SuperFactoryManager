@@ -626,7 +626,7 @@ mod static_java_catalog_tests {
     use super::static_java_catalog;
     use super::static_java_catalog_for_project;
     use super::wildcard_matches;
-    use crate::source_projection::core_features::FEATURE_DEFINITIONS_PATH;
+    use crate::source_projection::core_catalog::fixture_catalog_json;
     use crate::source_projection::projection_definitions::CATALOG_PATH;
     use std::fs;
     use tempfile::tempdir;
@@ -644,16 +644,12 @@ mod static_java_catalog_tests {
             "rootProject.name = 'sfm-1.21.0'\n",
         )
         .expect("generated Gradle settings should be written");
-        let registry = temporary.path().join(FEATURE_DEFINITIONS_PATH);
-        fs::create_dir_all(registry.parent().unwrap()).unwrap();
-        fs::write(
-            registry,
-            r#"{"example":{"supported_targets":["1.21.0"],"requires":[]}}"#,
-        )
-        .unwrap();
         fs::write(
             temporary.path().join(CATALOG_PATH),
-            r#"{"example/arbitrary-name":{"minecraft_version":"1.21","mod_version":"4.34.0","environment":"release","features":[]}}"#,
+            fixture_catalog_json(
+                r#"{"example/arbitrary-name":{"minecraft_version":"1.21","mod_version":"4.34.0","environment":"release","features":[]}}"#,
+                r#"{"example":{"supported_targets":["1.21.0"],"requires":[]}}"#,
+            ),
         )
         .expect("checkout catalog should be written");
         for name in ["IncludedTests", "ExcludedTests"] {

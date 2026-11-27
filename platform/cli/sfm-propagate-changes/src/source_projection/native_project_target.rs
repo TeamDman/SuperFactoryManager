@@ -513,7 +513,7 @@ pub(crate) fn inspect_cache_ancestors(project: &Path, relative: &str) -> Result<
 mod tests {
     use super::*;
     use crate::source_projection::core_catalog::CoreCatalog;
-    use crate::source_projection::core_features::FEATURE_DEFINITIONS_PATH;
+    use crate::source_projection::core_catalog::fixture_catalog_json;
     use crate::source_projection::core_inputs::CORE_ROOT;
     use crate::source_projection::core_inputs::CoreProjectInputs;
     use crate::source_projection::core_inputs::collect_core_artifacts;
@@ -562,13 +562,8 @@ mod tests {
             .unwrap();
             let core = temp.path().join(CORE_ROOT);
             fs::create_dir_all(core.join("src/main/java")).unwrap();
-            fs::write(
-                temp.path()
-                    .join(crate::source_projection::core_features::FEATURE_DEFINITIONS_PATH),
-                "{}",
-            )
-            .unwrap();
-            fs::write(temp.path().join(CATALOG_PATH), format!(r#"{{"{key}":{{"minecraft_version":"1.19.2","mod_version":"4.34.0","environment":"{environment}","features":[]}}}}"#)).unwrap();
+            let projections = format!(r#"{{"{key}":{{"minecraft_version":"1.19.2","mod_version":"4.34.0","environment":"{environment}","features":[]}}}}"#);
+            fs::write(temp.path().join(CATALOG_PATH), fixture_catalog_json(&projections, "{}")).unwrap();
             fs::write(core.join("src/main/java/Shared.java"), b"class Shared {}\n").unwrap();
             for (output, bytes) in [
                 ("build.gradle", &b"// fixture\n"[..]),
@@ -868,11 +863,10 @@ mod tests {
     }
 
     #[test]
-    fn recheck_rejects_changed_source_metadata_registry_catalog_and_outputs() {
+    fn recheck_rejects_changed_source_metadata_catalog_and_outputs() {
         for path in [
             format!("{CORE_ROOT}/src/main/java/Shared.java"),
             format!("{CORE_ROOT}/gradle.properties"),
-            FEATURE_DEFINITIONS_PATH.to_owned(),
             CATALOG_PATH.to_owned(),
             format!("platform/minecraft/projections/{KEY}/src/main/java/Shared.java"),
         ] {

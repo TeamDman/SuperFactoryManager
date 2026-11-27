@@ -195,6 +195,7 @@ mod tests {
             minecraft_version: "1.19.2".to_owned(),
             environment: ProjectionEnvironment::Dev,
             features: vec![],
+            oracle: None,
         };
         registry.validate_entry(&entry).unwrap();
         entry.features = vec!["display".to_owned()];

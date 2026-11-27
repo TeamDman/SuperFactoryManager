@@ -568,12 +568,10 @@ fn acquire_platform_sources(
         );
     }
     if let Some(provider) =
-        provider.filter(|provider| provider.derived_checks.source_binding_sha256.is_some())
+        provider.filter(|provider| provider.derived_checks.source_payload_sha256.is_some())
     {
-        // The strict source-only binding has already selected the owner and
-        // complete payload identity. A sealed shared tree need not rerun its
-        // native producer merely to make a second consumer use it.
-        if crate::source_provider::SourceProviderView::new(
+        // A tree with the locked payload can serve every projection that selects it.
+        if SourceProviderView::new(
             inventory,
             &SourceProviderV3::PlatformPipeline(provider.clone()),
             0,

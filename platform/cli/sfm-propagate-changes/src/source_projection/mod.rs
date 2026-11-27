@@ -26,6 +26,7 @@ pub mod frozen_authoring;
 pub mod frozen_recipe_project;
 pub mod frozen_release;
 pub mod inputs;
+mod json_patch;
 pub mod localization_audit;
 pub mod manifest;
 pub(crate) mod manifestation;
@@ -62,11 +63,12 @@ pub mod projection_environment;
 pub(crate) mod projection_name;
 #[cfg(any(windows, target_os = "linux"))]
 pub(crate) mod release_input_observation;
+mod strict_json;
 mod template_render;
 pub(crate) mod verify_matrix;
 pub use projection_name::ProjectionName;
 pub(crate) mod projection_pattern;
-mod projections_document;
+pub(crate) mod projections_document;
 pub mod promotion;
 pub mod provenance;
 #[cfg(test)]
@@ -282,6 +284,54 @@ mod tests {
                 ("mc_26_1_2".to_owned(), false),
             ]),
         }
+    }
+
+    #[test]
+    fn json_patch_applies_only_active_sections_and_preserves_unpatched_bytes() {
+        let template = concat!(
+            "{\"z\":1,\"a\":4}\n",
+            "{% if features.touch_display %}\n",
+            "{% no_final_newline %}\n",
+            "{% json_patch %}\n",
+            "[{\"op\":\"replace\",\"path\":\"/z\",\"value\":2}]\n",
+            "{% json_patch %}\n",
+            "[{\"op\":\"add\",\"path\":\"/b\",\"value\":3}]\n",
+            "{% endif %}\n",
+        );
+        let mut context = context();
+        assert_eq!(
+            render_java_source(template, &context).unwrap(),
+            "{\n  \"z\": 2,\n  \"a\": 4,\n  \"b\": 3\n}"
+        );
+        context.features.insert("touch_display".into(), false);
+        assert_eq!(
+            render_java_source(template, &context).unwrap(),
+            "{\"z\":1,\"a\":4}\n"
+        );
+    }
+
+    #[test]
+    fn leading_json_patch_renders_the_feature_selected_operation_array() {
+        let template = r#"{% json_patch %}
+[
+{"op":"add","path":"","value":{"items":[],"enabled":false}}
+{% if features.touch_display %}
+,{"op":"add","path":"/items/-","value":42}
+,{"op":"replace","path":"/enabled","value":true}
+{% endif %}
+]
+{% no_final_newline %}
+"#;
+        let mut context = context();
+        assert_eq!(
+            render_java_source(template, &context).unwrap(),
+            "{\n  \"items\": [\n    42\n  ],\n  \"enabled\": true\n}"
+        );
+        context.features.insert("touch_display".into(), false);
+        assert_eq!(
+            render_java_source(template, &context).unwrap(),
+            "{\n  \"items\": [],\n  \"enabled\": false\n}"
+        );
     }
 
     #[test]

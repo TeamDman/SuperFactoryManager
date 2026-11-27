@@ -1,3 +1,4 @@
+use super::oracle::ProjectionOracle;
 use super::projection_environment::ProjectionEnvironment;
 use super::sfm_projection_feature_registry::SfmProjectionFeatureRegistry;
 use crate::mod_version::ModVersion;
@@ -30,6 +31,8 @@ pub struct ProjectionDefinition {
     pub environment: ProjectionEnvironment,
     /// Exactly the enabled features. Known features omitted here are disabled.
     pub features: Vec<String>,
+    #[facet(default, skip_serializing_if = Option::is_none)]
+    pub oracle: Option<ProjectionOracle>,
 }
 
 impl ProjectionDefinition {

@@ -110,6 +110,7 @@ impl ProjectionDefinitions {
                 Self(BTreeMap::from([(
                     key.to_owned(),
                     ProjectionDefinition {
+                        oracle: None,
                         mod_version: pinned_version()?,
                         minecraft_version: entry.minecraft_version,
                         environment: entry.environment,
@@ -272,6 +273,7 @@ mod tests {
 
     fn entry() -> ProjectionDefinition {
         ProjectionDefinition {
+            oracle: None,
             mod_version: ModVersion::parse("4.34.0").unwrap(),
             minecraft_version: "1.19.2".to_owned(),
             environment: ProjectionEnvironment::Release,
@@ -298,6 +300,7 @@ mod tests {
                 entries.insert(
                     format!("{prefix}/mc-{target}"),
                     ProjectionDefinition {
+                        oracle: None,
                         mod_version: ModVersion::parse("4.34.0").unwrap(),
                         minecraft_version: minecraft_version.to_owned(),
                         environment,
@@ -532,6 +535,7 @@ mod tests {
                     (
                         name.to_owned(),
                         ProjectionDefinition {
+                            oracle: None,
                             mod_version: ModVersion::parse("4.34.0").unwrap(),
                             minecraft_version: "1.19.2".to_owned(),
                             environment: ProjectionEnvironment::Dev,

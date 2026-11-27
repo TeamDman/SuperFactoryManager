@@ -11,10 +11,8 @@ use super::core_inputs::MAX_CORE_FILE_BYTES;
 use super::core_inputs::discover_core_source_files;
 use super::core_inputs::render_core_input;
 use super::core_inputs::select_core_inputs;
-use super::oracle::ORACLES_PATH;
+use super::oracle::OracleBindings;
 use super::oracle::in_scope;
-use super::oracle::parse_bindings;
-use super::oracle::read_bounded;
 use super::oracle_compare::compare_project_bytes;
 use super::oracle_git::OracleGitRepository;
 use super::projection_definition::SUPPORTED_TARGETS;
@@ -105,8 +103,7 @@ pub fn seed_missing(
 ) -> Result<OracleSeedReport> {
     cancellation.bail_if_cancelled()?;
     let catalog = CoreCatalog::load(repo_root, invocation_dir)?;
-    let binding_bytes = read_bounded(&catalog.repo_root, ORACLES_PATH, 1024 * 1024)?;
-    let bindings = parse_bindings(&binding_bytes)?;
+    let bindings = OracleBindings::from_catalog(&catalog)?;
     let witness_binding = bindings
         .bindings
         .iter()
@@ -265,7 +262,7 @@ pub fn seed_missing(
         oracle_mode: anchor.mode,
         source_identity: sha256(&anchor.bytes),
         source_bytes: anchor.bytes.len(),
-        binding_identity: sha256(&binding_bytes),
+        binding_identity: bindings.identity()?,
         catalog_identity: catalog.catalog_sha256().to_owned(),
         feature_registry_identity: catalog.feature_definitions_sha256().to_owned(),
         source_inventory_identity: inventory.identity()?,
@@ -281,18 +278,8 @@ pub fn seed_missing(
         );
         let current_catalog = CoreCatalog::load(&catalog.repo_root, invocation_dir)?;
         ensure!(
-            current_catalog.catalog_bytes() == catalog.catalog_bytes()
-                && current_catalog.feature_definitions_bytes()
-                    == catalog.feature_definitions_bytes(),
+            current_catalog.catalog_bytes() == catalog.catalog_bytes(),
             "Core catalog or feature registry changed during seed preflight; preview again"
-        );
-        ensure!(
-            sha256(&read_bounded(
-                &catalog.repo_root,
-                ORACLES_PATH,
-                1024 * 1024
-            )?) == report.binding_identity,
-            "Oracle bindings changed during seed preflight; preview again"
         );
         let current_core = checked_directory(&catalog.repo_root.join(CORE_ROOT))?;
         let current_inventory = discover_core_source_files(&current_core)?;

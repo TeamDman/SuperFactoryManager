@@ -1,6 +1,8 @@
+use super::core_catalog::fixture_catalog_json;
 use super::core_catalog::write_project_catalog_fixture;
-use super::core_features::FEATURE_DEFINITIONS_PATH;
 use super::projection_definitions::CATALOG_PATH;
+use super::projections_document::ProjectionCatalogV1;
+use super::projections_document::pinned_catalog_context_identity;
 use super::sfm_repo_path::SfmRepoPath;
 use crate::cancellation::CancellationToken;
 use crate::cli::InvocationHomes;
@@ -18,20 +20,86 @@ use tempfile::tempdir;
 const PROJECTION: &str = "custom/mc-1.19.2";
 
 #[test]
-fn reverse_lookup_resolves_an_exact_project_without_feature_definitions() -> Result<()> {
+fn invalid_versioned_catalogs_do_not_fall_back_to_historical_metadata() {
+    for json in [
+        r#"{"schema_version":2}"#,
+        r#"{"schema_version":null}"#,
+        r#"{"schema_version":"1"}"#,
+        r#"{"schema_version":1,"projections":{},"features":{}}"#,
+        r#"{"schema_version":1,"features":{},"features":{},"projections":{}}"#,
+    ] {
+        assert!(
+            pinned_catalog_context_identity(
+                json,
+                PROJECTION,
+                || panic!("versioned catalog requested historical features"),
+                || panic!("versioned catalog requested historical mod version"),
+            )
+            .is_err()
+        );
+    }
+}
+
+#[test]
+fn editing_an_oracle_preserves_the_generation_context() -> Result<()> {
+    let fixture = tempdir()?;
+    let _ = write_project_catalog_fixture(fixture.path(), PROJECTION, "1.19.2")?;
+    let file = fixture.path().join(CATALOG_PATH);
+    let before = super::core_catalog::CoreCatalog::load(fixture.path(), fixture.path())?;
+    let identity = before.catalog.context_identity(PROJECTION)?;
+    let mut changed = before;
+    changed.catalog.0.get_mut(PROJECTION).unwrap().oracle = Some(super::oracle::ProjectionOracle {
+        reference: "refs/tags/fixture".into(),
+        commit: "a".repeat(40),
+        tree: "b".repeat(40),
+        source_prefix: "platform/minecraft".into(),
+        expected_files: 1,
+        inventory_identity: format!("sha256:{}", "c".repeat(64)),
+    });
+    fs::write(file, changed.to_document_json()?)?;
+    let after = super::core_catalog::CoreCatalog::load(fixture.path(), fixture.path())?;
+    assert_eq!(identity, after.catalog.context_identity(PROJECTION)?);
+    let bindings = super::oracle::OracleBindings::from_catalog(&after)?;
+    assert_eq!(bindings.bindings.len(), 1);
+    assert_eq!(bindings.bindings[0].projection, PROJECTION);
+    Ok(())
+}
+
+#[test]
+fn unified_catalog_rejects_duplicate_nested_map_keys() {
+    let definition = r#"{"minecraft_version":"1.19.2","mod_version":"4.34.0","environment":"dev","features":[]}"#;
+    let rows = format!(r#"{{"{PROJECTION}":{definition},"{PROJECTION}":{definition}}}"#);
+    assert!(ProjectionCatalogV1::parse(&fixture_catalog_json(&rows, "{}")).is_err());
+    let row = format!(r#"{{"{PROJECTION}":{definition}}}"#);
+    let duplicate_features = r#"{"x":{"supported_targets":["1.19.2"],"requires":[]},"\u0078":{"supported_targets":["1.19.2"],"requires":[]}}"#;
+    assert!(ProjectionCatalogV1::parse(&fixture_catalog_json(&row, duplicate_features)).is_err());
+}
+
+#[test]
+fn feature_span_is_exact_and_valid_catalogs_reject_trailing_input() -> Result<()> {
+    let features = r#"{ "feature": { "supported_targets": ["1.19.2"], "requires": [] } }"#;
+    let row = r#"{"a":{"minecraft_version":"1.19.2","mod_version":"4.34.0","environment":"dev","features":[]}}"#;
+    let json = fixture_catalog_json(row, features);
+    let (_, span) = ProjectionCatalogV1::parse(&json)?;
+    assert_eq!(&json[span], features);
+    for suffix in ["{}", "garbage", ","] {
+        let input = format!("{json}{suffix}");
+        let error = ProjectionCatalogV1::parse(&input)
+            .err()
+            .expect("trailing bytes");
+        assert!(format!("{error:#}").contains("trailing bytes"));
+    }
+    Ok(())
+}
+
+#[test]
+fn reverse_lookup_resolves_only_an_exact_project_root() -> Result<()> {
     let fixture = tempdir()?;
     let project = write_project_catalog_fixture(fixture.path(), PROJECTION, "1.21")?;
-    let registry_path = fixture.path().join(FEATURE_DEFINITIONS_PATH);
     let expected_repo = SfmRepoPath::try_from(fixture.path())?;
-    fs::remove_file(&registry_path)?;
-    for invalid_registry in [None, Some(b"not JSON".as_slice())] {
-        if let Some(bytes) = invalid_registry {
-            fs::write(&registry_path, bytes)?;
-        }
-        let (repo, key) = SfmRepoPath::for_projection(&project)?;
-        assert_eq!(repo, expected_repo);
-        assert_eq!(key, PROJECTION);
-    }
+    let (repo, key) = SfmRepoPath::for_projection(&project)?;
+    assert_eq!(repo, expected_repo);
+    assert_eq!(key, PROJECTION);
     let child = project.join("src");
     fs::create_dir(&child)?;
     assert!(SfmRepoPath::for_projection(&child).is_err());
@@ -43,16 +111,12 @@ fn render_and_check_reject_invalid_enabled_features() -> Result<()> {
     let fixture = tempdir()?;
     let repo = fixture.path();
     let projections_path = repo.join(CATALOG_PATH);
-    let registry_path = repo.join(FEATURE_DEFINITIONS_PATH);
-    fs::create_dir_all(registry_path.parent().unwrap())?;
-    fs::write(
-        &registry_path,
-        r#"{
+    fs::create_dir_all(projections_path.parent().unwrap())?;
+    let features = r#"{
             "base": {"supported_targets": ["1.19.2"], "requires": []},
             "dependent": {"supported_targets": ["1.19.2"], "requires": ["base"]},
             "other_target": {"supported_targets": ["1.21.0"], "requires": []}
-        }"#,
-    )?;
+        }"#;
     let homes = InvocationHomes::new(
         AppHome(repo.join("unused-application-home")),
         Err(eyre::eyre!("projection render and check need no cache")),
@@ -70,8 +134,11 @@ fn render_and_check_reject_invalid_enabled_features() -> Result<()> {
     ] {
         fs::write(
             &projections_path,
-            format!(
-                r#"{{"{PROJECTION}": {{"minecraft_version": "1.19.2", "mod_version":"4.34.0","environment": "dev", "features": ["{enabled}"]}}}}"#
+            fixture_catalog_json(
+                &format!(
+                    r#"{{"{PROJECTION}": {{"minecraft_version": "1.19.2", "mod_version":"4.34.0","environment": "dev", "features": ["{enabled}"]}}}}"#
+                ),
+                features,
             ),
         )?;
         for command in [

@@ -2,6 +2,7 @@
 
 use super::directive_scanner::Instruction;
 use super::directive_scanner::ScannedTemplate;
+use super::json_patch::render_json_patches;
 use super::source_reference::SourceReference;
 use crate::sfm_template::Bindings;
 use crate::sfm_template::Condition;
@@ -48,6 +49,7 @@ impl ScannedTemplate {
         let mut active = true;
         let mut trim_newline = false;
         let mut crlf = false;
+        let mut patch_sections = Vec::new();
         for (line, instruction) in &self.instructions {
             match instruction {
                 Instruction::If(condition) => {
@@ -90,6 +92,11 @@ impl ScannedTemplate {
                 }
                 Instruction::NoFinalNewline => trim_newline |= active,
                 Instruction::Crlf => crlf |= active,
+                Instruction::JsonPatch => {
+                    if active && let Output::Source(text) = &output {
+                        patch_sections.push((*line, text.len()));
+                    }
+                }
                 Instruction::Reference(reference) => {
                     if active && let Output::References(references) = &mut output {
                         references.push(reference.clone());
@@ -111,6 +118,9 @@ impl ScannedTemplate {
             }
         }
         if let Output::Source(text) = output {
+            if !patch_sections.is_empty() {
+                *text = render_json_patches(text, &patch_sections)?;
+            }
             if trim_newline && text.ends_with('\n') {
                 text.pop();
                 if text.ends_with('\r') {

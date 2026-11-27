@@ -6,12 +6,9 @@ use crate::cancellation::CancellationToken;
 use crate::gradle_dot_properties_file_content::test_content;
 use crate::source_projection::catalog_owned_project::tests::Fixture;
 use crate::source_projection::core_features::CoreFeatureDefinition;
-use crate::source_projection::core_features::FEATURE_DEFINITIONS_PATH;
 use crate::source_projection::core_inputs::CORE_ROOT;
 use crate::source_projection::projection_definition::SUPPORTED_TARGETS;
 use crate::source_projection::projection_definitions::CATALOG_PATH;
-use crate::source_projection::projection_definitions::ProjectionDefinitions;
-use crate::source_projection::sfm_projection_feature_registry::SfmProjectionFeatureRegistry;
 use eyre::Result;
 use std::collections::BTreeMap;
 use std::fs;
@@ -70,22 +67,19 @@ impl CatalogReleaseFixture {
                 "NAME \"Changelog\"\r\n-- Preamble stays outside release notes.\r\n{SECTION}---- 4.34.0 ----\r\n-- Historical change.\r\n",
             ),
         )?;
-        let definitions_path = fixture.repository().join(FEATURE_DEFINITIONS_PATH);
-        let mut definitions =
-            SfmProjectionFeatureRegistry::from_json(&fs::read_to_string(&definitions_path)?)?;
-        definitions.0.insert(
+        let mut loaded = fixture.owned.load_catalog()?;
+        loaded.feature_registry.0.insert(
             BEHAVIOR.to_owned(),
             CoreFeatureDefinition {
                 supported_targets: vec![target.to_owned()],
                 requires: vec![],
             },
         );
-        fs::write(
-            definitions_path,
-            facet_json::to_string_pretty(&definitions)?,
-        )?;
-        fixture.set_version(&fixture.key, "4.35.0")?;
-        fixture.set_version(&fixture.dev_key, "4.35.0")?;
+        for key in [&fixture.key, &fixture.dev_key] {
+            loaded.catalog.0.get_mut(key).unwrap().mod_version =
+                crate::mod_version::ModVersion::parse("4.35.0")?;
+        }
+        fs::write(fixture.repository().join(CATALOG_PATH), loaded.to_document_json()?)?;
         Ok(fixture)
     }
 
@@ -111,15 +105,10 @@ impl CatalogReleaseFixture {
     }
 
     pub(super) fn set_version(&self, key: &str, version: &str) -> Result<()> {
-        let definitions = SfmProjectionFeatureRegistry::from_json(&fs::read_to_string(
-            self.repository().join(FEATURE_DEFINITIONS_PATH),
-        )?)?;
-        let path = self.repository().join(CATALOG_PATH);
-        let mut catalog =
-            ProjectionDefinitions::from_json(&fs::read_to_string(&path)?, &definitions)?;
-        let entry = catalog.0.get_mut(key).unwrap();
+        let mut loaded = self.owned.load_catalog()?;
+        let entry = loaded.catalog.0.get_mut(key).unwrap();
         entry.mod_version = crate::mod_version::ModVersion::parse(version)?;
-        fs::write(path, catalog.to_json(&definitions)?)?;
+        fs::write(self.repository().join(CATALOG_PATH), loaded.to_document_json()?)?;
         Ok(())
     }
 

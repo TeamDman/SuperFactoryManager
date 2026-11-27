@@ -1062,7 +1062,7 @@ mod tests {
     use crate::java_analysis::JavaSymbolIndex;
     use crate::java_source_catalog::JavaBuildSourceGroup;
     use crate::java_source_catalog::JavaSourceSetDeclaration;
-    use crate::source_projection::core_features::FEATURE_DEFINITIONS_PATH;
+    use crate::source_projection::core_catalog::fixture_catalog_json;
     use crate::source_projection::projection_definition::ProjectionDefinition;
     use crate::source_projection::projection_definition::SUPPORTED_TARGETS;
     use crate::source_projection::projection_definitions::ProjectionDefinitions;
@@ -1188,17 +1188,14 @@ mod tests {
         environment: ProjectionEnvironment,
         feature: bool,
     ) -> eyre::Result<()> {
-        let registry = repo.join(FEATURE_DEFINITIONS_PATH);
-        std::fs::create_dir_all(registry.parent().unwrap())?;
-        std::fs::write(
-            registry,
-            r#"{"example":{"supported_targets":["1.19.2"],"requires":[]}}"#,
-        )?;
+        let path = repo.join(CATALOG_PATH);
+        std::fs::create_dir_all(path.parent().unwrap())?;
         let catalog = ProjectionDefinitions(BTreeMap::from([(
             key.to_owned(),
             ProjectionDefinition {
                 mod_version: crate::mod_version::ModVersion::parse("4.34.0").unwrap(),
                 minecraft_version: minecraft_version.to_owned(),
+                oracle: None,
                 environment,
                 features: if feature {
                     vec!["example".to_owned()]
@@ -1208,8 +1205,11 @@ mod tests {
             },
         )]));
         std::fs::write(
-            repo.join(CATALOG_PATH),
-            catalog.to_json(&SfmProjectionFeatureRegistry::test_registry(["example"]))?,
+            path,
+            fixture_catalog_json(
+                &catalog.to_json(&SfmProjectionFeatureRegistry::test_registry(["example"]))?,
+                r#"{"example":{"supported_targets":["1.19.2"],"requires":[]}}"#,
+            ),
         )?;
         Ok(())
     }

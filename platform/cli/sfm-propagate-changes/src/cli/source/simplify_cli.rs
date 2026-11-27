@@ -286,7 +286,7 @@ fn load_java(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::source_projection::core_features::FEATURE_DEFINITIONS_PATH;
+    use crate::source_projection::core_catalog::fixture_catalog_json;
     use crate::source_projection::projection_definitions::CATALOG_PATH;
     const FILE: &str = "src/main/java/A.java";
 
@@ -311,9 +311,9 @@ mod tests {
     fn fixture() -> (tempfile::TempDir, SimplifyScanArgs) {
         let temp = tempfile::tempdir().unwrap();
         let root = temp.path();
-        fs::create_dir_all(root.join(FEATURE_DEFINITIONS_PATH).parent().unwrap()).unwrap();
-        fs::write(root.join(FEATURE_DEFINITIONS_PATH), "{}").unwrap();
-        fs::write(root.join(CATALOG_PATH), r#"{"a":{"minecraft_version":"1.19.2","mod_version":"4.34.0","environment":"release","features":[]},"b":{"minecraft_version":"1.19.2","mod_version":"4.34.0","environment":"release","features":[]}}"#).unwrap();
+        fs::create_dir_all(root.join(CATALOG_PATH).parent().unwrap()).unwrap();
+        let projections = r#"{"a":{"minecraft_version":"1.19.2","mod_version":"4.34.0","environment":"release","features":[]},"b":{"minecraft_version":"1.19.2","mod_version":"4.34.0","environment":"release","features":[]}}"#;
+        fs::write(root.join(CATALOG_PATH), fixture_catalog_json(projections, "{}")).unwrap();
         let catalog = CoreCatalog::load(root, root).unwrap();
         for (key, text) in [
             ("a", "class A { A() {\n\n run(); } }"),

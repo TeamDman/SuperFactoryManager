@@ -117,9 +117,13 @@ pub(crate) fn projected_test_lock(target: &str, schema: u8) -> &'static [u8] {
         let mut locks = BTreeMap::new();
         for (target, _) in SUPPORTED_TARGETS {
             for (schema, family) in [(2, "sfm-4.35.0"), (4, "sfm-4.35.0-extended")] {
-                let context = catalog
+                let mut context = catalog
                     .context(&format!("{family}/mc-{target}"))
                     .expect("resolve fixture projection");
+                // The target/schema fixture uses the private source tree shared by older releases.
+                context
+                    .features
+                    .insert("shared_neoforge_1211_sources".into(), false);
                 let selection =
                     super::core_inputs::select_core_inputs(&metadata, &context, &inventory)
                         .expect("select canonical lock");

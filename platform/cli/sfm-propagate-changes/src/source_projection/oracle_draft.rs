@@ -17,10 +17,8 @@ use super::core_inputs::authored_input_path;
 use super::core_inputs::collect_core_artifacts;
 use super::core_inputs::discover_core_source_files;
 use super::core_inputs::select_core_inputs;
-use super::oracle::ORACLES_PATH;
 use super::oracle::OracleBindings;
 use super::oracle::in_scope;
-use super::oracle::parse_bindings;
 use super::oracle::read_bounded;
 use super::oracle_compare::ComparisonPolicy;
 use super::oracle_compare::compare_project_bytes;
@@ -150,8 +148,7 @@ pub fn draft(
     let git = OracleGitRepository::open(&catalog.repo_root)?;
     let destination =
         checked_destination(request.output_dir, invocation_dir, &catalog.repo_root, &git)?;
-    let binding_bytes = read_bounded(&catalog.repo_root, ORACLES_PATH, 1024 * 1024)?;
-    let bindings = parse_bindings(&binding_bytes)?;
+    let bindings = OracleBindings::from_catalog(&catalog)?;
     let metadata = CoreProjectInputs::for_catalog(&catalog)?;
     let core = checked_directory(&catalog.repo_root.join(CORE_ROOT))?;
     let inventory = discover_core_source_files(&core)?;
@@ -194,7 +191,7 @@ pub fn draft(
             .iter()
             .map(|variant| variant.id.clone())
             .collect(),
-        binding_identity: sha256(&binding_bytes),
+        binding_identity: bindings.identity()?,
         catalog_identity: catalog.catalog_sha256().to_owned(),
         feature_registry_identity: catalog.feature_definitions_sha256().to_owned(),
         source_inventory_identity: inventory.identity()?,
@@ -306,14 +303,7 @@ pub fn draft(
         "report.json".into(),
         facet_json::to_string_pretty(&report)?.into_bytes(),
     );
-    ensure_current(
-        &catalog,
-        &bindings,
-        &git,
-        &binding_bytes,
-        &inventory,
-        cancellation,
-    )?;
+    ensure_current(&catalog, &bindings, &git, &inventory, cancellation)?;
     for (relative, identity) in supporting_inputs {
         cancellation.bail_if_cancelled()?;
         ensure!(
@@ -752,19 +742,13 @@ fn ensure_current(
     catalog: &CoreCatalog,
     bindings: &OracleBindings,
     git: &OracleGitRepository,
-    binding_bytes: &[u8],
     inventory: &CoreFileInventory,
     cancellation: &CancellationToken,
 ) -> Result<()> {
     let current = CoreCatalog::load(&catalog.repo_root, &catalog.repo_root)?;
     ensure!(
-        current.catalog_bytes() == catalog.catalog_bytes()
-            && current.feature_definitions_bytes() == catalog.feature_definitions_bytes(),
+        current.catalog_bytes() == catalog.catalog_bytes(),
         "Catalog or feature registry changed during drafting"
-    );
-    ensure!(
-        read_bounded(&catalog.repo_root, ORACLES_PATH, 1024 * 1024)? == binding_bytes,
-        "Oracle bindings changed during drafting"
     );
     ensure!(
         discover_core_source_files(&catalog.repo_root.join(CORE_ROOT))? == *inventory,
