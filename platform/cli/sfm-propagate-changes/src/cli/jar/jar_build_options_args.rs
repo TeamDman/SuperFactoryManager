@@ -193,10 +193,10 @@ mod tests {
         let base_directory = tempfile::tempdir()?;
         let invocation_dir = base_directory.path();
         let repo = invocation_dir.join("checkout");
-        let projection = "sfm-4.35.0-extended/mc-1.19.2";
+        let projection = "sfm-dev/mc-1.19.2";
         write_project_catalog_fixture(&repo, projection, "1.19.2")?;
         let options = JarBuildOptionsArgs {
-            projection: "sfm-4.35.0-extended/*".to_owned(),
+            projection: "sfm-dev/*".to_owned(),
             repo_root: Some("checkout".into()),
             cache_root: None,
             refresh: false,

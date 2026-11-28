@@ -76,7 +76,7 @@ impl RecipeNamespacesArgs {
             let qualified = reset.replace_all(&qualified, |m: &regex::Captures<'_>| if m[0].contains("DISK_RESET") {r#""sfm:disk_reset""#} else {r#""sfm:label_gun_reset""#});
             let generator = text(&new.join(GENERATOR))?;
             ensure!(generator == qualified && !generator.contains("{%"), "{target}: datagen changed beyond the recipe IDs");
-            let regression = root("sfm-4.35.0-extended")?.join("src/test/java/ca/teamdman/sfm/test/Issue621RecipeNamespaceTests.java");
+            let regression = root("sfm-4.35.0")?.join("src/test/java/ca/teamdman/sfm/test/Issue621RecipeNamespaceTests.java");
             ensure!(!text(&regression)?.contains("{%"), "{target}: unrendered recipe test");
             let notes = text(&new.join(CHANGELOG))?;
             let notes: BTreeSet<_> = notes.lines().skip_while(|l| *l != "---- 4.35.0 ----").skip(1).take_while(|l| !l.starts_with("---- ")).collect();

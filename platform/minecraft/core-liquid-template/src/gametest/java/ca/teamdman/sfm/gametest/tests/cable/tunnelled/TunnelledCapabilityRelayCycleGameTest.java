@@ -1,5 +1,4 @@
-{% project_file_if targets.mc_1_20_3 or targets.mc_1_20_4 or targets.mc_1_21_0 or targets.mc_1_21_1 or targets.mc_26_1_2 %}
-{% project_file_if features.extended_release_regressions %}
+{% project_file_if features.tunnelled_capability_invalidation %}
 package ca.teamdman.sfm.gametest.tests.cable.tunnelled;
 
 import ca.teamdman.sfm.common.capability.SFMWellKnownCapabilities;

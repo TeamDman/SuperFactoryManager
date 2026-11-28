@@ -1,4 +1,4 @@
-{% project_file_if features.extended_release_regressions %}
+{% project_file_if features.quantity_sensitive_extraction_progress %}
 package ca.teamdman.sfm.gametest.tests.regression;
 
 {% issue 610 %}

@@ -36,7 +36,7 @@ impl ActionServicesArgs {
         let project = catalog.repo_root.join(
             catalog
                 .catalog
-                .project_dir("sfm-4.35.0-extended/mc-1.19.2")?,
+                .project_dir("sfm-dev/mc-1.19.2")?,
         );
         let control = project.join(action_services::CONTROL);
         let sources = [

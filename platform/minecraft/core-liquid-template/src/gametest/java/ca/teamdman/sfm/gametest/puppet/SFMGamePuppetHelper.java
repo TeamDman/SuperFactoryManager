@@ -102,12 +102,6 @@ public final class SFMGamePuppetHelper {
         add(new PositionOrbitCameraPuppetAction(Objects.requireNonNull(localTarget), radius, height, angleRadians));
     }
 
-{% if features.issue_610_visual_evidence and targets.mc_1_21_1 %}
-    /** Stand on a clear cell of the real FE fixture floor for a stable manual view. */
-    public void positionIssue610FixtureCamera() {
-        add(new PositionIssue610FixtureCameraPuppetAction());
-    }
-{% endif %}
 
     /** Terminal action: leave this client, its world and its current screen to the user. */
     public void yieldToUser() {
@@ -2451,9 +2445,6 @@ public final class SFMGamePuppetHelper {
 
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1", "26.1.2" %}
 {% endcase %}
-{% if features.issue_610_visual_evidence %}
-    public void issue610EnergyEvidence() { add(new Issue610EnergyEvidencePuppetAction()); }
-{% endif %}
     private void add(SFMPuppetAction action) {
         if (currentAction != 0) {
             throw new IllegalStateException("Cannot add game puppet actions after execution has begun");

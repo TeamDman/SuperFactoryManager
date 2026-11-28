@@ -1,4 +1,4 @@
-{% project_file_if features.extended_release_regressions and features.configurable_label_gun_chat %}
+{% project_file_if features.configurable_label_gun_chat %}
 package ca.teamdman.sfm.client;
 
 import ca.teamdman.sfm.common.config.SFMConfig;

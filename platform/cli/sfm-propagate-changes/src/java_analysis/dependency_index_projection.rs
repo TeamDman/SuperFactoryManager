@@ -852,8 +852,8 @@ mod tests {
     fn private_platform_owner_cannot_inherit_another_index_but_checked_shared_payload_can() {
         let mut first = fixture("first", " ");
         let mut second = fixture("second", " ");
-        first.target.branch = BranchName::from("project:sfm-4.35.0-extended/mc-1.21.1");
-        second.target.branch = BranchName::from("project:sfm-4.35.0-issue610/mc-1.21.1");
+        first.target.branch = BranchName::from("project:sfm-4.35.0/mc-1.21.1");
+        second.target.branch = BranchName::from("project:sfm-dev/mc-1.21.1");
         assert_ne!(project(&first), project(&second));
 
         for inventory in [&mut first, &mut second] {

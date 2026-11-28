@@ -37,24 +37,30 @@ pub(crate) fn check(catalog: &CoreCatalog, token: &CancellationToken) -> Result<
             .all(|(target, _)| feature.supported_targets.iter().any(|t| t == target)),
         "structured action results must cover every target"
     );
-    let keys = catalog.catalog.matching_glob_names("sfm-*-extended/*")?;
+    let keys: Vec<String> = catalog
+        .catalog
+        .matching_glob_names("sfm-dev/*")?
+        .into_iter()
+        .filter(|key| {
+            catalog.catalog.0[key]
+                .features
+                .iter()
+                .any(|f| f == "client_action_services")
+        })
+        .collect();
     ensure!(
-        keys.len() == 20,
-        "expected twenty extended projections, found {}",
-        keys.len()
+        !keys.is_empty(),
+        "expected at least one development projection with client_action_services"
     );
     keys.par_iter().try_for_each(|key| -> Result<()> {
         token.bail_if_cancelled()?;
         let definition = &catalog.catalog.0[key];
         ensure!(
             definition.environment == ProjectionEnvironment::Dev
-                && [
-                    "client_action_services",
-                    "extended_release_regressions",
-                    "issue_610_portable_fixture"
-                ]
-                .iter()
-                .all(|name| definition.features.iter().any(|f| f == name)),
+                && definition
+                    .features
+                    .iter()
+                    .any(|f| f == "client_action_services"),
             "unexpected action-service context for {key}"
         );
         let project = catalog.repo_root.join(catalog.catalog.project_dir(key)?);
@@ -71,15 +77,6 @@ pub(crate) fn check(catalog: &CoreCatalog, token: &CancellationToken) -> Result<
                 !source.contains("{%"),
                 "unrendered directive in {key}/{name}"
             );
-        }
-        for name in [
-            "ReleaseEnergyExtractionProgressGameTest",
-            "Issue610PortableControlsGameTest",
-        ] {
-            let path = project.join(format!(
-                "src/gametest/java/ca/teamdman/sfm/gametest/tests/regression/{name}.java"
-            ));
-            ensure!(path.is_file(), "{key} is missing {name}");
         }
         Ok(())
     })?;

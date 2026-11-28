@@ -104,7 +104,6 @@ mod core_slice_test_support;
 
 use crate::sfm_template::Bindings;
 pub(crate) mod action_services;
-pub(crate) mod issue610;
 use context::ProjectionContext;
 use directive_scanner::ScannedSource;
 use directive_scanner::ScannedTemplate;

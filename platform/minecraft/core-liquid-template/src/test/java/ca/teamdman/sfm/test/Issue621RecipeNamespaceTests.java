@@ -1,4 +1,4 @@
-{% project_file_if features.extended_release_regressions %}
+{% project_file_if features.recipe_namespace %}
 package ca.teamdman.sfm.test;
 
 import com.google.gson.JsonObject;

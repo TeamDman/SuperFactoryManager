@@ -1,4 +1,4 @@
-{% project_file_if features.extended_release_regressions %}
+{% project_file_if features.itemless_buffer_loot_fix %}
 package ca.teamdman.sfm.test;
 
 import com.google.gson.JsonObject;

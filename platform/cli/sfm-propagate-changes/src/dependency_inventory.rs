@@ -576,8 +576,8 @@ mod tests {
     }
 
     #[test]
-    fn emitted_shared_source_providers_survive_whitespace_and_dependency_edits() -> eyre::Result<()>
-    {
+    fn emitted_platform_source_providers_survive_whitespace_and_dependency_edits()
+    -> eyre::Result<()> {
         use crate::source_projection::core_catalog::CoreCatalog;
         use crate::source_projection::core_inputs::CORE_ROOT;
         use crate::source_projection::manifestation::render_output;
@@ -585,7 +585,7 @@ mod tests {
         use crate::toolchain_lockfile_schema::version::v3::SourceProviderV3;
         use std::fs;
 
-        const KEY: &str = "sfm-4.35.0-extended/mc-1.21.1";
+        const KEY: &str = "sfm-dev/mc-1.21.1";
         const LOCK: &str = "sfm-toolchain.lock.json";
         let fixture = tempfile::tempdir()?;
         let repo = fixture.path();
@@ -606,7 +606,7 @@ mod tests {
 
         let cache = CacheHome(repo.join("unused-cache"));
         let mut inventory = DependencyInventory::load_project(&project, cache.clone())?;
-        let shared_providers = |inventory: &DependencyInventory| {
+        let platform_providers = |inventory: &DependencyInventory| {
             inventory
                 .lockfile
                 .dependencies
@@ -614,31 +614,21 @@ mod tests {
                 .flat_map(|dependency| &dependency.components)
                 .flat_map(|component| &component.source_providers)
                 .filter_map(|provider| match provider {
-                    SourceProviderV3::PlatformPipeline(pipeline)
-                        if pipeline.derived_checks.source_payload_sha256.is_some() =>
-                    {
-                        Some(pipeline.clone())
-                    }
+                    SourceProviderV3::PlatformPipeline(pipeline) => Some(pipeline.clone()),
                     _ => None,
                 })
                 .collect::<Vec<_>>()
         };
-        let expected = shared_providers(&inventory);
+        let expected = platform_providers(&inventory);
         assert_eq!(
             expected.len(),
             2,
-            "both Minecraft and NeoForge share the source tree"
+            "both Minecraft and NeoForge declare platform pipeline source providers"
         );
-        for pipeline in &expected {
-            assert_eq!(
-                pipeline.derived_checks.catalog_projection.as_deref(),
-                Some(KEY)
-            );
-        }
         inventory.lockfile.dependencies[0].notes = Some("an unrelated dependency note".into());
         fs::write(&inventory.lockfile_path, inventory.to_canonical_json()?)?;
         let reloaded = DependencyInventory::load_project(&project, cache)?;
-        assert_eq!(shared_providers(&reloaded), expected);
+        assert_eq!(platform_providers(&reloaded), expected);
         assert_eq!(
             reloaded.lockfile.dependencies[0].notes.as_deref(),
             Some("an unrelated dependency note")

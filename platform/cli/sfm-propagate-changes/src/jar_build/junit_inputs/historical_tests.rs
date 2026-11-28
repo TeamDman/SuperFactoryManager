@@ -106,7 +106,7 @@ fn historical_junit_uses_reviewed_transitives_without_editing_product_locks() ->
 fn historical_junit_refuses_other_owners_roots_and_conflicting_pins() -> eyre::Result<()> {
     for key in [
         "sfm-4.35.0/mc-1.19.2",
-        "sfm-4.34.0-extended/mc-1.19.2",
+        "sfm-dev/mc-1.19.2",
         "sfm-4.34.0/mc-26.1.2",
         "other/mc-1.19.2",
     ] {

@@ -1180,7 +1180,7 @@ fn client_title_screen_sets_title_screen_property() {
 
 #[test]
 fn projected_client_title_uses_exact_key_only_for_graphical_runs() {
-    let key = "sfm-4.34.0-issue610-visual/mc-1.21.1";
+    let key = "sfm-dev/mc-1.21.1";
     let mut properties = BTreeMap::new();
     apply_client_projection_key_property(&mut properties, RunKind::Client, Some(key));
     assert_eq!(
