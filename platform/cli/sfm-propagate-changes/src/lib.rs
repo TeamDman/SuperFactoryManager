@@ -215,6 +215,9 @@ pub fn main() -> eyre::Result<ExitCode> {
     let legacy_definition_pipeline = env::var_os("SFM_JAVA_DEFINITION_PIPELINE")
         .is_some_and(|value| value.eq_ignore_ascii_case("legacy"));
     let homes = cli::InvocationHomes::new_selected(app_home, cache_home)
+        .with_available_parallelism(
+            std::thread::available_parallelism().unwrap_or(std::num::NonZeroUsize::MIN),
+        )
         .with_build_environment(host, java_trust)
         .with_executable(env::current_exe()?)
         .with_process_options(search_path, legacy_definition_pipeline);

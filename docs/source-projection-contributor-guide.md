@@ -90,6 +90,10 @@ Import the shared [IntelliJ Java code style](../platform/intellij-idea/intellij-
 
 Run `sfm-propagate-changes source project verify --repo-root .` to compare every selected output and omission with the files on disk. It reads the authored tree once and passes that snapshot to Rust workers. Use `--jobs` to set the maximum number of projections checked together. A stale generated Java file, changed output or missing file fails the command.
 
+The catalog's `environment` determines which generated files belong in Git. A `dev` projection such as `sfm-dev/mc-1.19.2` must be ignored, and its directory must contain no paths in Git's index. A `release` projection such as `sfm-4.34.0/mc-1.19.2` must allow Git to see each selected output, including newly generated files that have yet to be staged. For example, an ignore rule matching `*.java` can hide a new release source even when its bytes are correct. Gradle's own `build/` products can stay ignored.
+
+The verifier uses `gix` to evaluate the worktree's ignore rules, repository excludes and configured global excludes. It checks a synthetic filename under each projection root as well as the selected output paths. Writers also check existing files they would remove because a template condition omitted them.
+
 Add new release checks as Rust subcommands. Call the underlying operation when another check needs it. Resolve the working directory, homes and environment at startup and pass those inputs to the operation. Keep parsed inputs and cached results within the invocation. Each projection reports its duration through tracing. The CLI writes an NDJSON log under the selected cache's `logs` directory.
 
 ### Refresh selected files

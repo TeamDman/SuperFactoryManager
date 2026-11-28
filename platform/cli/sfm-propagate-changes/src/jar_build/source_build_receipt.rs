@@ -1,4 +1,5 @@
 //! Digest-bound execution receipts for the formerly weak 26.1.2 Mekanism input.
+use super::source_build_generation;
 use crate::jar_build::engine::SourceBuildProvenance;
 use crate::jar_build::engine::SourceBuildSystem;
 use crate::jar_build::engine::SourceGitProvenance;
@@ -71,7 +72,7 @@ pub(crate) fn verify(
     build: Option<&SourceBuildProvenance>,
 ) -> eyre::Result<Option<(String, Vec<u8>)>> {
     let Some((relative, raw, output)) =
-        verify_receipt_metadata_only(cache, coordinate, expected, git, build)?
+        verify_receipt_metadata_only(cache, artifact, coordinate, expected, git, build)?
     else {
         return Ok(None);
     };
@@ -80,9 +81,10 @@ pub(crate) fn verify(
         metadata.is_file() && metadata.len() == output.bytes,
         "producer output size mismatch"
     );
+    let bytes = fs::read(artifact)?;
     ensure!(
-        sha256(&fs::read(artifact)?) == output.sha256
-            && ContentHash::from_path(artifact, expected.algorithm)? == expected,
+        sha256(&bytes) == output.sha256
+            && ContentHash::from_bytes(&bytes, expected.algorithm) == expected,
         "producer output bytes mismatch"
     );
     Ok(Some((relative, raw)))
@@ -93,12 +95,14 @@ pub(crate) fn verify(
 /// has no recoverable bytes and must be sealed separately before execution.
 pub(crate) fn verify_recipe_without_output(
     cache: &Path,
+    artifact: &Path,
     coordinate: Option<&str>,
     expected: ContentHash,
     git: Option<&SourceGitProvenance>,
     build: Option<&SourceBuildProvenance>,
 ) -> eyre::Result<bool> {
-    let Some((_, raw, _)) = verify_receipt_metadata_only(cache, coordinate, expected, git, build)?
+    let Some((_, raw, _)) =
+        verify_receipt_metadata_only(cache, artifact, coordinate, expected, git, build)?
     else {
         return Ok(false);
     };
@@ -146,6 +150,7 @@ pub(crate) fn verify_recipe_without_output(
 /// receipt has only an inventory digest, not a sealed external input closure.
 fn verify_receipt_metadata_only(
     cache: &Path,
+    artifact: &Path,
     coordinate: Option<&str>,
     expected: ContentHash,
     git: Option<&SourceGitProvenance>,
@@ -159,7 +164,7 @@ fn verify_receipt_metadata_only(
         build.ok_or_else(|| eyre::eyre!("producer receipt requires source build provenance"))?;
     let pin = build.environment.get(RECEIPT_KEY).ok_or_else(|| eyre::eyre!("missing digest-bound producer receipt; weak metadata cannot admit this source-built input"))?;
     ensure!(digest(pin), "invalid producer receipt SHA256");
-    let relative = format!("producer-receipts/{pin}.json");
+    let relative = receipt_path(cache, artifact, coordinate, pin)?;
     let path = checked_file(cache, &relative)?;
     ensure!(
         fs::metadata(&path)?.len() <= 2 * 1024 * 1024,
@@ -167,7 +172,53 @@ fn verify_receipt_metadata_only(
     );
     let raw = fs::read(path)?;
     ensure!(sha256(&raw) == *pin, "producer receipt digest mismatch");
-    let receipt: Receipt = facet_json::from_slice(&raw)?;
+    let output = reviewed_output(&raw, coordinate, expected, git, build)?;
+    Ok(Some((relative, raw, output)))
+}
+
+pub(crate) fn receipt_path(
+    cache: &Path,
+    artifact: &Path,
+    coordinate: Option<&str>,
+    pin: &str,
+) -> eyre::Result<String> {
+    ensure!(digest(pin), "invalid producer receipt SHA256");
+    if let Ok(relative) = dunce::simplified(artifact).strip_prefix(dunce::simplified(cache))
+        && source_build_generation::number_for(relative, coordinate)?.is_some()
+    {
+        return Ok(relative
+            .with_file_name(source_build_generation::RECEIPT)
+            .to_string_lossy()
+            .replace('\\', "/"));
+    }
+    Ok(format!("producer-receipts/{pin}.json"))
+}
+
+pub(crate) fn verify_supplied(
+    raw: &[u8],
+    coordinate: Option<&str>,
+    expected: ContentHash,
+    git: &SourceGitProvenance,
+    build: &SourceBuildProvenance,
+    size: usize,
+    supplied_sha256: &str,
+) -> eyre::Result<()> {
+    let output = reviewed_output(raw, coordinate, expected, git, build)?;
+    ensure!(
+        output.bytes == size as u64 && output.sha256 == supplied_sha256,
+        "producer output bytes mismatch"
+    );
+    Ok(())
+}
+
+fn reviewed_output(
+    raw: &[u8],
+    coordinate: Option<&str>,
+    expected: ContentHash,
+    git: &SourceGitProvenance,
+    build: &SourceBuildProvenance,
+) -> eyre::Result<Output> {
+    let receipt: Receipt = facet_json::from_slice(raw)?;
     ensure!(
         receipt.schema == "sfm:source_producer@1",
         "unknown producer receipt schema"
@@ -227,7 +278,7 @@ fn verify_receipt_metadata_only(
         digest(&output.sha256) && output.bytes <= 64 * 1024 * 1024,
         "invalid producer output digest or size"
     );
-    Ok(Some((relative, raw, output.clone())))
+    Ok(output.clone())
 }
 
 #[cfg(test)]
@@ -422,6 +473,7 @@ pub(crate) mod tests {
         assert!(
             verify_receipt_metadata_only(
                 cache.path(),
+                &path,
                 Some(COORDINATE),
                 hash,
                 Some(&git),
@@ -443,6 +495,7 @@ pub(crate) mod tests {
         );
         let error = verify_recipe_without_output(
             cache.path(),
+            &path,
             Some(COORDINATE),
             hash,
             Some(&git),
@@ -458,6 +511,7 @@ pub(crate) mod tests {
         assert!(
             verify_receipt_metadata_only(
                 cache.path(),
+                &path,
                 Some(COORDINATE),
                 hash,
                 Some(&git),
@@ -471,13 +525,14 @@ pub(crate) mod tests {
     fn declared_external_manifest_must_exist_before_missing_output_preflight() {
         let (cache, path, git, mut build, hash, receipt) = fixture();
         pin(cache.path(), &mut build, &receipt);
-        fs::remove_file(path).unwrap();
+        fs::remove_file(&path).unwrap();
         build
             .environment
             .insert(EXTERNAL_INPUTS_KEY.into(), "8".repeat(64));
         assert!(
             verify_recipe_without_output(
                 cache.path(),
+                &path,
                 Some(COORDINATE),
                 hash,
                 Some(&git),

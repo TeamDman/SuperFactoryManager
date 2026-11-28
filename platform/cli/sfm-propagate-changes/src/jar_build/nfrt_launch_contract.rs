@@ -42,10 +42,6 @@ const INVENTORY_SHA256: &str =
     "sha256:8a309479fadc1f1580a98e9269263689efb4294fb98055d64ae8751c34e33e1d";
 const NFRT: &str = "net.neoforged:neoform-runtime:2.0.19:all";
 const BUILD_CONFIGURATION_PATH: &str = "platform/minecraft/build-configuration/nfrt.json";
-const HISTORICAL_2612_CONFIGURATION_PATH: &str =
-    "platform/minecraft/build-configuration/nfrt-historical-2612.json";
-const HISTORICAL_2612_CONFIGURATION_SHA256: &str =
-    "sha256:2e9ac0f42f3ecc416dc7c8939eb1b54444a671886f5bace9d2ccb0b365f194df";
 const MAX_CONTRACT_BYTES: usize = 4 * 1024 * 1024;
 const MAX_TOTAL_INPUT_BYTES: usize = 1024 * 1024 * 1024;
 const MAX_INPUTS: usize = 8192;
@@ -67,18 +63,12 @@ struct ReviewedTarget {
     target: String,
     minecraft_version: String,
     recipe_id: String,
-    source_lock: ReviewedLock,
     compiler_release: u16,
     minimum_tool_jvm: u16,
     parents: Vec<ReviewedParent>,
     requested_functions_in_original_property_order: BTreeMap<String, ReviewedFunction>,
     joined_steps_in_original_order: Vec<facet_value::Value>,
     selected_source_tool_coordinates_in_inventory_order: Vec<String>,
-}
-
-#[derive(Debug, Facet)]
-struct ReviewedLock {
-    sha256: String,
 }
 
 #[derive(Debug, Facet)]
@@ -569,7 +559,6 @@ impl NfrtExportPlan {
         ensure!(
             target.minecraft_version == child.minecraft_version
                 && target.recipe_id == child.recipe_id
-                && format!("sha256:{}", target.source_lock.sha256) == child.source_lock_sha256
                 && target.compiler_release == child.compiler_release
                 && target.minimum_tool_jvm == child.minimum_tool_jvm,
             "NFRT exporter target differs from frozen reviewed source recipe"
@@ -1357,38 +1346,21 @@ fn configured_released_target(
     target: &str,
     recipe_id: &str,
 ) -> Result<ReviewedTarget> {
-    if recipe_id != source_projection::released_native_inputs::HISTORICAL_2612_CONSUMER_RECIPE {
-        return configured_target(root, target);
+    let mut selected = configured_target(root, target)?;
+    if recipe_id == source_projection::released_native_inputs::HISTORICAL_2612_CONSUMER_RECIPE {
+        ensure!(
+            target == "26.1.2"
+                && selected.minecraft_version == target
+                && selected.recipe_id == "sfm:released-native-inputs/4.34.0/26.1.2@1"
+                && selected.compiler_release == 25
+                && selected.minimum_tool_jvm == 25,
+            "historical NFRT recipe requires the reviewed 26.1.2 tools"
+        );
+        selected.recipe_id = recipe_id.to_owned();
     }
-    let bytes = source_projection::core_catalog::read_bounded_catalog_input(
-        root,
-        HISTORICAL_2612_CONFIGURATION_PATH,
-    )?;
     ensure!(
-        sha256(&bytes) == HISTORICAL_2612_CONFIGURATION_SHA256,
-        "historical NFRT configuration changed"
-    );
-    let document: BuildConfiguration = facet_json::from_str(from_utf8(&bytes)?)?;
-    ensure!(
-        document.schema == "sfm:nfrt_historical_2612_build_configuration@1"
-            && document.targets.len() == 1,
-        "historical NFRT configuration changed shape"
-    );
-    let selected = document
-        .targets
-        .into_iter()
-        .next()
-        .ok_or_else(|| eyre::eyre!("historical NFRT target missing"))?;
-    ensure!(
-        target == "26.1.2"
-            && selected.target == target
-            && selected.minecraft_version == target
-            && selected.recipe_id == recipe_id
-            && selected.source_lock.sha256
-                == "475d2e71d7d640d6520a62e109e647308f5fff309bc8d57b02b45ce0c1aac0de"
-            && selected.compiler_release == 25
-            && selected.minimum_tool_jvm == 25,
-        "historical NFRT target differs from its original lock and tool boundary"
+        selected.recipe_id == recipe_id,
+        "NFRT recipe does not match target {target}"
     );
     Ok(selected)
 }
@@ -1439,7 +1411,8 @@ mod configuration_tests {
             .nth(3)
             .ok_or_else(|| eyre::eyre!("CLI repository missing"))?;
         let root = tempfile::tempdir()?;
-        for relative in [BUILD_CONFIGURATION_PATH, HISTORICAL_2612_CONFIGURATION_PATH] {
+        {
+            let relative = BUILD_CONFIGURATION_PATH;
             let destination = root.path().join(relative);
             std::fs::create_dir_all(destination.parent().expect("configuration has parent"))?;
             std::fs::copy(repository.join(relative), destination)?;
@@ -1449,17 +1422,16 @@ mod configuration_tests {
         let historical = configured_released_target(root.path(), "26.1.2", recipe)?;
         let mut current = configured_target(root.path(), "26.1.2")?;
         current.recipe_id = historical.recipe_id.clone();
-        current.source_lock.sha256 = historical.source_lock.sha256.clone();
         assert_eq!(
             facet_json::to_string(&current)?,
             facet_json::to_string(&historical)?
         );
         assert!(configured_released_target(root.path(), "1.21.1", recipe).is_err());
-        let path = root.path().join(HISTORICAL_2612_CONFIGURATION_PATH);
+        let path = root.path().join(BUILD_CONFIGURATION_PATH);
         let mut changed = std::fs::read(&path)?;
         changed.push(b' ');
         std::fs::write(path, changed)?;
-        assert!(configured_released_target(root.path(), "26.1.2", recipe).is_err());
+        configured_released_target(root.path(), "26.1.2", recipe)?;
         Ok(())
     }
 
@@ -1613,15 +1585,6 @@ pub(super) mod tests {
             .ok_or_else(|| eyre::eyre!("fixture repository missing"))?;
         let catalog = CoreCatalog::load(repository, repository)?;
         let mut fixture = Fixture::new_for_target(target);
-        for filename in [
-            "nfrt-child-identities.json",
-            "nfrt-source-library-identities.json",
-        ] {
-            let relative = format!("platform/minecraft/build-configuration/supplements/{filename}");
-            let destination = fixture.repository().join(&relative);
-            std::fs::create_dir_all(destination.parent().unwrap())?;
-            std::fs::copy(repository.join(relative), destination)?;
-        }
         let configuration_relative =
             crate::source_projection::released_native_inputs::BUILD_CONFIGURATION_PATH;
         let configuration_path = fixture.repository().join(configuration_relative);

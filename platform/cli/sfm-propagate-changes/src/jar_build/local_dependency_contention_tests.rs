@@ -6,7 +6,6 @@ use super::PreparedNfrtInvocationInput;
 use crate::artifact_lock::ArtifactLock;
 use crate::cancellation::CancellationToken;
 use crate::jar_build::local_dependency_cache::LocalDependencyCache;
-use crate::jar_build::local_dependency_consumption::LocalDependencyConsumption;
 use crate::jar_build::local_dependency_key::LocalDependencyKey;
 use crate::jar_build::local_dependency_manifest::fixture_manifest;
 use crate::source_projection::nfrt_producer_output_receipt::NfrtProducerOutputReceipt;
@@ -62,25 +61,6 @@ fn key(input: &PreparedNfrtInvocationInput) -> Result<LocalDependencyKey> {
         &sha256(b"full-sdk"),
         Some(b"access transformer"),
     )
-}
-
-#[test]
-fn changed_invocation_id_keeps_one_durable_reuse_basis() -> Result<()> {
-    let first = prepared("same")?;
-    let mut next = first.clone();
-    next.receipt.invocation_id = "store-fixture-next-run".to_owned();
-    next.serialized = facet_json::to_string(&next.receipt)?;
-    ensure!(
-        first.contract_identity() != next.contract_identity(),
-        "Fixture did not change the per-run contract"
-    );
-    let key = key(&first)?;
-    let manifest = fixture_manifest(&key, b"classes", b"sources");
-    let original = LocalDependencyConsumption::reused(&key, &first, &manifest)?;
-    let repeated = LocalDependencyConsumption::reused(&key, &next, &manifest)?;
-    assert_eq!(original, repeated);
-    assert_eq!(original.schema, "sfm:local_dependency_consumption@2");
-    Ok(())
 }
 
 fn with_trace<T>(path: &Path, run: impl FnOnce() -> Result<T>) -> Result<T> {
@@ -257,10 +237,10 @@ fn assert_consumption(
     input: &PreparedNfrtInvocationInput,
     production: &PreparedNfrtInvocationInput,
     root: &Path,
-) -> Result<PathBuf> {
+) -> Result<String> {
     let contents = fs::read_to_string(log)?;
-    let mut records = Vec::new();
-    let expected_key = key(input)?.digest();
+    let expected_key = key(input)?.directory_name();
+    let mut consumers = Vec::new();
     for line in contents.lines() {
         let row = fields(line)?;
         if text(&row, "message")
@@ -269,37 +249,23 @@ fn assert_consumption(
             continue;
         }
         ensure!(
-            text(&row, "key") == Some(expected_key.as_str()),
-            "Consumption key differed"
+            text(&row, "key") == Some(expected_key.as_str())
+                && text(&row, "authority") == Some("trusted-local-developer-cache")
+                && text(&row, "historical_production")
+                    == Some(production.contract_identity().as_str())
+                && text(&row, "current_consumption") == Some(input.contract_identity().as_str()),
+            "Trace lost its historical producer or current consumer"
         );
-        let record = PathBuf::from(
-            text(&row, "receipt").ok_or_else(|| eyre::eyre!("Missing consumption path"))?,
-        );
-        ensure!(
-            record.parent() == Some(root.join(&expected_key).as_path()),
-            "Consumption escaped the exact key"
-        );
-        let receipt: LocalDependencyConsumption = facet_json::from_slice(&fs::read(&record)?)?;
-        ensure!(
-            receipt.schema == "sfm:local_dependency_consumption@2"
-                && receipt.key == expected_key
-                && receipt.production_contract_sha256 == production.contract_identity()
-                && receipt.current_preparation_identity == input.receipt().preparation_identity
-                && receipt.authority == "trusted-local-developer-cache"
-                && receipt.classes_bytes == b"classes".len() as u64
-                && receipt.classes_sha256 == sha256(b"classes")
-                && receipt.sources_bytes == b"sources".len() as u64
-                && receipt.sources_sha256 == sha256(b"sources")
-                && receipt.historical_reuse,
-            "Consumption lost its exact current preparation basis"
-        );
-        records.push(record);
+        consumers.push(input.contract_identity());
     }
-    ensure!(
-        records.len() == 1,
-        "Consumer must retain one attributable consumption record"
+    ensure!(consumers.len() == 1, "Expected one cache hit");
+    assert!(
+        !fs::read_dir(root.join(&expected_key))?.any(|entry| entry.is_ok_and(|entry| entry
+            .file_name()
+            .to_string_lossy()
+            .starts_with("consumption-")))
     );
-    Ok(records.remove(0))
+    Ok(consumers.remove(0))
 }
 
 fn assert_outputs(outputs: &[&Path]) -> Result<()> {
@@ -366,7 +332,9 @@ fn exact_same_key_one_publication_has_two_attributable_consumers() -> Result<()>
         let body = (|| {
             wait_for_contention(
                 &waiter_log,
-                &root.join(key(&first)?.digest()).join("producer.lock"),
+                &root
+                    .join(key(&first)?.directory_name())
+                    .join("producer.lock"),
             )?;
             publish_fixture(
                 &mut owner,
@@ -464,7 +432,9 @@ fn cancelling_one_contended_invocation_preserves_producer_and_healthy_consumer()
         );
         let mut cancelled_worker = Some(cancelled_worker);
         let body = (|| {
-            let lock = root.join(key(&inputs[0])?.digest()).join("producer.lock");
+            let lock = root
+                .join(key(&inputs[0])?.directory_name())
+                .join("producer.lock");
             wait_for_contention(&logs[1], &lock)?;
             wait_for_contention(&logs[2], &lock)?;
             cancelled.request_cancel("cancel only this contended invocation");

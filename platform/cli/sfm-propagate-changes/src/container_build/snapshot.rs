@@ -40,7 +40,7 @@ pub(super) fn cli_inputs(root: &Path, relative: &str) -> eyre::Result<BTreeMap<S
         );
         if entry.file_type().is_file()
             && entry.path().extension().is_some_and(|ext| {
-                ["rs", "java", "py", "js", "css", "html", "json"]
+                ["rs", "java", "js", "css", "html", "json"]
                     .iter()
                     .any(|allowed| ext == *allowed)
             })

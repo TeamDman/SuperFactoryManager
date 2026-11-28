@@ -8,7 +8,6 @@ use super::core_inputs::CoreProjectInputs;
 use super::core_inputs::discover_core_source_files;
 use super::core_inputs::render_core_input_with;
 use super::core_inputs::validate_collected_project;
-use super::core_inputs::validate_collection_selection_with_snapshot;
 use super::projection_name::ProjectionName;
 use super::sync::ProjectedArtifact;
 use crate::cancellation::CancellationToken;
@@ -225,14 +224,13 @@ pub(crate) fn render_output(
     let inventory = discover_core_source_files(&core)?;
     let mut snapshot = CoreInputSnapshot::default();
     let mut selection = metadata
-        .validated_selector(&loaded.feature_registry)?
-        .select_with_snapshot(&context, &inventory, &mut snapshot)?;
+        .validated_selector(&loaded.feature_registry, &inventory)?
+        .select(&context)?;
     selection.inputs.retain(|path, _| path == output);
     let input = selection
         .inputs
         .get(output)
         .ok_or_else(|| eyre::eyre!("output is not selected by this projection: {output}"))?;
-    validate_collection_selection_with_snapshot(&selection, &context, &mut snapshot)?;
     super::core_inputs::render_core_input(
         output,
         input,
@@ -256,13 +254,13 @@ pub(crate) fn render_selected(
     let loaded = CoreCatalog::load(repo_root, invocation_dir)?;
     let metadata = CoreProjectInputs::for_catalog(&loaded)?;
     let core = loaded.repo_root.join(CORE_ROOT);
-    let selector = metadata.validated_selector(&loaded.feature_registry)?;
     let mut snapshot = CoreInputSnapshot::default();
     let inventory = if selects_all(files) {
         super::core_inputs::discover_inputs(&core, Some(&mut snapshot))?
     } else {
         discover_core_source_files(&core)?
     };
+    let selector = metadata.validated_selector(&loaded.feature_registry, &inventory)?;
     let mut matched_files = BTreeSet::new();
     let mut matched_projections = BTreeSet::new();
     let mut rendered = Vec::new();
@@ -278,12 +276,11 @@ pub(crate) fn render_selected(
         let bindings = context.bindings()?;
         let context_identity =
             super::provenance::sha256(facet_json::to_string(&context)?.as_bytes());
-        let mut selection = selector.select_with_snapshot(&context, &inventory, &mut snapshot)?;
+        let mut selection = selector.select(&context)?;
         let removed = selected_omissions(&selection, &inventory, files, &mut matched_files);
         selection
             .inputs
             .retain(|_, input| match_input(files, &input.input, &mut matched_files));
-        validate_collection_selection_with_snapshot(&selection, &context, &mut snapshot)?;
         snapshot.preload(&core, &selection)?;
         let mut artifacts = BTreeMap::new();
         for (output, input) in &selection.inputs {
@@ -387,8 +384,8 @@ fn require_matches(selectors: &[String], matched: &BTreeSet<String>, kind: &str)
 
 #[cfg(test)]
 mod tests {
-    use super::super::core_catalog::write_project_catalog_fixture;
     use super::super::core_catalog::fixture_catalog_json;
+    use super::super::core_catalog::write_project_catalog_fixture;
     use super::super::projection_definitions::CATALOG_PATH;
     use super::*;
 
@@ -517,7 +514,10 @@ mod tests {
         std::fs::create_dir_all(&project)?;
         std::fs::write(
             repo.path().join(CATALOG_PATH),
-            fixture_catalog_json(r#"{"example":{"minecraft_version":"1.19.2","mod_version":"4.34.0","environment":"dev","features":[]}}"#, "{}"),
+            fixture_catalog_json(
+                r#"{"example":{"minecraft_version":"1.19.2","mod_version":"4.34.0","environment":"dev","features":[]}}"#,
+                "{}",
+            ),
         )?;
         crate::git_fixture::init(repo.path());
         std::fs::write(

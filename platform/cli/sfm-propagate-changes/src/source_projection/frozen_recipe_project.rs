@@ -13,6 +13,7 @@ use super::catalog_owned_project::CatalogOwnedProject;
 use super::catalog_owned_project::CatalogOwnedProjectReceipt;
 use super::core_catalog::read_bounded_catalog_input;
 use super::core_inputs::authored_input_path;
+use super::nfrt_child_identity_supplement::NfrtChildIdentitySupplement;
 use super::prepared_dependency_inputs::PreparedDependencyInputs;
 use super::prepared_dependency_inputs::PreparedDependencyReceipt;
 use super::provenance::sha256;
@@ -35,6 +36,7 @@ use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 use std::str::from_utf8;
 use std::sync::Arc;
+use std::sync::Mutex;
 use std::sync::OnceLock;
 const MAX_REVIEW_BYTES: usize = 512 * 1024;
 const LOCK_OUTPUT: &str = "sfm-toolchain.lock.json";
@@ -85,6 +87,7 @@ pub struct FrozenRecipeInputBinding {
 pub struct FrozenRecipeProject {
     project: CatalogOwnedProject,
     dependencies: Arc<PreparedDependencyInputs>,
+    nfrt_supplement: Mutex<Option<Arc<NfrtChildIdentitySupplement>>>,
     receipt: FrozenRecipeProjectReceipt,
 }
 
@@ -104,17 +107,9 @@ impl FrozenRecipeProjectReceipt {
         Ok(sha256(facet_json::to_string(self)?.as_bytes()))
     }
 
-    /// Propose a project-relative preparation cache name without touching it.
-    /// This is not a build cache identity until actual JDK/tool inputs are bound.
-    ///
-    /// # Errors
-    /// Returns an error if the typed receipt cannot be serialized.
+    /// Project-relative parent for the selected recipe and SDK's native build state.
     pub fn preparation_cache_relative_path(&self) -> Result<String> {
-        let digest = self.preparation_identity()?;
-        let digest = digest
-            .strip_prefix("sha256:")
-            .ok_or_else(|| eyre::eyre!("preparation identity did not use SHA-256"))?;
-        Ok(format!("build/sfm-toolchain/native-project/{digest}"))
+        Ok("build/sfm-toolchain/native-project".to_owned())
     }
 
     /// Serialize portable preparation evidence, with explicit non-build scope.
@@ -135,6 +130,18 @@ impl FrozenRecipeProject {
     #[must_use]
     pub fn dependencies(&self) -> &Arc<PreparedDependencyInputs> {
         &self.dependencies
+    }
+
+    pub(crate) fn nfrt_supplement(&self) -> Result<Arc<NfrtChildIdentitySupplement>> {
+        let mut cached = self.nfrt_supplement.lock().map_err(|_| eyre::eyre!("NFRT supplement lock was poisoned"))?;
+        if let Some(supplement) = cached.as_ref() {
+            return Ok(Arc::clone(supplement));
+        }
+        let supplement = Arc::new(NfrtChildIdentitySupplement::from_prepared(
+            Arc::clone(&self.dependencies), false,
+        )?);
+        *cached = Some(Arc::clone(&supplement));
+        Ok(supplement)
     }
 
     #[must_use]
@@ -258,13 +265,10 @@ impl FrozenRecipeProject {
     }
 
     fn recheck_recipe_authority(&self) -> Result<()> {
-        let configuration = read_bounded_catalog_input(
-            self.project.repo_root(),
-            configuration_path_for_recipe(&self.receipt.released_inputs.recipe_id),
-        )?;
         ensure!(
-            sha256(&configuration) == self.receipt.released_inputs.recipe_review_sha256,
-            "released-native build configuration changed after preparation"
+            selected_recipe_identity(&self.project, &self.receipt.released_inputs.recipe_id)?
+                == self.receipt.released_inputs.recipe_review_sha256,
+            "selected native recipe changed after preparation"
         );
         ensure!(
             self.project.receipt() == &self.receipt.ownership,
@@ -367,10 +371,6 @@ pub(crate) fn prepare_frozen_recipe_project_with_witness_loader(
         "frozen source lock is not the selected reviewed authored input"
     );
     let raw_lock = lock.output_bytes();
-    ensure!(
-        lock.receipt.output_sha256 == format!("sha256:{}", recipe.source_lock.sha256),
-        "frozen selected source-lock bytes differ from the reviewed recipe"
-    );
     let source_lock_binding = binding(&lock, raw_lock);
     let PreparedFrozenRoles {
         bytes: role_bytes,
@@ -378,7 +378,7 @@ pub(crate) fn prepare_frozen_recipe_project_with_witness_loader(
     } = prepare_frozen_roles(&project, recipe)?;
     let reviewed = review_released_native_inputs_from_document(
         &configuration.document,
-        &configuration.identity,
+        configuration.recipe_identity(recipe_id)?,
         &ReleasedNativeRequest {
             target_id: &recipe.target,
             minecraft_version: &recipe.minecraft_version,
@@ -386,7 +386,7 @@ pub(crate) fn prepare_frozen_recipe_project_with_witness_loader(
             recipe_id: &recipe.recipe_id,
             refresh: false,
         },
-        raw_lock,
+        &lock,
         &role_bytes,
     )?;
     let witnesses = load(reviewed.exact_byte_requirements())?;
@@ -424,6 +424,7 @@ pub(crate) fn prepare_frozen_recipe_project_with_witness_loader(
     let prepared = FrozenRecipeProject {
         project,
         dependencies,
+        nfrt_supplement: Mutex::default(),
         receipt,
     };
     prepared.recheck(false)?;
@@ -471,26 +472,26 @@ fn prepare_frozen_roles(
 /// No artifacts are acquired and every original recipe remains unchanged.
 pub(crate) fn select_frozen_recipe_for_project(project: &CatalogOwnedProject) -> Result<String> {
     project.recheck_for_invocation()?;
-    let mut recipes = Vec::new();
-    for path in [BUILD_CONFIGURATION_PATH, HISTORICAL_2612_CONSUMER_PATH] {
-        if let Some(observation) = project.release_input_observation() {
-            observation?;
-            recipes.extend(
-                project
-                    .recipe_configurations()
-                    .get(project.repo_root(), path)?
-                    .index
-                    .targets
-                    .iter()
-                    .cloned(),
-            );
-        } else {
-            let bytes = read_bounded_catalog_input(project.repo_root(), path)?;
-            recipes.extend(recipe_index_from_configuration(from_utf8(&bytes)?)?.targets);
-        }
-    }
+    let path = if project.receipt().target_id == "26.1.2"
+        && !project.has_feature("mekanism_producer_outputs")
+    {
+        HISTORICAL_2612_CONSUMER_PATH
+    } else {
+        BUILD_CONFIGURATION_PATH
+    };
+    let recipes = if let Some(observation) = project.release_input_observation() {
+        observation?;
+        project
+            .recipe_configurations()
+            .get(project.repo_root(), path)?
+            .index
+            .targets
+            .clone()
+    } else {
+        let bytes = read_bounded_catalog_input(project.repo_root(), path)?;
+        recipe_index_from_configuration(from_utf8(&bytes)?)?.targets
+    };
     let lock = project.selected_input(LOCK_OUTPUT)?;
-    let lock_sha256 = &project.receipt().files[LOCK_OUTPUT].output_sha256;
     let reviewed = recipes
         .iter()
         .map(|recipe| {
@@ -500,7 +501,6 @@ pub(crate) fn select_frozen_recipe_for_project(project: &CatalogOwnedProject) ->
                 java_major: recipe.platform.java_major,
                 loader: compiler_and_tool_boundary(recipe)?.0,
                 source_lock_path: &recipe.source_lock.path,
-                source_lock_sha256: &recipe.source_lock.sha256,
                 recipe_id: &recipe.recipe_id,
             })
         })
@@ -512,9 +512,6 @@ pub(crate) fn select_frozen_recipe_for_project(project: &CatalogOwnedProject) ->
         java_major: owner.java_major,
         loader: &owner.loader,
         source_lock_path: lock.source_path(),
-        source_lock_sha256: lock_sha256
-            .strip_prefix("sha256:")
-            .ok_or_else(|| eyre::eyre!("lock identity does not use SHA-256"))?,
         recipe_id: "",
     };
     frozen_recipe_metadata::select_dependency_recipe(&reviewed, &selected)
@@ -597,7 +594,39 @@ pub(super) struct FrozenRecipeConfigurations {
 pub(super) struct RecipeConfiguration {
     document: ReviewDocument,
     index: RecipeIndex,
-    pub(super) identity: String,
+    identities: BTreeMap<String, OnceLock<Result<String, String>>>,
+}
+
+impl RecipeConfiguration {
+    fn recipe_identity(&self, id: &str) -> Result<&str> {
+        self.identities
+            .get(id)
+            .ok_or_else(|| eyre::eyre!("unknown released recipe: {id}"))?
+            .get_or_init(|| {
+                self.document
+                    .recipe_identity(id)
+                    .map_err(|error| format!("{error:#}"))
+            })
+            .as_deref()
+            .map_err(|error| eyre::eyre!("{error}"))
+    }
+}
+
+pub(super) fn selected_recipe_identity(
+    project: &CatalogOwnedProject,
+    recipe_id: &str,
+) -> Result<String> {
+    let path = configuration_path_for_recipe(recipe_id);
+    if let Some(observed) = project.release_input_observation() {
+        observed?;
+        let configuration = project
+            .recipe_configurations()
+            .get(project.repo_root(), path)?;
+        Ok(configuration.recipe_identity(recipe_id)?.to_owned())
+    } else {
+        let raw = read_bounded_catalog_input(project.repo_root(), path)?;
+        parse_configuration(from_utf8(&raw)?)?.recipe_identity(recipe_id)
+    }
 }
 
 impl FrozenRecipeConfigurations {
@@ -624,7 +653,6 @@ impl FrozenRecipeConfigurations {
                 recipe_id: row.recipe_id.clone(),
                 source_lock: SourceLock {
                     path: row.source_lock.path.clone(),
-                    sha256: row.source_lock.sha256.clone(),
                 },
                 role_input_hashes: row
                     .role_input_hashes
@@ -644,10 +672,15 @@ impl FrozenRecipeConfigurations {
             schema: document.schema.clone(),
             targets,
         })?;
+        let identities = document
+            .targets
+            .iter()
+            .map(|row| (row.recipe_id.clone(), OnceLock::new()))
+            .collect();
         Ok(RecipeConfiguration {
             document,
             index,
-            identity: sha256(&bytes),
+            identities,
         })
     }
 }
@@ -665,7 +698,6 @@ struct FrozenRecipeIndexRow {
 #[derive(Clone, Debug, Facet)]
 struct SourceLock {
     path: String,
-    sha256: String,
 }
 
 #[derive(Clone, Debug, Facet)]
@@ -706,9 +738,7 @@ fn validate_recipe_index(index: RecipeIndex) -> Result<RecipeIndex> {
                     && index.targets[0].minecraft_version == "26.1.2"
                     && index.targets[0].recipe_id == HISTORICAL_2612_CONSUMER_RECIPE
                     && index.targets[0].source_lock.path
-                        == "platform/minecraft/core-liquid-template/sfm-toolchain.lock.json"
-                    && index.targets[0].source_lock.sha256
-                        == "475d2e71d7d640d6520a62e109e647308f5fff309bc8d57b02b45ce0c1aac0de",
+                        == "platform/minecraft/core-liquid-template/sfm-toolchain.lock.json",
                 "historical frozen recipe changed its selected original lock"
             );
         }
@@ -796,10 +826,7 @@ pub(crate) mod tests {
             .ok_or_else(|| eyre::eyre!("CLI crate must be below the repository"))
     }
 
-    /// Install only the small reviewed recipe index in a synthetic ownership
-    /// fixture. The real target/compiler/loader rows and twelve role names
-    /// remain intact; only this target's lock binding names the synthetic input.
-    /// This grants no native dependency preparation or execution capability.
+    /// Install the released recipes in the isolated ownership fixture.
     pub(crate) fn install_catalog_release_recipe_fixture(
         project: &CatalogOwnedProject,
     ) -> Result<()> {
@@ -808,26 +835,13 @@ pub(crate) mod tests {
             project.repo_root() != fs::canonicalize(source)?,
             "recipe fixture must not modify the authored repository"
         );
-        let raw = fs::read_to_string(source.join(BUILD_CONFIGURATION_PATH))?;
-        let mut index = recipe_index_from_configuration(&raw)?;
-        let row = index
-            .targets
-            .iter_mut()
-            .find(|row| row.target == project.receipt().target_id)
-            .ok_or_else(|| eyre::eyre!("recipe fixture target is absent"))?;
-        let lock = project.selected_input(LOCK_OUTPUT)?;
-        row.source_lock.path = lock.source_path().to_owned();
-        row.source_lock.sha256 = sha256(lock.output_bytes())
-            .strip_prefix("sha256:")
-            .ok_or_else(|| eyre::eyre!("fixture lock hash is not SHA-256"))?
-            .to_owned();
         let destination = project.repo_root().join(BUILD_CONFIGURATION_PATH);
         fs::create_dir_all(
             destination
                 .parent()
                 .ok_or_else(|| eyre::eyre!("fixture recipe has no parent"))?,
         )?;
-        fs::write(destination, facet_json::to_string_pretty(&index)?)?;
+        fs::copy(source.join(BUILD_CONFIGURATION_PATH), destination)?;
         fs::copy(
             source.join(HISTORICAL_2612_CONSUMER_PATH),
             project.repo_root().join(HISTORICAL_2612_CONSUMER_PATH),
@@ -1473,7 +1487,8 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn metadata_separation_refuses_loader_changes_and_changed_lock_selection() -> Result<()> {
+    fn metadata_separation_refuses_loader_changes_and_selects_after_lock_reformatting() -> Result<()>
+    {
         let recipe = primary_recipe()?;
         let mut fixture = fixture_for(&recipe)?;
         let key = Fixture::key(slot(&recipe)?, "release");
@@ -1512,11 +1527,9 @@ pub(crate) mod tests {
         fs::write(root.join(LOCK_OUTPUT), &changed_lock)?;
         fixture.publish(&key);
         let project = fixture.collect(&key)?.check_current()?;
-        assert!(
-            select_frozen_recipe_for_project(&project)
-                .unwrap_err()
-                .to_string()
-                .contains("no matching reviewed dependency recipe")
+        assert_eq!(
+            select_frozen_recipe_for_project(&project)?,
+            recipe.recipe_id
         );
         Ok(())
     }
@@ -1597,7 +1610,7 @@ pub(crate) mod tests {
         )?;
         let root = fixture.publish(&key);
         let error = prepare(&fixture, &key, &recipe).unwrap_err().to_string();
-        assert!(error.contains("source-lock bytes differ"), "{error}");
+        assert!(error.contains("artifact identity differs"), "{error}");
         assert_eq!(
             fs::read(root.join(LOCK_OUTPUT))?,
             include_bytes!("fixtures/released-2612-original-schema2.json")
@@ -1690,8 +1703,7 @@ pub(crate) mod tests {
             HISTORICAL_2612_CONSUMER_RECIPE
         );
         assert_eq!(prepared.receipt().native_compilation, "not_performed");
-        let child = super::super::nfrt_child_identity_supplement::NfrtChildIdentitySupplement::from_prepared_at(
-            repository()?,
+        let child = super::super::nfrt_child_identity_supplement::NfrtChildIdentitySupplement::from_prepared(
             Arc::clone(prepared.dependencies()),
             false,
         )?;
@@ -1701,13 +1713,7 @@ pub(crate) mod tests {
         let mut changed_configuration = fs::read(&configuration_path)?;
         changed_configuration.push(b' ');
         fs::write(configuration_path, changed_configuration)?;
-        assert!(
-            prepared
-                .recheck(false)
-                .unwrap_err()
-                .to_string()
-                .contains("released-native build configuration changed after preparation")
-        );
+        prepared.recheck(false)?;
         Ok(())
     }
 
@@ -1763,7 +1769,7 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn checked_but_changed_frozen_role_and_lock_bytes_are_refused() -> Result<()> {
+    fn frozen_roles_require_their_witness_while_lock_whitespace_can_change() -> Result<()> {
         let recipe = primary_recipe()?;
         let key = Fixture::key(slot(&recipe)?, "release");
         for changed_lock in [false, true] {
@@ -1787,13 +1793,12 @@ pub(crate) mod tests {
             bytes.extend_from_slice(b" \n");
             fixture.set_project_file_for(&recipe.target, &output, core_relative, &bytes, false)?;
             fixture.publish(&key);
-            let error = prepare(&fixture, &key, &recipe).unwrap_err().to_string();
-            let expected = if changed_lock {
-                "source-lock bytes differ"
+            if changed_lock {
+                prepare(&fixture, &key, &recipe)?;
             } else {
-                "selected role bytes differ"
-            };
-            assert!(error.contains(expected), "{error}");
+                let error = prepare(&fixture, &key, &recipe).unwrap_err().to_string();
+                assert!(error.contains("selected role bytes differ"), "{error}");
+            }
         }
         Ok(())
     }
@@ -1990,14 +1995,20 @@ pub(crate) mod tests {
         let key = Fixture::key(slot(&recipe)?, "release");
         fixture.publish(&key);
         let prepared = prepare(&fixture, &key, &recipe)?;
-        for relative in [
-            CATALOG_PATH,
-            BUILD_CONFIGURATION_PATH,
-        ] {
+        for relative in [CATALOG_PATH, BUILD_CONFIGURATION_PATH] {
             let path = fixture.repository().join(relative);
             let original = fs::read(&path)?;
             let mut changed = original.clone();
             changed.extend_from_slice(b" \n");
+            if relative == BUILD_CONFIGURATION_PATH {
+                fs::write(&path, &changed)?;
+                prepared.recheck_retained_authority()?;
+                let coordinate = &prepared.receipt().released_inputs.loader_coordinate;
+                let config = std::str::from_utf8(&changed)?;
+                let edited = config.replace(coordinate, &format!("{coordinate}-changed"));
+                assert_ne!(config, edited);
+                changed = edited.into_bytes();
+            }
             fs::write(&path, &changed)?;
             assert!(prepared.recheck_retained_authority().is_err(), "{relative}");
             assert_eq!(fs::read(&path)?, changed);

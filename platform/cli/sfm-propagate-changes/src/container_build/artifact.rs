@@ -34,9 +34,29 @@ pub(super) fn put_bytes(
     report: &mut ContextManifest,
     max_bytes: u64,
 ) -> eyre::Result<()> {
+    put_bytes_with_digest(
+        stage,
+        relative,
+        bytes,
+        sha256(bytes),
+        parent,
+        report,
+        max_bytes,
+    )
+}
+
+/// The caller has computed this digest from the supplied bytes.
+pub(super) fn put_bytes_with_digest(
+    stage: &Path,
+    relative: &str,
+    bytes: &[u8],
+    digest: String,
+    parent: &str,
+    report: &mut ContextManifest,
+    max_bytes: u64,
+) -> eyre::Result<()> {
     super::disk::check(stage, 2 * 1024 * 1024 * 1024)?;
     validate_relative_path(relative)?;
-    let digest = sha256(bytes);
     if let Some(existing) = report.files.get(relative) {
         ensure!(
             existing.sha256 == digest,
@@ -56,7 +76,7 @@ pub(super) fn put_bytes(
         report.total_bytes <= max_bytes,
         "context byte budget exceeded"
     );
-    super::content_store::bytes(stage, relative, bytes)?;
+    super::content_store::bytes_with_digest(stage, relative, bytes, &digest)?;
     report.files.insert(
         relative.into(),
         ContextFile {
@@ -145,8 +165,12 @@ pub(super) fn copy_cached(
             }
             total += read as u64;
             ensure!(total <= metadata.len(), "artifact grew during export");
-            sha1.update(&buffer[..read]);
-            blake.update(&buffer[..read]);
+            match expected.algorithm {
+                ContentHashAlgorithm::Sha1 => sha1.update(&buffer[..read]),
+                ContentHashAlgorithm::Blake3 => {
+                    blake.update(&buffer[..read]);
+                }
+            }
             sha256.update(&buffer[..read]);
         }
         ensure!(total == metadata.len(), "artifact shrank during export");
@@ -207,9 +231,14 @@ pub(super) fn portable_cache_path(path: &Path) -> eyre::Result<String> {
 
     validate_relative_path(relative)?;
     ensure!(
-        ["maven/", "minecraft/", "source-builds/"]
-            .iter()
-            .any(|prefix| relative.starts_with(prefix)),
+        [
+            "maven/",
+            "minecraft/",
+            "source-builds/",
+            "producer-outputs/"
+        ]
+        .iter()
+        .any(|prefix| relative.starts_with(prefix)),
         "unapproved cache family"
     );
     let lowercase = relative.to_ascii_lowercase();

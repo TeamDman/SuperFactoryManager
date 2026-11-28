@@ -110,6 +110,60 @@ fn sidecar(fixture: &CatalogReleaseFixture) -> PathBuf {
 }
 
 #[test]
+fn receipt_binds_only_its_reviewed_recipe_and_reads_legacy_catalog_receipts() -> Result<()> {
+    let fixture = CatalogReleaseFixture::new("1.21.0")?;
+    fixture.publish();
+    write_fixture_artifact(&fixture, FIXTURE_JAR)?;
+    let config_path = fixture.repository().join(BUILD_CONFIGURATION_PATH);
+    let config = fs::read_to_string(&config_path)?;
+    let receipt_path = sidecar(&fixture);
+    let receipt = fs::read_to_string(&receipt_path)?;
+    let project =
+        collect_catalog_project(fixture.repository(), fixture.repository(), &fixture.key)?
+            .check_current()?;
+    let selected_identity =
+        crate::source_projection::frozen_recipe_project::selected_recipe_identity(
+            &project,
+            "sfm:released-native-inputs/4.34.0/1.21.0@1",
+        )?;
+    let legacy = receipt
+        .replace(
+            "sfm:catalog_release_artifact@2",
+            "sfm:catalog_release_artifact@1",
+        )
+        .replace(
+            &selected_identity,
+            &crate::source_projection::provenance::sha256(config.as_bytes()),
+        );
+    let verify = || {
+        VerifiedCatalogReleaseArtifact::verify(
+            &fixture.request(&fixture.key)?,
+            FIXTURE_JAR,
+            &CancellationToken::new(),
+        )
+    };
+    fs::write(&receipt_path, legacy)?;
+    verify()?;
+    let unrelated = config.replace(
+        "net.minecraftforge:forge:1.19.2-43.4.0",
+        "net.minecraftforge:forge:1.19.2-43.4.1",
+    );
+    assert_ne!(unrelated, config);
+    fs::write(&config_path, &unrelated)?;
+    assert!(verify().is_err());
+    fs::write(&receipt_path, receipt)?;
+    verify()?;
+    let changed = unrelated.replace(
+        "net.neoforged:neoforge:21.0.143",
+        "net.neoforged:neoforge:21.0.144",
+    );
+    assert_ne!(changed, unrelated);
+    fs::write(config_path, changed)?;
+    assert!(verify().is_err());
+    Ok(())
+}
+
+#[test]
 fn native_receipt_and_exact_archive_are_read_only_verified() -> Result<()> {
     for target in ["1.19.2", "1.21.0", "26.1.2"] {
         let fixture = CatalogReleaseFixture::new(target)?;
@@ -129,6 +183,36 @@ fn native_receipt_and_exact_archive_are_read_only_verified() -> Result<()> {
         artifact.recheck()?;
         assert_eq!(inventory(fixture.repository())?, before);
     }
+    Ok(())
+}
+
+#[test]
+fn reusing_a_candidate_requires_its_current_package_and_sdk() -> Result<()> {
+    use crate::source_projection::provenance::sha256;
+
+    let fixture = CatalogReleaseFixture::new("1.19.2")?;
+    fixture.publish();
+    write_fixture_artifact(&fixture, FIXTURE_JAR)?;
+    let before = inventory(fixture.repository())?;
+    let owner = collect_catalog_project(fixture.repository(), fixture.repository(), &fixture.key)?
+        .check_current()?;
+    let request = fixture.request(&fixture.key)?;
+    let package = "blake3:0123456789012345678901234567890123456789";
+    let sdk = sha256(b"test native SDK");
+    let verify = |package: &str, sdk: &str| {
+        VerifiedCatalogReleaseArtifact::verify_build_inputs(
+            &owner,
+            request.expected_mod_version(),
+            FIXTURE_JAR,
+            package,
+            sdk,
+            &CancellationToken::new(),
+        )
+    };
+    verify(package, &sdk)?;
+    assert!(verify("blake3:0123456789012345678901234567890123456788", &sdk).is_err());
+    assert!(verify(package, &sha256(b"another SDK")).is_err());
+    assert_eq!(inventory(fixture.repository())?, before);
     Ok(())
 }
 
@@ -354,7 +438,9 @@ fn an_isolated_bogus_recipe_id_is_rejected_against_current_selection() -> Result
     )
     .unwrap_err();
     assert!(
-        error.to_string().contains("producer or packaging identity"),
+        error
+            .to_string()
+            .contains("unknown released recipe: sfm:bogus-recipe@1"),
         "{error:#}"
     );
     assert_eq!(inventory(fixture.repository())?, before);

@@ -7,7 +7,6 @@ use crate::source_cache::SourceCacheLayout;
 use crate::source_git::canonical_https_remote;
 use crate::source_projection::candidate_lock::is_reparse;
 use crate::source_projection::core_catalog::CoreCatalog;
-use crate::source_projection::nfrt_child_identity_supplement::reviewed_producer_jar_paths;
 use crate::source_projection::provenance::sha256;
 use crate::terminal_output::stdout_line;
 use crate::toolchain_lockfile_schema::ToolchainLockfileDocument;
@@ -67,12 +66,7 @@ impl CacheReportArgs {
         let cache = CacheHome(physical.clone());
         let selected = DependencyInventory::load_project(&self.project_root, cache.clone())?;
         let selected_paths = expected_paths(&selected)?;
-        let mut owners = CacheOwnerClaims::collect(&catalog, &selected_key, &physical, &cache)?;
-        let producer_paths = reviewed_producer_jar_paths(
-            &catalog.repo_root,
-            &physical.join("minecraft-toolchain/maven"),
-        )?;
-        owners.paths.direct.extend(producer_paths.iter().cloned());
+        let owners = CacheOwnerClaims::collect(&catalog, &selected_key, &physical, &cache)?;
         let revision = checkout_revision(&catalog.repo_root)?;
         let schema = match parse_document(&selected.original_input)? {
             ToolchainLockfileDocument::V3(_) => 3,
@@ -106,8 +100,12 @@ impl CacheReportArgs {
             owners.prior_schema_direct_count
         ))?;
         stdout_line(format!(
-            "  reviewed NeoForm producer recipe JAR paths: {}",
-            producer_paths.len()
+            "  selected NeoForm producer JARs: {}",
+            selected
+                .lockfile
+                .neoform
+                .as_ref()
+                .map_or(0, |pins| pins.artifacts.len())
         ))?;
         for owner in &owners.unknown {
             stdout_line(format!("  unknown owner: {owner}"))?;
@@ -305,6 +303,15 @@ fn prior_schema_direct_paths(
         return Ok(None);
     };
     let mut paths = BTreeSet::new();
+    if let Some(toolchain) = &lockfile.neoform {
+        for pin in &toolchain.artifacts {
+            paths.insert(
+                cache
+                    .join("minecraft-toolchain/maven")
+                    .join(pin.maven_path()?),
+            );
+        }
+    }
     for artifact in lockfile.artifacts {
         let relative = portable_cache_relative(&artifact.cache_path)?.ok_or_else(|| {
             eyre::eyre!(
@@ -319,6 +326,12 @@ fn prior_schema_direct_paths(
 
 fn expected_paths(inventory: &DependencyInventory) -> eyre::Result<ExpectedPaths> {
     let mut paths = ExpectedPaths::default();
+    if let Some(toolchain) = &inventory.lockfile.neoform {
+        for pin in &toolchain.artifacts {
+            let path = Path::new("$sfm-cache/maven").join(pin.maven_path()?);
+            paths.direct.insert(inventory.local_path(&path)?);
+        }
+    }
     for artifact in &inventory.lockfile.artifacts {
         paths
             .direct

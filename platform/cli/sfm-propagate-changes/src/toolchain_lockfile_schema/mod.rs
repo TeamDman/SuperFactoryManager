@@ -1,4 +1,5 @@
 mod api;
+pub(crate) mod neoform;
 mod preflight_document;
 pub(crate) mod version;
 

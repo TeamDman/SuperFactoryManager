@@ -84,7 +84,7 @@ fn native_cache_verified_pinned_sdk_accepts_exact_owned_child_and_holds_reader()
         .join("minecraft-toolchain")
         .join("jbrsdk")
         .join("installs")
-        .join(format!("v2-{}", &pin.artifacts[0].sha512[..64]));
+        .join("JetBrains-jbrsdk-17.0.14-windows-x64-b1367.22");
     assert_eq!(home, expected_home);
     assert_eq!(
         NativeCacheRoot::preflight_for_verified_pinned_sdk(

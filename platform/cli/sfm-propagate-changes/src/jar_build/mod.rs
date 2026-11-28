@@ -55,9 +55,9 @@ pub(crate) use neoform_cache_maintenance::doctor_neoform_cache;
 #[cfg(any(windows, target_os = "linux"))]
 pub(crate) use neoform_cache_maintenance::invalidate_neoform_cache;
 #[cfg(any(windows, target_os = "linux"))]
-pub(crate) mod forge_cache_recipe;
+pub(crate) use neoform_cache_maintenance::migrate_neoform_cache;
 #[cfg(any(windows, target_os = "linux"))]
-mod local_dependency_consumption;
+pub(crate) mod forge_cache_recipe;
 #[cfg(any(windows, target_os = "linux"))]
 mod local_dependency_image;
 mod local_dependency_key;
@@ -75,6 +75,8 @@ mod nfrt_host_session;
 pub(crate) mod nfrt_launch_contract;
 #[cfg(any(windows, target_os = "linux"))]
 mod nfrt_owned_host;
+#[cfg(any(windows, target_os = "linux"))]
+mod nfrt_producer_slots;
 pub(crate) mod nfrt_preparation_phase;
 #[cfg(any(windows, target_os = "linux"))]
 mod nfrt_requests;
@@ -167,4 +169,5 @@ mod container_control_cli;
 
 #[cfg(any(windows, target_os = "linux"))]
 mod source_build_external_inputs;
+pub(crate) mod source_build_generation;
 pub(crate) mod source_build_receipt;

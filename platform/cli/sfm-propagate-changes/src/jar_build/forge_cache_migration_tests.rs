@@ -61,6 +61,7 @@ fn adoption_preserves_files_recovers_interrupted_publication_and_reseals_remaps(
         &store,
         &store,
         &generation,
+        "mc-1.19.2-test-artifact",
         &current,
         || Ok(entry.clone()),
         &cancel,
@@ -75,8 +76,30 @@ fn adoption_preserves_files_recovers_interrupted_publication_and_reseals_remaps(
     fs::write(adopted.join("inputs.sha256"), previous.as_bytes())?;
     fs::write(adopted.join("managed-remap.sealed"), b"interrupted")?;
     let missing = || eyre::bail!("Legacy lookup must not run after the directory moved");
-    assert!(import(&store, &store, &generation, &current, missing, &cancel)?.0);
-    assert!(!import(&store, &store, &generation, &current, missing, &cancel)?.0);
+    assert!(
+        import(
+            &store,
+            &store,
+            &generation,
+            "mc-1.19.2-test-artifact",
+            &current,
+            missing,
+            &cancel
+        )?
+        .0
+    );
+    assert!(
+        !import(
+            &store,
+            &store,
+            &generation,
+            "mc-1.19.2-test-artifact",
+            &current,
+            missing,
+            &cancel
+        )?
+        .0
+    );
     assert!(managed_remap_receipt::matches_or_seals(
         &adopted,
         &current,

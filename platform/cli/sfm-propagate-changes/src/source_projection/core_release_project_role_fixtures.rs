@@ -52,13 +52,13 @@ fn load_workspace_selections() -> eyre::Result<ReleaseSelections> {
     let repository = workspace_repository();
     let catalog = CoreCatalog::load(repository, repository)?;
     let metadata = CoreProjectInputs::for_catalog(&catalog)?;
-    let selector = metadata.validated_selector(&catalog.feature_registry)?;
     let inventory =
         CoreFileInventory::discover_paths(&repository.join(CORE_ROOT), mirrored_role_paths()?)?;
+    let selector = metadata.validated_selector(&catalog.feature_registry, &inventory)?;
     let mut selections = BTreeMap::new();
     for (target, _) in SUPPORTED_TARGETS {
         let context = catalog.context(&format!("sfm-4.34.0/mc-{target}"))?;
-        let selection = selector.select(&context, &inventory)?;
+        let selection = selector.select(&context)?;
         selections.insert(target.to_owned(), (context, selection));
     }
     Ok(selections)

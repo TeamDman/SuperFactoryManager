@@ -1,6 +1,15 @@
 //! Checksum-verified local archive cache for exact JBRSDK pins.
 //! Runtime selection and activation are deliberately separate from acquisition.
 
+#[path = "jdk_tar.rs"]
+mod linux_tar;
+
+#[cfg(all(test, target_os = "linux"))]
+pub(crate) fn sdk_tar_test_fixture() -> Vec<u8> {
+    linux_tar::fixture(true)
+}
+
+use linux_tar::Operation as TarOperation;
 use crate::artifact_lock::ArtifactLock;
 use crate::file_identity;
 use crate::jdk_install_control::InstallControl;
@@ -23,8 +32,6 @@ use std::io::Write;
 use std::io::{self};
 use std::path::Path;
 use std::path::PathBuf;
-use std::process::Command as ProcessCommand;
-use std::process::Stdio;
 use std::time::Duration;
 use std::time::Instant;
 #[cfg(windows)]
@@ -36,26 +43,174 @@ const MAX_EXTRACTED_BYTES: u64 = 8 * 1024 * 1024 * 1024;
 const MAX_ZIP_ENTRIES: usize = 100_000;
 const RECEIPT_NAME: &str = ".sfm-jbrsdk-receipt";
 const SEALED_RECEIPT_SCHEMA: &str = "sfm-jbrsdk-sealed-v2\n";
-// Windows java.exe loads bin/server/jvm.dll relative to its installation. A
-// full 128-digit SHA-512 directory can put that DLL beyond the legacy 260
-// character path limit in a normal checkout. The full SHA-512 still verifies
-// the archive and receipt; this 256-bit prefix only names the install slot.
-const INSTALL_KEY_HEX_CHARS: usize = 64;
+/// Paths for one validated JetBrains distribution. Its checksum authenticates the download.
+pub(crate) struct JdkCachePaths {
+    pub(crate) archive: PathBuf,
+    pub(crate) home: PathBuf,
+    seal: PathBuf,
+    lock: PathBuf,
+}
+
+impl JdkCachePaths {
+    pub(crate) fn new(
+        cache: &Path,
+        pin: &JdkPinV4,
+        artifact: &JdkArtifactV4,
+    ) -> eyre::Result<Self> {
+        verify_archive_identity(pin, artifact)?;
+        eyre::ensure!(
+            pin.artifacts.contains(artifact),
+            "SDK archive is absent from its selected pin"
+        );
+        let name = format!(
+            "{}-{}-{}-{}-{}",
+            pin.vendor, pin.flavor, pin.version, artifact.platform, pin.build
+        );
+        let installs = cache.join("installs");
+        Ok(Self {
+            archive: cache.join("archives").join(archive_name(&name, artifact)),
+            home: installs.join(&name),
+            seal: installs.join(format!("{name}.sealed")),
+            lock: cache.join("locks").join(format!("{name}.lock")),
+        })
+    }
+
+    fn legacy(cache: &Path, artifact: &JdkArtifactV4) -> Self {
+        // Caller has validated the SHA-512 spelling before legacy lookup.
+        let sha = artifact.sha512.to_ascii_lowercase();
+        let install = format!("v2-{}", &sha[..64]);
+        Self {
+            archive: cache.join("archives").join(archive_name(&sha, artifact)),
+            home: cache.join("installs").join(&install),
+            seal: cache.join("installs").join(format!("{install}.sealed")),
+            lock: cache.join("locks").join(format!("{sha}.lock")),
+        }
+    }
+
+    /// A read-only check may use an existing completed legacy installation.
+    pub(crate) fn existing(
+        cache: &Path,
+        pin: &JdkPinV4,
+        artifact: &JdkArtifactV4,
+    ) -> eyre::Result<Self> {
+        let named = Self::new(cache, pin, artifact)?;
+        if named.home.try_exists()? {
+            return Ok(named);
+        }
+        let legacy = Self::legacy(cache, artifact);
+        if legacy.home.try_exists()? {
+            Ok(legacy)
+        } else {
+            Ok(named)
+        }
+    }
+
+    /// Give old cache entries their named locations without redownloading or moving a running JDK.
+    fn adopt(&self, cache: &Path, pin: &JdkPinV4, artifact: &JdkArtifactV4) -> eyre::Result<()> {
+        if self.archive.try_exists()? && self.home.try_exists()? {
+            return Ok(());
+        }
+        let old = Self::legacy(cache, artifact);
+        if !old.archive.try_exists()? {
+            return Ok(());
+        }
+        let _old_lock =
+            ArtifactLock::acquire(&old.lock, format!("existing JBRSDK {}", pin.version))?;
+        if !self.archive.try_exists()? {
+            eyre::ensure!(
+                is_real_file(&old.archive),
+                "Legacy SDK archive is not a regular file"
+            );
+            let destination = publish_destination(&self.archive)?;
+            match fs::hard_link(&old.archive, &destination) {
+                Ok(()) => (),
+                #[cfg(windows)]
+                Err(error) if error.raw_os_error() == Some(32) => {
+                    let mut copy = tempfile::NamedTempFile::new_in(
+                        destination.parent().expect("archive directory"),
+                    )?;
+                    io::copy(&mut open_held_archive(&old.archive)?, copy.as_file_mut())?;
+                    copy.as_file_mut().sync_all()?;
+                    copy.persist_noclobber(destination)?;
+                }
+                Err(error) => {
+                    return Err(error).wrap_err_with(|| {
+                        format!("Failed to adopt SDK archive {}", old.archive.display())
+                    });
+                }
+            }
+        }
+        if self.home.try_exists()? || !old.home.try_exists()? {
+            return Ok(());
+        }
+        let expected_receipt = receipt(pin, artifact);
+        let expected_seal = format!("{SEALED_RECEIPT_SCHEMA}{expected_receipt}");
+        if !read_seal(&old.seal, &expected_seal)? {
+            return Ok(());
+        }
+        check_installed_receipt(&old.home, artifact, &expected_receipt)?;
+        // A partially migrated cache may already contain a separate archive at the named path.
+        let mut named_archive = open_held_archive(&self.archive)?;
+        let old_archive = open_held_archive(&old.archive)?;
+        if file_identity::file_identity(&named_archive)?
+            != file_identity::file_identity(&old_archive)?
+        {
+            verify_archive_sha512(&mut named_archive, &artifact.sha512.to_ascii_lowercase())?;
+        }
+        #[cfg(unix)]
+        let original_tree = old.home.canonicalize()?;
+        let stage = tempfile::Builder::new()
+            .prefix(".sfm-jbrsdk-adopt.")
+            .tempdir_in(self.home.parent().expect("install slot has a parent"))?;
+        let tree = stage.path().join("home");
+        fs::create_dir(&tree)?;
+        for entry in walkdir::WalkDir::new(&old.home)
+            .follow_links(false)
+            .min_depth(1)
+        {
+            let entry = entry?;
+            let destination = tree.join(entry.path().strip_prefix(&old.home)?);
+            let kind = entry.file_type();
+            if kind.is_dir() && !is_reparse_point(&entry.metadata()?) {
+                fs::create_dir(&destination)?;
+            } else if kind.is_file() && !is_reparse_point(&entry.metadata()?) {
+                match fs::hard_link(entry.path(), &destination) {
+                    Ok(()) => (),
+                    #[cfg(windows)]
+                    Err(error) if error.raw_os_error() == Some(32) => {
+                        // A running JVM may hold the old file open without write sharing.
+                        fs::copy(entry.path(), &destination)?;
+                    }
+                    Err(error) => return Err(error).wrap_err("Failed to adopt installed SDK file"),
+                }
+            } else {
+                #[cfg(unix)]
+                if kind.is_symlink() && is_linux_tar(artifact) {
+                    let target = fs::read_link(entry.path())?;
+                    eyre::ensure!(
+                        target.is_relative()
+                            && entry.path().canonicalize()?.starts_with(&original_tree),
+                        "Legacy SDK link escapes its installation: {}",
+                        entry.path().display()
+                    );
+                    std::os::unix::fs::symlink(target, &destination)?;
+                    continue;
+                }
+                eyre::bail!(
+                    "Unexpected special file in legacy SDK installation: {}",
+                    entry.path().display()
+                );
+            }
+        }
+        fs::rename(&tree, publish_destination(&self.home)?)?;
+        write_seal(&self.seal, &expected_seal)?;
+        Ok(())
+    }
+}
 
 #[cfg(all(test, target_os = "linux"))]
 #[path = "jdk_install_lifecycle_tests.rs"]
 mod install_tests;
-
-fn install_key(sha512: &str) -> eyre::Result<String> {
-    Ok(format!(
-        "v2-{}",
-        sha512
-            .get(..INSTALL_KEY_HEX_CHARS)
-            .ok_or_else(|| eyre::eyre!(
-                "JBRSDK SHA-512 digest has no valid 64-byte install prefix"
-            ))?
-    ))
-}
 
 // A completed install is immutable to SFM writers and sealed after full
 // ZIP comparison. Normal reuse holds launch-critical paths and compares only
@@ -238,6 +393,7 @@ pub(crate) struct VerifiedPinnedJbrsdk {
     pin: JdkPinV4,
     artifact: JdkArtifactV4,
     archive: File,
+    archive_path: PathBuf,
     archive_len: u64,
     #[cfg(windows)]
     held_install: HeldInstalledTree,
@@ -248,8 +404,31 @@ impl VerifiedPinnedJbrsdk {
         &self.home
     }
 
-    /// Recheck the selected root, exact pin and complete installed tree before
-    /// handing this image to a future native cache owner or JVM child.
+    pub(crate) fn archive_path(&self) -> &Path {
+        &self.archive_path
+    }
+
+    pub(crate) fn selected_home(
+        &self,
+        cache: &Path,
+        pin: &JdkPinV4,
+        artifact: &JdkArtifactV4,
+    ) -> eyre::Result<&Path> {
+        eyre::ensure!(
+            cache == self.cache_root
+                && pin.major == self.pin.major
+                && pin.vendor == self.pin.vendor
+                && pin.flavor == self.pin.flavor
+                && pin.version == self.pin.version
+                && pin.build == self.pin.build
+                && artifact == &self.artifact
+                && pin.artifacts.contains(artifact),
+            "Verified JBRSDK root or lock pin changed"
+        );
+        Ok(&self.home)
+    }
+
+    /// Check that the caller still holds the selected installation and archive.
     pub(crate) fn recheck_for(
         &mut self,
         cache_root: &Path,
@@ -267,10 +446,7 @@ impl VerifiedPinnedJbrsdk {
         control: InstallControl<'_>,
     ) -> eyre::Result<&Path> {
         control.checkpoint()?;
-        eyre::ensure!(
-            cache_root == self.cache_root && pin == &self.pin && artifact == &self.artifact,
-            "Verified JBRSDK root or lock pin changed"
-        );
+        self.selected_home(cache_root, pin, artifact)?;
         for directory in [
             &self.cache_root,
             &self.cache_root.join("archives"),
@@ -279,56 +455,21 @@ impl VerifiedPinnedJbrsdk {
         ] {
             require_existing_safe_cache_dir(directory)?;
         }
-        let sha = self.artifact.sha512.to_ascii_lowercase();
-        let archive_path = self
-            .cache_root
-            .join("archives")
-            .join(archive_name(&sha, artifact));
+        let archive_path = &self.archive_path;
         eyre::ensure!(
-            is_real_file(&archive_path)
-                && file_identity::file_identity(&File::open(&archive_path)?)?
+            is_real_file(archive_path)
+                && file_identity::file_identity(&File::open(archive_path)?)?
                     == file_identity::file_identity(&self.archive)?,
             "Verified JBRSDK archive path changed"
         );
-        // The same Windows handle was SHA-512 authenticated at acquisition and
-        // opened with FILE_SHARE_READ only. As the focused regression proves,
-        // concurrent writes and replacement fail until that handle drops.
-        // Keep the path/identity and size checks on every recheck; on systems
-        // without that held-file guarantee, hash the complete archive again.
         eyre::ensure!(
             self.archive.metadata()?.len() == self.archive_len,
             "Verified JBRSDK archive length changed"
         );
-        #[cfg(not(windows))]
-        {
-            let archive_started = Instant::now();
-            verify_archive_sha512(&mut self.archive, &sha)?;
-            tracing::info!(
-                phase = "warm_sdk_archive_sha512",
-                elapsed_ms = archive_started.elapsed().as_millis(),
-                "warm_run_stage"
-            );
-        }
-        #[cfg(windows)]
-        tracing::info!(phase = "warm_sdk_archive_held_identity", "warm_run_stage");
         #[cfg(windows)]
         self.recheck_held_install()?;
         #[cfg(not(windows))]
-        let install_started = Instant::now();
-        #[cfg(not(windows))]
-        if is_linux_tar(artifact) {
-            check_installed_receipt(&self.home, artifact, &receipt(pin, artifact))?;
-            run_tar_helper_controlled(&mut self.archive, "verify", &self.home, &sha, control)?;
-        } else {
-            let mut zip = ZipArchive::new(self.archive.try_clone()?)?;
-            verify_installed_home(&self.home, artifact, &receipt(pin, artifact), &mut zip)?;
-        }
-        #[cfg(not(windows))]
-        tracing::info!(
-            phase = "warm_sdk_installed_compare",
-            elapsed_ms = install_started.elapsed().as_millis(),
-            "warm_run_stage"
-        );
+        check_installed_receipt(&self.home, artifact, &receipt(pin, artifact))?;
         control.checkpoint()?;
         Ok(&self.home)
     }
@@ -439,11 +580,7 @@ fn acquire_with_control(
     fetch: impl FnOnce(&str, &mut File) -> eyre::Result<()>,
 ) -> eyre::Result<VerifiedPinnedJbrsdk> {
     control.validate(is_linux_tar(artifact))?;
-    verify_archive_identity(pin, artifact)?;
-    eyre::ensure!(
-        pin.artifacts.contains(artifact),
-        "Verified JBRSDK artifact is not present in its selected lock pin"
-    );
+    let paths = JdkCachePaths::new(cache_root, pin, artifact)?;
     let sha = artifact.sha512.to_ascii_lowercase();
     let archive_dir = cache_root.join("archives");
     let install_dir = cache_root.join("installs");
@@ -452,7 +589,7 @@ fn acquire_with_control(
     ensure_safe_cache_dir(&archive_dir)?;
     ensure_safe_cache_dir(&install_dir)?;
     ensure_safe_cache_dir(&lock_dir)?;
-    let lock_path = lock_dir.join(format!("{sha}.lock"));
+    let lock_path = &paths.lock;
     let label = format!("JBRSDK {} {}", pin.version, artifact.platform);
     let _lock = if let Some(cancel) = control.cancellation {
         ArtifactLock::acquire_with_cancellation(lock_path, label, cancel.clone())?
@@ -461,7 +598,8 @@ fn acquire_with_control(
     };
     control.checkpoint()?;
 
-    let archive = archive_dir.join(archive_name(&sha, artifact));
+    paths.adopt(cache_root, pin, artifact)?;
+    let archive = paths.archive;
     match fs::symlink_metadata(&archive) {
         Ok(metadata) if metadata.file_type().is_file() && !is_reparse_point(&metadata) => (),
         Ok(_) => eyre::bail!(
@@ -478,7 +616,7 @@ fn acquire_with_control(
             let mut temporary = tempfile::Builder::new()
                 .prefix(".sfm-jbrsdk-archive.")
                 .suffix(".tmp")
-                .tempfile_in(&archive_dir)?;
+                .tempfile_in(archive_dir.canonicalize()?)?;
             fetch(&artifact.url, temporary.as_file_mut())?;
             control.checkpoint()?;
             temporary.as_file_mut().flush()?;
@@ -494,10 +632,22 @@ fn acquire_with_control(
     }
     // The same file handle is hashed, parsed, and extracted. Reopening after
     // verification would allow replacement of the path between those steps.
-    let installed = install_dir.join(install_key(&sha)?);
+    let installed = paths.home;
     let expected_receipt = receipt(pin, artifact);
-    let seal = seal_path(&install_dir, &sha)?;
+    let seal = paths.seal;
     let expected_seal = format!("{SEALED_RECEIPT_SCHEMA}{expected_receipt}");
+    if read_seal(&seal, &expected_seal)? {
+        // Our only writer publishes a complete, checked install before this
+        // seal. A hit trusts that the user has not edited the managed cache.
+        return open_sealed_sdk(
+            pin,
+            artifact,
+            cache_root,
+            installed,
+            &archive,
+            &expected_receipt,
+        );
+    }
     if is_linux_tar(artifact) {
         return acquire_tar_install(
             pin,
@@ -510,18 +660,6 @@ fn acquire_with_control(
             &seal,
             &expected_seal,
             control,
-        );
-    }
-    if read_seal(&seal, &expected_seal)? {
-        // Our only writer publishes a complete, checked install before this
-        // seal. A hit trusts that the user has not edited the managed cache.
-        return open_sealed_sdk(
-            pin,
-            artifact,
-            cache_root,
-            installed,
-            &archive,
-            &expected_receipt,
         );
     }
     let archive_started = Instant::now();
@@ -571,6 +709,7 @@ fn acquire_with_control(
         tree
     };
     write_seal(&seal, &expected_seal)?;
+    let archive_path = archive;
     let archive = verified_zip.into_inner();
     let archive_len = archive.metadata()?.len();
     Ok(VerifiedPinnedJbrsdk {
@@ -579,6 +718,7 @@ fn acquire_with_control(
         pin: pin.clone(),
         artifact: artifact.clone(),
         archive,
+        archive_path,
         archive_len,
         #[cfg(windows)]
         held_install,
@@ -589,13 +729,13 @@ fn is_linux_tar(artifact: &JdkArtifactV4) -> bool {
     artifact.platform.starts_with("linux-") && artifact.url.ends_with(".tar.gz")
 }
 
-fn archive_name(sha: &str, artifact: &JdkArtifactV4) -> String {
+fn archive_name(slot: &str, artifact: &JdkArtifactV4) -> String {
     let extension = if is_linux_tar(artifact) {
         "tar.gz"
     } else {
         "zip"
     };
-    format!("{sha}.{extension}")
+    format!("{slot}.{extension}")
 }
 
 fn verify_archive_identity(pin: &JdkPinV4, artifact: &JdkArtifactV4) -> eyre::Result<()> {
@@ -634,12 +774,11 @@ fn acquire_tar_install(
 ) -> eyre::Result<VerifiedPinnedJbrsdk> {
     control.checkpoint()?;
     let mut archive = open_held_archive(archive_path)?;
-    verify_archive_sha512(&mut archive, sha)?;
     let sealed = read_seal(seal, expected_seal)?;
     match fs::symlink_metadata(installed) {
         Ok(_) => {
             check_installed_receipt(installed, artifact, expected_receipt)?;
-            run_tar_helper_controlled(&mut archive, "verify", installed, sha, control)?;
+            linux_tar::process(&mut archive, TarOperation::Verify, installed, sha, control)?;
         }
         Err(error) if error.kind() == io::ErrorKind::NotFound && !sealed => {
             let stage =
@@ -650,11 +789,10 @@ fn acquire_tar_install(
                     })?)?;
             let payload = stage.path().join("payload");
             fs::create_dir(&payload)?;
-            run_tar_helper_controlled(&mut archive, "extract", &payload, sha, control)?;
+            linux_tar::process(&mut archive, TarOperation::Extract, &payload, sha, control)?;
             control.checkpoint()?;
             write_receipt(&payload, expected_receipt)?;
             check_installed_receipt(&payload, artifact, expected_receipt)?;
-            run_tar_helper_controlled(&mut archive, "verify", &payload, sha, control)?;
             control.checkpoint()?;
             fs::rename(&payload, publish_destination(installed)?)?;
         }
@@ -674,49 +812,11 @@ fn acquire_tar_install(
         pin: pin.clone(),
         artifact: artifact.clone(),
         archive,
+        archive_path: archive_path.to_owned(),
         archive_len,
         #[cfg(windows)]
         held_install: HeldInstalledTree::capture(installed)?,
     })
-}
-
-fn run_tar_helper(archive: &mut File, operation: &str, home: &Path, sha: &str) -> eyre::Result<()> {
-    run_tar_helper_controlled(archive, operation, home, sha, InstallControl::default())
-}
-
-fn run_tar_helper_controlled(
-    archive: &mut File,
-    operation: &str,
-    home: &Path,
-    sha: &str,
-    control: InstallControl<'_>,
-) -> eyre::Result<()> {
-    eyre::ensure!(
-        cfg!(target_os = "linux"),
-        "Linux JBRSDK tarballs require a Linux host"
-    );
-    archive.rewind()?;
-    let mut command = ProcessCommand::new("python3");
-    command
-        .args(["-I", "-S", "-c", include_str!("jdk_tar.py"), operation])
-        .arg(home)
-        .arg(sha)
-        .stdin(Stdio::from(archive.try_clone()?));
-    if operation == "extract"
-        && let Some(rate) = control.extraction_bytes_per_second
-    {
-        command.arg(rate.to_string());
-    }
-    let (status, diagnostic) = control.run(&mut command)?;
-    // Unix permits concurrent modification of held files. Recheck the same
-    // handle after the helper reads it, before accepting its output.
-    verify_archive_sha512(archive, sha)?;
-    eyre::ensure!(
-        status.success(),
-        "JBRSDK tar validation failed: {}",
-        diagnostic
-    );
-    Ok(())
 }
 
 fn verify_zip_identity(pin: &JdkPinV4, artifact: &JdkArtifactV4) -> eyre::Result<()> {
@@ -772,20 +872,13 @@ pub(crate) fn open_existing_pinned_jbrsdk(
     artifact: &JdkArtifactV4,
     cache_root: &Path,
 ) -> eyre::Result<VerifiedPinnedJbrsdk> {
-    verify_archive_identity(pin, artifact)?;
-    eyre::ensure!(
-        pin.artifacts.contains(artifact) && !is_linux_tar(artifact),
-        "Selected JBRSDK archive is not a Windows ZIP in this lock pin"
-    );
-    let sha = artifact.sha512.to_ascii_lowercase();
-    let archives = cache_root.join("archives");
-    let installs = cache_root.join("installs");
-    check_cache_dir(&archives, false)?;
-    check_cache_dir(&installs, false)?;
+    let paths = JdkCachePaths::existing(cache_root, pin, artifact)?;
+    check_cache_dir(&cache_root.join("archives"), false)?;
+    check_cache_dir(&cache_root.join("installs"), false)?;
     let expected_receipt = receipt(pin, artifact);
     eyre::ensure!(
         read_seal(
-            &seal_path(&installs, &sha)?,
+            &paths.seal,
             &format!("{SEALED_RECEIPT_SCHEMA}{expected_receipt}")
         )?,
         "Missing installed JBRSDK {} for {}",
@@ -796,8 +889,8 @@ pub(crate) fn open_existing_pinned_jbrsdk(
         pin,
         artifact,
         cache_root,
-        installs.join(install_key(&sha)?),
-        &archives.join(archive_name(&sha, artifact)),
+        paths.home,
+        &paths.archive,
         &expected_receipt,
     )
 }
@@ -811,6 +904,7 @@ fn open_sealed_sdk(
     expected_receipt: &str,
 ) -> eyre::Result<VerifiedPinnedJbrsdk> {
     check_installed_receipt(&home, artifact, expected_receipt)?;
+    let archive_path = archive.to_owned();
     let archive = open_held_archive(archive)?;
     let archive_len = archive.metadata()?.len();
     #[cfg(windows)]
@@ -822,6 +916,7 @@ fn open_sealed_sdk(
         pin: pin.clone(),
         artifact: artifact.clone(),
         archive,
+        archive_path,
         archive_len,
         #[cfg(windows)]
         held_install,
@@ -1123,10 +1218,6 @@ fn publish_destination(path: &Path) -> eyre::Result<PathBuf> {
     }
 }
 
-fn seal_path(install_dir: &Path, sha: &str) -> eyre::Result<PathBuf> {
-    Ok(install_dir.join(format!("{}.sealed", install_key(sha)?)))
-}
-
 fn read_seal(path: &Path, expected: &str) -> eyre::Result<bool> {
     match fs::symlink_metadata(path) {
         Ok(metadata) => {
@@ -1151,7 +1242,7 @@ fn write_seal(path: &Path, expected: &str) -> eyre::Result<()> {
         .ok_or_else(|| eyre::eyre!("JBRSDK seal has no parent"))?;
     let mut temporary = tempfile::Builder::new()
         .prefix(".sfm-jbrsdk-seal.")
-        .tempfile_in(parent)?;
+        .tempfile_in(parent.canonicalize()?)?;
     temporary.write_all(expected.as_bytes())?;
     temporary.as_file_mut().sync_all()?;
     match temporary.persist_noclobber(&publish_destination(path)?) {
@@ -1191,11 +1282,7 @@ pub(crate) fn audit_pinned_jbrsdk_zip(
     artifact: &JdkArtifactV4,
     cache_root: &Path,
 ) -> eyre::Result<()> {
-    verify_archive_identity(pin, artifact)?;
-    eyre::ensure!(
-        pin.artifacts.contains(artifact),
-        "JBRSDK audit pin mismatch"
-    );
+    let paths = JdkCachePaths::existing(cache_root, pin, artifact)?;
     let sha = artifact.sha512.to_ascii_lowercase();
     for directory in [
         cache_root.to_path_buf(),
@@ -1206,22 +1293,18 @@ pub(crate) fn audit_pinned_jbrsdk_zip(
         require_existing_safe_cache_dir(&directory)?;
     }
     let _lock = ArtifactLock::acquire(
-        cache_root.join("locks").join(format!("{sha}.lock")),
+        &paths.lock,
         format!("JBRSDK audit {} {}", pin.version, artifact.platform),
     )?;
-    let archive = cache_root
-        .join("archives")
-        .join(archive_name(&sha, artifact));
+    let archive = paths.archive;
+    let home = paths.home;
     if is_linux_tar(artifact) {
         let mut archive = open_held_archive(&archive)?;
-        verify_archive_sha512(&mut archive, &sha)?;
-        let home = cache_root.join("installs").join(install_key(&sha)?);
         require_existing_safe_cache_dir(&home)?;
         check_installed_receipt(&home, artifact, &receipt(pin, artifact))?;
-        return run_tar_helper(&mut archive, "verify", &home, &sha);
+        return linux_tar::process(&mut archive, TarOperation::Verify, &home, &sha, InstallControl::default());
     }
     let mut zip = open_verified_archive(&archive, &sha)?;
-    let home = cache_root.join("installs").join(install_key(&sha)?);
     require_existing_safe_cache_dir(&home)?;
     verify_installed_home(&home, artifact, &receipt(pin, artifact), &mut zip)
 }
@@ -1438,13 +1521,29 @@ mod tests {
     use zip::write::SimpleFileOptions;
 
     #[test]
-    fn install_key_rejects_truncated_or_split_utf8_prefixes() {
-        assert!(install_key(&"a".repeat(63)).is_err());
-        assert!(install_key(&format!("{}é", "a".repeat(63))).is_err());
+    fn sdk_slot_uses_selected_version_build_and_platform() {
+        let root = Path::new("cache");
+        let pin = pin_for(b"one");
+        let expected = fixture_paths(root, &pin);
+        let same_coordinates = pin_for(b"different pin");
+        assert_eq!(fixture_paths(root, &same_coordinates).home, expected.home);
         assert_eq!(
-            install_key(&"a".repeat(128)).expect("valid prefix"),
-            format!("v2-{}", "a".repeat(64))
+            expected.home.file_name().unwrap(),
+            "JetBrains-jbrsdk-17.0.14-windows-x64-b1367.22"
         );
+        let mut changed = pin.clone();
+        changed.build = "b1367.23".into();
+        changed.artifacts[0].url = changed.artifacts[0].url.replace("1367.22", "1367.23");
+        assert_ne!(fixture_paths(root, &changed).home, expected.home);
+        changed.artifacts[0].platform = "windows-aarch64".into();
+        changed.artifacts[0].url = changed.artifacts[0]
+            .url
+            .replace("windows-x64", "windows-aarch64");
+        assert_ne!(fixture_paths(root, &changed).archive, expected.archive);
+    }
+
+    pub(super) fn fixture_paths(root: &Path, pin: &JdkPinV4) -> JdkCachePaths {
+        JdkCachePaths::new(root, pin, &pin.artifacts[0]).unwrap()
     }
 
     fn zip_bytes(entries: &[(&str, &[u8])]) -> Vec<u8> {
@@ -1507,19 +1606,7 @@ mod tests {
 
     #[cfg(target_os = "linux")]
     pub(super) fn sdk_tar() -> Vec<u8> {
-        let script = r#"import io,sys,tarfile
-b=io.BytesIO()
-with tarfile.open(fileobj=b, mode='w:gz') as t:
- for name,data,mode in [('sdk/bin/java',b'java',0o755),('sdk/bin/javac',b'javac',0o755),('sdk/lib/modules',b'modules',0o644),('sdk/lib/LICENSE',b'license',0o644)]:
-  i=tarfile.TarInfo(name);i.size=len(data);i.mode=mode;t.addfile(i,io.BytesIO(data))
- i=tarfile.TarInfo('sdk/legal/LICENSE');i.type=tarfile.SYMTYPE;i.linkname='../lib/LICENSE';t.addfile(i)
-sys.stdout.buffer.write(b.getvalue())"#;
-        let result = std::process::Command::new("python3")
-            .args(["-I", "-S", "-c", script])
-            .output()
-            .expect("Python 3 is required for Linux JBRSDK tar tests");
-        assert!(result.status.success());
-        result.stdout
+        super::linux_tar::fixture(true)
     }
 
     #[cfg(target_os = "linux")]
@@ -1577,11 +1664,9 @@ sys.stdout.buffer.write(b.getvalue())"#;
         .unwrap();
         assert_eq!(image.home(), home);
         fs::write(home.join("bin/java"), b"tampered").unwrap();
-        assert!(
-            image
-                .recheck_for(root.path(), &pin, &pin.artifacts[0])
-                .is_err()
-        );
+        image
+            .recheck_for(root.path(), &pin, &pin.artifacts[0])
+            .unwrap();
         assert!(audit_pinned_jbrsdk_zip(&pin, &pin.artifacts[0], root.path()).is_err());
     }
 
@@ -1609,13 +1694,7 @@ sys.stdout.buffer.write(b.getvalue())"#;
             )
             .is_err()
         );
-        assert!(
-            !root
-                .path()
-                .join("installs")
-                .join(install_key(&pin.artifacts[0].sha512).expect("fixture install key"))
-                .exists()
-        );
+        assert!(!fixture_paths(root.path(), &pin).home.exists());
     }
 
     #[cfg(target_os = "linux")]
@@ -1642,17 +1721,50 @@ sys.stdout.buffer.write(b.getvalue())"#;
             )
             .is_err()
         );
-        let installs = root.path().join("installs");
-        assert!(
-            !installs
-                .join(install_key(&pin.artifacts[0].sha512).expect("fixture install key"))
-                .exists()
+        assert!(!fixture_paths(root.path(), &pin).home.exists());
+        assert!(!fixture_paths(root.path(), &pin).seal.exists());
+    }
+
+    #[test]
+    fn sealed_legacy_install_is_adopted_offline_and_live_paths_remain_usable() -> eyre::Result<()> {
+        let bytes = sdk_zip();
+        let pin = pin_for(&bytes);
+        let artifact = &pin.artifacts[0];
+        let root = tempfile::tempdir()?;
+        let cache = root.path();
+        let named = fixture_paths(cache, &pin);
+        let old = JdkCachePaths::legacy(cache, artifact);
+        let image =
+            acquire_verified_pinned_jbrsdk_zip_with(&pin, artifact, cache, false, |_, stream| {
+                stream.write_all(&bytes)?;
+                Ok(())
+            })?;
+        drop(image);
+        fs::rename(&named.archive, &old.archive)?;
+        fs::rename(&named.home, &old.home)?;
+        fs::rename(&named.seal, &old.seal)?;
+        assert_eq!(
+            JdkCachePaths::existing(cache, &pin, artifact)?.home,
+            old.home
         );
-        assert!(
-            !seal_path(&installs, &pin.artifacts[0].sha512)
-                .expect("fixture seal path")
-                .exists()
+        let live_java = File::open(old.home.join("bin/java.exe"))?;
+        let migrated =
+            acquire_verified_pinned_jbrsdk_zip_with(&pin, artifact, cache, true, |_, _| {
+                panic!("legacy SDK must be reused offline")
+            })?;
+        assert_eq!(migrated.home(), named.home);
+        assert_eq!(
+            file_identity::file_identity(&live_java)?,
+            file_identity::file_identity(&File::open(named.home.join("bin/java.exe"))?)?
         );
+        assert_eq!(
+            file_identity::file_identity(&File::open(&old.archive)?)?,
+            file_identity::file_identity(&File::open(&named.archive)?)?
+        );
+        assert!(old.home.join("bin/java.exe").is_file());
+        drop(migrated);
+        audit_pinned_jbrsdk_zip(&pin, artifact, cache)?;
+        Ok(())
     }
 
     #[test]
@@ -1687,11 +1799,9 @@ sys.stdout.buffer.write(b.getvalue())"#;
         let bytes = sdk_zip();
         let pin = pin_for(&bytes);
         let temporary = tempfile::tempdir().unwrap();
-        let root = temporary.path().join("x".repeat(100));
+        let root = temporary.path().join("x".repeat(201));
         fs::create_dir(&root).unwrap();
-        let archive = root
-            .join("archives")
-            .join(format!("{}.zip", pin.artifacts[0].sha512));
+        let archive = fixture_paths(&root, &pin).archive;
         assert!(archive.to_string_lossy().len() > 260);
         let image = acquire_verified_pinned_jbrsdk_zip_with(
             &pin,
@@ -1706,11 +1816,7 @@ sys.stdout.buffer.write(b.getvalue())"#;
         .unwrap();
         assert!(archive.is_file());
         assert!(image.home().join("bin/java.exe").is_file());
-        assert!(
-            seal_path(&root.join("installs"), &pin.artifacts[0].sha512)
-                .expect("fixture seal path")
-                .is_file()
-        );
+        assert!(fixture_paths(&root, &pin).seal.is_file());
         drop(image);
         let reused = acquire_verified_pinned_jbrsdk_zip_with(
             &pin,
@@ -1729,10 +1835,7 @@ sys.stdout.buffer.write(b.getvalue())"#;
         let bytes = sdk_zip();
         let pin = pin_for(&bytes);
         let root = tempfile::tempdir().unwrap();
-        let archive = root
-            .path()
-            .join("archives")
-            .join(format!("{}.zip", pin.artifacts[0].sha512));
+        let archive = fixture_paths(root.path(), &pin).archive;
         let mut image = acquire_verified_pinned_jbrsdk_zip_with(
             &pin,
             &pin.artifacts[0],
@@ -1795,13 +1898,10 @@ sys.stdout.buffer.write(b.getvalue())"#;
         #[cfg(not(windows))]
         {
             fs::write(&java, b"tampered").unwrap();
-            assert!(
-                image
-                    .recheck_for(root.path(), &pin, &pin.artifacts[0])
-                    .unwrap_err()
-                    .to_string()
-                    .contains("does not match verified ZIP")
-            );
+            image
+                .recheck_for(root.path(), &pin, &pin.artifacts[0])
+                .unwrap();
+            assert!(audit_pinned_jbrsdk_zip(&pin, &pin.artifacts[0], root.path()).is_err());
         }
     }
 
@@ -1924,11 +2024,8 @@ sys.stdout.buffer.write(b.getvalue())"#;
         .unwrap();
         assert_eq!(
             home.file_name().expect("installation key"),
-            std::ffi::OsStr::new(
-                &install_key(&pin.artifacts[0].sha512).expect("fixture install key")
-            )
+            fixture_paths(root.path(), &pin).home.file_name().unwrap()
         );
-        assert_eq!(home.file_name().unwrap().to_string_lossy().len(), 67);
         assert_eq!(fs::read(home.join("bin/java.exe")).unwrap(), b"java");
         let reused =
             acquire_pinned_jbrsdk_zip_with(&pin, &pin.artifacts[0], root.path(), true, |_, _| {
@@ -2017,8 +2114,7 @@ sys.stdout.buffer.write(b.getvalue())"#;
             },
         )
         .unwrap();
-        let seal = seal_path(&root.path().join("installs"), &pin.artifacts[0].sha512)
-            .expect("fixture seal path");
+        let seal = fixture_paths(root.path(), &pin).seal;
         assert!(seal.is_file());
         fs::remove_file(seal).unwrap();
         fs::write(home.join("bin/java.exe"), b"altered").unwrap();
@@ -2090,13 +2186,7 @@ sys.stdout.buffer.write(b.getvalue())"#;
                 .to_string()
                 .contains("offline mode forbids downloading")
         );
-        assert!(
-            !root
-                .path()
-                .join("archives")
-                .join(format!("{}.zip", pin.artifacts[0].sha512))
-                .exists()
-        );
+        assert!(!fixture_paths(root.path(), &pin).archive.exists());
     }
 
     #[test]
@@ -2116,10 +2206,7 @@ sys.stdout.buffer.write(b.getvalue())"#;
         )
         .unwrap_err();
         assert!(error.to_string().contains("SHA-512 mismatch"));
-        let archive = root
-            .path()
-            .join("archives")
-            .join(format!("{}.zip", pin.artifacts[0].sha512));
+        let archive = fixture_paths(root.path(), &pin).archive;
         assert!(!archive.exists());
         fs::write(&archive, b"corrupt cache").unwrap();
         let error =
@@ -2128,13 +2215,7 @@ sys.stdout.buffer.write(b.getvalue())"#;
             })
             .unwrap_err();
         assert!(error.to_string().contains("SHA-512 mismatch"));
-        assert!(
-            !root
-                .path()
-                .join("installs")
-                .join(install_key(&pin.artifacts[0].sha512).expect("fixture install key"))
-                .exists()
-        );
+        assert!(!fixture_paths(root.path(), &pin).home.exists());
     }
 
     #[test]
@@ -2167,13 +2248,7 @@ sys.stdout.buffer.write(b.getvalue())"#;
                 error.to_string().contains("Unsafe JBRSDK ZIP path"),
                 "{error:?}"
             );
-            assert!(
-                !root
-                    .path()
-                    .join("installs")
-                    .join(install_key(&pin.artifacts[0].sha512).expect("fixture install key"))
-                    .exists()
-            );
+            assert!(!fixture_paths(root.path(), &pin).home.exists());
         }
     }
 

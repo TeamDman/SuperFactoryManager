@@ -7,14 +7,14 @@ use super::session_inspection_phase::SessionInspectionPhase;
 use std::collections::BTreeMap;
 use std::time::Instant;
 const OWNER: &str = "sfm-live-memory-probe-v1";
-const SCRIPT: &str = "import pathlib,json,os,signal; signal.alarm(10); raw=pathlib.Path('/proc/meminfo').read_bytes(); assert len(raw)<=32768; fields=dict(line.split(':',1) for line in raw.decode().splitlines() if ':' in line); parse=lambda name:int(fields[name].split()[0])*1024 if fields[name].split()[1:]==['kB'] else -1; total=parse('MemTotal'); available=parse('MemAvailable'); assert 0<=available<=total; status=dict(line.split(':',1) for line in pathlib.Path('/proc/self/status').read_text().splitlines() if ':' in line); result={'schema':'sfm:memory_probe@1','total':total,'available':available,'uid':os.geteuid(),'no_new_privileges':int(status['NoNewPrivs']),'effective_caps':status['CapEff'].strip(),'seccomp':int(status['Seccomp'])}; pathlib.Path('/tmp/sfm-memory.json').write_text(json.dumps(result))";
+
 fn entrypoint() -> Vec<String> {
-    ["/usr/bin/setpriv", "--no-new-privs", "/usr/bin/python3"]
+    ["/usr/bin/setpriv", "--no-new-privs", "/usr/bin/timeout", "10s", "/opt/sfm/cargo/bin/sfm-propagate-changes"]
         .map(str::to_owned)
         .to_vec()
 }
 fn command() -> Vec<String> {
-    vec!["-c".into(), SCRIPT.into()]
+    vec!["container".into(), "memory-probe".into()]
 }
 pub(super) async fn check(
     endpoint: &Path,

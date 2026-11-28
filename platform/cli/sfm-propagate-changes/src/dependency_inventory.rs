@@ -6,6 +6,7 @@ use crate::jar_build;
 use crate::paths;
 use crate::paths::AppHome;
 use crate::paths::CacheHome;
+use crate::source_cache::local_cache_path;
 use crate::source_projection;
 use crate::source_provider::SourceProviderView;
 use crate::toolchain_lockfile_schema;
@@ -144,7 +145,7 @@ impl DependencyInventory {
 
     pub fn local_path(&self, portable: &Path) -> eyre::Result<PathBuf> {
         if let Some(relative) = paths::portable_cache_relative(portable)? {
-            return Ok(self.cache_home.join("minecraft-toolchain").join(relative));
+            return local_cache_path(&self.cache_home.join("minecraft-toolchain"), &relative);
         }
         if portable.is_absolute() {
             return Ok(portable.to_path_buf());
@@ -213,6 +214,7 @@ fn read_editable(input: &str) -> eyre::Result<ArtifactLockfileV3> {
     match parse_document(input)? {
         ToolchainLockfileDocument::V3(document) => Ok(document),
         ToolchainLockfileDocument::V4(document) => Ok(ArtifactLockfileV3 {
+            neoform: document.neoform,
             schema_version: toolchain_lockfile_schema::version::v3::SCHEMA_VERSION,
             platform: document.platform,
             policy: document.policy,

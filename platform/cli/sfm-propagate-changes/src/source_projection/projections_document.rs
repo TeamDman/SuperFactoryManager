@@ -57,7 +57,7 @@ pub(crate) fn pinned_catalog_context_identity(
 
 #[derive(Facet)]
 #[facet(deny_unknown_fields)]
-pub(super) struct ProjectionCatalogV1 {
+pub(crate) struct ProjectionCatalogV1 {
     pub schema_version: u32,
     pub features: SfmProjectionFeatureRegistry,
     pub projections: ProjectionDefinitions,
@@ -66,7 +66,7 @@ pub(super) struct ProjectionCatalogV1 {
 }
 
 impl ProjectionCatalogV1 {
-    pub(super) fn parse(input: &str) -> Result<(Self, Range<usize>)> {
+    pub(crate) fn parse(input: &str) -> Result<(Self, Range<usize>)> {
         let (value, features) = parse_json_with_member_span(input, Some("features"))
             .wrap_err("invalid projections.json header")?;
         ensure!(

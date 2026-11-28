@@ -19,7 +19,6 @@ pub(crate) fn selected(requested: &std::path::Path) -> eyre::Result<PathBuf> {
             schema: String,
             executable: String,
             sha256: String,
-            source_identity: String,
         }
         let path = PathBuf::from(requested);
         ensure!(
@@ -33,10 +32,8 @@ pub(crate) fn selected(requested: &std::path::Path) -> eyre::Result<PathBuf> {
         )?;
         let pin: Pin = facet_json::from_slice(&bytes)?;
         ensure!(
-            pin.schema == "sfm:container_control_cli@1"
-                && pin.executable == "/opt/sfm/cargo/bin/sfm"
-                && pin.source_identity.starts_with("sha256:")
-                && pin.source_identity.len() == 71,
+            matches!(pin.schema.as_str(), "sfm:container_control_cli@1" | "sfm:container_control_cli@2")
+                && pin.executable == "/opt/sfm/cargo/bin/sfm",
             "invalid container control artifact receipt"
         );
         let path = crate::source_projection::candidate_lock::checked_file(
@@ -62,7 +59,7 @@ pub(crate) fn selected(requested: &std::path::Path) -> eyre::Result<PathBuf> {
                 && crate::source_projection::provenance::sha256(&binary) == pin.sha256,
             "container control artifact bytes differ from pinned amd64 ELF"
         );
-        tracing::info!(executable = %path.display(), source_identity = %pin.source_identity,
+        tracing::info!(executable = %path.display(),
             "Reusing pinned container control CLI; Cargo is not invoked");
         Ok(path)
     }

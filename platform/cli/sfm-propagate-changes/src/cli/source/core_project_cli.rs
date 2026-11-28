@@ -50,7 +50,6 @@ use crate::source_projection::manifestation::render_selected;
 use crate::source_projection::named_root::catalog_selection_root;
 use crate::source_projection::native_project_target::NATIVE_DEPENDENCY_PROFILE;
 use crate::source_projection::native_project_target::development_native_loader;
-use crate::source_projection::native_project_target::native_profile_inputs;
 use crate::source_projection::native_project_target::native_tool_java_major;
 use crate::source_projection::projection_environment::ProjectionEnvironment;
 use crate::source_projection::provenance::sha256;
@@ -302,7 +301,7 @@ impl CoreProjectArgs {
                     crate::source_projection::verify_matrix::verify(
                         &args.repo_root,
                         invocation_dir,
-                        args.jobs,
+                        args.jobs.unwrap_or(homes.available_parallelism()),
                         cancellation,
                     )?,
                 ));
@@ -476,11 +475,7 @@ fn invoke_native_development(
     homes: &InvocationHomes,
 ) -> Result<CliOutput> {
     let (metadata, collected) = collect_native_development(args, package, invocation_dir)?;
-    native_profile_inputs(
-        collected.artifacts(),
-        collected.identity(),
-        NATIVE_DEPENDENCY_PROFILE,
-    )?;
+    collected.native_profile()?;
     let sdk = select_native_sdk(
         homes.host(),
         args,
@@ -515,11 +510,7 @@ pub(crate) fn check_development_forge_cache(
 ) -> Result<usize> {
     let (metadata, collected) = collect_native_development(args, false, invocation_dir)?;
     let checked = collected.check_current_development_invocation()?;
-    let profile = native_profile_inputs(
-        checked.artifacts(),
-        checked.identity(),
-        NATIVE_DEPENDENCY_PROFILE,
-    )?;
+    let profile = checked.native_profile()?;
     let sdk = select_native_sdk(
         homes.host(),
         args,

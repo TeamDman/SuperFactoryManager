@@ -1,10 +1,8 @@
 # Managed Linux SDK-only installation
 
-Use a newly built, audited CLI explicitly. This command selects one SDK from a
-current catalog projection's exact authored/emitted lock, installs it into an
-external SDK cache and performs full archive/tree verification. It never runs
-Java, compiles SFM, builds a dependency, synchronizes sources or changes a pin.
-Existing Windows acquisition paths are unchanged; this new command is Linux-only.
+On Linux, `jdk install` installs the SDK selected by a projection's toolchain
+lock into an external cache. The first installation verifies the archive and
+extracted files. A later invocation can reuse the completed installation offline.
 
 ```sh
 "$CLI" --output-format json jdk install \
@@ -19,20 +17,17 @@ any marked native build root or installed SDK. Existing linked ancestors or mark
 SDK write directories fail closed. This command does not create/adopt a native
 cache marker or merge SDK and native build roots.
 
-The SDK cache is `$SDK_ROOT/minecraft-toolchain/jbrsdk`. The exact pinned archive
-is `archives/<full-lowercase-sha512>.tar.gz`; installs use the existing
-`installs/v2-<first-64-sha512-hex>` naming. With `--offline`, a missing archive
-fails without a fetch. An existing matching archive is held and reused without
-another archive payload copy. Without `--offline`, the unchanged pinned downloader
-may acquire that exact archive through the inherited TLS/proxy policy.
+The SDK cache is `$SDK_ROOT/minecraft-toolchain/jbrsdk`. Its `archives` and
+`installs` directories use the vendor, flavor, version, platform and build as
+the entry name. Linux archives have the `.tar.gz` extension. On first use, the
+manager adopts a matching entry from the older SHA-named cache. Existing JVMs
+can keep using the old paths.
 
-The existing Rust manager owns the SHA-keyed lock, private extraction, generated
-receipt, full byte/link/mode comparison, install publication and completion seal.
-Direct helper extraction is not installation. Corrupt archives, changed installed
-bytes, conflicting receipts/seals and unsafe paths fail; published entries are not
-repaired. Existing failure/staging cleanup conventions remain unchanged. A failure
-after publication may leave a fully verified install without a seal; later normal
-managed verification can finish it. No partial install is reported as successful.
+The manager takes a writer lock for that SDK. It authenticates the archive
+against the vendor SHA-512 in the projection lock and checks the extracted
+bytes, links and file modes before marking the install complete. A warm launch
+checks the completion record and required paths. To repeat the full check, run
+`cache verify-jdk --project-root "$PROJECT_ROOT" --cache-root "$SDK_ROOT"`.
 
 `--extract-bytes-per-second` is optional, decimal 1..1073741824. It caps regular
 file payload writes in chunks of at most 64 KiB. Each chunk waits before writing

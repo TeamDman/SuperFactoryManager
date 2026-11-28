@@ -211,6 +211,10 @@ mod tests {
             dependencies.recheck_source(&owner)?;
             assert_eq!(dependencies.raw_source_lock_bytes(), raw);
             assert_eq!(dependencies.effective_profile().schema_version, 3);
+            assert!(std::ptr::eq(
+                dependencies.effective_profile(),
+                project.native_profile()?.lock.as_ref()
+            ));
             assert!(
                 dependency_identities
                     .insert(dependencies.receipt().request_catalog_identity.clone())

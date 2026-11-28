@@ -1038,6 +1038,7 @@ struct NativePlanningOptions {
     java_trust: super::JavaTrustConfig,
     cache_home: Option<CacheHome>,
     output_name: Option<String>,
+    reuse_named_candidate: bool,
     derived_cache_root: Option<Arc<native_cache_root::NativeCacheRoot>>,
     pinned_sdk: Option<Arc<NamedPinnedSdk>>,
     isolated_project_cache: Option<String>,
@@ -1059,6 +1060,7 @@ impl From<&BuildOptions> for NativePlanningOptions {
             pinned_sdk: None,
             isolated_project_cache: None,
             output_name: value.output_name.clone(),
+            reuse_named_candidate: false,
             mode: value.mode,
             java_home: value.java_home.clone(),
             refresh: value.refresh,
@@ -1357,6 +1359,7 @@ fn invoke_named_compile_attempt(
         host: options.host.clone(),
         java_trust: options.java_trust.clone(),
         output_name: None,
+        reuse_named_candidate: false,
         derived_cache_root,
         pinned_sdk: options.pinned_sdk.clone(),
         isolated_project_cache: None,
@@ -1447,7 +1450,21 @@ fn named_forge_compile_recipe(
     compiler_release: u16,
     tool_jvm_minimum: u16,
 ) -> eyre::Result<NamedForgeCompileRecipe> {
-    let recipe = match target {
+    let recipe = named_forge_recipe_for_target(target)?;
+    eyre::ensure!(
+        minecraft_version == recipe.target
+            && recipe_id == format!("sfm:released-native-inputs/4.34.0/{}@1", recipe.target)
+            && loader_kind == recipe.loader_kind
+            && loader_coordinate == recipe.loader_coordinate
+            && compiler_release == 17
+            && tool_jvm_minimum == 17,
+        "named Forge-family Compile must match its original released recipe, loader coordinate and compiler/tool boundary"
+    );
+    Ok(recipe)
+}
+
+fn named_forge_recipe_for_target(target: &str) -> eyre::Result<NamedForgeCompileRecipe> {
+    Ok(match target {
         "1.19.2" => NamedForgeCompileRecipe {
             target: "1.19.2",
             loader_kind: "forge_gradle_forge",
@@ -1491,17 +1508,7 @@ fn named_forge_compile_recipe(
         _ => eyre::bail!(
             "named native Compile currently supports only the exact released Forge-family recipes for 1.19.2, 1.19.4, 1.20 and 1.20.1; NeoForm, packaging, JUnit and launch remain separate gates"
         ),
-    };
-    eyre::ensure!(
-        minecraft_version == recipe.target
-            && recipe_id == format!("sfm:released-native-inputs/4.34.0/{}@1", recipe.target)
-            && loader_kind == recipe.loader_kind
-            && loader_coordinate == recipe.loader_coordinate
-            && compiler_release == 17
-            && tool_jvm_minimum == 17,
-        "named Forge-family Compile must match its original released recipe, loader coordinate and compiler/tool boundary"
-    );
-    Ok(recipe)
+    })
 }
 
 fn named_forge_compile_recipe_for_project(

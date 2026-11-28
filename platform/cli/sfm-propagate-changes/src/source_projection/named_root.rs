@@ -13,13 +13,17 @@ use super::sync::validate_catalog_artifacts;
 use eyre::Result;
 use eyre::WrapErr;
 use eyre::ensure;
+use gix::AttributeStack;
 use gix::bstr::ByteSlice as _;
 use gix::index::State;
 use gix::open::Options;
 use gix::open::Permissions;
 use gix::open::permissions as open_permissions;
 use gix::sec::Permission;
+use gix::worktree::Index;
 use gix::worktree::stack;
+use rayon::ThreadPool;
+use rayon::prelude::*;
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 use std::fs;
@@ -95,105 +99,150 @@ pub(crate) fn catalog_projection_roots(
     catalog: &ProjectionDefinitions,
     selections: &[CatalogOutputs<'_>],
 ) -> Result<BTreeMap<String, PathBuf>> {
+    let selections = selections
+        .iter()
+        .map(|s| {
+            validate_catalog_artifacts(s.artifacts)?;
+            Ok(CatalogPaths {
+                key: s.key,
+                selected: s.artifacts.keys().map(String::as_str).collect(),
+                omitted: Some(s.omitted),
+            })
+        })
+        .collect::<Result<Vec<_>>>()?;
+    check_catalog_roots(repo_root, catalog, &selections, None)?
+        .into_iter()
+        .map(|(key, root)| Ok((key, root?)))
+        .collect()
+}
+
+/// Selected paths come from either validated write artifacts or a validated inventory.
+/// Only writers need Git policy for omitted files they will remove.
+pub(super) struct CatalogPaths<'a> {
+    pub key: &'a str,
+    pub selected: Vec<&'a str>,
+    pub omitted: Option<&'a BTreeSet<String>>,
+}
+
+pub(super) fn check_catalog_roots(
+    repo_root: &Path,
+    catalog: &ProjectionDefinitions,
+    selections: &[CatalogPaths<'_>],
+    workers: Option<&ThreadPool>,
+) -> Result<BTreeMap<String, Result<PathBuf>>> {
     let root = checked_directory(repo_root)?;
     let repository = policy_repository(&root)?;
-    // This boundary validates layout, not feature registration. The catalog
-    // loader owns support/prerequisite checks against its actual registry.
     catalog.validate_layout()?;
-    let mut destinations = BTreeMap::new();
-    let mut policies = BTreeMap::new();
-    let mut development_roots = Vec::new();
-    let mut policy_paths = BTreeSet::new();
-    for &CatalogOutputs {
-        key,
-        artifacts,
-        omitted,
-    } in selections
-    {
-        let entry = catalog.entry(key)?;
-        validate_catalog_artifacts(artifacts)?;
-        let relative = catalog.project_dir(key)?;
-        inspect_destination_chain(&root, &relative)?;
-        let destination = root.join(&relative);
-        let relative = relative
-            .components()
-            .map(|component| match component {
-                Component::Normal(name) => name
-                    .to_str()
-                    .ok_or_else(|| eyre::eyre!("catalog destination is not UTF-8")),
-                _ => Err(eyre::eyre!(
-                    "catalog destination is not an exact relative path"
-                )),
+    let requires_index = selections.iter().any(|s| {
+        catalog
+            .entry(s.key)
+            .is_ok_and(|e| e.environment == ProjectionEnvironment::Dev)
+    });
+    let index = if requires_index {
+        Some(repository.index_or_empty()?)
+    } else {
+        None
+    };
+    let empty_index = State::new(repository.object_hash());
+    let excludes = repository
+        .excludes(
+            &empty_index,
+            None,
+            stack::state::ignore::Source::WorktreeThenIdMappingIfNotSkipped,
+        )?
+        .detach();
+    let repository = repository.into_sync();
+    let check = |chunk: &[CatalogPaths<'_>]| {
+        let local = repository.to_thread_local();
+        let mut exclusions = AttributeStack::new(excludes.clone(), &local);
+        chunk
+            .iter()
+            .map(|selection| {
+                let result =
+                    check_catalog_root(&root, catalog, selection, index.as_ref(), &mut exclusions);
+                (selection.key.to_owned(), result)
             })
-            .collect::<Result<Vec<_>>>()?
-            .join("/");
-        ProjectionName::validate(&relative)?;
+            .collect::<Vec<_>>()
+    };
+    Ok(match workers {
+        Some(pool) => {
+            let chunk = selections.len().div_ceil(pool.current_num_threads()).max(1);
+            pool.install(|| selections.par_chunks(chunk).flat_map_iter(check).collect())
+        }
+        None => check(selections).into_iter().collect(),
+    })
+}
 
-        if entry.environment == ProjectionEnvironment::Dev {
-            development_roots.push(relative.clone());
-        }
-        let mut paths = artifacts
-            .keys()
-            .map(|path| format!("{relative}/{path}"))
-            .collect::<BTreeSet<_>>();
-        for path in existing_omitted_outputs(&destination, omitted)? {
-            paths.insert(format!("{relative}/{path}"));
-        }
-        // Ignoring only Java files is insufficient for a disposable project.
-        paths.insert(format!("{relative}/sfm-projection-ignore-probe"));
-        policy_paths.extend(paths.iter().cloned());
-        policies.insert(key, (entry.environment, paths));
-        destinations.insert(key.to_owned(), destination);
-    }
-    if !development_roots.is_empty() {
-        let index = repository.index_or_empty()?;
+fn check_catalog_root(
+    root: &Path,
+    catalog: &ProjectionDefinitions,
+    selection: &CatalogPaths<'_>,
+    index: Option<&Index>,
+    excludes: &mut AttributeStack<'_>,
+) -> Result<PathBuf> {
+    let entry = catalog.entry(selection.key)?;
+    let relative = catalog.project_dir(selection.key)?;
+    inspect_destination_chain(root, &relative)?;
+    let destination = root.join(&relative);
+    let relative = relative
+        .to_str()
+        .ok_or_else(|| eyre::eyre!("catalog destination is not UTF-8"))?
+        .replace('\\', "/");
+    ProjectionName::validate(&relative)?;
+    let development = entry.environment == ProjectionEnvironment::Dev;
+    if development {
+        let index = index.expect("development projections requested the Git index");
+        let entries = index.entries();
+        let first = entries.partition_point(|e| e.path(index).as_bytes() < relative.as_bytes());
+        let folder = format!("{relative}/");
+        let first_child = entries.partition_point(|e| e.path(index).as_bytes() < folder.as_bytes());
         ensure!(
-            !index.entries().iter().any(|entry| {
-                let path = entry.path(&index).as_bytes();
-                development_roots.iter().any(|root| {
-                    path == root.as_bytes()
-                        || path
-                            .strip_prefix(root.as_bytes())
-                            .is_some_and(|tail| tail.starts_with(b"/"))
-                })
-            }),
+            !entries
+                .get(first)
+                .is_some_and(|e| e.path(index).as_bytes() == relative.as_bytes())
+                && !entries
+                    .get(first_child)
+                    .is_some_and(|e| e.path(index).as_bytes().starts_with(folder.as_bytes())),
             "selected development projection contains tracked files; move or review them before generation"
         );
     }
-
+    let removals = match selection.omitted {
+        Some(omitted) => existing_omitted_outputs(&destination, omitted)?,
+        None => Vec::new(),
+    };
     let mut path_bytes = 0;
-    // check-ignore --no-index reads working-tree ignore files, not deleted
-    // .gitignore blobs retained in the index. Use an empty mapping for parity.
-    let empty_index = State::new(repository.object_hash());
-    let mut excludes = repository.excludes(
-        &empty_index,
-        None,
-        stack::state::ignore::Source::WorktreeThenIdMappingIfNotSkipped,
-    )?;
-    let mut ignored = BTreeSet::new();
-    for path in &policy_paths {
+    let mut path = format!("{relative}/");
+    let prefix_len = path.len();
+    for output in selection
+        .selected
+        .iter()
+        .copied()
+        .chain(removals.iter().map(String::as_str))
+        .chain(std::iter::once("sfm-projection-ignore-probe"))
+    {
+        path.truncate(prefix_len);
+        path.push_str(output);
         path_bytes += path.len() + 1;
         ensure!(
             path_bytes <= MAX_POLICY_PATH_BYTES,
             "catalog destination policy paths exceed the {MAX_POLICY_PATH_BYTES}-byte limit"
         );
-        if excludes.at_path(path, None)?.is_excluded() {
-            ignored.insert(path.clone());
+        let ignored = excludes.at_entry(path.as_str(), None)?.is_excluded();
+        if development {
+            ensure!(
+                ignored,
+                "development projection `{}` is not completely ignored; add an exact root ignore rule before generation",
+                selection.key
+            );
+        } else {
+            ensure!(
+                !ignored,
+                "release projection `{}` contains ignored outputs; make its complete generated tree trackable before generation",
+                selection.key
+            );
         }
     }
-    for (key, (environment, paths)) in policies {
-        match environment {
-            ProjectionEnvironment::Dev => ensure!(
-                paths.is_subset(&ignored),
-                "development projection `{key}` is not completely ignored; add an exact root ignore rule before generation"
-            ),
-            ProjectionEnvironment::Release => ensure!(
-                paths.is_disjoint(&ignored),
-                "release projection `{key}` contains ignored outputs; make its complete generated tree trackable before generation"
-            ),
-        }
-    }
-    Ok(destinations)
+    Ok(destination)
 }
 
 fn inspect_destination_chain(root: &Path, relative: &Path) -> Result<()> {

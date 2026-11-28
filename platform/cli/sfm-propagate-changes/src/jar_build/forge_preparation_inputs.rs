@@ -45,7 +45,6 @@ use super::super::ContentHashAlgorithm;
 use super::super::ExecutionContext;
 use super::super::LoaderToolchainKind;
 use super::super::SPECIALSOURCE_REVIEWED_COORDINATE;
-use super::super::SPECIALSOURCE_REVIEWED_HASH;
 use super::super::SPECIALSOURCE_REVIEWED_MAIN;
 use super::super::acquire_authenticated_child;
 use super::super::authenticated_minecraft_inputs;
@@ -330,10 +329,8 @@ impl ForgePreparationInputs {
             return Ok(None);
         }
         let tool = context.artifact(ArtifactId::from("tool-specialsource"))?;
-        let reviewed =
-            ContentHash::parse(SPECIALSOURCE_REVIEWED_HASH).map_err(|error| eyre::eyre!(error))?;
         if tool.coordinate.as_deref() != Some(SPECIALSOURCE_REVIEWED_COORDINATE)
-            || resolved_artifact_hash(tool)? != reviewed
+            || resolved_artifact_hash(tool)? != tool.provenance.hash
         {
             tracing::info!(
                 reason = "unreviewed_specialsource",
@@ -513,6 +510,10 @@ impl ForgePreparationInputs {
         expected: &str,
     ) -> Result<bool> {
         let selected = project.selected_input("sfm-toolchain.lock.json")?;
+        ensure!(
+            selected.output_sha256() == expected,
+            "selected lock differs from the prepared project"
+        );
         let bytes = selected.output_bytes();
         let source = ForgePreparationInputRequest::new(
             "selected-lock:authored",
@@ -524,18 +525,11 @@ impl ForgePreparationInputs {
             project.project_root().join(selected.output_path()),
         )
         .retained(MAX_SMALL_BYTES);
-        for (request, retained, digest) in [
-            (
-                source,
-                selected.source_bytes(),
-                sha256(selected.source_bytes()),
-            ),
-            (output, bytes, expected.to_owned()),
-        ] {
+        for (request, retained) in [(source, selected.source_bytes()), (output, bytes)] {
             let Some(current) = self.capture_one(context, &request)? else {
                 return Ok(false);
             };
-            validate_selected_lock(&current, retained, &digest)?;
+            validate_selected_lock(&current, retained)?;
         }
         // Keep both exact lock copies held and checked throughout production.
         // The lock's unrelated records are not transformation inputs; the
@@ -827,9 +821,14 @@ impl ForgePreparationInputs {
     }
 }
 
-fn reviewed_remap_identity(coordinate: Option<&str>, hash: &ContentHash, main: &str) -> bool {
+fn reviewed_remap_identity(
+    coordinate: Option<&str>,
+    pin: ContentHash,
+    actual: ContentHash,
+    main: &str,
+) -> bool {
     coordinate == Some(SPECIALSOURCE_REVIEWED_COORDINATE)
-        && hash.to_string() == SPECIALSOURCE_REVIEWED_HASH
+        && pin == actual
         && main == SPECIALSOURCE_REVIEWED_MAIN
 }
 
@@ -888,9 +887,9 @@ fn finish_fingerprint(
     format!("sha256:{:x}", hash.finalize())
 }
 
-fn validate_selected_lock(current: &[u8], selected: &[u8], expected: &str) -> Result<()> {
+fn validate_selected_lock(current: &[u8], selected: &[u8]) -> Result<()> {
     ensure!(
-        current == selected && sha256(current) == expected,
+        current == selected,
         "Current selected source lock differs from its checked original bytes"
     );
     Ok(())

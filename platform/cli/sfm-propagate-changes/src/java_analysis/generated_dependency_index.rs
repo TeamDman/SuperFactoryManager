@@ -757,6 +757,7 @@ mod tests {
             });
         }
         lock_v3::ArtifactLockfileV3 {
+            neoform: None,
             schema_version: 3,
             platform: lock_v3::PlatformV3 {
                 minecraft_dependency: "minecraft".to_owned(),

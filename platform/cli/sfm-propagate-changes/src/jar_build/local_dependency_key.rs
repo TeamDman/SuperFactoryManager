@@ -21,8 +21,17 @@ const MAX_DESCRIPTOR_BYTES: usize = 4 * 1024 * 1024;
 pub(super) struct LocalDependencyKey {
     descriptor: LocalDependencyDescriptor,
     descriptor_json: String,
+    #[cfg(any(test, target_os = "linux"))]
     digest: String,
     producer_sdk_sha256: String,
+}
+
+pub(super) struct StoredProducer {
+    pub directory: String,
+    pub recipe: String,
+    pub lock: String,
+    pub sdk: String,
+    pub matches_request: bool,
 }
 
 impl LocalDependencyKey {
@@ -68,17 +77,27 @@ impl LocalDependencyKey {
             descriptor_json.len() <= MAX_DESCRIPTOR_BYTES,
             "Oversized local dependency key"
         );
-        let digest = sha256(descriptor_json.as_bytes())
-            .trim_start_matches("sha256:")
-            .to_owned();
+        // A compiler receipt may identify the producer inputs, including tool bytes.
+        // The source lock belongs to the project that requested the transformation.
+        #[cfg(any(test, target_os = "linux"))]
+        let digest = {
+            let mut producer = descriptor.clone();
+            producer.recipe.source_lock_sha256.clear();
+            producer.recipe.supplement_sha256.clear();
+            sha256(facet_json::to_string(&producer)?.as_bytes())
+                .trim_start_matches("sha256:")
+                .to_owned()
+        };
         Ok(Self {
             descriptor,
             descriptor_json,
+            #[cfg(any(test, target_os = "linux"))]
             digest,
             producer_sdk_sha256,
         })
     }
 
+    #[cfg(any(test, target_os = "linux"))]
     pub(super) fn digest(&self) -> String {
         self.digest.clone()
     }
@@ -97,36 +116,107 @@ impl LocalDependencyKey {
         Ok(())
     }
 
-    /// Read the producer binding of an existing cache entry without reconstructing its toolchain.
-    pub(super) fn stored_recipe_binding(raw: &str) -> Result<(String, String, String)> {
+    /// The recipe and JVM major identify the producer slot. The entry records the
+    /// actual inputs used so a changed tool or mapping cannot reuse older bytes.
+    pub(super) fn directory_name(&self) -> String {
+        Self::recipe_directory(&self.descriptor)
+    }
+
+    fn recipe_directory(descriptor: &LocalDependencyDescriptor) -> String {
+        let recipe = &descriptor.recipe;
+        let variant = if descriptor.access_transformer_sha256.is_some() {
+            "at"
+        } else {
+            "plain"
+        };
+        let id = recipe.recipe_id.replace(':', "_").replace('/', "+");
+        format!(
+            "neoform-{id}-{}-{}-jdk{}-{variant}",
+            descriptor.os, descriptor.arch, recipe.tool_sdk.major
+        )
+    }
+
+    #[cfg(test)]
+    pub(super) fn fixture_v1_descriptor(&self) -> Result<String> {
+        let d = &self.descriptor;
+        Ok(facet_json::to_string(&(
+            ("sfm:local_dependency_descriptor@1", &d.os, &d.arch),
+            (
+                &d.sdk_identity,
+                &d.sdk_image_identity,
+                sha256(b"previous binary"),
+            ),
+            (&d.access_transformer_sha256, &d.recipe),
+        ))?)
+    }
+
+    fn decode_descriptor(raw: &str) -> Result<LocalDependencyDescriptor> {
         ensure!(
             raw.len() <= MAX_DESCRIPTOR_BYTES,
-            "Oversized historical dependency descriptor"
+            "Oversized dependency descriptor"
         );
-        // Version 1 stored the platform, tool identities and recipe as nested tuples.
-        let recipe = if raw.starts_with('[') {
+        let descriptor = if raw.starts_with('[') {
             type LegacyDescriptor = (
                 (String, String, String),
                 (String, String, String),
                 (Option<String>, NamedNfrtInvocationInput),
             );
-            let ((schema, _, _), _, (_, recipe)): LegacyDescriptor = facet_json::from_str(raw)?;
+            let (
+                (schema, os, arch),
+                (sdk_identity, sdk_image_identity, _cli),
+                (access_transformer_sha256, recipe),
+            ): LegacyDescriptor = facet_json::from_str(raw)?;
             ensure!(
                 schema == "sfm:local_dependency_descriptor@1",
                 "Unknown historical dependency descriptor"
             );
-            recipe
+            LocalDependencyDescriptor {
+                schema: DESCRIPTOR_SCHEMA.to_owned(),
+                producer_format_revision: 1,
+                os,
+                arch,
+                sdk_identity,
+                sdk_image_identity,
+                access_transformer_sha256,
+                recipe,
+            }
         } else {
-            let descriptor: LocalDependencyDescriptor = facet_json::from_str(raw)?;
-            ensure!(
-                descriptor.schema == DESCRIPTOR_SCHEMA,
-                "Unknown dependency descriptor"
-            );
-            descriptor.recipe
+            facet_json::from_str(raw)?
         };
-        Self::validate_recipe(&recipe)?;
-        let sdk = sha256(facet_json::to_string(&recipe.tool_sdk)?.as_bytes());
-        Ok((recipe.recipe_id, recipe.source_lock_sha256, sdk))
+        ensure!(
+            descriptor.schema == DESCRIPTOR_SCHEMA,
+            "Unknown dependency descriptor"
+        );
+        Self::validate_recipe(&descriptor.recipe)?;
+        Ok(descriptor)
+    }
+
+    pub(super) fn stored_producer(raw: &str, request: Option<&Self>) -> Result<StoredProducer> {
+        let mut stored = Self::decode_descriptor(raw)?;
+        let directory = Self::recipe_directory(&stored);
+        let recipe = stored.recipe.recipe_id.clone();
+        let lock = stored.recipe.source_lock_sha256.clone();
+        let sdk = sha256(facet_json::to_string(&stored.recipe.tool_sdk)?.as_bytes());
+        let matches_request = request.is_some_and(|request| {
+            // The stored labels identify the documents used for the original build.
+            // The descriptor compares their selected artifacts and ordered classpaths directly.
+            stored
+                .recipe
+                .source_lock_sha256
+                .clone_from(&request.descriptor.recipe.source_lock_sha256);
+            stored
+                .recipe
+                .supplement_sha256
+                .clone_from(&request.descriptor.recipe.supplement_sha256);
+            stored == request.descriptor
+        });
+        Ok(StoredProducer {
+            directory,
+            recipe,
+            lock,
+            sdk,
+            matches_request,
+        })
     }
 
     /// Historical receipts use the digest of the serialized SDK transfer.
@@ -154,6 +244,15 @@ impl LocalDependencyKey {
                 && !receipt.native_execution_enabled
                 && !receipt.os_filesystem_attested,
             "Local dependency descriptor lost its closed-input source boundary"
+        );
+        ensure!(
+            !receipt.recipe_id.is_empty()
+                && receipt.recipe_id.len() <= 144
+                && receipt
+                    .recipe_id
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b":/.-@".contains(&b)),
+            "Nonportable NeoForm recipe identifier"
         );
         canonical_sha256(&receipt.source_lock_sha256)?;
         canonical_sha256(&receipt.supplement_sha256)?;
@@ -284,27 +383,77 @@ mod tests {
     #[test]
     fn source_owner_and_invocation_changes_do_not_invalidate_dependency_key() {
         let original = key(fixture_receipt(), None);
-        for field in 0..5 {
+        for field in 0..7 {
             let mut changed = fixture_receipt();
             match field {
                 0 => changed.invocation_id = "new-invocation".to_owned(),
                 1 => changed.projection_key = "other-projection/mc-1.20.3".to_owned(),
                 2 => changed.preparation_identity = sha256(b"changed sfm main or test source"),
                 3 => changed.original_request_catalog_identity = sha256(b"changed catalog label"),
+                4 => changed.source_lock_sha256 = sha256(b"unrelated lock edit"),
+                5 => changed.supplement_sha256 = sha256(b"selected pins from the same manifest"),
                 _ => changed.supplement_identity = sha256(b"changed supplement label"),
             }
-            assert_eq!(key(changed, None), original);
+            let changed = key(changed, None);
+            assert_eq!(changed.directory_name(), original.directory_name());
+            assert_eq!(changed.digest(), original.digest());
+            assert!(
+                LocalDependencyKey::stored_producer(original.descriptor_json(), Some(&changed))
+                    .unwrap()
+                    .matches_request
+            );
         }
+    }
+
+    #[test]
+    fn historical_and_current_stores_match_selected_tool_bytes_and_order() -> Result<()> {
+        let receipt: NamedNfrtInvocationInput =
+            facet_json::from_str(include_str!("fixtures/derived-contract-26.json"))?;
+        let stored = key(receipt.clone(), None);
+        let legacy = stored.fixture_v1_descriptor()?;
+        let mut request = receipt;
+        request.source_lock_sha256 = sha256(b"unrelated project change");
+        request.supplement_sha256 = sha256(b"selected pins in the child supplement");
+        for descriptor in [legacy.as_str(), stored.descriptor_json()] {
+            let accepts = |recipe| -> Result<bool> {
+                Ok(
+                    LocalDependencyKey::stored_producer(descriptor, Some(&key(recipe, None)))?
+                        .matches_request,
+                )
+            };
+            assert!(accepts(request.clone())?);
+            for coord in [
+                "net.neoforged:neoform:26.1.2-1@zip",
+                "net.neoforged:neoforge:26.1.2.72:userdev",
+                "net.neoforged.jst:jst-cli-bundle:2.0.8",
+            ] {
+                let mut changed = request.clone();
+                let artifact = changed
+                    .inputs
+                    .iter_mut()
+                    .find(|input| input.coordinate.as_deref() == Some(coord))
+                    .unwrap();
+                artifact.full_sha256 = sha256(b"changed producer input");
+                assert!(!accepts(changed)?, "{coord}");
+            }
+            let mut reordered = request.clone();
+            let function = reordered
+                .functions
+                .iter_mut()
+                .find(|f| f.classpath.len() > 1)
+                .unwrap();
+            function.classpath.swap(0, 1);
+            assert!(!accepts(reordered)?);
+        }
+        Ok(())
     }
 
     #[test]
     fn actual_recipe_pin_order_and_compiler_changes_invalidate_dependency_key() {
         let original = key(fixture_receipt(), None);
-        for field in 0..9 {
+        for field in 2..9 {
             let mut changed = fixture_receipt();
             match field {
-                0 => changed.source_lock_sha256 = sha256(b"different lock"),
-                1 => changed.supplement_sha256 = sha256(b"different child supplement"),
                 2 => changed.inputs[0].full_sha256 = sha256(b"different input bytes"),
                 3 => changed.compiler_release = 18,
                 4 => changed.joined_steps_json.push("{}".to_owned()),
@@ -373,7 +522,11 @@ mod tests {
             key.descriptor_json()
         );
         descriptor.producer_format_revision += 1;
-        let next = sha256(facet_json::to_string(&descriptor).unwrap().as_bytes());
-        assert_ne!(next.trim_start_matches("sha256:"), key.digest());
+        let raw = facet_json::to_string(&descriptor).unwrap();
+        assert!(
+            !LocalDependencyKey::stored_producer(&raw, Some(&key))
+                .unwrap()
+                .matches_request
+        );
     }
 }

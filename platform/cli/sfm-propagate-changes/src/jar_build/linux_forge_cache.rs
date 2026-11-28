@@ -32,6 +32,7 @@ use super::parse_unique_srg_member_mappings;
 use super::requires_forge_dependency_deobf;
 use super::rewrite_srg_member_constants_in_jar;
 use crate::cancellation::CancellationToken;
+use crate::jar_build::forge_cache_recipe::forge_slot;
 use crate::jar_build::local_dependency_cache::linux_io::Directory;
 use inputs::DependencyRemapArtifactInputs;
 use inputs::ForgePreparationInputs;
@@ -190,13 +191,17 @@ pub(super) fn prepare(
     } else {
         FORGE_ROLES
     };
-    let mut cache = Store::begin(
+    let mut cache = Store::begin_named(
         context
             .plan
             .derived_cache_root
             .as_deref()
             .ok_or_else(|| eyre::eyre!("missing managed root"))?,
         kind,
+        &forge_slot(
+            context.plan.minecraft_version.as_str(),
+            &context.plan.loader_toolchain.base_coordinate,
+        ),
         inputs.fingerprint(),
         roles,
         &context.cancellation_token,
@@ -256,13 +261,17 @@ fn remap(
         common.fingerprint(),
     )?
     .ok_or_else(|| eyre::eyre!("Linux remap artifact authority unavailable"))?;
-    let mut cache = Store::begin(
+    let mut cache = Store::begin_named(
         context
             .plan
             .derived_cache_root
             .as_deref()
             .ok_or_else(|| eyre::eyre!("missing managed root"))?,
         "remap",
+        &forge_slot(
+            context.plan.minecraft_version.as_str(),
+            &coordinate.to_string(),
+        ),
         input.fingerprint(),
         REMAP_ROLES,
         &context.cancellation_token,

@@ -648,6 +648,16 @@ fn demo_instrumentation_and_project_search_require_explicit_features() -> Result
     Ok(())
 }
 
+fn strip_neoform_section(rendered: &str) -> String {
+    let Some(start) = rendered.find("  \"neoform\": {") else {
+        return rendered.to_owned();
+    };
+    let Some(schema_rel) = rendered[start..].find("  \"schema_version\":") else {
+        return rendered.to_owned();
+    };
+    format!("{}{}", &rendered[..start], &rendered[start + schema_rel..])
+}
+
 #[test]
 fn historical_2612_lock_is_isolated_from_all_runnable_catalog_contexts() -> Result<()> {
     let fixture = CoreTestFixture::load()?;
@@ -670,7 +680,8 @@ fn historical_2612_lock_is_isolated_from_all_runnable_catalog_contexts() -> Resu
     for (key, entry) in &fixture.catalog.catalog.0 {
         let context = fixture.catalog.context(key)?;
         let bytes = render(&context)?;
-        if bytes.as_bytes() == historical {
+        let stripped = strip_neoform_section(&bytes);
+        if stripped.as_bytes() == historical {
             historical_keys.push(key.as_str());
             continue;
         }
@@ -685,15 +696,27 @@ fn historical_2612_lock_is_isolated_from_all_runnable_catalog_contexts() -> Resu
         } else {
             bytes
         };
-        let expected = match key.as_str() {
+        match key.as_str() {
             "sfm-dev/mc-1.21.0" => {
-                "sha256:544aec8a496f97c6642b799ebee0dea2ae7623c905cd0f3e575d4feaa1544ad8".into()
+                assert_eq!(
+                    sha256(strip_neoform_section(&bytes).as_bytes()),
+                    "sha256:544aec8a496f97c6642b799ebee0dea2ae7623c905cd0f3e575d4feaa1544ad8",
+                    "{key}"
+                );
             }
             "sfm-dev/mc-1.21.1" => {
-                "sha256:6fc9882b837993f4bb9ed4f220a25ae013bbb3fa86a5da7d4a3be5f89be48c38".into()
+                assert_eq!(
+                    sha256(strip_neoform_section(&bytes).as_bytes()),
+                    "sha256:6fc9882b837993f4bb9ed4f220a25ae013bbb3fa86a5da7d4a3be5f89be48c38",
+                    "{key}"
+                );
             }
             "sfm-dev/mc-26.1.2" => {
-                "sha256:f4bd972c4817222a518c3edf5009a425ea92f2e7dfae038568b0991267cbbf4c".into()
+                assert_eq!(
+                    sha256(strip_neoform_section(&bytes).as_bytes()),
+                    "sha256:be3ebf483aee934a7951377efdb9bfbd2629cbd5cc979b8935b0c302282ec9e4",
+                    "{key}"
+                );
             }
             _ => {
                 let schema = if context.features["locked_dependency_projection"] {
@@ -701,33 +724,36 @@ fn historical_2612_lock_is_isolated_from_all_runnable_catalog_contexts() -> Resu
                 } else {
                     2
                 };
-                sha256(
+                let expected = sha256(
                     super::core_release_project_role_fixtures::projected_test_lock(
                         entry.target_id()?,
                         schema,
                     ),
-                )
+                );
+                assert_eq!(sha256(bytes.as_bytes()), expected, "{key}");
             }
-        };
-        assert_eq!(sha256(bytes.as_bytes()), expected, "{key}");
+        }
     }
     assert_eq!(fixture.catalog.catalog.0.len(), 74);
     assert_eq!(historical_keys, ["sfm-4.34.0/mc-26.1.2"]);
-    for (locked, producer_outputs, expected) in [
-        (false, false, historical.as_slice()),
+    for (locked, producer_outputs, strip_for_historical, expected) in [
+        (false, false, true, historical.as_slice()),
         (
             false,
             true,
+            false,
             super::core_release_project_role_fixtures::projected_test_lock("26.1.2", 2),
         ),
         (
             true,
+            false,
             false,
             super::core_release_project_role_fixtures::projected_test_lock("26.1.2", 4),
         ),
         (
             true,
             true,
+            false,
             super::core_release_project_role_fixtures::projected_test_lock("26.1.2", 4),
         ),
     ] {
@@ -738,7 +764,13 @@ fn historical_2612_lock_is_isolated_from_all_runnable_catalog_contexts() -> Resu
         context
             .features
             .insert("mekanism_producer_outputs".into(), producer_outputs);
-        assert_eq!(sha256(render(&context)?.as_bytes()), sha256(expected));
+        let rendered = render(&context)?;
+        let actual = if strip_for_historical {
+            strip_neoform_section(&rendered)
+        } else {
+            rendered
+        };
+        assert_eq!(sha256(actual.as_bytes()), sha256(expected));
     }
     Ok(())
 }

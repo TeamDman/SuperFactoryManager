@@ -20,13 +20,6 @@ use std::thread::spawn;
 use std::time::Duration;
 use std::time::Instant;
 
-// Worlds, descriptors and outputs are created only in disposable container storage.
-// /work must be writable for UID 10001; no host or volume mount is required.
-pub(super) const ENTRYPOINT: &str = r#"#!/bin/sh
-set -eu
-exec /usr/bin/python3 /opt/sfm/runtime_launch.py "$@"
-"#;
-
 pub(super) fn dockerfile(
     contract: &LinuxToolchainLock,
     request: &ContainerBuildRequest,
@@ -53,31 +46,25 @@ SHELL ["/usr/bin/setpriv", "--no-new-privs", "/bin/sh", "-c"]
 USER root
 {cache_copy}
 COPY --chown=10001:10001 snapshot/ /work/
-COPY --chown=10001:10001 runtime_pack.py runtime_launch.py entrypoint.sh junit_job.py /opt/sfm/
+COPY --chown=0:0 --chmod=0755 tools/sfm-propagate-changes /opt/sfm/cargo/bin/sfm-propagate-changes
 USER 10001:10001
 ENV JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64 SFM_PROPAGATE_CHANGES_HOME=/work/.sfm-config SFM_PROPAGATE_CHANGES_CACHE=/work/.sfm-cache
 WORKDIR /work
-RUN printf '/platform/minecraft/projections/sfm-dev/\n' > .gitignore && git init -q -b container-snapshot && git add .gitignore platform && git -c user.name=SFM -c user.email=container@example.invalid commit -q -m snapshot
+RUN printf '/platform/minecraft/projections/{projection}/\n' > .gitignore && git init -q -b container-snapshot && git add .gitignore platform && git -c user.name=SFM -c user.email=container@example.invalid commit -q -m snapshot
 RUN mkdir -p platform/cli/sfm/target/debug && cp /opt/sfm/cargo/bin/sfm platform/cli/sfm/target/debug/sfm
-RUN set -eu; test $(df -Pk / | tail -1 | awk '{{print $4}}') -gt 8388608; status=0; /opt/sfm/cargo/bin/sfm-propagate-changes puppet run game_test_orbit_capture --dry-run --repo-root /work --projection '{}' --game-test sfm:move_1_stack_direct --java-home "$JAVA_HOME" --require-portable-artifacts || status=$?; if test "$status" != 0; then find platform/minecraft/projections/sfm-dev -name 'javac-*.log' -type f -exec tail -n 100 {{}} \;; fi; exit "$status"
-RUN mkdir -p test-receipts; status=0; /opt/sfm/cargo/bin/sfm-propagate-changes run compile --repo-root /work --projection '{}' --java-home "$JAVA_HOME" --require-portable-artifacts > test-receipts/junit-compile.log 2>&1 || status=$?; printf '{{"source_set":"JUnit","compiled":%s,"exit_code":%s}}\n' "$([ "$status" = 0 ] && echo true || echo false)" "$status" > test-receipts/junit-compile.json; tail -n 20 test-receipts/junit-compile.log; if test "$status" != 0; then find platform/minecraft/projections/sfm-dev -name 'javac-test.log' -type f -exec cp {{}} test-receipts/javac-test.log \; -exec tail -n 100 {{}} \;; fi; exit "$status"
+RUN set -eu; test $(df -Pk / | tail -1 | awk '{{print $4}}') -gt 8388608; status=0; /opt/sfm/cargo/bin/sfm-propagate-changes puppet run game_test_orbit_capture --dry-run --repo-root /work --projection '{}' --game-test sfm:move_1_stack_direct --java-home "$JAVA_HOME" --require-portable-artifacts || status=$?; if test "$status" != 0; then find platform/minecraft/projections/{projection} -name 'javac-*.log' -type f -exec tail -n 100 {{}} \;; fi; exit "$status"
+RUN mkdir -p test-receipts; status=0; /opt/sfm/cargo/bin/sfm-propagate-changes run compile --repo-root /work --projection '{}' --java-home "$JAVA_HOME" --require-portable-artifacts > test-receipts/junit-compile.log 2>&1 || status=$?; printf '{{"source_set":"JUnit","compiled":%s,"exit_code":%s}}\n' "$([ "$status" = 0 ] && echo true || echo false)" "$status" > test-receipts/junit-compile.json; tail -n 20 test-receipts/junit-compile.log; if test "$status" != 0; then find platform/minecraft/projections/{projection} -name 'javac-test.log' -type f -exec cp {{}} test-receipts/javac-test.log \; -exec tail -n 100 {{}} \;; fi; exit "$status"
 FROM game-prep AS runtime-pack
-RUN python3 /opt/sfm/runtime_pack.py
-FROM runtime-pack AS config-seed
-COPY config_seed.py config_seed_data.py /opt/sfm/
-RUN python3 /opt/sfm/config_seed.py --manifest /work/.runtime-game/runtime-manifest.json --destination /work/config-stage
+RUN /opt/sfm/cargo/bin/sfm-propagate-changes container pack-runtime '{projection}'
 FROM scratch AS runtime
-COPY --from=runtime-pack --chown=0:0 /work/.runtime-root/ /
-COPY --from=runtime-pack --chown=10001:10001 /work/.runtime-game/ /work/
-COPY --from=config-seed --chown=10001:10001 /work/config-stage/ /work/
-COPY --from=config-seed /opt/sfm/config_seed.py /opt/sfm/config_seed_data.py /opt/sfm/
-COPY --from=game-prep /opt/sfm/entrypoint.sh /opt/sfm/entrypoint.sh
+COPY --from=runtime-pack --chown=0:0 /work/.runtime-pack/root/ /
+COPY --from=runtime-pack --chown=10001:10001 /work/.runtime-pack/game/ /work/
 ENV JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64 HOME=/work/.home PATH=/usr/bin:/bin:/usr/lib/jvm/java-17-openjdk-amd64/bin:/opt/sfm/cargo/bin
 USER 10001:10001
 WORKDIR /work
 SHELL ["/usr/bin/setpriv", "--no-new-privs", "/bin/sh", "-c"]
 RUN LIBGL_ALWAYS_SOFTWARE=true GALLIUM_DRIVER=llvmpipe LP_NUM_THREADS=2 xvfb-run -a -e /work/graphics-preflight.errors glxinfo -B > /work/graphics-preflight.log && grep -q llvmpipe /work/graphics-preflight.log
-ENTRYPOINT ["/bin/sh", "/opt/sfm/entrypoint.sh"]
+ENTRYPOINT ["/opt/sfm/cargo/bin/sfm-propagate-changes", "container", "launch-runtime"]
 CMD ["{}", "sfm:move_1_stack_direct"]
 FROM {} AS developer
 SHELL ["/usr/bin/setpriv", "--no-new-privs", "/bin/sh", "-c"]
@@ -90,15 +77,14 @@ COPY --from=game-prep --chown=10001:10001 /work/examples/ /work/examples/
 COPY --from=game-prep --chown=10001:10001 /work/docs/ /work/docs/
 COPY --from=game-prep --chown=10001:10001 /work/test-receipts/ /work/test-receipts/
 COPY --from=game-prep --chown=10001:10001 /work/container-inputs.json /work/container-inputs.json
-COPY --from=config-seed --chown=10001:10001 /work/config-stage/ /work/
-COPY --from=config-seed /opt/sfm/config_seed.py /opt/sfm/config_seed_data.py /opt/sfm/
-COPY --from=game-prep /opt/sfm/runtime_launch.py /opt/sfm/entrypoint.sh /opt/sfm/junit_job.py /opt/sfm/
+COPY --from=runtime-pack --chown=10001:10001 /work/.runtime-pack/game/runtime-manifest.json /work/runtime-manifest.json
+COPY --from=game-prep /opt/sfm/cargo/bin/sfm-propagate-changes /opt/sfm/cargo/bin/sfm-propagate-changes
 USER 10001:10001
 RUN mkdir -p /work/.home /work/.sfm-config
 ENV JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64 SFM_PROPAGATE_CHANGES_HOME=/work/.sfm-config SFM_PROPAGATE_CHANGES_CACHE=/work/.sfm-cache HOME=/work/.home PATH=/usr/local/cargo/bin:/usr/bin:/bin:/usr/lib/jvm/java-17-openjdk-amd64/bin:/opt/sfm/cargo/bin
 USER 10001:10001
 WORKDIR /work
-ENTRYPOINT ["/bin/sh", "/opt/sfm/entrypoint.sh"]
+ENTRYPOINT ["/opt/sfm/cargo/bin/sfm-propagate-changes", "container", "launch-runtime"]
 CMD ["{}", "sfm:move_1_stack_direct"]
 FROM localhost/sfm-graphics@sha256:9f7f1c4b8cbb7452c3fa5bb30822ee112f6ea446e2f391e7e45ee20b13217b84 AS agent-sdks
 SHELL ["/usr/bin/setpriv", "--no-new-privs", "/bin/sh", "-c"]
@@ -112,16 +98,15 @@ COPY --chown=0:0 snapshot/platform/minecraft/core-liquid-template/ /opt/sfm/cata
 COPY --chown=0:0 snapshot/platform/minecraft/projections.json /opt/sfm/catalog/platform/minecraft/
 COPY --chown=0:0 snapshot/platform/minecraft/build-configuration/ /opt/sfm/catalog/platform/minecraft/build-configuration/
 COPY --chown=0:0 snapshot/support-readiness.json /opt/sfm/catalog/support-readiness.json
-COPY --chown=0:0 support_agent.py /opt/sfm/support_agent.py
 COPY --from=game-prep --chown=0:0 /opt/sfm/cargo/bin/sfm /opt/sfm/cargo/bin/sfm
-RUN chmod 0755 /opt/sfm/cargo/bin/sfm && python3 -c 'import hashlib,json,pathlib; root=pathlib.Path("/work/platform/cli/sfm"); sources=[p for p in root.rglob("*") if p.is_file() and (p.suffix in (".rs",".py",".java") or p.name in ("Cargo.toml","Cargo.lock","build.rs")) and "target" not in p.parts]; identity="sha256:"+hashlib.sha256(json.dumps({{str(p.relative_to(root)):hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(sources)}},sort_keys=True).encode()).hexdigest(); binary=pathlib.Path("/opt/sfm/cargo/bin/sfm"); pathlib.Path("/opt/sfm/control-cli-pin.json").write_text(json.dumps({{"schema":"sfm:container_control_cli@1","executable":str(binary),"sha256":"sha256:"+hashlib.sha256(binary.read_bytes()).hexdigest(),"source_identity":identity}}))'
+RUN chmod 0755 /opt/sfm/cargo/bin/sfm && /opt/sfm/cargo/bin/sfm-propagate-changes container pin-control-cli
 ENV SFM_CONTAINER_CONTROL_CLI_MANIFEST=/opt/sfm/control-cli-pin.json
 USER 10001:10001
 RUN mkdir -p /work/agent-sessions
-ENTRYPOINT ["/usr/bin/setpriv", "--no-new-privs", "/usr/bin/python3", "/opt/sfm/support_agent.py"]
+ENTRYPOINT ["/usr/bin/setpriv", "--no-new-privs", "/opt/sfm/cargo/bin/sfm-propagate-changes", "--output-format", "json", "container", "support-agent"]
 CMD ["list"]
 FROM developer AS tests
-ENTRYPOINT ["/usr/bin/setpriv", "--no-new-privs", "/usr/bin/timeout", "900s", "/usr/bin/python3", "/opt/sfm/junit_job.py"]
+ENTRYPOINT ["/usr/bin/setpriv", "--no-new-privs", "/usr/bin/timeout", "900s", "/opt/sfm/cargo/bin/sfm-propagate-changes", "container", "junit-job"]
 CMD ["{}"]
 "#,
         contract.base_image,
@@ -130,7 +115,8 @@ CMD ["{}"]
         request.projection,
         contract.base_image,
         request.projection,
-        request.projection
+        request.projection,
+        projection = request.projection
     ))
 }
 

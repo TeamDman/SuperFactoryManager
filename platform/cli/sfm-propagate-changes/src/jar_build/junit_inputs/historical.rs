@@ -2,10 +2,10 @@
 //! Frozen product locks and the production resolver remain unchanged.
 use super::super::BuildPlan;
 use super::identity;
-use super::source_lock::SourceLock;
 use super::target_report::TargetReport;
 use crate::source_projection::projection_definition::SUPPORTED_TARGETS;
 use crate::source_projection::projection_environment::ProjectionEnvironment;
+use std::collections::BTreeMap;
 
 const TARGETS: [&str; 9] = [
     "1.19.2", "1.19.4", "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21.0", "1.21.1",
@@ -62,13 +62,23 @@ pub(super) fn verify_pins(plan: &BuildPlan, authority: &TargetReport) -> eyre::R
             && authority.closure_complete,
         "historical JUnit authority target/version differs from its actual source owner"
     );
-    let source: SourceLock =
-        facet_json::from_slice(project.dependencies().raw_source_lock_bytes())?;
-    verify_product_pin_overlap(&source, authority)
+    let pins = super::authority::collect_pin_map(
+        project
+            .dependencies()
+            .original_lock()
+            .artifacts
+            .iter()
+            .filter_map(|artifact| {
+                Some((artifact.coordinate.as_deref()?, artifact.hash.to_string()))
+            }),
+    )?;
+    verify_product_pin_overlap(&pins, authority)
 }
 
-fn verify_product_pin_overlap(source: &SourceLock, authority: &TargetReport) -> eyre::Result<()> {
-    let pins = super::authority::pin_map(source)?;
+fn verify_product_pin_overlap(
+    pins: &BTreeMap<String, String>,
+    authority: &TargetReport,
+) -> eyre::Result<()> {
     // Absence of a test-only transitive (such as Javassist) is valid. A product
     // pin for the same exact coordinate may never be silently overridden.
     for pin in authority

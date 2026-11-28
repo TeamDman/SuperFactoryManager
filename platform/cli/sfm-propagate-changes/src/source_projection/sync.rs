@@ -123,6 +123,12 @@ pub struct ProjectedArtifact {
     pub overlay: Option<String>,
 }
 
+impl AsRef<[u8]> for ProjectedArtifact {
+    fn as_ref(&self) -> &[u8] {
+        &self.output_bytes
+    }
+}
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum SyncMode {
     /// Report changes without writing. Conflicts are still errors.
@@ -306,7 +312,7 @@ pub(super) fn stale_catalog_java(
             || entry
                 .path()
                 .extension()
-                .is_none_or(|extension| extension != "java")
+                .is_none_or(|extension| !extension.eq_ignore_ascii_case("java"))
         {
             continue;
         }
@@ -318,16 +324,25 @@ pub(super) fn stale_catalog_java(
         if artifacts.contains_key(&relative) || omitted.contains(&relative) {
             continue;
         }
-        let mut prefix = Vec::new();
-        fs::File::open(entry.path())?
-            .take(super::inputs::GENERATED_BANNER.len() as u64)
-            .read_to_end(&mut prefix)?;
-        if prefix == super::inputs::GENERATED_BANNER.as_bytes() {
+        if has_generated_banner(entry.path())? {
             stale.push(relative);
         }
     }
     stale.sort();
     Ok(stale)
+}
+
+pub(super) fn has_generated_banner(path: &Path) -> Result<bool> {
+    let mut prefix = [0_u8; super::inputs::GENERATED_BANNER.len() + 3];
+    let length = std::io::copy(
+        &mut super::core_inputs::open_nofollow(path)?.take(prefix.len() as u64),
+        &mut prefix.as_mut_slice(),
+    )? as usize;
+    let prefix = &prefix[..length];
+    Ok(prefix
+        .strip_prefix(b"\xef\xbb\xbf")
+        .unwrap_or(prefix)
+        .starts_with(super::inputs::GENERATED_BANNER.as_bytes()))
 }
 
 /// Check only known output paths. Missing outputs need no file reads.

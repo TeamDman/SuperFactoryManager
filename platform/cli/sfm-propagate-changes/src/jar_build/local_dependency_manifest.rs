@@ -1,6 +1,7 @@
 //! Historical local developer-cache record; never a fresh execution permit.
 
 use super::local_dependency_key::LocalDependencyKey;
+use super::local_dependency_key::StoredProducer;
 use super::nfrt_launch_contract::PreparedNfrtInvocationInput;
 use crate::source_projection::nfrt_producer_output_receipt::NfrtProducerOutputReceipt;
 use crate::source_projection::promotion::validate_relative_path;
@@ -39,7 +40,7 @@ impl LocalDependencyManifest {
         key.matches_prepared(prepared)?;
         let manifest = Self {
             schema: SCHEMA.to_owned(),
-            key: key.digest(),
+            key: key.directory_name(),
             key_descriptor_json: key.descriptor_json().to_owned(),
             production_contract_sha256: prepared.contract_identity(),
             production_origin: ORIGIN.to_owned(),
@@ -55,23 +56,69 @@ impl LocalDependencyManifest {
 
     pub(super) fn validate(&self, key: &LocalDependencyKey) -> Result<()> {
         ensure!(
-            self.key == key.digest() && self.key_descriptor_json == key.descriptor_json(),
-            "Local dependency manifest input descriptor differs"
+            self.matches_inputs(&key.directory_name(), Some(key))?,
+            "Local dependency manifest producer inputs differ"
         );
-        let (recipe, lock, sdk) = key.producer_binding();
-        self.validate_receipts(recipe, lock, sdk)
+        Ok(())
     }
 
-    pub(super) fn validate_stored_key(&self, directory_name: &str) -> Result<()> {
+    pub(super) fn matches_inputs(
+        &self,
+        directory: &str,
+        request: Option<&LocalDependencyKey>,
+    ) -> Result<bool> {
+        if let Some(key) = request
+            && directory == self.key
+            && self.key == key.directory_name()
+            && self.key_descriptor_json == key.descriptor_json()
+        {
+            let (recipe, lock, sdk) = key.producer_binding();
+            self.validate_receipts(recipe, lock, sdk)?;
+            return Ok(true);
+        }
+
+        let producer = LocalDependencyKey::stored_producer(&self.key_descriptor_json, request)?;
+        self.validate_producer(directory, &producer, request.is_none())?;
+        Ok(request.is_none() || producer.matches_request)
+    }
+
+    pub(super) fn migration_destination(&self, directory: &str) -> Result<String> {
+        let producer = LocalDependencyKey::stored_producer(&self.key_descriptor_json, None)?;
+        self.validate_producer(directory, &producer, true)?;
+        Ok(producer.directory)
+    }
+
+    fn validate_producer(
+        &self,
+        directory: &str,
+        producer: &StoredProducer,
+        doctor: bool,
+    ) -> Result<()> {
+        let legacy = self.key.len() == 64
+            && self
+                .key
+                .bytes()
+                .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b));
         ensure!(
-            self.key == directory_name
-                && sha256(self.key_descriptor_json.as_bytes())
-                    == format!("sha256:{directory_name}"),
+            (self.key == producer.directory || legacy)
+                && (directory == producer.directory
+                    || (legacy && directory == self.key)
+                    || super::neoform_cache_maintenance::previous_generation(
+                        &producer.directory,
+                        directory
+                    )),
             "Stored dependency descriptor differs from its cache key"
         );
-        let (recipe, lock, sdk) =
-            LocalDependencyKey::stored_recipe_binding(&self.key_descriptor_json)?;
-        self.validate_receipts(&recipe, &lock, &sdk)
+        // The doctor and migration authenticate the old hashed directory name. Normal
+        // reads from the named store compare the producer inputs directly.
+        if legacy && (doctor || directory == self.key) {
+            ensure!(
+                sha256(self.key_descriptor_json.as_bytes()).trim_start_matches("sha256:")
+                    == self.key,
+                "Legacy dependency descriptor differs from its recorded key"
+            );
+        }
+        self.validate_receipts(&producer.recipe, &producer.lock, &producer.sdk)
     }
 
     fn validate_receipts(&self, recipe: &str, lock: &str, sdk: &str) -> Result<()> {
@@ -197,7 +244,7 @@ pub(super) fn fixture_manifest(
     });
     LocalDependencyManifest {
         schema: SCHEMA.to_owned(),
-        key: key.digest(),
+        key: key.directory_name(),
         key_descriptor_json: key.descriptor_json().to_owned(),
         production_contract_sha256: scope.prepared_contract_sha256,
         production_origin: ORIGIN.to_owned(),
@@ -231,8 +278,8 @@ mod tests {
         for field in 0..5 {
             let mut changed = fixture_manifest(&key, b"classes", b"sources");
             match field {
-                0 => changed.key = "0".repeat(64),
-                1 => changed.key_descriptor_json.push(' '),
+                0 => changed.key = "wrong-slot".to_owned(),
+                1 => changed.key_descriptor_json = String::from("{"),
                 2 => changed.classes_bytes += 1,
                 3 => changed.sources_sha256 = sha256(b"tampered source output"),
                 _ => changed.production_contract_sha256 = sha256(b"foreign contract"),

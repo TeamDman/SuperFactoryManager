@@ -74,6 +74,7 @@ use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
 use chrono::Local;
 use color_eyre::owo_colors::OwoColorize;
 use eyre::Context;
+use crate::toolchain_lockfile_schema::neoform::NeoformToolchain;
 use facet::Facet;
 use rayon::prelude::*;
 use reqwest::StatusCode;

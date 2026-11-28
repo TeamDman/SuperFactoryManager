@@ -15,6 +15,7 @@ use super::forge_preparation_cache::managed_remap_receipt::MissingSeal;
 use super::rewrite_srg_member_constants_in_jar;
 use crate::artifact_lock::ArtifactReadLock;
 use crate::cancellation::CancellationToken;
+use crate::jar_build::forge_cache_recipe::forge_slot;
 use crate::jar_build::nfrt_preparation_phase::NfrtPreparationPhase;
 use attempt::DependencyRemapAttempt;
 use std::collections::BTreeMap;
@@ -50,15 +51,19 @@ pub(super) fn execute<'a>(
         return decline(coordinate, "input_capability", legacy);
     };
     let fingerprint = inputs.fingerprint();
-    let key = fingerprint
-        .strip_prefix("sha256:")
-        .filter(|key| key.len() == 64 && key.bytes().all(|b| b.is_ascii_hexdigit()))
-        .ok_or_else(|| eyre::eyre!("Invalid dependency remap key"))?;
+    let slot = forge_slot(context.plan.minecraft_version.as_str(), coordinate);
+    let key = slot.as_str();
     let base = forge_preparation_cache::preparation_root(
         &context.plan.minecraft_dir,
         context.plan.derived_cache_root.as_deref(),
     )
     .join("dependency-remap-v1");
+    forge_preparation_cache::adopt_legacy_directory(
+        &base,
+        key,
+        fingerprint,
+        &context.cancellation_token,
+    )?;
     let Some((_verified_base, _base_ancestry)) =
         forge_preparation_cache::make_held_directory(&base)?
     else {
@@ -296,6 +301,7 @@ pub(super) fn hold_for_runtime(
     );
     hold_cached_remap(
         &cache_root,
+        &forge_slot(context.plan.minecraft_version.as_str(), coordinate),
         inputs.fingerprint(),
         &context.cancellation_token,
         missing_seal,
@@ -305,11 +311,13 @@ pub(super) fn hold_for_runtime(
 
 pub(super) fn hold_published_remap(
     cache_root: &Path,
+    slot: &str,
     fingerprint: &str,
     cancellation: &CancellationToken,
 ) -> eyre::Result<Option<HeldDependencyRemapJar>> {
     hold_cached_remap(
         cache_root,
+        slot,
         fingerprint,
         cancellation,
         MissingSeal::Decline,
@@ -319,17 +327,15 @@ pub(super) fn hold_published_remap(
 
 fn hold_cached_remap(
     cache_root: &Path,
+    key: &str,
     fingerprint: &str,
     cancellation: &CancellationToken,
     missing_seal: MissingSeal,
     check: &impl Fn() -> eyre::Result<()>,
 ) -> eyre::Result<Option<HeldDependencyRemapJar>> {
     check()?;
-    let key = fingerprint
-        .strip_prefix("sha256:")
-        .filter(|key| key.len() == 64 && key.bytes().all(|b| b.is_ascii_hexdigit()))
-        .ok_or_else(|| eyre::eyre!("Invalid dependency remap key"))?;
     let base = cache_root.join("dependency-remap-v1");
+    forge_preparation_cache::adopt_legacy_directory(&base, key, fingerprint, cancellation)?;
     let Some((base, _base_ancestry)) = forge_preparation_cache::hold_existing_directory(&base)?
     else {
         return Ok(None);

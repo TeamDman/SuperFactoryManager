@@ -3,6 +3,8 @@
 //! Entries are immutable once recorded. Incomplete/damaged entries are retained;
 //! a later successful production gets another bounded entry, never an overwrite.
 
+use crate::cancellation::CancellationToken;
+use crate::jar_build::forge_cache_recipe::forge_slot;
 use std::fmt;
 use std::io::Error as IoError;
 use std::io::ErrorKind;
@@ -231,15 +233,15 @@ pub(super) fn hold_dev_jar_for_run(
         return Ok(None);
     };
     let base = store_base_path(context, "forge")?;
+    let fingerprint = inputs.fingerprint();
+    let key = forge_slot(
+        context.plan.minecraft_version.as_str(),
+        &context.plan.loader_toolchain.base_coordinate,
+    );
+    adopt_legacy_directory(&base, &key, fingerprint, &context.cancellation_token)?;
     let Some((base, _base_ancestry)) = hold_existing_directory(&base)? else {
         return Ok(None);
     };
-    let fingerprint = inputs.fingerprint();
-    let key = fingerprint.trim_start_matches("sha256:");
-    eyre::ensure!(
-        key.len() == 64 && key.bytes().all(|byte| byte.is_ascii_hexdigit()),
-        "Invalid Forge runtime preparation key"
-    );
     let outputs = output_paths(context, "forge")?;
     let mappings = selected_restore_outputs("forge", false, &outputs)
         .into_iter()
@@ -259,7 +261,7 @@ pub(super) fn hold_dev_jar_for_run(
         mappings.as_slice()
     };
     let held = restore_held_dev_jar(
-        &base.join(key),
+        &base.join(&key),
         fingerprint,
         &context.plan.cache_dir,
         mappings,
@@ -292,12 +294,21 @@ pub(super) fn hold_preparation_for_run(
             break;
         };
         let base = store_base_path(context, kind)?;
+        let key = forge_slot(
+            context.plan.minecraft_version.as_str(),
+            &context.plan.loader_toolchain.base_coordinate,
+        );
+        adopt_legacy_directory(
+            &base,
+            &key,
+            inputs.fingerprint(),
+            &context.cancellation_token,
+        )?;
         let Some((base, _ancestry)) = hold_existing_directory(&base)? else {
             break;
         };
-        let key = inputs.fingerprint().trim_start_matches("sha256:");
         let held =
-            hold_shared_preparation(&base.join(key), inputs.fingerprint(), kind, names, &|| {
+            hold_shared_preparation(&base.join(&key), inputs.fingerprint(), kind, names, &|| {
                 context.bail_if_cancelled()
             })?;
         inputs.recheck(context)?;
@@ -443,6 +454,12 @@ pub(super) fn execute(
         return Ok((None, None, None));
     };
     let base = store_base_path(context, kind)?;
+    let fingerprint = inputs.fingerprint();
+    let key = forge_slot(
+        context.plan.minecraft_version.as_str(),
+        &context.plan.loader_toolchain.base_coordinate,
+    );
+    adopt_legacy_directory(&base, &key, fingerprint, &context.cancellation_token)?;
     let Some((base, _base_ancestry)) = make_held_directory(&base)? else {
         eyre::ensure!(!forced_mcp, "forced MCP rebuild requires held shared store");
         tracing::info!(
@@ -453,19 +470,13 @@ pub(super) fn execute(
         legacy()?;
         return Ok((None, None, None));
     };
-    let fingerprint = inputs.fingerprint();
-    let key = fingerprint.trim_start_matches("sha256:");
-    eyre::ensure!(
-        key.len() == 64 && key.bytes().all(|b| b.is_ascii_hexdigit()),
-        "Invalid preparation key"
-    );
     let _lock = ArtifactLock::acquire_with_cancellation(
         base.join(format!("{key}.lock")),
         format!("{kind} dependency preparation {key}"),
         context.cancellation_token.clone(),
     )?;
     inputs.recheck(context)?;
-    let Some((key_root, _key_ancestry)) = make_held_directory(&base.join(key))? else {
+    let Some((key_root, _key_ancestry)) = make_held_directory(&base.join(&key))? else {
         eyre::ensure!(
             !forced_mcp,
             "forced MCP rebuild requires held key directory"
@@ -503,7 +514,7 @@ pub(super) fn execute(
         record_reused_preparation(
             context,
             kind,
-            key,
+            &key,
             retain_dev_jar,
             materialized_outputs,
             held_dev_jar.as_ref(),
@@ -528,7 +539,10 @@ fn produce_preparation(
 ) -> eyre::Result<()> {
     let forced_mcp = context.plan.rebuild_shared_mcp && kind == "mcp";
     let fingerprint = inputs.fingerprint();
-    let key = fingerprint.trim_start_matches("sha256:");
+    let key = key_root
+        .file_name()
+        .and_then(|leaf| leaf.to_str())
+        .unwrap_or(kind);
     // Never turn an old existence-only project hit into a new validated entry.
     // This route deliberately invokes the original producer with that hit disabled.
     let at = if let Some(bytes) = inputs.at_bytes() {
@@ -900,6 +914,75 @@ fn make_directory(path: &Path) -> eyre::Result<PathBuf> {
     make_held_directory(path)?
         .map(|(path, _guard)| path)
         .ok_or_else(|| eyre::eyre!("Preparation directory lease unavailable"))
+}
+
+/// Older stores named a directory with its producer fingerprint. The original entry
+/// manifests keep that fingerprint, so multiple generations can share this named slot.
+pub(super) fn adopt_legacy_directory(
+    base: &Path,
+    slot: &str,
+    fingerprint: &str,
+    cancel: &CancellationToken,
+) -> eyre::Result<()> {
+    use crate::jar_build::forge_cache_recipe::valid_store_directory;
+    use crate::jar_build::local_dependency_cache::lease_artifact_ancestors;
+    let digest = fingerprint
+        .strip_prefix("sha256:")
+        .ok_or_else(|| eyre::eyre!("Missing Forge producer digest"))?;
+    eyre::ensure!(
+        valid_store_directory(slot)
+            && digest.len() == 64
+            && digest.bytes().all(|b| b.is_ascii_hexdigit()),
+        "Invalid Forge cache directory"
+    );
+    let old = base.join(digest);
+    if !old.try_exists()? || digest == slot {
+        return Ok(());
+    }
+    let _ancestry = lease_artifact_ancestors(base)?;
+    let _legacy = ArtifactLock::acquire_with_cancellation(
+        base.join(format!("{digest}.lock")),
+        format!("migrate {digest}"),
+        cancel.clone(),
+    )?;
+    let _named = ArtifactLock::acquire_with_cancellation(
+        base.join(format!("{slot}.lock")),
+        format!("migrate {slot}"),
+        cancel.clone(),
+    )?;
+    if !old.try_exists()? {
+        return Ok(());
+    }
+    checked_directory(&old)?;
+    let destination = base.join(slot);
+    // Windows allows creating a sibling while the store is leased read-only. Renaming
+    // the whole legacy directory would request write access to that same store.
+    match fs::create_dir(&destination) {
+        Ok(()) => {}
+        Err(error) if error.kind() == ErrorKind::AlreadyExists => {}
+        Err(error) => return Err(error.into()),
+    }
+    checked_directory(&destination)?;
+    for item in fs::read_dir(&old)? {
+        cancel.bail_if_cancelled()?;
+        let item = item?;
+        let source = checked_directory(&item.path())?;
+        let name = item.file_name();
+        eyre::ensure!(
+            name.to_str().is_some_and(|s| s.starts_with("entry-")
+                && s.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')),
+            "Unexpected legacy Forge cache member"
+        );
+        let mut selected = destination.join(&name);
+        if selected.try_exists()? {
+            selected =
+                destination.join(format!("entry-migrated-{:032x}", rand::random::<u128>()));
+        }
+        fs::rename(&source, &selected)?;
+    }
+    fs::remove_dir(&old)?;
+    tracing::info!(old = digest, new = slot, "Migrated Forge dependency cache");
+    Ok(())
 }
 
 pub(super) fn make_held_directory(path: &Path) -> eyre::Result<Option<(PathBuf, DirectoryLeases)>> {

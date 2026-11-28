@@ -1,3 +1,4 @@
+use crate::toolchain_lockfile_schema::neoform::NeoformToolchain;
 use crate::jar_build::SourceBuildProvenance;
 use crate::jar_build::SourceGitProvenance;
 use crate::jar_build::hash::ContentHash;
@@ -15,6 +16,8 @@ pub(crate) const SCHEMA_VERSION: u32 = 3;
 #[derive(Clone, Debug, Eq, Facet, PartialEq)]
 pub(crate) struct ArtifactLockfileV3 {
     pub(crate) schema_version: u32,
+    #[facet(default, skip_serializing_if = Option::is_none)]
+    pub(crate) neoform: Option<NeoformToolchain>,
     pub(crate) platform: PlatformV3,
     pub(crate) policy: LockfilePolicyV3,
     pub(crate) repositories: Vec<RepositoryV3>,
@@ -1117,6 +1120,7 @@ mod tests {
 
     fn fixture() -> ArtifactLockfileV3 {
         ArtifactLockfileV3 {
+            neoform: None,
             schema_version: SCHEMA_VERSION,
             platform: PlatformV3 {
                 minecraft_dependency: "minecraft".to_string(),

@@ -27,6 +27,11 @@ impl ContainerArgs {
         homes: &InvocationHomes,
     ) -> eyre::Result<CliOutput> {
         match self.command {
+            ContainerCommand::SupportAgent(args) => args.invoke(cancellation, homes),
+            ContainerCommand::SessionController(args) => {args.invoke()?; Ok(CliOutput::none())},
+            ContainerCommand::JunitJob(args) => {args.invoke(cancellation,homes)?; Ok(CliOutput::none())},
+            ContainerCommand::MemoryProbe(args) => {args.invoke()?; Ok(CliOutput::none())},
+            ContainerCommand::PinControlCli(args) => {args.invoke()?; Ok(CliOutput::none())},
             ContainerCommand::Session(args) => {
                 let request = args.into_request(invocation)?;
                 Ok(CliOutput::facet(execute_session(&request, cancellation)?))
@@ -36,6 +41,8 @@ impl ContainerArgs {
                 let status = u8::from(!report.accepted);
                 Ok(CliOutput::facet_with_status(report, status))
             }
+            ContainerCommand::PackRuntime(args) => args.invoke(invocation, homes, cancellation),
+            ContainerCommand::LaunchRuntime(args) => args.invoke(invocation, homes, cancellation),
             ContainerCommand::Build(args) => {
                 let report = execute(&args.into_request(invocation, homes)?, cancellation)?;
                 let status = u8::from(!report.missing.is_empty()) * 2;

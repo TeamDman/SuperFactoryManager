@@ -54,6 +54,8 @@ fn fixture() -> (TargetRecipe, SourceLock, Vec<TestPin>) {
         })
         .collect();
     let mut lock = SourceLock {
+        schema_version: 2,
+        minecraft_version: "1.19.2".to_owned(),
         artifacts: pins
             .iter()
             .map(|p| SourceArtifact {
@@ -73,7 +75,6 @@ fn fixture() -> (TargetRecipe, SourceLock, Vec<TestPin>) {
         recipe_id: "synthetic".to_owned(),
         source_lock: super::source_lock_reference::SourceLockReference {
             path: "lock.json".to_owned(),
-            sha256: "synthetic".to_owned(),
         },
         role_input_hashes: Vec::new(),
         source_excludes: Vec::new(),
@@ -200,7 +201,8 @@ fn corrupt_source_authority_fails_before_cache_access() -> eyre::Result<()> {
         report
             .issues
             .iter()
-            .any(|i| i.code == "test_authority_invalid" && i.message.contains("hash mismatch"))
+            .any(|i| i.code == "test_authority_invalid"
+                && i.message.contains("invalid JUnit dependency inventory"))
     );
     assert!(!report.closure_complete);
     assert!(!cache.exists());
@@ -356,6 +358,31 @@ fn extra_and_duplicate_selected_pins_are_refused() -> eyre::Result<()> {
 }
 
 #[test]
+fn junit_authority_accepts_reformatted_inventory_and_refuses_changed_junit_pins() -> eyre::Result<()>
+{
+    let repo = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .ancestors()
+        .nth(3)
+        .unwrap();
+    let temp = tempfile::tempdir()?;
+    let source = temp.path().join(SOURCE);
+    std::fs::create_dir_all(source.parent().unwrap())?;
+    std::fs::copy(repo.join(PROVENANCE), temp.path().join(PROVENANCE))?;
+    let text = format!("{}\n", std::fs::read_to_string(repo.join(SOURCE))?);
+    std::fs::write(&source, &text)?;
+    let pins = authority::load(&mut preflight::empty_report(), temp.path())?;
+    assert_eq!(pins.len(), 24);
+    let changed = text.replace(
+        COMMON_PINS[0].1,
+        "blake3:0000000000000000000000000000000000000000",
+    );
+    assert_ne!(changed, text);
+    std::fs::write(&source, changed)?;
+    assert!(authority::load(&mut preflight::empty_report(), temp.path()).is_err());
+    Ok(())
+}
+
+#[test]
 fn corrupt_provenance_is_refused_after_valid_source_before_cache() -> eyre::Result<()> {
     let repo = Path::new(env!("CARGO_MANIFEST_DIR"))
         .ancestors()
@@ -385,7 +412,7 @@ fn reviewed_real_authority_and_all_ten_static_recipes() -> eyre::Result<()> {
         .unwrap();
     let mut report = preflight::empty_report();
     let pins = authority::load(&mut report, repo)?;
-    let raw = read_pinned(&mut report, repo, CONFIGURATION, CONFIGURATION_SHA)?;
+    let raw = read_input(&mut report, repo, CONFIGURATION, MAX_METADATA_BYTES)?;
     let config: super::configuration::Configuration = facet_json::from_slice(&raw)?;
     assert_eq!(pins.len(), 24);
     assert_eq!(config.targets.len(), 10);
@@ -619,9 +646,9 @@ fn ordered_classpaths_keep_old_root_first_tail_and_base_precedence() -> eyre::Re
             source_snapshot_identity: "fixture".to_owned(),
             java_identity: "fixture".to_owned(),
             cli_sha256: "fixture".to_owned(),
-            test_source_lock_sha256: SOURCE_SHA.to_owned(),
+            test_source_lock_sha256: sha256(b"fixture test inventory"),
             test_provenance_sha256: PROVENANCE_SHA.to_owned(),
-            configuration_sha256: CONFIGURATION_SHA.to_owned(),
+            configuration_sha256: sha256(b"fixture recipe catalog"),
             artifacts,
             annotation_processing_enabled: false,
         };

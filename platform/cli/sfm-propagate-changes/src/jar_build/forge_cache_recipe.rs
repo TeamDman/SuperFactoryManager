@@ -64,6 +64,50 @@ pub(crate) const FORGE_ARTIFACTS: &[&str] = &[
     "tool-access-transformers",
 ];
 
+/// Maven coordinates identify an artifact across worktrees and projected SFM releases.
+pub(crate) fn forge_slot(minecraft: &str, coordinate: &str) -> String {
+    use std::fmt::Write as _;
+    let mut name = String::from("mc-");
+    let parts = [minecraft, std::env::consts::ARCH, coordinate];
+    for (i, part) in parts.into_iter().enumerate() {
+        if i > 0 {
+            name.push('-');
+        }
+        for byte in part.bytes() {
+            match byte {
+                b':' => name.push('+'),
+                b'a'..=b'z' | b'A'..=b'Z' | b'0'..=b'9' | b'.' | b'-' | b'_' => {
+                    name.push(char::from(byte))
+                }
+                _ => write!(name, "%{byte:02X}").expect("String writes are infallible"),
+            }
+        }
+    }
+    if name.ends_with('.') {
+        name.push('+');
+    }
+    // Long coordinates still share a bounded directory. Full producer fingerprints
+    // in its entries distinguish versions and classifiers, including truncated names.
+    if name.len() > 160 {
+        name.truncate(150);
+        name.push_str("-long-coord");
+    }
+    name
+}
+
+pub(crate) fn valid_store_directory(name: &str) -> bool {
+    (name.len() == 64
+        && name
+            .bytes()
+            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)))
+        || (name.starts_with("mc-")
+            && name.len() <= 200
+            && !name.ends_with('.')
+            && name
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b".%+_-".contains(&b)))
+}
+
 impl RecipeJava {
     fn identity(&self) -> Result<&str> {
         let install = self

@@ -3,23 +3,14 @@
 
 const SPECIALSOURCE_RELEASE_1192_KEY: &str = "sfm-4.34.0/mc-1.19.2";
 const SPECIALSOURCE_RELEASE_1192_RECIPE: &str = "sfm:released-native-inputs/4.34.0/1.19.2@1";
-const SPECIALSOURCE_RELEASE_1192_LOCK: &str =
-    "sha256:4e25ec4540fb6feecba27836c90ec7eab6a0109bc21f193ef358c64f558567ae";
 const SPECIALSOURCE_RELEASE_1194_KEY: &str = "sfm-4.34.0/mc-1.19.4";
 const SPECIALSOURCE_RELEASE_1194_RECIPE: &str = "sfm:released-native-inputs/4.34.0/1.19.4@1";
-const SPECIALSOURCE_RELEASE_1194_LOCK: &str =
-    "sha256:ab0ad620449f524ffeaaee7db21ca4f967e34a728a1a90c51823d5eb9d0c6616";
 const SPECIALSOURCE_RELEASE_120_KEY: &str = "sfm-4.34.0/mc-1.20";
 const SPECIALSOURCE_RELEASE_120_RECIPE: &str = "sfm:released-native-inputs/4.34.0/1.20@1";
-const SPECIALSOURCE_RELEASE_120_LOCK: &str =
-    "sha256:687924ae50658639c45b17b167c25e6186cd384dd00ef0120484b5dade67b01c";
 const SPECIALSOURCE_RELEASE_1201_KEY: &str = "sfm-4.34.0/mc-1.20.1";
 const SPECIALSOURCE_RELEASE_1201_RECIPE: &str = "sfm:released-native-inputs/4.34.0/1.20.1@1";
-const SPECIALSOURCE_RELEASE_1201_LOCK: &str =
-    "sha256:7bf92855b47d5a407f03e80cc34234aedcd7312708b8a06818c840cc0dc82c8a";
-// All four exact original schema-2 locks pin these identical SpecialSource bytes.
+// The release recipe selects this shaded CLI. Its lock supplies the artifact checksum.
 const SPECIALSOURCE_REVIEWED_COORDINATE: &str = "net.md-5:SpecialSource:1.11.0:shaded";
-const SPECIALSOURCE_REVIEWED_HASH: &str = "blake3:f9134682aaae921bcef5a98a75f058145b0bf113";
 const SPECIALSOURCE_REVIEWED_MAIN: &str = "net.md_5.specialsource.SpecialSource";
 const SPECIALSOURCE_LAUNCH_CWD_LIMIT: usize = 240;
 const SPECIALSOURCE_LOCAL_FILE_LIMIT: u64 = 512 * 1024 * 1024;
@@ -31,7 +22,6 @@ struct ReviewedSpecialSourceRecipe {
     projection_key: &'static str,
     target: &'static str,
     recipe_id: &'static str,
-    source_lock_sha256: &'static str,
     failure_context: &'static str,
 }
 
@@ -58,28 +48,24 @@ fn reviewed_specialsource_recipe(key: &str) -> Option<ReviewedSpecialSourceRecip
             projection_key: SPECIALSOURCE_RELEASE_1192_KEY,
             target: "1.19.2",
             recipe_id: SPECIALSOURCE_RELEASE_1192_RECIPE,
-            source_lock_sha256: SPECIALSOURCE_RELEASE_1192_LOCK,
             failure_context: "Failed reviewed original1192 SpecialSource launch",
         }),
         SPECIALSOURCE_RELEASE_1194_KEY => Some(ReviewedSpecialSourceRecipe {
             projection_key: SPECIALSOURCE_RELEASE_1194_KEY,
             target: "1.19.4",
             recipe_id: SPECIALSOURCE_RELEASE_1194_RECIPE,
-            source_lock_sha256: SPECIALSOURCE_RELEASE_1194_LOCK,
             failure_context: "Failed reviewed original1194 SpecialSource launch",
         }),
         SPECIALSOURCE_RELEASE_120_KEY => Some(ReviewedSpecialSourceRecipe {
             projection_key: SPECIALSOURCE_RELEASE_120_KEY,
             target: "1.20",
             recipe_id: SPECIALSOURCE_RELEASE_120_RECIPE,
-            source_lock_sha256: SPECIALSOURCE_RELEASE_120_LOCK,
             failure_context: "Failed reviewed original120 SpecialSource launch",
         }),
         SPECIALSOURCE_RELEASE_1201_KEY => Some(ReviewedSpecialSourceRecipe {
             projection_key: SPECIALSOURCE_RELEASE_1201_KEY,
             target: "1.20.1",
             recipe_id: SPECIALSOURCE_RELEASE_1201_RECIPE,
-            source_lock_sha256: SPECIALSOURCE_RELEASE_1201_LOCK,
             failure_context: "Failed reviewed original1201 SpecialSource launch",
         }),
         _ => None,
@@ -95,7 +81,7 @@ fn reviewed_specialsource_project_recipe(
         return None;
     }
     // A catalog key names an output directory, not a recipe or feature set.
-    // The caller still checks the exact recipe, source lock, SDK and tool bytes.
+    // The caller checks the recipe, SDK and selected tool bytes.
     let key = match ownership.target_id.as_str() {
         "1.19.2" => SPECIALSOURCE_RELEASE_1192_KEY,
         "1.19.4" => SPECIALSOURCE_RELEASE_1194_KEY,
@@ -111,7 +97,7 @@ fn require_reviewed_specialsource_identity(
     ownership: &source_projection::catalog_owned_project::CatalogOwnedProjectReceipt,
     plan_minecraft_version: &str,
     plan_loader: &LoaderToolchainKind,
-    released_identity: (&str, &str),
+    released_recipe_id: &str,
     sdk_compiler_major: (u32, u32),
 ) -> eyre::Result<()> {
     source_projection::ProjectionName::validate(&ownership.projection_key)?;
@@ -128,7 +114,7 @@ fn require_reviewed_specialsource_identity(
             && ownership.minecraft_version == recipe.target
             && plan_minecraft_version == recipe.target
             && *plan_loader == recipe.loader_kind()
-            && released_identity == (recipe.recipe_id, recipe.source_lock_sha256)
+            && released_recipe_id == recipe.recipe_id
             && sdk_compiler_major == (17, 17),
         "reviewed SpecialSource launch requires the exact original released{} Compile recipe",
         recipe.target
@@ -608,7 +594,7 @@ impl ExecutionContext<'_> {
             ownership,
             self.plan.minecraft_version.as_str(),
             &self.plan.loader_toolchain.kind,
-            (&released.recipe_id, &prepared.receipt().source_lock_sha256),
+            &released.recipe_id,
             (self.plan.java.major_version, self.plan.java_release),
         )?;
         project.recheck(false)?;
@@ -622,10 +608,11 @@ impl ExecutionContext<'_> {
         refuse_specialsource_jvm_overrides(|name| self.plan.host.value(name))?;
         let tool = self.artifact(ArtifactId::from("tool-specialsource"))?;
         let request = prepared.coordinate(SPECIALSOURCE_REVIEWED_COORDINATE, false)?;
+        let tool_hash = resolved_artifact_hash(tool)?;
         eyre::ensure!(
             tool.coordinate.as_deref() == Some(SPECIALSOURCE_REVIEWED_COORDINATE)
-                && request.original_content_hash() == SPECIALSOURCE_REVIEWED_HASH
-                && tool.provenance.hash.to_string() == SPECIALSOURCE_REVIEWED_HASH,
+                && tool_hash == tool.provenance.hash
+                && tool_hash.to_string() == request.original_content_hash(),
             "reviewed SpecialSource tool differs from its original pin"
         );
         let coordinate_text = coordinate.to_string();
@@ -675,8 +662,6 @@ impl ExecutionContext<'_> {
             &input.cache_path,
             &self.cancellation_token,
         )?;
-        let tool_hash =
-            ContentHash::parse(SPECIALSOURCE_REVIEWED_HASH).map_err(|error| eyre::eyre!(error))?;
         let tool_file = ReviewedSpecialSourceFile::read(&tool.cache_path, &tool_hash)?;
         let input_file =
             ReviewedSpecialSourceFile::read(&input.cache_path, &input.provenance.hash)?;
@@ -970,7 +955,7 @@ mod reviewed_specialsource_launch_tests {
             &ownership,
             "1.19.2",
             &LoaderToolchainKind::ForgeGradleForge,
-            (recipe.recipe_id, recipe.source_lock_sha256),
+            recipe.recipe_id,
             (17, 17),
         )
         .unwrap();
@@ -1002,7 +987,7 @@ mod reviewed_specialsource_launch_tests {
                     owner,
                     recipe.target,
                     &recipe.loader_kind(),
-                    (recipe.recipe_id, recipe.source_lock_sha256),
+                    recipe.recipe_id,
                     (17, 17),
                 )
             };
@@ -1026,7 +1011,7 @@ mod reviewed_specialsource_launch_tests {
     }
 
     #[test]
-    fn all_reviewed_recipes_match_exact_original_lock_and_specialsource_bytes() {
+    fn all_reviewed_releases_supply_a_unique_shaded_specialsource_pin() {
         #[derive(Facet)]
         struct FrozenToolRow {
             coordinate: String,
@@ -1036,46 +1021,21 @@ mod reviewed_specialsource_launch_tests {
         struct FrozenLock {
             artifacts: Vec<FrozenToolRow>,
         }
-        let witnesses: [(&str, &[u8]); 4] = [
-            (
-                SPECIALSOURCE_RELEASE_1192_KEY,
+        for version in ["1.19.2", "1.19.4", "1.20", "1.20.1"] {
+            let bytes =
                 crate::source_projection::core_release_project_role_fixtures::projected_test_lock(
-                    "1.19.2", 2,
-                ),
-            ),
-            (
-                SPECIALSOURCE_RELEASE_1194_KEY,
-                crate::source_projection::core_release_project_role_fixtures::projected_test_lock(
-                    "1.19.4", 2,
-                ),
-            ),
-            (
-                SPECIALSOURCE_RELEASE_120_KEY,
-                crate::source_projection::core_release_project_role_fixtures::projected_test_lock(
-                    "1.20", 2,
-                ),
-            ),
-            (
-                SPECIALSOURCE_RELEASE_1201_KEY,
-                crate::source_projection::core_release_project_role_fixtures::projected_test_lock(
-                    "1.20.1", 2,
-                ),
-            ),
-        ];
-        for (key, bytes) in witnesses {
-            let recipe = reviewed_specialsource_recipe(key).unwrap();
-            assert_eq!(
-                crate::source_projection::provenance::sha256(bytes),
-                recipe.source_lock_sha256
-            );
-            let lock: FrozenLock = facet_json::from_slice(bytes).unwrap();
+                    version, 2,
+                );
+            let mut reformatted = b" \n".to_vec();
+            reformatted.extend_from_slice(bytes);
+            let lock: FrozenLock = facet_json::from_slice(&reformatted).unwrap();
             let tools = lock
                 .artifacts
                 .iter()
                 .filter(|row| row.coordinate == SPECIALSOURCE_REVIEWED_COORDINATE)
                 .collect::<Vec<_>>();
             assert_eq!(tools.len(), 1);
-            assert_eq!(tools[0].hash, SPECIALSOURCE_REVIEWED_HASH);
+            assert!(ContentHash::parse(&tools[0].hash).is_ok());
         }
     }
 
@@ -1098,7 +1058,7 @@ mod reviewed_specialsource_launch_tests {
             let validate = |ownership: &CatalogOwnedProjectReceipt,
                             plan_target: &str,
                             loader: &LoaderToolchainKind,
-                            released: (&str, &str),
+                            released: &str,
                             sdk: (u32, u32)| {
                 require_reviewed_specialsource_identity(
                     recipe,
@@ -1109,7 +1069,7 @@ mod reviewed_specialsource_launch_tests {
                     sdk,
                 )
             };
-            let released = (recipe.recipe_id, recipe.source_lock_sha256);
+            let released = recipe.recipe_id;
             assert!(
                 validate(
                     &original,
@@ -1203,17 +1163,7 @@ mod reviewed_specialsource_launch_tests {
                     &original,
                     recipe.target,
                     &LoaderToolchainKind::ForgeGradleForge,
-                    ("unknown-recipe", recipe.source_lock_sha256),
-                    (17, 17)
-                )
-                .is_err()
-            );
-            assert!(
-                validate(
-                    &original,
-                    recipe.target,
-                    &LoaderToolchainKind::ForgeGradleForge,
-                    (recipe.recipe_id, "unknown-lock"),
+                    "unknown-recipe",
                     (17, 17)
                 )
                 .is_err()
@@ -1278,7 +1228,7 @@ mod reviewed_specialsource_launch_tests {
     }
 
     #[test]
-    fn original120_adapter_does_not_accept_another_released_recipe_or_lock() {
+    fn original120_adapter_does_not_accept_another_released_recipe() {
         let recipe = reviewed_specialsource_recipe(SPECIALSOURCE_RELEASE_120_KEY).unwrap();
         let ownership = ownership_fixture(recipe);
         for other_key in [
@@ -1292,7 +1242,7 @@ mod reviewed_specialsource_launch_tests {
                     &ownership,
                     "1.20",
                     &LoaderToolchainKind::ForgeGradleForge,
-                    (other.recipe_id, other.source_lock_sha256),
+                    other.recipe_id,
                     (17, 17),
                 )
                 .is_err()
@@ -1310,11 +1260,11 @@ mod reviewed_specialsource_launch_tests {
         let validate = |owner: &CatalogOwnedProjectReceipt,
                         target: &str,
                         loader: &LoaderToolchainKind,
-                        identity: (&str, &str),
+                        identity: &str,
                         sdk: (u32, u32)| {
             require_reviewed_specialsource_identity(recipe, owner, target, loader, identity, sdk)
         };
-        let exact = (recipe.recipe_id, recipe.source_lock_sha256);
+        let exact = recipe.recipe_id;
         let loader = LoaderToolchainKind::ForgeGradleNeoForgeGroup;
         assert!(validate(&ownership, "1.20.1", &loader, exact, (17, 17)).is_ok());
         for wrong in [
@@ -1332,26 +1282,7 @@ mod reviewed_specialsource_launch_tests {
             SPECIALSOURCE_RELEASE_120_KEY,
         ] {
             let other = reviewed_specialsource_recipe(other_key).unwrap();
-            assert!(
-                validate(
-                    &ownership,
-                    "1.20.1",
-                    &loader,
-                    (other.recipe_id, recipe.source_lock_sha256),
-                    (17, 17)
-                )
-                .is_err()
-            );
-            assert!(
-                validate(
-                    &ownership,
-                    "1.20.1",
-                    &loader,
-                    (recipe.recipe_id, other.source_lock_sha256),
-                    (17, 17)
-                )
-                .is_err()
-            );
+            assert!(validate(&ownership, "1.20.1", &loader, other.recipe_id, (17, 17)).is_err());
         }
         for sdk in [(21, 17), (17, 21)] {
             assert!(validate(&ownership, "1.20.1", &loader, exact, sdk).is_err());
@@ -1525,7 +1456,7 @@ mod reviewed_specialsource_launch_tests {
             context_identity: "synthetic-context".to_owned(),
             preparation_identity: "synthetic-preparation".to_owned(),
             recipe_id: SPECIALSOURCE_RELEASE_1192_RECIPE.to_owned(),
-            source_lock_sha256: SPECIALSOURCE_RELEASE_1192_LOCK.to_owned(),
+            source_lock_sha256: "fixture-selected-lock".to_owned(),
             cache_identity: "0".repeat(64),
             sdk_identity: "synthetic-no-sdk-executed".to_owned(),
             java_trust_sha256: None,
@@ -1535,7 +1466,7 @@ mod reviewed_specialsource_launch_tests {
                 .unwrap()
                 .to_owned(),
             tool_coordinate: SPECIALSOURCE_REVIEWED_COORDINATE.to_owned(),
-            tool_content_hash: SPECIALSOURCE_REVIEWED_HASH.to_owned(),
+            tool_content_hash: "fixture-selected-tool-pin".to_owned(),
             main_class: SPECIALSOURCE_REVIEWED_MAIN.to_owned(),
             input_coordinate: "synthetic:input:1".to_owned(),
             input_content_hash: "synthetic-input-hash".to_owned(),
@@ -1593,7 +1524,7 @@ mod reviewed_specialsource_launch_tests {
             let mut receipt = receipt_fixture(fixture.path());
             receipt.projection_key = recipe.projection_key.to_owned();
             receipt.recipe_id = recipe.recipe_id.to_owned();
-            receipt.source_lock_sha256 = recipe.source_lock_sha256.to_owned();
+            receipt.source_lock_sha256 = format!("fixture-lock-{}", recipe.target);
             receipt.mapping_file = recipe
                 .mapping_path(fixture.path())
                 .to_str()
@@ -1603,13 +1534,13 @@ mod reviewed_specialsource_launch_tests {
                 facet_json::from_slice(&fs::read(receipt.persist().unwrap()).unwrap()).unwrap();
             assert_eq!(written.projection_key, recipe.projection_key);
             assert_eq!(written.recipe_id, recipe.recipe_id);
-            assert_eq!(written.source_lock_sha256, recipe.source_lock_sha256);
+            assert_eq!(written.source_lock_sha256, receipt.source_lock_sha256);
             assert_eq!(
                 Path::new(&written.mapping_file),
                 recipe.mapping_path(fixture.path())
             );
             assert_eq!(written.tool_coordinate, SPECIALSOURCE_REVIEWED_COORDINATE);
-            assert_eq!(written.tool_content_hash, SPECIALSOURCE_REVIEWED_HASH);
+            assert_eq!(written.tool_content_hash, receipt.tool_content_hash);
             assert_eq!(written.main_class, SPECIALSOURCE_REVIEWED_MAIN);
             assert_eq!(written.phase, "prepared");
             assert!(!written.child_created);

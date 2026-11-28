@@ -137,6 +137,7 @@ mod authenticated_library_batch_integration_tests {
                 gradle_output_jar: runtime.join("not-built/gradle.jar"),
                 rust_output_jar: runtime.join("not-built/rust.jar"),
                 output_name: None,
+                reuse_named_candidate: false,
                 cache_dir: runtime.join("native-cache-not-executed"),
                 derived_cache_root: None,
                 cache_owner: None,

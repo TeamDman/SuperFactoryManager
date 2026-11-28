@@ -375,6 +375,18 @@ fn ordinary_release_raw_authority_changes_fail_cheap_checks_without_strict_retry
         let mut changed = fs::read(&path)?;
         changed.push(b'\n');
         plan.recheck_named_inputs()?;
+        if role == "configuration" {
+            fs::write(&path, &changed)?;
+            plan.recheck_named_inputs()?;
+            let recipe = &inputs.project().receipt().released_inputs;
+            let configuration = std::str::from_utf8(&changed)?;
+            let edited = configuration.replace(
+                &recipe.loader_coordinate,
+                &format!("{}-changed", recipe.loader_coordinate),
+            );
+            assert_ne!(configuration, edited);
+            changed = edited.into_bytes();
+        }
         fs::write(&path, &changed)?;
         assert!(
             plan.recheck_named_inputs().is_err(),

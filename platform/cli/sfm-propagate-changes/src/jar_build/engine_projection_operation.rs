@@ -187,6 +187,7 @@ impl PreparedProjection {
         metadata: &CatalogProjectMetadata,
         key: &str,
         mut options: BuildOptions,
+        reuse_named_candidate: bool,
         cancellation: &CancellationToken,
     ) -> eyre::Result<Self> {
         cancellation.bail_if_cancelled()?;
@@ -200,7 +201,9 @@ impl PreparedProjection {
             metadata.catalog.repo_root.as_path(),
             options.cache_root.as_deref(),
         ));
-        let planning = prepare_projection_planning(&options, &identity, cancellation)?;
+        let mut planning = prepare_projection_planning(&options, &identity, cancellation)?;
+        planning.reuse_named_candidate =
+            reuse_named_candidate && identity.named_project().is_some();
         Ok(Self {
             key: key.to_owned(),
             options,
@@ -582,7 +585,14 @@ fn execute_prepared_projection_operation(
     )?);
     lock_phase.complete();
     // Retain destination ancestry while this invocation may build and publish.
-    let _fresh_output_admission = prepare_fresh_jar_output(&plan)?;
+    let _fresh_output_admission = if plan.reuse_named_candidate
+        && plan.output_name.is_some()
+        && existing_named_candidate(&plan.minecraft_dir, &plan.rust_output_jar)?
+    {
+        None
+    } else {
+        prepare_fresh_jar_output(&plan)?
+    };
     let target = match operation {
         ProjectionOperation::Build => BuildTarget::Jar,
         ProjectionOperation::SourceOutputs(_)

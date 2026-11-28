@@ -4,18 +4,21 @@ use super::PROVENANCE_SHA;
 use super::Path;
 use super::PreflightReport;
 use super::SOURCE;
-use super::SOURCE_SHA;
 use super::TestPin;
 use super::approved_pins::COMMON_PINS;
 use super::artifact_catalog::ArtifactCatalog;
 use super::provision_receipt::ProvisionReceipt;
 use super::read_pinned;
 use super::source_lock::SourceLock;
+use super::{MAX_METADATA_BYTES, read_input, sha256};
+use eyre::WrapErr;
 
 pub(super) fn load(report: &mut PreflightReport, root: &Path) -> eyre::Result<Vec<TestPin>> {
-    let source = read_pinned(report, root, SOURCE, SOURCE_SHA)?;
+    let source = read_input(report, root, SOURCE, MAX_METADATA_BYTES)?;
+    report.test_source_lock_sha256 = sha256(&source);
+    let source: ArtifactCatalog =
+        facet_json::from_slice(&source).wrap_err("invalid JUnit dependency inventory")?;
     let proof = read_pinned(report, root, PROVENANCE, PROVENANCE_SHA)?;
-    let source: ArtifactCatalog = facet_json::from_slice(&source)?;
     let proof: ProvisionReceipt = facet_json::from_slice(&proof)?;
     validate(&source, &proof)
 }
@@ -25,9 +28,7 @@ pub(super) fn validate(
     proof: &ProvisionReceipt,
 ) -> eyre::Result<Vec<TestPin>> {
     eyre::ensure!(
-        proof.schema == "sfm:approved_test_dependency_provision@1"
-            && proof.source_lock_after_sha256 == format!("sha256:{SOURCE_SHA}")
-            && proof.artifacts.len() == 12,
+        proof.schema == "sfm:approved_test_dependency_provision@1" && proof.artifacts.len() == 12,
         "reviewed JUnit provision authority mismatch"
     );
     let source_pins = artifact_pin_map(&source.artifacts)?;
@@ -80,13 +81,20 @@ pub(super) fn pin_map(lock: &SourceLock) -> eyre::Result<BTreeMap<String, String
 fn artifact_pin_map(
     rows: &[super::source_artifact::SourceArtifact],
 ) -> eyre::Result<BTreeMap<String, String>> {
+    collect_pin_map(
+        rows.iter()
+            .filter_map(|row| Some((row.coordinate.as_deref()?, row.hash.clone()))),
+    )
+}
+
+pub(super) fn collect_pin_map<'a>(
+    rows: impl Iterator<Item = (&'a str, String)>,
+) -> eyre::Result<BTreeMap<String, String>> {
     let mut pins = BTreeMap::new();
-    for row in rows {
-        if let Some(coordinate) = &row.coordinate
-            && let Some(previous) = pins.insert(coordinate.clone(), row.hash.clone())
-        {
+    for (coordinate, hash) in rows {
+        if let Some(previous) = pins.insert(coordinate.to_owned(), hash.clone()) {
             eyre::ensure!(
-                previous == row.hash,
+                previous == hash,
                 "contradictory artifact pins for {coordinate}"
             );
         }

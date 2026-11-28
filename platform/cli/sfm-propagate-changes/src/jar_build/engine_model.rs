@@ -16,6 +16,8 @@ struct BuildPlan {
     rust_output_jar: PathBuf,
     #[facet(default, skip_unless_truthy)]
     output_name: Option<String>,
+    #[facet(default, skip_unless_truthy)]
+    reuse_named_candidate: bool,
     #[facet(proxy = JsonPath)]
     cache_dir: PathBuf,
     #[facet(proxy = JsonPath)]
@@ -141,6 +143,8 @@ struct ArtifactProvenance {
 #[derive(Clone, Debug, Facet)]
 pub(crate) struct ArtifactLockfile {
     pub(crate) schema_version: u32,
+    #[facet(default, skip_serializing_if = Option::is_none)]
+    pub(crate) neoform: Option<NeoformToolchain>,
     pub(crate) minecraft_version: String,
     #[facet(proxy = JsonPath)]
     pub(crate) maven_cache_dir: PathBuf,

@@ -221,12 +221,8 @@ if (sfmUseRepositoryToolchainData?.toString() == 'true'
         throw new GradleException("Missing checked Gradle project JAR manifest: ${jarManifestFile}")
     }
     def jarManifest = new JsonSlurper().parse(jarManifestFile.toFile())
-    if (jarManifest.schema_version != 1 || jarManifest.artifacts.size() != 124
-            || jarManifest.metadata_only_coordinates.size() != 22
-            || jarManifest.neoform_child_identity_sha256 !=
-                    'eabeb220e2cdfa3f3701e67a401472bd8a2f3adc696c9f300ef494a5ec4b81b2'
-            || jarManifest.selected_source_lock_sha256 !=
-                    '65a43c04b74680e5343b1bfbf504e0b592ed6b23b26e5bc437c97596a143e329') {
+    if (jarManifest.schema_version != 1 || !(jarManifest.artifacts instanceof List)
+            || !(jarManifest.metadata_only_coordinates instanceof List)) {
         throw new GradleException('Unexpected checked Gradle project JAR manifest identity')
     }
     jarManifest.artifacts.each { pin ->

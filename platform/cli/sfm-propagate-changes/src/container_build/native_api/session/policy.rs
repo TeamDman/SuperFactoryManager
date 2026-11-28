@@ -145,7 +145,7 @@ fn validate_at_phase(
     )?;
     eyre::ensure!(
         config.command == command
-            && config.entrypoint == ["/bin/sh", "/opt/sfm/entrypoint.sh"]
+            && config.entrypoint == crate::container_build::prebuilt_runtime::ENTRYPOINT
             && config.user == "10001:10001",
         "owned session command/user differs from admitted contract"
     );

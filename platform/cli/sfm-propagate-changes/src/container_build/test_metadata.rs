@@ -5,19 +5,18 @@ use crate::jar_build;
 use crate::jar_build::test_maven_metadata_snapshot::TestMavenMetadataSnapshot;
 use crate::source_projection::candidate_lock::checked_directory;
 use crate::source_projection::provenance::sha256;
-use crate::toolchain_lockfile_schema;
+use crate::toolchain_lockfile_schema::version::v3::ArtifactLockfileV3;
 use std::ffi::OsStr;
 use std::path::Path;
 pub(super) const DERIVED_CATALOG: &str = "cache/minecraft-toolchain/maven/maven-metadata-pins.json";
 pub(super) fn collect(
-    text: &str,
+    lock: &ArtifactLockfileV3,
     minecraft_version: &str,
     cache_root: &Path,
     token: &CancellationToken,
 ) -> eyre::Result<TestMavenMetadataSnapshot> {
-    let lock = toolchain_lockfile_schema::read_current(text)?;
     let maven = checked_directory(&cache_root.join("minecraft-toolchain/maven"))?;
-    jar_build::snapshot_test_maven_metadata(&lock, minecraft_version, &maven, token)
+    jar_build::snapshot_test_maven_metadata(lock, minecraft_version, &maven, token)
 }
 pub(super) fn stage(
     snapshot: &TestMavenMetadataSnapshot,
@@ -66,13 +65,13 @@ fn bind(
     Ok(())
 }
 pub(super) fn recheck(
-    text: &str,
+    lock: &ArtifactLockfileV3,
     minecraft_version: &str,
     cache_root: &Path,
     expected: &str,
     token: &CancellationToken,
 ) -> eyre::Result<()> {
-    let current = collect(text, minecraft_version, cache_root, token)?;
+    let current = collect(lock, minecraft_version, cache_root, token)?;
     eyre::ensure!(
         current.missing.is_empty() && current.identity == expected,
         "consumed test metadata changed during context preparation; prepare a fresh context"

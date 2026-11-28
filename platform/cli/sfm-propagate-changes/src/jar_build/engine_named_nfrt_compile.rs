@@ -12,7 +12,6 @@ struct NamedNeoformCompileRecipe {
     target: &'static str,
     minecraft: &'static str,
     loader: &'static str,
-    lock: &'static str,
     compiler_and_tool: (u32, u32),
 }
 
@@ -23,42 +22,36 @@ const NAMED_NEOFORM_RECIPES: [NamedNeoformCompileRecipe; 6] = [
         target: "1.20.2",
         minecraft: "1.20.2",
         loader: "net.neoforged:neoforge:20.2.86",
-        lock: "sha256:df4fd41c7bde7b3c622e68e92c0fa3c6f7eee8895be847ff57f11a3a5503bdd9",
         compiler_and_tool: (17, 21),
     },
     NamedNeoformCompileRecipe {
         target: "1.20.3",
         minecraft: "1.20.3",
         loader: "net.neoforged:neoforge:20.3.8-beta",
-        lock: "sha256:fd21086bbb41c797325c5fbacfe38c7861b0179f8901fd799526a2b01d21186d",
         compiler_and_tool: (17, 21),
     },
     NamedNeoformCompileRecipe {
         target: "1.20.4",
         minecraft: "1.20.4",
         loader: "net.neoforged:neoforge:20.4.231",
-        lock: "sha256:565fbfedcb830c76cb1ba9791cc70e16f4eec9cea9229ffc707b58cc93487406",
         compiler_and_tool: (17, 21),
     },
     NamedNeoformCompileRecipe {
         target: "1.21.0",
         minecraft: "1.21",
         loader: "net.neoforged:neoforge:21.0.143",
-        lock: "sha256:2b6930878897d7cf1db94badbd98ba58f0fe21cca61e3656c298421c3cea32c4",
         compiler_and_tool: (21, 21),
     },
     NamedNeoformCompileRecipe {
         target: "1.21.1",
         minecraft: "1.21.1",
         loader: "net.neoforged:neoforge:21.1.206",
-        lock: "sha256:2e06a563528734c0b3cb8396d8f151e2f69e782ef19721568906157380b2a876",
         compiler_and_tool: (21, 21),
     },
     NamedNeoformCompileRecipe {
         target: "26.1.2",
         minecraft: "26.1.2",
         loader: "net.neoforged:neoforge:26.1.2.72",
-        lock: "sha256:2f4fbd00de200a7ba089d3dc5c19994de1ffb00b7b1a9ae56afc045a9de7f37f",
         compiler_and_tool: (25, 25),
     },
 ];
@@ -70,7 +63,6 @@ static HISTORICAL_2612_NEOFORM_RECIPE: NamedNeoformCompileRecipe = NamedNeoformC
     target: "26.1.2",
     minecraft: "26.1.2",
     loader: "net.neoforged:neoforge:26.1.2.72",
-    lock: "sha256:475d2e71d7d640d6520a62e109e647308f5fff309bc8d57b02b45ce0c1aac0de",
     compiler_and_tool: (25, 25),
 };
 
@@ -111,7 +103,7 @@ fn require_named_neoform_recipe_identity(
     target: &str,
     minecraft: &str,
     recipe: &str,
-    lock: &str,
+    loader: &str,
     compiler_and_tool: (u32, u32),
 ) -> eyre::Result<&'static NamedNeoformCompileRecipe> {
     let expected = named_neoform_recipe(target, recipe)
@@ -119,9 +111,9 @@ fn require_named_neoform_recipe_identity(
     eyre::ensure!(
         cfg!(any(windows, target_os = "linux"))
             && minecraft == expected.minecraft
-            && lock == expected.lock
+            && loader == expected.loader
             && compiler_and_tool == expected.compiler_and_tool,
-        "named NeoForm lost its original target/recipe/raw-lock/compiler/tool identity"
+        "named NeoForm lost its original target/recipe/loader/compiler/tool identity"
     );
     Ok(expected)
 }
@@ -135,7 +127,7 @@ fn validate_named_neoform_compile(
         &receipt.ownership.target_id,
         &receipt.ownership.minecraft_version,
         &released.recipe_id,
-        &receipt.prepared_inputs.source_lock_sha256,
+        &released.loader_coordinate,
         (
             u32::from(receipt.compiler_release),
             u32::from(receipt.tool_jvm_minimum),
@@ -144,13 +136,10 @@ fn validate_named_neoform_compile(
     eyre::ensure!(
         released.target_id == expected.target
             && released.minecraft_version == expected.minecraft
-            && released.loader_kind == "neogradle_userdev"
-            && released.loader_coordinate == expected.loader,
+            && released.loader_kind == "neogradle_userdev",
         "named NeoForm Compile requires its exact reviewed Windows/Linux loader recipe"
     );
-    source_projection::nfrt_child_identity_supplement::NfrtChildIdentitySupplement::from_prepared_at(
-        project.project().repo_root(), Arc::clone(project.dependencies()), false,
-    )?;
+    project.nfrt_supplement()?;
     Ok(())
 }
 
@@ -172,7 +161,7 @@ fn development_neoform_source<'a>(
             project, profile,
         )?;
     let dependencies = Arc::new(source_projection::development_nfrt_dependencies::DevelopmentNfrtDependencies::from_checked(&owner, false)?);
-    let supplement = source_projection::nfrt_child_identity_supplement::NfrtChildIdentitySupplement::from_development_at(project.repo_root(), Arc::clone(&dependencies), false)?;
+    let supplement = source_projection::nfrt_child_identity_supplement::NfrtChildIdentitySupplement::from_development(Arc::clone(&dependencies), false)?;
     Ok(DevelopmentNeoformSource {
         owner,
         dependencies,
@@ -311,17 +300,12 @@ impl<'a> NeoformCompileSource<'a> {
         invocation: &str,
     ) -> eyre::Result<super::nfrt_launch_contract::NfrtExportPlan> {
         use super::nfrt_launch_contract::NfrtExportPlan;
-        use crate::source_projection::nfrt_child_identity_supplement::NfrtChildIdentitySupplement;
         match self {
             Self::Released(project)
             | Self::Admitted {
                 frozen: project, ..
             } => {
-                let supplement = NfrtChildIdentitySupplement::from_prepared_at(
-                    project.project().repo_root(),
-                    Arc::clone(project.dependencies()),
-                    false,
-                )?;
+                let supplement = project.nfrt_supplement()?;
                 NfrtExportPlan::prepare(
                     project,
                     &supplement,
@@ -554,16 +538,35 @@ fn with_named_neoform_context<T>(
         pin_sha512: java.pin_sha512.clone(),
     };
     #[cfg(windows)]
-    let sdk_cache_root = context.plan.derived_cache_root.as_ref().unwrap_or(&context.plan.common_cache_dir);
+    let sdk_cache_root = context
+        .plan
+        .derived_cache_root
+        .as_ref()
+        .unwrap_or(&context.plan.common_cache_dir);
     #[cfg(windows)]
-    let sdk_home = selected.home.as_deref().ok_or_else(|| eyre::eyre!("NeoForm needs the selected JDK home"))?;
+    let sdk_home = selected
+        .home
+        .as_deref()
+        .ok_or_else(|| eyre::eyre!("NeoForm needs the selected JDK home"))?;
     #[cfg(windows)]
     let mut sdk = context.plan.host.sdk_digest_inventories.with_inventory(
-        sdk_cache_root, sdk_home, selected.major_version, &context.cancellation_token, |inventory| {
-            source_projection::nfrt_tool_sdk::NfrtToolSdk::capture_with(&selected, &prepared, |path, file, bytes| {
-                let digest = inventory.digest(path, file, bytes, &context.cancellation_token)?;
-                Ok(format!("sha256:{:x}", sha2::digest::Output::<sha2::Sha256>::from(digest)))
-            })
+        sdk_cache_root,
+        sdk_home,
+        selected.major_version,
+        &context.cancellation_token,
+        |inventory| {
+            source_projection::nfrt_tool_sdk::NfrtToolSdk::capture_with(
+                &selected,
+                &prepared,
+                |path, file, bytes| {
+                    let digest =
+                        inventory.digest(path, file, bytes, &context.cancellation_token)?;
+                    Ok(format!(
+                        "sha256:{:x}",
+                        sha2::digest::Output::<sha2::Sha256>::from(digest)
+                    ))
+                },
+            )
         },
     )?;
     #[cfg(target_os = "linux")]
@@ -582,7 +585,7 @@ fn with_named_neoform_context<T>(
         }
     };
     if let Some(profile) = profile_key
-        .as_deref()
+        .as_ref()
         .filter(|_| !context.plan.refresh)
         .and_then(super::derived_toolchain_cache::lookup)
     {
@@ -610,12 +613,23 @@ fn with_named_neoform_context<T>(
     if cfg!(windows) || (cfg!(target_os = "linux") && context.plan.derived_cache_root.is_some()) {
         #[cfg(windows)]
         let captured = context.plan.host.sdk_digest_inventories.with_inventory(
-            sdk_cache_root, sdk_home, selected.major_version, &context.cancellation_token, |inventory| {
-                super::local_dependency_image::LocalDependencyImage::capture(&sdk, &context.cancellation_token, inventory)
+            sdk_cache_root,
+            sdk_home,
+            selected.major_version,
+            &context.cancellation_token,
+            |inventory| {
+                super::local_dependency_image::LocalDependencyImage::capture(
+                    &sdk,
+                    &context.cancellation_token,
+                    inventory,
+                )
             },
         );
         #[cfg(target_os = "linux")]
-        let captured = super::local_dependency_image::LocalDependencyImage::capture(&sdk, &context.cancellation_token);
+        let captured = super::local_dependency_image::LocalDependencyImage::capture(
+            &sdk,
+            &context.cancellation_token,
+        );
         match captured {
             Ok(image) => execution_image = Some(image),
             Err(error) => {
@@ -873,37 +887,43 @@ mod named_neoform_compile_tests {
     fn producer_receipt_2612_admission_preserves_all_identity_guards() -> eyre::Result<()> {
         let target = "26.1.2";
         let recipe = "sfm:released-native-inputs/4.34.0/26.1.2@1";
-        let lock = "sha256:2f4fbd00de200a7ba089d3dc5c19994de1ffb00b7b1a9ae56afc045a9de7f37f";
+        let loader = "net.neoforged:neoforge:26.1.2.72";
         let admitted =
-            require_named_neoform_recipe_identity(target, target, recipe, lock, (25, 25))?;
+            require_named_neoform_recipe_identity(target, target, recipe, loader, (25, 25))?;
         assert_eq!(admitted.loader, "net.neoforged:neoforge:26.1.2.72");
-        for (selected_target, minecraft, selected_recipe, selected_lock, tools) in [
-            ("unknown", target, recipe, lock, (25, 25)),
-            (target, "1.21.1", recipe, lock, (25, 25)),
+        for (selected_target, minecraft, selected_recipe, selected_loader, tools) in [
+            ("unknown", target, recipe, loader, (25, 25)),
+            (target, "1.21.1", recipe, loader, (25, 25)),
             (
                 target,
                 target,
                 "sfm:released-native-inputs/4.34.0/26.1.2@2",
-                lock,
+                loader,
                 (25, 25),
             ),
             (
                 target,
                 target,
                 recipe,
-                "sha256:475d2e71d7d640d6520a62e109e647308f5fff309bc8d57b02b45ce0c1aac0de",
+                "net.neoforged:neoforge:21.1.206",
                 (25, 25),
             ),
-            (target, target, recipe, "sha256:wrong", (25, 25)),
-            (target, target, recipe, lock, (21, 25)),
-            (target, target, recipe, lock, (25, 21)),
+            (
+                target,
+                target,
+                recipe,
+                "net.neoforged:neoforge:wrong",
+                (25, 25),
+            ),
+            (target, target, recipe, loader, (21, 25)),
+            (target, target, recipe, loader, (25, 21)),
         ] {
             assert!(
                 require_named_neoform_recipe_identity(
                     selected_target,
                     minecraft,
                     selected_recipe,
-                    selected_lock,
+                    selected_loader,
                     tools
                 )
                 .is_err()
@@ -916,33 +936,30 @@ mod named_neoform_compile_tests {
     fn historical_2612_compile_identity_is_separate_from_current_recipe() -> eyre::Result<()> {
         let recipe =
             crate::source_projection::released_native_inputs::HISTORICAL_2612_CONSUMER_RECIPE;
-        let old_lock = "sha256:475d2e71d7d640d6520a62e109e647308f5fff309bc8d57b02b45ce0c1aac0de";
-        let current_lock =
-            "sha256:2f4fbd00de200a7ba089d3dc5c19994de1ffb00b7b1a9ae56afc045a9de7f37f";
+        let loader = "net.neoforged:neoforge:26.1.2.72";
         let admitted =
-            require_named_neoform_recipe_identity("26.1.2", "26.1.2", recipe, old_lock, (25, 25))?;
+            require_named_neoform_recipe_identity("26.1.2", "26.1.2", recipe, loader, (25, 25))?;
         assert_eq!(admitted.loader, "net.neoforged:neoforge:26.1.2.72");
         assert!(preflight_named_neoform_recipe("26.1.2", "26.1.2", recipe)?);
-        for (target, minecraft, selected_recipe, lock, tools) in [
-            ("26.1.2", "26.1.2", recipe, current_lock, (25, 25)),
+        for (target, minecraft, selected_recipe, loader, tools) in [
             (
                 "26.1.2",
                 "26.1.2",
-                "sfm:released-native-inputs/4.34.0/26.1.2@1",
-                old_lock,
+                recipe,
+                "net.neoforged:neoforge:21.1.206",
                 (25, 25),
             ),
-            ("26.1.2", "26.1.2", recipe, old_lock, (21, 25)),
-            ("26.1.2", "26.1.2", recipe, old_lock, (25, 21)),
-            ("1.21.1", "26.1.2", recipe, old_lock, (25, 25)),
-            ("26.1.2", "1.21.1", recipe, old_lock, (25, 25)),
+            ("26.1.2", "26.1.2", recipe, loader, (21, 25)),
+            ("26.1.2", "26.1.2", recipe, loader, (25, 21)),
+            ("1.21.1", "26.1.2", recipe, loader, (25, 25)),
+            ("26.1.2", "1.21.1", recipe, loader, (25, 25)),
         ] {
             assert!(
                 require_named_neoform_recipe_identity(
                     target,
                     minecraft,
                     selected_recipe,
-                    lock,
+                    loader,
                     tools,
                 )
                 .is_err()
@@ -973,23 +990,28 @@ mod named_neoform_compile_tests {
                 row.target,
                 row.minecraft,
                 &recipe,
-                row.lock,
+                row.loader,
                 row.compiler_and_tool,
             )?;
-            for (minecraft, recipe, lock, tools) in [
-                ("unknown", recipe.as_str(), row.lock, row.compiler_and_tool),
-                (row.minecraft, "unknown", row.lock, row.compiler_and_tool),
+            for (minecraft, recipe, loader, tools) in [
+                (
+                    "unknown",
+                    recipe.as_str(),
+                    row.loader,
+                    row.compiler_and_tool,
+                ),
+                (row.minecraft, "unknown", row.loader, row.compiler_and_tool),
                 (
                     row.minecraft,
                     recipe.as_str(),
-                    "sha256:wrong",
+                    "net.neoforged:neoforge:wrong",
                     row.compiler_and_tool,
                 ),
-                (row.minecraft, recipe.as_str(), row.lock, (17, 17)),
+                (row.minecraft, recipe.as_str(), row.loader, (17, 17)),
             ] {
                 assert!(
                     require_named_package_recipe_identity(
-                        row.target, minecraft, recipe, lock, tools
+                        row.target, minecraft, recipe, loader, tools
                     )
                     .is_err()
                 );

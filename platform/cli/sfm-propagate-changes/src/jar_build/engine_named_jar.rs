@@ -10,44 +10,21 @@ const NAMED_JAR_MAX_ARGFILE_BYTES: usize = 1024 * 1024;
 const NAMED_JAR_MAX_RECEIPT_BYTES: usize = 2 * 1024 * 1024;
 const NAMED_JAR_MAX_TREE_ENTRIES: usize = 32768;
 const NAMED_JAR_MAX_TREE_DEPTH: usize = 32;
-const NAMED_JAR_RECIPE_LOCKS: [(&str, &str); 4] = [
-    (
-        "1.19.2",
-        "sha256:4e25ec4540fb6feecba27836c90ec7eab6a0109bc21f193ef358c64f558567ae",
-    ),
-    (
-        "1.19.4",
-        "sha256:ab0ad620449f524ffeaaee7db21ca4f967e34a728a1a90c51823d5eb9d0c6616",
-    ),
-    (
-        "1.20",
-        "sha256:687924ae50658639c45b17b167c25e6186cd384dd00ef0120484b5dade67b01c",
-    ),
-    (
-        "1.20.1",
-        "sha256:7bf92855b47d5a407f03e80cc34234aedcd7312708b8a06818c840cc0dc82c8a",
-    ),
-];
 
 fn require_named_jar_recipe_identity(
     target: &str,
     minecraft_version: &str,
     recipe: &str,
-    lock: &str,
+    loader_coordinate: &str,
     compiler_and_tool: (u32, u32),
 ) -> eyre::Result<()> {
-    let expected = NAMED_JAR_RECIPE_LOCKS
-        .iter()
-        .find(|row| row.0 == target)
-        .ok_or_else(|| {
-            eyre::eyre!("named Jar supports only four exact released Forge-family recipes")
-        })?;
+    let expected = named_forge_recipe_for_target(target)?;
     eyre::ensure!(
         minecraft_version == target
             && recipe == format!("sfm:released-native-inputs/4.34.0/{target}@1")
-            && lock == expected.1
+            && loader_coordinate == expected.loader_coordinate
             && compiler_and_tool == (17, 17),
-        "named Jar lost its exact original target/recipe/raw-lock/compiler/tool identity"
+        "named Jar lost its exact original target/recipe/loader/compiler/tool identity"
     );
     Ok(())
 }
@@ -61,7 +38,7 @@ fn validate_named_jar_project(
         &receipt.ownership.target_id,
         &receipt.ownership.minecraft_version,
         &receipt.released_inputs.recipe_id,
-        &receipt.prepared_inputs.source_lock_sha256,
+        &receipt.released_inputs.loader_coordinate,
         (
             u32::from(receipt.compiler_release),
             u32::from(receipt.tool_jvm_minimum),
@@ -160,7 +137,7 @@ fn require_named_package_recipe_identity(
     target: &str,
     minecraft_version: &str,
     recipe: &str,
-    lock: &str,
+    loader_coordinate: &str,
     compiler_and_tool: (u32, u32),
 ) -> eyre::Result<()> {
     if NAMED_NEOFORM_RECIPES.iter().any(|row| row.target == target) {
@@ -168,7 +145,7 @@ fn require_named_package_recipe_identity(
             target,
             minecraft_version,
             recipe,
-            lock,
+            loader_coordinate,
             compiler_and_tool,
         )?;
         Ok(())
@@ -177,7 +154,7 @@ fn require_named_package_recipe_identity(
             target,
             minecraft_version,
             recipe,
-            lock,
+            loader_coordinate,
             compiler_and_tool,
         )
     }
@@ -221,6 +198,7 @@ pub(crate) fn invoke_named_jar(
         host: options.host.clone(),
         java_trust: options.java_trust.clone(),
         output_name: output_name.map(str::to_owned),
+        reuse_named_candidate: false,
         derived_cache_root,
         pinned_sdk: options.pinned_sdk.clone(),
         isolated_project_cache: None,
@@ -679,6 +657,19 @@ fn insert_named_jar_pin(
     Ok(())
 }
 
+fn existing_named_candidate(project: &Path, output: &Path) -> eyre::Result<bool> {
+    require_named_jar_output_path(project, output)?;
+    match fs::symlink_metadata(output) {
+        Ok(_) => Ok(true),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {
+            let receipt = output.with_added_extension("sfm-release.json");
+            require_named_jar_output_absent(project, &receipt)?;
+            Ok(false)
+        }
+        Err(error) => Err(error.into()),
+    }
+}
+
 fn prepare_fresh_jar_output(
     plan: &BuildPlan,
 ) -> eyre::Result<Option<fresh_jar_output::FreshJarOutput>> {
@@ -816,7 +807,7 @@ impl ExecutionContext<'_> {
             &project.receipt().ownership.target_id,
             self.plan.minecraft_version.as_str(),
             &project.receipt().released_inputs.recipe_id,
-            &project.dependencies().receipt().source_lock_sha256,
+            &project.receipt().released_inputs.loader_coordinate,
             (self.plan.java_release, self.plan.java.major_version),
         )?;
         let expected = selected_project_jar_output(self.plan)?;

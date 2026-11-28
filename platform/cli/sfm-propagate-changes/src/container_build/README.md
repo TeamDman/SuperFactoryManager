@@ -211,8 +211,8 @@ Export errors still attempt owned cleanup; an unsafe/unverifiable worker is
 retained with its identity and explicit cleanup-unconfirmed evidence.
 
 No task-local composition/fixture-overlay/acceptance orchestration script is
-required by these public operations. The fixed image workload is an included
-repository Python module invoked under the typed host lifecycle. It performs
+required by these public operations. The fixed image workload runs through the
+native Rust `container junit-job` command invoked under the typed host lifecycle. It performs
 only canonical test execution, security/hash verification and local receipt
 collection; engine creation, admission, resource caps, polling, export, failure
 accounting and cleanup remain in reusable Rust code.
@@ -235,15 +235,14 @@ missing/unverifiable base or failed capacity probe fails closed. This does not
 resize the VM, clear page caches, change settings or relax resource limits.
 
 
-## Pinned first-start configs
+## First-start configs (historical seed removed)
 
-Public builds include a reviewed default seed only for `sfm-dev/mc-1.19.2`
-with source lock `sha256:198c141c2e45ed29a90935e84565e10f861aa0895233bb9b4a10cb8d2c109d41`.
-Other projection/lock pairs fail closed until their own defaults are generated,
-reviewed and validated; 1.19.2 defaults must never be applied to another version.
-`config_seed_data.py` records145 files (297,390 decoded bytes),117 pinned Maven
-jar hashes, schema and generation provenance. The CLI source identity and full
-context manifest bind both seed Python resources; seed changes invalidate reuse.
+The container planner selects the reviewed Minecraft 1.19.2 defaults when the
+effective profile has the 40 Forge loader and runtime mod JARs listed in
+`config_seed_mods.json`. The container verifies those JARs before copying the
+145 files (297,390 bytes) from `config_defaults.json`. Changes to the SDK or
+compile-only libraries can reuse these defaults. A different runtime mod set
+requires reviewing the defaults it produces.
 The config-seed stage runs after runtime packing and writes an independent COPY
 layer:131 global files under `config/`,14 world defaults under `defaultconfigs/`.
 No world, home or personal config is imported. Before Java, the launcher verifies
@@ -253,7 +252,7 @@ Server receipt hashes come from the single disposable world's `serverconfig/`.
 Staging avoids observed startup corrections but does not disable Forge saves or
 watcher callbacks and is not a fix for mod/Forge reload races. Dynamic
 SophisticatedCore77-item defaults apply only to this exact pinned graph.
-Focused offline synthetic validation: `python config_seed_tests.py` from this
+First-start configs are now created naturally by Forge and installed mods in each fresh disposable game directory (legacy `config_seed*.py` scripts and stored TOMLs were removed).
 directory. No engine/game is required. Run `sfm-propagate-changes dev check` for the Rust contributor checks.
 
 
@@ -262,7 +261,7 @@ directory. No engine/game is required. Run `sfm-propagate-changes dev check` for
 `container build --profile support-agent --projection sfm-dev/mc-1.19.2 ...`
 retains the reviewed developer toolchain and shared content-addressed dependency
 cache, exports the complete authored template tree (including inputs unselected by
-the seed projection), and starts `/opt/sfm/support_agent.py`. The initial image
+the seed projection), and starts the native Rust `container support-agent` entrypoint. The
 construction still requires the existing accepted 1.19.2 config-seed lock. The
 profile does not add unpinned SDKs or bypass the native Linux adapter admission.
 
@@ -270,12 +269,12 @@ The controller accepts `list`, `select`, `generate`, `status`, `build`, `launch`
 `start`, `run-game-test`, `capture`, and `stop`. In one running container, for example:
 
 ```sh
-python3 /opt/sfm/support_agent.py list
-python3 /opt/sfm/support_agent.py select --session a --projection sfm-dev/mc-1.19.2
-python3 /opt/sfm/support_agent.py select --session b --projection sfm-dev/mc-1.20.1
-python3 /opt/sfm/support_agent.py generate --session c --projection sfm-dev/mc-1.19.2 --name diagnostic
-python3 /opt/sfm/support_agent.py build --session c
-python3 /opt/sfm/support_agent.py launch --session c --game-test sfm:move_1_stack_direct
+sfm-propagate-changes --output-format json container support-agent list
+sfm-propagate-changes --output-format json container support-agent select --session a --projection sfm-dev/mc-1.19.2
+sfm-propagate-changes --output-format json container support-agent select --session b --projection sfm-dev/mc-1.20.1
+sfm-propagate-changes --output-format json container support-agent generate --session c --projection sfm-dev/mc-1.19.2 --name diagnostic
+sfm-propagate-changes --output-format json container support-agent build --session c
+sfm-propagate-changes --output-format json container support-agent launch --session c --game-test sfm:move_1_stack_direct
 ```
 
 Use the existing local engine worker isolation: no network or mounts, nonroot,
@@ -359,7 +358,7 @@ For a release recipe without puppet features, explicitly create a support
 derivative and let the canonical generator validate it:
 
 ```sh
-python3 /opt/sfm/support_agent.py generate --session release-support \
+sfm-propagate-changes --output-format json container support-agent generate --session release-support \
   --projection sfm-4.35.0/mc-1.20.4 --name release-support \
   --feature game_puppet_runtime --feature client_properties
 ```
@@ -428,7 +427,7 @@ using the verified Java 25 and Gradle 9.5 distributions. All 11,500 tracked sour
 The final offline pass executed all 11 tasks with `--no-build-cache --rerun-tasks`, producing new strong hashes rather than admitting the old weak artifact.
 
 The existing source-build environment record carries a reserved metadata reference, `SFM_PRODUCER_RECEIPT_SHA256`.
-This refers to `producer-receipts/<64 lowercase hex>.json` under the portable Minecraft toolchain cache.
+New producer builds store the receipt as `receipt.json` beside the JAR in its numbered generation. Released locks can still read `producer-receipts/<digest>.json`.
 The local execution receipt binds repository/revision, source archive, producer image/container, SDK/distribution, dependency inventory,
 build log, recipe/environment, clean-source result, exit code, and both exact output hashes/sizes. It is local build evidence, not an upstream publisher signature.
 Container export stages and verifies that receipt. The support controller rechecks it and the actual artifact SHA256 before native build/launch/start;
@@ -443,7 +442,7 @@ The initial 1.19.2 frame has incomplete near-field terrain; it is retained and e
 The original repository 26.1.2 lock, old host JARs, golden image and public-8 acceptance are preserved.
 The strong candidate is packaged only in this explicit profile. Promotion into the canonical repository lock, receipt checking in the shared native engine,
 and a fresh current-source Linux CLI pin remain pending coordination. Other primary targets retain their earlier public-8 receipts; the full 34 release/feature runtime matrix is not qualified.
-Use the existing public `python3 /opt/sfm/support_agent.py list|select|generate|build|start|run-game-test|capture|stop` commands inside this profile.
+Use the existing public `sfm-propagate-changes --output-format json container support-agent list|select|generate|build|start|run-game-test|capture|stop` commands inside this profile.
 All projections means the supported catalog plus valid generated derivatives, with pinned prerequisites; it does not promise arbitrary future Minecraft versions.
 
 

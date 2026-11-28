@@ -121,6 +121,7 @@ pub(crate) fn invoke_development_project(
         host: options.host.clone(),
         java_trust: options.java_trust.clone(),
         output_name: None,
+        reuse_named_candidate: false,
         derived_cache_root,
         pinned_sdk: options.pinned_sdk.clone(),
         isolated_project_cache: options.isolated_project_cache.clone(),
@@ -257,22 +258,6 @@ mod development_project_tests {
             ),
         ];
         let mut fixture = Fixture::new();
-        let supplement_root = fixture
-            .repository()
-            .join("platform/minecraft/build-configuration/supplements");
-        std::fs::create_dir_all(&supplement_root)?;
-        std::fs::write(
-            supplement_root.join("nfrt-child-identities.json"),
-            include_bytes!(
-                "../../../../minecraft/build-configuration/supplements/nfrt-child-identities.json"
-            ),
-        )?;
-        std::fs::write(
-            supplement_root.join("nfrt-source-library-identities.json"),
-            include_bytes!(
-                "../../../../minecraft/build-configuration/supplements/nfrt-source-library-identities.json"
-            ),
-        )?;
         for (index, (target, minecraft, loader, raw)) in cases.into_iter().enumerate() {
             fixture.set_project_file_for(
                 target,

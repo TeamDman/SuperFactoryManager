@@ -1,5 +1,6 @@
 use super::CatalogReleasePlan;
 use super::CatalogReleaseRequest;
+use super::CatalogReleaseVersion;
 use super::catalog_release_artifact_file::CatalogReleaseArtifactFile;
 use super::catalog_release_artifact_receipt::CatalogReleaseArtifactReceipt;
 use super::catalog_release_artifact_receipt::MAX_JAR_BYTES;
@@ -50,26 +51,8 @@ impl VerifiedCatalogReleaseArtifact {
             request.expected_mod_version(),
             cancellation,
         )?;
-        let receipt_file = CatalogReleaseArtifactFile::read(
-            project.project_root(),
-            &CatalogReleaseArtifactReceipt::sidecar_relative(jar_relative),
-            MAX_RECEIPT_BYTES,
-        )?;
-        let receipt: CatalogReleaseArtifactReceipt = facet_json::from_slice(receipt_file.bytes())?;
-        receipt.validate(&metadata, &project, jar_relative)?;
-        let artifact =
-            CatalogReleaseArtifactFile::read(project.project_root(), jar_relative, MAX_JAR_BYTES)?;
-        ensure!(
-            receipt.jar_bytes() == u64::try_from(artifact.bytes().len())?
-                && receipt.jar_sha256() == sha256(artifact.bytes()),
-            "native release receipt does not match exact JAR bytes"
-        );
-        CatalogReleaseArtifactReceipt::check_archive(
-            &metadata,
-            &project,
-            artifact.bytes(),
-            cancellation,
-        )?;
+        let (receipt, receipt_file, artifact) =
+            Self::read_verified_files(&metadata, &project, jar_relative, cancellation)?;
         let verified = Self {
             metadata,
             project,
@@ -82,6 +65,58 @@ impl VerifiedCatalogReleaseArtifact {
         };
         verified.recheck()?;
         Ok(verified)
+    }
+
+    fn read_verified_files(
+        metadata: &CatalogReleasePlan,
+        project: &CatalogOwnedProject,
+        jar_relative: &str,
+        cancellation: &CancellationToken,
+    ) -> Result<(
+        CatalogReleaseArtifactReceipt,
+        CatalogReleaseArtifactFile,
+        CatalogReleaseArtifactFile,
+    )> {
+        let receipt_file = CatalogReleaseArtifactFile::read(
+            project.project_root(),
+            &CatalogReleaseArtifactReceipt::sidecar_relative(jar_relative),
+            MAX_RECEIPT_BYTES,
+        )?;
+        let receipt: CatalogReleaseArtifactReceipt = facet_json::from_slice(receipt_file.bytes())?;
+        receipt.validate(metadata, project, jar_relative)?;
+        let artifact =
+            CatalogReleaseArtifactFile::read(project.project_root(), jar_relative, MAX_JAR_BYTES)?;
+        ensure!(
+            receipt.jar_bytes() == u64::try_from(artifact.bytes().len())?
+                && receipt.jar_sha256() == sha256(artifact.bytes()),
+            "native release receipt does not match exact JAR bytes"
+        );
+        CatalogReleaseArtifactReceipt::check_archive(
+            metadata,
+            project,
+            artifact.bytes(),
+            cancellation,
+        )?;
+        Ok((receipt, receipt_file, artifact))
+    }
+
+    pub(crate) fn verify_build_inputs(
+        project: &CatalogOwnedProject,
+        version: &CatalogReleaseVersion,
+        jar_relative: &str,
+        package: &str,
+        sdk: &str,
+        cancellation: &CancellationToken,
+    ) -> Result<()> {
+        CatalogReleaseArtifactReceipt::validate_relative(jar_relative)?;
+        let metadata = CatalogReleasePlan::prepare_from_owner(project, version, cancellation)?;
+        let (receipt, sidecar, artifact) =
+            Self::read_verified_files(&metadata, project, jar_relative, cancellation)?;
+        receipt.require_build_inputs(package, sdk)?;
+        sidecar.recheck()?;
+        artifact.recheck()?;
+        cancellation.bail_if_cancelled()?;
+        Ok(())
     }
 
     pub(crate) fn metadata(&self) -> &CatalogReleasePlan {

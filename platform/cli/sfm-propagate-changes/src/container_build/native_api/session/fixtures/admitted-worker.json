@@ -4,8 +4,9 @@
   "Config": {
     "User": "10001:10001",
     "Entrypoint": [
-      "/bin/sh",
-      "/opt/sfm/entrypoint.sh"
+      "/opt/sfm/cargo/bin/sfm-propagate-changes",
+      "container",
+      "launch-runtime"
     ],
     "Cmd": [
       "sfm-dev/mc-1.19.2",

@@ -404,8 +404,20 @@ fn content_reuse_hashes_objects_and_rejects_shared_link_tampering() {
     let temp = tempfile::tempdir().unwrap();
     let stage = temp.path().join("stage");
     fs::create_dir(&stage).unwrap();
-    super::content_store::bytes(&stage, "first", b"verified input").unwrap();
-    super::content_store::bytes(&stage, "second", b"verified input").unwrap();
+    super::content_store::bytes_with_digest(
+        &stage,
+        "first",
+        b"verified input",
+        &sha256(b"verified input"),
+    )
+    .unwrap();
+    super::content_store::bytes_with_digest(
+        &stage,
+        "second",
+        b"verified input",
+        &sha256(b"verified input"),
+    )
+    .unwrap();
     assert_eq!(fs::read(stage.join("second")).unwrap(), b"verified input");
     // A hardlink is an optimization, never an immutability claim.
     let store = temp
@@ -413,7 +425,15 @@ fn content_reuse_hashes_objects_and_rejects_shared_link_tampering() {
         .join(".sfm-container-blobs")
         .join(&sha256(b"verified input")[7..]);
     fs::write(store, b"tampered input").unwrap();
-    assert!(super::content_store::bytes(&stage, "third", b"verified input").is_err());
+    assert!(
+        super::content_store::bytes_with_digest(
+            &stage,
+            "third",
+            b"verified input",
+            &sha256(b"verified input")
+        )
+        .is_err()
+    );
     assert!(!stage.join("third").exists());
 }
 #[test]

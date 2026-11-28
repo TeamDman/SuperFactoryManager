@@ -2,6 +2,7 @@
 //! No fixture classpath, arbitrary adapter path or inherited output is accepted.
 //! The source/recipe acquisition and public CLI route are separate callers.
 
+use super::derived_toolchain_cache::ProfileKey;
 use super::nfrt_child_process::OwnedChild;
 use super::nfrt_host_protocol::NfrtHostOperation;
 use super::nfrt_host_protocol::NfrtHostProtocol;
@@ -106,7 +107,7 @@ pub(crate) fn with_owned_compiler_inputs<T>(
     sdk: &mut NfrtToolSdk,
     cancellation: &CancellationToken,
     derived_cache_root: Option<&Path>,
-    profile_key: Option<String>,
+    profile_key: Option<ProfileKey>,
     consume: impl FnOnce(
         &Path,
         &Path,
@@ -122,6 +123,9 @@ pub(crate) fn with_owned_compiler_inputs<T>(
     .entered();
     let mut preparation = NfrtPreparationPhase::start("owned_host.preparation");
     cancellation.bail_if_cancelled()?;
+    let producer_slot = NfrtPreparationPhase::run("owned_host.wait_for_producer_slot", || {
+        prepared.host.nfrt_producer_slots.acquire(cancellation)
+    })?;
     NfrtPreparationPhase::run("owned_host.source_recheck.before_store", || {
         project.recheck_source()
     })?;
@@ -337,6 +341,7 @@ pub(crate) fn with_owned_compiler_inputs<T>(
         finish_host(&mut host, result, cancellation, reader_thread)
     });
     host_lifetime.finish(result)?;
+    drop(producer_slot);
     NfrtPreparationPhase::run("owned_host.sdk_recheck.after_host", || sdk.recheck())?;
     prepared.recheck_java_trust()?;
     cancellation.bail_if_cancelled()?;

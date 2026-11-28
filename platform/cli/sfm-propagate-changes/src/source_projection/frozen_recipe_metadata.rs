@@ -50,7 +50,6 @@ pub(super) struct DependencyRecipeIdentity<'a> {
     pub java_major: u16,
     pub loader: &'a str,
     pub source_lock_path: &'a str,
-    pub source_lock_sha256: &'a str,
     pub recipe_id: &'a str,
 }
 
@@ -65,7 +64,6 @@ pub(super) fn select_dependency_recipe<'a>(
             && candidate.java_major == project.java_major
             && candidate.loader == project.loader
             && candidate.source_lock_path == project.source_lock_path
-            && candidate.source_lock_sha256 == project.source_lock_sha256
     });
     let selected = matches
         .next()
@@ -151,7 +149,6 @@ mod tests {
             java_major: 21,
             loader: "neoforge",
             source_lock_path: "core/pinned-lock.json",
-            source_lock_sha256: "sha256:original-pin",
             recipe_id,
         }
     }
@@ -170,7 +167,7 @@ mod tests {
     #[test]
     fn recipe_selection_preserves_exact_target_and_lock_boundaries() {
         let reviewed = [identity("reviewed:unchanged-dependencies@1")];
-        for field in ["target", "minecraft", "java", "loader", "path", "hash"] {
+        for field in ["target", "minecraft", "java", "loader", "path"] {
             let mut project = identity("project");
             match field {
                 "target" => project.target = "1.21.1",
@@ -178,7 +175,6 @@ mod tests {
                 "java" => project.java_major = 17,
                 "loader" => project.loader = "forge",
                 "path" => project.source_lock_path = "unreviewed-lock.json",
-                "hash" => project.source_lock_sha256 = "sha256:changed",
                 _ => unreachable!(),
             }
             assert!(

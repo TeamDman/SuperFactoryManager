@@ -3,6 +3,7 @@ use super::CacheCleanArgs;
 use super::CacheDoctorArgs;
 use super::CacheInvalidateArgs;
 use super::CacheMigrateForgeArgs;
+use super::CacheMigrateNeoformArgs;
 use super::CacheOpenArgs;
 use super::CachePathArgs;
 use super::CacheReportArgs;
@@ -59,6 +60,8 @@ pub enum CacheCommand {
     Invalidate(CacheInvalidateArgs),
     /// Adopt completed Windows Forge dependencies from a previous native build.
     MigrateForge(CacheMigrateForgeArgs),
+    /// Name existing NeoForm cache generations by recipe, platform and JDK.
+    MigrateNeoform(CacheMigrateNeoformArgs),
     /// Open the cache directory in the file explorer
     Open(CacheOpenArgs),
     /// Clean the platform cache and keep automatic logs
@@ -79,12 +82,13 @@ impl CacheCommand {
             CacheCommand::Path(args) => args.invoke(homes.cache_home()?),
             CacheCommand::Root(args) => args.invoke_in(invocation_dir, homes),
             CacheCommand::Report(args) => args.invoke(),
-            CacheCommand::VerifyJdk(args) => args.invoke(),
+            CacheCommand::VerifyJdk(args) => args.invoke(invocation_dir),
             CacheCommand::VerifyRemaps(args) => args.invoke(),
             CacheCommand::CheckForge(args) => args.invoke(invocation_dir, homes, cancel),
             CacheCommand::Doctor(args) => args.invoke(invocation_dir, cancel),
             CacheCommand::Invalidate(args) => args.invoke(invocation_dir, cancel),
             CacheCommand::MigrateForge(args) => args.invoke(invocation_dir, cancel),
+            CacheCommand::MigrateNeoform(args) => args.invoke(invocation_dir, cancel),
             CacheCommand::Open(args) => args.invoke(homes.cache_home()?),
             CacheCommand::Clean(args) => args.invoke(homes.selected_cache_home()?),
         }

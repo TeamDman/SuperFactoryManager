@@ -67,10 +67,93 @@ pub(super) struct Store {
     pub(super) fresh: bool,
 }
 
+/// A published head remains immutable to running consumers. If the same coordinate
+/// has a different producer, reserve another named generation under the initialization lease.
+fn select_directory(
+    parent: &Directory,
+    slot: &str,
+    digest: &str,
+    cancel: &CancellationToken,
+) -> Result<Directory> {
+    use crate::jar_build::forge_cache_recipe::valid_store_directory;
+    ensure!(
+        valid_store_directory(slot),
+        "Invalid Linux Forge cache slot"
+    );
+    if slot == digest {
+        return parent.child(slot, true);
+    }
+    let fingerprint = format!("sha256:{digest}");
+    for generation in 0..65536 {
+        cancel.bail_if_cancelled()?;
+        let name = if generation == 0 {
+            slot.to_owned()
+        } else {
+            format!("{slot}-generation-{generation}")
+        };
+        if !exists(parent, &name)? && exists(parent, digest)? {
+            let old = parent.child(digest, false)?;
+            old.require_owner()?;
+            let _legacy = old.lock("producer.lock", cancel)?;
+            fs::rename(parent.access(digest), parent.access(&name))?;
+        }
+        let directory = parent.child(&name, true)?;
+        directory.require_owner()?;
+        let marker = "producer.txt";
+        if !exists(&directory, marker)? {
+            // A pre-cutover production can survive an interrupted migration before
+            // its readable directory has received a producer marker.
+            let recorded = if exists(&directory, "current.json")? {
+                let pointer = HeldFile::capture(&directory, "current.json", 4096, cancel)?;
+                let leaf: String = facet_json::from_slice(&pointer.content(cancel)?)?;
+                ensure!(
+                    valid_generation(&leaf, "entry-"),
+                    "Invalid historical Forge head"
+                );
+                let published = directory.child(&leaf, false)?;
+                let manifest = HeldFile::capture(&published, "production.json", 65536, cancel)?;
+                let production: Production = facet_json::from_slice(&manifest.content(cancel)?)?;
+                ensure!(
+                    production.schema == "sfm:linux_forge_production@1",
+                    "Unrecognized historical producer"
+                );
+                production.key
+            } else {
+                fingerprint.clone()
+            };
+            directory.publish(marker, recorded.as_bytes(), cancel)?;
+        }
+        let identity = HeldFile::capture(&directory, marker, 128, cancel)?;
+        if identity.content(cancel)? == fingerprint.as_bytes() {
+            return Ok(directory);
+        }
+    }
+    eyre::bail!("Too many distinct producers for Linux Forge slot {slot}")
+}
+
 impl Store {
+    #[cfg(test)]
     pub(super) fn begin(
         root: &Path,
         kind: &str,
+        key: &str,
+        roles: &[&str],
+        cancel: &CancellationToken,
+    ) -> Result<Self> {
+        Self::begin_named(
+            root,
+            kind,
+            key.trim_start_matches("sha256:"),
+            key,
+            roles,
+            cancel,
+        )
+    }
+
+    pub(super) fn begin_named(
+        root: &Path,
+        kind: &str,
+        slot: &str,
         key: &str,
         roles: &[&str],
         cancel: &CancellationToken,
@@ -118,10 +201,10 @@ impl Store {
             "Forge namespace owner differs"
         );
         initialize.recheck()?;
-        drop(initialize);
         let kind_directory = root.child(kind, true)?;
         kind_directory.require_owner()?;
-        let directory = kind_directory.child(digest, true)?;
+        let directory = select_directory(&kind_directory, slot, digest, cancel)?;
+        drop(initialize);
         directory.require_owner()?;
         let lease = directory.lock("producer.lock", cancel)?;
         Ok(Self {

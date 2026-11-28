@@ -18,8 +18,6 @@ pub(super) mod linux_io;
 #[cfg(windows)]
 use super::build_snapshot_receipt::ensure_owned_directory;
 #[cfg(windows)]
-use super::local_dependency_consumption::LocalDependencyConsumption;
-#[cfg(windows)]
 use super::local_dependency_key::LocalDependencyKey;
 #[cfg(windows)]
 use super::local_dependency_manifest::LocalDependencyManifest;
@@ -153,8 +151,9 @@ impl LocalDependencyCache {
             .parent()
             .ok_or_else(|| eyre::eyre!("Cache root has no owner"))?;
         ensure_owned_directory(parent, root)?;
+        super::neoform_cache_maintenance::migrate_matching_entry(root, &key, cancellation)?;
         let mut ancestry = lease_ancestors(root)?;
-        let directory = root.join(key.digest());
+        let directory = root.join(key.directory_name());
         ensure_owned_directory(root, &directory)?;
         ancestry.extend(lease_ancestors(&directory)?);
         let lock = lock_key(&directory, cancellation)?;
@@ -185,21 +184,16 @@ impl LocalDependencyCache {
             Ok(None) => return phase.finish(Ok(None)),
             Err(error) => {
                 cancellation.bail_if_cancelled()?;
-                tracing::warn!(%error, key = %self.key.digest(), "Local dependency cache rejected; preserving it and preparing fresh inputs");
+                tracing::warn!(%error, key = %self.key.directory_name(), "Local dependency cache rejected; preserving it and preparing fresh inputs");
                 return phase.finish(Ok(None));
             }
         };
-        let consumption = LocalDependencyConsumption::reused(&self.key, prepared, &manifest)?;
-        let record = persist_content_record(
-            &self.directory,
-            "consumption-",
-            &facet_json::to_string(&consumption)?,
-        )?;
+        self.key.matches_prepared(prepared)?;
         self.held.extend(files);
         self.ancestry.extend(directories);
-        tracing::info!(key = %self.key.digest(), authority = "trusted-local-developer-cache",
+        tracing::info!(key = %self.key.directory_name(), authority = "trusted-local-developer-cache",
             historical_production = %manifest.production_contract_sha256,
-            current_consumption = %prepared.contract_identity(), receipt = %record.display(),
+            current_consumption = %prepared.contract_identity(),
             "Verified historical dependency reuse; no fresh NFRT execution claimed");
         phase.finish(Ok(Some((
             entry.join("classes.jar"),
@@ -263,7 +257,7 @@ impl LocalDependencyCache {
         );
         drop(held_files);
         drop(held_directories);
-        tracing::info!(key = %self.key.digest(), entry = %entry.display(), "Published verified historical dependency candidate");
+        tracing::info!(key = %self.key.directory_name(), entry = %entry.display(), "Published verified historical dependency candidate");
         phase.finish(Ok(true))
     }
 
@@ -337,7 +331,22 @@ impl LocalDependencyCache {
         cancellation: &CancellationToken,
         verify_payloads: bool,
     ) -> Result<Option<(LocalDependencyManifest, PathBuf, Vec<File>, Vec<File>)>> {
-        let pointer = self.directory.join("current.json");
+        self.read_generation(&self.directory, true, cancellation, verify_payloads)
+    }
+
+    #[expect(
+        clippy::type_complexity,
+        reason = "Transfers a checked manifest and the retained file/directory guards."
+    )]
+    fn read_generation(
+        &self,
+        directory: &Path,
+        search_earlier: bool,
+        cancellation: &CancellationToken,
+        verify_payloads: bool,
+    ) -> Result<Option<(LocalDependencyManifest, PathBuf, Vec<File>, Vec<File>)>> {
+        let _generation = lease_ancestors(directory)?;
+        let pointer = directory.join("current.json");
         match fs::symlink_metadata(&pointer) {
             Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
             result => {
@@ -350,11 +359,30 @@ impl LocalDependencyCache {
             valid_entry(&name),
             "Unsafe local dependency cache entry name"
         );
-        let entry = self.directory.join(name);
+        let entry = directory.join(name);
         let directories = lease_ancestors(&entry)?;
         let (manifest_file, raw) = read_checked(&entry.join("manifest.json"), MAX_MANIFEST)?;
         let manifest: LocalDependencyManifest = facet_json::from_slice(&raw)?;
-        manifest.validate(&self.key)?;
+        let slot = self.key.directory_name();
+        if !manifest.matches_inputs(&slot, Some(&self.key))? {
+            if search_earlier {
+                let root = directory.parent().expect("named dependency directory");
+                for name in
+                    super::neoform_cache_maintenance::earlier_generation_names(directory, &slot)?
+                {
+                    cancellation.bail_if_cancelled()?;
+                    if let Some(hit) = self.read_generation(
+                        &root.join(name),
+                        false,
+                        cancellation,
+                        verify_payloads,
+                    )? {
+                        return Ok(Some(hit));
+                    }
+                }
+            }
+            return Ok(None);
+        }
         ensure!(
             raw == facet_json::to_string(&manifest)?.as_bytes(),
             "Cache manifest encoding changed"
@@ -499,44 +527,6 @@ pub(super) fn valid_entry(name: &str) -> bool {
         && name
             .bytes()
             .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
-}
-
-/// Repeated use of the same immutable entry and consumer identity needs one
-/// durable receipt. A changed consumer produces a different content key; no
-/// existing receipt is replaced or pruned.
-#[cfg(windows)]
-fn persist_content_record(directory: &Path, prefix: &str, text: &str) -> Result<PathBuf> {
-    let bytes = text.as_bytes();
-    ensure!(
-        bytes.len() as u64 <= MAX_MANIFEST,
-        "Consumption receipt exceeds bound"
-    );
-    let digest = format!("{:x}", Sha256::digest(bytes));
-    let path = directory.join(format!("{prefix}{digest}.json"));
-    match fs::symlink_metadata(&path) {
-        Ok(_) => (),
-        Err(error) if error.kind() == ErrorKind::NotFound => {
-            // The cache holds a Windows directory lease that forbids rename and
-            // deletion. NamedTempFile::persist_noclobber needs those operations,
-            // so publish directly under the held producer lock instead. A
-            // partial file after interruption is diagnosed below, never reused.
-            match OpenOptions::new().write(true).create_new(true).open(&path) {
-                Ok(mut record) => {
-                    record.write_all(bytes)?;
-                    record.sync_all()?;
-                }
-                Err(error) if error.kind() == ErrorKind::AlreadyExists => (),
-                Err(error) => return Err(error.into()),
-            }
-        }
-        Err(error) => return Err(error.into()),
-    }
-    let (_, actual) = read_checked(&path, MAX_MANIFEST)?;
-    ensure!(
-        actual == bytes,
-        "Consumption receipt bytes differ from content key"
-    );
-    Ok(path)
 }
 
 #[cfg(windows)]

@@ -1,3 +1,4 @@
+use crate::toolchain_lockfile_schema::neoform::NeoformToolchain;
 use super::v3::ArtifactLockfileV3;
 use super::v3::ArtifactV3;
 use super::v3::DependencyV3;
@@ -18,6 +19,8 @@ pub(crate) const SCHEMA_VERSION: u32 = 4;
 #[derive(Clone, Debug, Eq, Facet, PartialEq)]
 pub(crate) struct ArtifactLockfileV4 {
     pub(crate) schema_version: u32,
+    #[facet(default, skip_serializing_if = Option::is_none)]
+    pub(crate) neoform: Option<NeoformToolchain>,
     pub(crate) platform: PlatformV3,
     pub(crate) policy: LockfilePolicyV3,
     pub(crate) repositories: Vec<RepositoryV3>,
@@ -82,6 +85,7 @@ pub(crate) struct JdkArtifactV4 {
 impl ArtifactLockfileV4 {
     pub(crate) fn from_v3(lockfile: ArtifactLockfileV3) -> Self {
         Self {
+            neoform: lockfile.neoform,
             schema_version: SCHEMA_VERSION,
             platform: lockfile.platform,
             policy: lockfile.policy,
@@ -363,6 +367,7 @@ impl ArtifactLockfileV4 {
     ) -> ArtifactLockfileV3 {
         ArtifactLockfileV3 {
             schema_version: super::v3::SCHEMA_VERSION,
+            neoform: self.neoform.clone(),
             platform: self.platform.clone(),
             policy: self.policy.clone(),
             repositories: self.repositories.clone(),
@@ -617,6 +622,7 @@ mod tests {
     #[test]
     fn v3_migration_creates_compatible_entry_point_profiles() {
         let v3 = ArtifactLockfileV3 {
+            neoform: None,
             schema_version: super::super::v3::SCHEMA_VERSION,
             platform: PlatformV3 {
                 minecraft_dependency: "minecraft".to_owned(),

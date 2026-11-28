@@ -305,7 +305,7 @@ fn collect_gradle_overlay(
 }
 
 pub(crate) fn validate_target_project(
-    artifacts: &BTreeMap<String, ProjectedArtifact>,
+    artifacts: &BTreeMap<String, impl AsRef<[u8]>>,
     target_id: &str,
     minecraft_version: &str,
 ) -> Result<()> {
@@ -358,14 +358,13 @@ pub(crate) fn validate_target_project(
 }
 
 fn artifact_text<'a>(
-    artifacts: &'a BTreeMap<String, ProjectedArtifact>,
+    artifacts: &'a BTreeMap<String, impl AsRef<[u8]>>,
     path: &str,
 ) -> Result<&'a str> {
     let artifact = artifacts
         .get(path)
         .ok_or_else(|| eyre::eyre!("missing Gradle input '{path}'"))?;
-    from_utf8(&artifact.output_bytes)
-        .wrap_err_with(|| format!("Gradle input '{path}' is not UTF-8"))
+    from_utf8(artifact.as_ref()).wrap_err_with(|| format!("Gradle input '{path}' is not UTF-8"))
 }
 
 fn portable_relative_path(path: &Path) -> Result<String> {

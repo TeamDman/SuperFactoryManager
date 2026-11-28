@@ -21,8 +21,6 @@ use crate::artifact_lock::ArtifactLock;
 use crate::cancellation::CancellationToken;
 use crate::jar_build::MinecraftToolchainEnvironment;
 use crate::jar_build::engine::select_source_cache;
-use crate::jar_build::hash::ContentHash;
-use crate::jar_build::hash::ContentHashAlgorithm;
 use crate::jdk::JdkSource;
 use crate::jdk::ResolvedJava;
 use crate::jdk::host_jbrsdk_platform;
@@ -31,6 +29,7 @@ use crate::jdk::resolve_exact_java_at_home;
 use crate::jdk::select_jdk_source;
 use crate::jdk_artifact_cache::acquire_pinned_jbrsdk_zip;
 use crate::source_archive::extract_zip_atomically;
+use crate::source_cache::JdkSourcePaths;
 use crate::source_cache::SourceCacheLayout;
 use crate::toolchain_lockfile_schema::ToolchainLockfileDocument;
 use crate::toolchain_lockfile_schema::parse_document;
@@ -350,6 +349,7 @@ impl JdkSourceDomainState {
         Ok(Self::Ready(Arc::new(JdkSourceDomain::from_tree(
             java_release,
             "fixture-jdk-source-identity".to_owned(),
+            "fixture",
             canonical_tree.to_path_buf(),
             canonical_tree,
         )?)))
@@ -358,7 +358,6 @@ impl JdkSourceDomainState {
 
 struct ProjectJdkLock {
     pins: Option<Vec<JdkPinV4>>,
-    digest: ContentHash,
 }
 
 impl ProjectJdkLock {
@@ -376,10 +375,7 @@ impl ProjectJdkLock {
             | ToolchainLockfileDocument::V2 { .. }
             | ToolchainLockfileDocument::V3(_) => None,
         };
-        Ok(Self {
-            pins,
-            digest: ContentHash::from_bytes(text.as_bytes(), ContentHashAlgorithm::Blake3),
-        })
+        Ok(Self { pins })
     }
 }
 
@@ -420,7 +416,6 @@ impl JdkSourceDomain {
         }
         // Older branch lock schemas retain their explicit plan-selected JDK.
         let provider = BranchJdkSourceProvider::resolve(
-            &lock.digest,
             java_release,
             branch,
             minecraft_version,
@@ -428,9 +423,8 @@ impl JdkSourceDomain {
         )?;
         Self::from_archive(
             java_release,
-            &provider.identity,
+            provider.paths,
             &provider.source_archive,
-            provider.source_hash,
             &selected.home().0,
         )
     }
@@ -492,16 +486,13 @@ impl JdkSourceDomain {
         let expected_release = java_release
             .parse::<u32>()
             .wrap_err_with(|| format!("invalid Java release `{java_release}`"))?;
-        let ProjectJdkLock {
-            pins,
-            digest: lockfile_hash,
-        } = lock;
+        let ProjectJdkLock { pins } = lock;
         let selected_java = if java_home.is_some() || pins.is_none() {
             Some(select_java(project_root, expected_release, java_home)?)
         } else {
             None
         };
-        let (home, selection_identity) = if let Some(java) = selected_java {
+        let (home, paths) = if let Some(java) = selected_java {
             eyre::ensure!(
                 java.major_version == expected_release,
                 "generated project requires Java {expected_release}, but selected Java {}",
@@ -512,13 +503,10 @@ impl JdkSourceDomain {
                     "exact Java {expected_release} selected for generated project has no JDK home"
                 )
             })?;
-            (
-                home,
-                format!(
-                    "installed-selection={}\nversion={}",
-                    java.selection, java.version_output
-                ),
-            )
+            let home = canonical_existing(&home)?;
+            let paths =
+                SourceCacheLayout::installed_jdk(expected_release, &java.version_output, &home);
+            (home, paths)
         } else if let Some(pins) = pins {
             let platform = host_jbrsdk_platform().unwrap_or("unsupported-host");
             let JdkSource::Pinned { pin, artifact } =
@@ -527,79 +515,53 @@ impl JdkSourceDomain {
                 eyre::bail!("generated project did not select an exact JDK pin");
             };
             let home = acquire_pinned_jbrsdk_zip(pin, artifact, jdk_cache_root, true)?;
-            (
-                home,
-                format!(
-                    "pin-version={}\npin-build={}\nartifact={}",
-                    pin.version, pin.build, artifact.sha512
-                ),
-            )
+            let paths = SourceCacheLayout::pinned_jdk(
+                expected_release,
+                &pin.vendor,
+                &pin.flavor,
+                &pin.version,
+                &pin.build,
+                &artifact.platform,
+            );
+            (home, paths)
         } else {
             eyre::bail!("generated project did not select a Java provider");
         };
-        let home = canonical_existing(&home)?;
-        let source_archive = [home.join("lib").join("src.zip"), home.join("src.zip")]
-            .into_iter()
-            .find(|candidate| candidate.is_file())
-            .ok_or_else(|| {
-                eyre::eyre!(
-                    "project-selected Java {expected_release} SDK at {} has no src.zip",
-                    home.display()
-                )
-            })?;
-        let source_archive = canonical_existing(&source_archive)?;
-        let source_hash = ContentHash::from_path(&source_archive, ContentHashAlgorithm::Blake3)?;
-        let provider_material = format!(
-            "project-lockfile={lockfile_hash}\njava-release={expected_release}\n{selection_identity}\nsrc.zip={source_hash}"
-        );
-        let provider_identity =
-            blake3::hash(provider_material.as_bytes()).to_hex()[..16].to_owned();
-        Self::from_archive(
-            java_release,
-            &provider_identity,
-            &source_archive,
-            source_hash,
-            source_cache_root,
-        )
+        let archive = jdk_source_archive(&home, expected_release)?;
+        Self::from_archive(java_release, paths, &archive, source_cache_root)
     }
 
     fn from_archive(
         java_release: &str,
-        provider_identity: &str,
+        paths: JdkSourcePaths,
         archive: &Path,
-        source_hash: ContentHash,
         source_cache_root: &Path,
     ) -> eyre::Result<Self> {
-        let actual_hash = ContentHash::from_path(archive, source_hash.algorithm)?;
-        if actual_hash != source_hash {
-            eyre::bail!(
-                "JDK source archive differs from its selected identity: expected {source_hash}, got {actual_hash}"
-            );
+        let canonical_tree = local_cache_path(&paths.tree, source_cache_root);
+        if !published_jdk_source_tree(&canonical_tree)? {
+            let parent = canonical_tree
+                .parent()
+                .expect("JDK source cache tree has a parent");
+            fs::create_dir_all(parent)?;
+            let _lock = ArtifactLock::acquire(
+                parent.join("extract.lock"),
+                format!("JDK Java {java_release} source extraction"),
+            )?;
+            if !published_jdk_source_tree(&canonical_tree)? {
+                extract_zip_atomically(archive, &canonical_tree)?;
+            }
         }
-        let portable = SourceCacheLayout::jdk(java_release, source_hash, JAVA_PARSER_FINGERPRINT);
-        let canonical_tree = local_cache_path(&portable.tree, source_cache_root);
-        let parent = canonical_tree.parent().ok_or_else(|| {
-            eyre::eyre!(
-                "JDK source cache tree has no parent: {}",
-                canonical_tree.display()
-            )
-        })?;
-        fs::create_dir_all(parent).wrap_err_with(|| {
-            format!(
-                "failed to create JDK source cache parent {}",
-                parent.display()
-            )
-        })?;
-        let lock_path = parent.join("extract.lock");
-        let _lock = ArtifactLock::acquire(
-            &lock_path,
-            format!("JDK Java {java_release} source extraction"),
-        )?;
-        extract_zip_atomically(archive, &canonical_tree)?;
         let identity = format!(
-            "{JDK_SOURCE_INDEX_FORMAT}:java-{java_release}:provider-{provider_identity}:source-{source_hash}:parser-{JAVA_PARSER_FINGERPRINT}"
+            "{JDK_SOURCE_INDEX_FORMAT}:{}:parser-{JAVA_PARSER_FINGERPRINT}",
+            slash_path(&paths.tree)
         );
-        Self::from_tree(java_release, identity, portable.tree, &canonical_tree)
+        Self::from_tree(
+            java_release,
+            identity,
+            &paths.label,
+            paths.tree,
+            &canonical_tree,
+        )
     }
 
     fn from_scenario_tree(java_release: &str, tree: &Path) -> eyre::Result<Self> {
@@ -631,7 +593,8 @@ impl JdkSourceDomain {
         );
         Self::from_tree(
             java_release,
-            identity,
+            identity.clone(),
+            &blake3::hash(identity.as_bytes()).to_hex()[..16],
             PathBuf::from(format!("$scenario-jdk/java-{java_release}")),
             tree,
         )
@@ -640,6 +603,7 @@ impl JdkSourceDomain {
     fn from_tree(
         java_release: &str,
         identity: String,
+        label: &str,
         portable_tree: PathBuf,
         canonical_tree: &Path,
     ) -> eyre::Result<Self> {
@@ -656,14 +620,12 @@ impl JdkSourceDomain {
                 canonical_tree.display()
             );
         }
-        let identity_hash = blake3::hash(identity.as_bytes());
-        let short_identity = &identity_hash.to_hex()[..16];
         Ok(Self {
             identity,
             java_release: java_release.to_owned(),
-            root_id: format!("jdk-java-{java_release}-{short_identity}"),
+            root_id: format!("jdk-java-{java_release}-{label}"),
             source_set: format!("jdk:java-{java_release}"),
-            report_prefix: format!("jdk/java-{java_release}/{short_identity}"),
+            report_prefix: format!("jdk/java-{java_release}/{label}"),
             portable_tree,
             canonical_tree,
             inventory,
@@ -963,9 +925,8 @@ fn validate_addressed_relative_path(path: &str) -> eyre::Result<()> {
 /// `JAVA_HOME`, or user-level JDK directories: the plan is the authority.
 #[derive(Clone, Debug, Eq, PartialEq)]
 struct BranchJdkSourceProvider {
-    identity: String,
+    paths: JdkSourcePaths,
     source_archive: PathBuf,
-    source_hash: ContentHash,
 }
 
 #[derive(Facet, Debug)]
@@ -987,7 +948,6 @@ struct BranchToolchainJavaPlan {
 
 impl BranchJdkSourceProvider {
     fn resolve(
-        lockfile_hash: &ContentHash,
         java_release: &str,
         branch: &str,
         minecraft_version: &str,
@@ -1054,28 +1014,44 @@ impl BranchJdkSourceProvider {
             )
         })?;
         let home = canonical_existing(&home)?;
-        let source_archive = [home.join("lib").join("src.zip"), home.join("src.zip")]
-            .into_iter()
-            .find(|candidate| candidate.is_file())
-            .ok_or_else(|| {
-                eyre::eyre!(
-                    "branch-selected Java {expected_release} provider at {} has no src.zip",
-                    home.display()
-                )
-            })?;
-        let source_archive = canonical_existing(&source_archive)?;
-        let source_hash = ContentHash::from_path(&source_archive, ContentHashAlgorithm::Blake3)?;
-        let provider_material = format!(
-            "schema={}\nbranch={branch}\nminecraft={minecraft_version}\njava-release={expected_release}\nversion={}\nlockfile={}\nsrc.zip={source_hash}",
-            plan.schema_version, plan.java.version_output, lockfile_hash,
-        );
-        let provider_hash = blake3::hash(provider_material.as_bytes());
         Ok(Self {
-            identity: provider_hash.to_hex()[..16].to_owned(),
-            source_archive,
-            source_hash,
+            paths: SourceCacheLayout::installed_jdk(
+                expected_release,
+                &plan.java.version_output,
+                &home,
+            ),
+            source_archive: jdk_source_archive(&home, expected_release)?,
         })
     }
+}
+
+fn published_jdk_source_tree(path: &Path) -> eyre::Result<bool> {
+    match fs::symlink_metadata(path) {
+        Ok(metadata) => {
+            eyre::ensure!(
+                metadata.is_dir()
+                    && !crate::source_projection::candidate_lock::is_reparse(&metadata),
+                "JDK source tree is not a regular directory: {}",
+                path.display()
+            );
+            Ok(true)
+        }
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(false),
+        Err(error) => Err(error.into()),
+    }
+}
+
+fn jdk_source_archive(home: &Path, major: u32) -> eyre::Result<PathBuf> {
+    let archive = [home.join("lib/src.zip"), home.join("src.zip")]
+        .into_iter()
+        .find(|candidate| candidate.is_file())
+        .ok_or_else(|| {
+            eyre::eyre!(
+                "selected Java {major} SDK at {} has no src.zip",
+                home.display()
+            )
+        })?;
+    canonical_existing(&archive)
 }
 
 fn canonical_existing(path: &Path) -> eyre::Result<PathBuf> {
@@ -1524,52 +1500,19 @@ mod tests {
     }
 
     #[test]
-    fn cached_jdk_source_tree_must_match_selected_archive() {
-        let temporary = tempfile::tempdir().unwrap();
-        let archive = temporary.path().join("src.zip");
-        let mut writer = ZipWriter::new(Cursor::new(Vec::new()));
-        writer
-            .start_file(
-                "java.base/java/lang/String.java",
-                SimpleFileOptions::default(),
-            )
-            .unwrap();
-        writer
-            .write_all(b"package java.lang; public final class String {}")
-            .unwrap();
-        std::fs::write(&archive, writer.finish().unwrap().into_inner()).unwrap();
-        let source_hash = ContentHash::from_path(&archive, ContentHashAlgorithm::Blake3).unwrap();
-        let cache = temporary.path().join("cache");
-        let domain = JdkSourceDomain::from_archive("17", "fixture", &archive, source_hash, &cache)
-            .expect("initial source extraction");
-        assert!(!domain.source_entries("java.lang.String").is_empty());
-
-        let portable = SourceCacheLayout::jdk("17", source_hash, JAVA_PARSER_FINGERPRINT);
-        let source =
-            local_cache_path(&portable.tree, &cache).join("java.base/java/lang/String.java");
-        std::fs::write(&source, b"package java.lang; public class Altered {}").unwrap();
-        let error = JdkSourceDomain::from_archive("17", "fixture", &archive, source_hash, &cache)
-            .expect_err("a tampered extracted JDK source must fail closed");
-        assert!(
-            error
-                .to_string()
-                .contains("differs from its authenticated archive")
-        );
-        assert!(
-            std::fs::read(&source)
-                .unwrap()
-                .windows(7)
-                .any(|part| part == b"Altered")
-        );
-
-        std::fs::write(&archive, b"changed archive").unwrap();
-        let error = JdkSourceDomain::from_archive("17", "fixture", &archive, source_hash, &cache)
-            .expect_err("the selected archive identity must also be rechecked");
-        assert!(
-            error
-                .to_string()
-                .contains("differs from its selected identity")
-        );
+    fn repeated_jdk_source_lookup_reuses_the_published_tree() {
+        let temp = tempfile::tempdir().unwrap();
+        let home = temp.path().join("installed");
+        fs::create_dir_all(home.join("lib")).unwrap();
+        write_string_source_zip(&home);
+        let cache = temp.path().join("cache");
+        let archive = home.join("lib/src.zip");
+        let paths = SourceCacheLayout::installed_jdk(17, "17", &home);
+        let initial = JdkSourceDomain::from_archive("17", paths.clone(), &archive, &cache).unwrap();
+        assert!(initial.inventory.contains_key("java.lang.String"));
+        fs::write(&archive, b"warm lookup must not decompress this archive").unwrap();
+        let warm = JdkSourceDomain::from_archive("17", paths, &archive, &cache).unwrap();
+        assert_eq!(warm, initial);
     }
 
     #[test]
@@ -1599,69 +1542,26 @@ mod tests {
         .expect("ambient source archive");
         write_branch_plan(&minecraft_dir, &selected_home);
 
-        let selected = BranchJdkSourceProvider::resolve(
-            &ContentHash::from_path(
-                &minecraft_dir.join("sfm-toolchain.lock.json"),
-                ContentHashAlgorithm::Blake3,
-            )
-            .expect("fixture lock identity"),
-            "17",
-            "1.19.2",
-            "1.19.2",
-            &minecraft_dir,
-        )
-        .expect("selected provider");
+        let resolve =
+            || BranchJdkSourceProvider::resolve("17", "1.19.2", "1.19.2", &minecraft_dir).unwrap();
+        let selected = resolve();
         assert_eq!(
             selected.source_archive,
-            canonical_existing(&selected_home.join("lib/src.zip")).expect("selected archive")
+            canonical_existing(&selected_home.join("lib/src.zip")).unwrap()
         );
+        fs::write(
+            minecraft_dir.join("sfm-toolchain.lock.json"),
+            "changed unrelated settings",
+        )
+        .unwrap();
+        assert_eq!(resolve(), selected);
+        write_branch_plan(&minecraft_dir, &ambient_same_major_home);
+        let other = resolve();
+        assert_ne!(other.paths.tree, selected.paths.tree);
         assert_eq!(
-            selected.source_hash,
-            ContentHash::from_path(
-                selected_home.join("lib/src.zip"),
-                ContentHashAlgorithm::Blake3,
-            )
-            .expect("selected source hash")
+            other.source_archive,
+            canonical_existing(&ambient_same_major_home.join("lib/src.zip")).unwrap()
         );
-
-        std::fs::write(
-            ambient_same_major_home.join("lib/src.zip"),
-            b"ambient source archive v2 must not drift selection",
-        )
-        .expect("changed ambient source archive");
-        let after_ambient_change = BranchJdkSourceProvider::resolve(
-            &ContentHash::from_path(
-                &minecraft_dir.join("sfm-toolchain.lock.json"),
-                ContentHashAlgorithm::Blake3,
-            )
-            .expect("fixture lock identity"),
-            "17",
-            "1.19.2",
-            "1.19.2",
-            &minecraft_dir,
-        )
-        .expect("provider remains pinned");
-        assert_eq!(after_ambient_change, selected);
-
-        std::fs::write(
-            selected_home.join("lib/src.zip"),
-            b"selected source archive v2",
-        )
-        .expect("changed selected source archive");
-        let after_selected_change = BranchJdkSourceProvider::resolve(
-            &ContentHash::from_path(
-                &minecraft_dir.join("sfm-toolchain.lock.json"),
-                ContentHashAlgorithm::Blake3,
-            )
-            .expect("fixture lock identity"),
-            "17",
-            "1.19.2",
-            "1.19.2",
-            &minecraft_dir,
-        )
-        .expect("updated selected provider");
-        assert_ne!(after_selected_change.source_hash, selected.source_hash);
-        assert_ne!(after_selected_change.identity, selected.identity);
     }
 
     fn write_branch_plan(minecraft_dir: &Path, selected_home: &Path) {

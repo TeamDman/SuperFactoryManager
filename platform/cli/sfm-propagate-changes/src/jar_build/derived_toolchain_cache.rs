@@ -16,7 +16,6 @@ use sha2::Sha256;
 use std::env;
 use std::fs;
 use std::io::Read;
-use std::io::Result as IoResult;
 use std::io::Write;
 use std::path::Path;
 use std::path::PathBuf;
@@ -45,6 +44,11 @@ struct Manifest {
     sources: Output,
 }
 
+pub(super) struct ProfileKey {
+    directory: String,
+    producer: String,
+}
+
 pub(super) struct ImmutableProfile {
     pub classes: PathBuf,
     pub sources: PathBuf,
@@ -67,7 +71,7 @@ pub(super) fn key(
     project: &dyn NfrtProjectOwner,
     prepared: &PreparedNfrtInvocationInput,
     sdk: &mut NfrtToolSdk,
-) -> Result<Option<String>> {
+) -> Result<Option<ProfileKey>> {
     let receipt = prepared.receipt().clone();
     if !cfg!(target_os = "linux")
         || receipt.environment != "dev"
@@ -78,7 +82,7 @@ pub(super) fn key(
     project.recheck_source()?;
     sdk.recheck()?;
     let mut hash = Sha256::new();
-    append(&mut hash, b"sfm:immutable_derived_key@1");
+    append(&mut hash, b"sfm:immutable_derived_producer@2");
     append(&mut hash, env::consts::ARCH.as_bytes());
     append(&mut hash, env::consts::OS.as_bytes());
     let (_, base_identity) = verified(
@@ -87,19 +91,9 @@ pub(super) fn key(
         1024,
     )?;
     append(&mut hash, &base_identity);
+    let directory = format!("mc-{}-jdk{}", receipt.target_id, receipt.tool_sdk.major);
     append(&mut hash, stable_recipe(receipt)?.as_bytes());
     append(&mut hash, sdk.identity().as_bytes());
-    append(
-        &mut hash,
-        prepared.host.sfm_executable.support_image_bytes()?,
-    );
-    // Bind every SDK distribution file, including native libraries/plugins.
-    let home = sdk
-        .executable()
-        .parent()
-        .and_then(Path::parent)
-        .ok_or_else(|| eyre::eyre!("Missing SDK home"))?;
-    hash_sdk_tree(home, home, &mut hash)?;
     if project.project().receipt().files.contains_key(AT) {
         append(&mut hash, AT.as_bytes());
         append(
@@ -111,10 +105,14 @@ pub(super) fn key(
     }
     project.recheck_source()?;
     sdk.recheck()?;
-    Ok(Some(format!("{:x}", hash.finalize())))
+    Ok(Some(ProfileKey {
+        directory,
+        producer: format!("{:x}", hash.finalize()),
+    }))
 }
 
 fn stable_recipe(mut receipt: NamedNfrtInvocationInput) -> Result<String> {
+    receipt.source_lock_sha256.clear();
     receipt.invocation_id.clear();
     receipt.projection_key.clear();
     receipt.preparation_identity.clear();
@@ -122,38 +120,8 @@ fn stable_recipe(mut receipt: NamedNfrtInvocationInput) -> Result<String> {
     // Keep their actual locked inputs, recipe bytes and content digests below.
     receipt.original_request_catalog_identity.clear();
     receipt.supplement_identity.clear();
+    receipt.supplement_sha256.clear();
     Ok(facet_json::to_string(&receipt)?)
-}
-
-fn hash_sdk_tree(home: &Path, directory: &Path, hash: &mut Sha256) -> Result<()> {
-    let mut entries = fs::read_dir(directory)?.collect::<IoResult<Vec<_>>>()?;
-    entries.sort_by_key(fs::DirEntry::file_name);
-    for entry in entries {
-        let path = entry.path();
-        let metadata = fs::symlink_metadata(&path)?;
-        let checked = if metadata.is_symlink() {
-            fs::canonicalize(&path)?
-        } else {
-            path.clone()
-        };
-        protected(&checked, !metadata.is_dir())?;
-        append(hash, path.strip_prefix(home)?.to_string_lossy().as_bytes());
-        if metadata.is_symlink() {
-            let target = fs::canonicalize(&path)?;
-            ensure!(
-                target.starts_with(home) && target.is_file(),
-                "Unsafe SDK link"
-            );
-            append(hash, fs::read_link(&path)?.to_string_lossy().as_bytes());
-            append(hash, &fs::read(target)?);
-        } else if metadata.is_dir() {
-            hash_sdk_tree(home, &path, hash)?;
-        } else {
-            ensure!(metadata.is_file(), "Nonregular SDK input");
-            append(hash, &fs::read(path)?);
-        }
-    }
-    Ok(())
 }
 
 #[cfg(target_os = "linux")]
@@ -231,29 +199,30 @@ fn support_process(status: &str) -> bool {
         && pair("NoNewPrivs:", "1")
 }
 
-fn read_profile(root: &Path, key: &str) -> Result<ImmutableProfile> {
+fn read_profile(root: &Path, directory: &str, producer: &str) -> Result<ImmutableProfile> {
     ensure!(
-        key.len() == 64
-            && key
+        !directory.is_empty()
+            && directory
                 .bytes()
-                .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase()),
+                .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'.')
+            && !directory.starts_with('.'),
         "Invalid profile key"
     );
     ensure!(
         support_process(&fs::read_to_string("/proc/self/status")?),
         "Immutable profile requires UID10001, zero permitted/effective/ambient capabilities and no-new-privileges"
     );
-    let entry = root.join(key);
+    let entry = root.join(directory);
     protected(&entry, false)?;
     let (manifest_file, bytes) = verified(&entry.join("manifest.json"), None, 64 * 1024)?;
     let manifest: Manifest = facet_json::from_slice(&bytes)?;
-    validate_manifest(&manifest, key)?;
+    validate_manifest(&manifest, producer)?;
     let classes = entry.join("classes.jar");
     let sources = entry.join("sources.jar");
     let (class_file, _) = verified(&classes, Some(&manifest.classes), LIMIT)?;
     let (source_file, _) = verified(&sources, Some(&manifest.sources), LIMIT)?;
     eprintln!(
-        "Derived toolchain hit: authority=immutable-root-owned-profile key={key} historical-production={} current-consumption=verified (not fresh execution)",
+        "Derived toolchain hit: authority=immutable-root-owned-profile key={directory} historical-production={} current-consumption=verified (not fresh execution)",
         manifest.production_contract_sha256
     );
     Ok(ImmutableProfile {
@@ -263,8 +232,8 @@ fn read_profile(root: &Path, key: &str) -> Result<ImmutableProfile> {
     })
 }
 
-pub(super) fn lookup(key: &str) -> Option<ImmutableProfile> {
-    match read_profile(Path::new(PROFILE), key) {
+pub(super) fn lookup(key: &ProfileKey) -> Option<ImmutableProfile> {
+    match read_profile(Path::new(PROFILE), &key.directory, &key.producer) {
         Ok(profile) => Some(profile),
         Err(error) => {
             eprintln!("Derived toolchain miss: {error:#}; using fresh owned execution");
@@ -277,7 +246,7 @@ pub(super) fn lookup(key: &str) -> Option<ImmutableProfile> {
 /// candidate for separate trusted image composition, never runtime authority.
 pub(super) fn export(
     root: &Path,
-    key: &str,
+    key: &ProfileKey,
     contract: &str,
     classes: &Path,
     sources: &Path,
@@ -323,7 +292,7 @@ pub(super) fn export(
         };
     let manifest = Manifest {
         schema: "sfm:immutable_derived_profile@1".to_owned(),
-        key: key.to_owned(),
+        key: key.producer.clone(),
         production_contract_sha256: contract.trim_start_matches("sha256:").to_owned(),
         production_origin: "owned-fresh-export".to_owned(),
         production_receipts_json: facet_json::to_string(receipts)?,
@@ -339,7 +308,8 @@ pub(super) fn export(
     file.sync_all()?;
     fs::File::open(&staging)?.sync_all()?;
     // Nonempty directory rename refuses races/conflicts; never replace entries.
-    validate_manifest(&manifest, key)?;
+    validate_manifest(&manifest, &key.producer)?;
+    let key = &key.directory;
     publish(&staging, &root.join(key))?;
     fs::File::open(&root)?.sync_all()?;
     eprintln!(
@@ -444,8 +414,8 @@ mod tests {
     #[test]
     fn derived_profile_cannot_accept_writable_temp_manifest_or_missing_entry() {
         let temp = tempfile::tempdir().unwrap();
-        assert!(read_profile(temp.path(), &"a".repeat(64)).is_err());
-        assert!(read_profile(temp.path(), "../escape").is_err());
+        assert!(read_profile(temp.path(), "mc-1.21.1-jdk21", &"a".repeat(64)).is_err());
+        assert!(read_profile(temp.path(), "../escape", "").is_err());
     }
     #[test]
     fn derived_output_tamper_and_size_changes_are_rejected() {
@@ -501,7 +471,7 @@ mod tests {
     fn derived_linux_immutable_profile_gate_and_swap_after_verify() {
         let root = Path::new("/opt/sfm/derived-cache-test-fixtures");
         let key = "a".repeat(64);
-        let profile = read_profile(&root.join("valid"), &key).unwrap();
+        let profile = read_profile(&root.join("valid"), &key, &key).unwrap();
         let before = fs::read(&profile.classes).unwrap();
         assert!(fs::rename(&profile.classes, profile.classes.with_extension("swap")).is_err());
         assert!(fs::write(&profile.classes, b"swap after verify").is_err());
@@ -517,7 +487,7 @@ mod tests {
             "bad-proof",
         ] {
             assert!(
-                read_profile(&root.join(case), &key).is_err(),
+                read_profile(&root.join(case), &key, &key).is_err(),
                 "Accepted unsafe fixture {case}"
             );
         }
@@ -555,10 +525,10 @@ mod tests {
         let mut mutations = Vec::new();
         let mut value = receipt.clone();
         value.source_lock_sha256.push('x');
-        mutations.push(value);
+        assert_eq!(stable_recipe(value).unwrap(), original);
         let mut value = receipt.clone();
         value.supplement_sha256.push('x');
-        mutations.push(value);
+        assert_eq!(stable_recipe(value).unwrap(), original);
         let mut value = receipt.clone();
         value.tool_sdk.supplied_executable_sha256.push('x');
         mutations.push(value);

@@ -25,12 +25,7 @@ pub(crate) struct RemapAuditSummary {
     pub(crate) damaged: Vec<(PathBuf, String)>,
 }
 
-fn valid_key(key: &str) -> bool {
-    key.len() == 64
-        && key
-            .bytes()
-            .all(|byte| byte.is_ascii_hexdigit() && !byte.is_ascii_uppercase())
-}
+use crate::jar_build::forge_cache_recipe::valid_store_directory as valid_key;
 
 fn valid_entry(name: &str) -> bool {
     name.starts_with("entry-")
@@ -134,7 +129,22 @@ pub(crate) fn audit_forge_cache(
                 summary.incomplete.push(path);
                 continue;
             }
-            let fingerprint = format!("sha256:{key}");
+            let fingerprint = if key.starts_with("mc-") {
+                let mut marker = String::new();
+                use std::io::Read as _;
+                project_compilation_cache::open_read(&path.join("inputs.sha256"))?
+                    .take(129)
+                    .read_to_string(&mut marker)?;
+                ensure!(
+                    marker
+                        .strip_prefix("sha256:")
+                        .is_some_and(|s| s.len() == 64 && s.bytes().all(|b| b.is_ascii_hexdigit())),
+                    "Invalid Forge producer marker"
+                );
+                marker
+            } else {
+                format!("sha256:{key}")
+            };
             let result = match kind {
                 DependencyCacheKind::Remap => {
                     managed_remap_receipt::audit_full(&path, &fingerprint, &|| {
@@ -176,7 +186,7 @@ pub(crate) fn invalidate_forge_cache(
 ) -> Result<PathBuf> {
     ensure!(
         valid_key(key),
-        "Expected a 64-character lowercase recipe key"
+        "Expected a named Forge cache slot or a legacy digest"
     );
     let root = checked_directory(root)?;
     let store = checked_directory(&root.join(kind.store()))?;

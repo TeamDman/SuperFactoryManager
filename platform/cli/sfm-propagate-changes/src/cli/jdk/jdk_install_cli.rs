@@ -7,7 +7,6 @@ use crate::jdk_artifact_cache::install_verified_pinned_jbrsdk;
 use crate::jdk_install_control::InstallControl;
 use crate::source_projection::candidate_lock::checked_directory;
 use crate::source_projection::catalog_owned_project::collect_catalog_project;
-use crate::source_projection::provenance::sha256;
 use crate::source_projection::sfm_repo_path::SfmRepoPath;
 use crate::toolchain_lockfile_schema::read_jdk_pins;
 use eyre::ensure;
@@ -105,7 +104,7 @@ impl JdkInstallArgs {
         Ok(JdkInstallReport {
             schema: "sfm:managed_sdk_install@1",
             projection: key,
-            source_lock_sha256: sha256(raw),
+            source_lock_sha256: selected.output_sha256().to_owned(),
             major: pin.major,
             platform: platform.to_owned(),
             archive_url: artifact.url.clone(),
@@ -114,7 +113,7 @@ impl JdkInstallArgs {
             home: image.home().display().to_string(),
             offline: self.offline,
             extraction_bytes_per_second: self.extract_bytes_per_second,
-            validation: "managed_archive_receipt_full_tree_and_completion_seal",
+            validation: "selected_archive_pin_and_sealed_installation",
             runtime_execution: "not_run",
         })
     }

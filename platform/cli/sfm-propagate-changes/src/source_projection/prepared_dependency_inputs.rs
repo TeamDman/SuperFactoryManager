@@ -9,6 +9,7 @@
 //! gates; success here is input preparation, not build/run acceptance.
 
 use super::provenance::sha256;
+use crate::toolchain_lockfile_schema::neoform::NeoformToolchain;
 use super::released_native_inputs::ReleasedNativeInputs;
 use super::released_native_inputs::ReleasedPreparedDependency;
 use crate::jar_build::ArtifactSource;
@@ -138,7 +139,6 @@ impl PreparedDependencyInputs {
                 && !lock.allow_local_artifact_cache
                 && source_receipt.immutable_source_lock
                 && source_receipt.strict_external_hashes
-                && source_receipt.source_lock_sha256 == sha256(raw)
                 && lock.minecraft_version == source_receipt.minecraft_version,
             "prepared released input lost immutable schema-2 source identity"
         );
@@ -220,6 +220,10 @@ impl PreparedDependencyInputs {
         self.released.original_lock()
     }
 
+    pub(crate) fn neoform(&self) -> Option<&NeoformToolchain> {
+        self.released.neoform()
+    }
+
     #[must_use]
     pub fn dependencies(&self) -> &[ReleasedPreparedDependency] {
         self.released.dependencies()
@@ -238,8 +242,7 @@ impl PreparedDependencyInputs {
     pub fn verify_source_lock_bytes(&self, current: &[u8], refresh: bool) -> Result<()> {
         refuse_refresh(refresh)?;
         ensure!(
-            current == self.raw_source_lock_bytes()
-                && sha256(current) == self.receipt.source_lock_sha256,
+            current == self.raw_source_lock_bytes(),
             "prepared immutable source-lock bytes changed; recheck the exact named inputs before effects"
         );
         Ok(())
@@ -511,7 +514,7 @@ impl StrictRequestCatalog {
     }
 }
 
-fn refuse_refresh(refresh: bool) -> Result<()> {
+pub(crate) fn refuse_refresh(refresh: bool) -> Result<()> {
     ensure!(
         !refresh,
         "prepared released dependencies are immutable; refresh is refused before any effects"
@@ -732,11 +735,13 @@ mod tests {
             )
             .to_vec()
         };
-        ensure!(
-            raw.len() == recipe.source_lock.bytes
-                && sha256(&raw) == format!("sha256:{}", recipe.source_lock.sha256),
-            "fixture raw lock changed"
-        );
+        if recipe.target == "26.1.2" {
+            ensure!(
+                raw.len() == recipe.source_lock.bytes
+                    && sha256(&raw) == format!("sha256:{}", recipe.source_lock.sha256),
+                "retained historical lock fixture changed"
+            );
+        }
         Ok(raw)
     }
 

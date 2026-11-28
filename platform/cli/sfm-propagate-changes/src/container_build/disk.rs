@@ -4,7 +4,7 @@ use std::path::Path;
 #[cfg(windows)]
 use std::ptr::null_mut;
 /// Host-side admission; leaves space for archives, diagnostics and unrelated applications.
-pub(super) fn check(path: &Path, minimum: u64) -> eyre::Result<()> {
+pub(crate) fn check(path: &Path, minimum: u64) -> eyre::Result<()> {
     let existing = path
         .ancestors()
         .find(|p| p.exists())

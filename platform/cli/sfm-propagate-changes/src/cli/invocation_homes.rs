@@ -35,6 +35,7 @@ impl fmt::Debug for ProcessArguments {
 /// only need application settings can still run. Accessors perform no discovery.
 #[derive(Debug)]
 pub struct InvocationHomes {
+    available_parallelism: std::num::NonZeroUsize,
     container_cargo_home: Option<PathBuf>,
     arguments: ProcessArguments,
     discovery: CurseforgeDiscovery,
@@ -48,6 +49,15 @@ pub struct InvocationHomes {
 }
 
 impl InvocationHomes {
+    pub(crate) fn with_available_parallelism(mut self, available: std::num::NonZeroUsize) -> Self {
+        self.available_parallelism = available;
+        self
+    }
+
+    pub(crate) fn available_parallelism(&self) -> usize {
+        self.available_parallelism.get()
+    }
+
     pub(crate) fn with_arguments(mut self, arguments: Vec<String>) -> Self {
         self.arguments = ProcessArguments(arguments);
         self
@@ -71,6 +81,7 @@ impl InvocationHomes {
     #[must_use]
     pub fn new_selected(app_home: AppHome, cache_home: Result<SelectedCacheHome>) -> Self {
         Self {
+            available_parallelism: std::num::NonZeroUsize::MIN,
             arguments: ProcessArguments::default(),
             discovery: Default::default(),
             github_notes_directory: None,

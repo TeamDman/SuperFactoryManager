@@ -19,6 +19,7 @@ fn resolver(root: &Path, entry: ArtifactLockEntry, refresh: bool) -> eyre::Resul
         false,
         Vec::new(),
         Some(ArtifactLockfile {
+            neoform: None,
             schema_version: crate::toolchain_lockfile_schema::ENGINE_SCHEMA_VERSION,
             minecraft_version: "26.1.2".into(),
             maven_cache_dir: "$sfm-cache/maven".into(),

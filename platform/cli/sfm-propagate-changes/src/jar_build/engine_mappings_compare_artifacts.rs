@@ -1248,6 +1248,7 @@ fn build_artifact_lockfile(
     });
 
     Ok(ArtifactLockfile {
+        neoform: plan.lockfile.as_ref().and_then(|lock| lock.neoform.clone()),
         schema_version: toolchain_lockfile_schema::ENGINE_SCHEMA_VERSION,
         minecraft_version: plan.minecraft_version.to_string(),
         maven_cache_dir: portable_cache_path(plan, &plan.maven_cache_dir),
@@ -1593,6 +1594,7 @@ fn project_current_lockfile_for_audit(
         .collect();
 
     ArtifactLockfile {
+        neoform: lockfile.neoform.clone(),
         schema_version: toolchain_lockfile_schema::ENGINE_SCHEMA_VERSION,
         minecraft_version: minecraft_version.to_string(),
         maven_cache_dir: PathBuf::from("$sfm-cache").join("maven"),
@@ -1945,14 +1947,6 @@ fn explicit_source_build_number(coordinate: &MavenCoordinate) -> Option<String> 
         .chars()
         .all(|character| character.is_ascii_digit())
         .then(|| build_number.to_string())
-}
-
-fn source_build_checkout_key(remote_url: &str, commit: &str) -> String {
-    ContentHash::from_bytes(
-        format!("{remote_url}\n{commit}").as_bytes(),
-        ContentHashAlgorithm::Blake3,
-    )
-    .hex()
 }
 
 fn materialize_source_build(

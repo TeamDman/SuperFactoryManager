@@ -92,6 +92,7 @@ pub(crate) fn invoke_named_source_outputs(
         host: options.host.clone(),
         java_trust: options.java_trust.clone(),
         output_name: None,
+        reuse_named_candidate: false,
         derived_cache_root: owner,
         pinned_sdk: options.pinned_sdk.clone(),
         isolated_project_cache: None,

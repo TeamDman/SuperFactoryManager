@@ -3,7 +3,6 @@
 use crate::jar_build::MinecraftToolchainEnvironment;
 #[path = "local_dependency_linux_sources.rs"]
 mod sources;
-use super::super::local_dependency_consumption::LocalDependencyConsumption;
 use super::super::local_dependency_key::LocalDependencyKey;
 use super::super::local_dependency_manifest::LocalDependencyManifest;
 use super::super::nfrt_launch_contract::PreparedNfrtInvocationInput;
@@ -110,7 +109,8 @@ impl LocalDependencyCache {
             owner.content(cancel)? == ownership.as_bytes(),
             "cache ownership marker differs"
         );
-        let directory = root.child(&key.digest(), true)?;
+        super::super::neoform_cache_maintenance::migrate_matching_entry(&root.path, &key, cancel)?;
+        let directory = root.child(&key.directory_name(), true)?;
         directory.require_owner()?;
         let producer = directory.lock("producer.lock", cancel)?;
         Ok(Self {
@@ -161,14 +161,10 @@ impl LocalDependencyCache {
         let Some((manifest, entry, held)) = value else {
             return Ok(None);
         };
-        let consumption = LocalDependencyConsumption::reused(&self.key, prepared, &manifest)?;
-        let text = facet_json::to_string(&consumption)?;
-        let digest = crate::source_projection::provenance::sha256(text.as_bytes());
-        let name = format!("consumption-{}.json", digest.trim_start_matches("sha256:"));
-        self.record(&name, text.as_bytes(), cancel)?;
+        self.key.matches_prepared(prepared)?;
         self.held.extend(held);
         self.recheck(cancel)?;
-        tracing::info!(key = %self.key.digest(), authority = "trusted-local-developer-cache", historical_production = %manifest.production_contract_sha256,
+        tracing::info!(key = %self.key.directory_name(), authority = "trusted-local-developer-cache", historical_production = %manifest.production_contract_sha256,
             current_consumption = %prepared.contract_identity(), "Verified historical dependency reuse; no fresh NFRT execution claimed");
         Ok(Some((
             entry.path.join("classes.jar"),
@@ -186,12 +182,7 @@ impl LocalDependencyCache {
     ) -> Result<Option<VerifiedLocalDependencyPublication>> {
         self.require_producer(cancel)?;
         let manifest = LocalDependencyManifest::from_fresh(&self.key, prepared, *receipts)?;
-        if self.directory.read("current.json").is_ok() {
-            // Refresh never replaces historical evidence or copies a second
-            // identical payload pair. Different/corrupt bytes remain diagnosed.
-            let Some((existing, entry, held)) = self.read_entry(cancel)? else {
-                return Ok(None);
-            };
+        if let Some((existing, entry, held)) = self.read_entry(cancel)? {
             verify_payloads(&entry, &existing, cancel)?;
             ensure!(
                 existing.classes_sha256 == manifest.classes_sha256
@@ -229,7 +220,9 @@ impl LocalDependencyCache {
                 facet_json::to_string(&manifest)?.as_bytes(),
                 cancel,
             )?;
-            let verified = self.read_payload(&entry, cancel)?;
+            let verified = self
+                .read_payload(&entry, cancel)?
+                .ok_or_else(|| eyre::eyre!("fresh dependency entry has another descriptor"))?;
             entry.sync()?;
             self.require_producer(cancel)?;
             let leaf = entry
@@ -298,38 +291,54 @@ impl LocalDependencyCache {
         self.recheck(cancel)
     }
 
-    fn record(&self, name: &str, bytes: &[u8], cancel: &CancellationToken) -> Result<()> {
-        if fs::symlink_metadata(self.directory.access(name)).is_err()
-            && let Err(error) = self.directory.publish(name, bytes, cancel)
-            && self.directory.read(name).is_err()
-        {
-            return Err(error);
-        }
-        let record = HeldFile::capture(&self.directory, name, MANIFEST_BOUND, cancel)?;
-        ensure!(
-            record.content(cancel)? == bytes,
-            "cache receipt differs from content key"
-        );
-        Ok(())
-    }
-
     fn read_entry(
         &self,
         cancel: &CancellationToken,
     ) -> Result<Option<(LocalDependencyManifest, Directory, Vec<HeldFile>)>> {
-        self.directory.recheck()?;
-        if let Err(error) = fs::symlink_metadata(self.directory.access("current.json")) {
+        self.read_generation(&self.directory, true, cancel)
+    }
+
+    fn read_generation(
+        &self,
+        directory: &Directory,
+        search_earlier: bool,
+        cancel: &CancellationToken,
+    ) -> Result<Option<(LocalDependencyManifest, Directory, Vec<HeldFile>)>> {
+        directory.recheck()?;
+        if let Err(error) = fs::symlink_metadata(directory.access("current.json")) {
             if error.kind() == std::io::ErrorKind::NotFound {
                 return Ok(None);
             }
             return Err(error.into());
         }
-        let pointer = HeldFile::capture(&self.directory, "current.json", 4096, cancel)?;
+        let pointer = HeldFile::capture(&directory, "current.json", 4096, cancel)?;
         super::linux_io::readonly_owned(&pointer.file)?;
         let name: String = facet_json::from_slice(&pointer.content(cancel)?)?;
         ensure!(super::valid_entry(&name), "unsafe cache entry name");
-        let entry = self.directory.child(&name, false)?;
-        let (manifest, mut held) = self.read_payload(&entry, cancel)?;
+        let entry = directory.child(&name, false)?;
+        let Some((manifest, mut held)) = self.read_payload(&entry, cancel)? else {
+            // The current entry was produced with another compatible slot's SDK, AT or tool inputs.
+            // It stays immutable; remove only its head under the producer lease so a replacement can publish.
+            if !search_earlier {
+                return Ok(None);
+            }
+            let slot = self.key.directory_name();
+            let root = directory.path.parent().expect("named dependency cache");
+            for name in super::super::neoform_cache_maintenance::earlier_generation_names(
+                &directory.path,
+                &slot,
+            )? {
+                let earlier = Directory::open(&root.join(name))?;
+                earlier.require_owner()?;
+                if let Some(hit) = self.read_generation(&earlier, false, cancel)? {
+                    return Ok(Some(hit));
+                }
+            }
+            drop(pointer);
+            self.require_producer(cancel)?;
+            directory.detach_file("current.json")?;
+            return Ok(None);
+        };
         held.push(pointer);
         Ok(Some((manifest, entry, held)))
     }
@@ -338,13 +347,15 @@ impl LocalDependencyCache {
         &self,
         entry: &Directory,
         cancel: &CancellationToken,
-    ) -> Result<(LocalDependencyManifest, Vec<HeldFile>)> {
+    ) -> Result<Option<(LocalDependencyManifest, Vec<HeldFile>)>> {
         entry.require_owner()?;
         let meta = HeldFile::capture(entry, "manifest.json", MANIFEST_BOUND, cancel)?;
         super::linux_io::readonly_owned(&meta.file)?;
         let raw = meta.content(cancel)?;
         let manifest: LocalDependencyManifest = facet_json::from_slice(&raw)?;
-        manifest.validate(&self.key)?;
+        if !manifest.matches_inputs(&self.key.directory_name(), Some(&self.key))? {
+            return Ok(None);
+        }
         ensure!(
             raw == facet_json::to_string(&manifest)?.as_bytes(),
             "cache manifest is noncanonical"
@@ -363,7 +374,7 @@ impl LocalDependencyCache {
             &manifest.sources_sha256,
             cancel,
         )?;
-        Ok((manifest, vec![meta, classes, sources]))
+        Ok(Some((manifest, vec![meta, classes, sources])))
     }
 
     fn copy_output(

@@ -18,7 +18,7 @@ pub struct CacheVerifyRemapsArgs {
     /// Existing managed cache root; defaults to this checkout's sfm-toolchain-data.
     #[facet(default, args::named)]
     pub cache_root: Option<PathBuf>,
-    /// Audit only this exact 64-hex recipe key; by default audit every key.
+    /// Audit only this named recipe directory or legacy digest; by default audit every key.
     #[facet(default, args::named)]
     pub key: Option<String>,
 }

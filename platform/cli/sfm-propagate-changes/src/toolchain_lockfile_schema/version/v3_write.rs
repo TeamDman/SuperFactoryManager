@@ -477,6 +477,7 @@ mod tests {
             .id
             .clone();
         let resolved = ArtifactLockfile {
+            neoform: None,
             schema_version: 2,
             minecraft_version: "1.19.2".to_owned(),
             maven_cache_dir: PathBuf::from("$sfm-cache/maven"),

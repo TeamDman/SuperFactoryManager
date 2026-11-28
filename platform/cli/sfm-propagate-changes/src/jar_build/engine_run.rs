@@ -982,8 +982,13 @@ fn execute_run_with_context(
         &session.slot.data_dir
     };
     super::build_snapshot_receipt::ensure_owned_directory(working_dir_owner, &working_dir)?;
-    if !run_options.share_runtime && matches!(kind, RunKind::GameTestServer) {
+    if private_game_test {
         clean_gametest_server_world(&session.receipt.session_dir, &working_dir)?;
+        prepare_gametest_loader_config(
+            &session.receipt.session_dir,
+            &working_dir,
+            plan.minecraft_version.as_str(),
+        )?;
     }
     if !run_options.share_runtime
         && matches!(kind, RunKind::ClientPuppet | RunKind::GameTestPreview)
@@ -3656,6 +3661,21 @@ fn sanitize_filename_component(input: &str) -> String {
     } else {
         sanitized
     }
+}
+
+fn prepare_gametest_loader_config(
+    session_dir: &Path,
+    working_dir: &Path,
+    minecraft_version: &str,
+) -> eyre::Result<()> {
+    if minecraft_version == "1.20.1" {
+        // FTB Teams and other mods register Architectury listeners during parallel construction.
+        // The 1.20.1 EventFactory mutates the same ArrayList from different loader workers.
+        let config = working_dir.join("config");
+        super::build_snapshot_receipt::ensure_owned_directory(session_dir, &config)?;
+        fs::File::create_new(config.join("fml.toml"))?.write_all(b"maxThreads = 1\n")?;
+    }
+    Ok(())
 }
 
 fn clean_gametest_server_world(session_dir: &Path, working_dir: &Path) -> eyre::Result<()> {

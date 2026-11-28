@@ -12,6 +12,7 @@ use super::core_inputs::discover_inputs;
 use super::projection_environment::ProjectionEnvironment;
 use super::sync::ProjectedArtifact;
 use eyre::Result;
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
@@ -84,6 +85,14 @@ impl CatalogProjectMetadata {
         selection: &CoreSelection,
     ) -> Result<BTreeMap<String, ProjectedArtifact>> {
         collect_core_artifacts_from_files(selection, context, &self.files)
+    }
+
+    pub(super) fn render_output_bytes(
+        &self,
+        context: &ProjectionContext,
+        selection: &CoreSelection,
+    ) -> Result<BTreeMap<String, Cow<'_, [u8]>>> {
+        super::core_inputs::collect_core_output_bytes(selection, context, &self.files)
     }
 
     pub(crate) fn projection_environment(&self, key: &str) -> Result<ProjectionEnvironment> {

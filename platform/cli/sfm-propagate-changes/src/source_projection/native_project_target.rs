@@ -21,7 +21,6 @@ use crate::toolchain_lockfile_schema::version::v3::ArtifactLockfileV3;
 use crate::toolchain_lockfile_schema::version::v3::ComponentAcquisitionV3;
 use crate::toolchain_lockfile_schema::version::v3::ToolchainComponentKindV3;
 use crate::toolchain_lockfile_schema::version::v4::JdkPinV4;
-use crate::toolchain_lockfile_schema::version::v4::SourceExcludeV4;
 use eyre::Result;
 use eyre::WrapErr;
 use eyre::ensure;
@@ -32,6 +31,7 @@ use std::io::ErrorKind;
 use std::path::Path;
 use std::path::PathBuf;
 use std::str::from_utf8;
+use std::sync::Arc;
 
 pub const NATIVE_DEPENDENCY_PROFILE: &str = "rust-toolchain";
 const LOCKFILE: &str = "sfm-toolchain.lock.json";
@@ -182,7 +182,7 @@ impl NativeProjectTarget {
         // Profile derivation consumes retained immutable bytes. Independent
         // callers validate the live project; CLI owners reuse their explicitly
         // admitted invocation snapshot without another whole-tree read.
-        let profile = selected_profile(project.artifacts(), project.identity(), declared_profile)?;
+        let profile = project.native_profile()?;
         let target = target_from_checked(project, declared_profile, profile)?;
         project.recheck_for_invocation()?;
         Ok(target)
@@ -196,11 +196,7 @@ impl NativeProjectTarget {
             self.receipt.dependency_profile == NATIVE_DEPENDENCY_PROFILE,
             "retained native target lost its rust-toolchain profile"
         );
-        let profile = selected_profile(
-            project.artifacts(),
-            project.identity(),
-            &self.receipt.dependency_profile,
-        )?;
+        let profile = project.native_profile()?;
         let current = target_from_checked(project, &self.receipt.dependency_profile, profile)?;
         ensure!(current == *self, "retained native project target changed");
         project.recheck_for_invocation()?;
@@ -251,15 +247,11 @@ pub fn preflight_native_project(
     let collected = collect_catalog_project(repo_root, invocation_dir, projection_key)?;
     // Preserve compatibility refusal before named ownership Check. A recipe is
     // a separate explicit adapter, never a fabricated schema-4 profile.
-    let profile = selected_profile(
-        collected.artifacts(),
-        collected.identity(),
-        declared_profile,
-    )?;
+    collected.native_profile()?;
     let checked = collected.check_current().wrap_err(
         "named native preflight needs a current owned project; prepare it through the existing named source workflow (release outputs are never auto-synced)",
     )?;
-    let target = target_from_checked(&checked, declared_profile, profile)?;
+    let target = target_from_checked(&checked, declared_profile, checked.native_profile()?)?;
     checked.recheck()?;
     Ok(target)
 }
@@ -267,7 +259,7 @@ pub fn preflight_native_project(
 fn target_from_checked(
     checked: &CatalogOwnedProject,
     declared_profile: &str,
-    profile: SelectedProfile,
+    profile: &NativeProfileInputs,
 ) -> Result<NativeProjectTarget> {
     let owned = checked.receipt();
     // Keep the exact legacy @1 receipt field set and serialization order.
@@ -288,9 +280,9 @@ fn target_from_checked(
         catalog_sha256: owned.catalog_sha256.clone(),
         feature_definitions_sha256: owned.feature_definitions_sha256.clone(),
         authored_source_inventory_sha256: owned.authored_source_inventory_sha256.clone(),
-        lockfile_sha256: sha256(checked.selected_input(LOCKFILE)?.output_bytes()),
-        effective_dependencies_sha256: profile.dependencies_sha256,
-        effective_source_exclusions_sha256: profile.source_exclusions_sha256,
+        lockfile_sha256: checked.selected_input(LOCKFILE)?.output_sha256().to_owned(),
+        effective_dependencies_sha256: profile.dependencies_sha256.clone(),
+        effective_source_exclusions_sha256: profile.source_exclusions_sha256.clone(),
         files: owned
             .files
             .iter()
@@ -308,11 +300,8 @@ fn target_from_checked(
     };
     let minecraft_dir = checked.project_root().to_path_buf();
     let cache_identity = receipt.cache_identity()?;
-    let digest = cache_identity
-        .strip_prefix("sha256:")
-        .ok_or_else(|| eyre::eyre!("native cache identity has no SHA-256 prefix"))?;
-    let cache_relative = format!("{CACHE_PARENT}/{digest}");
-    inspect_cache_ancestors(&minecraft_dir, &cache_relative)?;
+    let cache_relative = CACHE_PARENT;
+    inspect_cache_ancestors(&minecraft_dir, cache_relative)?;
     Ok(NativeProjectTarget {
         repo_root: checked.repo_root().to_path_buf(),
         cache_dir: minecraft_dir.join(cache_relative),
@@ -322,31 +311,16 @@ fn target_from_checked(
     })
 }
 
-struct SelectedProfile {
-    dependencies_sha256: String,
+#[derive(Debug)]
+pub(crate) struct NativeProfileInputs {
+    pub(crate) lock: Arc<ArtifactLockfileV3>,
+    pub(crate) pins: Option<Vec<JdkPinV4>>,
+    pub(super) dependencies_sha256: String,
     source_exclusions_sha256: String,
 }
 
-pub(crate) struct NativeProfileInputs {
-    pub(crate) lock: ArtifactLockfileV3,
-    pub(crate) pins: Option<Vec<JdkPinV4>>,
-    exclusions: Vec<SourceExcludeV4>,
-}
-
 #[tracing::instrument(name = "native_target.selected_profile", skip_all)]
-fn selected_profile(
-    artifacts: &BTreeMap<String, ProjectedArtifact>,
-    identity: &CatalogProjectionIdentity,
-    profile: &str,
-) -> Result<SelectedProfile> {
-    let inputs = native_profile_inputs(artifacts, identity, profile)?;
-    Ok(SelectedProfile {
-        dependencies_sha256: sha256(facet_json::to_string(&inputs.lock)?.as_bytes()),
-        source_exclusions_sha256: sha256(facet_json::to_string(&inputs.exclusions)?.as_bytes()),
-    })
-}
-
-pub(crate) fn native_profile_inputs(
+pub(super) fn native_profile_inputs(
     artifacts: &BTreeMap<String, ProjectedArtifact>,
     identity: &CatalogProjectionIdentity,
     profile: &str,
@@ -397,9 +371,10 @@ pub(crate) fn native_profile_inputs(
         .wrap_err("native source exclusion is not a safe relative path")?;
     }
     Ok(NativeProfileInputs {
-        lock: effective,
+        dependencies_sha256: sha256(facet_json::to_string(&effective)?.as_bytes()),
+        source_exclusions_sha256: sha256(facet_json::to_string(&exclusions)?.as_bytes()),
+        lock: Arc::new(effective),
         pins: lock.jdk_pins,
-        exclusions,
     })
 }
 
@@ -562,8 +537,14 @@ mod tests {
             .unwrap();
             let core = temp.path().join(CORE_ROOT);
             fs::create_dir_all(core.join("src/main/java")).unwrap();
-            let projections = format!(r#"{{"{key}":{{"minecraft_version":"1.19.2","mod_version":"4.34.0","environment":"{environment}","features":[]}}}}"#);
-            fs::write(temp.path().join(CATALOG_PATH), fixture_catalog_json(&projections, "{}")).unwrap();
+            let projections = format!(
+                r#"{{"{key}":{{"minecraft_version":"1.19.2","mod_version":"4.34.0","environment":"{environment}","features":[]}}}}"#
+            );
+            fs::write(
+                temp.path().join(CATALOG_PATH),
+                fixture_catalog_json(&projections, "{}"),
+            )
+            .unwrap();
             fs::write(core.join("src/main/java/Shared.java"), b"class Shared {}\n").unwrap();
             for (output, bytes) in [
                 ("build.gradle", &b"// fixture\n"[..]),

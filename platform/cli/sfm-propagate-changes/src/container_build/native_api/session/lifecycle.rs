@@ -54,7 +54,7 @@ pub(super) async fn start(
     );
     eyre::ensure!(
         image.config.entrypoint.as_deref()
-            == Some(&["/bin/sh".to_owned(), "/opt/sfm/entrypoint.sh".to_owned()])
+            == Some(crate::container_build::prebuilt_runtime::ENTRYPOINT.map(str::to_owned).as_slice())
             && image.config.command.as_deref()
                 == Some(&[request.projection.clone(), "sfm:move_1_stack_direct".into()])
             && image.config.user.as_deref() == Some("10001:10001"),
@@ -276,11 +276,6 @@ async fn export(
         (
             "/work/output/launch-receipt.json".to_owned(),
             "launch-receipt.json".to_owned(),
-            2 * 1024 * 1024,
-        ),
-        (
-            "/work/output/config-seed-receipt.json".to_owned(),
-            "config-seed-receipt.json".to_owned(),
             2 * 1024 * 1024,
         ),
         (

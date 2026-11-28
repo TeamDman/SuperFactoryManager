@@ -125,7 +125,8 @@ impl DependencyRemapArtifactInputs {
         ensure!(
             super::reviewed_remap_identity(
                 tool.coordinate.as_deref(),
-                &super::resolved_artifact_hash(tool)?,
+                super::resolved_artifact_hash(tool)?,
+                tool.provenance.hash,
                 &super::super::super::read_main_class(&tool.cache_path)?,
             ),
             "Fresh remap requires the pinned SpecialSource entry point"

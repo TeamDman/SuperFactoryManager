@@ -26,8 +26,9 @@ fn entrypoint(seconds: u64) -> Vec<String> {
         "--no-new-privs",
         "/usr/bin/timeout",
         &format!("{seconds}s"),
-        "/usr/bin/python3",
-        "/opt/sfm/junit_job.py",
+        "/opt/sfm/cargo/bin/sfm-propagate-changes",
+        "container",
+        "junit-job",
     ]
     .map(str::to_owned)
     .to_vec()

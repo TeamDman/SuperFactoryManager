@@ -91,6 +91,7 @@ fn metadata_fixture() -> eyre::Result<(
         })
         .collect();
     let frozen = ArtifactLockfile {
+        neoform: None,
         schema_version: 2,
         minecraft_version: "fixture".into(),
         maven_cache_dir: cache.clone(),

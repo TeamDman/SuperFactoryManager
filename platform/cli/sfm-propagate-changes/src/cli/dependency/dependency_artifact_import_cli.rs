@@ -4,6 +4,7 @@ use crate::cancellation::CancellationToken;
 use crate::dependency_inventory::DependencyInventory;
 use crate::jar_build::engine::select_project_source_cache;
 use crate::jar_build::hash::ContentHash;
+use crate::jar_build::source_build_generation;
 use crate::jar_build::source_build_receipt;
 use crate::paths::InvocationDirectory;
 use crate::payload_fetcher::write_payload_atomically;
@@ -103,20 +104,6 @@ struct AdmissionReport {
     destination: PathBuf,
 }
 
-#[derive(Facet)]
-struct ManualAdmissionRecord {
-    schema: String,
-    dependency: String,
-    component: String,
-    coordinate: String,
-    artifact_id: String,
-    lock_sha256: String,
-    jar_sha256: String,
-    locked_content_hash: String,
-    producer_receipt_sha256: String,
-    method: String,
-}
-
 fn checked_development_lock(
     inventory: &DependencyInventory,
     project_root: &Path,
@@ -198,6 +185,12 @@ fn repin_source_build(
             && artifact.source_build.is_some(),
         "new manual pins require an existing source-built component and producer recipe"
     );
+    ensure!(
+        artifact.source_build.as_ref().is_some_and(|build| build
+            .environment
+            .contains_key(source_build_receipt::RECEIPT_KEY)),
+        "source-built component has no existing producer receipt pin"
+    );
     let expected_sha256 = validated_sha256(&args.expected_sha256)?;
     let jar = read_regular_bounded(&args.file, 64 * 1024 * 1024)?;
     ensure!(
@@ -207,25 +200,58 @@ fn repin_source_build(
     let receipt = read_regular_bounded(&args.producer_receipt, 2 * 1024 * 1024)?;
     let receipt_pin = sha256(&receipt);
     let new_hash = ContentHash::from_bytes(&jar, artifact.hash.algorithm);
-    let old_pin = artifact
-        .source_build
-        .as_ref()
-        .and_then(|build| build.environment.get(source_build_receipt::RECEIPT_KEY))
-        .ok_or_else(|| {
-            eyre::eyre!("source-built component has no existing producer receipt pin")
-        })?;
-    ensure!(
-        new_hash != artifact.hash || receipt_pin != *old_pin,
-        "artifact already has this lock identity; omit --update-lock"
-    );
     let filename = artifact
         .cache_path
         .file_name()
         .ok_or_else(|| eyre::eyre!("locked producer output has no filename"))?
         .to_string_lossy();
+    source_build_receipt::verify_supplied(
+        &receipt,
+        artifact.coordinate.as_deref(),
+        new_hash,
+        artifact.source_git.as_ref().expect("checked source Git"),
+        artifact
+            .source_build
+            .as_ref()
+            .expect("checked source build"),
+        jar.len(),
+        &expected_sha256,
+    )?;
+    let coordinate = artifact
+        .coordinate
+        .as_deref()
+        .ok_or_else(|| eyre::eyre!("Source-built artifact has no Maven coordinate"))?;
+    let cache = inventory.cache_home.join("minecraft-toolchain");
+    let relative = source_build_generation::publish(
+        &cache,
+        coordinate,
+        &filename,
+        None,
+        &receipt,
+        &jar,
+        cancellation,
+    )?;
+    // Lockfile paths are portable even when the publisher runs on Windows.
     let new_path = PathBuf::from(format!(
-        "$sfm-cache/producer-outputs/{receipt_pin}/{filename}"
+        "$sfm-cache/{}",
+        relative.to_string_lossy().replace('\\', "/")
     ));
+    let report = AdmissionReport {
+        dependency: dependency_id.to_owned(),
+        component: component_id.to_owned(),
+        sha256: expected_sha256,
+        destination: cache.join(relative),
+    };
+    if artifact.cache_path == new_path
+        && artifact.hash == new_hash
+        && artifact
+            .source_build
+            .as_ref()
+            .and_then(|build| build.environment.get(source_build_receipt::RECEIPT_KEY))
+            == Some(&receipt_pin)
+    {
+        return Ok(report);
+    }
     let ToolchainLockfileDocument::V4(mut updated_document) =
         parse_document(&inventory.original_input)?
     else {
@@ -240,21 +266,6 @@ fn repin_source_build(
         &receipt_pin,
     )?;
     let updated_source = updated_document.to_canonical_json()?;
-    let mut updated_inventory = DependencyInventory {
-        target: inventory.target.clone(),
-        lockfile_path: inventory.lockfile_path.clone(),
-        cache_home: inventory.cache_home.clone(),
-        original_input: updated_source.clone(),
-        lockfile: inventory.lockfile.clone(),
-    };
-    update_source_build_entry(
-        &mut updated_inventory.lockfile.dependencies,
-        &mut updated_inventory.lockfile.artifacts,
-        &component.derived_checks.artifact_id,
-        new_hash,
-        &new_path,
-        &receipt_pin,
-    )?;
     let authored_update = update_lock_template(
         &original_authored,
         &inventory.original_input,
@@ -262,7 +273,6 @@ fn repin_source_build(
         project.context(),
         &project.receipt().target_id,
     )?;
-    let report = admit_exact_source_build(&updated_inventory, args, cancellation)?;
     cancellation.bail_if_cancelled()?;
     write_lockfile_atomically(&authored, &original_authored, authored_update.as_bytes())?;
     Ok(report)
@@ -456,7 +466,18 @@ fn admit_exact_source_build(
         sha256(&receipt) == *pin,
         "producer receipt SHA-256 mismatch"
     );
-    verify_supplied_source_build(artifact, &jar, &receipt, pin)?;
+    source_build_receipt::verify_supplied(
+        &receipt,
+        artifact.coordinate.as_deref(),
+        artifact.hash,
+        artifact.source_git.as_ref().expect("checked source Git"),
+        artifact
+            .source_build
+            .as_ref()
+            .expect("checked source build"),
+        jar.len(),
+        &jar_sha256,
+    )?;
     cancellation.bail_if_cancelled()?;
     let cache = inventory.cache_home.join("minecraft-toolchain");
     ensure!(
@@ -476,6 +497,34 @@ fn admit_exact_source_build(
         "producer destination escapes managed cache"
     );
     check_existing_ancestors(&destination, &cache)?;
+    let filename = destination
+        .file_name()
+        .and_then(|f| f.to_str())
+        .ok_or_else(|| eyre::eyre!("Invalid producer output name"))?;
+    if let Some(n) = source_build_generation::number_for(
+        destination.strip_prefix(&cache)?,
+        artifact.coordinate.as_deref(),
+    )? {
+        let coordinate = artifact
+            .coordinate
+            .as_deref()
+            .expect("validated producer coordinate");
+        source_build_generation::publish(
+            &cache,
+            coordinate,
+            filename,
+            Some(n),
+            &receipt,
+            &jar,
+            cancellation,
+        )?;
+        return Ok(AdmissionReport {
+            dependency: dependency_id.to_owned(),
+            component: component_id.to_owned(),
+            sha256: jar_sha256,
+            destination,
+        });
+    }
     fs::create_dir_all(
         destination
             .parent()
@@ -506,76 +555,6 @@ fn admit_exact_source_build(
     )?
     .ok_or_else(|| eyre::eyre!("admitted output lacks verified provenance"))?;
     cancellation.bail_if_cancelled()?;
-    record_exact_source_build(
-        inventory,
-        artifact,
-        (dependency_id, component_id),
-        jar_sha256,
-        pin,
-        destination,
-    )
-}
-
-fn verify_supplied_source_build(
-    artifact: &ArtifactV3,
-    jar: &[u8],
-    receipt: &[u8],
-    pin: &str,
-) -> eyre::Result<()> {
-    let staged = tempfile::tempdir()?;
-    let staged_receipt = staged.path().join(format!("producer-receipts/{pin}.json"));
-    fs::create_dir_all(
-        staged_receipt
-            .parent()
-            .ok_or_else(|| eyre::eyre!("Staged producer receipt has no parent directory"))?,
-    )?;
-    fs::write(&staged_receipt, receipt)?;
-    let staged_jar = staged.path().join("selected.jar");
-    fs::write(&staged_jar, jar)?;
-    source_build_receipt::verify(
-        staged.path(),
-        &staged_jar,
-        artifact.coordinate.as_deref(),
-        artifact.hash,
-        artifact.source_git.as_ref(),
-        artifact.source_build.as_ref(),
-    )?
-    .ok_or_else(|| eyre::eyre!("source-built artifact lacks a verified producer receipt"))?;
-    Ok(())
-}
-
-fn record_exact_source_build(
-    inventory: &DependencyInventory,
-    artifact: &ArtifactV3,
-    target: (&str, &str),
-    jar_sha256: String,
-    pin: &str,
-    destination: PathBuf,
-) -> eyre::Result<AdmissionReport> {
-    let (dependency_id, component_id) = target;
-    let cache = inventory.cache_home.join("minecraft-toolchain");
-    let record = ManualAdmissionRecord {
-        schema: "sfm:manual-source-build-admission@1".to_owned(),
-        dependency: dependency_id.to_owned(),
-        component: component_id.to_owned(),
-        coordinate: artifact
-            .coordinate
-            .clone()
-            .ok_or_else(|| eyre::eyre!("Verified producer artifact has no coordinate"))?,
-        artifact_id: artifact.id.clone(),
-        lock_sha256: sha256(inventory.original_input.as_bytes()),
-        jar_sha256: jar_sha256.clone(),
-        locked_content_hash: artifact.hash.to_string(),
-        producer_receipt_sha256: pin.to_owned(),
-        method: "user-supplied-exact-file".to_owned(),
-    };
-    let record_bytes = facet_json::to_string_pretty(&record)?.into_bytes();
-    let record_path = cache.join(format!(
-        "manual-admissions/{}.json",
-        sha256(format!("{}:{jar_sha256}:{pin}", artifact.id).as_bytes())
-    ));
-    check_existing_ancestors(&record_path, &cache)?;
-    publish_exact(&record_path, &record_bytes)?;
     Ok(AdmissionReport {
         dependency: dependency_id.to_owned(),
         component: component_id.to_owned(),
@@ -726,27 +705,18 @@ mod tests {
 
     #[test]
     fn exact_import_is_idempotent_and_does_not_change_the_lock() {
-        let (_temp, inventory, args) = fixture();
+        let (_temp, mut inventory, args) = fixture();
         let before = fs::read(&inventory.lockfile_path).unwrap();
         let first = admit_exact_source_build(&inventory, &args, &CancellationToken::new()).unwrap();
         assert_eq!(
             fs::read(&first.destination).unwrap(),
             fs::read(&args.file).unwrap()
         );
+        inventory.original_input.push('\n');
         let second =
             admit_exact_source_build(&inventory, &args, &CancellationToken::new()).unwrap();
         assert_eq!(first.destination, second.destination);
         assert_eq!(fs::read(&inventory.lockfile_path).unwrap(), before);
-        assert_eq!(
-            fs::read_dir(
-                inventory
-                    .cache_home
-                    .join("minecraft-toolchain/manual-admissions")
-            )
-            .unwrap()
-            .count(),
-            1
-        );
     }
 
     #[test]
@@ -989,7 +959,7 @@ mod tests {
     }
 
     #[test]
-    fn new_receipt_publishes_a_second_generation_without_replacing_the_first() {
+    fn new_receipt_publishes_a_second_generation_without_replacing_the_first() -> eyre::Result<()> {
         let (_old_temp, mut inventory, old_args) = fixture();
         let old =
             admit_exact_source_build(&inventory, &old_args, &CancellationToken::new()).unwrap();
@@ -1004,7 +974,9 @@ mod tests {
             .get(source_build_receipt::RECEIPT_KEY)
             .unwrap()
             .clone();
-        let new_path = PathBuf::from(format!("$sfm-cache/producer-outputs/{new_pin}/output.jar"));
+        let new_path = PathBuf::from(
+            "$sfm-cache/producer-outputs/mekanism/Mekanism/26.1.2-10.8.0.86/generation-1/output.jar",
+        );
         let artifact_id = inventory
             .dependency("mekanism")
             .unwrap()
@@ -1034,11 +1006,26 @@ mod tests {
             ..old_args
         };
         let new = admit_exact_source_build(&inventory, &args, &CancellationToken::new()).unwrap();
+        let cache = inventory.cache_home.join("minecraft-toolchain");
+        let (portable, _) = source_build_receipt::verify(
+            &cache,
+            &new.destination,
+            new_entry.coordinate.as_deref(),
+            new_entry.hash,
+            new_entry.source_git.as_ref(),
+            new_entry.source_build.as_ref(),
+        )?
+        .expect("named source producer");
+        assert_eq!(
+            portable,
+            "producer-outputs/mekanism/Mekanism/26.1.2-10.8.0.86/generation-1/receipt.json"
+        );
         assert_ne!(old.destination, new.destination);
         assert_eq!(fs::read(old.destination).unwrap(), old_bytes);
         assert_eq!(
             fs::read(new.destination).unwrap(),
             fs::read(new_file).unwrap()
         );
+        Ok(())
     }
 }

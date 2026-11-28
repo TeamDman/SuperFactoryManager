@@ -2,6 +2,7 @@
 
 use crate::jdk::host_jbrsdk_platform;
 use crate::jdk_artifact_cache::audit_pinned_jbrsdk_zip;
+use crate::paths::InvocationDirectory;
 use crate::source_projection::core_catalog::CoreCatalog;
 use crate::terminal_output::stdout_line;
 use crate::toolchain_lockfile_schema::read_jdk_pins;
@@ -25,8 +26,9 @@ impl CacheVerifyJdkArgs {
     /// Rehash the archive and compare every installed file. This never repairs or deletes.
     /// # Errors
     /// Returns an error if the selected SDK inventory cannot be read or verified.
-    pub fn invoke(self) -> eyre::Result<()> {
-        let (catalog, selected_key) = CoreCatalog::for_project(&self.project_root)?;
+    pub fn invoke(self, invocation_dir: &InvocationDirectory<'_>) -> eyre::Result<()> {
+        let (catalog, selected_key) =
+            CoreCatalog::for_project(&invocation_dir.resolve(&self.project_root)?)?;
         let project = catalog
             .repo_root
             .join(catalog.catalog.project_dir(&selected_key)?);
@@ -37,6 +39,8 @@ impl CacheVerifyJdkArgs {
             .ok_or_else(|| eyre::eyre!("Selected projection has no pinned JBRSDK catalog"))?;
         let root = self
             .cache_root
+            .map(|path| invocation_dir.resolve(&path))
+            .transpose()?
             .unwrap_or_else(|| catalog.repo_root.join("sfm-toolchain-data"));
         let sdk_cache = root.join("minecraft-toolchain").join("jbrsdk");
         let platform = host_jbrsdk_platform()

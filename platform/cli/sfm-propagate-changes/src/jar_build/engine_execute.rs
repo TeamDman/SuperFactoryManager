@@ -1022,12 +1022,17 @@ fn execute_dependency_deobf(
     use std::sync::LazyLock;
 
     #[cfg(windows)]
-    let captured = remap_authority.as_ref()
+    let captured = remap_authority
+        .as_ref()
         .map(|owner| Ok::<_, eyre::Report>((owner.mapping_hash()?, owner.mapping_bytes()?)))
         .transpose()?;
     #[cfg(windows)]
     if forge_preparation_cache::eligible(context) {
-        let outcome = if captured.is_some() { "admitted" } else { "declined" };
+        let outcome = if captured.is_some() {
+            "admitted"
+        } else {
+            "declined"
+        };
         tracing::info!(outcome, "dependency_remap_shared_authority");
     }
     #[cfg(not(windows))]
@@ -1036,7 +1041,10 @@ fn execute_dependency_deobf(
         (digest, Cow::Borrowed(bytes))
     } else {
         let raw = fs::read(&mapping_path)?;
-        (ContentHash::from_bytes(&raw, ContentHashAlgorithm::Blake3), Cow::Owned(raw))
+        (
+            ContentHash::from_bytes(&raw, ContentHashAlgorithm::Blake3),
+            Cow::Owned(raw),
+        )
     };
     let text = from_utf8(&mapping_bytes).wrap_err("Dependency remap mapping is not UTF-8")?;
     let member_mappings = LazyLock::new(|| parse_unique_srg_member_mappings(text));
@@ -2724,8 +2732,17 @@ fn stage_optional_resource_source_set(
     )
 )]
 fn execute_package_and_reobfuscate(context: &ExecutionContext<'_>) -> eyre::Result<()> {
-    let mut fresh_output = prepare_fresh_jar_output(context.plan)?;
-    let named_admission = context.prepare_named_package_admission()?;
+    let existing_candidate = context.plan.reuse_named_candidate
+        && context.plan.output_name.is_some()
+        && existing_named_candidate(&context.plan.minecraft_dir, &context.plan.rust_output_jar)?;
+    let (mut fresh_output, named_admission) = if existing_candidate {
+        context.require_named_package_paths()?;
+        (None, None)
+    } else {
+        let fresh_output = prepare_fresh_jar_output(context.plan)?;
+        let named_admission = context.prepare_named_package_admission()?;
+        (fresh_output, named_admission)
+    };
     if context.plan.rust_output_jar == context.plan.gradle_output_jar {
         eyre::bail!(
             "Refusing to write Rust jar over Gradle jar: {}",
@@ -2784,6 +2801,11 @@ fn execute_package_and_reobfuscate(context: &ExecutionContext<'_>) -> eyre::Resu
         &package_fingerprint_extras(context),
     )?;
     let package_state_path = project_root.join("package-and-reobfuscate.inputs.sha1");
+    if existing_candidate {
+        verify_existing_catalog_release_jar(context, &package_fingerprint)?;
+        tracing::info!(output = %context.plan.rust_output_jar.display(), "Reused verified release candidate JAR");
+        return Ok(());
+    }
     let started = Instant::now();
     tracing::info!(
         "package-and-reobfuscate-jar: start output={}",

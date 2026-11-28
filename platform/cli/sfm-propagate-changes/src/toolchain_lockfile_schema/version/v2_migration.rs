@@ -103,6 +103,7 @@ impl ArtifactLockfileV2 {
             migrate_dependencies(hints, self, &repository_ids, &artifact_ids, &references)?;
         let artifacts = migrate_artifacts(self, &repository_ids, &artifact_ids, &references);
         let lockfile = ArtifactLockfileV3 {
+            neoform: self.neoform.clone(),
             schema_version: SCHEMA_VERSION,
             platform: PlatformV3 {
                 minecraft_dependency: hints.minecraft_dependency_id.clone().ok_or_else(|| {
@@ -1214,6 +1215,7 @@ mod tests {
             })
             .collect();
         ArtifactLockfileV2 {
+            neoform: None,
             schema_version: ENGINE_SCHEMA_VERSION,
             minecraft_version: "1.19.2".to_owned(),
             maven_cache_dir: PathBuf::from("$sfm-cache/maven"),

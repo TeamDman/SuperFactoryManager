@@ -4,7 +4,7 @@ The single-branch source-projection workflow is experimental. If you are working
 
 ## How we review a proposed release
 
-Use the native matrix to verify every projection and exercise a release family. For the 4.35.0 candidate, the following invocation checks the catalog, builds a JAR for each of the ten release targets, runs one JUnit and one GameTest selection per target, then compares each successful package with its published predecessor. Each projected `build/libs` directory must have room for the new output name.
+Use the native matrix to verify every projection and exercise a release family. For the 4.35.0 candidate, the following invocation checks the catalog, builds a JAR for each of the ten release targets, runs one JUnit and one GameTest selection per target, then compares each successful package with its published predecessor. A repeat with the same output name reuses a release JAR when its bytes and native receipt match the current build inputs. Choose a new name after changing the inputs or the producer. Add `--fresh` to require an unused name in every selected projection.
 
 ```text
 sfm-propagate-changes matrix --repo-root . --projection sfm-4.35.0 --check-all-projections --stage check --stage jar --stage junit --stage headless --output-name candidate-review.jar --junit-filter LocalizationEntryArgumentValidationTests --headless-filter sfm:round_robin_by_label --published-inventory published-4.34.0.json --read-workers 8 --build-workers 3 --max-seconds 300

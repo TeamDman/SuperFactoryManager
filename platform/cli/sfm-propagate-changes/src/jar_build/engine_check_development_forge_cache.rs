@@ -8,6 +8,7 @@ pub(crate) fn check_named_forge_cache(
     pins: Option<&[JdkPinV4]>,
     cancellation: &CancellationToken,
 ) -> eyre::Result<usize> {
+    use crate::jar_build::forge_cache_recipe::forge_slot;
     use crate::jar_build::forge_cache_recipe::remap_fingerprint;
     use crate::source_projection::projection_environment::ProjectionEnvironment;
 
@@ -30,13 +31,7 @@ pub(crate) fn check_named_forge_cache(
     let (root, _root_hold) = forge_preparation_cache::hold_existing_directory(root)?
         .ok_or_else(|| eyre::eyre!("Missing selected Forge cache root {}", root.display()))?;
     let common_cache = root.join("minecraft-toolchain");
-    let java = forge_check_recipe_java(
-        options,
-        project,
-        pins,
-        &common_cache,
-        cancellation,
-    )?;
+    let java = forge_check_recipe_java(options, project, pins, &common_cache, cancellation)?;
     let (recipe, remaps) = locked_forge_recipe(project, lock, java, &common_cache)?;
     let tool = recipe
         .artifacts
@@ -45,7 +40,9 @@ pub(crate) fn check_named_forge_cache(
     eyre::ensure!(
         tool.is_some_and(
             |a| a.coordinate.as_deref() == Some(SPECIALSOURCE_REVIEWED_COORDINATE)
-                && a.sha1.as_deref() == Some(SPECIALSOURCE_REVIEWED_HASH)
+                && a.sha1
+                    .as_deref()
+                    .is_some_and(|pin| ContentHash::parse(pin).is_ok())
         ),
         "Unreviewed SpecialSource remapping tool"
     );
@@ -53,8 +50,13 @@ pub(crate) fn check_named_forge_cache(
     let check = || cancellation.bail_if_cancelled();
     let hold = |kind, at, roles: &[&'static str]| {
         let fingerprint = recipe.fingerprint(kind, at)?;
-        let key = fingerprint.trim_start_matches("sha256:");
-        let path = root.join("forge-preparation-v1").join(kind).join(key);
+        let key = forge_slot(
+            &recipe.minecraft_version,
+            &recipe.loader_toolchain.base_coordinate,
+        );
+        let store = root.join("forge-preparation-v1").join(kind);
+        forge_preparation_cache::adopt_legacy_directory(&store, &key, &fingerprint, cancellation)?;
+        let path = store.join(key);
         let (path, _ancestry) = forge_preparation_cache::hold_existing_directory(&path)?
             .ok_or_else(|| eyre::eyre!("{kind} preparation cache miss at {}", path.display()))?;
         forge_preparation_cache::hold_shared_preparation(&path, &fingerprint, kind, roles, &check)?
@@ -86,8 +88,16 @@ pub(crate) fn check_named_forge_cache(
     for (coordinate, pin) in &remaps {
         check()?;
         let fingerprint = remap_fingerprint(&shared_key, coordinate, &pin.to_string());
-        dependency_remap_cache::hold_published_remap(&root, &fingerprint, cancellation)?
-            .ok_or_else(|| eyre::eyre!("Forge dependency remap cache miss for {coordinate}"))?;
+        dependency_remap_cache::hold_published_remap(
+            &root,
+            &forge_slot(
+                &recipe.minecraft_version,
+                coordinate,
+            ),
+            &fingerprint,
+            cancellation,
+        )?
+        .ok_or_else(|| eyre::eyre!("Forge dependency remap cache miss for {coordinate}"))?;
     }
     check()?;
     Ok(remaps.len())

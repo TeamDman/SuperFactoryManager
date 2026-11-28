@@ -1,5 +1,37 @@
 use crate::source_projection::catalog_release::CatalogReleaseArtifactReceipt;
 
+fn verify_existing_catalog_release_jar(
+    context: &ExecutionContext<'_>,
+    package_input_identity: &str,
+) -> eyre::Result<()> {
+    use crate::source_projection::catalog_release::CatalogReleaseVersion;
+    use crate::source_projection::catalog_release::VerifiedCatalogReleaseArtifact;
+
+    let plan = context.plan;
+    let frozen = plan
+        .named_project()
+        .ok_or_else(|| eyre::eyre!("existing candidate requires a release recipe"))?;
+    let name = plan
+        .output_name
+        .as_deref()
+        .ok_or_else(|| eyre::eyre!("candidate has no selected name"))?;
+    let version = CatalogReleaseVersion::parse(&frozen.receipt().project_mod_version)?;
+    let sdk = named_sdk_identity(&plan.java)?;
+    plan.recheck_named_inputs()?;
+    plan.recheck_named_sdk()?;
+    VerifiedCatalogReleaseArtifact::verify_build_inputs(
+        frozen.project(),
+        &version,
+        &format!("build/libs/{name}"),
+        package_input_identity,
+        &sdk,
+        &context.cancellation_token,
+    )?;
+    plan.recheck_named_inputs()?;
+    plan.recheck_named_sdk()?;
+    Ok(())
+}
+
 // Called only after a final native package exists. The input admission remains
 // live in execute_package_and_reobfuscate until this handoff finishes.
 fn publish_catalog_release_receipt(

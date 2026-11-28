@@ -1,3 +1,4 @@
+use crate::toolchain_lockfile_schema::neoform::NeoformToolchain;
 use crate::jar_build::ArtifactLockEntry;
 use crate::jar_build::ArtifactLockfile;
 use crate::jar_build::ArtifactSource;
@@ -21,6 +22,8 @@ use std::path::PathBuf;
 #[derive(Clone, Debug, Facet)]
 pub(crate) struct ArtifactLockfileV2 {
     pub(crate) schema_version: u32,
+    #[facet(default, skip_serializing_if = Option::is_none)]
+    pub(crate) neoform: Option<NeoformToolchain>,
     pub(crate) minecraft_version: String,
     #[facet(proxy = JsonPath)]
     pub(crate) maven_cache_dir: PathBuf,
@@ -113,6 +116,7 @@ impl ArtifactLockfileV2 {
         } = self;
 
         ArtifactLockfile {
+            neoform: self.neoform,
             schema_version,
             minecraft_version,
             maven_cache_dir,

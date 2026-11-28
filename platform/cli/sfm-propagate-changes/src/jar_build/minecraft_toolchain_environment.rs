@@ -1,4 +1,6 @@
 use super::container_control_cli;
+#[cfg(any(windows, target_os = "linux"))]
+use super::nfrt_producer_slots::NfrtProducerSlots;
 #[cfg(windows)]
 use super::sdk_digest_inventory::SdkDigestInventories;
 use super::vox_producer_contract::AMBIENT_CONTROLS;
@@ -21,6 +23,9 @@ use std::sync::OnceLock;
 /// Child processes receive the same Java controls that dependency preparation checked.
 #[derive(Clone, Default)]
 pub struct MinecraftToolchainEnvironment {
+    /// Each cold NeoForm build runs a host JVM and a tool JVM together.
+    #[cfg(any(windows, target_os = "linux"))]
+    pub(super) nfrt_producer_slots: Arc<NfrtProducerSlots>,
     #[cfg(windows)]
     pub(crate) sdk_digest_inventories: Arc<SdkDigestInventories>,
     /// Recognized build and tool-discovery variables, including explicitly empty values.
@@ -58,6 +63,7 @@ impl MinecraftToolchainEnvironment {
                 "SFM_SOURCE_BUILD_ROOT",
                 "SystemDrive",
                 "SFM_CONTAINER_SESSION_SECONDS",
+                "SFM_SUPPORT_SOURCE_ROOT",
                 "SFM_CONTAINER_CONTROL_CLI_MANIFEST",
                 "SFM_AGENT_DERIVED_EXPORT_ROOT",
             ])

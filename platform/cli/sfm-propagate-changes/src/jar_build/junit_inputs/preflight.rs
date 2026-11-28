@@ -1,21 +1,19 @@
 use super::CONFIGURATION;
-use super::CONFIGURATION_SHA;
 use super::CancellationToken;
 use super::PROVENANCE_SHA;
 use super::Path;
 use super::PreflightReport;
-use super::SOURCE_SHA;
 use super::TestPin;
 use super::authority;
 use super::cache;
 use super::configuration::Configuration;
 use super::identity;
 use super::issue;
-use super::read_pinned;
 use super::roots;
 use super::source_lock::SourceLock;
 use super::target_recipe::TargetRecipe;
 use super::target_report::TargetReport;
+use super::{MAX_METADATA_BYTES, read_input, sha256};
 use crate::paths::CacheHome;
 use crate::source_projection::projection_definition::SUPPORTED_TARGETS;
 use std::time::Instant;
@@ -44,9 +42,9 @@ pub(super) fn empty_report() -> PreflightReport {
         writes_performed: false,
         java_launched: false,
         live_pom_discovery: false,
-        test_source_lock_sha256: SOURCE_SHA.to_owned(),
+        test_source_lock_sha256: String::new(),
         test_provenance_sha256: PROVENANCE_SHA.to_owned(),
-        configuration_sha256: CONFIGURATION_SHA.to_owned(),
+        configuration_sha256: String::new(),
         files_checked: 0,
         bytes_read: 0,
         elapsed_ms: 0,
@@ -76,8 +74,17 @@ pub(super) fn run(
             Vec::new()
         }
     };
-    let configuration = read_pinned(&mut report, repo, CONFIGURATION, CONFIGURATION_SHA)
-        .and_then(|bytes| facet_json::from_slice::<Configuration>(&bytes).map_err(Into::into));
+    let configuration =
+        read_input(&mut report, repo, CONFIGURATION, MAX_METADATA_BYTES).and_then(|bytes| {
+            report.configuration_sha256 = sha256(&bytes);
+            let configuration: Configuration = facet_json::from_slice(&bytes)?;
+            eyre::ensure!(
+                configuration.schema == "sfm:released_native_build_configuration@1"
+                    && configuration.targets.len() == SUPPORTED_TARGETS.len(),
+                "unexpected released native recipe catalog"
+            );
+            Ok(configuration)
+        });
     match configuration {
         Ok(config) => check_targets(&mut report, repo, &config, &pins, targets, cancel)?,
         Err(error) => issue(
@@ -130,7 +137,10 @@ fn check_targets(
             .iter()
             .filter(|r| r.target == target)
             .collect();
-        if recipes.len() != 1 || recipes[0].minecraft_version != version {
+        if recipes.len() != 1
+            || recipes[0].minecraft_version != version
+            || recipes[0].recipe_id != format!("sfm:released-native-inputs/4.34.0/{target}@1")
+        {
             issue(
                 report,
                 Some(target),
@@ -174,6 +184,10 @@ fn check_target(
         }
     };
     let lock: SourceLock = facet_json::from_slice(&raw)?;
+    eyre::ensure!(
+        lock.schema_version == 2 && lock.minecraft_version == recipe.minecraft_version,
+        "JUnit requires the selected Minecraft version and schema-2 production lock"
+    );
     let (role_selection_identity, role_bindings) =
         super::roles::check(report, repo, recipe, selected_roles)?;
     let production_base_witnesses = roots::production_base_witnesses(report, recipe, &lock)?;
@@ -184,7 +198,7 @@ fn check_target(
         target_id: recipe.target.clone(),
         minecraft_version: recipe.minecraft_version.clone(),
         released_recipe_id: recipe.recipe_id.clone(),
-        raw_source_lock_sha256: recipe.source_lock.sha256.clone(),
+        raw_source_lock_sha256: sha256(&raw),
         ordered_test_roots: roots,
         role_selection_identity,
         role_bindings,

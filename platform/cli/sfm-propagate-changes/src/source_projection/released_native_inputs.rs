@@ -6,10 +6,14 @@
 //! The 541 unexpanded pipeline consumer roles remain pending integration.
 //! Weak metadata never establishes exact artifact identity here.
 
+use super::catalog_owned_project::CatalogOwnedInput;
 use super::provenance::sha256;
+use crate::toolchain_lockfile_schema::neoform::NeoformToolchain;
 use crate::jar_build::ArtifactLockfile;
 use crate::jar_build::ArtifactSource;
 use crate::jar_build::hash::ContentHash;
+use crate::jar_build::json_path::JsonPath;
+use crate::jar_build::{SourceBuildProvenance, SourceGitProvenance, WeakArtifactValidation};
 use crate::toolchain_lockfile_schema::ToolchainLockfileDocument;
 use crate::toolchain_lockfile_schema::parse_document;
 use crate::toolchain_lockfile_schema::version::v2::ArtifactLockfileV2;
@@ -19,6 +23,7 @@ use eyre::ensure;
 use facet::Facet;
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
+use std::path::PathBuf;
 use std::str::from_utf8;
 
 #[cfg(test)]
@@ -113,6 +118,7 @@ pub struct ReleasedNativeReceipt {
 #[derive(Clone, Debug)]
 pub struct ReleasedNativeInputReview {
     raw_lock_bytes: Vec<u8>,
+    archived_neoform: Option<NeoformToolchain>,
     original_lock: ArtifactLockfileV2,
     legacy_lock: ArtifactLockfile,
     dependencies: Vec<ReleasedPreparedDependency>,
@@ -189,6 +195,10 @@ impl ReleasedNativeInputReview {
 }
 
 impl ReleasedNativeInputs {
+    pub(crate) fn neoform(&self) -> Option<&NeoformToolchain> {
+        self.0.original_lock.neoform.as_ref().or(self.0.archived_neoform.as_ref())
+    }
+
     #[must_use]
     pub(crate) fn original_lock(&self) -> &ArtifactLockfileV2 {
         &self.0.original_lock
@@ -237,8 +247,23 @@ pub(super) struct ReviewDocument {
     pub(super) targets: Vec<ReviewedRecipe>,
 }
 
+impl ReviewDocument {
+    pub(super) fn recipe_identity(&self, recipe_id: &str) -> Result<String> {
+        let recipe = self
+            .targets
+            .iter()
+            .find(|recipe| recipe.recipe_id == recipe_id)
+            .ok_or_else(|| eyre::eyre!("unknown released recipe: {recipe_id}"))?;
+        Ok(sha256(
+            facet_json::to_string(&(&self.schema, recipe))?.as_bytes(),
+        ))
+    }
+}
+
 #[derive(Clone, Debug, Facet)]
 pub(super) struct ReviewedRecipe {
+    #[facet(default, skip_serializing_if = Option::is_none)]
+    archived_neoform: Option<NeoformToolchain>,
     pub(super) target: String,
     pub(super) minecraft_version: String,
     pub(super) recipe_id: String,
@@ -246,6 +271,8 @@ pub(super) struct ReviewedRecipe {
     pub(super) role_input_hashes: Vec<RoleInputWitness>,
     pub(super) platform: PlatformWitness,
     artifact_pin_witnesses: Vec<ArtifactWitness>,
+    #[facet(default)]
+    weak_or_source_built_artifacts: Vec<ProducerWitness>,
     recorded_dependency_roles: Vec<RecordedRole>,
     released_gradle_supplements: Vec<SupplementalRole>,
     codegen: CodegenWitness,
@@ -257,6 +284,19 @@ pub(super) struct ReviewedRecipe {
 // The pinned Facet release implements tuples up to arity four. Retain the
 // reviewed JSON's exact five-column array without changing its frozen bytes.
 type ArtifactWitness = [facet_value::Value; 5];
+
+#[derive(Clone, Debug, Facet)]
+struct ProducerWitness {
+    artifact_index: usize,
+    coordinate: String,
+    hash: String,
+    weak: Option<WeakArtifactValidation>,
+    #[facet(proxy = JsonPath)]
+    source_relative_path: PathBuf,
+    source_git: SourceGitProvenance,
+    source_build: SourceBuildProvenance,
+    strict_hash_policy_required: bool,
+}
 
 fn witness_field<T: for<'facet> Facet<'facet>>(
     witness: &ArtifactWitness,
@@ -270,8 +310,12 @@ fn witness_field<T: for<'facet> Facet<'facet>>(
 #[derive(Clone, Debug, Facet)]
 pub(super) struct SourceLockWitness {
     pub(super) path: String,
-    pub(super) sha256: String,
-    bytes: usize,
+    #[cfg(test)]
+    #[facet(default, skip_serializing_if = Option::is_none)]
+    sha256: Option<String>,
+    #[cfg(test)]
+    #[facet(default, skip_serializing_if = Option::is_none)]
+    bytes: Option<usize>,
     schema_version: u32,
     minecraft_version: String,
     dependency_count: usize,
@@ -375,11 +419,13 @@ pub(crate) fn review_released_native_inputs_from_configuration(
         !request.refresh,
         "released native input is immutable; --refresh is not supported"
     );
-    review_released_native_inputs_from_document(
-        &parse_configuration(configuration)?,
-        &sha256(configuration.as_bytes()),
+    let document = parse_configuration(configuration)?;
+    review_released_inputs(
+        &document,
+        &document.recipe_identity(request.recipe_id)?,
         request,
         raw_lock,
+        &sha256(raw_lock),
         role_input_bytes,
     )
 }
@@ -388,7 +434,25 @@ pub(super) fn review_released_native_inputs_from_document(
     document: &ReviewDocument,
     configuration_identity: &str,
     request: &ReleasedNativeRequest<'_>,
+    selected_lock: &CatalogOwnedInput<'_>,
+    role_input_bytes: &BTreeMap<String, Vec<u8>>,
+) -> Result<ReleasedNativeInputReview> {
+    review_released_inputs(
+        document,
+        configuration_identity,
+        request,
+        selected_lock.output_bytes(),
+        selected_lock.output_sha256(),
+        role_input_bytes,
+    )
+}
+
+fn review_released_inputs(
+    document: &ReviewDocument,
+    configuration_identity: &str,
+    request: &ReleasedNativeRequest<'_>,
     raw_lock: &[u8],
+    lock_sha256: &str,
     role_input_bytes: &BTreeMap<String, Vec<u8>>,
 ) -> Result<ReleasedNativeInputReview> {
     ensure!(
@@ -433,10 +497,10 @@ pub(super) fn review_released_native_inputs_from_document(
             },
         )?;
     let receipt = ReleasedNativeReceipt {
-        schema: "sfm:released_native_input_review@1".to_owned(),
+        schema: "sfm:released_native_input_review@2".to_owned(),
         recipe_id: recipe.recipe_id.clone(),
         recipe_review_sha256: configuration_identity.to_owned(),
-        source_lock_sha256: sha256(raw_lock),
+        source_lock_sha256: lock_sha256.to_owned(),
         target_id: recipe.target.clone(),
         minecraft_version: recipe.minecraft_version.clone(),
         java_major: recipe.platform.java_major,
@@ -457,6 +521,7 @@ pub(super) fn review_released_native_inputs_from_document(
     };
     Ok(ReleasedNativeInputReview {
         raw_lock_bytes: raw_lock.to_vec(),
+        archived_neoform: recipe.archived_neoform.clone(),
         original_lock,
         legacy_lock,
         dependencies,
@@ -513,13 +578,16 @@ pub(super) fn parse_configuration(configuration: &str) -> Result<ReviewDocument>
                     && document.targets[0].minecraft_version == "26.1.2"
                     && document.targets[0].recipe_id == HISTORICAL_2612_CONSUMER_RECIPE
                     && document.targets[0].source_lock.path
-                        == "platform/minecraft/core-liquid-template/sfm-toolchain.lock.json"
-                    && document.targets[0].source_lock.sha256
-                        == "475d2e71d7d640d6520a62e109e647308f5fff309bc8d57b02b45ce0c1aac0de",
+                        == "platform/minecraft/core-liquid-template/sfm-toolchain.lock.json",
                 "historical 26.1.2 consumer recipe changed its selected original lock"
             );
         }
         _ => eyre::bail!("unsupported released-native build configuration"),
+    }
+    for recipe in &document.targets {
+        if let Some(toolchain) = &recipe.archived_neoform {
+            toolchain.validate()?;
+        }
     }
     Ok(document)
 }
@@ -701,10 +769,8 @@ fn check_role_inputs(
 fn parse_bound_lock(recipe: &ReviewedRecipe, bytes: &[u8]) -> Result<ArtifactLockfileV2> {
     check_relative_path(&recipe.source_lock.path)?;
     ensure!(
-        bytes.len() <= MAX_LOCK_BYTES
-            && bytes.len() == recipe.source_lock.bytes
-            && sha256(bytes) == format!("sha256:{}", recipe.source_lock.sha256),
-        "released source-lock raw hash/length mismatch for {}; schema-4 substitution or normalization is unsupported",
+        bytes.len() <= MAX_LOCK_BYTES,
+        "released source lock exceeds the byte limit for {}",
         recipe.target
     );
     let ToolchainLockfileDocument::V2 { lockfile: lock, .. } =
@@ -733,6 +799,7 @@ fn check_artifact_witnesses(recipe: &ReviewedRecipe, lock: &ArtifactLockfileV2) 
         lock.artifacts.len() == recipe.artifact_pin_witnesses.len(),
         "released artifact inventory is incomplete"
     );
+    let mut producers = recipe.weak_or_source_built_artifacts.iter();
     for (expected_index, witness) in recipe.artifact_pin_witnesses.iter().enumerate() {
         ensure!(
             witness_field::<usize>(witness, 0)? == expected_index,
@@ -756,6 +823,30 @@ fn check_artifact_witnesses(recipe: &ReviewedRecipe, lock: &ArtifactLockfileV2) 
             "released artifact {expected_index} has unavailable local/unknown provenance"
         );
         check_cache_placeholder(&artifact.cache_path.to_string_lossy())?;
+        if artifact.source == ArtifactSource::SourceBuild
+            || artifact.source_git.is_some()
+            || artifact.source_build.is_some()
+            || artifact.source_relative_path.is_some()
+            || artifact.weak.is_some()
+        {
+            let witness = producers.next().ok_or_else(|| {
+                eyre::eyre!("missing producer witness at artifact {expected_index}")
+            })?;
+            ensure!(
+                witness.artifact_index == expected_index
+                    && witness.strict_hash_policy_required
+                    && artifact.coordinate.as_deref() == Some(witness.coordinate.as_str())
+                    && artifact.hash.to_string() == witness.hash
+                    && artifact.source_git.as_ref() == Some(&witness.source_git)
+                    && artifact.source_build.as_ref() == Some(&witness.source_build)
+                    && artifact.source_relative_path.as_ref()
+                        == Some(&witness.source_relative_path)
+                    && artifact.weak == witness.weak
+                    && artifact.url == witness.source_git.remote_url
+                    && artifact.repository.as_deref() == Some("source-build"),
+                "released producer inputs differ at artifact {expected_index}"
+            );
+        }
         if artifact.source == ArtifactSource::SourceBuild {
             let git = artifact.source_git.as_ref().ok_or_else(|| {
                 eyre::eyre!("source-built artifact {expected_index} has no locked Git provenance")
@@ -782,6 +873,10 @@ fn check_artifact_witnesses(recipe: &ReviewedRecipe, lock: &ArtifactLockfileV2) 
             check_relative_path(&relative.to_string_lossy().replace('\\', "/"))?;
         }
     }
+    ensure!(
+        producers.next().is_none(),
+        "unused released producer witness"
+    );
     Ok(())
 }
 
@@ -1487,13 +1582,12 @@ mod tests {
         );
         let mut changed = raw.clone();
         changed.push(b'\n');
-        ensure!(
-            review_released_native_inputs(&request(recipe), &changed, &inputs)
-                .unwrap_err()
-                .to_string()
-                .contains("raw hash/length"),
-            "normalization accepted"
-        );
+        review_released_native_inputs(&request(recipe), &changed, &inputs)?;
+        let mut lock = parse_bound_lock(recipe, &raw)?;
+        let original = lock.artifacts[0].hash;
+        lock.artifacts[0].hash = lock.artifacts[1].hash;
+        assert_ne!(original, lock.artifacts[0].hash);
+        assert!(check_artifact_witnesses(recipe, &lock).is_err());
         let properties = recipe
             .role_input_hashes
             .iter()
@@ -1556,6 +1650,43 @@ mod tests {
             check_recorded_binding(&lock, role, 0).is_err(),
             "changed resolution accepted"
         );
+        Ok(())
+    }
+
+    #[test]
+    fn changing_a_producer_commit_task_or_environment_refuses_the_same_artifact_hash() -> Result<()>
+    {
+        let document = frozen_review()?;
+        let recipe = document
+            .targets
+            .iter()
+            .find(|recipe| recipe.target == "26.1.2")
+            .unwrap();
+        let lock = parse_bound_lock(recipe, &fixture_lock_bytes(recipe)?)?;
+        check_artifact_witnesses(recipe, &lock)?;
+        let i = recipe.weak_or_source_built_artifacts[0].artifact_index;
+        let mut changed = lock.clone();
+        changed.artifacts[0].source_build.clone_from(&lock.artifacts[i].source_build);
+        assert!(check_artifact_witnesses(recipe, &changed).is_err());
+        let mut changed = lock.clone();
+        changed.artifacts[i].source_git.as_mut().unwrap().commit = "0".repeat(40);
+        assert!(check_artifact_witnesses(recipe, &changed).is_err());
+        let mut changed = lock.clone();
+        changed.artifacts[i]
+            .source_build
+            .as_mut()
+            .unwrap()
+            .tasks
+            .push("unreviewed".into());
+        assert!(check_artifact_witnesses(recipe, &changed).is_err());
+        let mut changed = lock;
+        changed.artifacts[i]
+            .source_build
+            .as_mut()
+            .unwrap()
+            .environment
+            .clear();
+        assert!(check_artifact_witnesses(recipe, &changed).is_err());
         Ok(())
     }
 

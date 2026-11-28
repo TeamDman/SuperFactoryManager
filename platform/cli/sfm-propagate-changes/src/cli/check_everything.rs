@@ -69,19 +69,19 @@ pub struct CheckEverythingArgs {
     /// Complete every selected stage, then fail the matrix if total elapsed time exceeds this limit.
     #[facet(default, args::named)]
     pub max_seconds: Option<u64>,
-    /// Maximum concurrent read-only source checks.
-    #[facet(default = 2, args::named)]
-    pub read_workers: usize,
+    /// Read-only projection checks in parallel. Defaults to the available CPU count.
+    #[facet(default, args::named)]
+    pub read_workers: Option<usize>,
     /// Maximum number of independent projections building or testing at once in matrix mode.
     #[facet(default = 1, args::named)]
     pub build_workers: usize,
     /// Explicit JUnit test selector for the optional junit stage.
     #[facet(default, args::named)]
     pub junit_filter: Option<String>,
-    /// Create-only candidate JAR basename in each selected projection's build/libs.
+    /// Candidate JAR basename in each projection's build/libs. Release builds may reuse a verified match. Use --fresh to require an unused name.
     #[facet(default, args::named)]
     pub output_name: Option<String>,
-    /// Compare newly built JARs from one complete release family against this published download inventory.
+    /// Compare candidate JARs from one complete release family against this published download inventory.
     #[facet(default, args::named)]
     pub published_inventory: Option<PathBuf>,
     /// Exact `GameTest` selector. Unbounded visual/extended selection is refused.
@@ -271,6 +271,7 @@ impl<'a> TargetPipeline<'a> {
                         ctx.inputs.snapshot()?,
                         self.key,
                         build_options(ctx, self.key)?,
+                        !ctx.fresh && ctx.recipe.is_none(),
                         cancel,
                     )
                 })()
@@ -357,10 +358,8 @@ impl CheckEverythingArgs {
             mode == RunMode::Matrix || !self.fresh,
             "--fresh is only valid for matrix"
         );
-        ensure!(
-            (1..=8).contains(&self.read_workers),
-            "--read-workers must be between 1 and 8"
-        );
+        let read_workers = self.read_workers.unwrap_or(homes.available_parallelism());
+        ensure!(read_workers > 0, "--read-workers must be positive");
         let started = std::time::Instant::now();
         ensure!(
             self.max_seconds
@@ -459,7 +458,7 @@ impl CheckEverythingArgs {
                 .iter()
                 .map(|stage| stage.label().to_owned())
                 .collect(),
-            read_workers: self.read_workers,
+            read_workers: read_workers.min(check_keys.len()),
             mutable_workers: build_workers,
             junit_filter: self.junit_filter.clone(),
             output_name: self.output_name.clone(),
@@ -510,7 +509,7 @@ impl CheckEverythingArgs {
             inputs
                 .snapshot()
                 .and_then(|metadata| {
-                    verify_selected(metadata, &check_keys, self.read_workers, cancellation)
+                    verify_selected(metadata, &check_keys, read_workers, cancellation)
                 })
                 .unwrap_or_else(|error| {
                     let reason = format!("{error:#}");

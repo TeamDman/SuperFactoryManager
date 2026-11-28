@@ -71,13 +71,7 @@ impl HeldPinnedSdk {
         let mut ancestors =
             owner.guard_artifact_parent(&home.join("bin").join("java.exe"), cancel)?;
         ancestors.extend(owner.guard_artifact_parent(&home.join("lib").join("modules"), cancel)?);
-        let archive = owner
-            .path()
-            .join("minecraft-toolchain")
-            .join("jbrsdk")
-            .join("archives")
-            .join(format!("{}.zip", artifact.sha512.to_ascii_lowercase()));
-        ancestors.extend(owner.guard_artifact_parent(&archive, cancel)?);
+        ancestors.extend(owner.guard_artifact_parent(image.archive_path(), cancel)?);
         let launch = super::NamedSdkLaunchSpelling::capture(&home, cancel)?;
         launch.recheck(cancel)?;
         image.recheck_for(
@@ -114,39 +108,14 @@ impl HeldPinnedSdk {
     }
 }
 
-fn pinned_sdk_expected_home(root: &Path, artifact: &JdkArtifactV4) -> Result<PathBuf> {
-    let sha = artifact.sha512.to_ascii_lowercase();
-    let prefix = sha
-        .get(..64)
-        .ok_or_else(|| eyre::eyre!("Verified JBRSDK pin has no 256-bit install key"))?;
-    ensure!(
-        prefix.bytes().all(|byte| byte.is_ascii_hexdigit()),
-        "Verified JBRSDK pin has an invalid install key"
-    );
-    Ok(root
-        .join("minecraft-toolchain")
-        .join("jbrsdk")
-        .join("installs")
-        .join(format!("v2-{prefix}")))
-}
-
 fn checked_pinned_sdk_home(
     root: &Path,
     image: &mut VerifiedPinnedJbrsdk,
     pin: &JdkPinV4,
     artifact: &JdkArtifactV4,
 ) -> Result<PathBuf> {
-    let expected_home = pinned_sdk_expected_home(root, artifact)?;
-    ensure!(
-        image.home() == expected_home,
-        "Verified JBRSDK is not the exact selected native-root descendant"
-    );
-    let sdk_cache = root.join("minecraft-toolchain").join("jbrsdk");
-    ensure!(
-        image.recheck_for(&sdk_cache, pin, artifact)? == expected_home,
-        "Verified JBRSDK changed during native-root admission"
-    );
-    Ok(expected_home)
+    let sdk_cache = root.join("minecraft-toolchain/jbrsdk");
+    Ok(image.recheck_for(&sdk_cache, pin, artifact)?.to_owned())
 }
 
 #[derive(Debug)]
@@ -252,10 +221,7 @@ impl NativeCacheRoot {
             checked.try_exists()?,
             "Claim the native root with acquire_for_source before acquiring its pinned JBRSDK"
         );
-        ensure!(
-            image.home() == pinned_sdk_expected_home(&checked, artifact)?,
-            "Verified JBRSDK is not the exact selected native-root descendant"
-        );
+        image.selected_home(&checked.join("minecraft-toolchain/jbrsdk"), pin, artifact)?;
         let owner = Self::acquire_for_source(path, repository, source_project, cancel)?;
         ensure!(
             owner.path() == checked,
@@ -361,9 +327,9 @@ impl NativeCacheRoot {
             cancel.bail_if_cancelled()?;
             selected.push(part);
             ensure_owned_directory(&self.path, &selected)?;
-            let next = lease_ancestors(&selected)?;
+            let next = lease_artifact_directory(&selected)?;
             ensure!(
-                guards.len().saturating_add(next.len()) <= MAX_GUARDS,
+                guards.len().saturating_add(usize::from(next.is_some())) <= MAX_GUARDS,
                 "Native cache root exceeds its retained guard bound"
             );
             guards.extend(next);

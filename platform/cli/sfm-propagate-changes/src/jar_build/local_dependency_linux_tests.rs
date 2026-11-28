@@ -172,7 +172,7 @@ fn linux_cache_same_size_mutation_replacement_and_corruption_are_errors() -> eyr
         let pair = cache.paths(&cancel)?;
         cache.release_producer();
         let leaf = match attack {
-            "head" => root.join(key(&input).digest()).join("current.json"),
+            "head" => root.join(key(&input).directory_name()).join("current.json"),
             "manifest" => pair.0.parent().unwrap().join("manifest.json"),
             _ => pair.0.clone(),
         };
@@ -208,7 +208,9 @@ fn linux_cache_refuses_links_foreign_root_and_replaced_ancestry_or_lock() -> eyr
     let cancel = crate::cancellation::CancellationToken::new();
     let input = prepared("first");
     let mut cache = LocalDependencyCache::begin(&Default::default(), &root, key(&input), &cancel)?;
-    let lock = root.join(key(&input).digest()).join("producer.lock");
+    let lock = root
+        .join(key(&input).directory_name())
+        .join("producer.lock");
     fs::rename(&lock, lock.with_extension("old"))?;
     fs::write(&lock, b"")?;
     assert!(cache.lookup(&input, &cancel).is_err());
@@ -234,7 +236,7 @@ fn linux_cache_partial_entries_cancel_and_no_replace_preserve_evidence() -> eyre
     let cancel = crate::cancellation::CancellationToken::new();
     let input = prepared("first");
     let mut cache = LocalDependencyCache::begin(&Default::default(), &root, key(&input), &cancel)?;
-    let key_root = root.join(key(&input).digest());
+    let key_root = root.join(key(&input).directory_name());
     fs::create_dir(key_root.join("entry-orphan"))?;
     fs::write(key_root.join("entry-orphan/classes.jar"), b"partial")?;
     assert!(cache.lookup(&input, &cancel)?.is_none());
@@ -427,7 +429,7 @@ fn linux_multi_process_producer_and_readers_share_one_pair() -> eyre::Result<()>
     }
     assert!(temp.path().join("model-producer-launched-once").is_file());
     assert_eq!(fs::metadata(&root)?.permissions().mode() & 0o777, 0o700);
-    for entry in fs::read_dir(root.join(key(&prepared("process-consumer")).digest()))? {
+    for entry in fs::read_dir(root.join(key(&prepared("process-consumer")).directory_name()))? {
         let entry = entry?;
         if entry.file_type()?.is_dir() {
             assert_eq!(entry.metadata()?.permissions().mode() & 0o777, 0o700);

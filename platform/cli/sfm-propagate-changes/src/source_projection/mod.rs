@@ -57,6 +57,7 @@ pub mod project_layout;
 pub(crate) mod projection_check_result;
 pub mod projection_definition;
 pub mod projection_definitions;
+mod projection_disk_check;
 #[cfg(test)]
 mod projection_document_tests;
 pub mod projection_environment;

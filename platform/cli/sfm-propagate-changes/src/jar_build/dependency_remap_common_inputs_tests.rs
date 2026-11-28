@@ -6,7 +6,6 @@ use super::DirectoryLeases;
 use super::ForgePreparationInputRequest;
 use super::HeldForgePreparationInput;
 use super::SPECIALSOURCE_REVIEWED_COORDINATE;
-use super::SPECIALSOURCE_REVIEWED_HASH;
 use super::SPECIALSOURCE_REVIEWED_MAIN;
 use super::finish_fingerprint;
 use super::recipe_basis;
@@ -146,7 +145,6 @@ fn remap_mapping_is_retained_from_the_held_file_for_the_parser() -> Result<()> {
 fn remap_raw_lock_checks_actual_authored_and_generated_files() -> Result<()> {
     let fixture = tempfile::tempdir()?;
     let selected = b"{\"schema\":4}\n";
-    let expected = sha256(selected);
     let mut directories = DirectoryLeases::default();
     for role in ["authored", "generated"] {
         let path = fixture.path().join(format!("{role}.json"));
@@ -158,7 +156,7 @@ fn remap_raw_lock_checks_actual_authored_and_generated_files() -> Result<()> {
             &CancellationToken::new(),
         )?
         .ok_or_else(|| eyre::eyre!("Synthetic lock holding unavailable"))?;
-        validate_selected_lock(captured.retained.as_ref().unwrap(), selected, &expected)?;
+        validate_selected_lock(captured.retained.as_ref().unwrap(), selected)?;
         drop(captured);
         fs::write(&path, b"{\"schema\":4}\n \n")?;
         let changed = HeldForgePreparationInput::capture(
@@ -167,36 +165,36 @@ fn remap_raw_lock_checks_actual_authored_and_generated_files() -> Result<()> {
             &CancellationToken::new(),
         )?
         .ok_or_else(|| eyre::eyre!("Synthetic changed lock holding unavailable"))?;
-        assert!(
-            validate_selected_lock(changed.retained.as_ref().unwrap(), selected, &expected)
-                .is_err()
-        );
+        assert!(validate_selected_lock(changed.retained.as_ref().unwrap(), selected).is_err());
     }
     Ok(())
 }
 
 #[test]
 fn remap_requires_the_exact_reviewed_shaded_specialsource_identity() -> Result<()> {
-    let hash =
-        ContentHash::parse(SPECIALSOURCE_REVIEWED_HASH).map_err(|error| eyre::eyre!(error))?;
+    let pin = ContentHash::from_bytes(b"selected tool", ContentHashAlgorithm::Blake3);
     assert!(reviewed_remap_identity(
         Some(SPECIALSOURCE_REVIEWED_COORDINATE),
-        &hash,
+        pin,
+        pin,
         SPECIALSOURCE_REVIEWED_MAIN
     ));
     assert!(!reviewed_remap_identity(
         Some("net.md-5:SpecialSource:other"),
-        &hash,
+        pin,
+        pin,
         SPECIALSOURCE_REVIEWED_MAIN
     ));
     assert!(!reviewed_remap_identity(
         Some(SPECIALSOURCE_REVIEWED_COORDINATE),
-        &ContentHash::from_bytes(b"different tool", ContentHashAlgorithm::Blake3),
+        pin,
+        ContentHash::from_bytes(b"different tool", ContentHashAlgorithm::Blake3),
         SPECIALSOURCE_REVIEWED_MAIN
     ));
     assert!(!reviewed_remap_identity(
         Some(SPECIALSOURCE_REVIEWED_COORDINATE),
-        &hash,
+        pin,
+        pin,
         "other.Main"
     ));
     Ok(())

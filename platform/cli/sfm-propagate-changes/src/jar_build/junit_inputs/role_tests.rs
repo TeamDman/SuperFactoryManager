@@ -12,11 +12,11 @@ fn repo() -> &'static Path {
 }
 
 fn configuration(report: &mut PreflightReport) -> eyre::Result<Configuration> {
-    Ok(facet_json::from_slice(&read_pinned(
+    Ok(facet_json::from_slice(&read_input(
         report,
         repo(),
         CONFIGURATION,
-        CONFIGURATION_SHA,
+        MAX_METADATA_BYTES,
     )?)?)
 }
 

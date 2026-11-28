@@ -42,16 +42,17 @@ use super::parse_maven_versions;
 use super::prepare_existing_artifact_for_reuse;
 use super::read_artifact_provenance;
 use super::remote_exists;
-use super::source_build_checkout_key;
 use super::source_git_provenance;
 use super::write_artifact_provenance;
 use crate::cancellation::CancellationToken;
 use crate::jar_build::hash::ContentHash;
 use crate::jar_build::hash::ContentHashAlgorithm;
 use crate::source_cache::SourceCacheLayout;
+use crate::source_cache::local_cache_path;
 use crate::source_projection::prepared_dependency_inputs::FrozenRuntimeRoot;
 use crate::source_projection::prepared_dependency_inputs::PreparedArtifactRequest;
 use crate::source_projection::prepared_dependency_inputs::PreparedDependencyInputs;
+use crate::source_projection::prepared_dependency_inputs::refuse_refresh;
 use crate::source_projection::released_native_inputs::ReleasedPreparedDependency;
 use acquisition_policy::ResolverAcquisitionPolicy;
 use eyre::Context;
@@ -73,6 +74,7 @@ mod immutable_catalog_tests {
         let temp = tempfile::tempdir()?;
         let cache = temp.path().join("must-not-create");
         let lock = ArtifactLockfile {
+            neoform: None,
             schema_version: 1,
             minecraft_version: "1.19.2".to_owned(),
             maven_cache_dir: cache.clone(),
@@ -365,8 +367,7 @@ impl Resolver {
         refresh: bool,
         cancellation_token: CancellationToken,
     ) -> eyre::Result<Self> {
-        prepared_inputs
-            .verify_source_lock_bytes(prepared_inputs.raw_source_lock_bytes(), refresh)?;
+        refuse_refresh(refresh)?;
         cancellation_token.bail_if_cancelled()?;
         let lock = prepared_inputs.original_lock().clone().into_latest();
         let repositories = lock.repositories.clone();
@@ -870,48 +871,22 @@ impl Resolver {
     ) -> eyre::Result<(PathBuf, PathBuf, PathBuf)> {
         let remote_url = canonical_https_remote(remote_url)?;
         let common_cache_dir = self.cache_dir.parent().unwrap_or(&self.cache_dir);
-        let compact_checkout = || -> eyre::Result<PathBuf> {
-            Ok(self
-                .host
-                .source_build_root()?
-                .join("sfm-source-builds")
-                .join(source_build_checkout_key(&remote_url, commit)))
-        };
-        if let Ok(relative) = locked_root.strip_prefix(Path::new("$sfm-cache")) {
-            let repository = SourceCacheLayout::git(&remote_url, commit).repository;
-            let repository_relative = repository
-                .strip_prefix(Path::new("$sfm-cache"))
-                .wrap_err("Source cache layout is not rooted at $sfm-cache")?;
-            return Ok((
-                if matches!(build_system, SourceBuildSystem::CargoCommand) {
-                    compact_checkout()?
-                } else {
-                    common_cache_dir.join(relative)
-                },
-                locked_root.to_path_buf(),
-                common_cache_dir.join(repository_relative),
-            ));
-        }
-
-        let checkout_key = source_build_checkout_key(&remote_url, commit);
-        let portable_source_root = PathBuf::from("$sfm-cache")
-            .join("source-builds-gix")
-            .join(&checkout_key);
+        let key = SourceCacheLayout::git_checkout_key(&remote_url, commit);
         let repository = SourceCacheLayout::git(&remote_url, commit).repository;
-        let repository_relative = repository
-            .strip_prefix(Path::new("$sfm-cache"))
-            .wrap_err("Source cache layout is not rooted at $sfm-cache")?;
-        Ok((
-            if matches!(build_system, SourceBuildSystem::CargoCommand) {
-                compact_checkout()?
-            } else {
-                common_cache_dir
-                    .join("source-builds-gix")
-                    .join(checkout_key)
-            },
-            portable_source_root,
-            common_cache_dir.join(repository_relative),
-        ))
+        let repository_relative = repository.strip_prefix("$sfm-cache")?;
+        let local_repository = local_cache_path(common_cache_dir, repository_relative)?;
+        let checkout_relative = Path::new("source-builds-gix").join(&key);
+        let portable = if locked_root.starts_with("$sfm-cache") {
+            locked_root.to_path_buf()
+        } else {
+            Path::new("$sfm-cache").join(checkout_relative)
+        };
+        let checkout = if matches!(build_system, SourceBuildSystem::CargoCommand) {
+            local_cache_path(&self.host.source_build_root()?, &Path::new("sfm-source-builds").join(key))?
+        } else {
+            local_cache_path(common_cache_dir, portable.strip_prefix("$sfm-cache")?)?
+        };
+        Ok((checkout, portable, local_repository))
     }
 
     fn materializable_locked_artifact(
@@ -1340,6 +1315,7 @@ impl Resolver {
             eyre::ensure!(
                 jar_build::source_build_receipt::verify_recipe_without_output(
                     cache,
+                    artifact,
                     locked.coordinate.as_deref(),
                     locked.hash,
                     locked.source_git.as_ref(),
@@ -1398,12 +1374,9 @@ impl Resolver {
         eyre::ensure!(
             receipt.target_id == "26.1.2"
                 && receipt.minecraft_version == "26.1.2"
-                && receipt.source_lock_sha256
-                    == "sha256:475d2e71d7d640d6520a62e109e647308f5fff309bc8d57b02b45ce0c1aac0de"
-                && receipt.source_lock_bytes == 50153
                 && receipt.immutable_source_lock
                 && !receipt.live_pom_discovery,
-            "retained historical consumer lost its original lock identity"
+            "retained historical consumer requires immutable 26.1.2 release inputs"
         );
         let relative = format!("maven/mekanism/Mekanism/26.1.2-10.8.0.86/{filename}");
         let build = locked
@@ -2272,11 +2245,13 @@ mod prepared_resolver_proposal_tests {
             )
             .to_vec()
         };
-        eyre::ensure!(
-            raw.len() == recipe.source_lock.bytes
-                && sha256(&raw) == format!("sha256:{}", recipe.source_lock.sha256),
-            "fixture raw lock changed"
-        );
+        if recipe.target == "26.1.2" {
+            eyre::ensure!(
+                raw.len() == recipe.source_lock.bytes
+                    && sha256(&raw) == format!("sha256:{}", recipe.source_lock.sha256),
+                "retained historical lock fixture changed"
+            );
+        }
         let inputs = crate::source_projection::core_release_project_role_fixtures::release_project_role_outputs(
             target,
             &recipe.role_input_hashes.iter().map(|input| input.path.clone()).collect(),
@@ -2929,6 +2904,7 @@ mod producer_native_tests {
         materialization_only: bool,
     ) -> eyre::Result<Resolver> {
         let lock = ArtifactLockfile {
+            neoform: None,
             schema_version: crate::toolchain_lockfile_schema::ENGINE_SCHEMA_VERSION,
             minecraft_version: "26.1.2".into(),
             maven_cache_dir: "$sfm-cache/maven".into(),

@@ -1,7 +1,6 @@
 use crate::source_projection;
 use crate::source_projection::candidate_lock::checked_directory;
 use crate::source_projection::candidate_lock::checked_file;
-use crate::source_projection::provenance::sha256;
 use sha2::Digest as _;
 use std::fs;
 use std::io;
@@ -20,9 +19,7 @@ fn directory(stage: &Path) -> eyre::Result<PathBuf> {
     fs::create_dir_all(&root)?;
     checked_directory(&root)
 }
-fn verify(root: &Path, name: &str, digest: &str) -> eyre::Result<PathBuf> {
-    let path = checked_file(root, name)?;
-    let mut input = fs::File::open(&path)?;
+fn copy_verified(mut input: impl Read, mut output: impl Write, digest: &str) -> eyre::Result<()> {
     let mut hash = sha2::Sha256::new();
     let mut buffer = vec![0_u8; 65536].into_boxed_slice();
     loop {
@@ -30,12 +27,19 @@ fn verify(root: &Path, name: &str, digest: &str) -> eyre::Result<PathBuf> {
         if count == 0 {
             break;
         }
+        output.write_all(&buffer[..count])?;
         hash.update(&buffer[..count]);
     }
     eyre::ensure!(
         format!("sha256:{:x}", hash.finalize()) == digest,
-        "content store corrupted: {digest}; no cleanup or substitution attempted"
+        "container blob content does not match {digest}"
     );
+    Ok(())
+}
+
+fn verify(root: &Path, name: &str, digest: &str) -> eyre::Result<PathBuf> {
+    let path = checked_file(root, name)?;
+    copy_verified(fs::File::open(&path)?, io::sink(), digest)?;
     Ok(path)
 }
 fn publish(
@@ -56,21 +60,21 @@ fn publish(
                 .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase()),
         "invalid content-store digest"
     );
-    if !root.join(name).exists() {
+    let object = root.join(name);
+    let source = if object.try_exists()? {
+        verify(&root, name, digest)?
+    } else {
         let mut temporary = tempfile::NamedTempFile::new_in(&root)?;
         write(temporary.as_file_mut())?;
         temporary.as_file_mut().sync_all()?;
-        // Concurrent publishers cannot overwrite an existing content object.
-        if let Err(error) = temporary.persist_noclobber(root.join(name)) {
-            eyre::ensure!(
-                error.error.kind() == io::ErrorKind::AlreadyExists,
-                "content publication failed: {}",
-                error.error
-            );
+        match temporary.persist_noclobber(&object) {
+            Ok(_published) => checked_file(&root, name)?,
+            Err(error) if error.error.kind() == io::ErrorKind::AlreadyExists => {
+                verify(&root, name, digest)?
+            }
+            Err(error) => return Err(error.error.into()),
         }
-    }
-    // Hash on every use. File size/mtime never substitutes for validation.
-    let source = verify(&root, name, digest)?;
+    };
     let destination = stage.join(relative);
     fs::create_dir_all(
         destination
@@ -83,8 +87,14 @@ fn publish(
     }
     Ok(())
 }
-pub(super) fn bytes(stage: &Path, relative: &str, bytes: &[u8]) -> eyre::Result<()> {
-    publish(stage, relative, &sha256(bytes), |out| {
+/// The caller calculated `digest` from this immutable slice.
+pub(super) fn bytes_with_digest(
+    stage: &Path,
+    relative: &str,
+    bytes: &[u8],
+    digest: &str,
+) -> eyre::Result<()> {
+    publish(stage, relative, digest, |out| {
         out.write_all(bytes)?;
         Ok(())
     })
@@ -98,7 +108,31 @@ pub(super) fn file(
     use std::io::Seek as _;
     publish(stage, relative, digest, |out| {
         input.rewind()?;
-        io::copy(input, out)?;
-        Ok(())
+        copy_verified(input, out, digest)
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::source_projection::provenance::sha256;
+
+    #[test]
+    fn changed_input_during_export_never_publishes_under_the_original_digest() -> eyre::Result<()> {
+        let tmp = tempfile::tempdir()?;
+        let stage = tmp.path().join("stage");
+        fs::create_dir(&stage)?;
+        let path = tmp.path().join("input");
+        fs::write(&path, b"changed!")?;
+        let mut input = fs::File::open(&path)?;
+        let digest = sha256(b"original");
+        assert!(file(&stage, "artifact", &digest, &mut input).is_err());
+        assert!(!stage.join("artifact").exists());
+        assert!(!directory(&stage)?.join(&digest[7..]).exists());
+
+        fs::write(&path, b"original")?;
+        file(&stage, "artifact", &digest, &mut input)?;
+        assert_eq!(fs::read(stage.join("artifact"))?, b"original");
+        Ok(())
+    }
 }

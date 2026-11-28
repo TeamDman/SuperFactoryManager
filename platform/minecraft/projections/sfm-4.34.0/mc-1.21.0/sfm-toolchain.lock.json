@@ -1,4 +1,40 @@
 {
+  "neoform": {
+    "compiler_release": 21,
+    "minimum_tool_jvm": 21,
+    "parents": [
+      {"coordinate":"net.neoforged:neoform-runtime:2.0.19:all","original_content_hash":"blake3:008acc741f349d2b57d6c393f3cb248974143a1a","bytes":4479682,"sha256":"6db13ff7efaa70cf076f1f5d6a4f116885a3a5fa4e03960da88b9d92b25089bd","entry":"tools.properties","entry_sha256":"05d1fad7af696592d80e67cbc559b378e3a2513a668ccd1491afd6dffe7acfbc"},
+      {"coordinate":"net.neoforged:neoform:1.21-20240613.152323@zip","original_content_hash":"blake3:6e1d2309b587f8d17c1573994195b90a40b56ebc","bytes":1689762,"sha256":"33bbf6d5dc922c081521b745d73f262a5738f7c6ff7c1e98b4ceef9068398857","entry":"config.json","entry_sha256":"358cf183a1172a9fc66087ea77fa31f60b905ff392f387314b0c131a16774fcd"},
+      {"coordinate":"net.neoforged:neoforge:21.0.143:userdev","original_content_hash":"blake3:80adfede0c23d4cf520a6cf7c30af66f0248147d","bytes":3819798,"sha256":"8626c68ef4f79ea1593adc518b10b7e4b117dd35bef1bb5ce03393cf215f0570","entry":"config.json","entry_sha256":"d2212aff993e675cbdec6c03671afef1185dcd3c85f2545d8cb2211eda1b34c6"}
+    ],
+    "tools": [
+      "net.neoforged.jst:jst-cli-bundle:2.0.8",
+      "io.codechicken:DiffPatch:2.0.0.36:all",
+      "org.vineflower:vineflower:1.10.1",
+      "net.neoforged:mergetool:2.0.3:fatjar",
+      "net.neoforged:AutoRenamingTool:2.0.3:all",
+      "net.neoforged.installertools:installertools:2.1.2:fatjar"
+    ],
+    "libraries": [
+      "org.jetbrains:annotations:24.1.0"
+    ],
+    "function_classpaths": [
+      {"node":"decompile","coordinates":["org.vineflower:vineflower:1.10.1"]},
+      {"node":"merge","coordinates":["net.neoforged:mergetool:2.0.3:fatjar"]},
+      {"node":"rename","coordinates":["net.neoforged:AutoRenamingTool:2.0.3:all"]},
+      {"node":"mergeMappings","coordinates":["net.neoforged.installertools:installertools:2.1.2:fatjar"]},
+      {"node":"bundleExtractJar","coordinates":["net.neoforged.installertools:installertools:2.1.2:fatjar"]}
+    ],
+    "artifacts": [
+      {"coordinate":"io.codechicken:DiffPatch:2.0.0.36:all","url":"https://maven.covers1624.net/io/codechicken/DiffPatch/2.0.0.36/DiffPatch-2.0.0.36-all.jar","sha256":"30d1ff26c112bf3a488e1e5a32a345f75ff0ef985c3315b2d987d607e7038580","bytes":22580704},
+      {"coordinate":"org.vineflower:vineflower:1.10.1","url":"https://repo.maven.apache.org/maven2/org/vineflower/vineflower/1.10.1/vineflower-1.10.1.jar","sha256":"b9b208e50793b64657a6b6292067526613f549de7405f9243624b02f4276e409","bytes":1778509},
+      {"coordinate":"net.neoforged:mergetool:2.0.3:fatjar","url":"https://maven.neoforged.net/releases/net/neoforged/mergetool/2.0.3/mergetool-2.0.3-fatjar.jar","sha256":"3dbd19d9489348e838b1bedcf7ffd6d9810dac40543f3c34d3bcf6e39e674922","bytes":467899},
+      {"coordinate":"net.neoforged:AutoRenamingTool:2.0.3:all","url":"https://maven.neoforged.net/releases/net/neoforged/AutoRenamingTool/2.0.3/AutoRenamingTool-2.0.3-all.jar","sha256":"43fcb978664ba04fc0b3b1b1a14eccabb4bc87b7a415e0eb8bdd1c2f12324321","bytes":746919},
+      {"coordinate":"net.neoforged.installertools:installertools:2.1.2:fatjar","url":"https://maven.neoforged.net/releases/net/neoforged/installertools/installertools/2.1.2/installertools-2.1.2-fatjar.jar","sha256":"9fe7c6df17299f661b9cd07fc1c4e85493b63efae6bb9da0255a97d9d0a87c60","bytes":5742231},
+      {"coordinate":"org.jetbrains:annotations:24.1.0","url":"https://repo.maven.apache.org/maven2/org/jetbrains/annotations/24.1.0/annotations-24.1.0.jar","sha256":"27a770dc7ce50500918bb8c3c0660c98290630ec796b5e3cf6b90f403b3033c6","bytes":30570},
+      {"coordinate":"net.neoforged.jst:jst-cli-bundle:2.0.8","url":"https://maven.neoforged.net/releases/net/neoforged/jst/jst-cli-bundle/2.0.8/jst-cli-bundle-2.0.8.jar","sha256":"89f6567e00d1c2cd5c2d347762a28e502ec6fa110df4e3ada8abd63b12f9a69c","bytes":57946324}
+    ]
+  },
   "schema_version": 2,
   "minecraft_version": "1.21",
   "maven_cache_dir": "$sfm-cache\\maven",

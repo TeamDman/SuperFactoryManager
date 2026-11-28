@@ -64,9 +64,9 @@ pub(super) async fn perform(
     let nonce = format!("{:016x}", rand::random::<u64>());
     let create = exec_create::ExecCreate {
         command: vec![
-            "/usr/bin/python3".into(),
-            "-c".into(),
-            include_str!("controller.py").into(),
+            "/opt/sfm/cargo/bin/sfm-propagate-changes".into(),
+            "container".into(),
+            "session-controller".into(),
             facet_json::to_string(&operation)?,
             nonce.clone(),
         ],

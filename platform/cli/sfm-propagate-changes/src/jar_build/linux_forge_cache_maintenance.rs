@@ -18,10 +18,7 @@ fn open_store(
     cancel: &CancellationToken,
 ) -> Result<Store> {
     ensure!(
-        key.len() == 64
-            && key
-                .bytes()
-                .all(|b| b.is_ascii_digit() || matches!(b, b'a'..=b'f')),
+        crate::jar_build::forge_cache_recipe::valid_store_directory(key),
         "Invalid Forge recipe key"
     );
     let (label, roles) = match kind {
@@ -30,8 +27,20 @@ fn open_store(
         DependencyCacheKind::Remap => ("remap", REMAP_ROLES),
         DependencyCacheKind::Neoform => bail!("NeoForm uses a separate store"),
     };
-    Directory::open(&root.join(kind.store()))?.child(key, false)?;
-    Store::begin(root, label, &format!("sha256:{key}"), roles, cancel)
+    let directory = Directory::open(&root.join(kind.store()))?.child(key, false)?;
+    directory.require_owner()?;
+    let fingerprint = if key.starts_with("mc-") {
+        let marker = crate::jar_build::local_dependency_cache::linux_io::HeldFile::capture(
+            &directory,
+            "producer.txt",
+            128,
+            cancel,
+        )?;
+        String::from_utf8(marker.content(cancel)?)?
+    } else {
+        format!("sha256:{key}")
+    };
+    Store::begin_named(root, label, key, &fingerprint, roles, cancel)
 }
 
 pub(crate) fn doctor_linux_forge_cache(

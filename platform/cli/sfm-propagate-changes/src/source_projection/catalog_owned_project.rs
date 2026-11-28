@@ -51,6 +51,7 @@ use std::path::Path;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::OnceLock;
+use super::native_project_target::{native_profile_inputs, NativeProfileInputs, NATIVE_DEPENDENCY_PROFILE};
 #[cfg(windows)]
 use windows::Win32::Storage::FileSystem::FILE_FLAG_OPEN_REPARSE_POINT;
 
@@ -108,6 +109,7 @@ pub struct CatalogOwnedFileReceipt {
 /// Private fields prevent callers from substituting an arbitrary source map.
 #[derive(Debug)]
 pub struct CollectedCatalogProject {
+    native_profile: OnceLock<Result<NativeProfileInputs, String>>,
     loaded: Arc<CoreCatalog>,
     context: ProjectionContext,
     identity: CatalogProjectionIdentity,
@@ -196,6 +198,13 @@ impl<'a> CatalogOwnedInput<'a> {
 }
 
 impl CollectedCatalogProject {
+    pub(crate) fn native_profile(&self) -> Result<&NativeProfileInputs> {
+        self.native_profile.get_or_init(|| {
+            native_profile_inputs(self.artifacts(), self.identity(), NATIVE_DEPENDENCY_PROFILE)
+                .map_err(|error| format!("{error:#}"))
+        }).as_ref().map_err(|error| eyre::eyre!("{error}"))
+    }
+
     pub(crate) fn environment(&self) -> ProjectionEnvironment {
         self.identity.environment
     }
@@ -622,6 +631,10 @@ impl CollectedCatalogProject {
 }
 
 impl CatalogOwnedProject {
+    pub(crate) fn native_profile(&self) -> Result<&NativeProfileInputs> {
+        self.collected.native_profile()
+    }
+
     pub(super) fn recipe_configurations(
         &self,
     ) -> &super::frozen_recipe_project::FrozenRecipeConfigurations {
@@ -1066,6 +1079,7 @@ pub(crate) fn collect_catalog_project_from_metadata(
     );
     render_phase.complete_with_counts(artifacts.len(), source_bytes + output_bytes);
     let collected = CollectedCatalogProject {
+        native_profile: OnceLock::new(),
         loaded: Arc::clone(loaded),
         context,
         identity,

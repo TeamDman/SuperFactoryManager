@@ -1,7 +1,5 @@
 {
   "schema_version": 1,
-  "selected_source_lock_sha256": "65a43c04b74680e5343b1bfbf504e0b592ed6b23b26e5bc437c97596a143e329",
-  "selected_version_sha256": "bedfd4c667d5f73d725fb9bdbf53efa13b8026b8c00e1eb1ab789c25ffbf5ca0",
   "artifacts": [
     {
       "coordinate": "at.yawk.lz4:lz4-java:1.10.1",
@@ -1135,6 +1133,5 @@
     "org.lwjgl:lwjgl-bom:3.4.1",
     "org.slf4j:slf4j-bom:2.0.17",
     "org.slf4j:slf4j-parent:2.0.17"
-  ],
-  "neoform_child_identity_sha256": "eabeb220e2cdfa3f3701e67a401472bd8a2f3adc696c9f300ef494a5ec4b81b2"
+  ]
 }

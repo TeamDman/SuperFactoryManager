@@ -5,6 +5,7 @@ use super::prepare_development_identity;
 use crate::jar_build::MinecraftToolchainEnvironment;
 use crate::paths::AppHome;
 use crate::paths::CacheHome;
+use crate::source_cache::SourceCacheLayout;
 use crate::source_projection::catalog_owned_project::tests::Fixture;
 use crate::source_projection::core_inputs::CORE_ROOT;
 use crate::source_projection::native_project_target::NATIVE_DEPENDENCY_PROFILE;
@@ -341,7 +342,6 @@ use super::should_include_plain_run_dependencies;
 use super::should_include_project_run_dependencies;
 use super::should_keep_split_minecraft_runtime_entry;
 use super::should_package_project_entry;
-use super::source_build_checkout_key;
 use super::source_build_provenance;
 use super::source_git_provenance;
 use super::validate_game_puppet_completion;
@@ -776,6 +776,20 @@ fn game_test_run_filter_sets_selection_property_for_game_test_runners() {
         },
     );
     assert!(!blank_properties.contains_key("sfm.gametestSelection"));
+}
+
+#[test]
+fn private_gametest_serializes_mod_construction_only_on_1_20_1() -> eyre::Result<()> {
+    let temp = tempfile::tempdir()?;
+    let session = temp.path().join("launches/session-test");
+    let run = session.join("runGameTest");
+    std::fs::create_dir_all(&run)?;
+    let fml_config = run.join("config/fml.toml");
+    super::prepare_gametest_loader_config(&session, &run, "1.20.2")?;
+    assert!(!fml_config.exists());
+    super::prepare_gametest_loader_config(&session, &run, "1.20.1")?;
+    assert_eq!(std::fs::read(fml_config)?, b"maxThreads = 1\n");
+    Ok(())
 }
 
 #[test]
@@ -1785,6 +1799,7 @@ fn facet_json_roundtrips_artifact_lockfile_and_provenance() {
     assert_eq!(parsed_provenance.hash, provenance.hash);
 
     let lockfile = ArtifactLockfile {
+        neoform: None,
         schema_version: crate::toolchain_lockfile_schema::ENGINE_SCHEMA_VERSION,
         minecraft_version: "1.19.2".to_string(),
         maven_cache_dir: PathBuf::from("build/sfm-toolchain/maven"),
@@ -1992,6 +2007,7 @@ fn migrated_common_cache_lockfile_does_not_duplicate_old_cache_entries() {
         dynamic_version: false,
     }];
     plan.lockfile = Some(ArtifactLockfile {
+        neoform: None,
         schema_version: crate::toolchain_lockfile_schema::ENGINE_SCHEMA_VERSION,
         minecraft_version: plan.minecraft_version.to_string(),
         maven_cache_dir: PathBuf::from("build/sfm-toolchain/maven"),
@@ -2240,6 +2256,7 @@ fn resolver_reuses_validated_cursemaven_cache_offline() {
     let bytes = b"validated CurseMaven artifact";
     let hash = ContentHash::from_bytes(bytes, ContentHashAlgorithm::Blake3);
     let lockfile = ArtifactLockfile {
+        neoform: None,
         schema_version: crate::toolchain_lockfile_schema::ENGINE_SCHEMA_VERSION,
         minecraft_version: "1.19.2".to_owned(),
         maven_cache_dir: PathBuf::from("$sfm-cache/maven"),
@@ -2307,6 +2324,7 @@ fn resolver_refreshes_cursemaven_from_locked_url_before_repository_candidates() 
     let hash = ContentHash::from_bytes(bytes, ContentHashAlgorithm::Blake3);
     let (url, server) = serve_http_bodies(vec![bytes.to_vec()]);
     let lockfile = ArtifactLockfile {
+        neoform: None,
         schema_version: crate::toolchain_lockfile_schema::ENGINE_SCHEMA_VERSION,
         minecraft_version: "26.1.2".to_owned(),
         maven_cache_dir: PathBuf::from("$sfm-cache/maven"),
@@ -2468,6 +2486,7 @@ fn resolver_prefers_explicit_artifact_source_over_locked_source_build() {
     };
     let hash = ContentHash::from_bytes(b"explicit source", ContentHashAlgorithm::Blake3);
     let lockfile = ArtifactLockfile {
+        neoform: None,
         schema_version: crate::toolchain_lockfile_schema::ENGINE_SCHEMA_VERSION,
         minecraft_version: "1.19.2".to_string(),
         maven_cache_dir: PathBuf::from("$sfm-cache").join("maven"),
@@ -2730,7 +2749,7 @@ fn resolver_materializes_locked_artifact_from_source_build() {
     run_git(&source_root, ["commit", "-m", "fake source build"]);
     let commit = git_stdout_test(&source_root, ["rev-parse", "HEAD"]);
     let remote_url = "https://example.test/sfm-source-build-fixture".to_string();
-    let repository = crate::source_cache::SourceCacheLayout::git(&remote_url, &commit).repository;
+    let repository = SourceCacheLayout::git(&remote_url, &commit).repository;
     let repository = test_dir.path.join(
         repository
             .strip_prefix(Path::new("$sfm-cache"))
@@ -2756,6 +2775,7 @@ fn resolver_materializes_locked_artifact_from_source_build() {
         output_path: output_path.clone(),
     };
     let lockfile = ArtifactLockfile {
+        neoform: None,
         schema_version: crate::toolchain_lockfile_schema::ENGINE_SCHEMA_VERSION,
         minecraft_version: "1.19.2".to_string(),
         maven_cache_dir: PathBuf::from("$sfm-cache").join("maven"),
@@ -2820,7 +2840,7 @@ fn resolver_materializes_locked_artifact_from_source_build() {
             .trim(),
         "source build artifact"
     );
-    let checkout_key = source_build_checkout_key(&remote_url, &commit);
+    let checkout_key = SourceCacheLayout::git_checkout_key(&remote_url, &commit);
     assert_eq!(
         artifact
             .provenance
@@ -2884,6 +2904,7 @@ fn cached_artifact_repairs_source_build_provenance_from_the_lock() {
         output_path: output_path.clone(),
     };
     let lockfile = ArtifactLockfile {
+        neoform: None,
         schema_version: crate::toolchain_lockfile_schema::ENGINE_SCHEMA_VERSION,
         minecraft_version: "1.19.2".to_string(),
         maven_cache_dir: PathBuf::from("$sfm-cache/maven"),
@@ -3372,6 +3393,7 @@ fn facet_json_serializes_plan_without_embedded_lockfile() {
         gradle_output_jar: PathBuf::from("build/libs/sfm.jar"),
         rust_output_jar: PathBuf::from("build/libs/sfm-rust.jar"),
         output_name: None,
+        reuse_named_candidate: false,
         cache_dir: PathBuf::from("build/sfm-toolchain"),
         derived_cache_root: None,
         cache_owner: None,
@@ -3387,6 +3409,7 @@ fn facet_json_serializes_plan_without_embedded_lockfile() {
         minecraft_libraries_dir: PathBuf::from("sfm-cache/minecraft-toolchain/minecraft/libraries"),
         lockfile_path: PathBuf::from("sfm-toolchain.lock.json"),
         lockfile: Some(ArtifactLockfile {
+            neoform: None,
             schema_version: crate::toolchain_lockfile_schema::ENGINE_SCHEMA_VERSION,
             minecraft_version: "1.19.2".to_string(),
             maven_cache_dir: PathBuf::from("build/sfm-toolchain/maven"),
@@ -4368,6 +4391,7 @@ pub(super) fn minimal_plan_for_paths() -> BuildPlan {
         gradle_output_jar: PathBuf::from("build/libs/sfm.jar"),
         rust_output_jar: PathBuf::from("build/libs/sfm-rust.jar"),
         output_name: None,
+        reuse_named_candidate: false,
         cache_dir: PathBuf::from(
             "D:/Repos/Minecraft/SFM/repos2/1.19.2/platform/minecraft/build/sfm-toolchain",
         ),
@@ -4512,6 +4536,7 @@ fn write_test_artifact_lockfile(
     dependencies: Vec<DependencyLockEntry>,
 ) {
     let lockfile = ArtifactLockfile {
+        neoform: None,
         schema_version: crate::toolchain_lockfile_schema::ENGINE_SCHEMA_VERSION,
         minecraft_version: "1.19.2".to_string(),
         maven_cache_dir: PathBuf::from("$sfm-cache").join("maven"),
@@ -5425,13 +5450,13 @@ fn catalog_release_packaging_receipt_and_property_mismatches_refuse() -> eyre::R
     let (_fixture, plan) = catalog_release_packaging_fixture_plan("1.20", "release")?;
     let original = plan.named_project().unwrap().receipt();
     let properties = &plan.properties;
-    for field in ["target", "minecraft", "recipe", "lock", "compiler", "tool"] {
+    for field in ["target", "minecraft", "recipe", "loader", "compiler", "tool"] {
         let mut changed = original.clone();
         match field {
             "target" => changed.ownership.target_id = "1.19.4".to_owned(),
             "minecraft" => changed.ownership.minecraft_version = "1.20.1".to_owned(),
             "recipe" => changed.released_inputs.recipe_id = "unknown".to_owned(),
-            "lock" => changed.prepared_inputs.source_lock_sha256 = "sha256:unreviewed".to_owned(),
+            "loader" => changed.released_inputs.loader_coordinate = "net.minecraftforge:forge:other".to_owned(),
             "compiler" => changed.compiler_release = 21,
             "tool" => changed.tool_jvm_minimum = 21,
             _ => unreachable!(),
@@ -6367,6 +6392,7 @@ fn fresh_jar_output_worktree_external_cache_is_refused_before_planning() -> eyre
         java_trust: Default::default(),
         cache_home: None,
         output_name: Some("fresh.jar".to_owned()),
+        reuse_named_candidate: false,
         derived_cache_root: Some(derived),
         pinned_sdk: None,
         isolated_project_cache: None,

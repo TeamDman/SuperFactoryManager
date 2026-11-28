@@ -27,14 +27,8 @@ fn published_sdk_project(fixture: &Fixture) -> eyre::Result<PathBuf> {
 #[test]
 fn public_sdk_install_dispatch_returns_verified_offline_home_without_running_java()
 -> eyre::Result<()> {
-    let made = std::process::Command::new("python3").args(["-I", "-S", "-c", r#"import io,sys,tarfile
-b=io.BytesIO()
-with tarfile.open(fileobj=b,mode='w:gz') as t:
- for name,data,mode in [('sdk/bin/java',b'not executable Java',0o755),('sdk/bin/javac',b'javac',0o755),('sdk/lib/modules',b'modules',0o644)]:
-  i=tarfile.TarInfo(name);i.size=len(data);i.mode=mode;t.addfile(i,io.BytesIO(data))
-sys.stdout.buffer.write(b.getvalue())"#]).output()?;
-    assert!(made.status.success());
-    let sha = format!("{:x}", sha2::Sha512::digest(&made.stdout));
+    let made = crate::jdk_artifact_cache::sdk_tar_test_fixture();
+    let sha = format!("{:x}", sha2::Sha512::digest(&made));
     let original = std::str::from_utf8(
         crate::source_projection::core_release_project_role_fixtures::projected_test_lock(
             "26.1.2", 4,
@@ -61,7 +55,7 @@ sys.stdout.buffer.write(b.getvalue())"#]).output()?;
     let root = external.path().join("sdk");
     let archives = root.join("minecraft-toolchain/jbrsdk/archives");
     std::fs::create_dir_all(&archives)?;
-    std::fs::write(archives.join(format!("{sha}.tar.gz")), &made.stdout)?;
+    std::fs::write(archives.join(format!("{sha}.tar.gz")), &made)?;
     let command = JdkArgs {
         command: JdkCommand::Install(JdkInstallArgs {
             project_root: project,

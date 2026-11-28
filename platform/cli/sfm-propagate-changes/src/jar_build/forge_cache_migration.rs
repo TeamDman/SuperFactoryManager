@@ -9,6 +9,7 @@ use super::forge_preparation_cache::managed_remap_receipt;
 use super::project_compilation_cache;
 use crate::cancellation::CancellationToken;
 use crate::jar_build::forge_cache_recipe::ForgeCacheRecipePlan;
+use crate::jar_build::forge_cache_recipe::forge_slot;
 use crate::jar_build::forge_cache_recipe::remap_fingerprint;
 use crate::jar_build::hash::ContentHash;
 use crate::jar_build::hash::ContentHashAlgorithm;
@@ -261,6 +262,7 @@ fn import(
     store: &Path,
     destination: &Path,
     generation: &str,
+    slot: &str,
     key: &str,
     select_legacy: impl FnOnce() -> Result<PathBuf>,
     cancel: &CancellationToken,
@@ -273,15 +275,16 @@ fn import(
         generation.len() == 64 && generation.bytes().all(|b| b.is_ascii_hexdigit()),
         "Invalid generation ID"
     );
+    super::forge_preparation_cache::adopt_legacy_directory(destination, slot, key, cancel)?;
     let (destination, guard) =
         make_held_directory(destination)?.ok_or_eyre("Cannot open destination store")?;
     drop(guard);
     let _lock = ArtifactLock::acquire_with_cancellation(
-        destination.join(format!("{key_id}.lock")),
+        destination.join(format!("{slot}.lock")),
         format!("migrate Forge recipe {key_id}"),
         cancel.clone(),
     )?;
-    let (dest, guard) = make_held_directory(&destination.join(key_id))?
+    let (dest, guard) = make_held_directory(&destination.join(slot))?
         .ok_or_eyre("Cannot hold destination recipe")?;
     drop(guard);
     let moved = dest.join(format!("entry-adopted-{generation}"));
@@ -485,6 +488,10 @@ pub(crate) fn migrate_forge_cache(
             &store,
             &destination.join("forge-preparation-v1").join(kind),
             generation_id,
+            &forge_slot(
+                &recipe.minecraft_version,
+                &recipe.loader_toolchain.base_coordinate,
+            ),
             &key,
             || find_entry(&store, &outputs, roles),
             cancel,
@@ -564,6 +571,7 @@ pub(crate) fn migrate_forge_cache(
             &store,
             &destination.join("dependency-remap-v1"),
             generation_id,
+            &forge_slot(&recipe.minecraft_version, &dep.resolved_notation),
             &key,
             || {
                 let legacy = checked_directory(&store.join(old_key))?;

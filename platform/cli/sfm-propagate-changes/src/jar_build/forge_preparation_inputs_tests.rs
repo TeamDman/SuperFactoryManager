@@ -218,7 +218,7 @@ fn unrelated_checked_lock_bytes_reuse_one_published_forge_entry() -> Result<()> 
         changed_lock,
         fs::read(second_root.join("project/schema-4.json"))?
     );
-    validate_selected_lock(&changed_lock, &changed_lock, &sha256(&changed_lock))?;
+    validate_selected_lock(&changed_lock, &changed_lock)?;
     assert_ne!(first[0].sha256, second[0].sha256);
     let key = actual_key("forge", &first);
     assert_eq!(key, actual_key("forge", &second));
@@ -294,12 +294,10 @@ fn consumed_key_frames_the_complete_set_and_semantic_roles() -> Result<()> {
 #[test]
 fn selected_lock_requires_current_raw_source_and_output_bytes() -> Result<()> {
     let selected = b"{\"schema\":4}\n";
-    let expected = sha256(selected);
-    validate_selected_lock(selected, selected, &expected)?;
+    validate_selected_lock(selected, selected)?;
     let whitespace_change = b"{\"schema\":4}\n \n";
     for current in [whitespace_change.as_slice(), b"stale source".as_slice()] {
-        assert!(validate_selected_lock(current, selected, &expected).is_err());
-        assert!(validate_selected_lock(current, current, &expected).is_err());
+        assert!(validate_selected_lock(current, selected).is_err());
     }
     Ok(())
 }

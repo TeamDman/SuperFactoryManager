@@ -1,4 +1,35 @@
 {
+  "neoform": {
+    "compiler_release": 25,
+    "minimum_tool_jvm": 25,
+    "parents": [
+      {"coordinate":"net.neoforged:neoform-runtime:2.0.19:all","original_content_hash":"blake3:008acc741f349d2b57d6c393f3cb248974143a1a","bytes":4479682,"sha256":"6db13ff7efaa70cf076f1f5d6a4f116885a3a5fa4e03960da88b9d92b25089bd","entry":"tools.properties","entry_sha256":"05d1fad7af696592d80e67cbc559b378e3a2513a668ccd1491afd6dffe7acfbc"},
+      {"coordinate":"net.neoforged:neoform:26.1.2-1@zip","original_content_hash":"blake3:fb5c2fa4bb49bfb116e58a0ed184ff0c3e035eda","bytes":103496,"sha256":"3eb9f8cc282badfbc210a27a8304f14cc58fa40401a94072874dfaded3c8cb52","entry":"config.json","entry_sha256":"48e374b748a41985182aac160a0fdf625e037d85e8e12e482ef44b6ceaee4a59"},
+      {"coordinate":"net.neoforged:neoforge:26.1.2.72:userdev","original_content_hash":"blake3:b3b28103fbeb0d3619421efe26cebb15bf26ca0f","bytes":4472859,"sha256":"4b43713ebc7316c94861221aac1473dbab4ebc9e2e41466347d0f42dd17c881c","entry":"config.json","entry_sha256":"7b420b3d02a7c47381632f64f46f97fdc936a89f7524bb55cce61537a21cb701"}
+    ],
+    "tools": [
+      "net.neoforged.jst:jst-cli-bundle:2.0.8",
+      "io.codechicken:DiffPatch:2.0.0.36:all",
+      "net.neoforged.installertools:installertools:4.0.16:fatjar",
+      "org.vineflower:vineflower:1.11.2",
+      "net.neoforged:vineflower-plugins:0.1.5"
+    ],
+    "libraries": [
+      "org.jetbrains:annotations:26.0.2-1"
+    ],
+    "function_classpaths": [
+      {"node":"preProcessJar","coordinates":["net.neoforged.installertools:installertools:4.0.16:fatjar"]},
+      {"node":"decompile","coordinates":["org.vineflower:vineflower:1.11.2","net.neoforged:vineflower-plugins:0.1.5"]}
+    ],
+    "artifacts": [
+      {"coordinate":"io.codechicken:DiffPatch:2.0.0.36:all","url":"https://maven.covers1624.net/io/codechicken/DiffPatch/2.0.0.36/DiffPatch-2.0.0.36-all.jar","sha256":"30d1ff26c112bf3a488e1e5a32a345f75ff0ef985c3315b2d987d607e7038580","bytes":22580704},
+      {"coordinate":"net.neoforged.installertools:installertools:4.0.16:fatjar","url":"https://maven.neoforged.net/releases/net/neoforged/installertools/installertools/4.0.16/installertools-4.0.16-fatjar.jar","sha256":"f8e5d76e3a388a106cf8a77cb34c604cb03517806b9f5f20e8e2201b9ec671e4","bytes":814037},
+      {"coordinate":"org.vineflower:vineflower:1.11.2","url":"https://repo.maven.apache.org/maven2/org/vineflower/vineflower/1.11.2/vineflower-1.11.2.jar","sha256":"e1e2415e7f78b34960402c4beddfc88e033d7842a23ecd132a8ec2eadd54f6bf","bytes":1856529},
+      {"coordinate":"net.neoforged:vineflower-plugins:0.1.5","url":"https://maven.neoforged.net/releases/net/neoforged/vineflower-plugins/0.1.5/vineflower-plugins-0.1.5.jar","sha256":"ebd5712d8cf801bbecaa9e48eca9013ef408b33993a29e4b89dc877098eccc60","bytes":9426},
+      {"coordinate":"org.jetbrains:annotations:26.0.2-1","url":"https://repo.maven.apache.org/maven2/org/jetbrains/annotations/26.0.2-1/annotations-26.0.2-1.jar","sha256":"2037be378980d3ba9333e97955f3b2cde392aa124d04ca73ce2eee6657199297","bytes":31170},
+      {"coordinate":"net.neoforged.jst:jst-cli-bundle:2.0.8","url":"https://maven.neoforged.net/releases/net/neoforged/jst/jst-cli-bundle/2.0.8/jst-cli-bundle-2.0.8.jar","sha256":"89f6567e00d1c2cd5c2d347762a28e502ec6fa110df4e3ada8abd63b12f9a69c","bytes":57946324}
+    ]
+  },
   "schema_version": 2,
   "minecraft_version": "26.1.2",
   "maven_cache_dir": "$sfm-cache\\maven",

@@ -4,7 +4,9 @@ use facet::Facet;
 pub(crate) struct LinuxToolchainLock {
     pub schema: String,
     pub platform: String,
-    pub source_lock_sha256: String,
+    /// Read old v1 contracts. The SDK contract is independent of the project's mod graph.
+    #[facet(default, skip_serializing_if = Option::is_none)]
+    pub source_lock_sha256: Option<String>,
     /// Reviewed base with Linux JDK, graphics stack, Rust/Cargo and locked source-build inputs.
     pub base_image: String,
     pub java_major: u16,

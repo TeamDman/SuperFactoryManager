@@ -20,7 +20,7 @@ fn catalog_release_packaging_policy_for_receipt(
         &receipt.ownership.target_id,
         &receipt.ownership.minecraft_version,
         &receipt.released_inputs.recipe_id,
-        &receipt.prepared_inputs.source_lock_sha256,
+        &receipt.released_inputs.loader_coordinate,
         (
             u32::from(receipt.compiler_release),
             u32::from(receipt.tool_jvm_minimum),

@@ -245,18 +245,19 @@ pub(super) fn render_java_artifact_with(
         .wrap_err_with(|| format!("Java source '{output_path}' is not UTF-8"))?;
     let rendered =
         render(source).wrap_err_with(|| format!("cannot project Java source '{output_path}'"))?;
-    let line_ending = preferred_line_ending(&rendered);
-    artifact.output_bytes =
-        Vec::with_capacity(bom.len() + GENERATED_BANNER.len() + line_ending.len() + rendered.len());
-    artifact.output_bytes.extend_from_slice(bom);
-    artifact
-        .output_bytes
-        .extend_from_slice(GENERATED_BANNER.as_bytes());
-    artifact
-        .output_bytes
-        .extend_from_slice(line_ending.as_bytes());
-    artifact.output_bytes.extend_from_slice(rendered.as_bytes());
+    artifact.output_bytes = java_with_banner(bom, &rendered);
     Ok(())
+}
+
+pub(super) fn java_with_banner(bom: &[u8], rendered: &str) -> Vec<u8> {
+    let line_ending = preferred_line_ending(rendered);
+    let mut output =
+        Vec::with_capacity(bom.len() + GENERATED_BANNER.len() + line_ending.len() + rendered.len());
+    output.extend_from_slice(bom);
+    output.extend_from_slice(GENERATED_BANNER.as_bytes());
+    output.extend_from_slice(line_ending.as_bytes());
+    output.extend_from_slice(rendered.as_bytes());
+    output
 }
 
 fn preferred_line_ending(source: &str) -> &'static str {

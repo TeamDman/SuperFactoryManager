@@ -1,0 +1,281 @@
+{% project_file_if targets.mc_26_1_2 and features.locked_dependency_projection %}
+def checkout = settingsDir.toPath().toAbsolutePath()
+        .resolve('../../../../../').normalize()
+def projectionParent = checkout.resolve('platform/minecraft/projections')
+if (!checkout.resolve('.git').toFile().exists()
+        || !settingsDir.toPath().toAbsolutePath().normalize()
+                .parent.parent.equals(projectionParent)) {
+    throw new GradleException(
+            'Repository toolchain data requires a catalog project inside the SFM checkout')
+}
+def lockPath = settingsDir.toPath().resolve('sfm-toolchain.lock.json')
+if (!java.nio.file.Files.isRegularFile(lockPath, java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
+    throw new GradleException('Missing selected 26.1.2 source lock')
+}
+def lock = new groovy.json.JsonSlurper().parse(lockPath.toFile(), 'UTF-8')
+def repositoryUrls = lock.repositories.collect { it.url.toString().replaceFirst('/+$', '') + '/' }
+
+def manifestFile = checkout.resolve(
+        'platform/minecraft/build-configuration/supplements/gradle-plugin-bootstrap-26.1.2.json')
+if (!java.nio.file.Files.isRegularFile(manifestFile)) {
+    throw new GradleException('Missing approved Gradle bootstrap manifest: ' + manifestFile)
+}
+def manifest = new groovy.json.JsonSlurper().parse(manifestFile.toFile())
+if (manifest.schema_version != 1 || !(manifest.artifacts instanceof List)
+        || !(manifest.root_plugins instanceof List) || manifest.root_plugins.isEmpty()
+        || !manifest.root_plugins.every { coordinate -> manifest.artifacts.any { it.coordinate == coordinate } }) {
+    throw new GradleException('Unexpected approved Gradle bootstrap manifest identity')
+}
+def projectManifestFile = checkout.resolve(
+        'platform/minecraft/build-configuration/supplements/gradle-project-bootstrap-26.1.2.json')
+if (!java.nio.file.Files.isRegularFile(projectManifestFile)) {
+    throw new GradleException('Missing approved Gradle project manifest: ' + projectManifestFile)
+}
+def projectManifest = new groovy.json.JsonSlurper().parse(projectManifestFile.toFile())
+if (projectManifest.schema_version != 1 || !(projectManifest.artifacts instanceof List)) {
+    throw new GradleException('Unexpected approved Gradle project manifest identity')
+}
+def jarManifestFile = checkout.resolve(
+        'platform/minecraft/build-configuration/supplements/gradle-project-jars-26.1.2.json')
+if (!java.nio.file.Files.isRegularFile(jarManifestFile)) {
+    throw new GradleException('Missing approved Gradle project JAR manifest: ' + jarManifestFile)
+}
+def jarManifest = new groovy.json.JsonSlurper().parse(jarManifestFile.toFile())
+if (jarManifest.schema_version != 1 || !(jarManifest.artifacts instanceof List)
+        || !(jarManifest.metadata_only_coordinates instanceof List)) {
+    throw new GradleException('Unexpected approved Gradle project JAR manifest identity')
+}
+def repository = checkout.resolve(
+        'sfm-toolchain-data/gradle/bootstrap-maven/26.1.2').normalize()
+java.nio.file.Files.createDirectories(repository)
+def physicalRepository = repository.toRealPath()
+def publicationLockPath = repository.resolve('.publication.lock')
+def publicationChannel = java.nio.channels.FileChannel.open(publicationLockPath,
+        java.nio.file.StandardOpenOption.CREATE,
+        java.nio.file.StandardOpenOption.WRITE)
+def publicationLock = publicationChannel.lock()
+try {
+    def seen = new HashMap<String, Object>()
+    (manifest.artifacts + projectManifest.artifacts + jarManifest.artifacts).each { pin ->
+        def coordinate = pin.coordinate.toString().split(':', -1)
+        if (coordinate.length != 3 || !pin.file || !pin.path
+                || !pin.sha256?.toString()?.matches('[0-9a-f]{64}')
+                || !(pin.bytes instanceof Number) || pin.bytes < 1) {
+            throw new GradleException('Invalid Gradle bootstrap pin: ' + pin.coordinate)
+        }
+        def earlier = seen.putIfAbsent(pin.path.toString(), pin)
+        if (earlier != null && (earlier.coordinate != pin.coordinate
+                || earlier.file != pin.file || earlier.sha256 != pin.sha256
+                || earlier.bytes.longValue() != pin.bytes.longValue())) {
+            throw new GradleException('Conflicting Gradle bootstrap pin: ' + pin.coordinate)
+        }
+        def expectedPath = coordinate[0].replace('.', '/') + '/' +
+                coordinate[1] + '/' + coordinate[2] + '/' + pin.file
+        def sourceUri = pin.url == null ? null : new URI(pin.url.toString())
+        if (pin.path != expectedPath || sourceUri?.scheme != 'https'
+                || !repositoryUrls.any { root -> pin.url == root + expectedPath }
+                || sourceUri.rawUserInfo != null || sourceUri.rawQuery != null
+                || sourceUri.rawFragment != null) {
+            throw new GradleException('Unsafe Gradle bootstrap pin path: ' + pin.path)
+        }
+        if (earlier != null) {
+            return
+        }
+        def target = repository.resolve(pin.path.toString()).normalize()
+        if (!target.startsWith(repository)) {
+            throw new GradleException('Gradle bootstrap path escapes shared root: ' + target)
+        }
+        def existingAncestor = target.parent
+        while (!java.nio.file.Files.exists(existingAncestor,
+                java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
+            existingAncestor = existingAncestor.parent
+        }
+        if (!existingAncestor.toRealPath().startsWith(physicalRepository)) {
+            throw new GradleException('Gradle bootstrap parent escapes shared root: ' + existingAncestor)
+        }
+        java.nio.file.Files.createDirectories(target.parent)
+        if (!target.parent.toRealPath().startsWith(physicalRepository)
+                || java.nio.file.Files.isSymbolicLink(target)) {
+            throw new GradleException('Gradle bootstrap path escapes shared root: ' + target)
+        }
+        def verify = { path ->
+            if (java.nio.file.Files.size(path) != pin.bytes.longValue()) {
+                throw new GradleException('Gradle bootstrap size mismatch: ' + pin.coordinate + ' ' + pin.file)
+            }
+            def digest = java.security.MessageDigest.getInstance('SHA-256')
+            java.nio.file.Files.newInputStream(path).withCloseable { stream ->
+                byte[] block = new byte[65536]
+                int count
+                while ((count = stream.read(block)) != -1) {
+                    digest.update(block, 0, count)
+                }
+            }
+            def actual = digest.digest().collect {
+                String.format('%02x', it & 0xff)
+            }.join()
+            if (actual != pin.sha256) {
+                throw new GradleException('Gradle bootstrap digest mismatch: ' + pin.coordinate + ' ' + pin.file)
+            }
+        }
+        if (java.nio.file.Files.exists(target)) {
+            verify(target)
+            return
+        }
+        def cachedSource = null
+        if (pin.source_cache_path != null) {
+            def sourcePath = pin.source_cache_path.toString().replace('\\', '/')
+            if (!sourcePath.startsWith('sfm-toolchain-data/minecraft-toolchain/')
+                    || sourcePath.split('/').any { it.isEmpty() || it == '.' || it == '..' }) {
+                throw new GradleException('Unsafe checked Gradle source path: ' + sourcePath)
+            }
+            cachedSource = checkout.resolve(sourcePath).normalize()
+            def physicalCache = checkout.resolve('sfm-toolchain-data').toRealPath()
+            if (!java.nio.file.Files.isRegularFile(cachedSource,
+                    java.nio.file.LinkOption.NOFOLLOW_LINKS)
+                    || !cachedSource.toRealPath().startsWith(physicalCache)) {
+                throw new GradleException('Missing or redirected checked Gradle source: ' + sourcePath)
+            }
+        }
+        if (cachedSource == null && gradle.startParameter.offline) {
+            throw new GradleException('Missing offline Gradle bootstrap pin: ' + pin.coordinate + ' ' + pin.file)
+        }
+        def temporary = target.resolveSibling(target.fileName.toString()
+                + '.partial-' + java.util.UUID.randomUUID())
+        try {
+            def readSource = {
+                if (cachedSource != null) {
+                    return java.nio.file.Files.newInputStream(cachedSource)
+                }
+                def source = sourceUri.toURL().openConnection()
+                source.connectTimeout = 30000
+                source.readTimeout = 30000
+                source.getInputStream()
+            }
+            readSource().withCloseable { input ->
+                java.nio.file.Files.newOutputStream(temporary,
+                        java.nio.file.StandardOpenOption.CREATE_NEW,
+                        java.nio.file.StandardOpenOption.WRITE).withCloseable { output ->
+                    byte[] block = new byte[65536]
+                    int count
+                    long received = 0
+                    while ((count = input.read(block)) != -1) {
+                        received += count
+                        if (received > pin.bytes.longValue()) {
+                            throw new GradleException('Oversized Gradle bootstrap input: ' + pin.coordinate + ' ' + pin.file)
+                        }
+                        output.write(block, 0, count)
+                    }
+                }
+            }
+            verify(temporary)
+            java.nio.file.Files.move(temporary, target,
+                    java.nio.file.StandardCopyOption.ATOMIC_MOVE)
+        } finally {
+            java.nio.file.Files.deleteIfExists(temporary)
+        }
+    }
+} finally {
+    publicationLock.close()
+    publicationChannel.close()
+}
+
+settings.pluginManagement.repositories.maven {
+    url = repository.toUri()
+    metadataSources {
+        mavenPom()
+        gradleMetadata()
+    }
+}
+
+if (gradle.startParameter.projectProperties['sfmUseLockedMinecraftMetadata'] == 'true') {
+    // NeoGradle 7.1.27 reads these two launcher files from its Gradle home in offline mode.
+    def utf8 = java.nio.charset.StandardCharsets.UTF_8
+    def minecraft = lock.dependencies.findAll { it.id == lock.platform.minecraft_dependency }
+    def main = minecraft.size() == 1 ? minecraft.first().components.findAll { it.id == 'main' } : []
+    def selected = main.size() == 1 ? lock.artifacts.findAll { it.id == main.first().derived_checks.artifact_id } : []
+    if (selected.size() != 1) {
+        throw new GradleException('Expected one locked Minecraft version metadata artifact')
+    }
+    def artifact = selected.first()
+    def selectedUrl = artifact.url
+    def snapshot = (selectedUrl ?: '') =~ /^https:\/\/piston-meta\.mojang\.com\/v1\/packages\/([a-f0-9]{40})\/26\.1\.2\.json$/
+    if (!snapshot.matches()) {
+        throw new GradleException('Expected a Mojang 26.1.2 version metadata URL')
+    }
+    def versionSha1 = snapshot.group(1)
+    def relative = "minecraft/versions/26.1.2/snapshots/${versionSha1}.json"
+    if (artifact.cache_path.toString().replace('\\', '/') != '$sfm-cache/' + relative) {
+        throw new GradleException('Minecraft metadata cache path disagrees with its locked URL')
+    }
+    def selectedPath = checkout.resolve('sfm-toolchain-data/minecraft-toolchain').resolve(relative)
+    if (!java.nio.file.Files.isRegularFile(selectedPath, java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
+        throw new GradleException('Missing selected locked 26.1.2 version metadata')
+    }
+    def selectedBytes = java.nio.file.Files.readAllBytes(selectedPath)
+    if (java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance('SHA-1').digest(selectedBytes)) != versionSha1) {
+        throw new GradleException('Minecraft metadata differs from the snapshot named by Mojang')
+    }
+    def version = new groovy.json.JsonSlurper().parseText(new String(selectedBytes, utf8))
+    if (version.id != '26.1.2' || !(version.assetIndex?.sha1 ==~ /[a-f0-9]{40}/)) {
+        throw new GradleException('Invalid 26.1.2 version metadata or asset index')
+    }
+    def launcherBytes = groovy.json.JsonOutput.toJson([
+            versions: [[id: '26.1.2', url: selectedUrl]]
+    ]).getBytes(utf8)
+    def home = gradle.gradleUserHomeDir.toPath().toAbsolutePath().normalize()
+    def cache = home.resolve('caches/minecraft')
+    def launcherTarget = cache.resolve('launcher_metadata.json')
+    def versionTarget = cache.resolve('versions/26.1.2/metadata.json')
+    def checkExisting = { path, byte[] expected ->
+        if (java.nio.file.Files.exists(path, java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
+            if (!java.nio.file.Files.isRegularFile(path, java.nio.file.LinkOption.NOFOLLOW_LINKS) ||
+                    !java.util.Arrays.equals(java.nio.file.Files.readAllBytes(path), expected)) {
+                throw new GradleException('Conflicting NeoGradle metadata cache file: ' + path)
+            }
+        }
+    }
+    // Check both destinations before making even a lock file. The ordinary
+    // Gradle home may contain a different legitimate upstream snapshot.
+    checkExisting(launcherTarget, launcherBytes)
+    checkExisting(versionTarget, selectedBytes)
+    java.nio.file.Files.createDirectories(home)
+    def physicalHome = home.toRealPath()
+    java.nio.file.Files.createDirectories(cache)
+    if (!cache.toRealPath().startsWith(physicalHome)) {
+        throw new GradleException('NeoGradle cache parent escapes Gradle user home')
+    }
+    def adapterLockPath = cache.resolve('.sfm-locked-minecraft-metadata.lock')
+    def channel = java.nio.channels.FileChannel.open(adapterLockPath,
+            java.nio.file.StandardOpenOption.CREATE,
+            java.nio.file.StandardOpenOption.WRITE)
+    def adapterLock = channel.lock()
+    try {
+        def publish = { target, byte[] expected ->
+            java.nio.file.Files.createDirectories(target.parent)
+            if (!target.parent.toRealPath().startsWith(physicalHome)) {
+                throw new GradleException('NeoGradle metadata parent escapes Gradle user home')
+            }
+            checkExisting(target, expected)
+            if (!java.nio.file.Files.exists(target, java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
+                def temporary = target.resolveSibling(target.fileName.toString() +
+                        '.partial-' + java.util.UUID.randomUUID())
+                try {
+                    java.nio.file.Files.write(temporary, expected,
+                            java.nio.file.StandardOpenOption.CREATE_NEW,
+                            java.nio.file.StandardOpenOption.WRITE)
+                    java.nio.file.Files.move(temporary, target,
+                            java.nio.file.StandardCopyOption.ATOMIC_MOVE)
+                } finally {
+                    java.nio.file.Files.deleteIfExists(temporary)
+                }
+            }
+            checkExisting(target, expected)
+        }
+        publish(launcherTarget, launcherBytes)
+        publish(versionTarget, selectedBytes)
+    } finally {
+        adapterLock.close()
+        channel.close()
+    }
+    logger.lifecycle('SFM checked NeoGradle metadata adapter selected the locked 26.1.2 asset index')
+}

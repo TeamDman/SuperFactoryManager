@@ -21,37 +21,114 @@ fn fixture_cache() -> Result<(tempfile::TempDir, LocalDependencyCache)> {
 }
 
 #[test]
-fn unchanged_consumption_has_one_receipt_and_changed_consumer_has_another() -> Result<()> {
-    let root = tempfile::tempdir()?;
-    let _held_directory = lease_ancestors(root.path())?;
-    let first = persist_content_record(root.path(), "consumption-", "same identity")?;
-    assert_eq!(
-        persist_content_record(root.path(), "consumption-", "same identity")?,
-        first
-    );
-    let changed = persist_content_record(root.path(), "consumption-", "changed identity")?;
-    assert_ne!(first, changed);
-    assert_eq!(fs::read_dir(root.path())?.count(), 2);
-    fs::write(&first, b"tampered fixture receipt")?;
-    assert!(persist_content_record(root.path(), "consumption-", "same identity").is_err());
-    assert_eq!(fs::read(first)?, b"tampered fixture receipt");
+fn historical_entries_survive_lock_edits_and_stay_retired_after_invalidation() -> Result<()> {
+    use crate::source_projection::provenance::sha256;
+
+    for v1 in [true, false] {
+        let (fixture, cache) = fixture_cache()?;
+        let key = cache.key.clone();
+        let destination = cache.directory.clone();
+        let (entry, _) = seed_entry(&cache, "entry-previous")?;
+        let mut historical =
+            super::super::local_dependency_manifest::fixture_manifest(&key, b"classes", b"sources");
+        let current_lock = key.producer_binding().1;
+        let old_lock = sha256(b"old project lock with unrelated mod change");
+        let raw = if v1 {
+            key.fixture_v1_descriptor()?
+        } else {
+            key.descriptor_json().to_owned()
+        };
+        historical.key_descriptor_json = raw.replace(current_lock, &old_lock);
+        historical.production_receipts_json = historical
+            .production_receipts_json
+            .replace(current_lock, &old_lock);
+        historical.key = sha256(historical.key_descriptor_json.as_bytes())
+            .trim_start_matches("sha256:")
+            .to_owned();
+        let root = fixture.path().join(NEOFORM_CACHE_DIRECTORY);
+        let old = root.join(&historical.key);
+        let bytes = facet_json::to_string(&historical)?;
+        fs::write(entry.join("manifest.json"), &bytes)?;
+        drop(cache);
+        fs::rename(&destination, &old)?;
+        let cancel = CancellationToken::new();
+        let cache = LocalDependencyCache::begin(&Default::default(), &root, key.clone(), &cancel)?;
+        let (found, selected, files, dirs) = cache
+            .read_entry(&cancel)?
+            .expect("migrated historical entry");
+        assert_eq!(found, historical);
+        assert_eq!(selected, destination.join("entry-previous"));
+        assert!(!old.exists());
+        assert_eq!(fs::read(selected.join("manifest.json"))?, bytes.as_bytes());
+        drop((files, dirs, cache));
+        assert!(invalidate_neoform_cache(
+            fixture.path(),
+            &key.directory_name(),
+            &cancel
+        )?);
+        let cache = LocalDependencyCache::begin(&Default::default(), &root, key, &cancel)?;
+        assert!(cache.read_entry(&cancel)?.is_none());
+        assert_eq!(fs::read(selected.join("classes.jar"))?, b"classes");
+    }
     Ok(())
 }
 
 #[test]
-fn concurrent_identical_consumption_publishers_share_one_record() -> Result<()> {
-    let root = tempfile::tempdir()?;
-    let paths = (0..4)
-        .map(|_| {
-            let directory = root.path().to_path_buf();
-            std::thread::spawn(move || {
-                persist_content_record(&directory, "consumption-", "same identity")
-            })
-        })
-        .map(|worker| worker.join().unwrap())
-        .collect::<Result<Vec<_>>>()?;
-    assert!(paths.iter().all(|path| path == &paths[0]));
-    assert_eq!(fs::read_dir(root.path())?.count(), 1);
+fn bulk_migration_keeps_all_producer_variants_readable_and_does_not_rebuild() -> Result<()> {
+    use crate::jar_build::local_dependency_key::fixture_key_with_transformer;
+    use crate::jar_build::neoform_cache_maintenance::migrate_neoform_cache;
+    use crate::source_projection::provenance::sha256;
+
+    let fixture = tempfile::tempdir()?;
+    let root = fixture.path().join(NEOFORM_CACHE_DIRECTORY);
+    fs::create_dir(&root)?;
+    let cancel = CancellationToken::new();
+    let keys = [
+        fixture_key_with_transformer(Some(b"first")),
+        fixture_key_with_transformer(Some(b"second")),
+    ];
+    for (index, key) in keys.iter().enumerate() {
+        let mut old =
+            super::super::local_dependency_manifest::fixture_manifest(key, b"classes", b"sources");
+        old.key_descriptor_json = key.fixture_v1_descriptor()?;
+        old.key = sha256(old.key_descriptor_json.as_bytes())
+            .trim_start_matches("sha256:")
+            .to_owned();
+        let directory = root.join(&old.key);
+        let name = format!("entry-old-{index}");
+        let entry = directory.join(&name);
+        fs::create_dir_all(&entry)?;
+        fs::write(entry.join("classes.jar"), b"classes")?;
+        fs::write(entry.join("sources.jar"), b"sources")?;
+        fs::write(entry.join("manifest.json"), facet_json::to_string(&old)?)?;
+        fs::write(
+            directory.join("current.json"),
+            facet_json::to_string(&name)?,
+        )?;
+    }
+    assert_eq!(migrate_neoform_cache(fixture.path(), &cancel)?.len(), 2);
+    assert!(migrate_neoform_cache(fixture.path(), &cancel)?.is_empty());
+    for (index, key) in keys.iter().enumerate() {
+        let cache = LocalDependencyCache::begin(&Default::default(), &root, key.clone(), &cancel)?;
+        let (_, selected, _, _) = cache
+            .read_entry(&cancel)?
+            .expect("matching archived producer");
+        assert_eq!(
+            selected.file_name().unwrap().to_str(),
+            Some(format!("entry-old-{index}").as_str())
+        );
+    }
+    assert_eq!(
+        doctor_neoform_cache(fixture.path(), None, &cancel)?.len(),
+        2
+    );
+    assert!(invalidate_neoform_cache(
+        fixture.path(),
+        &keys[0].directory_name(),
+        &cancel
+    )?);
+    let cache = LocalDependencyCache::begin(&Default::default(), &root, keys[0].clone(), &cancel)?;
+    assert!(cache.read_entry(&cancel)?.is_none());
     Ok(())
 }
 
@@ -80,7 +157,7 @@ fn canonical_dependency_entry_retains_leaf_and_ancestor_protection() -> Result<(
         .read_entry(&CancellationToken::new())?
         .ok_or_else(|| eyre::eyre!("Valid complete dependency entry was not selected"))?;
     assert_eq!(selected, entry);
-    assert_eq!(manifest.key, cache.key.digest());
+    assert_eq!(manifest.key, cache.key.directory_name());
     assert_eq!(fs::read(entry.join("manifest.json"))?, raw_manifest);
     assert!(
         OpenOptions::new()
@@ -108,7 +185,7 @@ fn doctor_detects_same_length_corruption_while_ordinary_lookup_trusts_publicatio
     let (fixture, cache) = fixture_cache()?;
     let (entry, raw_manifest) = seed_entry(&cache, "entry-corrupt")?;
     let pointer = fs::read(cache.directory.join("current.json"))?;
-    let key = cache.key.digest();
+    let key = cache.key.directory_name();
     let directory = cache.directory.clone();
     fs::write(entry.join("classes.jar"), b"clazzez")?;
     assert!(cache.read_entry(&CancellationToken::new())?.is_some());
@@ -319,7 +396,7 @@ fn dependency_pointer_refuses_existing_hardlink_and_preserves_its_target() -> Re
     let fixture = tempfile::tempdir()?;
     let root = fixture.path().join("dependency-cache");
     let key = super::super::local_dependency_key::fixture_key();
-    let directory = root.join(key.digest());
+    let directory = root.join(key.directory_name());
     fs::create_dir_all(&directory)?;
     let evidence = fixture.path().join("independent-evidence.bin");
     fs::write(&evidence, b"outside evidence")?;

@@ -6,7 +6,6 @@ use super::candidate_lock::checked_directory;
 use super::candidate_lock::checked_file;
 use super::context::ProjectionContext;
 use super::core_catalog::CoreCatalog;
-use super::core_file_inventory::CoreFileInventory;
 use super::core_inputs::CORE_ROOT;
 use super::core_inputs::CoreInputSnapshot;
 use super::core_inputs::CoreProjectInputs;
@@ -20,7 +19,7 @@ use super::core_inputs::discover_core_source_files;
 use super::core_inputs::render_core_input;
 use super::core_inputs::select_core_inputs;
 use super::core_inputs::validate_collected_project;
-use super::core_inputs::validate_collection_selection_with_snapshot;
+use super::core_inputs::validate_collection_selection;
 use super::oracle_checkout::CheckoutObservations;
 use super::oracle_compare::ComparisonPolicy;
 use super::oracle_compare::compare_project_bytes;
@@ -447,10 +446,10 @@ fn status_with_inspections(
         "No oracle baselines are declared in projections.json"
     );
     let metadata = CoreProjectInputs::for_catalog(&catalog)?;
-    let selector = metadata.validated_selector(&catalog.feature_registry)?;
     let git = OracleGitRepository::open(&catalog.repo_root)?;
     let core = catalog.repo_root.join(CORE_ROOT);
     let inventory = discover_core_source_files(&core)?;
+    let selector = metadata.validated_selector(&catalog.feature_registry, &inventory)?;
     if let Some(key) = projection {
         ensure!(
             bindings.bindings.iter().any(|row| row.projection == key),
@@ -469,7 +468,6 @@ fn status_with_inspections(
         let row = compare_context(
             &catalog,
             &selector,
-            &inventory,
             &git,
             binding,
             &bindings.comparison_policy,
@@ -539,7 +537,6 @@ fn status_with_inspections(
 fn compare_context(
     catalog: &CoreCatalog,
     selector: &ValidatedCoreInputs<'_>,
-    inventory: &CoreFileInventory,
     git: &OracleGitRepository,
     binding: &OracleBinding,
     policy: &ComparisonPolicy,
@@ -595,7 +592,7 @@ fn compare_context(
             let context = catalog.context(&binding.projection)?;
             let selection = {
                 let _span = tracing::info_span!("oracle_select_inputs").entered();
-                selector.select_with_snapshot(&context, inventory, input_snapshot)?
+                selector.select(&context)?
             };
             let read_oracle = |file: &GitFileDescriptor| git.read_described_file(file);
             let result = compare_cells(
@@ -634,7 +631,7 @@ fn compare_context(
         let context = catalog.context(&binding.projection)?;
         let selection = {
             let _span = tracing::info_span!("oracle_select_inputs").entered();
-            selector.select(&context, inventory)?
+            selector.select(&context)?
         };
         let rendered = {
             let _span = tracing::info_span!("oracle_render_inputs").entered();
@@ -752,7 +749,7 @@ fn compare_cells(
     snapshot: &mut CoreInputSnapshot,
     index: &mut IndexSession,
 ) -> Result<CellResult> {
-    validate_collection_selection_with_snapshot(request.selection, request.context, snapshot)?;
+    validate_collection_selection(request.selection, request.context)?;
     let root = checked_core_root(request.core_root)?;
     snapshot.preload(&root, request.selection)?;
     let context_identity = sha256(facet_json::to_string(request.context)?.as_bytes());

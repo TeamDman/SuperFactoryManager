@@ -1,20 +1,15 @@
 //! Verify catalog projections concurrently against a single capture of the authored tree.
 use super::catalog_project_metadata::CatalogProjectMetadata;
 use super::core_catalog::CoreCatalog;
-use super::core_inputs::CoreInputSnapshot;
-use super::named_root::catalog_selection_root;
-use super::sync::existing_omitted_outputs;
-use super::sync::inspect_output_parents;
-use super::sync::read_regular_file_if_present;
-use super::sync::stale_catalog_java;
+use super::named_root::CatalogPaths;
+use super::named_root::check_catalog_roots;
+use super::projection_disk_check::OutputTree;
 use crate::cancellation::CancellationToken;
 use eyre::Result;
 use eyre::ensure;
 use facet::Facet;
 use rayon::prelude::*;
 use std::collections::BTreeMap;
-use std::collections::BTreeSet;
-use std::collections::HashSet;
 use std::path::Path;
 use std::time::Instant;
 
@@ -35,14 +30,14 @@ pub(crate) struct MatrixReport {
 pub(crate) fn verify(
     repo: &Path,
     invocation: &Path,
-    jobs: Option<usize>,
+    jobs: usize,
     cancel: &CancellationToken,
 ) -> Result<MatrixReport> {
     let start = Instant::now();
     let catalog = CoreCatalog::load(repo, invocation)?;
     let keys = catalog.catalog.0.keys().cloned().collect::<Vec<_>>();
     let metadata = CatalogProjectMetadata::load(catalog)?;
-    let results = verify_selected(&metadata, &keys, jobs.unwrap_or(8), cancel)?;
+    let results = verify_selected(&metadata, &keys, jobs, cancel)?;
     let mut report = MatrixReport {
         projections: results.len(),
         selected_outputs: 0,
@@ -84,52 +79,68 @@ pub(crate) fn verify_selected(
 ) -> Result<BTreeMap<String, Result<ProjectionCounts>>> {
     ensure!(jobs > 0, "--jobs must be positive");
     let catalog = &metadata.catalog;
+    let inventory = &metadata.inventory;
     let selector = metadata
         .inputs
-        .validated_selector(&catalog.feature_registry)?;
-    let mut path_checks = CoreInputSnapshot::default();
-    let inventory = &metadata.inventory;
-    tracing::info!(
-        authored_files = inventory.paths.len(),
-        "captured template tree"
-    );
-    let mut projects = Vec::with_capacity(keys.len());
-    for key in keys {
-        cancel.bail_if_cancelled()?;
-        let context = catalog.context(key)?;
-        let selection = selector.select_with_snapshot(&context, inventory, &mut path_checks)?;
-        projects.push((key, context, selection));
-    }
-    let parent = tracing::Span::current();
+        .validated_selector(&catalog.feature_registry, inventory)?;
+    let tree = OutputTree::new(inventory);
     let workers = rayon::ThreadPoolBuilder::new()
-        .num_threads(jobs.min(projects.len().max(1)))
+        .num_threads(jobs.min(keys.len().max(1)))
         .build()?;
-    Ok(workers.install(|| projects.par_iter().map(|(key,context,selection)|{
+    let started = Instant::now();
+    let projects = workers.install(|| {
+        keys.par_iter()
+            .map(|key| {
+                cancel.bail_if_cancelled()?;
+                let context = catalog.context(key)?;
+                let selection = selector.select(&context)?;
+                Ok((key, context, selection))
+            })
+            .collect::<Result<Vec<_>>>()
+    })?;
+    tracing::info!(
+        workers = workers.current_num_threads(),
+        authored_files = inventory.paths.len(),
+        elapsed_ms = started.elapsed().as_millis() as u64,
+        "selected projection inputs"
+    );
+    let paths = projects
+        .iter()
+        .map(|(key, _, selection)| CatalogPaths {
+            key,
+            selected: selection.inputs.keys().map(String::as_str).collect(),
+            omitted: None,
+        })
+        .collect::<Vec<_>>();
+    let policy_start = Instant::now();
+    let mut roots =
+        check_catalog_roots(&catalog.repo_root, &catalog.catalog, &paths, Some(&workers))?;
+    tracing::info!(
+        elapsed_ms = policy_start.elapsed().as_millis() as u64,
+        "checked projection Git policy"
+    );
+    let projects = projects
+        .into_iter()
+        .map(|(key, context, selection)| {
+            let root = roots.remove(key).expect("one result per requested root");
+            (key, context, selection, root)
+        })
+        .collect::<Vec<_>>();
+    let parent = tracing::Span::current();
+    Ok(workers.install(|| projects.into_par_iter().map(|(key, context, selection, root)| {
         let _span = tracing::info_span!(parent: &parent, "verify_projection", projection = %key).entered();
         let start = Instant::now();
         let result = (|| -> Result<ProjectionCounts> {
             cancel.bail_if_cancelled()?;
-            let artifacts = metadata.render(context,selection)?;
-            // A passing check has no present omitted outputs. A present one fails below,
-            // independently of the Git policy that a subsequent removal would require.
-            let root = catalog_selection_root(&catalog.repo_root,&catalog.catalog,key,&artifacts,&BTreeSet::new())?;
-            let mut checked = HashSet::new();
-            let mut differences = Vec::new();
-            for (path, artifact) in &artifacts {
-                cancel.bail_if_cancelled()?;
-                if checked.insert(path.rsplit_once('/').map(|(dir,_)|dir)) {
-                    inspect_output_parents(&root,path)?;
-                }
-                if read_regular_file_if_present(&root.join(path))?.as_deref() != Some(artifact.output_bytes.as_slice()) {
-                    differences.push(path.clone());
-                }
-            }
-            differences.extend(existing_omitted_outputs(&root,&selection.omitted_paths)?);
-            differences.extend(stale_catalog_java(&root,&artifacts,&selection.omitted_paths)?);
-            ensure!(differences.is_empty(),"{} changed, missing or obsolete outputs: {}",differences.len(),differences.join(", "));
-            Ok(ProjectionCounts {selected:artifacts.len(),omitted:selection.omitted_paths.len()})
+            let root = root?;
+            let artifacts = metadata.render_output_bytes(&context, &selection)?;
+            let render_ms = start.elapsed().as_millis() as u64;
+            let io_start = Instant::now();
+            tree.check(&root, &artifacts, &selection.omitted_paths, cancel)?;
+            tracing::info!(render_ms, compare_ms = io_start.elapsed().as_millis() as u64, "compared projection files");
+            Ok(ProjectionCounts { selected: artifacts.len(), omitted: selection.omitted_paths.len() })
         })();
-        tracing::info!(projection = %key, selected = selection.inputs.len(), omitted = selection.omitted_paths.len(), elapsed_ms = start.elapsed().as_millis() as u64, passed=result.is_ok(),"checked projection");
-        ((*key).clone(),result)
+        tracing::info!(projection = %key, selected = selection.inputs.len(), omitted = selection.omitted_paths.len(), elapsed_ms = start.elapsed().as_millis() as u64, passed = result.is_ok(), "checked projection");
+        (key.clone(), result)
     }).collect()))
 }

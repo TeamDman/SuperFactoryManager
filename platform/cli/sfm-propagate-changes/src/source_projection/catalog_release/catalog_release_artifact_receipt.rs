@@ -16,6 +16,7 @@ use crate::source_projection::catalog_owned_project::collect_catalog_project;
 use crate::source_projection::core_catalog::read_bounded_catalog_input;
 use crate::source_projection::frozen_recipe_project::FrozenRecipeProjectReceipt;
 use crate::source_projection::frozen_recipe_project::select_frozen_recipe_for_project;
+use crate::source_projection::frozen_recipe_project::selected_recipe_identity;
 use crate::source_projection::provenance::sha256;
 use crate::source_projection::released_native_inputs::BUILD_CONFIGURATION_PATH;
 use crate::source_projection::released_native_inputs::HISTORICAL_2612_CONSUMER_PATH;
@@ -42,7 +43,8 @@ use zip::ZipArchive;
 
 pub(super) const MAX_JAR_BYTES: u64 = 128 * 1024 * 1024;
 pub(super) const MAX_RECEIPT_BYTES: u64 = 1024 * 1024;
-const SCHEMA: &str = "sfm:catalog_release_artifact@1";
+const SCHEMA: &str = "sfm:catalog_release_artifact@2";
+const LEGACY_SCHEMA: &str = "sfm:catalog_release_artifact@1";
 const SCOPE: &str =
     "local_native_package_observation_not_authenticated_build_or_publication_authority";
 
@@ -159,11 +161,10 @@ impl CatalogReleaseArtifactReceipt {
             target_id: metadata.target_id().to_owned(),
             mod_version: metadata.mod_version().to_owned(),
             ownership_identity: metadata.ownership_identity().to_owned(),
-            source_lock_sha256: sha256(
-                project
-                    .selected_input("sfm-toolchain.lock.json")?
-                    .output_bytes(),
-            ),
+            source_lock_sha256: project
+                .selected_input("sfm-toolchain.lock.json")?
+                .output_sha256()
+                .to_owned(),
             recipe_id: recipe.released_inputs.recipe_id.clone(),
             recipe_configuration_path: recipe_configuration_path.to_owned(),
             recipe_review_sha256: recipe.released_inputs.recipe_review_sha256.clone(),
@@ -185,6 +186,14 @@ impl CatalogReleaseArtifactReceipt {
         })
     }
 
+    pub(super) fn require_build_inputs(&self, package: &str, sdk: &str) -> Result<()> {
+        ensure!(
+            self.package_input_identity.to_string() == package && self.sdk_identity == sdk,
+            "existing candidate was built with different package inputs or SDK"
+        );
+        Ok(())
+    }
+
     pub(super) fn validate(
         &self,
         metadata: &CatalogReleasePlan,
@@ -198,7 +207,7 @@ impl CatalogReleaseArtifactReceipt {
             BUILD_CONFIGURATION_PATH
         };
         ensure!(
-            self.schema == SCHEMA
+            matches!(self.schema.as_str(), SCHEMA | LEGACY_SCHEMA)
                 && self.scope == SCOPE
                 && self.projection_key == metadata.projection_key()
                 && self.project_dir == metadata.project_dir()
@@ -209,18 +218,13 @@ impl CatalogReleaseArtifactReceipt {
                 && self.jar_relative == relative,
             "native release receipt does not bind this current projection and JAR"
         );
-        let recipe_identity = if let Some(observed) = project.release_input_observation() {
-            observed?;
-            project
-                .recipe_configurations()
-                .get(project.repo_root(), expected_configuration)?
-                .identity
-                .clone()
-        } else {
+        let recipe_identity = if self.schema == LEGACY_SCHEMA {
             sha256(&read_bounded_catalog_input(
                 project.repo_root(),
                 expected_configuration,
             )?)
+        } else {
+            selected_recipe_identity(project, &self.recipe_id)?
         };
         ensure!(
             project
@@ -529,8 +533,13 @@ impl CatalogReleaseArtifactReceipt {
         let metadata = CatalogReleasePlan::prepare(request, cancellation)?;
         let file =
             CatalogReleaseArtifactFile::read(project.project_root(), jar_relative, MAX_JAR_BYTES)?;
-        let configuration =
-            read_bounded_catalog_input(project.repo_root(), BUILD_CONFIGURATION_PATH)?;
+        let recipe_id = select_frozen_recipe_for_project(&project)?;
+        let recipe_path = if recipe_id == HISTORICAL_2612_CONSUMER_RECIPE {
+            HISTORICAL_2612_CONSUMER_PATH
+        } else {
+            BUILD_CONFIGURATION_PATH
+        };
+        let recipe_review_sha256 = selected_recipe_identity(&project, &recipe_id)?;
         let receipt = Self {
             schema: SCHEMA.to_owned(),
             scope: SCOPE.to_owned(),
@@ -539,14 +548,13 @@ impl CatalogReleaseArtifactReceipt {
             target_id: metadata.target_id().to_owned(),
             mod_version: metadata.mod_version().to_owned(),
             ownership_identity: project.ownership_identity()?,
-            source_lock_sha256: sha256(
-                project
-                    .selected_input("sfm-toolchain.lock.json")?
-                    .output_bytes(),
-            ),
-            recipe_id: select_frozen_recipe_for_project(&project)?,
-            recipe_configuration_path: BUILD_CONFIGURATION_PATH.to_owned(),
-            recipe_review_sha256: sha256(&configuration),
+            source_lock_sha256: project
+                .selected_input("sfm-toolchain.lock.json")?
+                .output_sha256()
+                .to_owned(),
+            recipe_id,
+            recipe_configuration_path: recipe_path.to_owned(),
+            recipe_review_sha256,
             producer_observed_recipe_input_identity: sha256(b"test native package receipt"),
             package_input_identity: ContentHash::parse(
                 "blake3:0123456789012345678901234567890123456789",

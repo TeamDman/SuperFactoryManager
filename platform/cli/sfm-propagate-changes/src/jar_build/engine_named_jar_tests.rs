@@ -4,9 +4,11 @@ mod named_forge_jar_tests {
     use super::*;
     use crate::source_projection::catalog_owned_project::tests::Fixture;
 
+    const FORGE_TARGETS: [&str; 4] = ["1.19.2", "1.19.4", "1.20", "1.20.1"];
+
     #[test]
     fn named_jar_four_raw_recipes_eight_owned_contexts() -> eyre::Result<()> {
-        for (target, expected_lock) in NAMED_JAR_RECIPE_LOCKS {
+        for target in FORGE_TARGETS {
             let (fixture, slot, recipe, raw) = named_forge_compile_cohort_tests::fixture(target)?;
             for environment in ["release", "dev"] {
                 let project = named_forge_compile_cohort_tests::prepared(
@@ -17,10 +19,6 @@ mod named_forge_jar_tests {
                 )?;
                 validate_named_jar_project(&project)?;
                 assert_eq!(project.dependencies().raw_source_lock_bytes(), raw);
-                assert_eq!(
-                    project.dependencies().receipt().source_lock_sha256,
-                    expected_lock
-                );
                 assert_eq!(
                     project.receipt().ownership.projection_key,
                     Fixture::key(slot, environment)
@@ -45,15 +43,16 @@ mod named_forge_jar_tests {
 
     #[test]
     fn named_jar_exact_identity_mismatches_refuse_without_preparation() -> eyre::Result<()> {
-        for (target, lock) in NAMED_JAR_RECIPE_LOCKS {
+        for target in FORGE_TARGETS {
+            let loader = named_forge_recipe_for_target(target)?.loader_coordinate;
             let recipe = format!("sfm:released-native-inputs/4.34.0/{target}@1");
-            require_named_jar_recipe_identity(target, target, &recipe, lock, (17, 17))?;
+            require_named_jar_recipe_identity(target, target, &recipe, loader, (17, 17))?;
             for other in ["1.19.2", "1.19.4", "1.20", "1.20.1"]
                 .into_iter()
                 .filter(|other| *other != target)
             {
                 assert!(
-                    require_named_jar_recipe_identity(target, other, &recipe, lock, (17, 17))
+                    require_named_jar_recipe_identity(target, other, &recipe, loader, (17, 17))
                         .is_err()
                 );
             }
@@ -63,7 +62,8 @@ mod named_forge_jar_tests {
                 "sfm:released-native-inputs/4.34.0/1.19.2@2",
             ] {
                 assert!(
-                    require_named_jar_recipe_identity(target, target, bad, lock, (17, 17)).is_err()
+                    require_named_jar_recipe_identity(target, target, bad, loader, (17, 17))
+                        .is_err()
                 );
             }
             assert!(
@@ -71,14 +71,14 @@ mod named_forge_jar_tests {
                     target,
                     target,
                     &recipe,
-                    "sha256:wrong",
+                    "net.minecraftforge:forge:wrong",
                     (17, 17)
                 )
                 .is_err()
             );
             for boundary in [(8, 17), (17, 8), (21, 17), (17, 21)] {
                 assert!(
-                    require_named_jar_recipe_identity(target, target, &recipe, lock, boundary)
+                    require_named_jar_recipe_identity(target, target, &recipe, loader, boundary)
                         .is_err()
                 );
             }
@@ -92,7 +92,7 @@ mod named_forge_jar_tests {
                     unsupported,
                     unsupported,
                     &recipe,
-                    NAMED_JAR_RECIPE_LOCKS[0].1,
+                    "net.minecraftforge:forge:1.19.2-43.4.0",
                     (17, 17)
                 )
                 .is_err()
@@ -148,6 +148,24 @@ mod named_forge_jar_tests {
             "named_package_previous_output_removal_allowed(context.plan.named_project().is_some())"
         ));
         assert!(package_source.contains("context.run_project_package_specialsource("));
+        Ok(())
+    }
+
+    #[test]
+    fn candidate_retries_distinguish_an_existing_jar_from_an_orphaned_sidecar() -> eyre::Result<()>
+    {
+        let temp = tempfile::tempdir()?;
+        let project = temp.path();
+        let output = project.join("build/libs/candidate.jar");
+        fs::create_dir_all(output.parent().unwrap())?;
+        assert!(!existing_named_candidate(project, &output)?);
+        fresh_jar_output::FreshJarOutput::prepare(project, &output)?;
+        fs::write(output.with_added_extension("sfm-release.json"), b"orphan")?;
+        assert!(existing_named_candidate(project, &output).is_err());
+        fs::write(&output, b"unverified")?;
+        assert!(existing_named_candidate(project, &output)?);
+        assert!(fresh_jar_output::FreshJarOutput::prepare(project, &output).is_err());
+        assert_eq!(fs::read(&output)?, b"unverified");
         Ok(())
     }
 
@@ -326,7 +344,7 @@ mod named_forge_jar_tests {
             context_identity: "review-only".to_owned(),
             preparation_identity: "review-only".to_owned(),
             recipe_id: "sfm:released-native-inputs/4.34.0/1.19.2@1".to_owned(),
-            source_lock_sha256: NAMED_JAR_RECIPE_LOCKS[0].1.to_owned(),
+            source_lock_sha256: crate::source_projection::provenance::sha256(b"fixture lock"),
             sdk_identity: "not executed".to_owned(),
             cache_identity: "not executed".to_owned(),
             classpath_entries: 0,
@@ -457,7 +475,7 @@ mod named_forge_jar_tests {
     fn named_jar_producer_admission_guard_and_receipt_share_original_package_paths()
     -> eyre::Result<()> {
         let temp = tempfile::tempdir()?;
-        for (target, _) in NAMED_JAR_RECIPE_LOCKS {
+        for target in FORGE_TARGETS {
             let cache = temp.path().join("build/sfm-toolchain/native-project/owned");
             let paths = project_package_input_paths(&cache, target);
             assert_eq!(
@@ -576,7 +594,7 @@ mod named_forge_jar_tests {
         assert!(!json.contains("branch_name"));
         assert!(!json.contains("worktree_path"));
         assert!(json.contains("catalog_project"));
-        for (target, _) in NAMED_JAR_RECIPE_LOCKS {
+        for target in FORGE_TARGETS {
             let root = Path::new("owner/project");
             let rust = rust_output_jar_path(root, "sfm", target, "4.34.0");
             let gradle = gradle_output_jar_path(root, "sfm", target, "4.34.0");

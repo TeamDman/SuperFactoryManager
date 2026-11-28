@@ -1,4 +1,5 @@
 use super::ContainerBuildRequest;
+use super::bootstrap_export::{CargoGraph, prepare};
 use super::context_file::ContextFile;
 use super::context_manifest::ContextManifest;
 use super::linux_toolchain_lock::LinuxToolchainLock;
@@ -65,7 +66,7 @@ fn run(
     Ok(bytes)
 }
 
-/// Bootstrap uses the canonical Cargo graph plus the narrow, isolated stdlib exporter.
+/// Export the two locked Cargo graphs and build the Linux binaries from those inputs.
 #[expect(
     clippy::too_many_lines,
     reason = "Sequential bounded cache export, native build, copy and provenance transaction"
@@ -102,8 +103,7 @@ pub(super) fn build(
         let bytes = fs::read(&contract_path)?;
         let pin: LinuxToolchainLock = facet_json::from_slice(&bytes)?;
         eyre::ensure!(
-            pin.source_lock_sha256 == initial.source_lock_sha256
-                && pin.cli_source_identity == main_identity,
+            pin.cli_source_identity == main_identity,
             "cached Linux tooling provenance mismatch"
         );
         let cli = source_projection::core_catalog::read_bounded_input(
@@ -126,11 +126,8 @@ pub(super) fn build(
         .as_deref()
         .ok_or_else(|| eyre::eyre!("CARGO_HOME required for pinned bootstrap inputs"))?;
     let work = tempfile::tempdir_in(parent)?;
-    fs::write(
-        work.path().join("export.py"),
-        include_bytes!("bootstrap.py"),
-    )?;
-    for (cli, label) in [("sfm-propagate-changes", "propagate"), ("sfm", "control")] {
+    let mut graphs = Vec::new();
+    for cli in ["sfm-propagate-changes", "sfm"] {
         let mut cmd = Command::new("cargo");
         cmd.env("CARGO_HOME", cargo_home)
             .args([
@@ -144,43 +141,14 @@ pub(super) fn build(
             ])
             .current_dir(request.repo_root.join("platform/cli").join(cli));
         let output = run(cmd, token, timeout.saturating_sub(start.elapsed()))?;
-        fs::write(
-            work.path().join(format!("cargo-linux-{label}.json")),
-            output,
-        )?;
+        graphs.push((cli, facet_json::from_slice::<CargoGraph>(&output)?));
     }
-    #[cfg(windows)]
-    let mut python = {
-        let mut cmd = Command::new("py");
-        cmd.arg("-3");
-        cmd
-    };
-    #[cfg(not(windows))]
-    let mut python = Command::new("python3");
     let context = work.path().join("context");
-    // Never derive a builder from a previous builder. Engine layers cache stable stages.
     let base = "localhost/sfm-graphics@sha256:9f7f1c4b8cbb7452c3fa5bb30822ee112f6ea446e2f391e7e45ee20b13217b84";
-    python
-        .arg("-I")
-        .arg(work.path().join("export.py"))
-        .arg("--context")
-        .arg(&context)
-        .arg("--repo-root")
-        .arg(&request.repo_root)
-        .arg("--base")
-        .arg(base)
-        .arg("--cargo-home")
-        .arg(&cargo_home);
-    run(python, token, timeout.saturating_sub(start.elapsed()))?;
-    let receipt_bytes = fs::read(context.join("tooling-context.json"))?;
-    let receipt: super::tooling_receipt::ToolingReceipt = facet_json::from_slice(&receipt_bytes)?;
-    eyre::ensure!(
-        receipt.context_prepared
-            && !receipt.image_built
-            && !receipt.gameplay_validated
-            && receipt.cli_source_identity == main_identity,
-        "bootstrap source identity/completion mismatch"
-    );
+    let receipt = prepare(&request.repo_root, cargo_home, &context, &graphs, base, token)?;
+    eyre::ensure!(receipt.cli_source_identity == main_identity, "bootstrap source changed before capture");
+    let receipt_bytes = facet_json::to_vec(&receipt)?;
+    fs::write(context.join("tooling-context.json"), &receipt_bytes)?;
     for (path, expected) in &receipt.source_files {
         let bytes = source_projection::core_catalog::read_bounded_input(
             &request.repo_root,
@@ -279,9 +247,9 @@ pub(super) fn build(
         "bootstrap output is not Linux amd64 ELF"
     );
     let pin = LinuxToolchainLock {
-        schema: "sfm:linux_toolchain@1".into(),
+        schema: "sfm:linux_toolchain@2".into(),
         platform: "linux/amd64".into(),
-        source_lock_sha256: initial.source_lock_sha256.clone(),
+        source_lock_sha256: None,
         base_image: image
             .repository_digests
             .iter()

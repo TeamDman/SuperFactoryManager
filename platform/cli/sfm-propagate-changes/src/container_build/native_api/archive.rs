@@ -65,7 +65,7 @@ pub(super) fn prepare(
         archive.write_all(&header(
             path,
             row.bytes,
-            path == "entrypoint.sh" || path == "tools/sfm-propagate-changes",
+            path == "tools/sfm-propagate-changes",
         )?)?;
         let mut hash = sha2::Sha256::new();
         let mut count = 0_u64;
@@ -109,7 +109,7 @@ mod tests {
     fn ustar_rejects_escape_and_unsupported_lengths_preserves_linux_mode() {
         assert!(header("../secret", 1, false).is_err());
         assert!(header(&"x".repeat(256), 1, false).is_err());
-        let h = header("entrypoint.sh", 4, true).unwrap();
+        let h = header("tools/sfm-propagate-changes", 4, true).unwrap();
         assert_eq!(&h[100..107], b"0000755");
         assert_eq!(&h[257..263], b"ustar\0");
     }

@@ -216,8 +216,10 @@ impl JarDistanceArgs {
         )?)?;
         let candidate = read_bounded(&dir.join(&self.output_name), ARCHIVE_LIMIT)?;
         ensure!(
-            receipt.schema == "sfm:catalog_release_artifact@1"
-                && receipt.projection_key == key
+            matches!(
+                receipt.schema.as_str(),
+                "sfm:catalog_release_artifact@1" | "sfm:catalog_release_artifact@2"
+            ) && receipt.projection_key == key
                 && receipt.target_id == target
                 && receipt.mod_version == entry.mod_version.to_string()
                 && receipt.jar_relative == format!("build/libs/{}", self.output_name)

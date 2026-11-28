@@ -59,6 +59,7 @@ impl ArtifactLockfileV1 {
 
         ArtifactLockfileV2 {
             schema_version: ENGINE_SCHEMA_VERSION,
+            neoform: None,
             minecraft_version,
             maven_cache_dir,
             allow_local_artifact_cache,

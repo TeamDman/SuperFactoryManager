@@ -1,5 +1,7 @@
 mod container_args;
 mod container_build_args;
+mod launch_runtime;
+mod pack_runtime;
 mod container_command;
 mod container_test_args;
 pub use container_args::ContainerArgs;
@@ -13,3 +15,9 @@ mod session_run_test_args;
 mod session_start_args;
 mod session_stop_args;
 mod session_target_args;
+mod guest_io;
+mod memory_probe;
+mod junit_job;
+mod pin_control_cli;
+mod session_controller;
+mod support_agent;

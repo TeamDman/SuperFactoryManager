@@ -503,6 +503,27 @@ fn forge_preparation_at_transport_holds_actual_java_input_against_write_and_rena
 }
 
 #[test]
+fn migration_preserves_entries_while_a_sibling_reader_holds_the_store() -> Result<()> {
+    let temp = tempfile::tempdir()?;
+    let store = temp.path().join("store");
+    let digest = "ab".repeat(32);
+    let old = store.join(&digest);
+    fs::create_dir_all(old.join("entry-old"))?;
+    fs::write(old.join("entry-old/payload.jar"), b"already built")?;
+    let (_, _sibling) = make_held_directory(&store.join("active-reader"))?.unwrap();
+    let fingerprint = format!("sha256:{digest}");
+    let cancel = CancellationToken::new();
+    adopt_legacy_directory(&store, "mc-1.19.2-fixture", &fingerprint, &cancel)?;
+    adopt_legacy_directory(&store, "mc-1.19.2-fixture", &fingerprint, &cancel)?;
+    assert_eq!(
+        fs::read(store.join("mc-1.19.2-fixture/entry-old/payload.jar"))?,
+        b"already built",
+    );
+    assert!(!old.exists());
+    Ok(())
+}
+
+#[test]
 fn forge_preparation_store_directory_admission_holds_created_ancestors_until_drop() -> Result<()> {
     use std::os::windows::fs::OpenOptionsExt as _;
     use windows::Win32::Storage::FileSystem::FILE_FLAG_BACKUP_SEMANTICS;

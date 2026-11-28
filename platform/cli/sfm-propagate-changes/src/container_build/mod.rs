@@ -4,6 +4,7 @@ mod container_build_profile;
 pub use container_build_profile::ContainerBuildProfile;
 mod backend;
 mod bootstrap;
+mod bootstrap_export;
 mod container_build_request;
 mod container_engine;
 mod container_transport;
@@ -12,7 +13,7 @@ mod context_file;
 mod context_manifest;
 mod dependency_cache;
 mod dependency_layer;
-mod disk;
+pub(crate) mod disk;
 mod existing_context;
 mod image_identity;
 mod linux_toolchain_lock;
@@ -39,6 +40,7 @@ pub use context_manifest::ContextManifest;
 pub(crate) use planner::execute;
 #[cfg(test)]
 mod profile_tests;
+pub(crate) mod prebuilt_runtime;
 #[cfg(test)]
 mod tests;
 

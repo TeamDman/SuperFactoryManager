@@ -1,4 +1,5 @@
 use crate::jar_build::ArtifactLockfile;
+use crate::toolchain_lockfile_schema::neoform::NeoformToolchain;
 use crate::toolchain_lockfile_schema::preflight_document::PreflightDocument;
 use crate::toolchain_lockfile_schema::version::v1::ArtifactLockfileV1;
 use crate::toolchain_lockfile_schema::version::v2::ArtifactLockfileV2;
@@ -35,11 +36,22 @@ pub(crate) enum MigrationAnalysis {
     CurrentV4(ArtifactLockfileV4),
 }
 
+impl ToolchainLockfileDocument {
+    pub(crate) fn neoform(&self) -> Option<&NeoformToolchain> {
+        match self {
+            Self::V1(_) => None,
+            Self::V2 { lockfile, .. } => lockfile.neoform.as_ref(),
+            Self::V3(lockfile) => lockfile.neoform.as_ref(),
+            Self::V4(lockfile) => lockfile.neoform.as_ref(),
+        }
+    }
+}
+
 pub(crate) fn parse_document(input: &str) -> eyre::Result<ToolchainLockfileDocument> {
     let preflight: PreflightDocument = facet_json::from_str(input)
         .wrap_err("failed to parse toolchain lockfile schema preflight")?;
 
-    match preflight.schema_version {
+    let document = match preflight.schema_version {
         1 => {
             if input.contains("\"weak\"") {
                 eyre::bail!(
@@ -48,28 +60,28 @@ pub(crate) fn parse_document(input: &str) -> eyre::Result<ToolchainLockfileDocum
             }
             let lockfile: ArtifactLockfileV1 = facet_json::from_str(input)
                 .wrap_err("failed to parse toolchain lockfile schema v1")?;
-            Ok(ToolchainLockfileDocument::V1(lockfile))
+            ToolchainLockfileDocument::V1(lockfile)
         }
         ENGINE_SCHEMA_VERSION => {
             let lockfile: ArtifactLockfileV2 = facet_json::from_str(input)
                 .wrap_err("failed to parse toolchain lockfile schema v2")?;
             let migration_diagnostics = lockfile.migration_diagnostics();
-            Ok(ToolchainLockfileDocument::V2 {
+            ToolchainLockfileDocument::V2 {
                 lockfile,
                 migration_diagnostics,
-            })
+            }
         }
         V3_SCHEMA_VERSION => {
             let lockfile: ArtifactLockfileV3 = facet_json::from_str(input)
                 .wrap_err("failed to parse toolchain lockfile schema v3")?;
             lockfile.validate()?;
-            Ok(ToolchainLockfileDocument::V3(lockfile))
+            ToolchainLockfileDocument::V3(lockfile)
         }
         V4_SCHEMA_VERSION => {
             let lockfile: ArtifactLockfileV4 = facet_json::from_str(input)
                 .wrap_err("failed to parse toolchain lockfile schema v4")?;
             lockfile.validate()?;
-            Ok(ToolchainLockfileDocument::V4(lockfile))
+            ToolchainLockfileDocument::V4(lockfile)
         }
         version if version > LATEST_SCHEMA_VERSION => eyre::bail!(
             "toolchain lockfile schema_version {version} is newer than supported schema_version {LATEST_SCHEMA_VERSION}"
@@ -77,7 +89,11 @@ pub(crate) fn parse_document(input: &str) -> eyre::Result<ToolchainLockfileDocum
         version => eyre::bail!(
             "toolchain lockfile schema_version {version} is older than the first supported schema_version 1"
         ),
+    };
+    if let Some(toolchain) = document.neoform() {
+        toolchain.validate()?;
     }
+    Ok(document)
 }
 
 pub(crate) fn upgrade_to_latest(input: &str) -> eyre::Result<ArtifactLockfile> {

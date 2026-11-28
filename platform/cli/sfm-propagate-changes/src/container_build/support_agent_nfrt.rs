@@ -1,77 +1,24 @@
 use super::artifact::missing;
-use super::artifact::put_bytes;
+use super::artifact::put_bytes_with_digest;
 use super::context_manifest::ContextManifest;
 use crate::cancellation::CancellationToken;
 use crate::source_projection::core_catalog::read_bounded_input;
 use crate::source_projection::provenance::sha256;
-use eyre::ensure;
+use crate::toolchain_lockfile_schema::neoform::NeoformArtifact;
 use std::path::Path;
 
-#[derive(facet::Facet)]
-struct Supplement {
-    artifacts: Vec<Artifact>,
-}
-#[derive(facet::Facet)]
-struct Artifact {
-    coordinate: String,
-    bytes: u64,
-    sha256: String,
-    targets: Vec<String>,
-}
-
-/// The captured original tool/source-library identities are separate from raw locks.
-/// This exports their exact checked bytes; it never acquires or relaxes a pin.
+/// Export the target's selected child tools and source libraries.
 pub(super) fn export(
-    root: &Path,
     cache: &Path,
     stage: &Path,
-    target: &str,
+    artifacts: &[NeoformArtifact],
     report: &mut ContextManifest,
     max_bytes: u64,
     cancellation: &CancellationToken,
 ) -> eyre::Result<()> {
-    if !matches!(
-        target,
-        "1.20.2" | "1.20.3" | "1.20.4" | "1.21.0" | "1.21.1" | "26.1.2"
-    ) {
-        return Ok(());
-    }
-    for (name, pin) in [
-        (
-            "nfrt-child-identities.json",
-            "sha256:eabeb220e2cdfa3f3701e67a401472bd8a2f3adc696c9f300ef494a5ec4b81b2",
-        ),
-        (
-            "nfrt-source-library-identities.json",
-            "sha256:41ee3807912c5202a927654f257ef634432ccbd30f677e010a49e8018114a688",
-        ),
-    ] {
-        let relative = format!("platform/minecraft/build-configuration/supplements/{name}");
-        let raw = read_bounded_input(root, &relative, 128 * 1024)?;
-        ensure!(
-            sha256(&raw) == pin,
-            "Unreviewed NFRT supplement; do not substitute identities"
-        );
-        let document: Supplement = facet_json::from_slice(&raw)?;
-        ensure!(
-            document.artifacts.len() <= 64,
-            "NFRT supplement entry budget exceeded"
-        );
-        for artifact in document.artifacts {
-            if !artifact.targets.iter().any(|value| value == target) {
-                continue;
-            }
-            cancellation.bail_if_cancelled()?;
-            export_artifact(
-                cache,
-                stage,
-                report,
-                max_bytes,
-                cancellation,
-                &artifact,
-                pin,
-            )?;
-        }
+    for artifact in artifacts {
+        cancellation.bail_if_cancelled()?;
+        export_artifact(cache, stage, report, max_bytes, cancellation, artifact)?;
     }
     Ok(())
 }
@@ -82,46 +29,32 @@ fn export_artifact(
     report: &mut ContextManifest,
     max_bytes: u64,
     cancellation: &CancellationToken,
-    artifact: &Artifact,
-    parent: &str,
+    artifact: &NeoformArtifact,
 ) -> eyre::Result<()> {
-    let parts = artifact.coordinate.split(':').collect::<Vec<_>>();
-    ensure!(
-        (parts.len() == 3 || parts.len() == 4)
-            && parts.iter().all(|part| !part.is_empty()
-                && part
-                    .bytes()
-                    .all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b))),
-        "Nonexact reviewed Maven coordinate"
-    );
-    ensure!(
-        artifact.bytes > 0 && artifact.bytes <= 64 * 1024 * 1024,
-        "NFRT child byte budget exceeded"
-    );
-    let classifier = parts
-        .get(3)
-        .map_or_else(String::new, |value| format!("-{value}"));
     let relative = format!(
-        "maven/{}/{}/{}/{}-{}{}.jar",
-        parts[0].replace('.', "/"),
-        parts[1],
-        parts[2],
-        parts[1],
-        parts[2],
-        classifier
+        "maven/{}",
+        artifact.maven_path()?.to_string_lossy().replace('\\', "/")
     );
-
     let destination = format!("cache/minecraft-toolchain/{relative}");
     let expected = format!("sha256:{}", artifact.sha256);
     match read_bounded_input(cache, &relative, 64 * 1024 * 1024) {
-        Ok(bytes) if bytes.len() as u64 == artifact.bytes && sha256(&bytes) == expected => {
+        Ok(bytes) if bytes.len() == artifact.bytes && sha256(&bytes) == expected => {
             cancellation.bail_if_cancelled()?;
-            put_bytes(stage, &destination, &bytes, parent, report, max_bytes)?;
+            put_bytes_with_digest(
+                stage,
+                &destination,
+                &bytes,
+                expected.clone(),
+                &artifact.coordinate,
+                report,
+                max_bytes,
+            )?;
             let row = report.files.get_mut(&destination).ok_or_else(|| {
                 eyre::eyre!("Staged NFRT artifact has no manifest entry: {destination}")
             })?;
             row.expected_hash = Some(expected.clone());
-            row.authenticated_parents.insert(parent.into(), expected);
+            row.authenticated_parents
+                .insert(artifact.coordinate.clone(), expected);
         }
         Ok(_) => missing(
             report,
@@ -147,11 +80,12 @@ mod tests {
         let path = cache.path().join("maven/g/a/1/a-1.jar");
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(&path, b"jar").unwrap();
-        let artifact = Artifact {
+        let digest = sha256(b"jar");
+        let artifact = NeoformArtifact {
             coordinate: "g:a:1".into(),
+            url: "https://example.test/g/a/1/a-1.jar".into(),
             bytes: 3,
-            sha256: sha256(b"jar").trim_start_matches("sha256:").into(),
-            targets: vec![],
+            sha256: digest.trim_start_matches("sha256:").into(),
         };
         let mut report = super::super::tests::report();
         let token = CancellationToken::new();
@@ -162,12 +96,11 @@ mod tests {
             1024,
             &token,
             &artifact,
-            "reviewed-parent",
         )
         .unwrap();
         let row = &report.files["cache/minecraft-toolchain/maven/g/a/1/a-1.jar"];
         assert_eq!(row.expected_hash.as_deref(), Some(sha256(b"jar").as_str()));
-        assert_eq!(row.authenticated_parents["reviewed-parent"], sha256(b"jar"));
+        assert_eq!(row.authenticated_parents["g:a:1"], sha256(b"jar"));
         std::fs::write(&path, b"bad").unwrap();
         let mut corrupt = super::super::tests::report();
         export_artifact(
@@ -177,7 +110,6 @@ mod tests {
             1024,
             &token,
             &artifact,
-            "reviewed-parent",
         )
         .unwrap();
         assert!(corrupt.files.is_empty());

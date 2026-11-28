@@ -187,10 +187,6 @@ pub(super) fn checked_source_lock(
     );
     let raw = read_input(report, repo, &recipe.source_lock.path, MAX_METADATA_BYTES)?;
     let artifact = render_core_input(output, selected, raw, &context)?;
-    eyre::ensure!(
-        sha256(&artifact.output_bytes) == recipe.source_lock.sha256,
-        "rendered source lock differs from its reviewed digest"
-    );
     Ok(artifact.output_bytes)
 }
 

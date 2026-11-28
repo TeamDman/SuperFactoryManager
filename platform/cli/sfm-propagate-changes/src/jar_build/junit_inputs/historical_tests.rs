@@ -1,3 +1,4 @@
+use super::super::source_lock::SourceLock;
 use super::*;
 use crate::source_projection::catalog_owned_project::tests::Fixture;
 use crate::source_projection::frozen_recipe_project::prepare_frozen_recipe_project;
@@ -125,12 +126,16 @@ fn historical_junit_refuses_other_owners_roots_and_conflicting_pins() -> eyre::R
             coordinate: Some("org.javassist:javassist:3.30.2-GA".to_owned()),
             hash: format!("blake3:{}", "00".repeat(20)),
         });
-    assert!(verify_product_pin_overlap(&source, authority).is_err());
+    assert!(
+        verify_product_pin_overlap(&super::super::authority::pin_map(&source)?, authority).is_err()
+    );
     let mut source: SourceLock = facet_json::from_slice(&raw)?;
     source.artifacts.retain(|artifact| {
         artifact.coordinate.as_deref() != Some(super::super::approved_pins::BASE_JSR305.0)
     });
-    assert!(verify_product_pin_overlap(&source, authority).is_err());
+    assert!(
+        verify_product_pin_overlap(&super::super::authority::pin_map(&source)?, authority).is_err()
+    );
     plan.loader_toolchain.kind = super::super::super::LoaderToolchainKind::NeoGradleUserdev;
     assert!(verify_owner(&plan).is_err());
     Ok(())

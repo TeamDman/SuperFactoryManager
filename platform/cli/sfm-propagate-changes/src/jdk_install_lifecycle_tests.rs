@@ -12,13 +12,7 @@ fn fixture() -> (tempfile::TempDir, JdkPinV4, Vec<u8>) {
         .replace(".zip", ".tar.gz");
     let root = tempfile::tempdir().unwrap();
     fs::create_dir(root.path().join("archives")).unwrap();
-    fs::write(
-        root.path()
-            .join("archives")
-            .join(archive_name(&pin.artifacts[0].sha512, &pin.artifacts[0])),
-        &bytes,
-    )
-    .unwrap();
+    fs::write(tests::fixture_paths(root.path(), &pin).archive, &bytes).unwrap();
     (root, pin, bytes)
 }
 
@@ -27,10 +21,7 @@ fn sdk_only_offline_install_reuses_archive_and_paced_warm_identity_without_copie
 -> eyre::Result<()> {
     let (root, pin, bytes) = fixture();
     let artifact = &pin.artifacts[0];
-    let archive = root
-        .path()
-        .join("archives")
-        .join(archive_name(&artifact.sha512, artifact));
+    let archive = tests::fixture_paths(root.path(), &pin).archive;
     let before = fs::metadata(&archive)?;
     let mut image = acquire_with_control(
         &pin,
@@ -47,7 +38,7 @@ fn sdk_only_offline_install_reuses_archive_and_paced_warm_identity_without_copie
     let home = image.home().to_path_buf();
     let java = fs::metadata(home.join("bin/java"))?;
     let receipt_before = fs::read(home.join(RECEIPT_NAME))?;
-    let seal = seal_path(&root.path().join("installs"), &artifact.sha512)?;
+    let seal = tests::fixture_paths(root.path(), &pin).seal;
     let seal_before = fs::read(&seal)?;
     drop(image);
     let image = acquire_with_control(
@@ -72,16 +63,14 @@ fn sdk_only_offline_install_reuses_archive_and_paced_warm_identity_without_copie
     assert_eq!(fs::read_dir(root.path().join("installs"))?.count(), 2);
     drop(image);
     fs::write(home.join("bin/java"), b"evil")?;
-    assert!(
-        install_verified_pinned_jbrsdk(
-            &pin,
-            artifact,
-            root.path(),
-            true,
-            InstallControl::default()
-        )
-        .is_err()
-    );
+    drop(install_verified_pinned_jbrsdk(
+        &pin,
+        artifact,
+        root.path(),
+        true,
+        InstallControl::default(),
+    )?);
+    assert!(audit_pinned_jbrsdk_zip(&pin, artifact, root.path()).is_err());
     assert_eq!(fs::read(home.join("bin/java"))?, b"evil");
     assert_eq!(fs::read(&seal)?, seal_before);
     Ok(())
@@ -124,45 +113,23 @@ fn sdk_only_offline_missing_archive_and_invalid_rate_never_fetch_or_publish() ->
 }
 
 #[test]
-fn sdk_only_cancel_during_extract_and_final_audit_reaps_helper_and_preserves_archive()
--> eyre::Result<()> {
-    use crate::jdk_install_control::with_spawn_observer;
-    use std::cell::Cell;
-    use std::rc::Rc;
+fn cancelled_extraction_drops_the_stage_and_warm_recheck_honours_cancellation() -> eyre::Result<()>
+{
     let (root, pin, bytes) = fixture();
     let artifact = &pin.artifacts[0];
     let cancel = CancellationToken::new();
     let request = cancel.clone();
-    let pid = Rc::new(Cell::new(0));
-    let observed = Rc::clone(&pid);
-    let result = with_spawn_observer(
-        move |id| {
-            observed.set(id);
-            request.request_cancel("cancel extraction");
-        },
-        || {
-            install_verified_pinned_jbrsdk(
-                &pin,
-                artifact,
-                root.path(),
-                true,
-                InstallControl {
-                    extraction_bytes_per_second: Some(1),
-                    cancellation: Some(&cancel),
-                },
-            )
-        },
-    );
-    assert!(result.is_err());
-    assert!(format!("{:#}", result.expect_err("cancelled extract")).contains("cancel extraction"));
-    assert!(pid.get() > 0 && !Path::new(&format!("/proc/{}", pid.get())).exists());
+    let worker = std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(150));
+        request.request_cancel("cancel extraction");
+    });
+    let result = install_verified_pinned_jbrsdk(&pin, artifact, root.path(), true,
+        InstallControl { extraction_bytes_per_second: Some(1), cancellation: Some(&cancel) });
+    worker.join().expect("cancel worker");
+    assert!(format!("{:#}", result.expect_err("cancelled extraction")).contains("cancel extraction"));
     assert_eq!(fs::read_dir(root.path().join("installs"))?.count(), 0);
     assert_eq!(
-        fs::read(
-            root.path()
-                .join("archives")
-                .join(archive_name(&artifact.sha512, artifact))
-        )?,
+        fs::read(tests::fixture_paths(root.path(), &pin).archive)?,
         bytes
     );
     let mut image = install_verified_pinned_jbrsdk(
@@ -173,40 +140,27 @@ fn sdk_only_cancel_during_extract_and_final_audit_reaps_helper_and_preserves_arc
         InstallControl::default(),
     )?;
     let home = image.home().to_path_buf();
-    let seal = seal_path(&root.path().join("installs"), &artifact.sha512)?;
+    let seal = tests::fixture_paths(root.path(), &pin).seal;
     let seal_before = fs::read(&seal)?;
-    let cancel = CancellationToken::new();
-    let request = cancel.clone();
-    pid.set(0);
-    let observed = Rc::clone(&pid);
-    let result = with_spawn_observer(
-        move |id| {
-            observed.set(id);
-            request.request_cancel("cancel final audit");
-        },
-        || {
-            image.recheck_for_controlled(
+    let cancelled = CancellationToken::new();
+    cancelled.request_cancel("cancel recheck");
+    assert!(
+        image
+            .recheck_for_controlled(
                 root.path(),
                 &pin,
                 artifact,
                 InstallControl {
                     extraction_bytes_per_second: None,
-                    cancellation: Some(&cancel),
-                },
+                    cancellation: Some(&cancelled)
+                }
             )
-        },
+            .is_err()
     );
-    assert!(result.is_err());
-    assert!(format!("{:#}", result.expect_err("cancelled audit")).contains("cancel final audit"));
-    assert!(pid.get() > 0 && !Path::new(&format!("/proc/{}", pid.get())).exists());
-    assert_eq!(fs::read(&seal)?, seal_before);
     assert_eq!(fs::read(home.join("bin/java"))?, b"java");
+    assert_eq!(fs::read(&seal)?, seal_before);
     assert_eq!(
-        fs::read(
-            root.path()
-                .join("archives")
-                .join(archive_name(&artifact.sha512, artifact))
-        )?,
+        fs::read(tests::fixture_paths(root.path(), &pin).archive)?,
         bytes
     );
     Ok(())

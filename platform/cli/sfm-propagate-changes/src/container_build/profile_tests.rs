@@ -43,18 +43,6 @@ fn junit_summary_reuses_the_canonical_protocol_and_rejects_duplicate_or_missing(
 }
 
 #[test]
-fn config_seed_changes_invalidate_cli_source_identity() -> eyre::Result<()> {
-    let root = tempfile::tempdir()?;
-    let source = root.path().join("platform/cli/sfm-propagate-changes/src");
-    std::fs::create_dir_all(&source)?;
-    std::fs::write(source.join("config_seed_data.py"), b"DATA = 'original'")?;
-    let before = snapshot::cli_source_identity(root.path())?;
-    std::fs::write(source.join("config_seed_data.py"), b"DATA = 'changed'")?;
-    assert_ne!(before, snapshot::cli_source_identity(root.path())?);
-    Ok(())
-}
-
-#[test]
 fn support_catalog_exports_unselected_authored_inputs_only() -> eyre::Result<()> {
     let root = tempfile::tempdir()?;
     let stage = tempfile::tempdir()?;

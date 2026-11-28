@@ -1,4 +1,42 @@
 {
+  "neoform": {
+    "compiler_release": 17,
+    "minimum_tool_jvm": 21,
+    "parents": [
+      {"coordinate":"net.neoforged:neoform-runtime:2.0.19:all","original_content_hash":"blake3:008acc741f349d2b57d6c393f3cb248974143a1a","bytes":4479682,"sha256":"6db13ff7efaa70cf076f1f5d6a4f116885a3a5fa4e03960da88b9d92b25089bd","entry":"tools.properties","entry_sha256":"05d1fad7af696592d80e67cbc559b378e3a2513a668ccd1491afd6dffe7acfbc"},
+      {"coordinate":"net.neoforged:neoform:1.20.3-20231205.165107@zip","original_content_hash":"blake3:8ccc46247981591cb0d648bddc1b6e616921fca7","bytes":1785114,"sha256":"42225115b3705a4233d4e0feea3aaad4e55612a8fe0bd9ab312a9f2839044740","entry":"config.json","entry_sha256":"088a66792a03a9472627490a4a496b8329b28e1b2d16aea1039085767a50f05a"},
+      {"coordinate":"net.neoforged:neoforge:20.3.8-beta:userdev","original_content_hash":"blake3:312dea13eac8741fec87ddec5362fa4bf038faa4","bytes":3596132,"sha256":"86d1752617902a7d5211c309dbcaab43a032c00646845fdeeee649b6a14742d4","entry":"config.json","entry_sha256":"ec08ac2734ac97753bbd688d3bbd92ee2e4cb71c7032c61d2b2035a3782b4b62"}
+    ],
+    "tools": [
+      "net.neoforged.jst:jst-cli-bundle:2.0.8",
+      "io.codechicken:DiffPatch:2.0.0.36:all",
+      "org.vineflower:vineflower:1.9.3",
+      "net.neoforged:mergetool:2.0.2:fatjar",
+      "net.neoforged:AutoRenamingTool:1.0.11:all",
+      "net.minecraftforge:installertools:1.3.2:fatjar"
+    ],
+    "libraries": [
+      "net.neoforged:mergetool:2.0.2:api",
+      "org.jetbrains:annotations:24.1.0"
+    ],
+    "function_classpaths": [
+      {"node":"decompile","coordinates":["org.vineflower:vineflower:1.9.3"]},
+      {"node":"merge","coordinates":["net.neoforged:mergetool:2.0.2:fatjar"]},
+      {"node":"rename","coordinates":["net.neoforged:AutoRenamingTool:1.0.11:all"]},
+      {"node":"mergeMappings","coordinates":["net.minecraftforge:installertools:1.3.2:fatjar"]},
+      {"node":"bundleExtractJar","coordinates":["net.minecraftforge:installertools:1.3.2:fatjar"]}
+    ],
+    "artifacts": [
+      {"coordinate":"io.codechicken:DiffPatch:2.0.0.36:all","url":"https://maven.covers1624.net/io/codechicken/DiffPatch/2.0.0.36/DiffPatch-2.0.0.36-all.jar","sha256":"30d1ff26c112bf3a488e1e5a32a345f75ff0ef985c3315b2d987d607e7038580","bytes":22580704},
+      {"coordinate":"org.vineflower:vineflower:1.9.3","url":"https://repo.maven.apache.org/maven2/org/vineflower/vineflower/1.9.3/vineflower-1.9.3.jar","sha256":"2e563300af223b04772195709539fba69237e61eba14090ee3a44e2992c41cdb","bytes":1001253},
+      {"coordinate":"net.minecraftforge:installertools:1.3.2:fatjar","url":"https://maven.minecraftforge.net/net/minecraftforge/installertools/1.3.2/installertools-1.3.2-fatjar.jar","sha256":"b9caa6293aa4b291efca656e256dc278285278952ed6eb79bf8804b866622765","bytes":5716684},
+      {"coordinate":"net.neoforged:mergetool:2.0.2:fatjar","url":"https://maven.neoforged.net/releases/net/neoforged/mergetool/2.0.2/mergetool-2.0.2-fatjar.jar","sha256":"b5768cfe7d8a70d854f2e53901396514d5087fa77ed63d2737af56d7bf833134","bytes":467900},
+      {"coordinate":"net.neoforged:AutoRenamingTool:1.0.11:all","url":"https://maven.neoforged.net/releases/net/neoforged/AutoRenamingTool/1.0.11/AutoRenamingTool-1.0.11-all.jar","sha256":"f53912794da01ef0d3854ef1f3db20de3b246ffb93bd798fbce7c3182346fbb7","bytes":740830},
+      {"coordinate":"net.neoforged:mergetool:2.0.2:api","url":"https://maven.neoforged.net/releases/net/neoforged/mergetool/2.0.2/mergetool-2.0.2-api.jar","sha256":"568e4bf03a0da636d7908305d6d9e226acbd58f3865fe4a29a0344201c77e34e","bytes":2550},
+      {"coordinate":"org.jetbrains:annotations:24.1.0","url":"https://repo.maven.apache.org/maven2/org/jetbrains/annotations/24.1.0/annotations-24.1.0.jar","sha256":"27a770dc7ce50500918bb8c3c0660c98290630ec796b5e3cf6b90f403b3033c6","bytes":30570},
+      {"coordinate":"net.neoforged.jst:jst-cli-bundle:2.0.8","url":"https://maven.neoforged.net/releases/net/neoforged/jst/jst-cli-bundle/2.0.8/jst-cli-bundle-2.0.8.jar","sha256":"89f6567e00d1c2cd5c2d347762a28e502ec6fa110df4e3ada8abd63b12f9a69c","bytes":57946324}
+    ]
+  },
   "schema_version": 2,
   "minecraft_version": "1.20.3",
   "maven_cache_dir": "$sfm-cache\\maven",

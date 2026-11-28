@@ -9,8 +9,6 @@ use super::nfrt_project_owner::DevelopmentNfrtSourceOwner;
 use super::nfrt_project_owner::NfrtProjectOwner;
 use super::provenance::sha256;
 use crate::jar_build::hash::ContentHash;
-use crate::toolchain_lockfile_schema::ToolchainLockfileDocument;
-use crate::toolchain_lockfile_schema::parse_document;
 use crate::toolchain_lockfile_schema::version::v3::ArtifactLockfileV3;
 use crate::toolchain_lockfile_schema::version::v3::ArtifactProvenanceV3;
 use crate::toolchain_lockfile_schema::version::v3::ArtifactV3;
@@ -18,7 +16,7 @@ use eyre::Result;
 use eyre::ensure;
 use facet::Facet;
 use std::collections::BTreeMap;
-use std::str::from_utf8;
+use std::sync::Arc;
 
 const MAX_ARTIFACT_BYTES: usize = 512 * 1024 * 1024;
 
@@ -54,7 +52,7 @@ impl DevelopmentNfrtArtifactRequest {
 #[derive(Clone, Debug)]
 pub(crate) struct DevelopmentNfrtDependencies {
     raw_lock: Vec<u8>,
-    effective: ArtifactLockfileV3,
+    effective: Arc<ArtifactLockfileV3>,
     coordinates: BTreeMap<String, usize>,
     transport_urls: BTreeMap<String, usize>,
     receipt: DevelopmentNfrtDependencyReceipt,
@@ -69,21 +67,16 @@ impl DevelopmentNfrtDependencies {
             !refresh,
             "development NeoForm requests refuse refresh before effects"
         );
-        // Parse the retained lock and build in-memory indexes first. No effects
-        // occur here; the exit check below rejects changed live inputs before
-        // returning this request catalog.
         let selected = owner.project().selected_input("sfm-toolchain.lock.json")?;
         let raw_lock = selected.output_bytes().to_vec();
-        let ToolchainLockfileDocument::V4(lock) = parse_document(from_utf8(&raw_lock)?)? else {
-            eyre::bail!("development NeoForm requests require their actual schema-4 lock");
-        };
+        let profile = owner.project().native_profile()?;
+        let effective = Arc::clone(&profile.lock);
         let target = &owner.target().receipt;
         ensure!(
-            !lock.policy.allow_local_artifact_cache && sha256(&raw_lock) == target.lockfile_sha256,
-            "development NeoForm requests lost their exact immutable source lock"
+            !effective.policy.allow_local_artifact_cache,
+            "development NeoForm requests require portable locked dependencies"
         );
-        let effective = lock.effective_lockfile(&target.dependency_profile)?;
-        let effective_profile_sha256 = sha256(facet_json::to_string(&effective)?.as_bytes());
+        let effective_profile_sha256 = profile.dependencies_sha256.clone();
         ensure!(
             effective_profile_sha256 == target.effective_dependencies_sha256,
             "development NeoForm request profile differs from its checked source owner"

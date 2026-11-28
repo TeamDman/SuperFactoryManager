@@ -27,8 +27,7 @@ use eyre::WrapErr;
 use eyre::ensure;
 use facet::Facet;
 use rayon::prelude::*;
-use sha2::Digest as _;
-use sha2::Sha256;
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 use std::collections::HashSet;
@@ -239,25 +238,28 @@ pub fn select_core_inputs(
     source_inventory: &CoreFileInventory,
 ) -> Result<CoreSelection> {
     metadata.validate()?;
-    select_validated_core_inputs(metadata, context, source_inventory, None)
+    metadata.select_from_validated_metadata(context, source_inventory)
 }
 
-/// A borrowed proof of structural validation for an exact feature registry.
-/// Neither metadata nor registry can mutate while this selector is in use.
+/// Every selected or omitted path belongs to this validated, borrowed inventory.
 pub(super) struct ValidatedCoreInputs<'a> {
     metadata: &'a CoreProjectInputs,
     registry: &'a SfmProjectionFeatureRegistry,
+    inventory: &'a CoreFileInventory,
 }
 
 impl CoreProjectInputs {
     pub(super) fn validated_selector<'a>(
         &'a self,
         registry: &'a SfmProjectionFeatureRegistry,
+        inventory: &'a CoreFileInventory,
     ) -> Result<ValidatedCoreInputs<'a>> {
         self.validate()?;
+        validate_inventory_paths(inventory)?;
         Ok(ValidatedCoreInputs {
             metadata: self,
             registry,
+            inventory,
         })
     }
 
@@ -266,16 +268,13 @@ impl CoreProjectInputs {
         context: &ProjectionContext,
         source_inventory: &CoreFileInventory,
     ) -> Result<CoreSelection> {
-        select_validated_core_inputs(self, context, source_inventory, None)
+        validate_inventory_paths(source_inventory)?;
+        select_validated_core_inputs(self, context, source_inventory)
     }
 }
 
 impl ValidatedCoreInputs<'_> {
-    pub(super) fn select(
-        &self,
-        context: &ProjectionContext,
-        source_inventory: &CoreFileInventory,
-    ) -> Result<CoreSelection> {
+    pub(super) fn select(&self, context: &ProjectionContext) -> Result<CoreSelection> {
         ensure!(
             context
                 .features
@@ -284,39 +283,35 @@ impl ValidatedCoreInputs<'_> {
                 .eq(self.registry.names()),
             "validated selector feature registry changed"
         );
-        select_validated_core_inputs(self.metadata, context, source_inventory, None)
+        select_validated_core_inputs(self.metadata, context, self.inventory)
     }
+}
 
-    /// Share only successful path-set checks within this invocation. Context,
-    /// predicates and selected membership are still recomputed each time.
-    pub(super) fn select_with_snapshot(
-        &self,
-        context: &ProjectionContext,
-        source_inventory: &CoreFileInventory,
-        snapshot: &mut CoreInputSnapshot,
-    ) -> Result<CoreSelection> {
-        ensure!(
-            context
-                .features
-                .keys()
-                .map(String::as_str)
-                .eq(self.registry.names()),
-            "validated selector feature registry changed"
-        );
-        select_validated_core_inputs(
-            self.metadata,
-            context,
-            source_inventory,
-            Some(&mut snapshot.path_checks),
-        )
+fn validate_inventory_paths(inventory: &CoreFileInventory) -> Result<()> {
+    for path in &inventory.paths {
+        validate_output_path(path)?;
     }
+    for (destination, owner) in inventory.path_rule_outputs() {
+        validate_output_path(destination)?;
+        ensure!(
+            destination == owner || !inventory.paths.contains(destination),
+            "path directive in `{owner}` claims an existing output `{destination}`"
+        );
+    }
+    validate_path_collisions(
+        inventory
+            .paths
+            .iter()
+            .map(String::as_str)
+            .chain(inventory.path_rule_outputs().map(|(path, _)| path)),
+        "core output",
+    )
 }
 
 fn select_validated_core_inputs(
     metadata: &CoreProjectInputs,
     context: &ProjectionContext,
     source_inventory: &CoreFileInventory,
-    mut path_checks: Option<&mut PathCollisionChecks>,
 ) -> Result<CoreSelection> {
     let target_id = target_id(context)?;
     let build_target = metadata
@@ -326,16 +321,11 @@ fn select_validated_core_inputs(
     validate_target_flags(context, target_id, &build_target.loader)?;
     let mut selected = BTreeMap::new();
     let mut omitted_paths = BTreeSet::new();
-    for (destination, owner) in source_inventory.path_rule_outputs() {
-        ensure!(
-            destination == owner || !source_inventory.paths.contains(destination),
-            "path directive in `{owner}` claims an existing output `{destination}`"
-        );
+    for (destination, _) in source_inventory.path_rule_outputs() {
         omitted_paths.insert(destination.to_owned());
     }
     let bindings = context.bindings()?;
     for output in &source_inventory.paths {
-        validate_output_path(output)?;
         select_project_file(
             output,
             SelectedCoreInput {
@@ -352,16 +342,6 @@ fn select_validated_core_inputs(
     if selected.contains_key(NETWORK_REGISTRATION_PATH) {
         validate_network_context(target_id, context)?;
     }
-    validate_path_collisions_reusing(
-        selected.keys().chain(&omitted_paths).map(String::as_str),
-        "selected core output",
-        path_checks.as_deref_mut(),
-    )?;
-    validate_path_collisions_reusing(
-        selected.values().map(|input| input.input.as_str()),
-        "selected core input",
-        path_checks,
-    )?;
     Ok(CoreSelection {
         target_id: target_id.to_owned(),
         build_target: build_target.clone(),
@@ -421,7 +401,6 @@ pub(super) struct CoreInputSnapshot {
     root: Option<PathBuf>,
     pub(super) files: BTreeMap<String, SnapshotInput>,
     total_bytes: u64,
-    path_checks: PathCollisionChecks,
     #[cfg(windows)]
     directories: super::core_input_leases::DirectoryLeases,
 }
@@ -430,6 +409,7 @@ pub(super) struct SnapshotInput {
     pub(super) bytes: Vec<u8>,
     identity: OnceLock<String>,
     prepared: OnceLock<Result<Arc<PreparedSource>, String>>,
+    plain_java_output: OnceLock<Option<Vec<u8>>>,
     header: Vec<super::directive_scanner::ProjectFileDirective>,
 }
 
@@ -439,6 +419,7 @@ impl SnapshotInput {
             bytes,
             identity: OnceLock::new(),
             prepared: OnceLock::new(),
+            plain_java_output: OnceLock::new(),
             header: Vec::new(),
         }
     }
@@ -657,22 +638,6 @@ pub(crate) fn validate_collection_selection(
     selection: &CoreSelection,
     context: &ProjectionContext,
 ) -> Result<()> {
-    validate_collection_selection_impl(selection, context, None)
-}
-
-pub(super) fn validate_collection_selection_with_snapshot(
-    selection: &CoreSelection,
-    context: &ProjectionContext,
-    snapshot: &mut CoreInputSnapshot,
-) -> Result<()> {
-    validate_collection_selection_impl(selection, context, Some(&mut snapshot.path_checks))
-}
-
-fn validate_collection_selection_impl(
-    selection: &CoreSelection,
-    context: &ProjectionContext,
-    mut path_checks: Option<&mut PathCollisionChecks>,
-) -> Result<()> {
     ensure!(
         selection.minecraft_version == context.minecraft_version
             && selection.feature_flags == context.features
@@ -682,21 +647,19 @@ fn validate_collection_selection_impl(
     if selection.inputs.contains_key(NETWORK_REGISTRATION_PATH) {
         validate_network_context(&selection.target_id, context)?;
     }
-    validate_path_collisions_reusing(
+    validate_path_collisions(
         selection.inputs.keys().map(String::as_str),
         "selected core output",
-        path_checks.as_deref_mut(),
     )?;
-    validate_path_collisions_reusing(
+    validate_path_collisions(
         selection.inputs.values().map(|input| input.input.as_str()),
         "selected core input",
-        path_checks,
     )?;
     Ok(())
 }
 
 pub(super) fn validate_collected_project(
-    artifacts: &BTreeMap<String, ProjectedArtifact>,
+    artifacts: &BTreeMap<String, impl AsRef<[u8]>>,
     selection: &CoreSelection,
     context: &ProjectionContext,
 ) -> Result<()> {
@@ -746,17 +709,9 @@ pub(super) fn render_core_input_with(
         bytes.len() as u64 <= MAX_CORE_FILE_BYTES,
         "core input exceeds byte limit"
     );
-    let java = is_java(output);
-    let mut artifact = ProjectedArtifact {
-        related_references: None,
-        source_path: authored_input_path(&selected.input),
-        output_bytes: bytes.clone(),
-        source_bytes: bytes,
-        overlay: None,
-    };
-    if !java
+    if !is_java(output)
         && !selected.template
-        && let Ok(text) = from_utf8(&artifact.source_bytes)
+        && let Ok(text) = from_utf8(&bytes)
         && !text.contains('\0')
     {
         ensure!(
@@ -765,51 +720,137 @@ pub(super) fn render_core_input_with(
             selected.input
         );
     }
-    if java || selected.template {
-        #[cfg(feature = "tracy")]
-        let _span = tracing::info_span!("oracle_render_core_template").entered();
-        let source = from_utf8(&artifact.source_bytes)
-            .wrap_err_with(|| format!("core template `{}` is not UTF-8", selected.input))?;
-        let body = source.strip_prefix('\u{feff}').unwrap_or(source);
-        let prepared = prepare(body)?;
-        let base64_output = validate_core_file_directives(&prepared, selected, output, bindings)?;
-        let identity =
-            source_identity.map_or_else(|| sha256(&artifact.source_bytes), str::to_owned);
-        artifact.related_references = Some(super::reference_annotations::from_prepared(
+    let prepared = prepare_core_template(output, selected, &bytes, prepare)?;
+    let output_bytes = render_output_bytes(
+        output,
+        selected,
+        &bytes,
+        prepared.as_deref(),
+        bindings,
+        None,
+    )?
+    .into_owned();
+    let source_path = authored_input_path(&selected.input);
+    let related_references = if let Some(prepared) = prepared {
+        let source_identity = match source_identity {
+            Some(identity) => Cow::Borrowed(identity),
+            None => Cow::Owned(sha256(&bytes)),
+        };
+        Some(super::reference_annotations::from_prepared(
             &prepared,
-            &artifact.source_path,
-            &identity,
+            &source_path,
+            &source_identity,
             context,
             bindings,
             context_identity,
-        )?);
-        if java {
-            super::inputs::render_java_artifact_with(output, &mut artifact, |_| {
-                prepared.render(bindings)
-            })?;
-        } else {
-            let (bom, _) = source
-                .strip_prefix('\u{feff}')
-                .map_or(("", source), |body| ("\u{feff}", body));
-            let rendered = prepared
-                .render(bindings)
-                .wrap_err_with(|| format!("cannot render core text `{}`", selected.input))?;
-            if base64_output {
-                let encoded = rendered
-                    .bytes()
-                    .filter(|b| !b.is_ascii_whitespace())
-                    .collect::<Vec<_>>();
-                artifact.output_bytes = BASE64
-                    .decode(encoded)
-                    .wrap_err_with(|| format!("invalid base64 output in {}", selected.input))?;
-            } else {
-                artifact.output_bytes = Vec::with_capacity(bom.len() + rendered.len());
-                artifact.output_bytes.extend_from_slice(bom.as_bytes());
-                artifact.output_bytes.extend_from_slice(rendered.as_bytes());
-            }
-        }
+        )?)
+    } else {
+        None
+    };
+    Ok(ProjectedArtifact {
+        related_references,
+        source_path,
+        source_bytes: bytes,
+        output_bytes,
+        overlay: None,
+    })
+}
+
+fn prepare_core_template(
+    output: &str,
+    selected: &SelectedCoreInput,
+    bytes: &[u8],
+    prepare: impl FnOnce(&str) -> Result<Arc<PreparedSource>>,
+) -> Result<Option<Arc<PreparedSource>>> {
+    if !is_java(output) && !selected.template {
+        return Ok(None);
     }
-    Ok(artifact)
+    let source = from_utf8(bytes)
+        .wrap_err_with(|| format!("core template `{}` is not UTF-8", selected.input))?;
+    prepare(source.strip_prefix('\u{feff}').unwrap_or(source)).map(Some)
+}
+
+fn render_output_bytes<'a>(
+    output: &str,
+    selected: &SelectedCoreInput,
+    bytes: &'a [u8],
+    prepared: Option<&PreparedSource>,
+    bindings: &Bindings,
+    plain_java_output: Option<&'a OnceLock<Option<Vec<u8>>>>,
+) -> Result<Cow<'a, [u8]>> {
+    let Some(prepared) = prepared else {
+        return Ok(Cow::Borrowed(bytes));
+    };
+    let base64_output = validate_core_file_directives(prepared, selected, output, bindings)?;
+    let bom = if bytes.starts_with(b"\xef\xbb\xbf") {
+        &bytes[..3]
+    } else {
+        &bytes[..0]
+    };
+    let java = is_java(output);
+    if java
+        && let Some(cache) = plain_java_output
+        && let Some(output) = cache.get_or_init(|| match prepared {
+            PreparedSource::Identity(text)
+                if !text.contains(crate::sfm_template::INTERPOLATION_PREFIX) =>
+            {
+                Some(super::inputs::java_with_banner(bom, text))
+            }
+            _ => None,
+        })
+    {
+        return Ok(Cow::Borrowed(output));
+    }
+    let rendered = prepared
+        .render(bindings)
+        .wrap_err_with(|| format!("cannot render core text `{}`", selected.input))?;
+    let rendered = if java {
+        super::inputs::java_with_banner(bom, &rendered)
+    } else if base64_output {
+        let encoded = rendered
+            .bytes()
+            .filter(|b| !b.is_ascii_whitespace())
+            .collect::<Vec<_>>();
+        BASE64
+            .decode(encoded)
+            .wrap_err_with(|| format!("invalid base64 output in {}", selected.input))?
+    } else if bom.is_empty() {
+        rendered.into_bytes()
+    } else {
+        [bom, rendered.as_bytes()].concat()
+    };
+    Ok(Cow::Owned(rendered))
+}
+
+/// Compare validated selections against their original snapshot without building provenance.
+pub(super) fn collect_core_output_bytes<'a>(
+    selection: &CoreSelection,
+    context: &ProjectionContext,
+    files: &'a BTreeMap<String, SnapshotInput>,
+) -> Result<BTreeMap<String, Cow<'a, [u8]>>> {
+    let bindings = context.bindings()?;
+    let mut outputs = BTreeMap::new();
+    let mut total = 0;
+    for (output, selected) in &selection.inputs {
+        let file = files
+            .get(&selected.input)
+            .ok_or_else(|| eyre::eyre!("missing captured input {}", selected.input))?;
+        total = add_to_budget(total, file.bytes.len() as u64)?;
+        let prepared = prepare_core_template(output, selected, &file.bytes, |s| file.prepare(s))?;
+        let bytes = render_output_bytes(
+            output,
+            selected,
+            &file.bytes,
+            prepared.as_deref(),
+            &bindings,
+            Some(&file.plain_java_output),
+        )
+        .wrap_err_with(|| format!("rendering {output}"))?;
+        total = add_to_budget(total, bytes.len() as u64)?;
+        outputs.insert(output.clone(), bytes);
+    }
+    validate_collected_project(&outputs, selection, context)?;
+    Ok(outputs)
 }
 
 /// Resolve and render a complete standalone project from a checked core tree.
@@ -834,7 +875,7 @@ pub fn prepare_core_artifacts(
         "core context must explicitly resolve every registered feature and no unknown feature"
     );
     let inventory = discover_core_source_files(core_root)?;
-    let selected = select_validated_core_inputs(metadata, context, &inventory, None)?;
+    let selected = metadata.select_from_validated_metadata(context, &inventory)?;
     collect_core_artifacts(core_root, &selected, context)
 }
 
@@ -927,43 +968,6 @@ fn portable_path(path: &Path) -> Result<String> {
     Ok(path)
 }
 
-/// Bounded positive verdicts, never persisted and never based on timestamps.
-/// The hash covers every exact path byte and its order with length framing.
-/// Failed checks are never remembered, preserving deterministic diagnostics.
-#[derive(Default)]
-struct PathCollisionChecks {
-    accepted: HashSet<[u8; 32]>,
-}
-
-fn path_set_identity<'a>(paths: impl Iterator<Item = &'a str>, domain: &[u8]) -> [u8; 32] {
-    let mut digest = Sha256::new();
-    digest.update(domain);
-    for path in paths {
-        digest.update((path.len() as u64).to_le_bytes());
-        digest.update(path.as_bytes());
-    }
-    digest.finalize().into()
-}
-
-fn validate_path_collisions_reusing<'a>(
-    paths: impl Iterator<Item = &'a str> + Clone,
-    role: &str,
-    checks: Option<&mut PathCollisionChecks>,
-) -> Result<()> {
-    let Some(checks) = checks else {
-        return validate_path_collisions(paths, role);
-    };
-    let key = path_set_identity(paths.clone(), b"sfm:invocation_path_collision_check@1\0");
-    if checks.accepted.contains(&key) {
-        return Ok(());
-    }
-    validate_path_collisions(paths, role)?;
-    if checks.accepted.len() < 64 {
-        checks.accepted.insert(key);
-    }
-    Ok(())
-}
-
 fn validate_path_collisions<'a>(
     paths: impl IntoIterator<Item = &'a str>,
     role: &str,
@@ -1039,9 +1043,7 @@ fn read_selected_input(root: &Path, relative: &str) -> Result<Vec<u8>> {
     read_open_core_input(&path, relative)
 }
 
-pub(super) fn open_core_file(path: &Path, relative: &str) -> Result<fs::File> {
-    #[cfg(feature = "tracy")]
-    let _span = tracing::info_span!("oracle_open_selected_file").entered();
+pub(super) fn open_nofollow(path: &Path) -> std::io::Result<fs::File> {
     let mut options = fs::OpenOptions::new();
     options.read(true);
     #[cfg(target_os = "linux")]
@@ -1050,8 +1052,13 @@ pub(super) fn open_core_file(path: &Path, relative: &str) -> Result<fs::File> {
     let () = {
         options.custom_flags(FILE_FLAG_OPEN_REPARSE_POINT.0);
     };
-    let file = options
-        .open(path)
+    options.open(path)
+}
+
+pub(super) fn open_core_file(path: &Path, relative: &str) -> Result<fs::File> {
+    #[cfg(feature = "tracy")]
+    let _span = tracing::info_span!("oracle_open_selected_file").entered();
+    let file = open_nofollow(path)
         .wrap_err_with(|| format!("cannot open selected core input `{relative}`"))?;
     let metadata = file.metadata()?;
     ensure!(
@@ -1415,36 +1422,20 @@ pub(super) mod tests {
     fn borrowed_validated_selector_matches_fresh_selection_and_rejects_registry_changes() {
         let fixture = Fixture::new();
         let registered = registry();
-        let selector = fixture.metadata.validated_selector(&registered).unwrap();
-        let mut snapshot = CoreInputSnapshot::default();
-        let mut inventory = discover_core_source_files(&fixture.core).unwrap();
+        let inventory = discover_core_source_files(&fixture.core).unwrap();
+        let selector = fixture
+            .metadata
+            .validated_selector(&registered, &inventory)
+            .unwrap();
         for target in ["1.19.2", "1.19.4"] {
             for enabled in [false, true] {
                 let context = context(target, enabled);
                 assert_eq!(
-                    selector.select(&context, &inventory).unwrap(),
+                    selector.select(&context).unwrap(),
                     select_core_inputs(&fixture.metadata, &context, &inventory).unwrap()
-                );
-                assert_eq!(
-                    selector
-                        .select_with_snapshot(&context, &inventory, &mut snapshot)
-                        .unwrap(),
-                    selector.select(&context, &inventory).unwrap()
                 );
             }
         }
-        inventory.paths.insert("src/main/java/Added.java".into());
-        let mut context = context("1.19.2", false);
-        assert_eq!(
-            selector.select(&context, &inventory).unwrap(),
-            select_core_inputs(&fixture.metadata, &context, &inventory).unwrap()
-        );
-        assert_eq!(
-            selector
-                .select_with_snapshot(&context, &inventory, &mut snapshot)
-                .unwrap(),
-            selector.select(&context, &inventory).unwrap()
-        );
         for bad in [
             "src/.git/config",
             "target/temporary.txt",
@@ -1454,20 +1445,17 @@ pub(super) mod tests {
             let mut changed = inventory.clone();
             changed.paths.insert(bad.to_owned());
             assert!(
-                selector
-                    .select_with_snapshot(&context, &changed, &mut snapshot)
+                fixture
+                    .metadata
+                    .validated_selector(&registered, &changed)
                     .is_err()
             );
         }
-        context
+        let mut changed = context("1.19.2", false);
+        changed
             .features
             .insert("unexpected_registry_change".into(), true);
-        assert!(selector.select(&context, &inventory).is_err());
-        assert!(
-            selector
-                .select_with_snapshot(&context, &inventory, &mut snapshot)
-                .is_err()
-        );
+        assert!(selector.select(&changed).is_err());
     }
 
     #[test]
@@ -1514,6 +1502,52 @@ pub(super) mod tests {
                 .contains_key(path)
         );
         assert!(fixture.prepare(&context("1.19.2", true)).is_err());
+    }
+
+    #[test]
+    fn byte_check_matches_manifestation_without_requesting_provenance() {
+        let fixture = Fixture::new();
+        fixture.write(
+            "src/main/java/Shared.java",
+            b"\xef\xbb\xbfclass Shared {}\r\n",
+        );
+        fixture.write(
+            "src/main/java/Version.java",
+            b"// @@sfm.projection.mod_version@@\n",
+        );
+        fixture.write("bin/payload.bin", b"{% project_file_encoding base64 %}\n{% if features.alpha %}\nAP9B\n{% else %}\nQUJD\n{% endif %}\n");
+        let mut snapshot = CoreInputSnapshot::default();
+        let inventory = discover_inputs(&fixture.core, Some(&mut snapshot)).unwrap();
+        for (on, version) in [(true, "4.34.0"), (false, "4.35.0")] {
+            let mut context = context("1.19.2", on);
+            context.mod_version = Some(version.to_owned());
+            let selection = select_core_inputs(&fixture.metadata, &context, &inventory).unwrap();
+            let bytes = collect_core_output_bytes(&selection, &context, &snapshot.files).unwrap();
+            let artifacts = fixture.prepare(&context).unwrap();
+            assert_eq!(bytes.len(), artifacts.len());
+            for (path, artifact) in artifacts {
+                assert_eq!(bytes[&path].as_ref(), artifact.output_bytes, "{path}");
+            }
+            assert!(matches!(
+                bytes["src/main/java/Shared.java"],
+                Cow::Borrowed(_)
+            ));
+            assert!(matches!(
+                bytes["gradle/wrapper/gradle-wrapper.jar"],
+                Cow::Borrowed(_)
+            ));
+            assert!(
+                std::str::from_utf8(&bytes["src/main/java/Version.java"])
+                    .unwrap()
+                    .contains(version)
+            );
+            assert!(
+                snapshot
+                    .files
+                    .values()
+                    .all(|input| input.identity.get().is_none())
+            );
+        }
     }
 
     #[test]
@@ -1881,69 +1915,6 @@ pub(super) mod tests {
                 expected
             );
         }
-    }
-
-    #[test]
-    fn invocation_collision_reuse_is_exact_bounded_and_matches_uncached_checks() {
-        let corpus = [
-            "src/a.java",
-            "SRC/b.java",
-            "src/dir/A.java",
-            "src/Dir/B.java",
-            "src/dir/a.java",
-            "src/dir/A",
-            "src/dir/A/B.java",
-            "src/file",
-            "src/file.txt",
-            "src/file/Child.java",
-            "../bad",
-            "src\\bad",
-            "src/日本語/A.java",
-            "src/ab",
-            "src/a",
-            "src/bc",
-        ];
-        let mut checks = PathCollisionChecks::default();
-        for first in corpus {
-            for second in corpus {
-                for third in corpus {
-                    let paths = [first, second, third];
-                    let expected = validate_path_collisions(paths, "fixture")
-                        .map_err(|error| error.to_string());
-                    for _ in 0..2 {
-                        let actual = validate_path_collisions_reusing(
-                            paths.into_iter(),
-                            "fixture",
-                            Some(&mut checks),
-                        )
-                        .map_err(|error| error.to_string());
-                        assert_eq!(actual, expected, "{paths:?}");
-                        assert!(checks.accepted.len() <= 64);
-                    }
-                }
-            }
-        }
-        assert_eq!(checks.accepted.len(), 64);
-        let mut checks = PathCollisionChecks::default();
-        assert!(
-            validate_path_collisions_reusing(
-                ["src/A", "src/A"].into_iter(),
-                "input",
-                Some(&mut checks),
-            )
-            .is_ok()
-        );
-        assert!(
-            validate_path_collisions_reusing(
-                ["src/A", "src/a"].into_iter(),
-                "output",
-                Some(&mut checks),
-            )
-            .unwrap_err()
-            .to_string()
-            .starts_with("output paths")
-        );
-        assert_eq!(checks.accepted.len(), 1, "failed checks must not be cached");
     }
 
     #[test]

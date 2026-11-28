@@ -14,13 +14,15 @@ use crate::jar_build::hash::ContentHashAlgorithm;
 use crate::source_projection;
 use crate::source_projection::candidate_lock::checked_directory;
 use crate::source_projection::catalog_owned_project::collect_catalog_project;
+use crate::source_projection::catalog_owned_project::collect_catalog_project_from_metadata;
+use crate::source_projection::catalog_project_metadata::CatalogProjectMetadata;
 use crate::source_projection::core_catalog::read_bounded_input;
 use crate::source_projection::provenance::sha256;
-use crate::toolchain_lockfile_schema;
 use crate::toolchain_lockfile_schema::ToolchainLockfileDocument;
 use crate::toolchain_lockfile_schema::parse_document;
-use crate::toolchain_lockfile_schema::read_current;
+use crate::toolchain_lockfile_schema::version::v3::ArtifactLockfileV3;
 use eyre::ensure;
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 use std::fs;
@@ -39,33 +41,29 @@ pub(crate) fn execute(
     cancellation: &CancellationToken,
 ) -> eyre::Result<ContextManifest> {
     request.validate()?;
-    super::disk::check(&request.context, 8 * 1024 * 1024 * 1024)?;
     cancellation.bail_if_cancelled()?;
     let started = Instant::now();
     let project =
         collect_catalog_project(&request.repo_root, &request.repo_root, &request.projection)?
             .check_current()?;
-    let raw_lock = project
-        .selected_input("sfm-toolchain.lock.json")?
-        .output_bytes()
-        .to_vec();
-    if request.toolchain_lock.is_some() || !request.prepare_only {
-        ensure!(
-            request.projection == "sfm-dev/mc-1.19.2"
-                && sha256(&raw_lock)
-                    == "sha256:198c141c2e45ed29a90935e84565e10f861aa0895233bb9b4a10cb8d2c109d41",
-            "no validated config seed for this projection/source lock; regenerate and review pinned defaults"
-        );
-    }
-    let text = from_utf8(&raw_lock)?;
+    let source_lock = project.selected_input("sfm-toolchain.lock.json")?;
+    let text = from_utf8(source_lock.output_bytes())?;
     // Existing canonical parsing/profile projection; never migrate/write or discover a POM.
     let document = parse_document(text)?;
+    let profile = container_profile(&document)?;
+    let prepare_game = request.toolchain_lock.is_some() || !request.prepare_only;
+    if prepare_game {
+        ensure!(
+            matches!(&document, ToolchainLockfileDocument::V4(_)),
+            "container game preparation requires a development profile"
+        );
+    }
     let mut report = ContextManifest {
         schema: "sfm:container_context@1".into(),
         projection: request.projection.clone(),
         platform: request.platform.clone(),
         ownership_identity: project.ownership_identity()?,
-        source_lock_sha256: sha256(&raw_lock),
+        source_lock_sha256: source_lock.output_sha256().to_owned(),
         toolchain_lock_sha256: None,
         base_image: None,
         context_identity: None,
@@ -79,13 +77,9 @@ pub(crate) fn execute(
         gameplay_validated: false,
         dependency_layer: None,
     };
-    let test_metadata = if matches!(
-        &document,
-        ToolchainLockfileDocument::V3(_) | ToolchainLockfileDocument::V4(_)
-    ) && (request.toolchain_lock.is_some() || !request.prepare_only)
-    {
+    let test_metadata = if let Some(profile) = profile.as_deref().filter(|_| prepare_game) {
         match super::test_metadata::collect(
-            text,
+            profile,
             &project.receipt().minecraft_version,
             &request.cache_root,
             cancellation,
@@ -113,6 +107,7 @@ pub(crate) fn execute(
         return Ok(report);
     }
     if request.toolchain_lock.is_none() && !request.prepare_only {
+        super::disk::check(&request.context, 8 * 1024 * 1024 * 1024)?;
         let contract = super::bootstrap::build(
             request,
             &report,
@@ -131,8 +126,11 @@ pub(crate) fn execute(
             "linux-toolchain-contract",
             "No reviewed Linux toolchain lock supplied; require a local base digest, exact Linux CLI bytes/source identity, and Linux SDK/graphics/Rust prerequisites.",
         );
-        let pins = toolchain_lockfile_schema::read_jdk_pins(text)?;
-        if !pins.as_ref().is_some_and(|pins| {
+        let pins = match &document {
+            ToolchainLockfileDocument::V4(lock) => lock.jdk_pins.as_deref(),
+            _ => None,
+        };
+        if !pins.is_some_and(|pins| {
             pins.iter().any(|pin| {
                 pin.major == u32::from(project.receipt().java_major)
                     && pin
@@ -144,11 +142,12 @@ pub(crate) fn execute(
             missing(
                 &mut report,
                 format!("linux-x64-jdk-{}", project.receipt().java_major),
-                "The selected frozen lock has no Linux SDK artifact pin; Windows SDK archives are not exported. An explicitly reviewed Linux toolchain contract must bind the runtime to this exact source lock.",
+                "The selected frozen lock has no Linux SDK artifact pin; Windows SDK archives are not exported. An explicitly reviewed Linux toolchain contract must declare the runtime SDK for this Minecraft version.",
             );
         }
         return Ok(report);
     };
+    super::disk::check(&request.context, 8 * 1024 * 1024 * 1024)?;
     let contract_root = checked_directory(
         contract_path
             .parent()
@@ -160,11 +159,7 @@ pub(crate) fn execute(
         .ok_or_else(|| eyre::eyre!("invalid toolchain lock filename"))?;
     let contract_bytes = read_bounded_input(&contract_root, contract_name, 1024 * 1024)?;
     let contract: LinuxToolchainLock = facet_json::from_slice(&contract_bytes)?;
-    validate_contract(
-        &contract,
-        &report.source_lock_sha256,
-        project.receipt().java_major,
-    )?;
+    validate_contract(&contract, project.receipt().java_major)?;
     ensure!(
         contract.cli_source_identity == super::snapshot::cli_source_identity(project.repo_root())?,
         "Linux CLI source identity does not match this checkout; rebuild it from these exact sources separately"
@@ -233,14 +228,14 @@ pub(crate) fn execute(
     }
     let parent_lock = report.source_lock_sha256.clone();
     let mut version_path = None;
-    match document {
+    match &document {
         ToolchainLockfileDocument::V1(_) => missing(
             &mut report,
             "schema-1-source-lock",
             "Container export requires an existing schema-2 frozen recipe or declared schema-4 native profile; no migration was attempted",
         ),
         ToolchainLockfileDocument::V2 { lockfile, .. } => {
-            for artifact in lockfile.artifacts {
+            for artifact in &lockfile.artifacts {
                 use crate::jar_build::ArtifactSource;
                 let portable = matches!(
                     artifact.source,
@@ -278,8 +273,8 @@ pub(crate) fn execute(
         }
         ToolchainLockfileDocument::V3(_) | ToolchainLockfileDocument::V4(_) => {
             // The canonical API selects the same rust-toolchain profile as native preparation.
-            let effective = read_current(text)?;
-            for artifact in effective.artifacts {
+            let effective = profile.as_deref().expect("v3 and v4 have a profile");
+            for artifact in &effective.artifacts {
                 use crate::toolchain_lockfile_schema::version::v3::ArtifactProvenanceV3;
                 let portable =
                     matches!(
@@ -385,52 +380,11 @@ pub(crate) fn execute(
         &mut report,
         request.max_bytes,
     )?;
-    put_bytes(
-        stage.path(),
-        "entrypoint.sh",
-        super::backend::ENTRYPOINT.as_bytes(),
-        &contract_parent,
-        &mut report,
-        request.max_bytes,
-    )?;
-    for (name, bytes) in [
-        (
-            "junit_job.py",
-            include_bytes!("native_api/session/junit_job.py").as_slice(),
-        ),
-        (
-            "runtime_pack.py",
-            include_bytes!("runtime_pack.py").as_slice(),
-        ),
-        (
-            "config_seed.py",
-            include_bytes!("config_seed.py").as_slice(),
-        ),
-        (
-            "config_seed_data.py",
-            include_bytes!("config_seed_data.py").as_slice(),
-        ),
-        (
-            "support_agent.py",
-            include_bytes!("support_agent.py").as_slice(),
-        ),
-        (
-            "runtime_launch.py",
-            include_bytes!("runtime_launch.py").as_slice(),
-        ),
-    ] {
-        put_bytes(
-            stage.path(),
-            name,
-            bytes,
-            &contract_parent,
-            &mut report,
-            request.max_bytes,
-        )?;
-    }
     if let Some(snapshot) = &test_metadata {
         super::test_metadata::recheck(
-            text,
+            profile
+                .as_deref()
+                .expect("Maven metadata requires a profile"),
             &project.receipt().minecraft_version,
             &request.cache_root,
             &snapshot.identity,
@@ -458,13 +412,6 @@ pub(crate) fn execute(
         "cache",
         "tools",
         "Dockerfile",
-        "entrypoint.sh",
-        "runtime_pack.py",
-        "runtime_launch.py",
-        "support_agent.py",
-        "junit_job.py",
-        "config_seed.py",
-        "config_seed_data.py",
     ] {
         checked_directory(&request.context)?;
         if stage.path().join(name).exists() {
@@ -723,6 +670,18 @@ fn export_minecraft(
     Ok(())
 }
 
+fn container_profile(
+    document: &ToolchainLockfileDocument,
+) -> eyre::Result<Option<Cow<'_, ArtifactLockfileV3>>> {
+    Ok(match document {
+        ToolchainLockfileDocument::V3(lock) => Some(Cow::Borrowed(lock)),
+        ToolchainLockfileDocument::V4(lock) => {
+            Some(Cow::Owned(lock.effective_lockfile("rust-toolchain")?))
+        }
+        _ => None,
+    })
+}
+
 fn sha1(text: &str) -> eyre::Result<ContentHash> {
     ensure!(
         text.len() == 40
@@ -736,16 +695,19 @@ fn sha1(text: &str) -> eyre::Result<ContentHash> {
 
 pub(super) fn validate_contract(
     contract: &LinuxToolchainLock,
-    source_lock: &str,
     java_major: u16,
 ) -> eyre::Result<()> {
     ensure!(
-        contract.schema == "sfm:linux_toolchain@1" && contract.platform == "linux/amd64",
+        matches!(
+            contract.schema.as_str(),
+            "sfm:linux_toolchain@1" | "sfm:linux_toolchain@2"
+        ) && contract.platform == "linux/amd64",
         "unsupported Linux toolchain contract"
     );
     ensure!(
-        contract.source_lock_sha256 == source_lock && contract.java_major == java_major,
-        "Linux toolchain contract is not bound to this frozen source lock and Java major"
+        contract.java_major == java_major,
+        "Linux toolchain contract requires Java {}, projection requires {java_major}",
+        contract.java_major
     );
     let (repository, digest) = contract
         .base_image
@@ -809,12 +771,13 @@ fn export_supported_catalog_cache(
         source_projection::core_catalog::CoreCatalog::load(&request.repo_root, &request.repo_root)?;
     let cache = checked_directory(&request.cache_root.join("minecraft-toolchain"))?;
     let mut rows = Vec::new();
-    let mut locks = BTreeMap::<String, Vec<super::missing_artifact::MissingArtifact>>::new();
-    for (key, entry) in &catalog.catalog.0 {
+    let mut locks = BTreeMap::new();
+    let metadata = CatalogProjectMetadata::load(catalog)?;
+    for (key, entry) in &metadata.catalog.catalog.0 {
         cancellation.bail_if_cancelled()?;
         super::disk::check(stage, 8 * 1024 * 1024 * 1024)?;
-        let project = collect_catalog_project(&request.repo_root, &request.repo_root, key)?;
-        let raw = project.output_bytes("sfm-toolchain.lock.json")?.to_vec();
+        let project = collect_catalog_project_from_metadata(&metadata, key, true)?;
+        let raw = project.output_bytes("sfm-toolchain.lock.json")?;
         let selected = &project.artifacts()["sfm-toolchain.lock.json"];
         ensure!(
             selected.overlay.is_none()
@@ -822,22 +785,25 @@ fn export_supported_catalog_cache(
                     == "platform/minecraft/core-liquid-template/sfm-toolchain.lock.json",
             "support cache expects the lock from the canonical toolchain lock template"
         );
-        let identity = sha256(&raw);
-        let gaps = if let Some(previous) = locks.get(&identity) {
-            previous.clone()
+        let identity = sha256(raw);
+        let target = &project.identity().minecraft_version;
+        let gaps_key = (target.clone(), identity.clone());
+        let gaps = if let Some(previous) = locks.get(&gaps_key) {
+            Vec::clone(previous)
         } else {
-            let text = from_utf8(&raw)?;
+            let text = from_utf8(raw)?;
             let mut candidate = report.clone();
             candidate.missing.clear();
             let mut version_path = None;
-            match parse_document(text)? {
+            let document = parse_document(text)?;
+            match &document {
                 ToolchainLockfileDocument::V1(_) => missing(
                     &mut candidate,
                     "schema-1",
                     "No admitted container cache recipe",
                 ),
                 ToolchainLockfileDocument::V2 { lockfile, .. } => {
-                    for artifact in lockfile.artifacts {
+                    for artifact in &lockfile.artifacts {
                         use crate::jar_build::ArtifactSource;
                         let portable = matches!(
                             artifact.source,
@@ -874,7 +840,9 @@ fn export_supported_catalog_cache(
                     }
                 }
                 ToolchainLockfileDocument::V3(_) | ToolchainLockfileDocument::V4(_) => {
-                    for artifact in read_current(text)?.artifacts {
+                    let effective =
+                        container_profile(&document)?.expect("v3 and v4 have a profile");
+                    for artifact in &effective.artifacts {
                         use crate::toolchain_lockfile_schema::version::v3::ArtifactProvenanceV3;
                         let portable = matches!(
                             artifact.provenance,
@@ -914,12 +882,9 @@ fn export_supported_catalog_cache(
                 }
             }
             super::support_agent_nfrt::export(
-                &request.repo_root,
                 &cache,
                 stage,
-                key.rsplit("/mc-")
-                    .next()
-                    .ok_or_else(|| eyre::eyre!("catalog target missing"))?,
+                document.neoform().map_or(&[], |pins| pins.artifacts.as_slice()),
                 &mut candidate,
                 request.max_bytes,
                 cancellation,
@@ -944,7 +909,7 @@ fn export_supported_catalog_cache(
             report.files = candidate.files;
             report.total_bytes = candidate.total_bytes;
             let gaps = candidate.missing;
-            locks.insert(identity.clone(), gaps.clone());
+            locks.insert(gaps_key, gaps.clone());
             gaps
         };
         rows.push(ReadyRow {
@@ -965,7 +930,7 @@ fn export_supported_catalog_cache(
         stage,
         "snapshot/support-readiness.json",
         &bytes,
-        catalog.catalog_sha256(),
+        metadata.catalog.catalog_sha256(),
         report,
         request.max_bytes,
     )?;
