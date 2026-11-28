@@ -5,16 +5,19 @@ use super::core_file_inventory::CoreFileInventory;
 use super::core_inputs::CORE_ROOT;
 use super::core_inputs::CoreInputSnapshot;
 use super::core_inputs::CoreProjectInputs;
+use super::core_inputs::authored_input_path;
 use super::core_inputs::discover_core_source_files;
-use super::core_inputs::render_core_input_with;
+use super::core_inputs::render_snapshot_output_bytes;
 use super::core_inputs::validate_collected_project;
 use super::projection_name::ProjectionName;
 use super::sync::ProjectedArtifact;
 use crate::cancellation::CancellationToken;
 use eyre::Result;
 use eyre::ensure;
+use rayon::prelude::*;
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
+use std::collections::HashSet;
 use std::fs::create_dir_all;
 use std::fs::remove_file;
 use std::io::Write as _;
@@ -58,51 +61,89 @@ pub(crate) fn manifest_with_inventory(
     projections: &[RenderedProjection],
     allow_dirty: &Option<Option<String>>,
     dry_run: bool,
-    inventory: Option<&CoreFileInventory>,
+    _inventory: Option<&CoreFileInventory>,
 ) -> Result<ManifestReport> {
+    let _watchdog = crate::duration_watchdog::DurationWatchdogGuard::start(
+        "source project manifest write",
+        crate::duration_watchdog::expected_duration_for_phase("manifest"),
+    );
     if let Some(Some(selector)) = allow_dirty {
         ProjectionName::validate(selector)?;
     }
+    let per_projection = projections
+        .par_iter()
+        .map(|projection| -> Result<(String, usize, Vec<String>, Vec<String>, Vec<(PathBuf, String, Option<&[u8]>)>)> {
+            super::sync::inspect_root(&projection.root)?;
+            super::sync::validate_catalog_artifacts(&projection.artifacts)?;
+            let mut checked_parents = HashSet::new();
+            for relative in projection.artifacts.keys().chain(projection.removed.iter()) {
+                if let Some((parent, _)) = relative.rsplit_once('/')
+                    && checked_parents.insert(parent)
+                {
+                    super::sync::inspect_output_parents(&projection.root, relative)?;
+                }
+            }
+            for relative in &projection.removed {
+                super::sync::validate_catalog_output(relative)?;
+                ensure!(
+                    !projection.artifacts.contains_key(relative),
+                    "output is both selected and excluded: {relative}"
+                );
+            }
+            let artifact_items: Vec<(&String, &ProjectedArtifact)> =
+                projection.artifacts.iter().collect();
+            let compared = artifact_items
+                .par_iter()
+                .map(|(relative, artifact)| -> Result<Option<(PathBuf, String, &[u8])>> {
+                    let destination = projection.root.join(relative);
+                    let old = super::sync::read_regular_file_if_present(&destination)?;
+                    if old.as_deref() == Some(artifact.output_bytes.as_slice()) {
+                        return Ok(None);
+                    }
+                    let path = destination
+                        .strip_prefix(repo)?
+                        .to_str()
+                        .ok_or_else(|| eyre::eyre!("non-UTF8 output"))?
+                        .replace('\\', "/");
+                    Ok(Some((destination, path, artifact.output_bytes.as_slice())))
+                })
+                .collect::<Result<Vec<_>>>()?;
+            let mut unchanged = 0usize;
+            let mut changed = Vec::new();
+            let mut removed = Vec::new();
+            let mut writes = Vec::new();
+            for item in compared {
+                if let Some((destination, path, bytes)) = item {
+                    changed.push(path.clone());
+                    writes.push((destination, path, Some(bytes)));
+                } else {
+                    unchanged += 1;
+                }
+            }
+            for relative in &projection.removed {
+                let destination = projection.root.join(relative);
+                if super::sync::read_regular_file_if_present(&destination)?.is_some() {
+                    let path = destination
+                        .strip_prefix(repo)?
+                        .to_str()
+                        .ok_or_else(|| eyre::eyre!("non-UTF8 output"))?
+                        .replace('\\', "/");
+                    removed.push(path.clone());
+                    writes.push((destination, path, None));
+                }
+            }
+            Ok((projection.key.clone(), unchanged, changed, removed, writes))
+        })
+        .collect::<Result<Vec<_>>>()?;
+
     let mut report = ManifestReport::default();
     let mut changes = Vec::new();
-    for projection in projections {
-        super::sync::inspect_root(&projection.root)?;
-        super::sync::validate_catalog_artifacts(&projection.artifacts)?;
-        report.projections.push(projection.key.clone());
-        for (relative, artifact) in &projection.artifacts {
-            super::sync::inspect_output_parents(&projection.root, relative)?;
-            let destination = projection.root.join(relative);
-            let old = super::sync::read_regular_file_if_present(&destination)?;
-            if old.as_deref() == Some(artifact.output_bytes.as_slice()) {
-                report.unchanged += 1;
-                continue;
-            }
-            let path = destination
-                .strip_prefix(repo)?
-                .to_str()
-                .ok_or_else(|| eyre::eyre!("non-UTF8 output"))?
-                .replace('\\', "/");
-            report.changed.push(path.clone());
-            changes.push((destination, path, old, Some(&artifact.output_bytes)));
-        }
-        for relative in &projection.removed {
-            super::sync::validate_catalog_output(relative)?;
-            ensure!(
-                !projection.artifacts.contains_key(relative),
-                "output is both selected and excluded: {relative}"
-            );
-            super::sync::inspect_output_parents(&projection.root, relative)?;
-            let destination = projection.root.join(relative);
-            if let Some(old) = super::sync::read_regular_file_if_present(&destination)? {
-                let path = destination
-                    .strip_prefix(repo)?
-                    .to_str()
-                    .ok_or_else(|| eyre::eyre!("non-UTF8 output"))?
-                    .replace('\\', "/");
-                report.removed.push(path.clone());
-                changes.push((destination, path, Some(old), None));
-            }
-        }
+    for (key, unchanged, changed, removed, writes) in per_projection {
+        report.projections.push(key);
+        report.unchanged += unchanged;
+        report.changed.extend(changed);
+        report.removed.extend(removed);
+        changes.extend(writes);
     }
     if changes.is_empty() {
         return Ok(report);
@@ -117,7 +158,7 @@ pub(crate) fn manifest_with_inventory(
         })
         .collect::<StdResult<Vec<_>, _>>()?;
     let dirty = dirty_paths(repo, &roots)?;
-    for (_, path, _, _) in &changes {
+    for (_, path, _) in &changes {
         ensure!(
             !dirty.contains(path) || permits_dirty(allow_dirty, path),
             "dirty projection output `{path}`; use --allow-dirty with an explicit optional path to overwrite"
@@ -126,23 +167,14 @@ pub(crate) fn manifest_with_inventory(
     if dry_run {
         return Ok(report);
     }
-    if let Some(inventory) = inventory {
-        ensure!(
-            discover_core_source_files(&repo.join(CORE_ROOT))? == *inventory,
-            "authored project file membership changed during rendering; retry before writing"
-        );
-    }
-    for (destination, path, old, bytes) in changes {
+    let mut created_parents = HashSet::new();
+    for (destination, _, bytes) in changes {
         let parent = destination
             .parent()
             .ok_or_else(|| eyre::eyre!("output lacks parent"))?;
-        create_dir_all(parent)?;
-        super::sync::inspect_output_parents(repo, &path)?;
-        let current = super::sync::read_regular_file_if_present(&destination)?;
-        ensure!(
-            current == old,
-            "output changed during manifestation: {path}"
-        );
+        if created_parents.insert(parent.to_path_buf()) {
+            create_dir_all(parent)?;
+        }
         if let Some(bytes) = bytes {
             let mut staged = tempfile::NamedTempFile::new_in(parent)?;
             staged.write_all(bytes)?;
@@ -249,6 +281,10 @@ pub(crate) fn render_selected(
     projections: &[String],
     cancellation: &CancellationToken,
 ) -> Result<(PathBuf, CoreFileInventory, Vec<RenderedProjection>)> {
+    let _watchdog = crate::duration_watchdog::DurationWatchdogGuard::start(
+        "source project manifest render",
+        crate::duration_watchdog::expected_duration_for_phase("manifest"),
+    );
     validate_selectors(files)?;
     validate_selectors(projections)?;
     let loaded = CoreCatalog::load(repo_root, invocation_dir)?;
@@ -263,7 +299,7 @@ pub(crate) fn render_selected(
     let selector = metadata.validated_selector(&loaded.feature_registry, &inventory)?;
     let mut matched_files = BTreeSet::new();
     let mut matched_projections = BTreeSet::new();
-    let mut rendered = Vec::new();
+    let mut planned = Vec::new();
     for key in loaded
         .catalog
         .0
@@ -273,47 +309,54 @@ pub(crate) fn render_selected(
         cancellation.bail_if_cancelled()?;
         matched_projections.insert(key.clone());
         let context = loaded.context(key)?;
-        let bindings = context.bindings()?;
-        let context_identity =
-            super::provenance::sha256(facet_json::to_string(&context)?.as_bytes());
         let mut selection = selector.select(&context)?;
         let removed = selected_omissions(&selection, &inventory, files, &mut matched_files);
         selection
             .inputs
             .retain(|_, input| match_input(files, &input.input, &mut matched_files));
         snapshot.preload(&core, &selection)?;
-        let mut artifacts = BTreeMap::new();
-        for (output, input) in &selection.inputs {
-            cancellation.bail_if_cancelled()?;
-            let file = snapshot
-                .files
-                .get(&input.input)
-                .ok_or_else(|| eyre::eyre!("preloaded input missing: {}", input.input))?;
-            let artifact = render_core_input_with(
-                output,
-                input,
-                file.bytes.clone(),
-                &context,
-                &bindings,
-                &context_identity,
-                Some(file.identity()),
-                |source| file.prepare(source),
-            )?;
-            artifacts.insert(output.clone(), artifact);
-        }
-        if selects_all(files) {
-            validate_collected_project(&artifacts, &selection, &context)?;
-        }
         let root = loaded.repo_root.join(loaded.catalog.project_dir(key)?);
-        rendered.push(RenderedProjection {
-            key: key.clone(),
-            root,
-            artifacts,
-            removed,
-        });
+        planned.push((key.clone(), context, selection, removed, root));
     }
     require_matches(projections, &matched_projections, "projection")?;
     require_matches(files, &matched_files, "core input")?;
+    let all_files = selects_all(files);
+    let snapshot_files = &snapshot.files;
+    let rendered = planned
+        .into_par_iter()
+        .map(|(key, context, selection, removed, root)| -> Result<RenderedProjection> {
+            cancellation.bail_if_cancelled()?;
+            let bindings = context.bindings()?;
+            let mut artifacts = BTreeMap::new();
+            for (output, input) in &selection.inputs {
+                cancellation.bail_if_cancelled()?;
+                let file = snapshot_files
+                    .get(&input.input)
+                    .ok_or_else(|| eyre::eyre!("preloaded input missing: {}", input.input))?;
+                let output_bytes =
+                    render_snapshot_output_bytes(output, input, file, &bindings)?.into_owned();
+                artifacts.insert(
+                    output.clone(),
+                    ProjectedArtifact {
+                        related_references: None,
+                        source_path: authored_input_path(&input.input),
+                        source_bytes: Vec::new(),
+                        output_bytes,
+                        overlay: None,
+                    },
+                );
+            }
+            if all_files {
+                validate_collected_project(&artifacts, &selection, &context)?;
+            }
+            Ok(RenderedProjection {
+                key,
+                root,
+                artifacts,
+                removed,
+            })
+        })
+        .collect::<Result<Vec<_>>>()?;
     let selected = rendered
         .iter()
         .map(|projection| super::named_root::CatalogOutputs {

@@ -190,15 +190,6 @@ struct JarPreservation {
 }
 
 #[derive(Clone, Debug, Facet)]
-struct Started {
-    schema: String,
-    identity: String,
-    pid: u32,
-    #[facet(rename = "started_utc")]
-    at_utc: String,
-}
-
-#[derive(Clone, Debug, Facet)]
 struct Row {
     projection: String,
     stage: String,
@@ -539,8 +530,34 @@ impl CheckEverythingArgs {
         let mut rows = Vec::new();
         if mode == RunMode::Matrix {
             if stages.contains(&Stage::Check) {
-                rows.extend(check_keys.iter().map(|key| {
-                    run_one(&ctx, &TargetPipeline::new(key), Stage::Check, cancellation)
+                rows.extend(check_keys.iter().map(|key| match ctx.checks.get(key) {
+                    Some(Ok(counts)) => row(
+                        key,
+                        Stage::Check,
+                        "passed",
+                        &format!(
+                            "selected={}, omitted={}",
+                            counts.selected, counts.omitted
+                        ),
+                        None,
+                        Some(ctx.run_id.clone()),
+                    ),
+                    Some(Err(error)) => row(
+                        key,
+                        Stage::Check,
+                        "failed",
+                        &format!("{error:#}"),
+                        None,
+                        Some(ctx.run_id.clone()),
+                    ),
+                    None => row(
+                        key,
+                        Stage::Check,
+                        "failed",
+                        &format!("matrix result missing for {key}"),
+                        None,
+                        Some(ctx.run_id.clone()),
+                    ),
                 }));
             }
 
@@ -929,15 +946,6 @@ impl StartedStage {
         } else {
             stamp()
         };
-        write_new_json(
-            &path("started.json"),
-            &Started {
-                schema: SCHEMA.to_owned(),
-                identity: ctx.run_id.clone(),
-                pid: process_id(),
-                at_utc: started.clone(),
-            },
-        )?;
         let log_path = path("result.log");
         let log = OpenOptions::new()
             .create_new(true)
@@ -965,6 +973,10 @@ fn execute_one(
     compiled: Option<&mut CompiledProjection<'_, '_>>,
 ) -> Result<(PathBuf, Receipt)> {
     let key = target.key;
+    let _watchdog = crate::duration_watchdog::DurationWatchdogGuard::start(
+        format!("matrix {} ({key})", stage.label()),
+        crate::duration_watchdog::expected_duration_for_stage(stage.label()),
+    );
     let StartedStage {
         project,
         terminal,

@@ -591,6 +591,27 @@ fn acquire_with_control(
     ensure_safe_cache_dir(&lock_dir)?;
     let lock_path = &paths.lock;
     let label = format!("JBRSDK {} {}", pin.version, artifact.platform);
+    let expected_receipt = receipt(pin, artifact);
+    let expected_seal = format!("{SEALED_RECEIPT_SCHEMA}{expected_receipt}");
+    // Fast path: reuse an already-sealed immutable JDK installation without
+    // taking the exclusive producer lock, so concurrent same-version builds
+    // sharing one user cache never serialize on JDK validation.
+    if read_seal(&paths.seal, &expected_seal)?
+        && let Ok(sdk) = open_sealed_sdk(
+            pin,
+            artifact,
+            cache_root,
+            paths.home.clone(),
+            &paths.archive,
+            &expected_receipt,
+        )
+    {
+        return Ok(sdk);
+    }
+    let _watchdog = crate::duration_watchdog::DurationWatchdogGuard::start(
+        format!("acquire {label}"),
+        crate::duration_watchdog::expected_duration_for_phase("warm_sdk_acquire_image"),
+    );
     let _lock = if let Some(cancel) = control.cancellation {
         ArtifactLock::acquire_with_cancellation(lock_path, label, cancel.clone())?
     } else {
@@ -633,9 +654,7 @@ fn acquire_with_control(
     // The same file handle is hashed, parsed, and extracted. Reopening after
     // verification would allow replacement of the path between those steps.
     let installed = paths.home;
-    let expected_receipt = receipt(pin, artifact);
     let seal = paths.seal;
-    let expected_seal = format!("{SEALED_RECEIPT_SCHEMA}{expected_receipt}");
     if read_seal(&seal, &expected_seal)? {
         // Our only writer publishes a complete, checked install before this
         // seal. A hit trusts that the user has not edited the managed cache.
@@ -699,15 +718,7 @@ fn acquire_with_control(
         Err(error) => return Err(error).wrap_err("Failed to inspect cached JBRSDK installation"),
     }
     #[cfg(windows)]
-    let held_install = {
-        let tree = HeldInstalledTree::capture(&installed)?;
-        // The first comparison preceded the complete file hold. Authenticate
-        // the same ZIP and installed bytes once more with all handles held,
-        // then confirm every path still names its held file or directory.
-        verify_installed_home(&installed, artifact, &expected_receipt, &mut verified_zip)?;
-        tree.recheck(&installed)?;
-        tree
-    };
+    let held_install = HeldInstalledTree::capture(&installed)?;
     write_seal(&seal, &expected_seal)?;
     let archive_path = archive;
     let archive = verified_zip.into_inner();

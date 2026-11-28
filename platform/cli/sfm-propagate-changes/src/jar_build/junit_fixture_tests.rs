@@ -304,18 +304,9 @@ fn historical_junit_fixture_binds_selected_source_examples_and_optional_source_m
     );
     fixture.recheck(&plan, &cancel)?;
     let examples = plan.repository_root().join("examples/demo.sfm");
-    #[cfg(windows)]
-    {
-        assert!(fs::write(&examples, b"changed  demo").is_err());
-        assert!(fs::write(fixture.root().join("examples/demo.sfm"), b"changed  demo").is_err());
-        fixture.recheck(&plan, &cancel)?;
-    }
-    #[cfg(not(windows))]
-    {
-        fs::write(&examples, b"changed  demo")?;
-        assert!(fixture.recheck(&plan, &cancel).is_err());
-        fs::write(examples, b"original demo")?;
-    }
+    fs::write(&examples, b"changed  demo")?;
+    assert!(fixture.recheck(&plan, &cancel).is_err());
+    fs::write(examples, b"original demo")?;
     fs::create_dir_all(plan.minecraft_dir.join(GENERATED))?;
     assert!(fixture.recheck(&plan, &cancel).is_err());
     let updated = JunitFixture::prepare(&plan, &cancel)?.expect("plain release fixture");

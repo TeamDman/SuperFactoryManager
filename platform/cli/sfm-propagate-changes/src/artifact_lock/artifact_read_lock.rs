@@ -152,14 +152,26 @@ impl ArtifactReadLock {
             }
 
             if last_log.elapsed() >= policy.log_interval {
-                tracing::info!(
-                    artifact = %artifact,
-                    lock = %lock_path.display(),
-                    waited_ms = started.elapsed().as_millis(),
-                    pid = process_id(),
-                    operation = "shared_read",
-                    "waiting_for_shared_lock"
-                );
+                let waited = started.elapsed();
+                if waited >= super::artifact_lock::SLOW_LOCK_WAIT_WARN_THRESHOLD {
+                    tracing::warn!(
+                        artifact = %artifact,
+                        lock = %lock_path.display(),
+                        waited_ms = waited.as_millis(),
+                        pid = process_id(),
+                        operation = "shared_read",
+                        "waiting_for_shared_lock"
+                    );
+                } else {
+                    tracing::info!(
+                        artifact = %artifact,
+                        lock = %lock_path.display(),
+                        waited_ms = waited.as_millis(),
+                        pid = process_id(),
+                        operation = "shared_read",
+                        "waiting_for_shared_lock"
+                    );
+                }
                 last_log = Instant::now();
             }
             wait_for_retry(policy, started, &lock_path, &artifact, "shared_read")?;

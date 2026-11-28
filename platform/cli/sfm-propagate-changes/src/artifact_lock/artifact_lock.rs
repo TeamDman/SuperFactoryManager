@@ -20,6 +20,7 @@ use std::time::Instant;
 /// waiting for the full fifteen-minute artifact-lock budget when the latter
 /// is the more likely explanation.
 pub(super) const WINDOWS_ACCESS_DENIED_RETRY_MAX_WAIT: Duration = Duration::from_secs(10);
+pub(super) const SLOW_LOCK_WAIT_WARN_THRESHOLD: Duration = Duration::from_secs(10);
 
 #[derive(Debug)]
 pub struct ArtifactLock {
@@ -95,14 +96,26 @@ impl ArtifactLock {
             }
 
             if last_log.elapsed() >= policy.log_interval {
-                tracing::info!(
-                    artifact = %artifact,
-                    lock = %lock_path.display(),
-                    waited_ms = started.elapsed().as_millis(),
-                    pid = process_id(),
-                    operation = "exclusive_write",
-                    "waiting_for_exclusive_lock"
-                );
+                let waited = started.elapsed();
+                if waited >= SLOW_LOCK_WAIT_WARN_THRESHOLD {
+                    tracing::warn!(
+                        artifact = %artifact,
+                        lock = %lock_path.display(),
+                        waited_ms = waited.as_millis(),
+                        pid = process_id(),
+                        operation = "exclusive_write",
+                        "waiting_for_exclusive_lock"
+                    );
+                } else {
+                    tracing::info!(
+                        artifact = %artifact,
+                        lock = %lock_path.display(),
+                        waited_ms = waited.as_millis(),
+                        pid = process_id(),
+                        operation = "exclusive_write",
+                        "waiting_for_exclusive_lock"
+                    );
+                }
                 last_log = Instant::now();
             }
             wait_for_retry(policy, started, &lock_path, &artifact, "exclusive_write")?;

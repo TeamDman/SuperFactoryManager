@@ -12,6 +12,7 @@ pub mod cli;
 pub mod colour;
 pub mod container_build;
 pub mod curseforge;
+pub(crate) mod duration_watchdog;
 pub(crate) mod dependency_classfile_stubs;
 pub(crate) mod dependency_inventory;
 pub(crate) mod dependency_locked_sources;

@@ -1,5 +1,7 @@
 //! Invocation-local preparation progress, derived only from completed work.
 
+use crate::duration_watchdog::DurationWatchdogGuard;
+use crate::duration_watchdog::expected_duration_for_phase;
 use humansize::DECIMAL;
 use humansize::format_size;
 use humansize::format_size_i;
@@ -20,6 +22,7 @@ pub(crate) struct ProjectionPreparationPhase<'a> {
     totals: Option<(usize, u64)>,
     last_reported_files: usize,
     last_reported_elapsed: Duration,
+    watchdog: DurationWatchdogGuard,
 }
 
 impl<'a> ProjectionPreparationPhase<'a> {
@@ -41,6 +44,10 @@ impl<'a> ProjectionPreparationPhase<'a> {
         phase: &'static str,
         totals: Option<(usize, u64)>,
     ) -> Self {
+        let watchdog = DurationWatchdogGuard::start(
+            format!("{phase} ({projection_key})"),
+            expected_duration_for_phase(phase),
+        );
         let progress = Self {
             projection_key,
             phase,
@@ -51,6 +58,7 @@ impl<'a> ProjectionPreparationPhase<'a> {
             totals,
             last_reported_files: 0,
             last_reported_elapsed: Duration::ZERO,
+            watchdog,
         };
         progress.emit_at("started", None, Duration::ZERO);
         progress
@@ -120,6 +128,10 @@ impl<'a> ProjectionPreparationPhase<'a> {
             elapsed,
             status,
         );
+        if status == "progress" {
+            self.watchdog
+                .check_projected_total(elapsed, metrics.eta_ms.map(Duration::from_millis));
+        }
         let files_summary = metrics.files_summary();
         let bytes_processed_human = format_size(self.bytes_processed, DECIMAL);
         let bytes_remaining_human = metrics

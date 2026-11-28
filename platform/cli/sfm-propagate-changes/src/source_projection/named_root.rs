@@ -210,6 +210,14 @@ fn check_catalog_root(
         Some(omitted) => existing_omitted_outputs(&destination, omitted)?,
         None => Vec::new(),
     };
+    if development
+        && excludes
+            .at_entry(relative.as_str(), Some(gix::index::entry::Mode::DIR))?
+            .is_excluded()
+        && !repo_has_ignore_negations(root, &destination)
+    {
+        return Ok(destination);
+    }
     let mut path_bytes = 0;
     let mut path = format!("{relative}/");
     let prefix_len = path.len();
@@ -243,6 +251,35 @@ fn check_catalog_root(
         }
     }
     Ok(destination)
+}
+
+/// Fast-path guard for ignored development roots: if neither root `.gitignore`,
+/// `.git/info/exclude`, nor any `.gitignore` along the projection path contains
+/// a `!` negation rule, an ignored directory implies every descendant is ignored.
+fn repo_has_ignore_negations(repo_root: &Path, destination: &Path) -> bool {
+    let has_bang = |file: &Path| -> bool {
+        match fs::read_to_string(file) {
+            Ok(text) => text
+                .lines()
+                .any(|line| line.trim_start().starts_with('!')),
+            Err(error) if error.kind() == ErrorKind::NotFound => false,
+            Err(_) => true,
+        }
+    };
+    if has_bang(&repo_root.join(".gitignore")) || has_bang(&repo_root.join(".git/info/exclude")) {
+        return true;
+    }
+    let mut current = destination;
+    while current.starts_with(repo_root) && current != repo_root {
+        if has_bang(&current.join(".gitignore")) {
+            return true;
+        }
+        let Some(parent) = current.parent() else {
+            break;
+        };
+        current = parent;
+    }
+    false
 }
 
 fn inspect_destination_chain(root: &Path, relative: &Path) -> Result<()> {

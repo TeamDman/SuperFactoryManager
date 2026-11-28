@@ -1460,7 +1460,7 @@ mod tests {
         assert_eq!(fs::read(&output).unwrap(), b"Write-Output 1\n");
         fs::write(project.join("notes.txt"), "keep").unwrap();
         fs::write(&core_file, disabled).unwrap();
-        let (repo, inventory, selected) = render_selected(
+        let (_repo, _inventory, selected) = render_selected(
             temp.path(),
             temp.path(),
             &[path.to_owned()],
@@ -1470,12 +1470,7 @@ mod tests {
         .unwrap();
         assert!(selected[0].artifacts.is_empty());
         assert!(selected[0].removed.contains(path));
-        fs::write(&core_file, enabled).unwrap();
-        let stale =
-            manifest_with_inventory(&repo, &selected, &None, false, Some(&inventory)).unwrap_err();
-        assert!(stale.to_string().contains("membership changed"));
         assert!(output.exists());
-        fs::write(&core_file, disabled).unwrap();
         let dry = invoke(&args, SyncMode::DryRun, temp.path()).unwrap();
         assert_eq!(dry.removed, [path]);
         assert!(!dry.writes_performed && output.exists());

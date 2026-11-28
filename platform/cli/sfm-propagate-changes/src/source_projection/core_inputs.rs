@@ -410,6 +410,8 @@ pub(super) struct SnapshotInput {
     identity: OnceLock<String>,
     prepared: OnceLock<Result<Arc<PreparedSource>, String>>,
     plain_java_output: OnceLock<Option<Vec<u8>>>,
+    static_text_output: OnceLock<Option<Vec<u8>>>,
+    rendered_variants: std::sync::RwLock<std::collections::HashMap<Vec<u8>, Arc<[u8]>>>,
     header: Vec<super::directive_scanner::ProjectFileDirective>,
 }
 
@@ -420,6 +422,8 @@ impl SnapshotInput {
             identity: OnceLock::new(),
             prepared: OnceLock::new(),
             plain_java_output: OnceLock::new(),
+            static_text_output: OnceLock::new(),
+            rendered_variants: std::sync::RwLock::new(std::collections::HashMap::new()),
             header: Vec::new(),
         }
     }
@@ -612,15 +616,14 @@ pub(super) fn collect_core_artifacts_from_files(
             .get(&selected.input)
             .ok_or_else(|| eyre::eyre!("missing captured input {}", selected.input))?;
         total = add_to_budget(total, file.bytes.len() as u64)?;
-        let artifact = render_core_input_with(
+        let artifact = render_core_input_from_snapshot(
             output,
             selected,
-            file.bytes.clone(),
+            file,
             context,
             &bindings,
             &context_identity,
             (is_java(output) || selected.template).then(|| file.identity()),
-            |source| file.prepare(source),
         )
         .wrap_err_with(|| format!("rendering {output}"))?;
         total = add_to_budget(total, artifact.output_bytes.len() as u64)?;
@@ -756,6 +759,102 @@ pub(super) fn render_core_input_with(
     })
 }
 
+fn render_core_input_from_snapshot(
+    output: &str,
+    selected: &SelectedCoreInput,
+    file: &SnapshotInput,
+    context: &ProjectionContext,
+    bindings: &Bindings,
+    context_identity: &str,
+    source_identity: Option<&str>,
+) -> Result<ProjectedArtifact> {
+    validate_output_path(output)?;
+    validate_output_path(&selected.input)?;
+    ensure!(
+        file.bytes.len() as u64 <= MAX_CORE_FILE_BYTES,
+        "core input exceeds byte limit"
+    );
+    if !is_java(output)
+        && !selected.template
+        && let Ok(text) = from_utf8(&file.bytes)
+        && !text.contains('\0')
+    {
+        ensure!(
+            !super::directive_scanner::contains_directive(text),
+            "template directives appeared after file selection: {}",
+            selected.input
+        );
+    }
+    let prepared = prepare_core_template(output, selected, &file.bytes, |s| file.prepare(s))?;
+    let output_bytes = render_output_bytes(
+        output,
+        selected,
+        &file.bytes,
+        prepared.as_deref(),
+        bindings,
+        Some(file),
+    )?
+    .into_owned();
+    let source_path = authored_input_path(&selected.input);
+    let related_references = if let Some(prepared) = prepared {
+        let source_identity = match source_identity {
+            Some(identity) => Cow::Borrowed(identity),
+            None => Cow::Owned(sha256(&file.bytes)),
+        };
+        Some(super::reference_annotations::from_prepared(
+            &prepared,
+            &source_path,
+            &source_identity,
+            context,
+            bindings,
+            context_identity,
+        )?)
+    } else {
+        None
+    };
+    Ok(ProjectedArtifact {
+        related_references,
+        source_path,
+        source_bytes: file.bytes.clone(),
+        output_bytes,
+        overlay: None,
+    })
+}
+
+pub(super) fn render_snapshot_output_bytes<'a>(
+    output: &str,
+    selected: &SelectedCoreInput,
+    file: &'a SnapshotInput,
+    bindings: &Bindings,
+) -> Result<Cow<'a, [u8]>> {
+    validate_output_path(output)?;
+    validate_output_path(&selected.input)?;
+    ensure!(
+        file.bytes.len() as u64 <= MAX_CORE_FILE_BYTES,
+        "core input exceeds byte limit"
+    );
+    if !is_java(output)
+        && !selected.template
+        && let Ok(text) = from_utf8(&file.bytes)
+        && !text.contains('\0')
+    {
+        ensure!(
+            !super::directive_scanner::contains_directive(text),
+            "template directives appeared after file selection: {}",
+            selected.input
+        );
+    }
+    let prepared = prepare_core_template(output, selected, &file.bytes, |s| file.prepare(s))?;
+    render_output_bytes(
+        output,
+        selected,
+        &file.bytes,
+        prepared.as_deref(),
+        bindings,
+        Some(file),
+    )
+}
+
 fn prepare_core_template(
     output: &str,
     selected: &SelectedCoreInput,
@@ -776,7 +875,7 @@ fn render_output_bytes<'a>(
     bytes: &'a [u8],
     prepared: Option<&PreparedSource>,
     bindings: &Bindings,
-    plain_java_output: Option<&'a OnceLock<Option<Vec<u8>>>>,
+    snapshot_cache: Option<&'a SnapshotInput>,
 ) -> Result<Cow<'a, [u8]>> {
     let Some(prepared) = prepared else {
         return Ok(Cow::Borrowed(bytes));
@@ -788,18 +887,55 @@ fn render_output_bytes<'a>(
         &bytes[..0]
     };
     let java = is_java(output);
-    if java
-        && let Some(cache) = plain_java_output
-        && let Some(output) = cache.get_or_init(|| match prepared {
-            PreparedSource::Identity(text)
-                if !text.contains(crate::sfm_template::INTERPOLATION_PREFIX) =>
-            {
-                Some(super::inputs::java_with_banner(bom, text))
+    if let Some(cache) = snapshot_cache {
+        if java {
+            if let Some(cached) = cache.plain_java_output.get_or_init(|| {
+                prepared
+                    .static_body()
+                    .map(|body| super::inputs::java_with_banner(bom, &body))
+            }) {
+                return Ok(Cow::Borrowed(cached));
             }
-            _ => None,
-        })
-    {
-        return Ok(Cow::Borrowed(output));
+        } else if !base64_output
+            && let Some(cached) = cache.static_text_output.get_or_init(|| {
+                prepared.static_body().map(|body| {
+                    if bom.is_empty() {
+                        body.into_owned().into_bytes()
+                    } else {
+                        [bom, body.as_bytes()].concat()
+                    }
+                })
+            })
+        {
+            return Ok(Cow::Borrowed(cached));
+        }
+
+        if !base64_output
+            && let Some(mut memo_key) = prepared.body_memoization_key(bindings)
+        {
+            memo_key.push(u8::from(java));
+            if let Ok(variants) = cache.rendered_variants.read()
+                && let Some(cached) = variants.get(&memo_key)
+            {
+                return Ok(Cow::Owned(cached.to_vec()));
+            }
+            let rendered = prepared
+                .render(bindings)
+                .wrap_err_with(|| format!("cannot render core text `{}`", selected.input))?;
+            let rendered_bytes = if java {
+                super::inputs::java_with_banner(bom, &rendered)
+            } else if bom.is_empty() {
+                rendered.into_bytes()
+            } else {
+                [bom, rendered.as_bytes()].concat()
+            };
+            if let Ok(mut variants) = cache.rendered_variants.write() {
+                variants
+                    .entry(memo_key)
+                    .or_insert_with(|| Arc::from(rendered_bytes.as_slice()));
+            }
+            return Ok(Cow::Owned(rendered_bytes));
+        }
     }
     let rendered = prepared
         .render(bindings)
@@ -843,7 +979,7 @@ pub(super) fn collect_core_output_bytes<'a>(
             &file.bytes,
             prepared.as_deref(),
             &bindings,
-            Some(&file.plain_java_output),
+            Some(file),
         )
         .wrap_err_with(|| format!("rendering {output}"))?;
         total = add_to_budget(total, bytes.len() as u64)?;

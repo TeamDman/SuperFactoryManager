@@ -33,6 +33,10 @@ pub(crate) fn verify(
     jobs: usize,
     cancel: &CancellationToken,
 ) -> Result<MatrixReport> {
+    let _watchdog = crate::duration_watchdog::DurationWatchdogGuard::start(
+        "source project verify",
+        crate::duration_watchdog::expected_duration_for_phase("verify_matrix"),
+    );
     let start = Instant::now();
     let catalog = CoreCatalog::load(repo, invocation)?;
     let keys = catalog.catalog.0.keys().cloned().collect::<Vec<_>>();

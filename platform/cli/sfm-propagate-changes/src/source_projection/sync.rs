@@ -240,13 +240,32 @@ pub(crate) fn sync_catalog_selection(
     identity.validate()?;
     let destination_root = absolute_root(destination_root)?;
     inspect_root(&destination_root)?;
+    let mut checked_parents = std::collections::HashSet::new();
+    for path in artifacts.keys() {
+        if let Some((parent, _)) = path.rsplit_once('/')
+            && checked_parents.insert(parent)
+        {
+            inspect_output_parents(&destination_root, path)?;
+        }
+    }
+    use rayon::prelude::*;
+    let entries: Vec<(&String, &ProjectedArtifact)> = artifacts.iter().collect();
+    let comparisons = entries
+        .par_iter()
+        .map(|(path, artifact)| -> Result<(&str, u8)> {
+            match read_regular_file_if_present(&destination_root.join(path))? {
+                Some(bytes) if bytes == artifact.output_bytes => Ok((path.as_str(), 0)),
+                Some(_) => Ok((path.as_str(), 1)),
+                None => Ok((path.as_str(), 2)),
+            }
+        })
+        .collect::<Result<Vec<_>>>()?;
     let mut report = SyncReport::default();
-    for (path, artifact) in artifacts {
-        inspect_output_parents(&destination_root, path)?;
-        match read_regular_file_if_present(&destination_root.join(path))? {
-            Some(bytes) if bytes == artifact.output_bytes => report.unchanged.push(path.clone()),
-            Some(_) => report.updated.push(path.clone()),
-            None => report.created.push(path.clone()),
+    for (path, status) in comparisons {
+        match status {
+            0 => report.unchanged.push(path.to_owned()),
+            1 => report.updated.push(path.to_owned()),
+            _ => report.created.push(path.to_owned()),
         }
     }
     report.removed = existing_omitted_outputs(&destination_root, omitted.iter())?;

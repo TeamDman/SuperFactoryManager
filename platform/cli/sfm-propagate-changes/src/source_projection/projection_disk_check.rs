@@ -8,6 +8,7 @@ use crate::cancellation::CancellationToken;
 use eyre::Result;
 use eyre::WrapErr;
 use eyre::ensure;
+use rayon::prelude::*;
 use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
@@ -15,6 +16,7 @@ use std::collections::HashSet;
 use std::fs;
 use std::io::Read;
 use std::path::Path;
+use std::path::PathBuf;
 
 pub(super) struct OutputTree {
     directories: HashSet<String>,
@@ -61,7 +63,7 @@ impl OutputTree {
     ) -> Result<()> {
         let mut seen = HashSet::with_capacity(artifacts.len());
         let mut differences = BTreeSet::new();
-        let mut actual = Vec::new();
+        let mut to_verify: Vec<(PathBuf, &str, &[u8])> = Vec::with_capacity(artifacts.len());
         let mut directories = Vec::new();
         if root.try_exists()? {
             directories.push(root.to_owned());
@@ -105,7 +107,9 @@ impl OutputTree {
                 let kind = entry.file_type()?;
                 // Windows supplies no-follow attributes in the same directory enumeration.
                 #[cfg(windows)]
-                let reparse = is_reparse(&entry.metadata()?);
+                let metadata = entry.metadata()?;
+                #[cfg(windows)]
+                let reparse = is_reparse(&metadata);
                 #[cfg(not(windows))]
                 let reparse = kind.is_symlink();
                 if known_dir {
@@ -120,15 +124,12 @@ impl OutputTree {
                         "source projection path is not a regular non-reparse file: {path}"
                     );
                     seen.insert(key.as_str());
-                    actual.clear();
-                    let limit = expected.len() as u64 + 1;
-                    open_nofollow(&absolute)?
-                        .take(limit)
-                        .read_to_end(&mut actual)
-                        .wrap_err_with(|| format!("cannot read generated output {path}"))?;
-                    if actual.as_slice() != expected.as_ref() {
-                        differences.insert(path.to_owned());
+                    #[cfg(windows)]
+                    if metadata.len() != expected.len() as u64 {
+                        differences.insert(key.clone());
+                        continue;
                     }
+                    to_verify.push((absolute, key.as_str(), expected.as_ref()));
                 } else if excluded {
                     ensure!(
                         kind.is_file() && !reparse,
@@ -144,6 +145,24 @@ impl OutputTree {
                 }
             }
         }
+        let mismatched = to_verify
+            .par_iter()
+            .map_init(Vec::new, |actual, (absolute, key, expected)| -> Result<Option<String>> {
+                cancel.bail_if_cancelled()?;
+                actual.clear();
+                let limit = expected.len() as u64 + 1;
+                open_nofollow(absolute)?
+                    .take(limit)
+                    .read_to_end(actual)
+                    .wrap_err_with(|| format!("cannot read generated output {key}"))?;
+                if actual.as_slice() != *expected {
+                    Ok(Some((*key).to_owned()))
+                } else {
+                    Ok(None)
+                }
+            })
+            .collect::<Result<Vec<_>>>()?;
+        differences.extend(mismatched.into_iter().flatten());
         differences.extend(
             artifacts
                 .keys()

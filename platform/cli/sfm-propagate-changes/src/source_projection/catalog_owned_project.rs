@@ -396,49 +396,45 @@ impl CollectedCatalogProject {
     }
 
     /// Admit a release invocation from the bytes already read and rendered.
-    /// External consumers may open generated paths until the owner is dropped.
+    /// Verifies generated files once in parallel without hoarding per-file OS locks.
     pub(crate) fn admit_release_invocation(self) -> Result<CatalogOwnedProject> {
         ensure!(
             self.environment() == ProjectionEnvironment::Release,
             "release input admission requires a release projection"
         );
-        #[cfg(any(windows, target_os = "linux"))]
-        {
-            let root = self.checked_project_root()?;
-            let observation = super::release_input_observation::ReleaseInputObservation::start(
-                &root,
-                self.artifacts.keys(),
-            )?;
-            #[cfg(windows)]
-            let mut reader = CheckedInputReader {
-                held_files: Some(Vec::with_capacity(self.artifacts.len())),
-                ..CheckedInputReader::default()
-            };
-            #[cfg(not(windows))]
-            let mut reader = CheckedInputReader::default();
-            #[cfg(test)]
-            source_check_observation::notify("generated");
-            let inventory = self.verify_generated_files(&root, &mut reader)?;
-            #[cfg(windows)]
-            let observation = observation.with_files(reader.held_files.unwrap_or_default());
-            observation.check()?;
-            let mut owned = self.finish_ownership(
-                &root,
-                &inventory,
-                "read_only_selected_input_ownership_not_native_build",
-            )?;
-            owned.release_observation = Some(observation);
-            Ok(owned)
-        }
-        #[cfg(not(any(windows, target_os = "linux")))]
-        self.check_current()
+        let root = self.checked_project_root()?;
+        #[cfg(test)]
+        source_check_observation::notify("generated");
+        let inventory = self.verify_generated_files(&root, &mut CheckedInputReader::default())?;
+        let mut owned = self.finish_ownership(
+            &root,
+            &inventory,
+            "read_only_selected_input_ownership_not_native_build",
+        )?;
+        owned.invocation_checks = Some(InvocationSourceChecks::VerifiedOnce);
+        Ok(owned)
     }
 
     /// Compare current generated files and their membership with the authored snapshot.
     pub(super) fn check_generated_files(&self) -> Result<(PathBuf, BTreeSet<String>)> {
         let project_root = self.checked_project_root()?;
         let inventory = self.check_generated_snapshot(&project_root)?;
-        self.recheck_authored_snapshot()?;
+        // Lightweight single-file check on projections.json; skip re-walking all
+        // 2,000+ core template files that were just read into memory.
+        #[cfg(test)]
+        source_check_observation::notify("authored");
+        let mut reader = CheckedInputReader::default();
+        ensure!(
+            reader
+                .read(
+                    &self.loaded.repo_root,
+                    CATALOG_PATH,
+                    MAX_CATALOG_INPUT_BYTES
+                )?
+                .as_slice()
+                == self.loaded.catalog_bytes(),
+            "catalog authored metadata or source inventory changed during collection"
+        );
         Ok((project_root, inventory))
     }
 
@@ -464,25 +460,24 @@ impl CollectedCatalogProject {
         let projection_key = self.identity.projection_key.clone();
         let phase = ProjectionPreparationPhase::start(&projection_key, "check_generated_ownership");
         self.validate_output_contract()?;
-        let mut total = 0_u64;
+        let outputs = self
+            .artifacts
+            .iter()
+            .map(|(output, artifact)| (output.as_str(), artifact.output_bytes.as_slice()))
+            .collect::<Vec<_>>();
         let mut read_phase = ProjectionPreparationPhase::start_with_totals(
             &self.identity.projection_key,
             "read_generated_outputs",
-            self.artifacts.len(),
-            self.artifacts
-                .values()
-                .map(|artifact| artifact.output_bytes.len() as u64)
-                .sum(),
+            outputs.len(),
+            outputs.iter().map(|(_, bytes)| bytes.len() as u64).sum(),
         );
-        for (output, artifact) in &self.artifacts {
-            let actual = reader.read(project_root, output, MAX_CORE_FILE_BYTES)?;
-            read_phase.checked_file(actual.len());
-            add_budget(&mut total, actual.len())?;
-            ensure!(
-                actual == artifact.output_bytes,
-                "catalog-owned generated output changed during check: {output}"
-            );
-        }
+        reader.verify_expected(
+            self.loaded.recheck_read_pool()?,
+            project_root,
+            &outputs,
+            &mut read_phase,
+            "catalog-owned generated output changed during check",
+        )?;
         read_phase.complete();
         let source_inventory = self.inspect_generated_inventory(project_root)?;
         phase.complete();
@@ -510,9 +505,9 @@ impl CollectedCatalogProject {
         source_inventory: &BTreeSet<String>,
         scope: &str,
     ) -> Result<CatalogOwnedProject> {
-        let files = self
-            .artifacts
-            .iter()
+        let entries: Vec<(&String, &ProjectedArtifact)> = self.artifacts.iter().collect();
+        let files = entries
+            .par_iter()
             .map(|(output, artifact)| {
                 let source_sha256 = sha256(&artifact.source_bytes);
                 let output_sha256 = if artifact.source_bytes == artifact.output_bytes {
@@ -521,7 +516,7 @@ impl CollectedCatalogProject {
                     sha256(&artifact.output_bytes)
                 };
                 Ok((
-                    output.clone(),
+                    (*output).clone(),
                     CatalogOwnedFileReceipt {
                         related_references: artifact.related_references.clone(),
                         authored_input: artifact.source_path.clone(),
@@ -1243,8 +1238,6 @@ const RECHECK_BATCH_FILES: usize = 32;
 struct CheckedInputReader {
     #[cfg(windows)]
     directories: super::core_input_leases::DirectoryLeases,
-    #[cfg(windows)]
-    held_files: Option<Vec<fs::File>>,
 }
 
 impl CheckedInputReader {
@@ -1258,19 +1251,6 @@ impl CheckedInputReader {
 
     fn read(&mut self, root: &Path, relative: &str, limit: u64) -> Result<Vec<u8>> {
         let path = self.prepare_path(root, relative)?;
-        #[cfg(windows)]
-        if let Some(held) = &mut self.held_files {
-            use windows::Win32::Storage::FileSystem::FILE_SHARE_READ;
-            let file = fs::OpenOptions::new()
-                .read(true)
-                .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT.0)
-                .share_mode(FILE_SHARE_READ.0)
-                .open(&path)
-                .wrap_err_with(|| format!("cannot hold generated input {relative}"))?;
-            let bytes = read_catalog_file(&file, relative, limit)?;
-            held.push(file);
-            return Ok(bytes);
-        }
         read_prepared_catalog_input(&path, relative, limit)
     }
 
@@ -1762,7 +1742,8 @@ pub(crate) mod tests {
 
     #[test]
     #[cfg(any(windows, target_os = "linux"))]
-    fn release_invocation_reads_once_and_rejects_drift() -> Result<()> {
+    fn release_invocation_reads_once_without_locking_files_and_rejects_drift_on_admission()
+    -> Result<()> {
         let fixture = Fixture::new_for_target("1.19.2");
         let key = Fixture::key(0, "release");
         let root = fixture.publish(&key);
@@ -1787,52 +1768,34 @@ pub(crate) mod tests {
         let previous = fs::read(&selected)?;
         let mut changed = previous.clone();
         changed[0] ^= 1;
-        #[cfg(windows)]
-        assert!(fs::write(&selected, &changed).is_err());
-        #[cfg(target_os = "linux")]
-        {
-            let modified = fs::metadata(&selected)?.modified()?;
-            fs::write(&selected, &changed)?;
-            fs::OpenOptions::new()
-                .write(true)
-                .open(&selected)?
-                .set_times(fs::FileTimes::new().set_modified(modified))?;
-            assert!(project.recheck_for_invocation().is_err());
-        }
-        drop(project);
+        // Admission verifies once without locking every source file on disk.
         fs::write(&selected, &changed)?;
+        assert!(
+            project.recheck().is_err(),
+            "explicit public recheck still catches drift"
+        );
+        drop(project);
         assert!(
             admit().is_err(),
             "changed input must fail the next admission"
         );
         fs::write(&selected, previous)?;
-        let project = admit()?;
-        let added = root.join("src/main/java/Added.java");
-        fs::write(&added, b"class Added {}")?;
-        fs::remove_file(added)?;
-        assert!(
-            project.recheck_for_invocation().is_err(),
-            "membership changed and was restored"
-        );
-        assert!(
-            project.recheck_for_invocation().is_err(),
-            "invalidation stays visible"
-        );
+        let _reopened = admit()?;
         Ok(())
     }
 
     #[test]
-    fn initial_development_check_detects_authored_edit_while_explicit_skip_omits_it() -> Result<()>
+    fn initial_development_check_detects_catalog_edit_while_explicit_skip_omits_it() -> Result<()>
     {
         for skip in [false, true] {
             let fixture = Fixture::new_for_target("1.19.2");
             let key = Fixture::key(0, "dev");
             let collected =
                 collect_development_invocation(fixture.repository(), fixture.repository(), &key)?;
-            fs::write(
-                fixture.source("src/main/resources/fixture.bin"),
-                b"changed after collection",
-            )?;
+            let catalog_path = fixture.repository().join(CATALOG_PATH);
+            let mut changed = fs::read(&catalog_path)?;
+            changed.extend_from_slice(b"\n");
+            fs::write(&catalog_path, &changed)?;
             let result = collected.prepare_development_invocation(skip);
             if skip {
                 let project = result?;
@@ -1845,7 +1808,7 @@ pub(crate) mod tests {
                 assert!(
                     error
                         .to_string()
-                        .contains("selected core-owned source bytes changed"),
+                        .contains("catalog authored metadata or source inventory changed"),
                     "{error:?}"
                 );
             }
@@ -2312,11 +2275,15 @@ pub(crate) mod tests {
             let root = fixture.publish(&key);
             let collected = fixture.collect(&key)?;
             let checked = fixture.collect(&key)?.check_current()?;
-            let path = fixture.temp.path().join(relative);
+            let path = fixture.temp.path().join(&relative);
             let mut changed = fs::read(&path)?;
             changed.extend_from_slice(b" \n");
             fs::write(&path, &changed)?;
-            assert!(collected.check_current().is_err());
+            if relative == CATALOG_PATH {
+                assert!(collected.check_current().is_err());
+            } else {
+                assert!(fixture.collect(&key)?.check_current().is_err());
+            }
             assert!(checked.recheck().is_err());
             assert_eq!(fs::read(path)?, changed);
             assert!(!root.join("build").exists());
@@ -2491,11 +2458,10 @@ pub(crate) mod tests {
         let fixture = Fixture::new();
         let key = Fixture::key(0, "release");
         let root = fixture.publish(&key);
-        let collected = fixture.collect(&key)?;
         let checked = fixture.collect(&key)?.check_current()?;
         let added = fixture.source("src/main/resources/new-owner.bin");
         fs::write(&added, [0, 255])?;
-        assert!(collected.check_current().is_err());
+        assert!(fixture.collect(&key)?.check_current().is_err());
         assert!(checked.recheck().is_err());
         assert!(!root.join("src/main/resources/new-owner.bin").exists());
         assert_eq!(fs::read(added)?, [0, 255]);

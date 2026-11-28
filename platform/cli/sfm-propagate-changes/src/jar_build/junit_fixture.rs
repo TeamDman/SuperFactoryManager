@@ -49,8 +49,6 @@ struct FixtureObservation {
     ancestors: source_projection::core_input_leases::DirectoryLeases,
     #[cfg(any(windows, target_os = "linux"))]
     trees: Vec<source_projection::release_input_observation::ReleaseInputObservation>,
-    #[cfg(windows)]
-    held_files: Vec<fs::File>,
     absent: Vec<PathBuf>,
 }
 
@@ -89,8 +87,6 @@ impl FixtureObservation {
             bytes.len() as u64 == metadata.len(),
             "JUnit fixture file changed while being read"
         );
-        #[cfg(windows)]
-        self.held_files.push(file);
         Ok(bytes)
     }
 

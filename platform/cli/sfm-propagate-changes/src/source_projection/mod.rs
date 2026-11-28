@@ -143,6 +143,23 @@ impl PreparedSource {
         }
     }
 
+    fn static_body(&self) -> Option<std::borrow::Cow<'_, str>> {
+        match self {
+            Self::Identity(text) if !text.contains(crate::sfm_template::INTERPOLATION_PREFIX) => {
+                Some(std::borrow::Cow::Borrowed(text))
+            }
+            Self::Template(template) => template.static_body_text().map(std::borrow::Cow::Owned),
+            Self::Identity(_) => None,
+        }
+    }
+
+    fn body_memoization_key(&self, bindings: &Bindings) -> Option<Vec<u8>> {
+        match self {
+            Self::Template(template) => template.body_memoization_key(bindings),
+            Self::Identity(_) => None,
+        }
+    }
+
     fn render(&self, bindings: &Bindings) -> Result<String> {
         match self {
             Self::Identity(text) => bindings.interpolate(text),
