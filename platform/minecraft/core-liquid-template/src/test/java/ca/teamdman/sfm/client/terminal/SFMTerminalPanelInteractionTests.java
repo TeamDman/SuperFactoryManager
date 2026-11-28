@@ -1,9 +1,7 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_actions and features.terminal_clipboard and features.terminal_focus_gestures %}
-{% project_file_if features.terminal_host_escape and features.terminal_keyboard_input and features.terminal_paste_confirmation %}
-{% project_file_if features.terminal_presentation_actions and features.terminal_properties and features.terminal_remote %}
-{% project_file_if features.terminal_repl_actions and features.terminal_server_lifecycle and features.terminal_tuning_actions %}
-{% project_file_if features.workspace_panel_measurement and features.workspace_panels and features.workspace_widget_hosts %}
+{% project_file_if features.dev_core and features.dev_119 %}
+{% project_file_if features.dev_119 %}
+{% project_file_if features.dev_119 and features.dev_core %}
 package ca.teamdman.sfm.client.terminal;
 
 import ca.teamdman.sfm.client.screen.workspace.SFMScreenPanelBounds;

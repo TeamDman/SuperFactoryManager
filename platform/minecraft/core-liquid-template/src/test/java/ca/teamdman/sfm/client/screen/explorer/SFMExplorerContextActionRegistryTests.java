@@ -1,7 +1,7 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.clipboard_action_commands %}
-{% project_file_if features.command_palette or features.release_review or features.workspace_panel_actions or features.workspace_toast_actions %}
-{% project_file_if features.client_control_cli or features.explorer_compaction or features.explorer_navigation or features.explorer_search or features.file_explorer or features.java_symbols or features.registry_explorer or features.release_review or features.workspace_counterfactuals %}
+{% project_file_if features.dev_119 %}
+{% project_file_if features.dev_core or features.dev_119 %}
+{% project_file_if features.dev_119 or features.dev_explorer_editor %}
 package ca.teamdman.sfm.client.screen.explorer;
 
 import ca.teamdman.sfm.client.action.SFMClientActionContext;
@@ -21,7 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class SFMExplorerContextActionRegistryTests {
-{% if features.release_review %}
+{% if features.dev_119 %}
     @Test
     void expandableReviewFileRetainsPlainWritableAndReadOnlyOpenActions() {
         SFMPath path = SFMPath.fromNative(Path.of("reviews", "candidate.sfm-review.json"));
@@ -78,7 +78,7 @@ class SFMExplorerContextActionRegistryTests {
                 "body"
         );
         return new SFMExplorerContextActionProvider.Request(
-{% if features.workspace_panels %}
+{% if features.dev_core %}
                 new SFMClientActionContext(null, () -> true, null),
 {% else %}
                 new SFMClientActionContext(null, () -> true),

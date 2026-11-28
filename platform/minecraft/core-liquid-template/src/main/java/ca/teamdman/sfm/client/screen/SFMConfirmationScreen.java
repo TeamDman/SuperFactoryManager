@@ -5,7 +5,7 @@ import net.minecraft.client.gui.screens.ConfirmScreen;
 {% case minecraft_version %}
 {% when "26.1.2" %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.confirmation_review_callbacks %}
+{% if features.dev_119 %}
 import net.minecraft.client.gui.components.Button;
 {% else %}
 {% endif %}
@@ -15,7 +15,7 @@ import net.minecraft.network.chat.MutableComponent;
 {% case minecraft_version %}
 {% when "26.1.2" %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.confirmation_review_callbacks %}
+{% if features.dev_119 %}
 import java.util.function.Consumer;
 import java.util.concurrent.atomic.AtomicBoolean;
 {% else %}
@@ -31,7 +31,7 @@ public class SFMConfirmationScreen extends ConfirmScreen {
     private final int delay;
 
 {% when "1.19.2", "1.19.4" %}
-{% if features.confirmation_review_callbacks %}
+{% if features.dev_119 %}
     private Consumer<Boolean> choice;
     private int remainingDelay;
 
@@ -50,7 +50,7 @@ public class SFMConfirmationScreen extends ConfirmScreen {
 {% case minecraft_version %}
 {% when "26.1.2" %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.confirmation_review_callbacks %}
+{% if features.dev_119 %}
         this(callback, () -> {}, confirmTitle, confirmMessage, confirmYes, confirmNo, delay);
     }
 
@@ -82,7 +82,7 @@ public class SFMConfirmationScreen extends ConfirmScreen {
                     }
                 },
 {% when "1.19.2", "1.19.4" %}
-{% if features.confirmation_review_callbacks %}
+{% if features.dev_119 %}
                 choice::accept,
 {% else %}
                 confirmedYes -> {
@@ -109,7 +109,7 @@ public class SFMConfirmationScreen extends ConfirmScreen {
 {% when "26.1.2" %}
         this.delay = delay;
 {% when "1.19.2", "1.19.4" %}
-{% if features.confirmation_review_callbacks %}
+{% if features.dev_119 %}
         this.choice = choice;
         setDelay(delay);
 {% else %}
@@ -129,7 +129,7 @@ public class SFMConfirmationScreen extends ConfirmScreen {
     }
 
 {% when "1.19.2", "1.19.4" %}
-{% if features.confirmation_review_callbacks %}
+{% if features.dev_119 %}
     private static Consumer<Boolean> decision(Runnable accepted, Runnable cancelled) {
         AtomicBoolean decided = new AtomicBoolean();
         return yes -> {

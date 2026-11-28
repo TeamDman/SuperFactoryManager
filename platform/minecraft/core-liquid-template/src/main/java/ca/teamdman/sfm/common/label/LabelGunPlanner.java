@@ -1,7 +1,7 @@
 package ca.teamdman.sfm.common.label;
 
 import ca.teamdman.sfm.common.blockentity.ManagerBlockEntity;
-{% if features.client_manager %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.common.blockentity.ClientManagerBlockEntity;
 {% else %}
 {% endif %}
@@ -49,7 +49,7 @@ public class LabelGunPlanner {
             );
         }
 
-{% if features.client_manager %}
+{% if features.dev_119 %}
         if (!msg.isTargetManagerModifierActive()
             && level.getBlockEntity(msg.pos()) instanceof ClientManagerBlockEntity clientManager) {
             return new LabelGunClientManagerPushOrPullAction(player, msg, gunStack, clientManager);

@@ -1,5 +1,5 @@
-{% project_file_if features.legacy_comment_review or targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.release_review or features.review_sessions or targets.mc_1_20 or targets.mc_1_20_1 or targets.mc_1_20_2 or targets.mc_1_20_3 or targets.mc_1_20_4 or targets.mc_1_21_0 or targets.mc_1_21_1 or targets.mc_26_1_2 %}
+{% project_file_if features.dev_legacy_review or targets.mc_1_19_2 or targets.mc_1_19_4 %}
+{% project_file_if features.dev_119 or targets.mc_1_20 or targets.mc_1_20_1 or targets.mc_1_20_2 or targets.mc_1_20_3 or targets.mc_1_20_4 or targets.mc_1_21_0 or targets.mc_1_21_1 or targets.mc_26_1_2 %}
 package ca.teamdman.sfm.client.screen.review.comment;
 
 import java.util.ArrayList;
@@ -21,7 +21,7 @@ public final class SFMFixtureReviewCommentDataSource implements SFMReviewComment
         comments.add(comment("diff-rename","#modified #renamed oldName → newName; audit() was added.","diff_engine · fixture:line-range",
                 List.of(new RangeView(BEFORE,20,57),new RangeView(AFTER,20,74)),EvaluationStatus.RESOLVED_EXACTLY));
         styles.add(new StyleRuleView("approved-background",List.of("#approved"),10,null,0x5522AA44,null,null,true));
-{% if features.legacy_comment_review %}
+{% if features.dev_legacy_review %}
         styles.add(new StyleRuleView("needs-change-underline",List.of("#needs-change"),50,null,null,0xFFFFAA00,0xFFFFAA00,true));
         styles.add(new StyleRuleView("problem-underline",List.of("#problem"),100,0xFFFF7777,0x55441111,0xFFFF5555,0xFFFF5555,true));
 {% else %}
@@ -43,7 +43,7 @@ public final class SFMFixtureReviewCommentDataSource implements SFMReviewComment
                         new LegacyRow("body","REVIEWED","APPROVED","FORBIDDEN")));
     }
     @Override public String createLiteralComment(String text,List<RangeView> ranges){String id="human-"+nextId++;comments.add(comment(id,text,"human · in-game reviewer",List.copyOf(ranges),EvaluationStatus.RESOLVED_EXACTLY));return id;}
-{% if features.legacy_comment_review %}
+{% if features.dev_legacy_review %}
     @Override public void editComment(String id,String text){replace(id,c->new CommentView(c.id(),text,c.provenance(),c.archived(),c.ranges(),c.evaluationStatus()));}
     @Override public void archiveComment(String id){replace(id,c->new CommentView(c.id(),c.text(),c.provenance(),true,c.ranges(),c.evaluationStatus()));}
 {% else %}
@@ -51,7 +51,7 @@ public final class SFMFixtureReviewCommentDataSource implements SFMReviewComment
     @Override public void archiveComment(String id){replace(id,c->new CommentView(c.id(),c.text(),c.provenance(),true,c.candidate(),c.targetLabel(),c.ranges(),c.evaluationStatus()));}
 {% endif %}
     @Override public void updateStyleColour(String id,StyleChannel channel,int argb){
-{% if features.legacy_comment_review %}
+{% if features.dev_legacy_review %}
         for(int i=0;i<styles.size();i++) if(styles.get(i).id().equals(id)){StyleRuleView s=styles.get(i);styles.set(i,new StyleRuleView(s.id(),s.requiredHashtags(),s.priority(),replace(channel,StyleChannel.FOREGROUND,s.foreground(),argb),replace(channel,StyleChannel.BACKGROUND,s.background(),argb),replace(channel,StyleChannel.UNDERLINE,s.underline(),argb),replace(channel,StyleChannel.GUTTER,s.gutter(),argb),s.enabled()));return;}
 {% else %}
         for(int i=0;i<styles.size();i++) if(styles.get(i).id().equals(id)){StyleRuleView s=styles.get(i);styles.set(i,new StyleRuleView(s.id(),s.requiredHashtags(),s.priority(),replace(channel,StyleChannel.FOREGROUND,s.foreground(),argb),replace(channel,StyleChannel.BACKGROUND,s.background(),argb),replace(channel,StyleChannel.UNDERLINE,s.underline(),argb),s.gutterMarker(),s.enabled()));return;}

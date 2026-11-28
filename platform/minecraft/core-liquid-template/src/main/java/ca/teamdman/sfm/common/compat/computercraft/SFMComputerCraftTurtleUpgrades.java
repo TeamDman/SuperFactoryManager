@@ -1,4 +1,4 @@
-{% project_file_if features.computercraft %}
+{% project_file_if features.dev_core %}
 package ca.teamdman.sfm.common.compat.computercraft;
 
 import ca.teamdman.sfm.SFM;

@@ -1,5 +1,5 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.release_review %}
+{% project_file_if features.dev_119 %}
 package ca.teamdman.sfm.client.review.release_review;
 
 import ca.teamdman.sfm.client.explorer.SFMPath;
@@ -9,7 +9,7 @@ import ca.teamdman.sfm.client.review.session.SFMReviewSessionV1Kernel;
 import ca.teamdman.sfm.client.text_editor.SFMTextDocumentPosition;
 import ca.teamdman.sfm.client.text_editor.SFMTextDocumentRange;
 import ca.teamdman.sfm.client.text_editor.SFMTextDocumentSelection;
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.text_editor.SFMTextDocumentSnapshot;
 {% endif %}
 
@@ -74,7 +74,7 @@ public final class SFMReleaseReviewSelectionAdapter {
                     digestSha256(text.getBytes(StandardCharsets.UTF_8))
             );
         }
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
 
         /** Creates a witness from a ready editor snapshot without making it writable. */
         public static DocumentWitness fromSnapshot(

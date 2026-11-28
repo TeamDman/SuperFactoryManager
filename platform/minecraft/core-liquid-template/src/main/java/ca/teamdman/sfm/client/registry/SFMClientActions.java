@@ -1,11 +1,11 @@
-{% project_file_if features.client_actions %}
+{% project_file_if features.dev_core %}
 package ca.teamdman.sfm.client.registry;
 
 import ca.teamdman.sfm.SFM;
 import ca.teamdman.sfm.client.action.SFMClientAction;
 import ca.teamdman.sfm.client.action.SFMClientActionCommandTree;
 import ca.teamdman.sfm.client.action.SFMClientActionDispatcherCompiler;
-{% if features.client_program_actions %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.action.SFMClientActionDescriptor;
 import ca.teamdman.sfm.client.action.SFMClientProgramActionDispatcher;
 {% endif %}
@@ -34,7 +34,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-{% if features.client_program_actions %}
+{% if features.dev_119 %}
 import java.util.Optional;
 {% endif %}
 
@@ -71,7 +71,7 @@ public final class SFMClientActions {
         return REGISTRY_CREATOR.registry();
     }
 
-{% if features.client_program_actions %}
+{% if features.dev_119 %}
     /** Lookup for program adapters; registration alone does not grant machine access. */
     public static Optional<SFMClientActionDescriptor> programmaticDescriptor(ResourceLocation actionId) {
         SFMClientAction<?> action = registry().get(Objects.requireNonNull(actionId));

@@ -102,7 +102,7 @@ public class TestBarrelTankContainerMenu extends AbstractContainerMenu {
             TestBarrelTankBlockEntity blockEntity
     ) {
 {% if targets.mc_26_1_2 %}
-{% if features.test_barrel_constructor_delegation %}
+{% if features.dev_2612_only %}
 {% else %}
         FluidStacksResourceHandler tank = blockEntity.getTank();
 {% endif %}
@@ -112,7 +112,7 @@ public class TestBarrelTankContainerMenu extends AbstractContainerMenu {
                 inventory,
                 blockEntity,
 {% if targets.mc_26_1_2 %}
-{% if features.test_barrel_constructor_delegation %}
+{% if features.dev_2612_only %}
                 displayedFluid(blockEntity)
 {% else %}
                 tank.getResource(0).toStack(tank.getAmountAsInt(0))
@@ -123,7 +123,7 @@ public class TestBarrelTankContainerMenu extends AbstractContainerMenu {
         );
     }
 {% if targets.mc_26_1_2 %}
-{% if features.test_barrel_constructor_delegation %}
+{% if features.dev_2612_only %}
 
     private static FluidStack displayedFluid(TestBarrelTankBlockEntity blockEntity) {
         FluidStacksResourceHandler tank = blockEntity.getTank();

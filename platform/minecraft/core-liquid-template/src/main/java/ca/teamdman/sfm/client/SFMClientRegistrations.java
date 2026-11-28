@@ -1,35 +1,35 @@
-{% project_file_if features.canvas_text_editor or features.client_actions or features.client_manager_gui or features.client_overlay_scenes or features.client_program_consent or features.client_program_reads or features.command_history or features.context_actions or features.developer_tools or features.document_history or features.explorer_compaction or features.explorer_search or features.file_explorer or features.icon_rules or features.java_symbols or features.keyboard_profiles or features.manager_editor_actions or features.multiplayer_packets or features.packet_actions or features.registry_explorer or features.release_review or features.review_sessions or features.route_comparison or features.spatial_coverage or features.tooltip_mode_override or features.touch_display_terminal_mount or features.trajectory_panels or features.workspace_counterfactuals or features.workspace_lifecycle or features.workspace_panels %}
+{% project_file_if features.dev_core or features.dev_1192_only or features.dev_119 or features.dev_explorer_editor %}
 package ca.teamdman.sfm.client;
 
-{% if features.client_actions %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.action.SFMCommandPaletteActions;
 {% endif %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.client_actions %}
-{% if features.client_program_consent %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.action.SFMClientProgramConsentActions;
 {% endif %}
 {% endif %}
-{% if features.client_actions %}
-{% if features.client_program_reads %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.action.SFMClientProgramReadActions;
 {% endif %}
 {% endif %}
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1", "26.1.2" %}
 {% endcase %}
-{% if features.client_actions %}
-{% if features.developer_tools %}
+{% if features.dev_core %}
+{% if features.dev_core %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.developer_world_actions %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.action.SFMDeveloperActions;
 {% else %}
-{% if features.workspace_panel_actions %}
-{% if features.input_diagnostics_panel %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.action.SFMDeveloperActions;
 {% else %}
-{% if features.editor_document_panels and features.workspace_panel_reopening %}
+{% if features.dev_explorer_editor and features.dev_119 %}
 import ca.teamdman.sfm.client.action.SFMDeveloperActions;
 {% endif %}
 {% endif %}
@@ -42,95 +42,95 @@ import ca.teamdman.sfm.client.action.SFMDeveloperActions;
 {% endif %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.client_actions %}
-{% if features.document_history or features.editor_pointer_actions or features.editor_search %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.action.SFMDocumentHistoryActions;
 {% endif %}
 {% endif %}
-{% if features.client_actions %}
-{% if features.file_explorer or features.registry_explorer or features.explorer_search or features.explorer_compaction or features.explorer_navigation or features.java_symbols or features.release_review or features.workspace_counterfactuals or features.theme_preview_rules or features.clipboard_action_commands %}
+{% if features.dev_core %}
+{% if features.dev_explorer_editor or features.dev_119 %}
 import ca.teamdman.sfm.client.action.SFMExplorerActions;
 {% endif %}
 {% endif %}
-{% if features.client_actions %}
-{% if features.client_overlay_scenes %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.action.SFMOverlayActions;
 {% endif %}
 {% endif %}
-{% if features.client_actions %}
-{% if features.packet_actions %}
-{% if features.packet_transport_private or features.multiplayer_packets %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.action.SFMPacketActions;
 {% endif %}
 {% endif %}
 {% endif %}
-{% if features.client_actions %}
-{% if features.review_sessions or features.release_review %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.action.SFMReviewActions;
 {% endif %}
 {% endif %}
-{% if features.client_actions %}
-{% if features.route_comparison %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.action.SFMRouteComparisonActions;
 {% endif %}
 {% endif %}
-{% if features.client_actions %}
-{% if features.spatial_coverage %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.action.SFMSpatialActions;
 {% endif %}
 {% endif %}
-{% if features.client_actions %}
-{% if features.java_symbols or features.context_actions %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.action.SFMSymbolActions;
 {% endif %}
 {% endif %}
-{% if features.client_actions %}
-{% if features.touch_display_terminal_mount %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.action.SFMTerminalDisplayActions;
 {% endif %}
 {% endif %}
-{% if features.client_actions %}
-{% if features.tooltip_mode_override %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.action.SFMTooltipModeActions;
 {% endif %}
 {% endif %}
-{% if features.client_actions %}
-{% if features.trajectory_panels %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.action.SFMTrajectoryActions;
 {% endif %}
 {% endif %}
-{% if features.client_actions %}
-{% if features.workspace_counterfactuals %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.action.SFMWorkspaceCounterfactualActions;
 {% endif %}
 {% endif %}
-{% if features.client_actions %}
-{% if features.workspace_lifecycle or features.workspace_panel_entry_controls %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.action.SFMWorkspaceLifecycleActions;
 {% endif %}
 {% endif %}
-{% if features.client_actions %}
-{% if features.command_history %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.command.SFMCommandHistoryService;
 {% endif %}
 {% endif %}
-{% if features.multiplayer_packets %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.net.SFMMultiplayerClientRuntime;
 {% endif %}
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1", "26.1.2" %}
 {% endcase %}
-{% if features.client_actions %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.registry.SFMClientActions;
 {% endif %}
-{% if features.workspace_panels %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.registry.SFMClientScreenTypes;
 {% endif %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.keyboard_profiles %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.registry.SFMKeyboardUsageSituationRegistrations;
 {% endif %}
-{% if features.keyboard_profiles %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.registry.SFMKeyboardUsageSituations;
 {% endif %}
 import ca.teamdman.sfm.client.registry.SFMMenuScreens;
@@ -140,21 +140,21 @@ import ca.teamdman.sfm.client.registry.SFMMenuScreens;
 {% endcase %}
 import ca.teamdman.sfm.client.registry.SFMTextEditorActions;
 import ca.teamdman.sfm.client.registry.SFMTextEditors;
-{% if features.client_actions %}
-{% if features.manager_editor_actions %}
+{% if features.dev_core %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.screen.text_editor.SFMDocumentActionTarget;
 {% endif %}
 {% endif %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.workspace_panels %}
-{% if features.route_comparison %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.screen.workspace.SFMRouteComparisonScreenType;
 {% endif %}
 {% endif %}
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1", "26.1.2" %}
 {% endcase %}
-{% if features.workspace_panels %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.screen.workspace.SFMWorkspaceScreenTypes;
 {% endif %}
 {% case minecraft_version %}
@@ -199,48 +199,48 @@ public final class SFMClientRegistrations {
 {% endcase %}
         SFMTextEditors.register(bus);
         SFMTextEditorActions.register(bus);
-{% if features.client_actions %}
+{% if features.dev_core %}
         SFMClientActions.register(bus);
 {% endif %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.keyboard_profiles %}
+{% if features.dev_core %}
         SFMKeyboardUsageSituations.register(bus);
 {% endif %}
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1", "26.1.2" %}
 {% endcase %}
-{% if features.workspace_panels %}
+{% if features.dev_core %}
         SFMClientScreenTypes.register(bus);
 {% endif %}
-{% if features.workspace_panels %}
+{% if features.dev_core %}
         SFMWorkspaceScreenTypes.register(bus);
 {% endif %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.workspace_panels %}
-{% if features.route_comparison %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
         SFMRouteComparisonScreenType.register(bus);
 {% endif %}
 {% endif %}
 
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1", "26.1.2" %}
 {% endcase %}
-{% if features.client_actions %}
-{% if features.manager_editor_actions %}
+{% if features.dev_core %}
+{% if features.dev_core %}
         SFMDocumentActionTarget.Actions.register(bus);
 {% endif %}
 {% endif %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.client_actions %}
-{% if features.document_history or features.editor_pointer_actions or features.editor_search %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
         SFMDocumentHistoryActions.register(bus);
 {% endif %}
 {% endif %}
 
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1", "26.1.2" %}
 {% endcase %}
-{% if features.client_actions %}
+{% if features.dev_core %}
         SFMCommandPaletteActions.register(bus);
 {% if features.inspection_workspace and targets.mc_1_21_1 %}
         ca.teamdman.sfm.client.action.SFMExplorerActions.register(bus);
@@ -248,96 +248,96 @@ public final class SFMClientRegistrations {
 {% endif %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.client_actions %}
-{% if features.file_explorer or features.registry_explorer or features.explorer_search or features.explorer_compaction or features.explorer_navigation or features.java_symbols or features.release_review or features.workspace_counterfactuals or features.theme_preview_rules or features.clipboard_action_commands %}
+{% if features.dev_core %}
+{% if features.dev_explorer_editor or features.dev_119 %}
         SFMExplorerActions.register(bus);
 {% endif %}
 {% endif %}
-{% if features.client_actions %}
-{% if features.client_overlay_scenes %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
         SFMOverlayActions.register(bus);
 {% endif %}
 {% endif %}
-{% if features.client_actions %}
-{% if features.tooltip_mode_override %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
         SFMTooltipModeActions.register(bus);
 {% endif %}
 {% endif %}
-{% if features.client_actions %}
-{% if features.packet_actions %}
-{% if features.packet_transport_private or features.multiplayer_packets %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
         SFMPacketActions.register(bus);
 {% endif %}
 {% endif %}
 {% endif %}
-{% if features.client_actions %}
-{% if features.client_program_consent %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
         SFMClientProgramConsentActions.register(bus);
 {% endif %}
 {% endif %}
-{% if features.client_actions %}
-{% if features.client_program_reads %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
         SFMClientProgramReadActions.register(bus);
 {% endif %}
 {% endif %}
-{% if features.client_actions %}
-{% if features.touch_display_terminal_mount %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
         SFMTerminalDisplayActions.register(bus);
 {% endif %}
 {% endif %}
-{% if features.client_actions %}
-{% if features.java_symbols or features.context_actions %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
         SFMSymbolActions.register(bus);
 {% endif %}
 {% endif %}
-{% if features.client_actions %}
-{% if features.spatial_coverage %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
         SFMSpatialActions.register(bus);
 {% endif %}
 {% endif %}
-{% if features.client_actions %}
-{% if features.trajectory_panels %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
         SFMTrajectoryActions.register(bus);
 {% endif %}
 {% endif %}
-{% if features.client_actions %}
-{% if features.review_sessions or features.release_review %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
         SFMReviewActions.register(bus);
 {% endif %}
 {% endif %}
-{% if features.client_actions %}
-{% if features.route_comparison %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
         SFMRouteComparisonActions.register(bus);
 {% endif %}
 {% endif %}
-{% if features.client_actions %}
-{% if features.workspace_counterfactuals %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
         SFMWorkspaceCounterfactualActions.register(bus);
 {% endif %}
 {% endif %}
-{% if features.client_actions %}
-{% if features.workspace_lifecycle or features.workspace_panel_entry_controls %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
         SFMWorkspaceLifecycleActions.register(bus);
 {% endif %}
 {% endif %}
 
-{% if features.keyboard_profiles %}
+{% if features.dev_core %}
         SFMKeyboardUsageSituationRegistrations.register(bus);
 {% endif %}
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1", "26.1.2" %}
 {% endcase %}
-{% if features.client_actions %}
-{% if features.developer_tools %}
+{% if features.dev_core %}
+{% if features.dev_core %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.developer_world_actions %}
+{% if features.dev_core %}
         SFMDeveloperActions.register(bus);
 {% else %}
-{% if features.workspace_panel_actions %}
-{% if features.input_diagnostics_panel %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
         SFMDeveloperActions.register(bus);
 {% else %}
-{% if features.editor_document_panels and features.workspace_panel_reopening %}
+{% if features.dev_explorer_editor and features.dev_119 %}
         SFMDeveloperActions.register(bus);
 {% endif %}
 {% endif %}
@@ -351,23 +351,23 @@ public final class SFMClientRegistrations {
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
         bus.addListener((FMLClientSetupEvent event) -> {
-{% if features.multiplayer_packets %}
+{% if features.dev_119 %}
             SFMMultiplayerClientRuntime.initialize();
 {% endif %}
             SFMMenuScreens.register();
-{% if features.client_actions %}
-{% if features.command_history %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
             SFMCommandHistoryService.initializeDefault();
 {% endif %}
 {% endif %}
-{% if features.client_actions %}
+{% if features.dev_core %}
             SFMClientActions.commandTree();
 {% endif %}
         });
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4" %}
         bus.addListener((FMLClientSetupEvent event) -> {
             SFMMenuScreens.register();
-{% if features.client_actions %}
+{% if features.dev_core %}
             SFMClientActions.commandTree();
 {% endif %}
         });

@@ -1,5 +1,5 @@
-{% project_file_if features.terminal_remote or features.terminal_vox_runtime or targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.terminal_properties or features.terminal_remote or features.terminal_vox_runtime or targets.mc_1_20 or targets.mc_1_20_1 or targets.mc_1_20_2 or targets.mc_1_20_3 or targets.mc_1_20_4 or targets.mc_1_21_0 or targets.mc_1_21_1 or targets.mc_26_1_2 %}
+{% project_file_if features.dev_core or targets.mc_1_19_2 or targets.mc_1_19_4 %}
+{% project_file_if features.dev_119 or features.dev_core or targets.mc_1_20 or targets.mc_1_20_1 or targets.mc_1_20_2 or targets.mc_1_20_3 or targets.mc_1_20_4 or targets.mc_1_21_0 or targets.mc_1_21_1 or targets.mc_26_1_2 %}
 package ca.teamdman.sfm.client.terminal;
 
 import java.util.Optional;
@@ -88,15 +88,15 @@ public interface SFMTerminalRemoteService extends SFMTerminalService, AutoClosea
         return Optional.empty();
     }
 
-{% if features.terminal_keyboard_input %}
+{% if features.dev_119 %}
     boolean sendKey(int keyCode, int modifiers, boolean pressed, boolean repeat);
 {% endif %}
 
-{% if features.terminal_keyboard_input %}
+{% if features.dev_119 %}
     boolean sendText(String text);
 {% endif %}
 
-{% if features.terminal_keyboard_input %}
+{% if features.dev_119 %}
     boolean sendMouse(int x, int y, int buttons, int button, boolean pressed, boolean motion,
                       int wheelX, int wheelY);
 {% endif %}
@@ -105,7 +105,7 @@ public interface SFMTerminalRemoteService extends SFMTerminalService, AutoClosea
      * Send mouse input and report whether a child TUI consumed it. Legacy test
      * doubles behave like an ordinary shell unless they override this seam.
      */
-{% if features.terminal_keyboard_input %}
+{% if features.dev_119 %}
     default boolean sendMouse(
             int x,
             int y,
@@ -124,7 +124,7 @@ public interface SFMTerminalRemoteService extends SFMTerminalService, AutoClosea
 {% endif %}
 
     /** Latest Rust-authoritative selection, independent from raster publication. */
-{% if features.terminal_clipboard %}
+{% if features.dev_119 %}
     default Optional<SFMTerminalSelection> selection() {
         return Optional.empty();
     }
@@ -139,7 +139,7 @@ public interface SFMTerminalRemoteService extends SFMTerminalService, AutoClosea
     }
 
     /** Atomically copy and clear the Rust-owned selection without rerasterizing unchanged glyphs. */
-{% if features.terminal_clipboard %}
+{% if features.dev_119 %}
     default boolean copySelection(Consumer<SFMTerminalCopyResult> completion) {
         return false;
     }
@@ -151,7 +151,7 @@ public interface SFMTerminalRemoteService extends SFMTerminalService, AutoClosea
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
     /** Paste immediately when safe, or return an opaque confirmation identity for multiline text. */
-{% if features.terminal_clipboard %}
+{% if features.dev_119 %}
     default boolean pasteWithGuard(String text, Consumer<SFMTerminalPasteResult> completion) {
         return false;
     }
@@ -163,8 +163,8 @@ public interface SFMTerminalRemoteService extends SFMTerminalService, AutoClosea
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
     /** Release exactly one retained multiline paste after explicit Java-side confirmation. */
-{% if features.terminal_clipboard %}
-{% if features.terminal_paste_confirmation %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
     default boolean pasteWithoutGuard(
             String text,
             String approvedContentId,

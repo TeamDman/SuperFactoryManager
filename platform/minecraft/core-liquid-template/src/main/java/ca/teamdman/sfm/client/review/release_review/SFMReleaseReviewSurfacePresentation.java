@@ -1,14 +1,14 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 or targets.mc_1_21_1 %}
 {% project_file_if features.inspection_workspace or !targets.mc_1_21_1 %}
-{% project_file_if features.release_review or targets.mc_1_21_1 %}
+{% project_file_if features.dev_119 or targets.mc_1_21_1 %}
 package ca.teamdman.sfm.client.review.release_review;
 
 import ca.teamdman.sfm.client.explorer.SFMPath;
 import ca.teamdman.sfm.client.review.session.SFMReviewSessionV1;
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.screen.SFMDrawCanvasRemoteSyntaxStyles.FormattingSpan;
 {% endif %}
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.text_editor.SFMTextDocumentDecoration;
 import ca.teamdman.sfm.client.text_editor.SFMTextDocumentLanguage;
 import ca.teamdman.sfm.client.text_editor.SFMTextDocumentRange;
@@ -30,7 +30,7 @@ public final class SFMReleaseReviewSurfacePresentation {
 
     public record Slice(String revisionId, int sourceStart, int surfaceStart, int length) {}
 
-{% if features.release_review %}
+{% if features.dev_119 %}
     public static Map<String, SFMReviewSessionV1.DocumentRevision> sources(
             SFMReleaseReviewV1 review, SFMReleaseReviewSurfaceV1.Surface surface) {
         var required = surface.mappings().stream().flatMap(mapping -> mapping.sourceRanges().stream())
@@ -67,7 +67,7 @@ public final class SFMReleaseReviewSurfacePresentation {
         return List.copyOf(answer);
     }
 
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
     public static List<FormattingSpan> projectSyntax(List<Slice> slices, String revisionId, List<FormattingSpan> spans) {
         ArrayList<FormattingSpan> answer = new ArrayList<>();
         for (Slice slice : slices) {
@@ -85,8 +85,8 @@ public final class SFMReleaseReviewSurfacePresentation {
     }
 
 {% endif %}
-{% if features.editor_documents %}
-{% if features.release_review %}
+{% if features.dev_explorer_editor %}
+{% if features.dev_119 %}
     public static List<SFMTextDocumentDecoration> decorations(SFMReleaseReviewV1 review,
                                                               SFMReleaseReviewSurfaceV1.Surface surface) {
         ArrayList<SFMTextDocumentDecoration> answer = new ArrayList<>(diffDecorations(surface));

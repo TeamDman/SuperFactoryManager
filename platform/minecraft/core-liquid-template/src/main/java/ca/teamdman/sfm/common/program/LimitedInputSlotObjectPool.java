@@ -64,7 +64,7 @@ public class LimitedInputSlotObjectPool {
         }
     }
 
-{% if features.packet_computation %}
+{% if features.dev_119 %}
     /** Acquire a slot whose source is an execution-local generated resource. */
     public static <STACK, ITEM, CAP> LimitedInputSlot<STACK, ITEM, CAP> acquireGenerated(
             String sourceDescription,

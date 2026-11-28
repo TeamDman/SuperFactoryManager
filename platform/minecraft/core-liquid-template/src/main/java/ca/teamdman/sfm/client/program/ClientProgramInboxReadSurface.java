@@ -1,9 +1,9 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_inbox and features.client_program_consent and features.client_program_reads %}
+{% project_file_if features.dev_119 %}
 package ca.teamdman.sfm.client.program;
 
 import ca.teamdman.sfm.client.net.SFMClientInbox;
-{% if features.client_frame_language %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.net.SFMClientInboxRuntime;
 import ca.teamdman.sfm.client.net.SFMClientInboxTransport;
 {% endif %}
@@ -66,7 +66,7 @@ public final class ClientProgramInboxReadSurface implements AutoCloseable {
         );
     }
 
-{% if features.client_frame_language %}
+{% if features.dev_119 %}
     public static InboxAccess minecraftInbox() {
         return minecraftInbox(Optional.empty());
     }

@@ -9,7 +9,7 @@
     "resource=fluid": {
       "model": "sfm:block/buffer_fluid"
     },
-{% if features.image_resources %}
+{% if features.dev_119 %}
     "resource=image": {
       "model": "sfm:block/buffer_image"
     },

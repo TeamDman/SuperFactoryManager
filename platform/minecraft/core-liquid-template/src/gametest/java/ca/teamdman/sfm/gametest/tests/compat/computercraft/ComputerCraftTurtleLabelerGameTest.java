@@ -1,4 +1,4 @@
-{% project_file_if features.computercraft %}
+{% project_file_if features.dev_core %}
 package ca.teamdman.sfm.gametest.tests.compat.computercraft;
 
 {% case minecraft_version %}
@@ -57,7 +57,7 @@ public class ComputerCraftTurtleLabelerGameTest extends SFMGameTestDefinition {
     @Override
     public String template() {
 
-{% if features.gametest_infrastructure_invariants %}
+{% if features.dev_core %}
         return "7x5x3";
 {% else %}
         return "7x4x3";
@@ -78,7 +78,7 @@ public class ComputerCraftTurtleLabelerGameTest extends SFMGameTestDefinition {
     @Override
     public void run(SFMGameTestHelper helper) {
 
-{% if features.gametest_infrastructure_invariants %}
+{% if features.dev_core %}
         BlockPos turtlePos = new BlockPos(1, 3, 1);
         BlockPos firstFurnace = new BlockPos(2, 3, 1);
         BlockPos secondFurnace = new BlockPos(2, 3, 2);
@@ -104,7 +104,7 @@ public class ComputerCraftTurtleLabelerGameTest extends SFMGameTestDefinition {
         helper.setBlock(firstFurnace, Blocks.FURNACE);
         helper.setBlock(secondFurnace, Blocks.FURNACE);
         helper.setBlock(skippedFurnace, Blocks.FURNACE);
-{% if features.gametest_infrastructure_invariants %}
+{% if features.dev_core %}
         helper.setBlock(new BlockPos(2, 2, 1), SFMBlocks.CABLE.get());
         helper.setBlock(new BlockPos(2, 2, 2), SFMBlocks.CABLE.get());
         helper.setBlock(new BlockPos(3, 2, 1), SFMBlocks.CABLE.get());

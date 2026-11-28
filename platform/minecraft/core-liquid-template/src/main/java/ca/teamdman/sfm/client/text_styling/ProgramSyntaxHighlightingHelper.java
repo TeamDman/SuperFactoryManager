@@ -2,7 +2,7 @@ package ca.teamdman.sfm.client.text_styling;
 
 import ca.teamdman.langs.SFMLLexer;
 import ca.teamdman.sfm.client.ProgramTokenContextActions;
-{% if features.client_theme %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.theme.SFMClientThemeService;
 import ca.teamdman.sfm.client.theme.SFMSyntaxStyle;
 {% else %}
@@ -21,7 +21,7 @@ import java.util.List;
 public class ProgramSyntaxHighlightingHelper {
 
     public static List<MutableComponent> withSyntaxHighlighting(String programString, boolean showContextActionHints) {
-{% if features.client_theme %}
+{% if features.dev_core %}
         List<TokenHighlight> highlights = getTokenHighlights(programString);
         List<MutableComponent> textComponents = new ArrayList<>();
         MutableComponent lineComponent = Component.empty();
@@ -69,7 +69,7 @@ public class ProgramSyntaxHighlightingHelper {
                 }
             }
         };
-{% if features.client_theme %}
+{% if features.dev_core %}
         List<TokenHighlight> highlights = new ArrayList<>();
 {% else %}
         List<MutableComponent> textComponents = new ArrayList<>();
@@ -78,7 +78,7 @@ public class ProgramSyntaxHighlightingHelper {
         tokens.fill();
         for (Token token : tokens.getTokens()) {
             if (token.getType() == SFMLLexer.EOF) break;
-{% if features.client_theme %}
+{% if features.dev_core %}
             SFMSyntaxStyle style = SFMClientThemeService.active().syntax(syntaxTokenId(token));
             highlights.add(new TokenHighlight(token.getStartIndex(), token.getStopIndex(), token.getText(), style.colour(), token));
 {% else %}
@@ -97,7 +97,7 @@ public class ProgramSyntaxHighlightingHelper {
             }
 {% endif %}
         }
-{% if features.client_theme %}
+{% if features.dev_core %}
         return highlights;
 {% else %}
         textComponents.add(lineComponent);
@@ -107,7 +107,7 @@ public class ProgramSyntaxHighlightingHelper {
     }
 
     private static Style getStyle(Token token, boolean showContextActionHints) {
-{% if features.client_theme %}
+{% if features.dev_core %}
         Style style = SFMClientThemeService.active().syntax(syntaxTokenId(token)).apply(Style.EMPTY);
 {% else %}
         Style style = Style.EMPTY;
@@ -119,7 +119,7 @@ public class ProgramSyntaxHighlightingHelper {
         return style;
     }
 
-{% if features.client_theme %}
+{% if features.dev_core %}
     public static String syntaxTokenId(Token token) {
 {% else %}
     private static ChatFormatting getColour(Token token) {
@@ -138,13 +138,13 @@ public class ProgramSyntaxHighlightingHelper {
             case SFMLLexer.RIGHT:
             case SFMLLexer.FRONT:
             case SFMLLexer.BACK:
-{% if features.client_theme %}
+{% if features.dev_core %}
                 return "direction";
 {% else %}
                 return ChatFormatting.DARK_PURPLE;
 {% endif %}
             case SFMLLexer.LINE_COMMENT:
-{% if features.client_theme %}
+{% if features.dev_core %}
                 return "comment";
 {% else %}
                 return ChatFormatting.GRAY;
@@ -153,7 +153,7 @@ public class ProgramSyntaxHighlightingHelper {
             case SFMLLexer.FROM:
             case SFMLLexer.TO:
             case SFMLLexer.OUTPUT:
-{% if features.client_theme %}
+{% if features.dev_core %}
                 return "io";
 {% else %}
                 return ChatFormatting.LIGHT_PURPLE;
@@ -169,35 +169,35 @@ public class ProgramSyntaxHighlightingHelper {
             case SFMLLexer.TRUE:
             case SFMLLexer.FALSE:
             case SFMLLexer.FORGET:
-{% if features.client_theme %}
-{% if features.packet_computation %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
             case SFMLLexer.LET:
 {% endif %}
-{% if features.packet_computation %}
+{% if features.dev_119 %}
             case SFMLLexer.BE:
 {% endif %}
-{% if features.packet_computation %}
+{% if features.dev_119 %}
             case SFMLLexer.PLAYER:
 {% endif %}
-{% if features.packet_computation %}
+{% if features.dev_119 %}
             case SFMLLexer.LIKE:
 {% endif %}
-{% if features.packet_computation %}
+{% if features.dev_119 %}
             case SFMLLexer.OBJECT:
 {% endif %}
-{% if features.packet_computation %}
+{% if features.dev_119 %}
             case SFMLLexer.INVOKE:
 {% endif %}
-{% if features.client_program_actions %}
+{% if features.dev_119 %}
             case SFMLLexer.JSON:
 {% endif %}
-{% if features.packet_computation %}
+{% if features.dev_119 %}
             case SFMLLexer.CREATE:
 {% endif %}
-{% if features.packet_transport_private %}
+{% if features.dev_119 %}
             case SFMLLexer.BROADCAST:
 {% endif %}
-{% if features.packet_computation %}
+{% if features.dev_119 %}
             case SFMLLexer.NEW:
 {% endif %}
                 return "keyword";
@@ -206,7 +206,7 @@ public class ProgramSyntaxHighlightingHelper {
 {% endif %}
             case SFMLLexer.IDENTIFIER:
             case SFMLLexer.STRING:
-{% if features.client_theme %}
+{% if features.dev_core %}
                 return "string";
 {% else %}
                 return ChatFormatting.GREEN;
@@ -230,23 +230,23 @@ public class ProgramSyntaxHighlightingHelper {
             case SFMLLexer.OR:
             case SFMLLexer.IN:
             case SFMLLexer.EMPTY:
-{% if features.client_theme %}
-{% if features.packet_computation %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
             case SFMLLexer.OF:
 {% endif %}
-{% if features.packet_computation %}
+{% if features.dev_119 %}
             case SFMLLexer.FIELD:
 {% endif %}
-{% if features.packet_computation %}
+{% if features.dev_119 %}
             case SFMLLexer.GUID:
 {% endif %}
-{% if features.packet_computation %}
+{% if features.dev_119 %}
             case SFMLLexer.STRING_TYPE:
 {% endif %}
-{% if features.packet_computation %}
+{% if features.dev_119 %}
             case SFMLLexer.CAPABILITY:
 {% endif %}
-{% if features.packet_computation or features.client_frame_language %}
+{% if features.dev_119 %}
             case SFMLLexer.AS:
 {% endif %}
                 return "modifier";
@@ -269,7 +269,7 @@ public class ProgramSyntaxHighlightingHelper {
             case SFMLLexer.WITHOUT:
             case SFMLLexer.HASHTAG:
             case SFMLLexer.TAG:
-{% if features.client_theme %}
+{% if features.dev_core %}
                 return "number";
 {% else %}
                 return ChatFormatting.AQUA;
@@ -277,7 +277,7 @@ public class ProgramSyntaxHighlightingHelper {
             case SFMLLexer.UNUSED:
             case SFMLLexer.REDSTONE:
             case SFMLLexer.PULSE:
-{% if features.client_theme %}
+{% if features.dev_core %}
                 return "redstone";
 {% else %}
                 return ChatFormatting.RED;
@@ -287,20 +287,20 @@ public class ProgramSyntaxHighlightingHelper {
             case SFMLLexer.BY:
             case SFMLLexer.BLOCK:
             case SFMLLexer.LABEL:
-{% if features.client_theme %}
+{% if features.dev_core %}
                 return "round_robin";
 {% else %}
                 return ChatFormatting.YELLOW;
 {% endif %}
             default:
-{% if features.client_theme %}
+{% if features.dev_core %}
                 return "default";
 {% else %}
                 return ChatFormatting.WHITE;
 {% endif %}
         }
     }
-{% if features.client_theme %}
+{% if features.dev_core %}
 
     public record TokenHighlight(
             int startIndex,

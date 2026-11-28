@@ -1,18 +1,18 @@
 # Paths are relative to src/gametest/java.
 {% if targets.mc_1_20_2 %}
-{% if features.computercraft %}
+{% if features.dev_core %}
 # CC:Tweaked has no compatible 1.20.2 Forge release.
 ca/teamdman/sfm/gametest/tests/compat/computercraft/**
 {% endif %}
 {% endif %}
 {% if targets.mc_1_20_3 %}
-{% if features.computercraft %}
+{% if features.dev_core %}
 # CC:Tweaked has no compatible 1.20.3 Forge release.
 ca/teamdman/sfm/gametest/tests/compat/computercraft/**
 {% endif %}
 {% endif %}
 {% if targets.mc_26_1_2 %}
-{% if features.computercraft %}
+{% if features.dev_core %}
 # CC:Tweaked has no compatible 26.1.2 NeoForge release.
 ca/teamdman/sfm/gametest/tests/compat/computercraft/**
 {% endif %}
@@ -64,7 +64,7 @@ ca/teamdman/sfm/gametest/tests/compat/thermal/**
 {% endcase %}
 {% if targets.mc_26_1_2 %}
 ca/teamdman/sfm/gametest/tests/compat/industrialforegoing/**
-{% if features.developer_tools %}
+{% if features.dev_core %}
 {% else %}
 ca/teamdman/sfm/gametest/tests/compat/ae2/**
 {% endif %}

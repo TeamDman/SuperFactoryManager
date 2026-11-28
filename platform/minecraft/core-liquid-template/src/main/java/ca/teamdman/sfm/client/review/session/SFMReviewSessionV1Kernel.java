@@ -1,5 +1,5 @@
-{% project_file_if features.legacy_comment_review or features.legacy_repository_review or targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.release_review or features.review_sessions or targets.mc_1_20 or targets.mc_1_20_1 or targets.mc_1_20_2 or targets.mc_1_20_3 or targets.mc_1_20_4 or targets.mc_1_21_0 or targets.mc_1_21_1 or targets.mc_26_1_2 %}
+{% project_file_if features.dev_legacy_review or targets.mc_1_19_2 or targets.mc_1_19_4 %}
+{% project_file_if features.dev_119 or targets.mc_1_20 or targets.mc_1_20_1 or targets.mc_1_20_2 or targets.mc_1_20_3 or targets.mc_1_20_4 or targets.mc_1_21_0 or targets.mc_1_21_1 or targets.mc_26_1_2 %}
 package ca.teamdman.sfm.client.review.session;
 
 import java.nio.charset.StandardCharsets;
@@ -222,7 +222,7 @@ public final class SFMReviewSessionV1Kernel {
         List<Range> result = new ArrayList<>(left); result.addAll(right); return normalize(result);
     }
 
-{% if features.release_review %}
+{% if features.dev_119 %}
     public static List<Range> intersection(List<Range> left, List<Range> right) {
 {% else %}
     private static List<Range> intersection(List<Range> left, List<Range> right) {
@@ -235,7 +235,7 @@ public final class SFMReviewSessionV1Kernel {
         return normalize(result);
     }
 
-{% if features.release_review %}
+{% if features.dev_119 %}
     public static List<Range> difference(List<Range> include, List<Range> exclude) {
 {% else %}
     private static List<Range> difference(List<Range> include, List<Range> exclude) {
@@ -256,7 +256,7 @@ public final class SFMReviewSessionV1Kernel {
         return normalize(current);
     }
 
-{% if features.release_review %}
+{% if features.dev_119 %}
     public static List<Range> normalize(List<Range> input) {
 {% else %}
     private static List<Range> normalize(List<Range> input) {

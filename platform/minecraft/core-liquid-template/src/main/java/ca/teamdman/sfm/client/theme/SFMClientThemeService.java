@@ -1,10 +1,10 @@
-{% project_file_if features.client_theme %}
+{% project_file_if features.dev_core %}
 package ca.teamdman.sfm.client.theme;
 
 import net.minecraft.client.Minecraft;
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.theme_preview_rules %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.theme.preview.*;
 import com.electronwill.nightconfig.toml.TomlFormat;
 {% endif %}
@@ -18,7 +18,7 @@ import java.nio.file.StandardCopyOption;
 import java.util.List;
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.theme_preview_rules %}
+{% if features.dev_119 %}
 import java.util.Optional;
 {% endif %}
 {% endcase %}
@@ -30,19 +30,19 @@ public final class SFMClientThemeService {
             schema_version = 1
 
             [icons.files]
-{% if features.theme_file_icon_defaults %}
+{% if features.dev_119 %}
             directory = { item = "minecraft:chest", fallback = "minecraft:barrel", label = "directory" }
 {% else %}
             directory = "minecraft:chest"
 {% endif %}
             unknown = "minecraft:paper"
-{% if features.theme_file_icon_defaults %}
+{% if features.dev_119 %}
             extensionless = "minecraft:paper"
 {% else %}
             extensionless = "minecraft:name_tag"
 {% endif %}
             ".sfml" = "sfm:disk"
-{% if features.theme_file_icon_defaults %}
+{% if features.dev_119 %}
             ".java" = "minecraft:cocoa_beans"
             ".sfm-review.json" = "minecraft:bell"
             ".json" = "minecraft:written_book"
@@ -81,7 +81,7 @@ public final class SFMClientThemeService {
     private static final AtomicReference<List<String>> DIAGNOSTICS = new AtomicReference<>(List.of());
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.theme_preview_rules %}
+{% if features.dev_119 %}
     private record Authority(SFMItemstackPreviewThemeTarget target,String text) {}
     private static volatile Authority authority;
 {% endif %}
@@ -95,7 +95,7 @@ public final class SFMClientThemeService {
     public static List<String> diagnostics() { return DIAGNOSTICS.get(); }
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.theme_preview_rules %}
+{% if features.dev_119 %}
 
     public static Optional<SFMItemstackPreviewThemeTarget> activeAuthority() {
         Authority captured=authority;
@@ -107,7 +107,7 @@ public final class SFMClientThemeService {
     public static Path activeThemePath() {
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.theme_preview_rules %}
+{% if features.dev_119 %}
         Authority captured=authority;
         if (captured!=null) return captured.target().path();
 {% endif %}
@@ -137,7 +137,7 @@ public final class SFMClientThemeService {
             Path actual=path.toRealPath();
             String text=readBounded(actual);
             SFMThemeLoadResult result=reloadText(text);
-{% if features.theme_preview_rules %}
+{% if features.dev_119 %}
             if (result.valid()) authority=new Authority(new SFMItemstackPreviewThemeTarget(actual,SFMItemstackPreviewRules.sha256(text)),text);
 {% endif %}
             return result;
@@ -161,7 +161,7 @@ public final class SFMClientThemeService {
             ACTIVE.set(result.theme().orElseThrow());
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.theme_preview_rules %}
+{% if features.dev_119 %}
             authority=null;
 {% endif %}
 {% endcase %}
@@ -215,7 +215,7 @@ public final class SFMClientThemeService {
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
             Path resolved=Files.exists(path) ? path.toRealPath() : path.toAbsolutePath().normalize();
-{% if features.theme_preview_rules %}
+{% if features.dev_119 %}
             var nextAuthority=new Authority(new SFMItemstackPreviewThemeTarget(resolved,SFMItemstackPreviewRules.sha256(toml)),toml);
 {% endif %}
             writer.write(path, toml);
@@ -225,7 +225,7 @@ public final class SFMClientThemeService {
             ACTIVE.set(candidate.theme().orElseThrow());
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.theme_preview_rules %}
+{% if features.dev_119 %}
             authority=nextAuthority;
 {% endif %}
 {% endcase %}
@@ -240,7 +240,7 @@ public final class SFMClientThemeService {
         ACTIVE.set(DEFAULT_THEME);
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.theme_preview_rules %}
+{% if features.dev_119 %}
         authority=null;
 {% endif %}
 {% endcase %}
@@ -249,7 +249,7 @@ public final class SFMClientThemeService {
 
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.theme_preview_rules %}
+{% if features.dev_119 %}
     /** Changes only the typed rule section; unrelated TOML values survive. Caller owns explicit confirmation. */
     public static synchronized SFMThemeLoadResult mutatePreviewRules(SFMItemstackPreviewThemeTarget target,
             java.util.function.UnaryOperator<List<SFMItemstackPreviewRules.Rule>> mutation,

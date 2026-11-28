@@ -15,10 +15,10 @@ public class SFMClientConfig {
     public final ForgeConfigSpec.BooleanValue showLabelGunPushPullMessages;
 {% endif %}
     public final ForgeConfigSpec.BooleanValue showNetworkToolReminderOverlay;
-{% if features.command_history %}
+{% if features.dev_119 %}
     public final ForgeConfigSpec.BooleanValue commandPaletteHistoryEnabled;
 {% endif %}
-{% if features.terminal_remote or features.terminal_vox or features.terminal_vox_runtime or features.terminal_properties %}
+{% if features.dev_core or features.dev_119 %}
     public final ForgeConfigSpec.ConfigValue<String> terminalRustServerAddress;
     public final ForgeConfigSpec.ConfigValue<String> terminalRustServerExecutable;
 {% endif %}
@@ -28,10 +28,10 @@ public class SFMClientConfig {
     public final ModConfigSpec.BooleanValue showLabelGunPushPullMessages;
 {% endif %}
     public final ModConfigSpec.BooleanValue showNetworkToolReminderOverlay;
-{% if features.command_history %}
+{% if features.dev_119 %}
     public final ModConfigSpec.BooleanValue commandPaletteHistoryEnabled;
 {% endif %}
-{% if features.terminal_remote or features.terminal_vox or features.terminal_vox_runtime or features.terminal_properties %}
+{% if features.dev_core or features.dev_119 %}
     public final ModConfigSpec.ConfigValue<String> terminalRustServerAddress;
     public final ModConfigSpec.ConfigValue<String> terminalRustServerExecutable;
 {% endif %}
@@ -51,10 +51,10 @@ public class SFMClientConfig {
                 .define("showLabelGunPushPullMessages", true);
 {% endif %}
         showNetworkToolReminderOverlay = builder.define("showNetworkToolReminderOverlay", true);
-{% if features.command_history %}
+{% if features.dev_119 %}
         commandPaletteHistoryEnabled = builder.define("commandPaletteHistoryEnabled", true);
 {% endif %}
-{% if features.terminal_remote or features.terminal_vox or features.terminal_vox_runtime or features.terminal_properties %}
+{% if features.dev_core or features.dev_119 %}
         terminalRustServerAddress = builder.define("terminalRustServerAddress", "127.0.0.1:63946");
         terminalRustServerExecutable = builder.define("terminalRustServerExecutable", "teamy-terminal.exe");
 {% endif %}

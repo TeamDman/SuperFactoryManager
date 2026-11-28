@@ -1,5 +1,5 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 or targets.mc_1_21_1 %}
-{% project_file_if features.editor_documents or targets.mc_1_21_1 %}
+{% project_file_if features.dev_explorer_editor or targets.mc_1_21_1 %}
 {% project_file_if features.inspection_workspace or !targets.mc_1_21_1 %}
 package ca.teamdman.sfm.client.text_editor;
 
@@ -101,7 +101,7 @@ public record SFMTextDocumentLanguage(String id, Highlighting highlighting) {
         return remote("json");
     }
 
-{% if features.item_inspection_language %}
+{% if features.dev_1192_only %}
     /** Mixed YAML/JSON/SNBT inspection documents use the bounded local lexer. */
     public static SFMTextDocumentLanguage itemInspection() {
         return new SFMTextDocumentLanguage("sfm-item-inspection", Highlighting.LOCAL_LEXICAL);

@@ -1,5 +1,5 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_inbox %}
+{% project_file_if features.dev_119 %}
 package ca.teamdman.sfm.common.net;
 
 import ca.teamdman.sfm.common.event_bus.SFMSubscribeEvent;
@@ -72,7 +72,7 @@ public final class SFMServerClientInboxTransport {
         Objects.requireNonNull(address, "address");
         Objects.requireNonNull(value, "value");
         if (!SFMPacketEffectGate.allowsServerEffects(recipient)) {
-{% if features.multiplayer_packets %}
+{% if features.dev_119 %}
             if (publisher == null) return Result.EFFECTS_DISABLED;
             return switch (ca.teamdman.sfm.common.net.multiplayer.SFMMultiplayerServerRuntime.publish(publisher, recipient, address, value)) {
                 case DELIVERED_TO_TRANSPORT -> Result.SENT;

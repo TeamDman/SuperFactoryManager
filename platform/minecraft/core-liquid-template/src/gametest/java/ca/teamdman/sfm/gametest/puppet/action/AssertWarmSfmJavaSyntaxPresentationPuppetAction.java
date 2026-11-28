@@ -1,8 +1,8 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.canvas_text_editor and features.editor_document_panels and features.editor_documents %}
-{% project_file_if features.game_puppet_runtime and features.syntax_languages and features.workspace_panel_actions %}
-{% project_file_if features.workspace_panel_metadata and features.workspace_panel_reopening and features.workspace_panels %}
-{% project_file_if features.workspace_stack_controls %}
+{% project_file_if features.dev_core and features.dev_explorer_editor %}
+{% project_file_if features.dev_core and features.dev_explorer_editor and features.dev_119 %}
+{% project_file_if features.dev_explorer_editor and features.dev_119 and features.dev_core %}
+{% project_file_if features.dev_explorer_editor %}
 package ca.teamdman.sfm.gametest.puppet.action;
 
 import ca.teamdman.sfm.SFM;

@@ -2,18 +2,18 @@ package ca.teamdman.sfm.common.blockentity;
 
 import ca.teamdman.sfm.common.block.BufferBlock;
 import ca.teamdman.sfm.common.block.BufferBlockTier;
-{% if features.redstone_buffer_storage %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.common.capability.IRedstoneSignalStorage;
 {% endif %}
-{% if features.redstone_buffer_storage %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.common.capability.RedstoneSignalStorage;
 {% endif %}
 import ca.teamdman.sfm.common.capability.SFMBlockCapabilityResult;
-{% if features.redstone_buffer_storage %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.common.registry.registration.SFMResourceTypes;
 {% endif %}
 import ca.teamdman.sfm.common.resourcetype.ResourceType;
-{% if features.redstone_buffer_storage %}
+{% if features.dev_119 %}
 import net.minecraft.nbt.IntTag;
 {% endif %}
 import org.jetbrains.annotations.Nullable;
@@ -35,11 +35,11 @@ public class BufferBlockEntityContents {
 {% endcase %}
     private final Map<ResourceType<?, ?, ?>, Object> contents = new HashMap<>();
     public final BufferBlockTier tier;
-{% if features.redstone_buffer_storage or features.image_resources %}
+{% if features.dev_119 %}
     private final Runnable onChanged;
 {% endif %}
 
-{% if features.redstone_buffer_storage or features.image_resources %}
+{% if features.dev_119 %}
     public BufferBlockEntityContents(BufferBlockTier tier) {
         this(tier, () -> {});
     }
@@ -49,7 +49,7 @@ public class BufferBlockEntityContents {
         this.onChanged = onChanged;
     }
 
-{% if features.image_resources %}
+{% if features.dev_119 %}
     public void markChanged() {
         onChanged.run();
     }
@@ -62,7 +62,7 @@ public class BufferBlockEntityContents {
 
 {% endif %}
     public BufferBlock.ContainedResource lastUsedResource = BufferBlock.ContainedResource.Unknown;
-{% if features.redstone_buffer_storage %}
+{% if features.dev_119 %}
 
     public int getStoredRedstone() {
         Object handler = contents.get(SFMResourceTypes.REDSTONE.get());

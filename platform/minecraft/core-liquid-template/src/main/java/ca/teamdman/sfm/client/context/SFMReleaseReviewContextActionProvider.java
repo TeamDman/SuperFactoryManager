@@ -1,32 +1,32 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.context_actions and features.release_review %}
+{% project_file_if features.dev_119 %}
 package ca.teamdman.sfm.client.context;
 
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.action.SFMReleaseReviewCommentChoiceAction;
 {% endif %}
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.action.SFMReleaseReviewCommentDetailsAction;
 {% endif %}
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.review.release_review.SFMReleaseReviewGeneratedMarkers;
 {% endif %}
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.review.session.SFMReviewSessionV2Kernel;
 {% endif %}
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.review.release_review.SFMReleaseReviewCommentDraftService;
 {% endif %}
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.review.release_review.SFMReleaseReviewEditorCapture;
 {% endif %}
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.review.release_review.SFMReleaseReviewRuntime;
 {% endif %}
 import ca.teamdman.sfm.client.review.release_review.SFMReleaseReviewSelectionAdapter;
 import ca.teamdman.sfm.client.review.release_review.SFMReleaseReviewV1;
 import ca.teamdman.sfm.client.screen.SFMActionChoice;
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
 import net.minecraft.resources.ResourceLocation;
 {% endif %}
 
@@ -39,14 +39,14 @@ import java.util.Objects;
 /** Offers ordinary approval/blocking comments for exact release-review selections. */
 public final class SFMReleaseReviewContextActionProvider implements SFMContextActionProvider {
     public static final String ID = "sfm:release-review-comments";
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
     private static final ResourceLocation OPEN_CHOICES = new ResourceLocation(
             "sfm", SFMReleaseReviewCommentChoiceAction.Kind.OPEN.path());
 {% endif %}
 
     @Override
     public List<Offer> offers(Request request) {
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
         var review = SFMReleaseReviewRuntime.get().document();
         if (review.isEmpty()) return List.of();
         var projection = request.focusedContribution()

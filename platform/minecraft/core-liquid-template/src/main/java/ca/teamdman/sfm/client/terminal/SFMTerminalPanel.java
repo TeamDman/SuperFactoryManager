@@ -1,23 +1,23 @@
-{% project_file_if features.client_actions or targets.mc_1_20 or targets.mc_1_20_1 or targets.mc_1_20_2 or targets.mc_1_20_3 or targets.mc_1_20_4 or targets.mc_1_21_0 or targets.mc_1_21_1 or targets.mc_26_1_2 %}
-{% project_file_if features.workspace_panels %}
-{% project_file_if features.workspace_widget_hosts or targets.mc_1_20 or targets.mc_1_20_1 or targets.mc_1_20_2 or targets.mc_1_20_3 or targets.mc_1_20_4 or targets.mc_1_21_0 or targets.mc_1_21_1 or targets.mc_26_1_2 %}
-{% project_file_if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime or targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.terminal_local or features.terminal_properties or features.terminal_remote or features.terminal_vox_runtime or targets.mc_1_20 or targets.mc_1_20_1 or targets.mc_1_20_2 or targets.mc_1_20_3 or targets.mc_1_20_4 or targets.mc_1_21_0 or targets.mc_1_21_1 or targets.mc_26_1_2 %}
+{% project_file_if features.dev_core or targets.mc_1_20 or targets.mc_1_20_1 or targets.mc_1_20_2 or targets.mc_1_20_3 or targets.mc_1_20_4 or targets.mc_1_21_0 or targets.mc_1_21_1 or targets.mc_26_1_2 %}
+{% project_file_if features.dev_core %}
+{% project_file_if features.dev_119 or targets.mc_1_20 or targets.mc_1_20_1 or targets.mc_1_20_2 or targets.mc_1_20_3 or targets.mc_1_20_4 or targets.mc_1_21_0 or targets.mc_1_21_1 or targets.mc_26_1_2 %}
+{% project_file_if features.dev_core or targets.mc_1_19_2 or targets.mc_1_19_4 %}
+{% project_file_if features.dev_core or features.dev_119 or targets.mc_1_20 or targets.mc_1_20_1 or targets.mc_1_20_2 or targets.mc_1_20_3 or targets.mc_1_20_4 or targets.mc_1_21_0 or targets.mc_1_21_1 or targets.mc_26_1_2 %}
 package ca.teamdman.sfm.client.terminal;
 
 import ca.teamdman.sfm.client.screen.SFMFontUtils;
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.terminal_clipboard %}
-{% if features.terminal_frame_metadata %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.screen.SFMScreenRenderUtils;
 {% endif %}
 {% endif %}
 {% endif %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.terminal_clipboard %}
-{% if features.terminal_paste_confirmation %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.screen.SFMTerminalPasteConfirmationScreen;
 {% endif %}
 {% endif %}
@@ -116,38 +116,38 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
     private static final ResourceLocation PRESENTATION_ELEMENT = new ResourceLocation(SFM.MOD_ID, "terminal/presentation/select");
 {% endcase %}
     private final SFMTerminalClient client;
-{% if features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
     private final SFMTerminalRemoteService remoteService;
 {% endif %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
     private final SFMTerminalPngRenderer pngRenderer = new SFMTerminalPngRenderer();
 {% endif %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.terminal_frame_metadata %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
     private final SFMTerminalRgbaRenderer rgbaRenderer = new SFMTerminalRgbaRenderer();
 {% endif %}
 {% endif %}
 {% endcase %}
     private final SFMTerminalScrollback scrollback = new SFMTerminalScrollback();
-{% if features.terminal_focus_gestures %}
+{% if features.dev_core %}
     private final SFMTerminalFocusSequence focusSequence = new SFMTerminalFocusSequence();
 {% endif %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
     private final SFMPanelWidgetHost widgetHost = new SFMPanelWidgetHost();
     private final TerminalViewportWidget viewportWidget = new TerminalViewportWidget();
-{% if features.terminal_server_lifecycle %}
+{% if features.dev_119 %}
     private final SFMPanelActionButton startButton;
 {% endif %}
-{% if features.terminal_presentation_actions %}
+{% if features.dev_119 %}
     private final SFMPanelActionButton presentationButton;
 {% endif %}
-{% if features.terminal_presentation_actions %}
+{% if features.dev_119 %}
     private final List<SFMPanelActionButton> presentationOptions = new ArrayList<>();
 {% endif %}
-{% if features.terminal_presentation_actions %}
+{% if features.dev_119 %}
     private String presentationOptionsSignature = "";
 {% endif %}
 {% endcase %}
@@ -162,70 +162,70 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
     private int pressedMouseButtons;
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.terminal_clipboard %}
+{% if features.dev_119 %}
     private boolean suppressCopyRelease;
 {% endif %}
-{% if features.terminal_clipboard %}
+{% if features.dev_119 %}
     private boolean suppressPasteRelease;
 {% endif %}
     private boolean startRequested;
-{% if features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.terminal_frame_metadata %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
     private String lastLoggedPresentationStreamIdentity;
 {% endif %}
 {% endif %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.terminal_frame_metadata %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
     private long lastLoggedPresentationSequence = Long.MIN_VALUE;
 {% endif %}
 {% endif %}
     private String connectionStatus;
-{% if features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.terminal_server_lifecycle %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
     private final RustServerStarter rustServerStarter;
 {% endif %}
 {% endif %}
-{% if features.client_actions %}
+{% if features.dev_core %}
     private final PanelActionInvoker actionOverride;
 {% endif %}
     private StartButtonHitState startButtonHitState = StartButtonHitState.inactive();
     private SFMScreenPanelBounds lastDisconnectedStartButtonBounds;
     private long startButtonAttemptCount;
     private long terminalMouseDispatchCount;
-{% if features.terminal_presentation_actions %}
+{% if features.dev_119 %}
     private boolean presentationMenuOpen;
 {% endif %}
-{% if features.terminal_presentation_actions %}
+{% if features.dev_119 %}
     private PresentationAxis presentationAxis = PresentationAxis.RENDERER;
 {% endif %}
-{% if features.terminal_presentation_actions %}
+{% if features.dev_119 %}
     private int rendererSelectionIndex;
 {% endif %}
-{% if features.terminal_presentation_actions %}
+{% if features.dev_119 %}
     private int transportSelectionIndex;
 {% endif %}
-{% if features.terminal_presentation_actions %}
+{% if features.dev_119 %}
     private int presentationButtonLeft;
 {% endif %}
-{% if features.terminal_presentation_actions %}
+{% if features.dev_119 %}
     private int presentationButtonTop;
 {% endif %}
-{% if features.terminal_presentation_actions %}
+{% if features.dev_119 %}
     private int presentationButtonRight;
 {% endif %}
-{% if features.terminal_presentation_actions %}
+{% if features.dev_119 %}
     private int presentationButtonBottom;
 {% endif %}
-{% if features.terminal_remote or features.terminal_vox_runtime or features.terminal_properties %}
+{% if features.dev_core or features.dev_119 %}
     private SFMTerminalTuningSettings tuning = SFMTerminalTuningSettings.automatic();
 {% endif %}
-{% if features.terminal_remote or features.terminal_vox_runtime or features.terminal_properties %}
+{% if features.dev_core or features.dev_119 %}
     private SFMTerminalTuningSettings acceptedTuning = SFMTerminalTuningSettings.automatic();
 {% endif %}
-{% if features.terminal_remote or features.terminal_vox_runtime or features.terminal_properties %}
+{% if features.dev_core or features.dev_119 %}
     private boolean tuningPending;
 {% endif %}
-{% if features.terminal_remote or features.terminal_vox_runtime or features.terminal_properties %}
+{% if features.dev_core or features.dev_119 %}
     private SFMTerminalTuningRejection lastTuningRejection;
 {% endif %}
     private int automaticSurfaceWidth = 1;
@@ -234,12 +234,12 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
     private int automaticRows = 1;
     private SFMScreenPanelBounds viewportLogicalBounds = new SFMScreenPanelBounds(0, 0, 1, 1);
     private Optional<SFMWorkspacePanelMetrics> viewportMetrics = Optional.empty();
-{% if features.terminal_remote or features.terminal_vox_runtime or features.terminal_properties %}
+{% if features.dev_core or features.dev_119 %}
     private SFMTerminalFrame lastAcceptedFrame;
 {% endif %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.terminal_clipboard %}
-{% if features.terminal_paste_confirmation %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
     private PendingPaste pendingPaste;
 {% endif %}
 {% endif %}
@@ -301,17 +301,17 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
         }
     }
 
-{% if features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.terminal_clipboard %}
-{% if features.terminal_paste_confirmation %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
     private record PendingPaste(String text, String preview, String contentId, long interactionEpoch) {
     }
 {% endif %}
 {% endif %}
 {% endif %}
 
-{% if features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.terminal_server_lifecycle %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
     @FunctionalInterface
     interface RustServerStarter {
         void start() throws Exception;
@@ -360,17 +360,17 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
 {% when "1.19.2", "1.19.4" %}
         this(
                 new SFMTerminalClient(service),
-{% if features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
                 service instanceof SFMTerminalRemoteService remote ? remote : null,
 {% endif %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.terminal_server_lifecycle %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
                 () -> SFMTerminalServiceFactory.startRustServer(null),
 {% endif %}
 {% endif %}
                 null);
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1", "26.1.2" %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
         this(
                 new SFMTerminalClient(service),
                 service instanceof SFMTerminalRemoteService remote ? remote : null);
@@ -384,8 +384,8 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
     public SFMTerminalPanel(SFMTerminalClient client) {
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.terminal_server_lifecycle %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
         this(client, null, () -> SFMTerminalServiceFactory.startRustServer(null), null);
 {% else %}
         this(client, null, null);
@@ -395,16 +395,16 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
 {% endif %}
     }
 
-{% if features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.terminal_server_lifecycle %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
     SFMTerminalPanel(SFMTerminalRemoteService remoteService, RustServerStarter rustServerStarter) {
         this(new SFMTerminalClient(remoteService), remoteService, rustServerStarter, null);
     }
 {% endif %}
 {% endif %}
 
-{% if features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.terminal_server_lifecycle %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
     SFMTerminalPanel(
             SFMTerminalRemoteService remoteService,
             RustServerStarter rustServerStarter,
@@ -417,27 +417,27 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
 
     private SFMTerminalPanel(
             SFMTerminalClient client,
-{% if features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
             SFMTerminalRemoteService remoteService,
 {% endif %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.terminal_server_lifecycle %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
             RustServerStarter rustServerStarter,
 {% endif %}
 {% endif %}
             PanelActionInvoker actionOverride
     ) {
         this.client = client;
-{% if features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
         this.remoteService = remoteService;
 {% endif %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.terminal_server_lifecycle %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
         this.rustServerStarter = Objects.requireNonNull(rustServerStarter);
 {% endif %}
 {% endif %}
         this.actionOverride = actionOverride;
-{% if features.terminal_server_lifecycle %}
+{% if features.dev_119 %}
         this.startButton = new SFMPanelActionButton(
                 START_ELEMENT,
                 DEFAULT_USAGE,
@@ -447,7 +447,7 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
                 () -> executePanelAction("sfm action invoke sfm:terminal/server/start")
         );
 {% endif %}
-{% if features.terminal_presentation_actions %}
+{% if features.dev_119 %}
         this.presentationButton = new SFMPanelActionButton(
                 PRESENTATION_ELEMENT,
                 DEFAULT_USAGE,
@@ -459,24 +459,24 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
                 ignored -> { }
         );
 {% endif %}
-{% if features.terminal_presentation_actions %}
+{% if features.dev_119 %}
         widgetHost.setFocusStateListener(this::terminalWidgetFocusChanged);
 {% endif %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
         this.connectionStatus = remoteService == null
                 ? "Java-local terminal"
                 : "Looking for the configured Rust terminal server.";
 {% else %}
         this.connectionStatus = "Java-local terminal";
 {% endif %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
         if (remoteService != null) {
             recordConnectionEvent(connectionStatus, false);
         }
 {% endif %}
         this.terminalScene = initialTerminalScene();
         rebuildTerminalWidgets();
-{% if features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
         if (remoteService == null) {
             scrollback.appendAll(List.of(
                     "Java-local terminal · explicit REPL mode",
@@ -492,7 +492,7 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
     }
 
     private void rebuildTerminalWidgets() {
-{% if features.terminal_presentation_actions %}
+{% if features.dev_119 %}
         presentationOptions.clear();
         if (remoteService != null) {
             List<SFMTerminalRendererOption> rendererOptions = remoteService.rendererOptions();
@@ -542,13 +542,13 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
         }
 {% endif %}
         installSceneWidgets();
-{% if features.terminal_presentation_actions %}
+{% if features.dev_119 %}
         presentationOptionsSignature = presentationOptionsSignature();
 {% endif %}
     }
 
     private TerminalScene initialTerminalScene() {
-{% if features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
         if (remoteService == null) return new LocalReplScene();
         return observedTerminalScene(remoteService.connectionSnapshot(), false);
 {% else %}
@@ -556,7 +556,7 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
 {% endif %}
     }
 
-{% if features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
     private TerminalScene observedTerminalScene(
             SFMTerminalConnectionSnapshot connection,
             boolean framePresented
@@ -580,11 +580,11 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
         boolean membershipChanged = !sameSceneFamily(terminalScene, next);
         terminalScene = Objects.requireNonNull(next);
         if (!membershipChanged) return;
-{% if features.terminal_presentation_actions %}
+{% if features.dev_119 %}
         presentationMenuOpen = false;
 {% endif %}
         installSceneWidgets();
-{% if features.terminal_server_lifecycle %}
+{% if features.dev_119 %}
         if (next instanceof RustLandingScene) invalidateDisconnectedStartButtonPresentation();
 {% endif %}
     }
@@ -598,23 +598,23 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
         if (terminalScene instanceof LocalReplScene) {
             children.add(viewportWidget);
         } else if (terminalScene instanceof RustLandingScene) {
-{% if features.terminal_server_lifecycle %}
+{% if features.dev_119 %}
             children.add(startButton);
 {% endif %}
         } else if (terminalScene instanceof RustTerminalScene) {
             children.add(viewportWidget);
-{% if features.terminal_presentation_actions %}
+{% if features.dev_119 %}
             children.add(presentationButton);
             children.addAll(presentationOptions);
 {% endif %}
         }
         widgetHost.setChildren(children);
-{% if features.terminal_presentation_actions %}
+{% if features.dev_119 %}
         updatePresentationOptionVisibility();
 {% endif %}
     }
 
-{% if features.terminal_presentation_actions %}
+{% if features.dev_119 %}
     private void refreshPresentationOptions() {
         if (!presentationOptionsSignature.equals(presentationOptionsSignature())) {
             rebuildTerminalWidgets();
@@ -622,7 +622,7 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
     }
 {% endif %}
 
-{% if features.terminal_presentation_actions %}
+{% if features.dev_119 %}
     private String presentationOptionsSignature() {
         if (remoteService == null) return "local";
         return remoteService.rendererOptions().stream()
@@ -647,7 +647,7 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
         viewportWidget.active = viewportWidget.visible;
         viewportWidget.setPanelBounds(new SFMScreenPanelBounds(
                 viewport.left(), viewport.top(), viewport.width(), viewport.height()));
-{% if features.terminal_server_lifecycle %}
+{% if features.dev_119 %}
         startButton.visible = landing;
         startButton.active = landing && startAvailable && !starting;
         startButton.setMessage(Component.literal(starting
@@ -657,7 +657,7 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
                 : "Start / Retry Rust server"));
         if (!landing) invalidateDisconnectedStartButtonPresentation();
 {% endif %}
-{% if features.terminal_presentation_actions %}
+{% if features.dev_119 %}
         boolean remoteTerminal = scene instanceof RustTerminalScene;
         presentationButton.visible = remoteTerminal;
         presentationButton.active = remoteTerminal;
@@ -681,7 +681,7 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
         updatePresentationOptionVisibility();
 {% endif %}
         if (widgetHost.focusedChild().isEmpty()) {
-{% if features.terminal_server_lifecycle %}
+{% if features.dev_119 %}
             widgetHost.focus(landing ? START_ELEMENT : VIEWPORT_ELEMENT);
 {% else %}
             widgetHost.focus(VIEWPORT_ELEMENT);
@@ -689,7 +689,7 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
         }
     }
 
-{% if features.terminal_presentation_actions %}
+{% if features.dev_119 %}
     private void togglePresentationMenu() {
         presentationMenuOpen = !presentationMenuOpen;
         synchronizePresentationSelection();
@@ -698,7 +698,7 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
 {% endif %}
 
     /** Invoked by the semantic command action for the visible selector control. */
-{% if features.terminal_presentation_actions %}
+{% if features.dev_119 %}
     public boolean togglePresentationMenuForAction() {
         if (!(terminalScene instanceof RustTerminalScene)) return false;
         togglePresentationMenu();
@@ -706,7 +706,7 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
     }
 {% endif %}
 
-{% if features.terminal_presentation_actions %}
+{% if features.dev_119 %}
     private void updatePresentationOptionVisibility() {
         for (SFMPanelActionButton option : presentationOptions) {
             option.visible = terminalScene instanceof RustTerminalScene && presentationMenuOpen;
@@ -714,7 +714,7 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
     }
 {% endif %}
 
-{% if features.terminal_presentation_actions %}
+{% if features.dev_119 %}
     private void terminalWidgetFocusChanged(SFMPanelWidgetHost.FocusState state) {
         ResourceLocation focusedElementId = state.focusedElementId();
         if (!presentationMenuOpen || state.active() && isPresentationElement(focusedElementId)) return;
@@ -723,7 +723,7 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
     }
 {% endif %}
 
-{% if features.terminal_presentation_actions %}
+{% if features.dev_119 %}
     private static boolean isPresentationElement(ResourceLocation elementId) {
         return elementId != null
                 && elementId.getNamespace().equals(SFM.MOD_ID)
@@ -732,7 +732,7 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
     }
 {% endif %}
 
-{% if features.terminal_presentation_actions %}
+{% if features.dev_119 %}
     private void selectPresentationOption(PresentationAxis axis, int index, String draft) {
         presentationAxis = axis;
         if (axis == PresentationAxis.RENDERER) rendererSelectionIndex = index;
@@ -745,7 +745,7 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
     }
 {% endif %}
 
-{% if features.terminal_presentation_actions %}
+{% if features.dev_119 %}
     private boolean presentationOptionKeyPressed(int keyCode, int scanCode, int modifiers) {
         if (keyCode != GLFW.GLFW_KEY_ESCAPE) return false;
         presentationMenuOpen = false;
@@ -761,7 +761,7 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
         return SFMPanelActionExecution.execute(context, minecraft, draft, feedback ->
                 lastPanelActionFeedback = feedback.getString());
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1", "26.1.2" %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
         this(client, null);
 {% else %}
         this.client = client;
@@ -775,14 +775,14 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
 
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.terminal_presentation_actions %}
+{% if features.dev_119 %}
     private Component presentationNarration() {
         String feedback = lastPanelActionFeedback.isBlank() ? "" : ". " + lastPanelActionFeedback;
         return Component.literal(presentationLabel() + feedback);
     }
 {% endif %}
 
-{% if features.terminal_server_lifecycle %}
+{% if features.dev_119 %}
     private Component startControlNarration() {
         if (startRequested) return Component.literal("Starting Rust terminal server");
         if (terminalScene instanceof RustLandingScene landing && landing.retryConnection()) {
@@ -792,7 +792,7 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
     }
 {% endif %}
 
-{% if features.terminal_presentation_actions %}
+{% if features.dev_119 %}
     private String currentPresentationActionDraft() {
         if (remoteService == null) {
             return "sfm action invoke sfm:terminal/presentation/toggle";
@@ -814,7 +814,7 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
     }
 {% endif %}
 
-{% if features.terminal_presentation_actions %}
+{% if features.dev_119 %}
     private String presentationLabel() {
         if (remoteService == null) return "Presentation unavailable";
         SFMTerminalPresentationTransitionState state = remoteService.presentationState();
@@ -829,7 +829,7 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
     }
 {% endif %}
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1", "26.1.2" %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
     private SFMTerminalPanel(
             SFMTerminalClient client,
             SFMTerminalRemoteService remoteService
@@ -853,7 +853,7 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
 
     @Override
     public Component narration() {
-{% if features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
         return Component.literal((remoteService == null ? "Java-local terminal at " : "Rust/Vox terminal at ")
                 + client.workingDirectory());
 {% else %}
@@ -881,13 +881,13 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
         this.context = context;
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.terminal_frame_metadata %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
         this.lastLoggedPresentationStreamIdentity = null;
         this.lastLoggedPresentationSequence = Long.MIN_VALUE;
 {% endif %}
 {% endif %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
         if (remoteService != null) {
             observeRemoteLifecycle(remoteService.connectionSnapshot());
             resized(minecraft, bounds);
@@ -909,8 +909,8 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
     }
 
     void resizeRemoteViewport(SFMScreenPanelBounds bounds, int cellWidth, int lineHeight) {
-{% if features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.terminal_server_lifecycle %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
         invalidateDisconnectedStartButtonPresentation();
 {% endif %}
         this.bounds = bounds;
@@ -921,7 +921,7 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
                 remoteService != null
         );
         applyViewport(viewport);
-{% if features.terminal_presentation_actions %}
+{% if features.dev_119 %}
         layoutPresentationControl(Math.max(VANILLA_CONTROL_HEIGHT, viewport.lineHeight() + 4));
 {% endif %}
         SFMTerminalConnectionSnapshot connection = remoteService == null
@@ -936,7 +936,7 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
         if (remoteService != null) {
             SFMScreenPanelBounds logicalViewport = new SFMScreenPanelBounds(
                     viewport.left(), viewport.top(), viewport.width(), viewport.height());
-{% if features.workspace_panel_measurement %}
+{% if features.dev_119 %}
             Optional<SFMWorkspacePanelMetrics> measured = context == null
                     ? Optional.empty()
                     : context.measure(logicalViewport);
@@ -969,12 +969,12 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
 {% endif %}
     }
 
-{% if features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
     static SFMScreenPanelBounds rasterTarget(
             SFMWorkspacePanelContext context,
             SFMScreenPanelBounds logicalViewport
     ) {
-{% if features.workspace_panel_measurement %}
+{% if features.dev_119 %}
         SFMScreenPanelBounds measured = context == null
                 ? logicalViewport
                 : context.measure(logicalViewport)
@@ -987,7 +987,7 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
     }
 {% endif %}
 
-{% if features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
     static SFMScreenPanelBounds boundedRasterTarget(SFMScreenPanelBounds requested) {
         double shrink = Math.min(
                 1.0D,
@@ -1043,9 +1043,9 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
 
     @Override
     public void tick() {
-{% if features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
         if (remoteService == null) return;
-{% if features.terminal_presentation_actions %}
+{% if features.dev_119 %}
         refreshPresentationOptions();
 {% endif %}
         remoteService.requestConnect();
@@ -1066,7 +1066,7 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
 {% endif %}
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1", "26.1.2" %}
         this.bounds = bounds;
-{% if features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
         if (remoteService != null) {
             int cellWidth = Math.max(1, minecraft.font.width("W"));
             int cellHeight = Math.max(1, minecraft.font.lineHeight + 2);
@@ -1080,29 +1080,29 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
     public void closed() {
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.terminal_server_lifecycle %}
+{% if features.dev_119 %}
         invalidateDisconnectedStartButtonPresentation();
 {% endif %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
         if (minecraft != null) {
             pngRenderer.close(minecraft);
-{% if features.terminal_frame_metadata %}
+{% if features.dev_119 %}
             rgbaRenderer.close(minecraft);
 {% endif %}
         }
 {% endif %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
         if (remoteService != null) remoteService.close();
 {% endif %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.terminal_clipboard %}
-{% if features.terminal_paste_confirmation %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
         pendingPaste = null;
 {% endif %}
 {% endif %}
 {% endif %}
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1", "26.1.2" %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
         if (minecraft != null) pngRenderer.close(minecraft);
         if (remoteService != null) remoteService.close();
 {% endif %}
@@ -1111,8 +1111,8 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
         context = null;
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.terminal_frame_metadata %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
         lastLoggedPresentationStreamIdentity = null;
         lastLoggedPresentationSequence = Long.MIN_VALUE;
 {% endif %}
@@ -1141,7 +1141,7 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
                 bounds,
                 minecraft.font.width("W"),
                 minecraft.font.lineHeight + 2,
-{% if features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
                 remoteService != null
 {% else %}
                 false
@@ -1159,7 +1159,7 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
         int width = Math.max(1, bounds.width() - 16);
         int lineHeight = minecraft.font.lineHeight + 2;
         int inputY = bounds.y() + bounds.height() - lineHeight - 8;
-{% if features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
         int contentBottom = remoteService == null ? inputY : bounds.y() + bounds.height() - 4;
 {% else %}
         int contentBottom = inputY;
@@ -1182,7 +1182,7 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
                 bounds.y() + 8, TEXT, false);
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
         if (remoteService != null) {
             SFMTerminalConnectionSnapshot connection = remoteService.connectionSnapshot();
             observeRemoteLifecycle(connection);
@@ -1203,7 +1203,7 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
                 boolean png = frame.map(SFMTerminalFrame::png)
                         .orElseGet(() -> remoteService.activeTransportId()
                                 .map("full-png"::equals).orElse(true));
-{% if features.terminal_frame_metadata %}
+{% if features.dev_119 %}
                 presented = png
                         ? pngRenderer.render(poseStack, minecraft, left, contentTop, width,
                         renderHeight, localToPhysicalScaleX(), localToPhysicalScaleY(), frame)
@@ -1217,12 +1217,12 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
 {% endif %}
             }
             if (presented) {
-{% if features.terminal_clipboard %}
-{% if features.terminal_frame_metadata %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
                 renderRemoteSelection(poseStack);
 {% endif %}
 {% endif %}
-{% if features.terminal_frame_metadata %}
+{% if features.dev_119 %}
                 if (frame.isPresent() && isNewPresentation(
                         lastLoggedPresentationStreamIdentity,
                         lastLoggedPresentationSequence,
@@ -1232,7 +1232,7 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
                     logPresentationTiming(frame.get(), pngRenderer.telemetry());
                 }
 {% endif %}
-{% if features.terminal_focus_gestures %}
+{% if features.dev_core %}
                 renderFocusHint(poseStack, minecraft, left, width, contentBottom);
 {% endif %}
             } else {
@@ -1245,10 +1245,10 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
         }
 {% endif %}
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1", "26.1.2" %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
         if (remoteService != null && pngRenderer.render(graphics, minecraft, left, contentTop, width,
                 renderHeight, remoteService.latestFrame())) {
-{% if features.terminal_focus_gestures %}
+{% if features.dev_core %}
             renderFocusHint(graphics, minecraft, left, width, contentBottom);
 {% endif %}
             return;
@@ -1274,7 +1274,7 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
                 remaining = remaining.substring(rendered.length());
             } while (!remaining.isEmpty() && y < contentBottom);
         }
-{% if features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
         if (remoteService == null) {
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
@@ -1293,7 +1293,7 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
 {% endif %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.terminal_focus_gestures %}
+{% if features.dev_core %}
         renderFocusHint(poseStack, minecraft, left, width, contentBottom);
 {% endif %}
         TerminalScene scene = new LocalReplScene();
@@ -1301,8 +1301,8 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
         synchronizeTerminalWidgets(scene, viewport);
     }
 
-{% if features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.terminal_frame_metadata %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
     private void logPresentationTiming(
             SFMTerminalFrame frame,
             SFMTerminalPngTelemetry.Snapshot telemetry) {
@@ -1358,8 +1358,8 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
 {% endif %}
 {% endif %}
 
-{% if features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.terminal_frame_metadata %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
     static boolean isNewPresentation(
             String previousStreamIdentity,
             long previousSequence,
@@ -1373,7 +1373,7 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
     private static long micros(long nanos) {
         return nanos <= 0 ? 0 : nanos / 1_000L;
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1", "26.1.2" %}
-{% if features.terminal_focus_gestures %}
+{% if features.dev_core %}
         renderFocusHint(graphics, minecraft, left, width, contentBottom);
 {% endif %}
 {% endcase %}
@@ -1381,11 +1381,11 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
 
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-{% if features.terminal_focus_gestures %}
+{% if features.dev_core %}
         if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.terminal_host_escape %}
+{% if features.dev_119 %}
             if (focusSequence.escape(System.nanoTime()) == SFMTerminalFocusSequence.Decision.HOST_ESCAPE) {
                 // The first two presses belong to the PTY. The third is not
                 // forwarded and deliberately falls through to the workspace's
@@ -1404,10 +1404,10 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
                 return true;
             }
 {% endcase %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.terminal_keyboard_input %}
+{% if features.dev_119 %}
             if (remoteService != null) remoteService.sendKey(keyCode, modifiers, true, false);
 {% endif %}
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1", "26.1.2" %}
@@ -1421,7 +1421,7 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
             if (decision == SFMTerminalFocusSequence.Decision.JAVA_FOCUS) {
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.terminal_presentation_actions %}
+{% if features.dev_119 %}
                 presentationMenuOpen = false;
                 synchronizePresentationSelection();
                 updatePresentationOptionVisibility();
@@ -1432,20 +1432,20 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
 {% endcase %}
                 return false;
             }
-{% if features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.terminal_keyboard_input %}
+{% if features.dev_119 %}
             if (remoteService != null) remoteService.sendKey(keyCode, modifiers, true, false);
 {% endif %}
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1", "26.1.2" %}
             if (remoteService != null) remoteService.sendKey(keyCode, modifiers, true, false);
 {% endcase %}
 {% endif %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.terminal_keyboard_input %}
+{% if features.dev_119 %}
             else input += "\t";
 {% endif %}
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1", "26.1.2" %}
@@ -1454,7 +1454,7 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
 {% else %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.terminal_keyboard_input %}
+{% if features.dev_119 %}
             input += "\t";
 {% endif %}
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1", "26.1.2" %}
@@ -1466,8 +1466,8 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
 {% endif %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.terminal_clipboard %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
         if (remoteService != null && isCopyShortcut(keyCode, modifiers)) {
             suppressCopyRelease = true;
             if (!requestCopy(false)) {
@@ -1479,10 +1479,10 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
 {% endif %}
 {% endif %}
 {% endcase %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.terminal_clipboard %}
+{% if features.dev_119 %}
         if (remoteService != null && isPasteShortcut(keyCode, modifiers)) {
             suppressPasteRelease = true;
             String clipboard = minecraft == null ? "" : minecraft.keyboardHandler.getClipboard();
@@ -1505,13 +1505,13 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
         }
 {% endcase %}
 {% endif %}
-{% if features.terminal_focus_gestures %}
+{% if features.dev_core %}
         focusSequence.reset();
 {% endif %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.terminal_keyboard_input %}
+{% if features.dev_119 %}
         if (remoteService != null) {
             if (!isPrintableKey(keyCode)
                     || (modifiers & (GLFW.GLFW_MOD_CONTROL | GLFW.GLFW_MOD_ALT | GLFW.GLFW_MOD_SUPER)) != 0) {
@@ -1556,7 +1556,7 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
         }
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.terminal_keyboard_input %}
+{% if features.dev_119 %}
         if (keyCode == GLFW.GLFW_KEY_BACKSPACE) {
             if (!input.isEmpty()) input = input.substring(0, input.length() - 1);
             return true;
@@ -1579,14 +1579,14 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
         return false;
     }
 
-{% if features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.terminal_keyboard_input or features.terminal_clipboard %}
+{% if features.dev_119 %}
     @Override
     public boolean keyReleased(int keyCode, int scanCode, int modifiers) {
         if (remoteService == null) return false;
-{% if features.terminal_clipboard %}
+{% if features.dev_119 %}
         if (suppressCopyRelease && keyCode == GLFW.GLFW_KEY_C) {
             suppressCopyRelease = false;
             return true;
@@ -1596,7 +1596,7 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
             return true;
         }
 {% endif %}
-{% if features.terminal_keyboard_input %}
+{% if features.dev_119 %}
         if (!isPrintableKey(keyCode)
                 || (modifiers & (GLFW.GLFW_MOD_CONTROL | GLFW.GLFW_MOD_ALT | GLFW.GLFW_MOD_SUPER)) != 0) {
             remoteService.sendKey(normalizeTerminalKeyCode(keyCode), modifiers, false, false);
@@ -1624,16 +1624,16 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
 
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.terminal_keyboard_input %}
+{% if features.dev_119 %}
     private static int normalizeTerminalKeyCode(int keyCode) {
         return keyCode == GLFW.GLFW_KEY_KP_ENTER ? GLFW.GLFW_KEY_ENTER : keyCode;
     }
 {% endif %}
 
-{% if features.terminal_keyboard_input %}
+{% if features.dev_119 %}
     @Override
     public boolean charTyped(char character, int modifiers) {
-{% if features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
         if (remoteService != null) {
             if (character >= 0x20 && character != 0x7F) {
                 remoteService.sendText(String.valueOf(character));
@@ -1651,7 +1651,7 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1", "26.1.2" %}
     @Override
     public boolean charTyped(char character, int modifiers) {
-{% if features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
         if (remoteService != null) {
             if (character >= 0x20 && character != 0x7F) {
                 remoteService.sendText(String.valueOf(character));
@@ -1669,7 +1669,7 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
 
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.terminal_keyboard_input or features.terminal_repl_actions %}
+{% if features.dev_119 or features.dev_core %}
     private void submitInput() {
         String command = input.trim();
         if (command.isEmpty()) return;
@@ -1705,9 +1705,9 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
     /** Deterministic hook for puppet proofs; normal users use keyboard input. */
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.terminal_repl_actions %}
+{% if features.dev_core %}
     public void executeForAutomation(String command) {
-{% if features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
         if (remoteService != null) {
             SFMTerminalResponse response = client.execute(command == null ? "" : command);
             if (!response.success()) {
@@ -1723,7 +1723,7 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
 {% endif %}
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1", "26.1.2" %}
     public void executeForAutomation(String command) {
-{% if features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
         if (remoteService != null) {
             SFMTerminalResponse response = client.execute(command == null ? "" : command);
             if (!response.success()) {
@@ -1739,7 +1739,7 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
 {% endcase %}
 
     /** Deterministic hook for puppet proofs of the Vox cancellation RPC. */
-{% if features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
     public void cancelForAutomation() {
         if (remoteService == null || !remoteService.cancel()) {
             throw new IllegalStateException("Rust terminal cancellation failed");
@@ -1748,7 +1748,7 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
 {% endif %}
 
     /** Clears the current Vox transport so the next witness establishes a fresh session. */
-{% if features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
     public void reconnectForAutomation() {
         if (remoteService == null) {
             throw new IllegalStateException("Java-local terminal has no Rust connection to reconnect");
@@ -1758,7 +1758,7 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
 {% endif %}
 
     /** Deterministic hook for puppet proofs of the Rust logical resize path. */
-{% if features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
     public void resizeForAutomation(int columns, int rows) {
         if (remoteService == null || !remoteService.resize(columns, rows)) {
             throw new IllegalStateException("Rust terminal resize failed");
@@ -1767,10 +1767,10 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
 {% endif %}
 
     /** Sends a key directly to Rust for child-TUI proofs without consuming SFM focus gestures. */
-{% if features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.terminal_keyboard_input %}
+{% if features.dev_119 %}
     public void pressKeyForAutomation(int keyCode, int modifiers) {
         if (remoteService == null
                 || !remoteService.sendKey(keyCode, modifiers, true, false)
@@ -1793,9 +1793,9 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
     /** Deterministic hook for puppet proofs of the real clipboard paste shortcut. */
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.terminal_clipboard %}
+{% if features.dev_119 %}
     public void pasteForAutomation(String text) {
-{% if features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
         if (remoteService == null) {
             input += text == null ? "" : text;
             return;
@@ -1823,7 +1823,7 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
 {% endif %}
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1", "26.1.2" %}
     public void pasteForAutomation(String text) {
-{% if features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
         if (remoteService == null) {
             input += text == null ? "" : text;
             return;
@@ -1846,7 +1846,7 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
 
     /** Returns the Rust-owned visible terminal text for deterministic puppet assertions. */
     public String contentForAutomation() {
-{% if features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
         if (remoteService != null) return remoteService.contentForAutomation();
 {% endif %}
         return String.join("\n", scrollback.lines());
@@ -1867,14 +1867,14 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
     /** Returns bounded timing/counter evidence for the Rust PNG presentation path. */
-{% if features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
     public SFMTerminalPngTelemetry.Snapshot pngTelemetry() {
         return pngRenderer.telemetry();
     }
 {% endif %}
 
     /** Validates and returns machine-readable Vox push evidence for puppets. */
-{% if features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
     public String assertPushEvidenceForAutomation(boolean reconnectExpected) {
         if (remoteService == null) {
             throw new IllegalStateException("Terminal panel is not backed by a remote service");
@@ -1888,10 +1888,10 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
     public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
         if (mouseX < bounds.x() || mouseX >= bounds.x() + bounds.width()
                 || mouseY < bounds.y() || mouseY >= bounds.y() + bounds.height()) return false;
-{% if features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.terminal_keyboard_input %}
+{% if features.dev_119 %}
         if (remoteService != null) {
             if (remoteService.sendMouse(logicalX(mouseX), logicalY(mouseY), pressedMouseButtons, 0, false,
                     false, 0, (int) Math.round(delta))) terminalMouseDispatchCount++;
@@ -1917,13 +1917,13 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
         return delta != 0;
     }
 
-{% if features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.terminal_keyboard_input or features.terminal_clipboard %}
+{% if features.dev_119 %}
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-{% if features.terminal_keyboard_input %}
+{% if features.dev_119 %}
         if (!containsTerminalPoint(mouseX, mouseY)) return false;
         if (remoteService == null) return false;
         // A viewport click is terminal interaction even if the selector was
@@ -1933,7 +1933,7 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
         focusTerminalInput();
         int mask = mouseMask(button);
         pressedMouseButtons |= mask;
-{% if features.terminal_clipboard %}
+{% if features.dev_119 %}
         if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT) {
             Minecraft requestMinecraft = minecraft;
             if (remoteService.sendMouse(
@@ -1979,10 +1979,10 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
 {% endcase %}
 {% endif %}
 
-{% if features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.terminal_keyboard_input %}
+{% if features.dev_119 %}
     @Override
     public boolean mouseReleased(double mouseX, double mouseY, int button) {
         if (remoteService == null) return false;
@@ -2007,10 +2007,10 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
 {% endcase %}
 {% endif %}
 
-{% if features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.terminal_keyboard_input %}
+{% if features.dev_119 %}
     @Override
     public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
         if (remoteService == null || pressedMouseButtons == 0) return false;
@@ -2030,10 +2030,10 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
 {% endcase %}
 {% endif %}
 
-{% if features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.terminal_keyboard_input %}
+{% if features.dev_119 %}
     @Override
     public void mouseMoved(double mouseX, double mouseY) {
         if (remoteService != null && pressedMouseButtons != 0) {
@@ -2060,19 +2060,19 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
     /** Panel-local action surface; callers must resolve this exact focused panel first. */
-{% if features.terminal_presentation_actions %}
+{% if features.dev_119 %}
     public List<SFMTerminalRendererOption> rendererOptions() {
         return remoteService == null ? List.of() : remoteService.rendererOptions();
     }
 {% endif %}
 
-{% if features.terminal_presentation_actions %}
+{% if features.dev_119 %}
     public List<SFMTerminalTransportOption> transportOptions() {
         return remoteService == null ? List.of() : remoteService.transportOptions();
     }
 {% endif %}
 
-{% if features.terminal_presentation_actions %}
+{% if features.dev_119 %}
     public SFMTerminalPresentationChangeResult requestRenderer(String rendererId) {
         if (remoteService == null) {
             return SFMTerminalPresentationChangeResult.rejected(
@@ -2083,7 +2083,7 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
 {% endif %}
 
     /** Panel-local action surface; callers must resolve this exact focused panel first. */
-{% if features.terminal_presentation_actions %}
+{% if features.dev_119 %}
     public SFMTerminalPresentationChangeResult requestTransport(String transportId) {
         if (remoteService == null) {
             return SFMTerminalPresentationChangeResult.rejected(
@@ -2094,7 +2094,7 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
 {% endif %}
 
     public boolean isRustBacked() {
-{% if features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
         return remoteService != null;
 {% else %}
         return false;
@@ -2102,10 +2102,10 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
     }
 
     /** Immutable diagnostics for UI controls, automation, and live evidence. */
-{% if features.terminal_properties %}
+{% if features.dev_119 %}
     public SFMTerminalPropertiesSnapshot propertiesSnapshot() {
         SFMTerminalTuningSettings.Effective effective = effectiveTuning();
-{% if features.terminal_frame_metadata %}
+{% if features.dev_119 %}
         Optional<SFMTerminalPropertiesSnapshot.AcceptedFrame> acceptedFrame =
                 Optional.ofNullable(lastAcceptedFrame).map(SFMTerminalPropertiesSnapshot::fromFrame);
 {% else %}
@@ -2121,7 +2121,7 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
                 localToPhysicalScaleX(),
                 localToPhysicalScaleY()
         ).bounds());
-{% if features.workspace_panel_measurement %}
+{% if features.dev_119 %}
         Optional<SFMScreenPanelBounds> javaDrawPhysical = context == null
                 ? Optional.empty()
                 : javaDrawLogical.flatMap(context::measure)
@@ -2129,7 +2129,7 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
 {% else %}
         Optional<SFMScreenPanelBounds> javaDrawPhysical = Optional.empty();
 {% endif %}
-{% if features.workspace_panel_measurement %}
+{% if features.dev_119 %}
         Optional<SFMWorkspacePanelMetrics> panelMetrics = context == null
                 ? Optional.empty()
                 : context.measure(bounds);
@@ -2137,7 +2137,7 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
         Optional<SFMWorkspacePanelMetrics> panelMetrics = Optional.empty();
 {% endif %}
         Optional<SFMTerminalTuningRejection> rejection = Optional.ofNullable(lastTuningRejection);
-{% if features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
         if (rejection.isEmpty() && remoteService != null) rejection = remoteService.tuningFailure();
 {% endif %}
         return new SFMTerminalPropertiesSnapshot(
@@ -2161,27 +2161,27 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
                 javaDrawLogical,
                 javaDrawPhysical,
                 acceptedFrame,
-{% if features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
                 remoteService == null ? Optional.empty() : remoteService.presentationDiagnostics(),
 {% else %}
                 Optional.empty(),
 {% endif %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
                 remoteService == null ? "" : remoteService.requestedRendererId(),
 {% else %}
                 "",
 {% endif %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
                 remoteService == null ? "" : remoteService.activeRendererId().orElse(""),
 {% else %}
                 "",
 {% endif %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
                 remoteService == null ? "" : remoteService.requestedTransportId(),
 {% else %}
                 "",
 {% endif %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
                 remoteService == null ? "" : remoteService.activeTransportId().orElse(""),
 {% else %}
                 "",
@@ -2191,7 +2191,7 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
     }
 {% endif %}
 
-{% if features.terminal_tuning_actions %}
+{% if features.dev_119 %}
     public SFMTerminalTuningChangeResult requestTuning(
             SFMTerminalTuningOperation operation,
             int first,
@@ -2240,7 +2240,7 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
     }
 {% endif %}
 
-{% if features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
     private boolean applyTuning() {
         if (remoteService == null) return false;
         SFMTerminalTuningSettings.Effective effective = effectiveTuning();
@@ -2248,7 +2248,7 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
     }
 {% endif %}
 
-{% if features.terminal_remote or features.terminal_vox_runtime or features.terminal_properties %}
+{% if features.dev_core or features.dev_119 %}
     private SFMTerminalTuningSettings.Effective effectiveTuning() {
         return tuning.resolve(
                 automaticSurfaceWidth,
@@ -2259,9 +2259,9 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
     }
 {% endif %}
 
-{% if features.terminal_remote or features.terminal_vox_runtime or features.terminal_properties %}
+{% if features.dev_core or features.dev_119 %}
     private int acceptedFontPixelSize() {
-{% if features.terminal_frame_metadata %}
+{% if features.dev_119 %}
         return Optional.ofNullable(lastAcceptedFrame)
                 .map(SFMTerminalFrame::metadata)
                 .map(SFMTerminalFrameMetadata::fontPixelSize)
@@ -2281,7 +2281,7 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
         return viewportMetrics.map(SFMWorkspacePanelMetrics::localToPhysicalScaleY).orElse(1.0D);
     }
 
-{% if features.terminal_remote or features.terminal_vox_runtime or features.terminal_properties %}
+{% if features.dev_core or features.dev_119 %}
     private static String describe(SFMTerminalTuningSettings settings) {
         return "surface=" + axis(settings.surfaceWidth()) + "x" + axis(settings.surfaceHeight())
                 + ", font=" + axis(settings.fontPixelSize())
@@ -2289,7 +2289,7 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
     }
 {% endif %}
 
-{% if features.terminal_tuning_actions %}
+{% if features.dev_119 %}
     private static String describeOperation(
             SFMTerminalTuningOperation operation,
             int first,
@@ -2299,18 +2299,18 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
     }
 {% endif %}
 
-{% if features.terminal_remote or features.terminal_vox_runtime or features.terminal_properties %}
+{% if features.dev_core or features.dev_119 %}
     private static String axis(int value) {
         return value == 0 ? "auto" : Integer.toString(value);
     }
 {% endif %}
 
-{% if features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.terminal_clipboard %}
-{% if features.terminal_frame_metadata %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
 {% case minecraft_version %}
 {% when "1.19.2" %}
-{% if features.screen_fractional_highlights %}
+{% if features.dev_1192_only %}
     private void renderRemoteSelection(PoseStack poseStack) {
         for (SFMTerminalSelectionLayout.LogicalHighlight highlight : selectionHighlightsForAutomation()) {
             SFMScreenRenderUtils.renderHighlight(
@@ -2364,9 +2364,9 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
 {% endif %}
 {% endif %}
 
-{% if features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.terminal_clipboard %}
-{% if features.terminal_frame_metadata %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
     List<SFMTerminalSelectionLayout.LogicalHighlight> selectionHighlightsForAutomation() {
         if (remoteService == null || lastAcceptedFrame == null) return List.of();
         Optional<SFMTerminalSelection> selected = remoteService.selection();
@@ -2403,8 +2403,8 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
     record TerminalCellPoint(double x, double y) {
     }
 
-{% if features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.terminal_frame_metadata %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
     TerminalCellPoint terminalCellCenterForAutomation(int column, int row) {
         if (remoteService == null || lastAcceptedFrame == null) {
             throw new IllegalStateException("Terminal has no accepted remote frame");
@@ -2422,36 +2422,36 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
 {% endif %}
 {% endif %}
 
-{% if features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.terminal_clipboard %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
     Optional<SFMTerminalSelection> selectionForAutomation() {
         return remoteService == null ? Optional.empty() : remoteService.selection();
     }
 {% endif %}
 {% endif %}
 
-{% if features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
     Optional<SFMTerminalFrame> acceptedFrameForAutomation() {
         return Optional.ofNullable(lastAcceptedFrame);
     }
 {% endif %}
 
-{% if features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
     SFMTerminalPngTelemetry.Snapshot pngTelemetryForAutomation() {
         return pngRenderer.telemetry();
     }
 {% endif %}
 
-{% if features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.terminal_frame_metadata %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
     SFMTerminalRgbaRenderer.Snapshot rgbaTelemetryForAutomation() {
         return rgbaRenderer.telemetry();
     }
 {% endif %}
 {% endif %}
 
-{% if features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.terminal_clipboard %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
     private boolean requestCopy(boolean pasteClipboardWhenEmpty) {
         if (remoteService == null) return false;
         Minecraft requestMinecraft = minecraft;
@@ -2467,7 +2467,7 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
                         : requestMinecraft.keyboardHandler.getClipboard();
                 if (!clipboard.isEmpty()) requestGuardedPaste(clipboard);
             } else {
-{% if features.terminal_keyboard_input %}
+{% if features.dev_119 %}
                 remoteService.sendKey(GLFW.GLFW_KEY_C, GLFW.GLFW_MOD_CONTROL, true, false);
                 remoteService.sendKey(GLFW.GLFW_KEY_C, GLFW.GLFW_MOD_CONTROL, false, false);
 {% endif %}
@@ -2478,20 +2478,20 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
 {% endif %}
 {% endif %}
 
-{% if features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.terminal_clipboard %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
     private boolean requestGuardedPaste(String text) {
         if (remoteService == null || text == null || text.isEmpty()) return true;
         Minecraft requestMinecraft = minecraft;
         return remoteService.pasteWithGuard(text, result -> runOnMinecraftThread(requestMinecraft, () -> {
             if (result.disposition() == SFMTerminalPasteResult.Disposition.PASTED) {
-{% if features.terminal_paste_confirmation %}
+{% if features.dev_119 %}
                 pendingPaste = null;
 {% endif %}
                 focusTerminalInput();
                 return;
             }
-{% if features.terminal_paste_confirmation %}
+{% if features.dev_119 %}
             PendingPaste pending = new PendingPaste(
                     text,
                     result.preview(),
@@ -2509,9 +2509,9 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
 {% endif %}
 {% endif %}
 
-{% if features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.terminal_clipboard %}
-{% if features.terminal_paste_confirmation %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
     private void resolvePendingPaste(String expectedContentId, boolean approved) {
         PendingPaste pending = pendingPaste;
         if (pending == null || !pending.contentId().equals(expectedContentId)) return;
@@ -2531,9 +2531,9 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
 {% endif %}
 {% endif %}
 
-{% if features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.terminal_clipboard %}
-{% if features.terminal_paste_confirmation %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
     Optional<String> pendingPasteContentIdForAutomation() {
         return Optional.ofNullable(pendingPaste).map(PendingPaste::contentId);
     }
@@ -2541,9 +2541,9 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
 {% endif %}
 {% endif %}
 
-{% if features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.terminal_clipboard %}
-{% if features.terminal_paste_confirmation %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
     Optional<String> pendingPastePreviewForAutomation() {
         return Optional.ofNullable(pendingPaste).map(PendingPaste::preview);
     }
@@ -2551,9 +2551,9 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
 {% endif %}
 {% endif %}
 
-{% if features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.terminal_clipboard %}
-{% if features.terminal_paste_confirmation %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
     void resolvePendingPasteForAutomation(String contentId, boolean approved) {
         resolvePendingPaste(contentId, approved);
     }
@@ -2572,9 +2572,9 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
         });
     }
 
-{% if features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
     private SFMTerminalImageLayout terminalImageLayout() {
-{% if features.terminal_frame_metadata %}
+{% if features.dev_119 %}
         if (lastAcceptedFrame == null) {
             return new SFMTerminalImageLayout(renderLeft, renderTop, renderWidth, renderHeight);
         }
@@ -2595,7 +2595,7 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
 {% endif %}
 
 {% endcase %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
     private boolean containsTerminalPoint(double mouseX, double mouseY) {
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
@@ -2609,13 +2609,13 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
     }
 {% endif %}
 
-{% if features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.terminal_keyboard_input %}
+{% if features.dev_119 %}
     private int logicalX(double mouseX) {
         SFMTerminalImageLayout layout = terminalImageLayout();
-{% if features.terminal_frame_metadata %}
+{% if features.dev_119 %}
         int columns = lastAcceptedFrame == null
                 ? remoteService.logicalWidth()
                 : lastAcceptedFrame.metadata().logicalColumns();
@@ -2634,13 +2634,13 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
 {% endcase %}
 {% endif %}
 
-{% if features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.terminal_keyboard_input %}
+{% if features.dev_119 %}
     private int logicalY(double mouseY) {
         SFMTerminalImageLayout layout = terminalImageLayout();
-{% if features.terminal_frame_metadata %}
+{% if features.dev_119 %}
         int rows = lastAcceptedFrame == null
                 ? remoteService.logicalHeight()
                 : lastAcceptedFrame.metadata().logicalRows();
@@ -2661,13 +2661,13 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
 
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.terminal_keyboard_input %}
+{% if features.dev_119 %}
     private static int mouseMask(int button) {
         return button >= 0 && button < 8 ? 1 << button : 0;
     }
 {% endif %}
 
-{% if features.terminal_keyboard_input %}
+{% if features.dev_119 %}
     private static boolean isPrintableKey(int keyCode) {
         return keyCode == GLFW.GLFW_KEY_SPACE
                 || keyCode >= GLFW.GLFW_KEY_APOSTROPHE && keyCode <= GLFW.GLFW_KEY_GRAVE_ACCENT
@@ -2676,7 +2676,7 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
     }
 {% endif %}
 
-{% if features.terminal_clipboard %}
+{% if features.dev_119 %}
     private static boolean isPasteShortcut(int keyCode, int modifiers) {
         return keyCode == GLFW.GLFW_KEY_V
                 && (modifiers & GLFW.GLFW_MOD_CONTROL) != 0
@@ -2684,7 +2684,7 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
     }
 {% endif %}
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1", "26.1.2" %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
     private static int mouseMask(int button) {
         return button >= 0 && button < 8 ? 1 << button : 0;
     }
@@ -2693,7 +2693,7 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
 
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.terminal_clipboard %}
+{% if features.dev_119 %}
     private static boolean isCopyShortcut(int keyCode, int modifiers) {
         return keyCode == GLFW.GLFW_KEY_C
                 && (modifiers & GLFW.GLFW_MOD_CONTROL) != 0
@@ -2712,11 +2712,11 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
     private void focusTerminalInput() {
-{% if features.terminal_presentation_actions %}
+{% if features.dev_119 %}
         presentationMenuOpen = false;
         updatePresentationOptionVisibility();
 {% endif %}
-{% if features.terminal_focus_gestures %}
+{% if features.dev_core %}
         focusSequence.reset();
 {% endif %}
         widgetHost.focus(VIEWPORT_ELEMENT);
@@ -2760,7 +2760,7 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
 
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
     private void renderLanding(
             PoseStack poseStack,
             Minecraft minecraft,
@@ -2782,7 +2782,7 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
                     event.error() ? ERROR : MUTED, false);
             nextY += minecraft.font.lineHeight + 8;
         }
-{% if features.terminal_server_lifecycle %}
+{% if features.dev_119 %}
         SFMScreenPanelBounds startBounds = landingStartButtonBounds(left, width, nextY, contentBottom);
         recordDisconnectedStartButtonPresentation(startBounds);
         startButton.setPanelBounds(startBounds);
@@ -2790,7 +2790,7 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
     }
 {% endif %}
 
-{% if features.terminal_server_lifecycle %}
+{% if features.dev_119 %}
     static SFMScreenPanelBounds landingStartButtonBounds(
             int left,
             int availableWidth,
@@ -2808,7 +2808,7 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
     }
 {% endif %}
 
-{% if features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
     private void renderConnectedWaitingForFrame(
             PoseStack poseStack,
             Minecraft minecraft,
@@ -2823,7 +2823,7 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
     }
 {% endif %}
 
-{% if features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
     private void observeRemoteLifecycle(SFMTerminalConnectionSnapshot connection) {
         boolean connected = connection.connected();
         if (lastObservedConnection != null && lastObservedConnection != connected) {
@@ -2847,7 +2847,7 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
     }
 {% endif %}
 
-{% if features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
     private void recordConnectionEvent(String message, boolean error) {
         String normalized = message == null ? "" : message.trim();
         if (normalized.isEmpty()) return;
@@ -2868,8 +2868,8 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
 {% endif %}
 
     public RustLifecycleRequest requestStartOrRetryRustServer() {
-{% if features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.terminal_server_lifecycle %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
         if (remoteService == null) return RustLifecycleRequest.UNAVAILABLE;
         if (startRequested) return RustLifecycleRequest.REQUEST_IN_PROGRESS;
         SFMTerminalConnectionSnapshot connection = remoteService.connectionSnapshot();
@@ -2935,26 +2935,26 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
         return requestStartOrRetryRustServer().accepted();
     }
 
-{% if features.terminal_server_lifecycle %}
+{% if features.dev_119 %}
     void recordDisconnectedStartButtonPresentation(SFMScreenPanelBounds buttonBounds) {
         lastDisconnectedStartButtonBounds = buttonBounds;
         startButtonHitState = StartButtonHitState.active();
     }
 {% endif %}
 
-{% if features.terminal_server_lifecycle %}
+{% if features.dev_119 %}
     void invalidateDisconnectedStartButtonPresentation() {
         startButtonHitState = StartButtonHitState.inactive();
     }
 {% endif %}
 
-{% if features.terminal_server_lifecycle %}
+{% if features.dev_119 %}
     public boolean startRequestedForAutomation() {
         return startRequested;
     }
 {% endif %}
 
-{% if features.terminal_server_lifecycle %}
+{% if features.dev_119 %}
     public SFMScreenPanelBounds formerStartButtonBoundsForAutomation() {
         if (lastDisconnectedStartButtonBounds == null) {
             throw new IllegalStateException("Terminal never presented a disconnected Start/Retry target");
@@ -2963,7 +2963,7 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
     }
 {% endif %}
 
-{% if features.terminal_server_lifecycle %}
+{% if features.dev_119 %}
     public long startButtonAttemptCountForAutomation() {
         return startButtonAttemptCount;
     }
@@ -2979,14 +2979,14 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
         return "rust-terminal";
     }
 
-{% if features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
     List<String> connectionEventsForAutomation() {
         return connectionEvents.stream().map(ConnectionEvent::message).toList();
     }
 {% endif %}
 
-{% if features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.terminal_server_lifecycle %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
     public boolean formerStartButtonRoutingReadyForAutomation() {
         return lastAcceptedFrame != null
                 && lastDisconnectedStartButtonBounds != null
@@ -2996,7 +2996,7 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
 {% endif %}
 
 {% endcase %}
-{% if features.terminal_focus_gestures %}
+{% if features.dev_core %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
     private void renderFocusHint(PoseStack poseStack, Minecraft minecraft, int left, int width, int contentBottom) {
@@ -3037,7 +3037,7 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
 
-{% if features.terminal_presentation_actions %}
+{% if features.dev_119 %}
     private void layoutPresentationControl(int height) {
         if (remoteService == null) return;
         int width = Math.min(380, Math.max(150, bounds.width() - 12));
@@ -3048,7 +3048,7 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
     }
 {% endif %}
 
-{% if features.terminal_presentation_actions %}
+{% if features.dev_119 %}
     private boolean presentationControlKeyPressed(int keyCode) {
         if (keyCode == GLFW.GLFW_KEY_TAB) {
             // Leave an open list visible so the host's normal Tab traversal
@@ -3098,7 +3098,7 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
     }
 {% endif %}
 
-{% if features.terminal_presentation_actions %}
+{% if features.dev_119 %}
     private void synchronizePresentationSelection() {
         List<SFMTerminalRendererOption> rendererOptions = remoteService.rendererOptions();
         String requestedRenderer = remoteService.requestedRendererId();
@@ -3124,7 +3124,7 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
     }
 {% endif %}
 
-{% if features.terminal_presentation_actions %}
+{% if features.dev_119 %}
     private void selectCurrentPresentationChoice() {
         if (presentationAxis == PresentationAxis.RENDERER) {
             List<SFMTerminalRendererOption> options = remoteService.rendererOptions();
@@ -3207,7 +3207,7 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
         @Override
         public void setPanelFocused(boolean focused) {
             setFocused(focused);
-{% if features.terminal_focus_gestures %}
+{% if features.dev_core %}
             if (focused) focusSequence.reset();
 {% endif %}
         }
@@ -3242,7 +3242,7 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
         @Override
         public boolean mouseClicked(double mouseX, double mouseY, int button) {
             if (!isMouseOver(mouseX, mouseY)) return false;
-{% if features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
             if (remoteService == null) {
                 focusTerminalInput();
                 return true;

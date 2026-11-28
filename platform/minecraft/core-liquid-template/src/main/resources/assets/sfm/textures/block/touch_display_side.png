@@ -1,4 +1,4 @@
-{% project_file_if targets.mc_1_19_2 and features.touch_display_custom_textures %}
+{% project_file_if targets.mc_1_19_2 and features.dev_1192_only %}
 {% project_file_encoding base64 %}
 iVBORw0KGgoAAAANSUhEUgAAABAAAABACAYAAAATffeWAAAAAXNSR0IArs4c6QAAAARnQU1BAACx
 jwv8YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAAL5SURBVFhH7ZTLcts2FIaxaycbt7EuoUiRIAHe

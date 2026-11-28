@@ -1,5 +1,5 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.touch_display_terminal_mount and features.game_puppet_runtime and features.client_frame_render and features.client_inbox and features.packet_transport_private and features.terminal_vox_runtime %}
+{% project_file_if features.dev_119 and features.dev_core %}
 <#
 File-only driver for sfm:in_world_touch_display_terminal.
 Use the fresh control directory named by that puppet's ready.json. The game owns

@@ -1,4 +1,4 @@
-{% project_file_if features.client_action_help %}
+{% project_file_if features.dev_core %}
 package ca.teamdman.sfm.client.action;
 
 import ca.teamdman.sfm.client.screen.SFMScreenChangeHelpers;
@@ -9,7 +9,7 @@ import ca.teamdman.sfm.common.localization.SFMLocalizationDatagen;
 import com.mojang.brigadier.context.CommandContext;
 {% case minecraft_version %}
 {% when "1.19.2" %}
-{% if features.structured_action_results and features.client_program_actions %}
+{% if features.dev_119 %}
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 {% endif %}
@@ -17,14 +17,14 @@ import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import net.minecraft.network.chat.Component;
 {% case minecraft_version %}
 {% when "1.19.2" %}
-{% if features.structured_action_results and features.client_program_actions %}
+{% if features.dev_119 %}
 import net.minecraft.resources.ResourceLocation;
 {% endif %}
 {% endcase %}
 
 {% case minecraft_version %}
 {% when "1.19.2" %}
-{% if features.structured_action_results and features.client_program_actions %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.registry.SFMClientActions;
 import com.google.gson.JsonObject;
 
@@ -79,7 +79,7 @@ public final class CommandPaletteHelpAction implements SFMClientAction<SFMClient
     @Override
 {% case minecraft_version %}
 {% when "1.19.2" %}
-{% if features.structured_action_results and features.client_program_actions %}
+{% if features.dev_119 %}
     public void configureCommandNode(
             com.mojang.brigadier.builder.LiteralArgumentBuilder<SFMClientActionSource> node
     ) {
@@ -97,7 +97,7 @@ public final class CommandPaletteHelpAction implements SFMClientAction<SFMClient
     ) {
 {% case minecraft_version %}
 {% when "1.19.2" %}
-{% if features.structured_action_results and features.client_program_actions %}
+{% if features.dev_119 %}
         String text = HELP_TEXT;
         String actionId = null;
         try { actionId = StringArgumentType.getString(context, "action_id"); } catch (IllegalArgumentException ignored) { }
@@ -125,7 +125,7 @@ public final class CommandPaletteHelpAction implements SFMClientAction<SFMClient
         SFMScreenChangeHelpers.showProgramEditScreen(new SFMTextEditScreenOverlayOpenContext(
 {% case minecraft_version %}
 {% when "1.19.2" %}
-{% if features.structured_action_results and features.client_program_actions %}
+{% if features.dev_119 %}
                 text,
 {% else %}
                 HELP_TEXT,

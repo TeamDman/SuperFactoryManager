@@ -1,36 +1,36 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 or targets.mc_1_21_1 %}
 {% project_file_if features.inspection_workspace or !targets.mc_1_21_1 %}
-{% project_file_if features.workspace_panels or targets.mc_1_21_1 %}
-{% project_file_if features.client_control_cli or features.explorer_compaction or features.explorer_navigation or features.explorer_search or features.file_explorer or features.java_symbols or features.registry_explorer or features.release_review or features.workspace_counterfactuals or targets.mc_1_21_1 %}
+{% project_file_if features.dev_core or targets.mc_1_21_1 %}
+{% project_file_if features.dev_119 or features.dev_explorer_editor or targets.mc_1_21_1 %}
 package ca.teamdman.sfm.client.screen.explorer;
 
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
 import static ca.teamdman.sfm.client.search.SFMExplorerSearchText.*;
 {% endif %}
 
-{% if features.client_actions %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.action.SFMClientActionContext;
 {% endif %}
-{% if features.theme_preview_rules and features.client_theme and features.clipboard_action_commands and features.client_actions and features.command_palette %}
+{% if features.dev_119 and features.dev_core %}
 import ca.teamdman.sfm.client.action.SFMExplorerCollectionCopySummaryAction;
 {% endif %}
-{% if features.explorer_search and features.client_actions %}
+{% if features.dev_explorer_editor and features.dev_core %}
 import ca.teamdman.sfm.client.action.SFMExplorerActions;
 {% endif %}
-{% if features.explorer_search and features.client_actions %}
+{% if features.dev_explorer_editor and features.dev_core %}
 import ca.teamdman.sfm.client.action.SFMExplorerSearchAction;
 {% endif %}
-{% if features.explorer_navigation and features.client_actions %}
+{% if features.dev_explorer_editor and features.dev_core %}
 import ca.teamdman.sfm.client.search.SFMTextMatchOptions;
 {% endif %}
-{% if features.explorer_navigation and features.client_actions and features.workspace_panel_actions %}
+{% if features.dev_explorer_editor and features.dev_core and features.dev_119 %}
 import ca.teamdman.sfm.client.action.SFMRevealHereAction;
 {% endif %}
-{% if features.release_review and features.client_actions and features.command_palette %}
+{% if features.dev_119 and features.dev_core %}
 import ca.teamdman.sfm.client.action.SFMReviewLensSetAction;
 {% endif %}
-{% if features.context_actions or features.editor_documents or features.java_symbols %}
-{% if features.release_review %}
+{% if features.dev_119 or features.dev_explorer_editor %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.action.SFMReviewWorkQueueControls;
 {% endif %}
 import ca.teamdman.sfm.client.context.SFMContextCaptureRequest;
@@ -41,11 +41,11 @@ import ca.teamdman.sfm.client.context.SFMContextOriginId;
 import ca.teamdman.sfm.client.context.SFMContextPathProjection;
 {% endif %}
 import ca.teamdman.sfm.client.explorer.SFMPath;
-{% if features.explorer_search and features.single_line_input %}
+{% if features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.explorer.SFMEntitySelector;
 import ca.teamdman.sfm.client.input.SFMSingleLineInput;
 {% endif %}
-{% if features.explorer_search and features.single_line_input %}
+{% if features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.input.SFMSingleLineInputView;
 {% endif %}
 import ca.teamdman.sfm.client.explorer.lazy.SFMExplorerProjection;
@@ -53,22 +53,22 @@ import ca.teamdman.sfm.client.explorer.lazy.SFMExplorerEntry;
 import ca.teamdman.sfm.client.explorer.lazy.SFMExplorerPathReveal;
 import ca.teamdman.sfm.client.explorer.lazy.SFMExplorerSession;
 import ca.teamdman.sfm.client.explorer.lazy.SFMLazyExplorerLoader;
-{% if features.command_palette and features.release_review %}
+{% if features.dev_core and features.dev_119 %}
 import ca.teamdman.sfm.client.review.release_review.SFMReleaseReviewExplorerRuntime;
 {% endif %}
-{% if features.command_palette %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.screen.SFMFontUtils;
 {% endif %}
-{% if features.client_actions or features.client_theme %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.screen.SFMActionChoice;
 {% endif %}
-{% if features.command_palette or features.client_theme %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.screen.SFMCommandPaletteScreen;
 {% endif %}
 import ca.teamdman.sfm.client.presentation.SFMItemIcon;
 import ca.teamdman.sfm.client.presentation.SFMItemIconRenderer;
 import ca.teamdman.sfm.client.screen.workspace.SFMFileDropTarget;
-{% if features.workspace_panel_tooltips %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.screen.workspace.SFMPanelTooltip;
 {% endif %}
 import ca.teamdman.sfm.client.screen.workspace.SFMScreenPanel;
@@ -105,12 +105,12 @@ import java.util.function.Consumer;
  * Bounded generic explorer presentation hosted through the ordinary panel
  * scene while all semantic mutations cross the supplied action execution seam.
  */
-{% if features.context_actions or features.editor_documents or features.java_symbols %}
+{% if features.dev_119 or features.dev_explorer_editor %}
 public final class SFMExplorerPanel implements SFMScreenPanel, SFMFileDropTarget, SFMContextContributor {
 {% else %}
 public final class SFMExplorerPanel implements SFMScreenPanel, SFMFileDropTarget {
 {% endif %}
-{% if features.context_actions or features.editor_documents or features.java_symbols %}
+{% if features.dev_119 or features.dev_explorer_editor %}
     private static final String CONTEXT_CONTRIBUTOR_ID = "sfm:explorer";
 {% endif %}
     private static final int PANEL = 0xF0202020;
@@ -127,7 +127,7 @@ public final class SFMExplorerPanel implements SFMScreenPanel, SFMFileDropTarget
     private static final int SCROLLBAR_TRACK = 0xFF181818;
     private static final int SCROLLBAR_THUMB = 0xFF7A7A7A;
     private static final int SCROLLBAR_THUMB_HOVERED = 0xFFA0A0A0;
-{% if features.explorer_navigation and features.client_actions %}
+{% if features.dev_explorer_editor and features.dev_core %}
     private static final SFMItemIcon REVEAL_ICON = SFMItemIcon.vanilla(
             "target", "Reveal the most recently focused document in this Explorer");
 {% endif %}
@@ -135,7 +135,7 @@ public final class SFMExplorerPanel implements SFMScreenPanel, SFMFileDropTarget
     private final SFMExplorerSession session;
     private final SFMLazyExplorerLoader loader;
     private final SFMExplorerPanelModel model;
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
     private final SFMExplorerPanelFind finder;
 {% endif %}
     private final SFMExplorerPresentationRegistry presentationRegistry;
@@ -143,7 +143,7 @@ public final class SFMExplorerPanel implements SFMScreenPanel, SFMFileDropTarget
     private final Runnable closeObserver;
     private final Consumer<String> clipboardSink;
     private final Runnable revealActivationSound;
-{% if features.inspection_workspace or features.client_actions and features.typed_command_palette %}
+{% if features.inspection_workspace or features.dev_core and features.dev_119 %}
     private final SFMExplorerContextActionRegistry contextActions =
             SFMExplorerContextActionRegistry.minecraftDefaults();
 {% endif %}
@@ -167,7 +167,7 @@ public final class SFMExplorerPanel implements SFMScreenPanel, SFMFileDropTarget
     private final long panelCreatedNanos = System.nanoTime();
     private boolean firstEntriesRendered;
     private KeyboardFocus keyboardFocus = KeyboardFocus.BODY;
-{% if features.explorer_search and features.single_line_input %}
+{% if features.dev_explorer_editor %}
     private String filterDraft;
     private final SFMSingleLineInput filterInput = new SFMSingleLineInput("");
     private final SFMSingleLineInputView filterInputView = new SFMSingleLineInputView();
@@ -175,7 +175,7 @@ public final class SFMExplorerPanel implements SFMScreenPanel, SFMFileDropTarget
     private final SFMSingleLineInput findInput = new SFMSingleLineInput("");
     private final SFMSingleLineInputView findInputView = new SFMSingleLineInputView();
 {% endif %}
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
     private boolean findHighlight = true;
     private boolean filterHighlight = true;
 {% endif %}
@@ -210,7 +210,7 @@ public final class SFMExplorerPanel implements SFMScreenPanel, SFMFileDropTarget
     ) {
     }
 
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
     static FilterRowPresentation filterRowPresentation(
             SFMExplorerProjection.Row row,
             String label
@@ -243,7 +243,7 @@ public final class SFMExplorerPanel implements SFMScreenPanel, SFMFileDropTarget
     }
 {% endif %}
 
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
     static String filterSummary(SFMExplorerProjection.FilterEvidence filter) {
         Objects.requireNonNull(filter, "filter");
         return countLabel(filter.matchCount(), "match", "matches") + " + "
@@ -371,13 +371,13 @@ public final class SFMExplorerPanel implements SFMScreenPanel, SFMFileDropTarget
         this.loader = Objects.requireNonNull(loader, "loader");
         model = new SFMExplorerPanelModel(session, this.loader, actionSink);
         model.setToolbarHeight(this::reviewToolbarHeight);
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
         model.setFindVisible(true);
 {% endif %}
-{% if features.explorer_search and features.single_line_input %}
+{% if features.dev_explorer_editor %}
         model.setSearchRowsVisible(this::searchRowsVisible);
 {% endif %}
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
         finder = new SFMExplorerPanelFind(session, loader, model);
 {% endif %}
         this.focusObserver = Objects.requireNonNull(focusObserver, "focusObserver");
@@ -385,7 +385,7 @@ public final class SFMExplorerPanel implements SFMScreenPanel, SFMFileDropTarget
         this.presentationRegistry = Objects.requireNonNull(presentationRegistry, "presentationRegistry");
         this.clipboardSink = Objects.requireNonNull(clipboardSink, "clipboardSink");
         this.revealActivationSound = Objects.requireNonNull(revealActivationSound, "revealActivationSound");
-{% if features.explorer_search and features.single_line_input %}
+{% if features.dev_explorer_editor %}
         filterDraft = session.snapshot().settings().filterQuery();
         filterInput.setText(filterDraft);
 {% endif %}
@@ -396,8 +396,8 @@ public final class SFMExplorerPanel implements SFMScreenPanel, SFMFileDropTarget
         return Component.literal(session.snapshot().location().canonical());
     }
 
-{% if features.keyboard_profiles %}
-{% if features.workspace_keyboard_context %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
     @Override public net.minecraft.resources.ResourceLocation keyboardUsageSituationId() {
 {% else %}
     public net.minecraft.resources.ResourceLocation keyboardUsageSituationId() {
@@ -422,7 +422,7 @@ public final class SFMExplorerPanel implements SFMScreenPanel, SFMFileDropTarget
                             + iconNarration(presentation.icon()) + filterRole;
                 })
                 .orElse("");
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
         String filter = state.projection().filter().active()
                 ? ". " + (state.projection().rows().stream().anyMatch(row -> row.segments().size() > 1)
                     ? filterNarration(state.projection().filter()).replace("visible rows", "logical entries")
@@ -437,14 +437,14 @@ public final class SFMExplorerPanel implements SFMScreenPanel, SFMFileDropTarget
                         + "Explorer location " + state.session().location().canonical() + ". "
                         + state.projection().rows().size() + " entries" + filter + selection
                         + ". " + state.selectedPaths().size() + " selected paths (including hidden rows)"
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
                         + ". Find " + finder.query() + ". " + finder.status()
                         + (keyboardFocus == KeyboardFocus.FIND ? ". Find control focused" : "")
 {% endif %}
                         + (keyboardFocus == KeyboardFocus.LOCATION ? ". Location control focused" : "")
                         + (keyboardFocus == KeyboardFocus.LENS ? ". Review lens control focused" : "")
                         + (keyboardFocus == KeyboardFocus.REVEAL ? ". Reveal control focused" : "")
-{% if features.explorer_search and features.single_line_input %}
+{% if features.dev_explorer_editor %}
                         + (keyboardFocus == KeyboardFocus.FILTER
                         ? ". Filter control focused. Current filter "
                         + (filterDraft.isEmpty() ? "empty" : filterDraft)
@@ -453,7 +453,7 @@ public final class SFMExplorerPanel implements SFMScreenPanel, SFMFileDropTarget
         );
     }
 
-{% if features.context_actions or features.editor_documents or features.java_symbols %}
+{% if features.dev_119 or features.dev_explorer_editor %}
     @Override
     public String id() {
         return CONTEXT_CONTRIBUTOR_ID;
@@ -523,7 +523,7 @@ public final class SFMExplorerPanel implements SFMScreenPanel, SFMFileDropTarget
         model.close();
         scrollbarDragging = false;
         panelContext = null;
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
         finder.userNavigated();
 {% endif %}
         session.close();
@@ -533,7 +533,7 @@ public final class SFMExplorerPanel implements SFMScreenPanel, SFMFileDropTarget
     @Override
     public void tick() {
         if (closed) return;
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
         // Start the filter lane before Find can consume its query result. A cached Find
         // must not intersect an as-yet-unrequested, partial materialized filter projection.
         SFMExplorerSession.Snapshot snapshot = session.snapshot();
@@ -541,7 +541,7 @@ public final class SFMExplorerPanel implements SFMScreenPanel, SFMFileDropTarget
                 root, snapshot.settings().filterQuery(), snapshot.settings().filterOptions()));
         finder.tick(bounds);
 {% endif %}
-{% if features.release_review %}
+{% if features.dev_119 %}
         reviewLensDescriptor().ifPresent(lens -> {
             var review = ca.teamdman.sfm.client.review.release_review.SFMReleaseReviewRuntime.get().snapshot();
             if (review.openEpoch() == lens.reviewOpenEpoch() && review.path().filter(lens.reviewPath()::equals).isPresent()) {
@@ -551,7 +551,7 @@ public final class SFMExplorerPanel implements SFMScreenPanel, SFMFileDropTarget
 {% endif %}
     }
 
-{% if features.context_actions or features.editor_documents or features.java_symbols %}
+{% if features.dev_119 or features.dev_explorer_editor %}
     private SFMContextOriginId origin(String localId) {
         return new SFMContextOriginId(
                 CONTEXT_CONTRIBUTOR_ID,
@@ -602,7 +602,7 @@ public final class SFMExplorerPanel implements SFMScreenPanel, SFMFileDropTarget
             cycleKeyboardFocus((modifiers & GLFW.GLFW_MOD_SHIFT) != 0);
             return true;
         }
-{% if features.release_review and features.client_actions and features.command_palette %}
+{% if features.dev_119 and features.dev_core %}
         int workFocus = workFocusIndex();
         if (workFocus >= 0) {
             if (keyCode == GLFW.GLFW_KEY_SPACE || keyCode == GLFW.GLFW_KEY_ENTER
@@ -620,7 +620,7 @@ public final class SFMExplorerPanel implements SFMScreenPanel, SFMFileDropTarget
                 return true;
             }
             if (keyCode == GLFW.GLFW_KEY_UP) {
-{% if features.explorer_search and features.single_line_input %}
+{% if features.dev_explorer_editor %}
                 focusFilter();
 {% endif %}
                 return true;
@@ -648,7 +648,7 @@ public final class SFMExplorerPanel implements SFMScreenPanel, SFMFileDropTarget
                 return true;
             }
         }
-{% if features.release_review and features.client_actions and features.command_palette %}
+{% if features.dev_119 and features.dev_core %}
         if (keyboardFocus == KeyboardFocus.LENS) {
             if (keyCode == GLFW.GLFW_KEY_SPACE
                     || keyCode == GLFW.GLFW_KEY_ENTER
@@ -666,7 +666,7 @@ public final class SFMExplorerPanel implements SFMScreenPanel, SFMFileDropTarget
             }
         }
 {% endif %}
-{% if features.explorer_navigation and features.client_actions %}
+{% if features.dev_explorer_editor and features.dev_core %}
         if (keyboardFocus == KeyboardFocus.REVEAL) {
             if (keyCode == GLFW.GLFW_KEY_SPACE
                     || keyCode == GLFW.GLFW_KEY_ENTER
@@ -684,14 +684,14 @@ public final class SFMExplorerPanel implements SFMScreenPanel, SFMFileDropTarget
             }
         }
 {% endif %}
-{% if features.explorer_search and features.single_line_input %}
+{% if features.dev_explorer_editor %}
         if (keyboardFocus == KeyboardFocus.FIND) {
             if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
                 finder.userNavigated();
                 keyboardFocus = KeyboardFocus.BODY;
                 return true;
             }
-{% if features.inspection_workspace or features.client_actions and features.typed_command_palette %}
+{% if features.inspection_workspace or features.dev_core and features.dev_119 %}
             if (keyCode == GLFW.GLFW_KEY_MENU || (alt && keyCode == GLFW.GLFW_KEY_ENTER)) {
                 openSearchContextActions(true);
                 return true;
@@ -703,7 +703,7 @@ public final class SFMExplorerPanel implements SFMScreenPanel, SFMFileDropTarget
             return handled;
         }
         if (keyboardFocus == KeyboardFocus.FILTER) {
-{% if features.inspection_workspace or features.client_actions and features.typed_command_palette %}
+{% if features.inspection_workspace or features.dev_core and features.dev_119 %}
             if (keyCode == GLFW.GLFW_KEY_MENU || (alt && keyCode == GLFW.GLFW_KEY_ENTER)) {
                 openSearchContextActions(false);
                 return true;
@@ -726,14 +726,14 @@ public final class SFMExplorerPanel implements SFMScreenPanel, SFMFileDropTarget
             return handled;
         }
 {% endif %}
-{% if features.inspection_workspace or features.client_actions and features.typed_command_palette %}
+{% if features.inspection_workspace or features.dev_core and features.dev_119 %}
         if (alt && !control
                 && (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER)) {
             openSelectedContextActions();
             return true;
         }
 {% endif %}
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
         finder.userNavigated();
 {% endif %}
         var gesture = selectionGesture(control, (modifiers & GLFW.GLFW_MOD_SHIFT) != 0, true);
@@ -750,7 +750,7 @@ public final class SFMExplorerPanel implements SFMScreenPanel, SFMFileDropTarget
                             ? SFMExplorerPreviewPlacement.Mode.ADJACENT
                             : SFMExplorerPreviewPlacement.Mode.FOCUS_PREVIEW
             );
-{% if features.inspection_workspace or features.client_actions and features.typed_command_palette %}
+{% if features.inspection_workspace or features.dev_core and features.dev_119 %}
             case GLFW.GLFW_KEY_MENU -> openSelectedContextActions();
             case GLFW.GLFW_KEY_F10 -> {
                 if ((modifiers & GLFW.GLFW_MOD_SHIFT) == 0) return false;
@@ -761,7 +761,7 @@ public final class SFMExplorerPanel implements SFMScreenPanel, SFMFileDropTarget
             case GLFW.GLFW_KEY_R -> {
                 if ((modifiers & GLFW.GLFW_MOD_CONTROL) == 0) return false;
                 model.emitRefreshSelected(bounds);
-{% if features.release_review %}
+{% if features.dev_119 %}
                 currentReviewSnapshot().ifPresent(review ->
                         ca.teamdman.sfm.client.review.release_review.SFMReleaseReviewFreshnessRuntime.get().ensure(review, true));
 {% endif %}
@@ -782,7 +782,7 @@ public final class SFMExplorerPanel implements SFMScreenPanel, SFMFileDropTarget
         return true;
     }
 
-{% if features.explorer_search and features.single_line_input %}
+{% if features.dev_explorer_editor %}
     @Override
     public boolean charTyped(char character, int modifiers) {
         int commandModifiers = GLFW.GLFW_MOD_CONTROL | GLFW.GLFW_MOD_ALT | GLFW.GLFW_MOD_SUPER;
@@ -807,11 +807,11 @@ public final class SFMExplorerPanel implements SFMScreenPanel, SFMFileDropTarget
         if (!left && !right) return false;
         SFMExplorerPanelModel.State state = model.state(bounds);
         SFMExplorerPanelViewport.Layout layout = effectiveLayout(state);
-{% if features.explorer_search and features.single_line_input and features.client_actions %}
+{% if features.dev_explorer_editor and features.dev_core %}
         if (searchBarClicked(layout.filterControl(), false, mouseX, mouseY, left, right)
                 || searchBarClicked(layout.findControl(), true, mouseX, mouseY, left, right)) return true;
 {% endif %}
-{% if features.release_review and features.client_actions and features.command_palette %}
+{% if features.dev_119 and features.dev_core %}
         if (freshnessBounds(layout).contains(mouseX, mouseY) && panelContext != null) {
             boolean accepted = ca.teamdman.sfm.client.action.SFMReviewFreshnessAction.openChoices(
                     new SFMClientActionContext(panelContext.host(), () -> panelContext != null && !closed, panelContext.panelId()));
@@ -819,7 +819,7 @@ public final class SFMExplorerPanel implements SFMScreenPanel, SFMFileDropTarget
             return accepted;
         }
 {% endif %}
-{% if features.release_review and features.client_actions and features.command_palette %}
+{% if features.dev_119 and features.dev_core %}
         var workCells = workCells(layout);
         for (int index = 0; index < workCells.size(); index++) {
             if (left && workCells.get(index).contains(mouseX, mouseY)) {
@@ -829,14 +829,14 @@ public final class SFMExplorerPanel implements SFMScreenPanel, SFMFileDropTarget
             }
         }
 {% endif %}
-{% if features.release_review and features.client_actions and features.command_palette %}
+{% if features.dev_119 and features.dev_core %}
         if (left && layout.lensControl().contains(mouseX, mouseY)) {
             keyboardFocus = KeyboardFocus.LENS;
             invokeReviewLensChoice();
             return true;
         }
 {% endif %}
-{% if features.explorer_navigation and features.client_actions %}
+{% if features.dev_explorer_editor and features.dev_core %}
         if (left && layout.revealControl().contains(mouseX, mouseY)) {
             keyboardFocus = KeyboardFocus.REVEAL;
             invokeRevealHere();
@@ -848,14 +848,14 @@ public final class SFMExplorerPanel implements SFMScreenPanel, SFMFileDropTarget
             model.emitLocationEdit();
             return true;
         }
-{% if features.inspection_workspace or features.client_actions and features.typed_command_palette %}
+{% if features.inspection_workspace or features.dev_core and features.dev_119 %}
         if (right && layout.locationControl().contains(mouseX, mouseY)) {
             keyboardFocus = KeyboardFocus.LOCATION;
             openLocationContextActions();
             return true;
         }
 {% endif %}
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
         finder.userNavigated();
 {% endif %}
         Optional<ScrollbarGeometry> scrollbar = scrollbarGeometry(state);
@@ -873,7 +873,7 @@ public final class SFMExplorerPanel implements SFMScreenPanel, SFMFileDropTarget
         if (hit.isEmpty()) {
             if (layout.bodyFrame().contains(mouseX, mouseY)) {
                 keyboardFocus = KeyboardFocus.BODY;
-{% if features.inspection_workspace or features.client_actions and features.typed_command_palette %}
+{% if features.inspection_workspace or features.dev_core and features.dev_119 %}
                 if (right) openLocationContextActions();
 {% endif %}
                 return true;
@@ -883,12 +883,12 @@ public final class SFMExplorerPanel implements SFMScreenPanel, SFMFileDropTarget
         keyboardFocus = KeyboardFocus.BODY;
         SFMExplorerPanelViewport.Cell cell = hit.orElseThrow();
         if (cell.row().loading()) {
-{% if features.inspection_workspace or features.client_actions and features.typed_command_palette %}
+{% if features.inspection_workspace or features.dev_core and features.dev_119 %}
             if (right) openContextActions(cell.row(), SFMExplorerContextActionProvider.Target.ROW);
 {% endif %}
             return true;
         }
-{% if features.pointer_modifier_ingress %}
+{% if features.dev_119 %}
         var eventModifiers = ca.teamdman.sfm.client.input.SFMPointerInputModifiers.current();
         boolean control = eventModifiers.isPresent() ? (eventModifiers.getAsInt() & GLFW.GLFW_MOD_CONTROL) != 0
                 : Minecraft.getInstance() != null && net.minecraft.client.gui.screens.Screen.hasControlDown();
@@ -903,7 +903,7 @@ public final class SFMExplorerPanel implements SFMScreenPanel, SFMFileDropTarget
                     ? ca.teamdman.sfm.client.explorer.lazy.SFMExplorerRowSelection.Gesture.CURSOR
                     : ca.teamdman.sfm.client.explorer.lazy.SFMExplorerRowSelection.Gesture.REPLACE
                 : selectionGesture(control, shift, false));
-{% if features.inspection_workspace or features.client_actions and features.typed_command_palette %}
+{% if features.inspection_workspace or features.dev_core and features.dev_119 %}
         if (right) {
             openContextActions(cell.row(), SFMExplorerPanelViewport.iconBounds(cell,state.viewport().view()).contains(mouseX,mouseY)
                     ? SFMExplorerContextActionProvider.Target.ICON : SFMExplorerContextActionProvider.Target.ROW);
@@ -920,7 +920,7 @@ public final class SFMExplorerPanel implements SFMScreenPanel, SFMFileDropTarget
         if (lastClickPath.equals(Optional.of(cell.row().path())) && now - lastClickTime <= 300L) {
             if (!cell.row().entry().opensOnActivate()) model.emitToggleSelected(bounds);
             else model.emitOpenSelected(bounds, SFMExplorerPreviewPlacement.Mode.FOCUS_PREVIEW);
-{% if features.inspection_workspace or features.release_review and features.file_explorer and features.client_actions and features.workspace_panels and features.editor_documents %}
+{% if features.inspection_workspace or features.dev_119 and features.dev_explorer_editor and features.dev_core %}
         } else if (cell.row().path().scheme().equals(ca.teamdman.sfm.client.inspection.SFMInspectionTree.SCHEME)
                 && !cell.row().entry().expandable() && cell.row().entry().opensOnActivate()) {
             model.emitOpenSelected(bounds, SFMExplorerPreviewPlacement.Mode.PREVIEW);
@@ -940,7 +940,7 @@ public final class SFMExplorerPanel implements SFMScreenPanel, SFMFileDropTarget
                 : ca.teamdman.sfm.client.explorer.lazy.SFMExplorerRowSelection.Gesture.REPLACE;
     }
 
-{% if features.inspection_workspace or features.client_actions and features.typed_command_palette %}
+{% if features.inspection_workspace or features.dev_core and features.dev_119 %}
     private void openContextActions(SFMExplorerProjection.Row row) {
         openContextActions(row,SFMExplorerContextActionProvider.Target.KEYBOARD);
     }
@@ -964,7 +964,7 @@ public final class SFMExplorerPanel implements SFMScreenPanel, SFMFileDropTarget
                 wasFocused,
                 keyboardFocus.name().toLowerCase(Locale.ROOT).replace('_', '-')
         );
-{% if features.theme_preview_rules and features.client_theme %}
+{% if features.dev_119 and features.dev_core %}
         var viewport=model.state(bounds).viewport();
         var geometry=viewport.cells().stream().filter(cell->cell.row().path().equals(row.path())).findFirst()
                 .map(cell->SFMExplorerPanelViewport.iconBounds(cell,viewport.view()));
@@ -976,7 +976,7 @@ public final class SFMExplorerPanel implements SFMScreenPanel, SFMFileDropTarget
                 row.path(),
                 row.entry(),
                 inspection,
-{% if features.theme_preview_rules and features.client_theme %}
+{% if features.dev_119 and features.dev_core %}
                 target,
                 java.util.Optional.of(iconInspection)
 {% else %}
@@ -985,7 +985,7 @@ public final class SFMExplorerPanel implements SFMScreenPanel, SFMFileDropTarget
         ));
         choices = new ArrayList<>(choices);
         if (target != SFMExplorerContextActionProvider.Target.ICON) {
-{% if features.theme_preview_rules and features.client_theme and features.clipboard_action_commands %}
+{% if features.dev_119 and features.dev_core %}
             int summaryInsertion = Math.min(1, choices.size());
             java.util.Set<SFMPath> children = relationSnapshot.relation().childrenOf(row.path());
             if (row.entry().expandable() || !children.isEmpty()) {
@@ -1007,10 +1007,10 @@ public final class SFMExplorerPanel implements SFMScreenPanel, SFMFileDropTarget
                 ));
             }
 {% endif %}
-{% if features.explorer_navigation %}
+{% if features.dev_explorer_editor %}
             choices.addAll(SFMExplorerNavigationChoices.row(snapshot, row.entry()));
 {% endif %}
-{% if features.explorer_compaction %}
+{% if features.dev_119 %}
             choices.addAll(compactChoices(row));
 {% endif %}
         }
@@ -1026,7 +1026,7 @@ public final class SFMExplorerPanel implements SFMScreenPanel, SFMFileDropTarget
     }
 {% endif %}
 
-{% if features.theme_preview_rules and features.client_theme %}
+{% if features.dev_119 and features.dev_core %}
     private ca.teamdman.sfm.client.theme.preview.SFMItemstackPreviewInspection previewInspection(
             SFMExplorerProjection.Row row,
             SFMExplorerRowInspection inspection,
@@ -1087,7 +1087,7 @@ public final class SFMExplorerPanel implements SFMScreenPanel, SFMFileDropTarget
         );
     }
 
-{% if features.inspection_workspace or features.client_actions and features.typed_command_palette %}
+{% if features.inspection_workspace or features.dev_core and features.dev_119 %}
     private void openLocationContextActions() {
         if (panelContext == null || closed) return;
         SFMClientActionContext actionContext = new SFMClientActionContext(
@@ -1099,12 +1099,12 @@ public final class SFMExplorerPanel implements SFMScreenPanel, SFMFileDropTarget
                 SFMEntitySelector.Domain.EXPLORER,
                 session.snapshot().id().value()
         ).canonical();
-{% if features.explorer_navigation %}
+{% if features.dev_explorer_editor %}
         List<SFMActionChoice> choices = new ArrayList<>(SFMExplorerNavigationChoices.roots(session.snapshot()));
 {% else %}
         List<SFMActionChoice> choices = new ArrayList<>();
 {% endif %}
-{% if features.clipboard_action_commands and features.workspace_panel_reopening and features.workspace_panel_actions %}
+{% if features.dev_119 %}
         choices.addAll(List.of(
                         SFMActionChoice.invoke(
                                 SFMExplorerActions.LOCATION_COPY.getId().orElseThrow().location(),
@@ -1122,7 +1122,7 @@ public final class SFMExplorerPanel implements SFMScreenPanel, SFMFileDropTarget
     }
 {% endif %}
 
-{% if features.explorer_search and features.inspection_workspace or features.client_actions and features.typed_command_palette %}
+{% if features.dev_explorer_editor and features.inspection_workspace or features.dev_core and features.dev_119 %}
     private void openFilterContextActions() {
         if (panelContext == null || closed) return;
         // The field yields focus while its contextual action runs; returning to it adopts
@@ -1138,15 +1138,15 @@ public final class SFMExplorerPanel implements SFMScreenPanel, SFMFileDropTarget
     }
 {% endif %}
 
-{% if features.inspection_workspace or features.client_actions and features.typed_command_palette %}
+{% if features.inspection_workspace or features.dev_core and features.dev_119 %}
     private void openSelectedContextActions() {
         model.state(bounds).selectedRow().ifPresent(this::openContextActions);
     }
 {% endif %}
 
-{% if features.explorer_navigation and features.client_actions %}
+{% if features.dev_explorer_editor and features.dev_core %}
     private boolean invokeRevealHere() {
-{% if features.workspace_panel_actions %}
+{% if features.dev_119 %}
         if (panelContext == null || closed) return false;
         SFMClientActionContext actionContext = new SFMClientActionContext(
                 panelContext.host(),
@@ -1162,7 +1162,7 @@ public final class SFMExplorerPanel implements SFMScreenPanel, SFMFileDropTarget
     }
 {% endif %}
 
-{% if features.release_review and features.client_actions and features.command_palette %}
+{% if features.dev_119 and features.dev_core %}
     private boolean invokeReviewLensChoice() {
         if (panelContext == null || closed) return false;
         SFMClientActionContext actionContext = new SFMClientActionContext(
@@ -1187,7 +1187,7 @@ public final class SFMExplorerPanel implements SFMScreenPanel, SFMFileDropTarget
 
     @Override
     public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
-{% if features.explorer_search and features.single_line_input %}
+{% if features.dev_explorer_editor %}
         if (filterInputDragging && button == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
             moveFilterCaret(mouseX, true);
             return true;
@@ -1201,7 +1201,7 @@ public final class SFMExplorerPanel implements SFMScreenPanel, SFMFileDropTarget
 
     @Override
     public boolean mouseReleased(double mouseX, double mouseY, int button) {
-{% if features.explorer_search and features.single_line_input %}
+{% if features.dev_explorer_editor %}
         if (filterInputDragging && button == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
             filterInputDragging = false;
             return true;
@@ -1219,7 +1219,7 @@ public final class SFMExplorerPanel implements SFMScreenPanel, SFMFileDropTarget
         // to land inside only the inset body made wheel input appear dead over
         // the location/filter/status chrome and near the one-pixel frame.
         if (!bounds.contains(mouseX, mouseY)) return false;
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
         finder.userNavigated();
 {% endif %}
         int magnitude = Math.max(1, (int) Math.ceil(Math.abs(delta)));
@@ -1258,7 +1258,7 @@ public final class SFMExplorerPanel implements SFMScreenPanel, SFMFileDropTarget
                 && state.selectedRow().map(row -> row.contains(pendingRevealSelection.orElseThrow())).orElse(false)) {
             pendingRevealSelection = Optional.empty();
         }
-{% if features.explorer_search and features.single_line_input %}
+{% if features.dev_explorer_editor %}
         if (keyboardFocus != KeyboardFocus.FILTER) {
             filterDraft = state.session().settings().filterQuery();
             filterInput.setText(filterDraft);
@@ -1266,7 +1266,7 @@ public final class SFMExplorerPanel implements SFMScreenPanel, SFMFileDropTarget
 {% endif %}
         SFMExplorerPanelViewport.Layout layout = effectiveLayout(state);
         FocusChrome chrome = focusChrome(focused);
-{% if features.client_theme %}
+{% if features.dev_core %}
         fill(poseStack, layout.content(), ca.teamdman.sfm.client.theme.SFMClientThemeService.active()
                 .colour(ca.teamdman.sfm.client.theme.SFMColourRole.PANEL_BACKGROUND));
 {% else %}
@@ -1274,7 +1274,7 @@ public final class SFMExplorerPanel implements SFMScreenPanel, SFMFileDropTarget
 {% endif %}
         fill(poseStack, layout.header(), HEADER);
         fill(poseStack, layout.filter(), HEADER);
-{% if features.client_theme %}
+{% if features.dev_core %}
         fill(poseStack, layout.bodyFrame(), ca.teamdman.sfm.client.theme.SFMClientThemeService.active()
                 .colour(ca.teamdman.sfm.client.theme.SFMColourRole.PANEL_BACKGROUND));
 {% else %}
@@ -1282,17 +1282,17 @@ public final class SFMExplorerPanel implements SFMScreenPanel, SFMFileDropTarget
 {% endif %}
         border(poseStack, layout.content(), BORDER);
         renderHeader(poseStack, minecraft, state, chrome.location(), chrome.lens(), chrome.reveal());
-{% if features.explorer_search and features.single_line_input %}
+{% if features.dev_explorer_editor %}
         if (layout.filterControl().height() > 0) {
             renderFilter(poseStack, minecraft, state, chrome.filter());
             renderSearchBar(poseStack, minecraft, layout.findControl(), true,
                     focused && keyboardFocus == KeyboardFocus.FIND);
         }
 {% endif %}
-{% if features.release_review %}
+{% if features.dev_119 %}
         renderFreshness(poseStack, minecraft, layout);
 {% endif %}
-{% if features.release_review and features.client_actions and features.command_palette %}
+{% if features.dev_119 and features.dev_core %}
         renderWorkControls(poseStack, minecraft, layout, focused);
 {% endif %}
         for (SFMExplorerPanelViewport.Cell cell : state.viewport().cells()) {
@@ -1369,17 +1369,17 @@ public final class SFMExplorerPanel implements SFMScreenPanel, SFMFileDropTarget
         model.scrollRows(target - state.viewport().scrollRow(), bounds);
     }
 
-{% if features.workspace_panel_tooltips %}
+{% if features.dev_119 %}
     @Override
     public Optional<SFMPanelTooltip> tooltipAt(double mouseX, double mouseY) {
         if (closed) return Optional.empty();
         SFMExplorerPanelModel.State state = model.state(bounds);
         SFMExplorerPanelViewport.Layout layout = effectiveLayout(state);
-{% if features.explorer_search and features.single_line_input %}
+{% if features.dev_explorer_editor %}
         var searchTooltip = searchTooltipAt(layout, mouseX, mouseY);
         if (searchTooltip.isPresent()) return searchTooltip;
 {% endif %}
-{% if features.release_review %}
+{% if features.dev_119 %}
         if (freshnessBounds(layout).contains(mouseX, mouseY)) {
             var evidence = freshnessEvidence();
             return Optional.of(SFMPanelTooltip.of(Component.literal(freshnessSummary(evidence) + ". "
@@ -1387,7 +1387,7 @@ public final class SFMExplorerPanel implements SFMScreenPanel, SFMFileDropTarget
                     + ". Click for recheck, full revision details, copy, or current files. Original review content is unchanged.")));
         }
 {% endif %}
-{% if features.release_review and features.client_actions and features.command_palette %}
+{% if features.dev_119 and features.dev_core %}
         var workCells = workCells(layout);
         for (int index = 0; index < workCells.size(); index++) {
             if (workCells.get(index).contains(mouseX, mouseY)) {
@@ -1405,7 +1405,7 @@ public final class SFMExplorerPanel implements SFMScreenPanel, SFMFileDropTarget
                     state.session().location().canonical()
             )));
         }
-{% if features.release_review and features.client_actions and features.command_palette %}
+{% if features.dev_119 and features.dev_core %}
         if (layout.lensControl().contains(mouseX, mouseY)) {
             return reviewLensDescriptor().map(lens -> SFMPanelTooltip.of(Component.literal(
                     "Review lens: " + lens.title()
@@ -1422,7 +1422,7 @@ public final class SFMExplorerPanel implements SFMScreenPanel, SFMFileDropTarget
             )));
         }
         var cell = state.viewport().hit(mouseX, mouseY);
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
         if (cell.isPresent() && (state.session().settings().filterActive() || !finder.query().isEmpty())) {
             var row = cell.orElseThrow().row();
             var filter = state.projection().matchEvidence().get(row.path());
@@ -1440,7 +1440,7 @@ public final class SFMExplorerPanel implements SFMScreenPanel, SFMFileDropTarget
     }
 {% endif %}
 
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
     private static String matchDescription(ca.teamdman.sfm.client.explorer.lazy.SFMExplorerEntryMatch self,
                                             boolean descendant, boolean complete) {
         String fields = self == null ? "" : self.fields().stream().map(field -> field.role().name().toLowerCase(Locale.ROOT))
@@ -1485,7 +1485,7 @@ public final class SFMExplorerPanel implements SFMScreenPanel, SFMFileDropTarget
                 .filter(row -> row.path().equals(path)).map(row -> row.entry().label()).findFirst();
     }
 
-{% if features.explorer_compaction and features.client_actions %}
+{% if features.dev_119 and features.dev_core %}
     public void compactPaths(ca.teamdman.sfm.client.action.SFMExplorerCompactAction.Kind kind, String argument) {
         var options = session.snapshot().settings().compaction();
         Optional<SFMPath> local = Optional.empty();
@@ -1505,20 +1505,20 @@ public final class SFMExplorerPanel implements SFMScreenPanel, SFMFileDropTarget
                         .filter(candidate -> ca.teamdman.sfm.client.explorer.SFMPathHierarchy.contains(path, candidate)).toList(), Optional.empty());
             }
         }
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
         finder.userNavigated();
 {% endif %}
         model.changeCompaction(options, local, bounds);
     }
 {% endif %}
 
-{% if features.explorer_compaction %}
+{% if features.dev_119 %}
     public void restoreCompaction(ca.teamdman.sfm.client.explorer.lazy.SFMExplorerCompaction.Options options) {
         session.setSettings(session.snapshot().settings().withCompaction(options));
     }
 {% endif %}
 
-{% if features.explorer_compaction and features.client_actions and features.command_palette %}
+{% if features.dev_119 and features.dev_core %}
     List<SFMActionChoice> compactChoices(SFMExplorerProjection.Row row) {
         var options = session.snapshot().settings().compaction();
         var result = new ArrayList<SFMActionChoice>();
@@ -1677,7 +1677,7 @@ public final class SFMExplorerPanel implements SFMScreenPanel, SFMFileDropTarget
                 Math.max(0, layout.locationControl().width() - 12),
                 TEXT
         );
-{% if features.release_review and features.client_actions and features.command_palette %}
+{% if features.dev_119 and features.dev_core %}
         if (layout.lensControl().width() > 0) {
             fill(poseStack, layout.lensControl(), 0xF0353535);
             border(poseStack, layout.lensControl(), lensFocused ? FOCUSED_BORDER : BORDER);
@@ -1694,8 +1694,8 @@ public final class SFMExplorerPanel implements SFMScreenPanel, SFMFileDropTarget
             );
         }
 {% endif %}
-{% if features.explorer_navigation and features.client_actions %}
-{% if features.command_palette or features.client_theme %}
+{% if features.dev_explorer_editor and features.dev_core %}
+{% if features.dev_core %}
         if (layout.revealControl().width() > 0) {
             fill(poseStack, layout.revealControl(), 0xF0353535);
             border(poseStack, layout.revealControl(), revealFocused ? FOCUSED_BORDER : BORDER);
@@ -1754,10 +1754,10 @@ public final class SFMExplorerPanel implements SFMScreenPanel, SFMFileDropTarget
         minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
     }
 
-{% if features.explorer_navigation and features.client_actions %}
+{% if features.dev_explorer_editor and features.dev_core %}
     private void revealFeedback(Component component) {
         ca.teamdman.sfm.SFM.LOGGER.info("SFM_EXPLORER_REVEAL_FEEDBACK {}", component.getString());
-{% if features.workspace_notifications %}
+{% if features.dev_119 %}
         if (panelContext != null && panelContext.host() instanceof ca.teamdman.sfm.client.screen.workspace.SFMScreenMultiplexer workspace) {
             String lower = component.getString().toLowerCase(java.util.Locale.ROOT);
             boolean shake = lower.contains("failed") || lower.contains("unavailable")
@@ -1769,10 +1769,10 @@ public final class SFMExplorerPanel implements SFMScreenPanel, SFMFileDropTarget
     }
 {% endif %}
 
-{% if features.release_review and features.client_actions and features.command_palette %}
+{% if features.dev_119 and features.dev_core %}
     private void reviewLensFeedback(Component component) {
         ca.teamdman.sfm.SFM.LOGGER.info("SFM_REVIEW_LENS_FEEDBACK {}", component.getString());
-{% if features.workspace_notifications %}
+{% if features.dev_119 %}
         if (panelContext != null
                 && panelContext.host() instanceof ca.teamdman.sfm.client.screen.workspace.SFMScreenMultiplexer workspace) {
             workspace.showWorkspaceToast("sfm:review-lens", component, true);
@@ -1781,7 +1781,7 @@ public final class SFMExplorerPanel implements SFMScreenPanel, SFMFileDropTarget
     }
 {% endif %}
 
-{% if features.release_review %}
+{% if features.dev_119 %}
     private Optional<SFMReleaseReviewExplorerRuntime.LensDescriptor> reviewLensDescriptor() {
         return SFMReleaseReviewExplorerRuntime.get().hostedLensDescriptor(session.snapshot().roots());
     }
@@ -1795,9 +1795,9 @@ public final class SFMExplorerPanel implements SFMScreenPanel, SFMFileDropTarget
     }
 
     private boolean revealControlVisible() {
-{% if features.explorer_navigation and features.client_actions %}
-{% if features.workspace_panel_actions %}
-{% if features.command_palette or features.client_theme %}
+{% if features.dev_explorer_editor and features.dev_core %}
+{% if features.dev_119 %}
+{% if features.dev_core %}
         if (panelContext == null || closed) return false;
         return SFMRevealHereAction.isControlVisible(new SFMClientActionContext(
                 panelContext.host(),
@@ -1818,14 +1818,14 @@ public final class SFMExplorerPanel implements SFMScreenPanel, SFMFileDropTarget
     private SFMExplorerPanelViewport.Layout effectiveLayout(SFMExplorerPanelModel.State state) {
         Objects.requireNonNull(state, "state");
         return SFMExplorerPanelViewport.layout(bounds, false, revealControlVisible(),
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
                 0, true, searchRowsVisible());
 {% else %}
                 0, false, searchRowsVisible());
 {% endif %}
     }
 
-{% if features.explorer_search and features.single_line_input %}
+{% if features.dev_explorer_editor %}
     private boolean searchRowsVisible() {
         return keyboardFocus == KeyboardFocus.FILTER || keyboardFocus == KeyboardFocus.FIND
                 || !filterInput.text().isEmpty() || !findInput.text().isEmpty();
@@ -1842,7 +1842,7 @@ public final class SFMExplorerPanel implements SFMScreenPanel, SFMFileDropTarget
 
     private int reviewToolbarHeight() { return 0; }
 
-{% if features.release_review %}
+{% if features.dev_119 %}
     private Optional<ca.teamdman.sfm.client.review.release_review.SFMReleaseReviewRuntime.Snapshot> currentReviewSnapshot() {
         var review = ca.teamdman.sfm.client.review.release_review.SFMReleaseReviewRuntime.get().snapshot();
         return reviewLensDescriptor().filter(lens -> review.openEpoch() == lens.reviewOpenEpoch()
@@ -1876,7 +1876,7 @@ public final class SFMExplorerPanel implements SFMScreenPanel, SFMFileDropTarget
                 Math.min(freshnessHeight(), toolbar.height()));
     }
 
-{% if features.release_review and features.client_actions and features.command_palette %}
+{% if features.dev_119 and features.dev_core %}
     private List<SFMExplorerPanelViewport.Rect> workCells(SFMExplorerPanelViewport.Layout layout) {
         if (workToolbarHeight() == 0) return List.of();
         var toolbar = layout.toolbar();
@@ -1891,7 +1891,7 @@ public final class SFMExplorerPanel implements SFMScreenPanel, SFMFileDropTarget
     }
 {% endif %}
 
-{% if features.release_review %}
+{% if features.dev_119 %}
 {% if targets.mc_1_21_1 %}
     private void renderFreshness(GuiGraphics poseStack, Minecraft minecraft, SFMExplorerPanelViewport.Layout layout) {
 {% else %}
@@ -1916,7 +1916,7 @@ public final class SFMExplorerPanel implements SFMScreenPanel, SFMFileDropTarget
         return 0;
     }
 
-{% if features.release_review and features.client_actions and features.command_palette %}
+{% if features.dev_119 and features.dev_core %}
     private int workFocusIndex() {
         int index = keyboardFocus.ordinal() - KeyboardFocus.WORK_PREVIOUS.ordinal();
         return index >= 0 && index < SFMReviewWorkQueueControls.CONTROLS.size() ? index : -1;
@@ -1927,7 +1927,7 @@ public final class SFMExplorerPanel implements SFMScreenPanel, SFMFileDropTarget
     }
 {% endif %}
 
-{% if features.release_review and features.client_actions and features.command_palette %}
+{% if features.dev_119 and features.dev_core %}
     private boolean invokeWorkControl(int index) {
         if (panelContext == null || closed) return false;
         var context = new SFMClientActionContext(panelContext.host(), () -> panelContext != null && !closed,
@@ -1960,7 +1960,7 @@ public final class SFMExplorerPanel implements SFMScreenPanel, SFMFileDropTarget
     }
 {% endif %}
 
-{% if features.explorer_search and features.single_line_input %}
+{% if features.dev_explorer_editor %}
     private void renderFilter(
 {% if targets.mc_1_21_1 %}
             GuiGraphics poseStack,
@@ -1991,7 +1991,7 @@ public final class SFMExplorerPanel implements SFMScreenPanel, SFMFileDropTarget
         FilterRowPresentation filterPresentation = filterRowPresentation(cell.row(), presentation.label());
         if (selected) fill(poseStack, cell.bounds(), SELECTED);
         else if (hovered) fill(poseStack, cell.bounds(), HOVERED);
-{% if features.explorer_search and features.client_theme %}
+{% if features.dev_explorer_editor and features.dev_core %}
         if (finder.preview().filter(cell.row()::contains).isPresent() && !selected)
             border(poseStack, cell.bounds(), ca.teamdman.sfm.client.theme.SFMClientThemeService.active()
                     .colour(ca.teamdman.sfm.client.theme.SFMColourRole.SEARCH_FIND));
@@ -2138,7 +2138,7 @@ public final class SFMExplorerPanel implements SFMScreenPanel, SFMFileDropTarget
         if (activeRequests > 0) {
             summary = loadingSummary(activeRequests, net.minecraft.Util.getMillis()) + " · " + summary;
             colour = TEXT;
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
         } else if (state.projection().filter().active()) {
             Optional<String> filterFailure = state.session().roots().stream()
                     .map(root -> loader.filterDomainFailure(root, state.session().settings().filterQuery(),
@@ -2158,7 +2158,7 @@ public final class SFMExplorerPanel implements SFMScreenPanel, SFMFileDropTarget
             summary += "; " + state.projection().diagnostics().get(0);
             colour = DIAGNOSTIC;
         }
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
         if (keyboardFocus == KeyboardFocus.FIND || !finder.query().isEmpty()) summary = finder.status() + " · " + summary;
 {% endif %}
         if (state.selectedPaths().size() > 1) {
@@ -2229,7 +2229,7 @@ public final class SFMExplorerPanel implements SFMScreenPanel, SFMFileDropTarget
         if (icon instanceof SFMExplorerPresentation.DegradedIcon degraded) {
             return iconNarration(degraded.baseline()) + ", preview rule warning; inspect icon actions";
         }
-{% if features.client_theme or features.command_palette %}
+{% if features.dev_core %}
         if (icon instanceof SFMExplorerPresentation.ItemIcon item) {
             return item.item().accessibleLabel() + " ItemStack icon";
         }
@@ -2246,11 +2246,11 @@ public final class SFMExplorerPanel implements SFMScreenPanel, SFMFileDropTarget
         order.add(KeyboardFocus.LOCATION);
         if (lensControlVisible()) order.add(KeyboardFocus.LENS);
         if (revealControlVisible()) order.add(KeyboardFocus.REVEAL);
-{% if features.explorer_search and features.single_line_input %}
+{% if features.dev_explorer_editor %}
         order.add(KeyboardFocus.FILTER);
         order.add(KeyboardFocus.FIND);
 {% endif %}
-{% if features.release_review and features.client_actions and features.command_palette %}
+{% if features.dev_119 and features.dev_core %}
         if (workToolbarHeight() > 0) {
             for (int index = 0; index < SFMReviewWorkQueueControls.CONTROLS.size(); index++) {
                 order.add(KeyboardFocus.values()[KeyboardFocus.WORK_PREVIOUS.ordinal() + index]);
@@ -2261,7 +2261,7 @@ public final class SFMExplorerPanel implements SFMScreenPanel, SFMFileDropTarget
         if (current < 0) current = 0;
         int delta = reverse ? -1 : 1;
         keyboardFocus = order.get(Math.floorMod(current + delta, order.size()));
-{% if features.explorer_search and features.single_line_input %}
+{% if features.dev_explorer_editor %}
         if (keyboardFocus == KeyboardFocus.FILTER) {
             filterDraft = session.snapshot().settings().filterQuery();
             filterInput.setText(filterDraft);
@@ -2283,7 +2283,7 @@ public final class SFMExplorerPanel implements SFMScreenPanel, SFMFileDropTarget
         }
     }
 
-{% if features.explorer_search and features.single_line_input %}
+{% if features.dev_explorer_editor %}
     private void focusFilter() {
         keyboardFocus = KeyboardFocus.FILTER;
         filterDraft = session.snapshot().settings().filterQuery();
@@ -2347,7 +2347,7 @@ public final class SFMExplorerPanel implements SFMScreenPanel, SFMFileDropTarget
     }
 {% endif %}
 
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
     public void moveSearch(int direction, boolean wrap) { finder.move(direction, wrap, bounds); }
     public void selectSearchMatches(boolean all) { finder.selectMatches(all, bounds); }
 {% endif %}
@@ -2356,29 +2356,29 @@ public final class SFMExplorerPanel implements SFMScreenPanel, SFMFileDropTarget
                 gesture.toUpperCase(Locale.ROOT).replace('-', '_'));
         if (model.state(bounds).projection().rows().stream().noneMatch(row -> !row.loading() && row.contains(path)))
             throw new IllegalArgumentException("Selection target must be a displayed logical row; use complete Find for unmaterialized matches");
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
         finder.userNavigated();
 {% endif %}
         model.select(path, bounds, mode);
     }
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
     public void setFindMaterializedOnly(boolean value) { finder.setMaterializedOnly(value, bounds); }
 {% endif %}
 
-{% if features.explorer_search and features.single_line_input %}
+{% if features.dev_explorer_editor %}
     private void setFindDraft(String value) {
         findInput.setText(value);
         finder.setQuery(value, finder.options(), bounds);
     }
 {% endif %}
 
-{% if features.explorer_search and features.client_actions %}
+{% if features.dev_explorer_editor and features.dev_core %}
     private void submitSearch(SFMExplorerSearchAction.Kind kind, String arguments) {
         model.submitSearchCommand("sfm action invoke " + kind.id() + " " + arguments);
     }
 {% endif %}
 
-{% if features.explorer_search and features.single_line_input and features.client_actions %}
+{% if features.dev_explorer_editor and features.dev_core %}
     private boolean searchBarClicked(SFMExplorerPanelViewport.Rect row, boolean find, double x, double y,
                                      boolean left, boolean right) {
         if (!row.contains(x, y)) return false;
@@ -2386,7 +2386,7 @@ public final class SFMExplorerPanel implements SFMScreenPanel, SFMFileDropTarget
         var bar = SFMExplorerSearchBar.layout(row);
         for (var button : bar.buttons()) {
             if (!button.bounds().contains(x, y)) continue;
-{% if features.inspection_workspace or features.client_actions and features.typed_command_palette %}
+{% if features.inspection_workspace or features.dev_core and features.dev_119 %}
             if (right || button.option().equals("menu")) openSearchContextActions(find);
             else {
                 var options = find ? finder.options() : session.snapshot().settings().filterOptions();
@@ -2403,7 +2403,7 @@ public final class SFMExplorerPanel implements SFMScreenPanel, SFMFileDropTarget
             revealActivationSound.run();
             return true;
         }
-{% if features.inspection_workspace or features.client_actions and features.typed_command_palette %}
+{% if features.inspection_workspace or features.dev_core and features.dev_119 %}
         if (right) openSearchContextActions(find);
         else if (left) {
             // Refocusing within the same Find input must not recapture its frozen anchor.
@@ -2425,7 +2425,7 @@ public final class SFMExplorerPanel implements SFMScreenPanel, SFMFileDropTarget
     }
 {% endif %}
 
-{% if features.explorer_search and features.single_line_input and features.inspection_workspace or features.client_actions and features.typed_command_palette %}
+{% if features.dev_explorer_editor and features.inspection_workspace or features.dev_core and features.dev_119 %}
     private void openSearchContextActions(boolean find) {
         if (panelContext == null || closed) return;
         String field = find ? "find" : "filter";
@@ -2456,7 +2456,7 @@ public final class SFMExplorerPanel implements SFMScreenPanel, SFMFileDropTarget
     }
 {% endif %}
 
-{% if features.explorer_search and features.single_line_input and features.workspace_panel_tooltips %}
+{% if features.dev_explorer_editor and features.dev_119 %}
     private Optional<SFMPanelTooltip> searchTooltipAt(SFMExplorerPanelViewport.Layout layout, double x, double y) {
         for (boolean find : List.of(false, true)) {
             var row = find ? layout.findControl() : layout.filterControl();
@@ -2480,7 +2480,7 @@ public final class SFMExplorerPanel implements SFMScreenPanel, SFMFileDropTarget
     }
 {% endif %}
 
-{% if features.explorer_search and features.single_line_input %}
+{% if features.dev_explorer_editor %}
 {% if targets.mc_1_21_1 %}
     private void renderSearchBar(GuiGraphics pose, Minecraft client, SFMExplorerPanelViewport.Rect row,
 {% else %}
@@ -2560,7 +2560,7 @@ public final class SFMExplorerPanel implements SFMScreenPanel, SFMFileDropTarget
         fillGraphics(poseStack, right - 1, rect.y(), right, bottom, colour);
     }
 
-{% if features.explorer_search and features.client_theme %}
+{% if features.dev_explorer_editor and features.dev_core %}
 {% if targets.mc_1_21_1 %}
     private void drawMatchLabel(GuiGraphics pose, Minecraft client, String label, int x, int y, int width,
 {% else %}

@@ -1,16 +1,16 @@
-{% project_file_if features.keyboard_profiles %}
+{% project_file_if features.dev_core %}
 package ca.teamdman.sfm.client.keybinding;
 
 import ca.teamdman.sfm.client.action.SFMClientActionCommandTree;
 import ca.teamdman.sfm.client.action.SFMClientActionExecutor;
 import ca.teamdman.sfm.client.action.SFMClientActionSource;
 import ca.teamdman.sfm.client.action.SFMClientCommandInsertion;
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.action.SFMCommandFrontierAnalysis;
 {% else %}
 {% endif %}
 import com.mojang.brigadier.ParseResults;
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
 {% else %}
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.tree.ArgumentCommandNode;
@@ -18,7 +18,7 @@ import com.mojang.brigadier.tree.CommandNode;
 {% endif %}
 import org.jetbrains.annotations.Nullable;
 
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
 {% else %}
 import java.util.Comparator;
 import java.util.List;
@@ -44,7 +44,7 @@ public record SFMCommandDraftAnalysis(
         if (SFMClientActionExecutor.isExecutable(parsed)) {
             return new SFMCommandDraftAnalysis(State.COMPLETE, prepared, null, "Ready to confirm");
         }
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
         SFMCommandFrontierAnalysis frontier = tree.analyzeFrontier(prepared, parsed);
         MissingParameter missing = frontier.missingParameters().stream()
                 .map(parameter -> new MissingParameter(parameter.name(), parameter.displayType()))
@@ -61,7 +61,7 @@ public record SFMCommandDraftAnalysis(
             return new SFMCommandDraftAnalysis(State.INCOMPLETE, prepared, missing,
                     "Provide " + missing.name() + " (" + missing.displayType() + ")");
         }
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
         String diagnostic = frontier.diagnostics().stream()
 {% else %}
         String diagnostic = parsed.getExceptions().values().stream()
@@ -75,7 +75,7 @@ public record SFMCommandDraftAnalysis(
         return new SFMCommandDraftAnalysis(State.INVALID, prepared, null, diagnostic);
     }
 
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
 {% else %}
     private static @Nullable MissingParameter nextArgument(ParseResults<SFMClientActionSource> parsed) {
         List<com.mojang.brigadier.context.ParsedCommandNode<SFMClientActionSource>> nodes =

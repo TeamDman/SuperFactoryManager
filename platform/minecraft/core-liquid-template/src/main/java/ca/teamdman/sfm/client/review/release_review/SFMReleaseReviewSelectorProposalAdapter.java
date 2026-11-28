@@ -1,36 +1,36 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.release_review %}
+{% project_file_if features.dev_119 %}
 package ca.teamdman.sfm.client.review.release_review;
 
 import ca.teamdman.sfm.client.review.session.SFMReviewSessionV1;
 import ca.teamdman.sfm.client.review.session.SFMReviewSessionV1Kernel;
-{% if features.java_symbols %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.symbol.SFMDefinitionRequest;
 import ca.teamdman.sfm.client.symbol.SFMJavaInteractionMap;
 {% endif %}
 import ca.teamdman.sfm.client.text_editor.SFMTextDocumentRange;
 
 import java.nio.charset.StandardCharsets;
-{% if features.java_symbols %}
+{% if features.dev_119 %}
 import java.util.ArrayDeque;
 {% endif %}
 import java.util.ArrayList;
 import java.util.Comparator;
-{% if features.java_symbols %}
+{% if features.dev_119 %}
 import java.util.HashMap;
 {% endif %}
 import java.util.HashSet;
 import java.util.LinkedHashMap;
-{% if features.java_symbols %}
+{% if features.dev_119 %}
 import java.util.LinkedHashSet;
 {% endif %}
 import java.util.List;
-{% if features.java_symbols %}
+{% if features.dev_119 %}
 import java.util.Map;
 {% endif %}
 import java.util.Objects;
 import java.util.Optional;
-{% if features.java_symbols %}
+{% if features.dev_119 %}
 import java.util.Set;
 import java.util.TreeMap;
 {% endif %}
@@ -266,7 +266,7 @@ public final class SFMReleaseReviewSelectorProposalAdapter {
         return proposal.semanticProvider().orElse("") + "\u0000" + proposal.kind() + "\u0000"
                 + proposal.semanticKey().orElse("") + "\u0000" + proposal.projectionFingerprint();
     }
-{% if features.java_symbols %}
+{% if features.dev_119 %}
 
     /**
      * Conservative provider backed only by explicit Rust interaction regions

@@ -1,11 +1,11 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_actions and features.theme_preview_rules and features.workspace_panels %}
+{% project_file_if features.dev_core and features.dev_119 %}
 package ca.teamdman.sfm.client.screen.theme_settings;
 
 import ca.teamdman.sfm.client.action.*;
 import ca.teamdman.sfm.client.presentation.SFMItemIconRenderer;
 import ca.teamdman.sfm.client.screen.SFMFontUtils;
-{% if features.client_control_cli or features.explorer_compaction or features.explorer_navigation or features.explorer_search or features.file_explorer or features.java_symbols or features.registry_explorer or features.release_review or features.workspace_counterfactuals %}
+{% if features.dev_119 or features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.screen.explorer.SFMExplorerPanelViewport.Rect;
 {% endif %}
 import ca.teamdman.sfm.client.screen.workspace.*;
@@ -20,7 +20,7 @@ import java.util.*;
 
 /** Mouse/keyboard front end to canonical rule actions; the draft never replaces the active theme. */
 public final class SFMItemstackPreviewDraftPanel implements SFMScreenPanel {
-{% if features.client_control_cli or features.explorer_compaction or features.explorer_navigation or features.explorer_search or features.file_explorer or features.java_symbols or features.registry_explorer or features.release_review or features.workspace_counterfactuals %}
+{% if features.dev_119 or features.dev_explorer_editor %}
 {% else %}
     public record Rect(int x,int y,int width,int height) {
         public Rect { if(width<0 || height<0) throw new IllegalArgumentException("Rectangle dimensions must not be negative"); }
@@ -56,12 +56,12 @@ public final class SFMItemstackPreviewDraftPanel implements SFMScreenPanel {
         String arguments=draft.request().command().substring(SFMItemstackPreviewRuleAction.PREFIX.length()+1);
         return switch(index) {
             case 0 -> draft.request().command();
-{% if features.workspace_panel_actions and features.workspace_stack_controls and features.item_picker and features.command_palette %}
+{% if features.dev_119 and features.dev_explorer_editor and features.dev_core %}
             case 1 -> SFMItemstackPreviewRuleToolsAction.Kind.PICK.prefix()+" "+draft.request().theme().argument()+" "+draft.request().predicate().print();
 {% else %}
             case 1 -> "Icon picking unavailable";
 {% endif %}
-{% if features.clipboard_action_commands %}
+{% if features.dev_119 %}
             case 2 -> SFMItemstackPreviewRuleToolsAction.Kind.COPY.prefix()+" "+arguments;
 {% else %}
             case 2 -> "Clipboard copying unavailable";
@@ -72,11 +72,11 @@ public final class SFMItemstackPreviewDraftPanel implements SFMScreenPanel {
     }
     public boolean activate(int index) {
         if(context==null)return false;
-{% if features.workspace_panel_actions and features.workspace_stack_controls and features.item_picker and features.command_palette %}
+{% if features.dev_119 and features.dev_explorer_editor and features.dev_core %}
 {% else %}
         if(index==1) { status="Icon picking unavailable";return false; }
 {% endif %}
-{% if features.clipboard_action_commands %}
+{% if features.dev_119 %}
 {% else %}
         if(index==2) { status="Clipboard copying unavailable";return false; }
 {% endif %}
@@ -88,7 +88,7 @@ public final class SFMItemstackPreviewDraftPanel implements SFMScreenPanel {
         var cells=controls(bounds);for(int i=0;i<cells.size();i++) if(cells.get(i).contains(x,y)) {
             selectedControl=i;
             if(button==GLFW.GLFW_MOUSE_BUTTON_LEFT) { activate(i);return true; }
-{% if features.command_palette %}
+{% if features.dev_core %}
             if(button==GLFW.GLFW_MOUSE_BUTTON_RIGHT && context!=null) {
                 var actionContext=new SFMClientActionContext(context.host(),()->context!=null,context.panelId());
                 ca.teamdman.sfm.client.screen.SFMCommandPaletteScreen.open(actionContext,commandFor(i));return true;
@@ -107,7 +107,7 @@ public final class SFMItemstackPreviewDraftPanel implements SFMScreenPanel {
     @Override public boolean mouseScrolled(double x,double y,double delta) {
         if(!bounds.contains(x,y))return false;firstLine=Math.max(0,Math.min(Math.max(0,lineCount-1),firstLine+(delta>0?-3:3)));return true;
     }
-{% if features.workspace_panel_tooltips %}
+{% if features.dev_119 %}
     @Override public Optional<SFMPanelTooltip> tooltipAt(double x,double y) {
         var cells=controls(bounds);for(int i=0;i<cells.size();i++) if(cells.get(i).contains(x,y))
             return Optional.of(new SFMPanelTooltip(List.of(CONTROLS.get(i).getComponent(),Component.literal(commandFor(i)),Component.literal("Right-click to inspect/edit the command"))));

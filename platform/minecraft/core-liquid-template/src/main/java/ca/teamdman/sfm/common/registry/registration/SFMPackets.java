@@ -9,11 +9,11 @@ import ca.teamdman.sfm.common.event_bus.SFMSubscribeEvent;
 import ca.teamdman.sfm.common.net.*;
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4", "1.20", "1.20.1" %}
-{% if features.packet_direction_validation %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.common.util.MCVersionDependentBehaviour;
 {% endif %}
 import ca.teamdman.sfm.common.util.SFMResourceLocation;
-{% if features.packet_transport_private %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.common.value.SFMValue;
 {% endif %}
 {% when "1.20.2", "1.20.3" %}
@@ -37,7 +37,7 @@ import net.minecraft.server.level.ServerPlayer;
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4", "1.20", "1.20.1" %}
 import net.minecraftforge.network.NetworkRegistry;
-{% if features.packet_direction_validation %}
+{% if features.dev_119 %}
 import net.minecraftforge.network.NetworkDirection;
 {% endif %}
 import net.minecraftforge.network.PacketDistributor;
@@ -62,7 +62,7 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4", "1.20", "1.20.1" %}
-{% if features.packet_direction_validation %}
+{% if features.dev_119 %}
 import java.util.Optional;
 {% endif %}
 {% when "1.20.2", "1.20.3" %}
@@ -75,10 +75,10 @@ import java.util.function.Supplier;
 public class SFMPackets {
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4", "1.20", "1.20.1" %}
-{% if features.manager_operator_queries %}
+{% if features.dev_1192_only %}
     // The multiplayer and manager-show boundaries add message types unknown to older peers.
     public static final String SFM_CHANNEL_VERSION="1.5.0";
-{% elsif features.multiplayer_packets %}
+{% elsif features.dev_119 %}
     // The separately negotiated multiplayer boundary adds message types unknown to older peers.
     public static final String SFM_CHANNEL_VERSION="1.4.0";
 {% else %}
@@ -108,7 +108,7 @@ public class SFMPackets {
 {% when "1.19.2", "1.19.4", "1.20", "1.20.1" %}
     private static int registrationIndex = 0;
 
-{% if features.packet_direction_validation %}
+{% if features.dev_119 %}
     @MCVersionDependentBehaviour
 {% endif %}
 {% when "1.20.2", "1.20.3" %}
@@ -131,7 +131,7 @@ public class SFMPackets {
     ) {
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4", "1.20", "1.20.1" %}
-{% if features.packet_direction_validation %}
+{% if features.dev_119 %}
         NetworkDirection direction = switch (packetDaddy.getPacketDirection()) {
             case SERVERBOUND -> NetworkDirection.PLAY_TO_SERVER;
             case CLIENTBOUND -> NetworkDirection.PLAY_TO_CLIENT;
@@ -359,25 +359,25 @@ public class SFMPackets {
         registerPacket(registrar, new ServerboundServerConfigRequestPacket.Daddy());
         registerPacket(registrar, new ServerboundServerConfigUpdatePacket.Daddy());
 {% endcase %}
-{% if features.packet_transport_private %}
+{% if features.dev_119 %}
         // Packet IDs are append-only so existing packet discriminators remain stable.
         registerPacket(new ClientboundPacketObservationPacket.Daddy());
         registerPacket(new ServerboundPacketInsertionPacket.Daddy());
 {% endif %}
-{% if features.client_inbox %}
+{% if features.dev_119 %}
         registerPacket(new ClientboundClientInboxValuePacket.Daddy());
         registerPacket(new ServerboundClientInboxSubscriptionPacket.Daddy());
 {% endif %}
-{% if features.client_program_signing %}
+{% if features.dev_119 %}
         registerPacket(new ServerboundClientManagerSigningRequestPacket.Daddy());
         registerPacket(new ServerboundClientManagerSignaturePacket.Daddy());
         registerPacket(new ClientboundClientManagerSigningResponsePacket.Daddy());
 {% endif %}
-{% if features.multiplayer_packets %}
+{% if features.dev_119 %}
         registerPacket(new ca.teamdman.sfm.common.net.multiplayer.ServerboundMultiplayerPacket.Daddy());
         registerPacket(new ca.teamdman.sfm.common.net.multiplayer.ClientboundMultiplayerPacket.Daddy());
 {% endif %}
-{% if features.manager_operator_queries %}
+{% if features.dev_1192_only %}
         registerPacket(new ServerboundManagerShowPacket.Daddy());
         registerPacket(new ClientboundManagerShowPacket.Daddy());
 {% endif %}
@@ -501,7 +501,7 @@ public class SFMPackets {
 
     }
 {% endcase %}
-{% if features.packet_transport_private %}
+{% if features.dev_119 %}
 
     public static boolean sendPacketObservation(
             ServerPlayer player,

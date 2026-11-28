@@ -1,4 +1,4 @@
-{% project_file_if features.item_picker and features.workspace_panels %}
+{% project_file_if features.dev_core %}
 package ca.teamdman.sfm.client.screen.item_picker;
 
 {% case minecraft_version %}
@@ -179,7 +179,7 @@ public class SFMItemPickerModelTests {
         assertEquals(SFMItemPickerModel.ViewMode.DENSE_ICONS, panel.model().viewMode());
     }
 
-{% if features.single_line_input %}
+{% if features.dev_explorer_editor %}
     @Test
     public void panelSearchUsesSharedEditingAndGridKeepsDirectionalNavigation() {
         var panel = new SFMItemPickerPanel(ITEMS, new SFMItemIcon(id("minecraft:chest"), PAPER, "Chest"),

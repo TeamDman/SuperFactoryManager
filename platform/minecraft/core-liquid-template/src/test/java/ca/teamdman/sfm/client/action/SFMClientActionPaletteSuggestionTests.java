@@ -1,4 +1,4 @@
-{% project_file_if features.client_actions and features.command_palette %}
+{% project_file_if features.dev_core %}
 package ca.teamdman.sfm.client.action;
 
 {% case minecraft_version %}
@@ -7,19 +7,19 @@ import ca.teamdman.sfm.common.util.SFMResourceLocation;
 
 {% endcase %}
 import com.mojang.brigadier.Command;
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
 import com.mojang.brigadier.arguments.StringArgumentType;
 {% endif %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 {% endcase %}
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 {% endif %}
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
-{% if features.typed_command_palette or features.file_explorer or features.registry_explorer or features.explorer_search or features.explorer_compaction %}
+{% if features.dev_119 or features.dev_explorer_editor %}
 import com.mojang.brigadier.suggestion.Suggestion;
 {% endif %}
 import net.minecraft.network.chat.Component;
@@ -33,29 +33,29 @@ import org.junit.jupiter.api.Test;
 
 import java.util.List;
 import java.util.Map;
-{% if features.file_explorer or features.registry_explorer or features.explorer_search or features.explorer_compaction %}
+{% if features.dev_explorer_editor or features.dev_119 %}
 import java.util.Set;
 {% endif %}
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
-{% if features.command_history %}
+{% if features.dev_119 %}
 
 import java.util.function.Supplier;
 {% endif %}
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
 import static org.junit.jupiter.api.Assertions.assertFalse;
 {% endif %}
 import static org.junit.jupiter.api.Assertions.assertThrows;
-{% if features.typed_command_palette or features.file_explorer or features.registry_explorer or features.explorer_search or features.explorer_compaction %}
+{% if features.dev_119 or features.dev_explorer_editor %}
 import static org.junit.jupiter.api.Assertions.assertTrue;
 {% endif %}
 
 class SFMClientActionPaletteSuggestionTests {
     private static final String QUERY = "sfm action invoke open";
 
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
     @Test
     void optInConstructionIsBoundedTypedAndNeverCallsUnrelatedValueProviders() {
         AtomicInteger completionCalls = new AtomicInteger();
@@ -205,7 +205,7 @@ class SFMClientActionPaletteSuggestionTests {
         );
     }
 
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
     @Test
     void fuzzyActionSlotQueryFindsCompleteLiteralContinuationPaths()
             throws CommandSyntaxException {
@@ -266,7 +266,7 @@ class SFMClientActionPaletteSuggestionTests {
     }
 
 {% endif %}
-{% if features.file_explorer or features.registry_explorer or features.explorer_search or features.explorer_compaction %}
+{% if features.dev_explorer_editor or features.dev_119 %}
     @Test
     void deepExplorerViewAndPathDisplayValuesAreDiscoverableAndExecutableGrammarLeaves() {
 {% case minecraft_version %}
@@ -310,7 +310,7 @@ class SFMClientActionPaletteSuggestionTests {
     }
 
 {% endif %}
-{% if features.command_history %}
+{% if features.dev_119 %}
     @Test
     void blankPalettePlacesNewestAvailableHistoryBeforeNormalActions() {
         SFMClientActionCommandTree tree = treeWithHistory(
@@ -406,7 +406,7 @@ class SFMClientActionPaletteSuggestionTests {
     }
 
 {% endif %}
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
     @Test
     void sharedPaletteFrontierPublishesConcreteSuggestionsAndNamedUsage() {
         SFMClientActionCommandTree tree = tree(Map.entry(
@@ -425,7 +425,7 @@ class SFMClientActionPaletteSuggestionTests {
     }
 
 {% endif %}
-{% if features.command_history %}
+{% if features.dev_119 %}
     @Test
     void quotedAndGreedyArgumentHistoryUsesBrigadierRangesWithoutWhitespaceSplitting() {
         assertHistoricalValueRoundTrips(
@@ -458,7 +458,7 @@ class SFMClientActionPaletteSuggestionTests {
     }
 
 {% endif %}
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
     @Test
     void unsuggestedRequiredArgumentPublishesNamedNonActivatableUsage() {
         SFMClientActionCommandTree tree = tree(Map.entry(
@@ -481,7 +481,7 @@ class SFMClientActionPaletteSuggestionTests {
     }
 
 {% endif %}
-{% if features.command_history %}
+{% if features.dev_119 %}
     private static void assertHistoricalValueRoundTrips(
             StringArgumentType argumentType,
             String historicalValue
@@ -521,7 +521,7 @@ class SFMClientActionPaletteSuggestionTests {
         return SFMClientActionDispatcherCompiler.compileCommandTree(List.of(actions));
     }
 
-{% if features.command_history %}
+{% if features.dev_119 %}
     private static SFMClientActionCommandTree treeWithHistory(
             List<String> history,
             Map.Entry<ResourceLocation, ? extends SFMClientAction<?>>... actions
@@ -583,7 +583,7 @@ class SFMClientActionPaletteSuggestionTests {
             return Command.SINGLE_SUCCESS;
         }
     }
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
 
     private static final class SceneAction implements SFMClientAction<Object> {
         private final AtomicInteger openedTerminal;
@@ -629,7 +629,7 @@ class SFMClientActionPaletteSuggestionTests {
     }
 
 {% endif %}
-{% if features.command_history %}
+{% if features.dev_119 %}
     private static final class AsymmetricSceneAction implements SFMClientAction<Object> {
         private final boolean extraSibling;
 
@@ -708,7 +708,7 @@ class SFMClientActionPaletteSuggestionTests {
     }
 
 {% endif %}
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
     private static final class RequiredStringAction implements SFMClientAction<Object> {
         @Override
         public Component title() {

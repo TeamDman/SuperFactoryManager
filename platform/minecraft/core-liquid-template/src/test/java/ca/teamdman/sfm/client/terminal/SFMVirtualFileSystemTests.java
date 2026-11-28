@@ -1,4 +1,4 @@
-{% project_file_if features.terminal_local %}
+{% project_file_if features.dev_core %}
 package ca.teamdman.sfm.client.terminal;
 
 import org.junit.jupiter.api.Test;

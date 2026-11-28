@@ -1,9 +1,9 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_actions and features.clipboard_action_commands and features.theme_preview_rules %}
+{% project_file_if features.dev_core and features.dev_119 %}
 package ca.teamdman.sfm.client.action;
 
 import ca.teamdman.sfm.client.theme.preview.*;
-{% if features.command_palette or features.workspace_panel_actions or features.workspace_toast_actions %}
+{% if features.dev_core or features.dev_119 %}
 import ca.teamdman.sfm.client.screen.SFMActionChoice;
 {% endif %}
 import ca.teamdman.sfm.common.localization.*;
@@ -29,7 +29,7 @@ public final class SFMItemstackPreviewRulePromptAction implements SFMClientActio
     public SFMItemstackPreviewRulePromptAction(Consumer<String> clipboard,Supplier<SFMItemstackPreviewRegistry.Snapshot> registry) {
         this.clipboard=Objects.requireNonNull(clipboard);this.registry=Objects.requireNonNull(registry);
     }
-{% if features.command_palette or features.workspace_panel_actions or features.workspace_toast_actions %}
+{% if features.dev_core or features.dev_119 %}
     public static SFMActionChoice choice(long id) { return SFMActionChoice.invoke(ID,Long.toString(id),TITLE.getComponent().getString()); }
 {% endif %}
     @Override public Component title() { return TITLE.getComponent(); }

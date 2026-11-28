@@ -1,5 +1,5 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.multiplayer_packets %}
+{% project_file_if features.dev_119 %}
 package ca.teamdman.sfm.gametest.puppet.action;
 
 import ca.teamdman.sfm.common.net.multiplayer.ServerboundMultiplayerPacket;
@@ -7,7 +7,7 @@ import ca.teamdman.sfm.common.net.multiplayer.ServerboundMultiplayerPacket;
 import ca.teamdman.sfm.client.action.SFMClientActionContext;
 import ca.teamdman.sfm.client.action.SFMClientActionExecutor;
 import ca.teamdman.sfm.client.net.*;
-{% if features.touch_display %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.program.*;
 import ca.teamdman.sfm.common.blockentity.ClientManagerBlockEntity;
 import ca.teamdman.sfm.common.blockentity.TouchDisplayBlockEntity;
@@ -35,7 +35,7 @@ import static ca.teamdman.sfm.gametest.puppet.SFMMultiplayerPuppetFixtureContrac
 /** Test-only adversarial frames coexist with real registered actions and actual SFML execution. */
 final class SFMMultiplayerPuppetProtocolProof {
     private static final ResourceLocation SEND = new ResourceLocation("sfm", "packet/send");
-{% if features.touch_display %}
+{% if features.dev_119 %}
     private static final Set<String> OPERATIONS = Set.of("wait_negotiation", "subscribe_denied", "subscribe", "send_action",
             "send_denied", "wait_inbox", "close_subscription", "client_program", "raw_probes", "raw_stale_claim",
             "raw_stale_session", "pressure", "assert_empty_inbox");
@@ -44,7 +44,7 @@ final class SFMMultiplayerPuppetProtocolProof {
             "send_denied", "wait_inbox", "close_subscription", "assert_empty_inbox");
 {% endif %}
     private SFMClientInboxRuntime.Subscription subscription;
-{% if features.touch_display %}
+{% if features.dev_119 %}
     private ClientProgramIdentity identity;
     private TouchDisplayBlockEntity display;
 {% endif %}
@@ -55,7 +55,7 @@ final class SFMMultiplayerPuppetProtocolProof {
     private long minimumSequence;
     private long rawSequence;
     private long deadline;
-{% if features.touch_display %}
+{% if features.dev_119 %}
     private long frame = 800_000;
 {% endif %}
     private boolean humanRoundTrip;
@@ -124,7 +124,7 @@ final class SFMMultiplayerPuppetProtocolProof {
                     humanRoundTrip = true;
                     return complete("Actual server SFML broadcast reached the production inbox");
                 }
-{% if features.touch_display %}
+{% if features.dev_119 %}
                 case "client_program" -> {
                     if (!program()) return Optional.empty();
                     programRoundTrip = true;
@@ -186,7 +186,7 @@ final class SFMMultiplayerPuppetProtocolProof {
         }
     }
 
-{% if features.touch_display %}
+{% if features.dev_119 %}
     private boolean program() {
         var minecraft = Minecraft.getInstance();
         if (stage == 0) {
@@ -272,7 +272,7 @@ final class SFMMultiplayerPuppetProtocolProof {
 
     void cleanup() {
         closeSubscription();
-{% if features.touch_display %}
+{% if features.dev_119 %}
         if (identity != null) { ClientManagerFrameRuntime.consent().store().forget(identity); identity = null; }
 {% endif %}
     }

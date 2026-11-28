@@ -1,11 +1,11 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_actions and features.file_explorer and features.theme_preview_rules %}
+{% project_file_if features.dev_core and features.dev_explorer_editor and features.dev_119 %}
 package ca.teamdman.sfm.client.action;
 
 import ca.teamdman.sfm.client.theme.preview.*;
 import ca.teamdman.sfm.client.screen.explorer.*;
 import ca.teamdman.sfm.client.explorer.lazy.*;
-{% if features.workspace_panels %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.screen.workspace.SFMScreenPanelBounds;
 {% endif %}
 import com.mojang.brigadier.CommandDispatcher;
@@ -38,7 +38,7 @@ public class SFMItemstackPreviewRuleActionTests {
             assertNull(dispatcher.parse(incomplete,new SFMClientActionSource(context)).getContext().getCommand());
         }
     }
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
     @Test public void capturedContextAndThemeRemainFixedWhileEarlierPredicateEditsRetainItem() {
         var action=new SFMItemstackPreviewRuleAction(); var context=new SFMClientActionContext(new Object(),()->true,null);
         var inspection=SFMItemstackPreviewFixtures.inspection("abc.json");
@@ -54,8 +54,8 @@ public class SFMItemstackPreviewRuleActionTests {
         assertTrue(SFMItemstackPreviewCaptures.forContext(new SFMClientActionContext(new Object(),()->true,null)).isEmpty());
     }
 {% endif %}
-{% if features.clipboard_action_commands %}
-{% if features.command_palette or features.workspace_panel_actions or features.workspace_toast_actions %}
+{% if features.dev_119 %}
+{% if features.dev_core or features.dev_119 %}
     @Test public void iconTargetsHaveFlatAspectsWhileTextKeepsItsOwnActions() {
         var inspection=SFMItemstackPreviewFixtures.inspection("abc.json"); var context=new SFMClientActionContext(new Object(),()->true,null);
         var entry=SFMExplorerEntry.simple(inspection.row().rowAddress(),"abc.json",false,Optional.empty());
@@ -77,7 +77,7 @@ public class SFMItemstackPreviewRuleActionTests {
     }
 {% endif %}
 {% endif %}
-{% if features.workspace_panels %}
+{% if features.dev_core %}
     @Test public void iconHitRegionIsHalfOpenAndIndependentFromTextAcrossViews() {
         var entry=SFMExplorerEntry.simple(SFMItemstackPreviewFixtures.inspection("abc.json").subject().path(),"abc.json",false,Optional.empty());
         var row=new SFMExplorerProjection.Row(entry.path(),entry,1,false,false,entry.sortKey(SFMExplorerEntry.SORT_NAME));
@@ -89,8 +89,8 @@ public class SFMItemstackPreviewRuleActionTests {
         }
     }
 {% endif %}
-{% if features.clipboard_action_commands %}
-{% if features.command_palette or features.workspace_panel_actions or features.workspace_toast_actions %}
+{% if features.dev_119 %}
+{% if features.dev_core or features.dev_119 %}
     @Test public void detailsOnlyExportUsesExactlyTheSharedInspectionPayload() throws Exception {
         var inspection=SFMItemstackPreviewFixtures.inspection("a\"\\\n😀.json");
         var choice=SFMExplorerRowCopyDetailsAction.captureChoice(inspection);

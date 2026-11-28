@@ -21,7 +21,7 @@ import ca.teamdman.sfm.common.program.IProgramHooks;
 import ca.teamdman.sfm.common.program.ProgramContext;
 import ca.teamdman.sfm.common.util.MCVersionDependentBehaviour;
 import ca.teamdman.sfm.common.util.SFMItemUtils;
-{% if features.client_properties %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.properties.SFMProperties;
 {% endif %}
 import ca.teamdman.sfml.ast.ASTBuilder;
@@ -130,7 +130,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.IntStream;
 
 public class SFMGameTestHelper extends GameTestHelper {
-{% if features.client_properties %}
+{% if features.dev_core %}
     private static final long MAX_PROGRAM_RUN_MILLIS = SFMProperties.gameTestMaxProgramRunMillis(
             80L
     );
@@ -147,7 +147,7 @@ public class SFMGameTestHelper extends GameTestHelper {
 
         super(helper.testInfo);
     }
-{% if features.gametest_infrastructure_invariants %}
+{% if features.dev_core %}
 
     private SFMGameTestInfrastructure sfm$infrastructure;
 

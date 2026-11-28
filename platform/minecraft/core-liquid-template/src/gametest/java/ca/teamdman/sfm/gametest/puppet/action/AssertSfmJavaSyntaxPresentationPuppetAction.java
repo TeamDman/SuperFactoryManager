@@ -1,12 +1,5 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.canvas_text_editor and features.editor_document_panels and features.editor_documents %}
-{% project_file_if features.file_explorer and features.game_puppet_runtime and features.syntax_languages and features.workspace_panels %}
-{% project_file_if features.client_actions or features.client_theme %}
-{% project_file_if features.client_actions or features.workspace_focus_tracking or !features.workspace_panel_actions %}
-{% project_file_if features.client_actions or features.workspace_focus_tracking or features.workspace_panel_reopening %}
-{% project_file_if features.screen_diagnostics or features.workspace_panel_measurement or features.workspace_panel_metadata or features.workspace_widget_hosts %}
-{% project_file_if features.workspace_focus_tracking or features.workspace_notifications or features.workspace_panel_actions or features.workspace_panel_reopening %}
-{% project_file_if features.workspace_focus_tracking or features.workspace_panel_actions or features.workspace_panel_reopening or features.workspace_toast_path_actions %}
+{% project_file_if features.dev_core and features.dev_explorer_editor and features.dev_119 %}
 package ca.teamdman.sfm.gametest.puppet.action;
 
 import ca.teamdman.sfm.client.explorer.SFMPath;

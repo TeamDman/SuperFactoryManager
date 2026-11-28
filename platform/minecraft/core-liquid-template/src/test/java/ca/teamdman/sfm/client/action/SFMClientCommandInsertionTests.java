@@ -1,4 +1,4 @@
-{% project_file_if features.client_actions and features.echo_action and features.keyboard_profiles %}
+{% project_file_if features.dev_core %}
 package ca.teamdman.sfm.client.action;
 
 {% case minecraft_version %}
@@ -21,11 +21,11 @@ import org.junit.jupiter.api.Test;
 
 import java.util.List;
 import java.util.Map;
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
 import java.util.OptionalInt;
 {% endif %}
 import static org.junit.jupiter.api.Assertions.assertEquals;
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
 import static org.junit.jupiter.api.Assertions.assertTrue;
 {% endif %}
 
@@ -54,7 +54,7 @@ public class SFMClientCommandInsertionTests {
 {% else %}
     private static final ResourceLocation OPTIONAL = new ResourceLocation("sfm", "optional");
 {% endcase %}
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
     private static final ResourceLocation PANEL_OPEN = new ResourceLocation("sfm", "panel/open");
     private static final ResourceLocation PANEL_OPEN_RIGHT = new ResourceLocation("sfm", "panel/open/right");
 {% endif %}
@@ -67,7 +67,7 @@ public class SFMClientCommandInsertionTests {
 {% endcase %}
                     Map.entry(ECHO, new EchoAction()),
                     Map.entry(TERMINAL, new TerminalAction()),
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
                     Map.entry(OPTIONAL, new OptionalAction()),
                     Map.entry(PANEL_OPEN, new PanelOpenAction()),
                     Map.entry(PANEL_OPEN_RIGHT, new PanelOpenAction())
@@ -118,7 +118,7 @@ public class SFMClientCommandInsertionTests {
         assertEquals("sfm action invoke", prepare("sfm action invoke"));
     }
 
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
     @Test
     public void paletteTabMustNotUseExecutionPreparationAtAnActionBoundary() {
         String query = "sfm action invoke open";
@@ -186,7 +186,7 @@ public class SFMClientCommandInsertionTests {
                     .executes(this::invoke));
         }
     }
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
 
     private static final class PanelOpenAction extends TerminalAction {
         @Override

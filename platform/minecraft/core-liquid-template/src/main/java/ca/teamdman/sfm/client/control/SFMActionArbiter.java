@@ -1,4 +1,4 @@
-{% project_file_if features.client_action_services %}
+{% project_file_if features.dev_119 %}
 package ca.teamdman.sfm.client.control;
 
 import java.util.Objects;

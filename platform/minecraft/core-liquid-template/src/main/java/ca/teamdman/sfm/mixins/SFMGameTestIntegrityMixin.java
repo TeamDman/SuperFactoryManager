@@ -1,4 +1,4 @@
-{% project_file_if features.gametest_infrastructure_invariants %}
+{% project_file_if features.dev_core %}
 package ca.teamdman.sfm.mixins;
 
 import ca.teamdman.sfm.SFM;

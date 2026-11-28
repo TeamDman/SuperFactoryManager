@@ -1,4 +1,4 @@
-{% project_file_if targets.mc_1_19_2 and features.client_manager_gui and features.gametest_sides %}
+{% project_file_if targets.mc_1_19_2 and features.dev_1192_only and features.dev_119 %}
 package ca.teamdman.sfm.gametest.tests.general;
 
 import ca.teamdman.sfm.common.blockentity.ClientManagerBlockEntity;

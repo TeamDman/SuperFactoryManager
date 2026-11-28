@@ -1,4 +1,4 @@
-{% project_file_if features.keyboard_profiles %}
+{% project_file_if features.dev_core %}
 package ca.teamdman.sfm.client.screen;
 
 import ca.teamdman.sfm.SFM;
@@ -80,7 +80,7 @@ public final class SFMCommandDraftScreen extends Screen {
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21.0", "1.21.1", "26.1.2", "1.21" %}
         editor = addRenderableWidget(new EditBox(font, left + 12, top + 86, panelWidth() - 24, 20,
 {% when "1.19.2", "1.19.4" %}
-{% if features.single_line_input %}
+{% if features.dev_explorer_editor %}
         editor = addRenderableWidget(new ca.teamdman.sfm.client.input.SFMSingleLineEditBox(font, left + 12, top + 86, panelWidth() - 24, 20,
 {% else %}
         editor = addRenderableWidget(new EditBox(font, left + 12, top + 86, panelWidth() - 24, 20,
@@ -103,7 +103,7 @@ public final class SFMCommandDraftScreen extends Screen {
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21.0", "1.21.1", "26.1.2", "1.21" %}
         editor = addRenderableWidget(new EditBox(font, left + 12, top + 86, panelWidth() - 24, 20,
 {% when "1.19.2", "1.19.4" %}
-{% if features.single_line_input %}
+{% if features.dev_explorer_editor %}
         editor = addRenderableWidget(new ca.teamdman.sfm.client.input.SFMSingleLineEditBox(font, left + 12, top + 86, panelWidth() - 24, 20,
 {% else %}
         editor = addRenderableWidget(new EditBox(font, left + 12, top + 86, panelWidth() - 24, 20,

@@ -15,13 +15,13 @@
     "sfm:tunnelled_fancy_cable_facade",
     "sfm:manager",
 {% if targets.mc_1_19_2 or targets.mc_1_19_4 or targets.mc_1_20 or targets.mc_1_20_1 or targets.mc_1_20_2 or targets.mc_1_20_3 or targets.mc_1_20_4 %}
-{% if features.client_manager %}
+{% if features.dev_119 %}
     "sfm:client_manager",
 {% endif %}
 {% endif %}
     "sfm:tunnelled_manager",
 {% if targets.mc_1_19_2 or targets.mc_1_19_4 or targets.mc_1_20 or targets.mc_1_20_1 or targets.mc_1_20_2 or targets.mc_1_20_3 or targets.mc_1_20_4 %}
-{% if features.touch_display %}
+{% if features.dev_119 %}
     "sfm:touch_display",
 {% endif %}
 {% endif %}

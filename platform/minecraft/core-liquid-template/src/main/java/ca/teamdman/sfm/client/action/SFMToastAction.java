@@ -1,5 +1,5 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.workspace_toast_actions %}
+{% project_file_if features.dev_119 %}
 package ca.teamdman.sfm.client.action;
 
 import ca.teamdman.sfm.client.screen.workspace.SFMScreenMultiplexer;
@@ -15,7 +15,7 @@ import net.minecraft.network.chat.Component;
 /** Exact-id semantic operations shared by toast pointer and palette input. */
 public final class SFMToastAction implements SFMClientAction<SFMScreenMultiplexer> {
     public enum Operation {
-{% if features.workspace_notifications %}
+{% if features.dev_119 %}
         COPY,
         COPY_DETAILS,
 {% endif %}
@@ -36,7 +36,7 @@ public final class SFMToastAction implements SFMClientAction<SFMScreenMultiplexe
     @Override
     public Component title() {
         return Component.literal(switch (operation) {
-{% if features.workspace_notifications %}
+{% if features.dev_119 %}
             case COPY -> "Copy toast text";
             case COPY_DETAILS -> "Copy complete notification details";
 {% endif %}
@@ -49,7 +49,7 @@ public final class SFMToastAction implements SFMClientAction<SFMScreenMultiplexe
     @Override
     public Component description() {
         return Component.literal(switch (operation) {
-{% if features.workspace_notifications %}
+{% if features.dev_119 %}
             case COPY -> "Copy the exact addressed notification to the clipboard";
             case COPY_DETAILS -> "Copy the diagnostic payload associated with this exact notification";
 {% endif %}
@@ -89,7 +89,7 @@ public final class SFMToastAction implements SFMClientAction<SFMScreenMultiplexe
         SFMWorkspaceToastQueue.ToastId id = new SFMWorkspaceToastQueue.ToastId(
                 LongArgumentType.getLong(context, "toast-id"));
         boolean available = switch (operation) {
-{% if features.workspace_notifications %}
+{% if features.dev_119 %}
             case COPY -> workspace.copyWorkspaceToast(id);
             case COPY_DETAILS -> workspace.copyWorkspaceToastDetails(id);
 {% endif %}
@@ -99,14 +99,14 @@ public final class SFMToastAction implements SFMClientAction<SFMScreenMultiplexe
                     == SFMWorkspaceToastQueue.MutationResult.APPLIED;
         };
         if (!available) {
-{% if features.workspace_notifications %}
+{% if features.dev_119 %}
             if (operation == Operation.COPY || operation == Operation.COPY_DETAILS) throw new SimpleCommandExceptionType(
                     Component.literal("Clipboard unavailable or the notification expired")).create();
 {% endif %}
             throw STALE.create();
         }
         context.getSource().sendFeedback(Component.literal(switch (operation) {
-{% if features.workspace_notifications %}
+{% if features.dev_119 %}
             case COPY -> "Copied notification " + id.value() + " to the clipboard";
             case COPY_DETAILS -> "Copied details for notification " + id.value() + " to the clipboard";
 {% endif %}

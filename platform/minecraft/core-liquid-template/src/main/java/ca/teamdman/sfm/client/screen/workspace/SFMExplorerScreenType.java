@@ -1,6 +1,6 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_actions and features.file_explorer and features.workspace_panel_reopening %}
-{% project_file_if features.workspace_panels %}
+{% project_file_if features.dev_core and features.dev_explorer_editor and features.dev_119 %}
+{% project_file_if features.dev_core %}
 package ca.teamdman.sfm.client.screen.workspace;
 
 import ca.teamdman.sfm.client.action.SFMClientActionSource;
@@ -8,7 +8,7 @@ import ca.teamdman.sfm.client.action.SFMCanonicalTokenArgument;
 import ca.teamdman.sfm.client.explorer.SFMExplorerRuntime;
 import ca.teamdman.sfm.client.explorer.SFMPath;
 import ca.teamdman.sfm.client.explorer.SFMPathExpression;
-{% if features.registry_explorer %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.explorer.lazy.SFMItemRegistryExplorerResolver;
 {% endif %}
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
@@ -48,7 +48,7 @@ public final class SFMExplorerScreenType implements SFMClientScreenType {
                         "path_expression",
                         SFMCanonicalTokenArgument.token()
                 )
-{% if features.registry_explorer %}
+{% if features.dev_119 %}
                 .suggests((context, builder) -> {
                     builder.suggest(SFMItemRegistryExplorerResolver.ROOT.canonical());
                     return builder.buildFuture();

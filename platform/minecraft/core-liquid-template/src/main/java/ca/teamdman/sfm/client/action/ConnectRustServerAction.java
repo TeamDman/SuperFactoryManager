@@ -1,4 +1,4 @@
-{% project_file_if features.client_actions and features.terminal_remote %}
+{% project_file_if features.dev_core %}
 package ca.teamdman.sfm.client.action;
 
 import ca.teamdman.sfm.client.terminal.SFMTerminalServiceFactory;
@@ -82,7 +82,7 @@ public final class ConnectRustServerAction implements SFMClientAction<SFMClientA
                     "Could not connect to Rust terminal server at " + endpoint + ": " + error.getMessage())).create();
         }
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1", "26.1.2" %}
-{% if features.terminal_legacy_open_actions and features.workspace_panels %}
+{% if features.dev_legacy_review and features.dev_core %}
         return OpenTerminalAction.open(target, SFMTerminalServiceFactory.createRust(endpoint));
 {% else %}
         context.getSource().sendFeedback(Component.literal("Opening Rust terminals is unavailable"));

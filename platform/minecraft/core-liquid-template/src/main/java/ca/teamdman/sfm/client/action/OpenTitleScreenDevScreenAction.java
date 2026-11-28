@@ -1,11 +1,11 @@
 {% project_file_unless targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_actions and features.developer_tools %}
+{% project_file_if features.dev_core %}
 package ca.teamdman.sfm.client.action;
 
 import ca.teamdman.sfm.client.presentation.SFMItemIcon;
 import ca.teamdman.sfm.client.screen.SFMScreenChangeHelpers;
 import ca.teamdman.sfm.client.screen.SFMTitleScreenDevScreen;
-{% if features.legacy_file_explorer %}
+{% if features.dev_legacy_review %}
 import ca.teamdman.sfm.client.screen.file_explorer.SFMFilePresentationRegistry;
 {% endif %}
 import ca.teamdman.sfm.common.localization.LocalizationEntry;
@@ -18,7 +18,7 @@ import java.util.Objects;
 import java.util.Optional;
 
 public final class OpenTitleScreenDevScreenAction implements SFMClientAction<TitleScreen> {
-{% if features.legacy_file_explorer %}
+{% if features.dev_legacy_review %}
     private static final SFMItemIcon FILE_EXPLORER_ICON = SFMFilePresentationRegistry
             .createDefault()
             .directoryPresentation()
@@ -123,25 +123,25 @@ public final class OpenTitleScreenDevScreenAction implements SFMClientAction<Tit
     public Component title() {
         return switch (devScreen) {
             case TEXT_EDITOR -> TEXT_EDITOR_TITLE.getComponent();
-{% if features.input_diagnostics_screen %}
+{% if features.dev_core %}
             case INPUT_DIAG -> INPUT_DIAGNOSTICS_TITLE.getComponent();
 {% endif %}
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
             case DRAW_CANVAS -> DRAW_CANVAS_TITLE.getComponent();
 {% endif %}
-{% if features.legacy_file_explorer %}
+{% if features.dev_legacy_review %}
             case FILE_EXPLORER -> FILE_EXPLORER_TITLE.getComponent();
 {% endif %}
-{% if features.legacy_file_explorer %}
+{% if features.dev_legacy_review %}
             case INSTANCE_FILE_EXPLORER -> INSTANCE_FILE_EXPLORER_TITLE.getComponent();
 {% endif %}
-{% if features.item_picker %}
+{% if features.dev_core %}
             case ITEM_ICON_PICKER -> ITEM_ICON_PICKER_TITLE.getComponent();
 {% endif %}
-{% if features.legacy_source_review_ui %}
+{% if features.dev_legacy_review %}
             case SOURCE_REVIEW -> SOURCE_REVIEW_TITLE.getComponent();
 {% endif %}
-{% if features.legacy_comment_review_ui %}
+{% if features.dev_legacy_review %}
             case COMMENT_REVIEW -> COMMENT_REVIEW_TITLE.getComponent();
 {% endif %}
         };
@@ -151,25 +151,25 @@ public final class OpenTitleScreenDevScreenAction implements SFMClientAction<Tit
     public Component description() {
         return switch (devScreen) {
             case TEXT_EDITOR -> TEXT_EDITOR_DESCRIPTION.getComponent();
-{% if features.input_diagnostics_screen %}
+{% if features.dev_core %}
             case INPUT_DIAG -> INPUT_DIAGNOSTICS_DESCRIPTION.getComponent();
 {% endif %}
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
             case DRAW_CANVAS -> DRAW_CANVAS_DESCRIPTION.getComponent();
 {% endif %}
-{% if features.legacy_file_explorer %}
+{% if features.dev_legacy_review %}
             case FILE_EXPLORER -> FILE_EXPLORER_DESCRIPTION.getComponent();
 {% endif %}
-{% if features.legacy_file_explorer %}
+{% if features.dev_legacy_review %}
             case INSTANCE_FILE_EXPLORER -> INSTANCE_FILE_EXPLORER_DESCRIPTION.getComponent();
 {% endif %}
-{% if features.item_picker %}
+{% if features.dev_core %}
             case ITEM_ICON_PICKER -> ITEM_ICON_PICKER_DESCRIPTION.getComponent();
 {% endif %}
-{% if features.legacy_source_review_ui %}
+{% if features.dev_legacy_review %}
             case SOURCE_REVIEW -> SOURCE_REVIEW_DESCRIPTION.getComponent();
 {% endif %}
-{% if features.legacy_comment_review_ui %}
+{% if features.dev_legacy_review %}
             case COMMENT_REVIEW -> COMMENT_REVIEW_DESCRIPTION.getComponent();
 {% endif %}
         };
@@ -177,23 +177,23 @@ public final class OpenTitleScreenDevScreenAction implements SFMClientAction<Tit
 
     @Override
     public Optional<SFMItemIcon> itemIcon(SFMClientActionContext context) {
-{% if features.legacy_file_explorer %}
+{% if features.dev_legacy_review %}
         if (devScreen == SFMTitleScreenDevScreen.FILE_EXPLORER
                 || devScreen == SFMTitleScreenDevScreen.INSTANCE_FILE_EXPLORER) {
             return Optional.of(FILE_EXPLORER_ICON);
         }
 {% endif %}
-{% if features.item_picker %}
+{% if features.dev_core %}
         if (devScreen == SFMTitleScreenDevScreen.ITEM_ICON_PICKER) {
             return Optional.of(SFMItemIcon.vanilla("compass", "Item icon picker"));
         }
 {% endif %}
-{% if features.legacy_source_review_ui %}
+{% if features.dev_legacy_review %}
         if (devScreen == SFMTitleScreenDevScreen.SOURCE_REVIEW) {
             return Optional.of(SFMItemIcon.vanilla("writable_book", "Source review ledger"));
         }
 {% endif %}
-{% if features.legacy_comment_review_ui %}
+{% if features.dev_legacy_review %}
         if (devScreen == SFMTitleScreenDevScreen.COMMENT_REVIEW) return Optional.of(SFMItemIcon.vanilla("writable_book", "Review comments"));
 {% endif %}
         return Optional.empty();

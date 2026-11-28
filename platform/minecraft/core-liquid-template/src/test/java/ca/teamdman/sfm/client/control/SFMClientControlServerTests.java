@@ -1,8 +1,8 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_control_cli %}
+{% project_file_if features.dev_119 %}
 package ca.teamdman.sfm.client.control;
 
-{% if features.manager_operator_queries %}
+{% if features.dev_1192_only %}
 import ca.teamdman.sfm.common.net.ClientboundManagerShowPacket;
 {% endif %}
 import org.junit.jupiter.api.Test;
@@ -12,7 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class SFMClientControlServerTests {
-{% if features.manager_operator_queries %}
+{% if features.dev_1192_only %}
     @Test
     void managerShowUsesPositiveSuccessResultCode() {
         for (ClientboundManagerShowPacket.Status status : ClientboundManagerShowPacket.Status.values()) {

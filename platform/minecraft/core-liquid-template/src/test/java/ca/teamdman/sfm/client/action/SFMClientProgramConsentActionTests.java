@@ -1,5 +1,5 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_program_actions %}
+{% project_file_if features.dev_119 %}
 package ca.teamdman.sfm.client.action;
 
 import ca.teamdman.sfm.client.program.*;
@@ -62,7 +62,7 @@ class SFMClientProgramConsentActionTests {
         service.stopAll();
         var noCustomPolicy = new SFMClientProgramConsentAction(false, () -> service, (program, cap) -> List.of());
         assertEquals("blocked_by_policy", field(noCustomPolicy.query(id, input(EXECUTE.toString())), "effective"));
-{% if features.confirmation_review_callbacks and features.workspace_panel_lookup and features.workspace_panels and features.workspace_widget_hosts %}
+{% if features.dev_119 and features.dev_core %}
         assertTrue(new SFMClientProgramConsentControlAction().programmaticDescriptor().isEmpty());
         assertTrue(new SFMClientProgramConsentControlAction().programmaticHandler().isEmpty());
 {% endif %}

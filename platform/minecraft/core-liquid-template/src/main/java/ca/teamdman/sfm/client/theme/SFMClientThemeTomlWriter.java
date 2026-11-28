@@ -1,10 +1,10 @@
-{% project_file_if features.client_theme %}
+{% project_file_if features.dev_core %}
 package ca.teamdman.sfm.client.theme;
 
 import ca.teamdman.sfm.client.presentation.SFMItemIcon;
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.theme_preview_rules %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.theme.preview.SFMItemstackPreviewRuleCodec;
 import ca.teamdman.sfm.client.theme.preview.SFMItemstackPreviewExpression;
 {% endif %}
@@ -33,7 +33,7 @@ public final class SFMClientThemeTomlWriter {
         out.append("\n[icons.files]\n");
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.theme_preview_rules %}
+{% if features.dev_119 %}
         theme.fileIcons().entrySet().stream().filter(entry -> theme.explicitFileIcons().contains(entry.getKey()))
 {% else %}
         theme.fileIcons().entrySet().stream()
@@ -51,7 +51,7 @@ public final class SFMClientThemeTomlWriter {
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
                 .forEach(entry -> appendIcon(out, quoted(entry.getKey().toString()), entry.getValue()));
-{% if features.theme_preview_rules %}
+{% if features.dev_119 %}
         if (!theme.previewRules().isEmpty()) out.append('\n').append(SFMItemstackPreviewRuleCodec.write(theme.previewRules()));
 {% endif %}
 {% else %}
@@ -79,7 +79,7 @@ public final class SFMClientThemeTomlWriter {
     private static String quoted(String value) {
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.theme_preview_rules %}
+{% if features.dev_119 %}
         return SFMItemstackPreviewExpression.quote(value);
 {% else %}
         return "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\"";

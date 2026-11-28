@@ -10,7 +10,7 @@ import ca.teamdman.sfm.common.registry.registration.SFMDataComponents;
 import ca.teamdman.sfm.common.registry.registration.SFMItems;
 import ca.teamdman.sfm.common.util.BlockPosIterator;
 import ca.teamdman.sfm.common.util.BlockPosSet;
-{% if features.label_readonly_access %}
+{% if features.dev_core %}
 {% case minecraft_version %}
 {% when "1.21", "1.21.1", "26.1.2" %}
 import ca.teamdman.sfm.common.util.MCVersionDependentBehaviour;
@@ -195,7 +195,7 @@ public record LabelPositionHolder(Map<String, BlockPosSet> labels) {
     }
 
 {% endcase %}
-{% if features.label_readonly_access %}
+{% if features.dev_core %}
 {% case minecraft_version %}
 {% when "26.1.2" %}
     /**

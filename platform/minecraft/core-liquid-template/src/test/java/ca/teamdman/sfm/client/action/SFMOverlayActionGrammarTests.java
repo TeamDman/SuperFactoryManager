@@ -1,5 +1,5 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_actions and features.client_overlay_scenes %}
+{% project_file_if features.dev_core and features.dev_119 %}
 package ca.teamdman.sfm.client.action;
 
 import ca.teamdman.sfm.client.explorer.SFMEntitySelector;
@@ -10,14 +10,14 @@ import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.ParseResults;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
 import net.minecraft.resources.ResourceLocation;
 {% endif %}
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.List;
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
 import java.util.Map;
 {% endif %}
 import java.util.concurrent.atomic.AtomicReference;
@@ -37,7 +37,7 @@ class SFMOverlayActionGrammarTests {
             .placement()
             .canonical();
 
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
     @Test
     void paletteSurfacePreservesDynamicOverlaySelectorsAndLiteralVisibilityValues() {
         FakeRuntime runtime = new FakeRuntime(success());

@@ -6,7 +6,7 @@ import net.minecraft.client.gui.screens.Screen;
 public interface ISFMTextEditScreen {
     ISFMTextEditScreenOpenContext openContext();
     default void onPreferenceChanged() {}
-{% if features.editor_document_panels or features.editor_async_save %}
+{% if features.dev_explorer_editor or features.dev_119 %}
     /** Actual panel disposal, not transient screen covering or resizing. */
     default void onDocumentHostClosed() { }
 {% endif %}

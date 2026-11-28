@@ -1,5 +1,5 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_actions and features.editor_search %}
+{% project_file_if features.dev_core and features.dev_119 %}
 package ca.teamdman.sfm.client.action;
 
 import ca.teamdman.sfm.client.screen.text_editor.SFMTextEditorPanel;
@@ -14,7 +14,7 @@ import net.minecraft.network.chat.Component;
 import java.util.List;
 
 /** Named editor operations, shared by keyboard and contextual palette choices. */
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
 public final class SFMTextEditorSearchAction implements SFMClientAction<SFMTextEditorPanel>, SFMClientActionCompletion {
 {% else %}
 public final class SFMTextEditorSearchAction implements SFMClientAction<SFMTextEditorPanel> {
@@ -22,7 +22,7 @@ public final class SFMTextEditorSearchAction implements SFMClientAction<SFMTextE
     public enum Kind { QUERY, TOGGLE, SELECT }
     private final Kind kind;
     public SFMTextEditorSearchAction(Kind kind) { this.kind = kind; }
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
     @Override public java.util.Optional<List<SFMPaletteCandidate>> argumentCandidates(
             String command, int argumentStart, int cursor, SFMClientActionContext context) {
         return java.util.Optional.empty(); // Existing Brigadier query/option nodes own construction.
@@ -70,7 +70,7 @@ public final class SFMTextEditorSearchAction implements SFMClientAction<SFMTextE
                     () -> { var available = requirement().resolve(source.context());
                         return available.isAvailable() && available.target() == panel; }, message -> {
                         source.sendFeedback(message);
-{% if features.workspace_notifications %}
+{% if features.dev_119 %}
                         // Dynamic keybindings deliberately discard their generic feedback sink.
                         // Keep bounded/stale/empty-seed results visible there as well as in palettes.
                         if (source.context().originatingHostIsCurrent().getAsBoolean()

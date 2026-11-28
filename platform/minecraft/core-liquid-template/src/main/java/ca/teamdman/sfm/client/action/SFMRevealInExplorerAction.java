@@ -1,6 +1,6 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_actions and features.workspace_panel_actions %}
-{% project_file_if features.file_explorer or features.java_symbols or features.release_review or features.workspace_counterfactuals %}
+{% project_file_if features.dev_core and features.dev_119 %}
+{% project_file_if features.dev_explorer_editor or features.dev_119 %}
 package ca.teamdman.sfm.client.action;
 
 import ca.teamdman.sfm.client.explorer.SFMExplorerDocumentRevealCoordinator;
@@ -8,23 +8,23 @@ import ca.teamdman.sfm.client.explorer.SFMExplorerDocumentRevealCoordinator.Docu
 import ca.teamdman.sfm.client.explorer.SFMExplorerDocumentRevealCoordinator.ExplorerTarget;
 import ca.teamdman.sfm.client.explorer.SFMExplorerDocumentRevealCoordinator.Outcome;
 import ca.teamdman.sfm.client.explorer.SFMExplorerRuntime;
-{% if features.command_palette %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.screen.SFMCommandPaletteScreen;
 {% endif %}
 import ca.teamdman.sfm.client.screen.explorer.SFMExplorerPanel;
-{% if features.editor_document_panels %}
+{% if features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.screen.text_editor.SFMTextDocumentPanelState;
 {% endif %}
 import ca.teamdman.sfm.client.screen.workspace.SFMScreenMultiplexer;
 import ca.teamdman.sfm.client.screen.workspace.SFMWorkspacePanelId;
-{% if features.editor_document_panels %}
+{% if features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.text_editor.SFMTextDocumentSnapshot;
 {% endif %}
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.exceptions.SimpleCommandExceptionType;
 import net.minecraft.ChatFormatting;
-{% if features.command_palette %}
+{% if features.dev_core %}
 import net.minecraft.client.Minecraft;
 {% endif %}
 import net.minecraft.network.chat.Component;
@@ -87,7 +87,7 @@ public final class SFMRevealInExplorerAction implements SFMClientAction<SFMRevea
                         SFMClientActionContext.ORIGINATING_HOST_CHANGED.getComponent()
                 );
             }
-{% if features.editor_document_panels %}
+{% if features.dev_explorer_editor %}
             if (!(context.originatingHost() instanceof SFMScreenMultiplexer workspace)
                     || context.originatingPanelId() == null
                     || !(workspace.panelInstance(context.originatingPanelId())
@@ -218,7 +218,7 @@ public final class SFMRevealInExplorerAction implements SFMClientAction<SFMRevea
                 @Override
                 public boolean focus(SFMWorkspacePanelId panelId) {
                     boolean focused = target.workspace().focusPanel(panelId);
-{% if features.command_palette %}
+{% if features.dev_core %}
                     if (focused && Minecraft.getInstance().screen instanceof SFMCommandPaletteScreen palette) {
                         palette.onClose();
                     }

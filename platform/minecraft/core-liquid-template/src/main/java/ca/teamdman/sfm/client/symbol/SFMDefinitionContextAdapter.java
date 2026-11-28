@@ -1,18 +1,18 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.java_symbols %}
+{% project_file_if features.dev_119 %}
 package ca.teamdman.sfm.client.symbol;
 
 import ca.teamdman.sfm.client.context.SFMContextContribution;
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.context.SFMContextCursorProjection;
 import ca.teamdman.sfm.client.context.SFMContextDocumentProjection;
 {% endif %}
 import ca.teamdman.sfm.client.context.SFMContextOriginId;
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.context.SFMContextPosition;
 {% endif %}
 import ca.teamdman.sfm.client.explorer.SFMPath;
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.text_editor.SFMTextDocumentPosition;
 import ca.teamdman.sfm.client.text_editor.SFMTextDocumentSnapshot;
 import ca.teamdman.sfm.client.text_editor.SFMTextDocumentSourceRootIdentity;
@@ -80,7 +80,7 @@ public final class SFMDefinitionContextAdapter {
         }
     }
 
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
     public Adaptation adapt(
             SFMContextContribution contribution,
             Optional<SFMSymbolServerProtocol.ServerHello> handshake,
@@ -352,7 +352,7 @@ public final class SFMDefinitionContextAdapter {
         return List.copyOf(matches);
     }
 
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
     private static List<ResolvedSourceRoot> exactSourceRootMapping(
             SFMSymbolServerProtocol.WorkspaceMetadata workspace,
             SFMPath authorizedRoot,

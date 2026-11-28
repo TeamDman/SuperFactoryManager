@@ -4,7 +4,7 @@ import ca.teamdman.sfm.common.resourcetype.ResourceType;
 import ca.teamdman.sfml.ast.Label;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-{% if features.packet_computation %}
+{% if features.dev_119 %}
 import org.jetbrains.annotations.Nullable;
 {% else %}
 {% endif %}
@@ -14,19 +14,19 @@ public interface LimitedSlot<STACK, ITEM, CAP> {
 
     CAP getHandler();
 
-{% if features.packet_computation %}
+{% if features.dev_119 %}
     @Nullable BlockPos getPos();
 {% else %}
     BlockPos getPos();
 {% endif %}
 
-{% if features.packet_computation %}
+{% if features.dev_119 %}
     @Nullable Label getLabel();
 {% else %}
     Label getLabel();
 {% endif %}
 
-{% if features.packet_computation %}
+{% if features.dev_119 %}
     @Nullable Direction getDirection();
 {% else %}
     Direction getDirection();

@@ -1,23 +1,23 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.workspace_dividers and features.workspace_panels %}
+{% project_file_if features.dev_119 and features.dev_core %}
 package ca.teamdman.sfm.client.action;
 
-{% if features.client_actions and features.workspace_panel_actions %}
+{% if features.dev_core and features.dev_119 %}
 import ca.teamdman.sfm.client.screen.workspace.SFMScreenMultiplexer;
 {% endif %}
 import ca.teamdman.sfm.client.screen.workspace.SFMScreenPanelBounds;
 import ca.teamdman.sfm.client.screen.workspace.SFMTestScreenPanel;
 import ca.teamdman.sfm.client.screen.workspace.SFMWorkspaceLayout;
-{% if features.client_actions and features.workspace_panel_actions %}
+{% if features.dev_core and features.dev_119 %}
 import net.minecraft.client.gui.screens.Screen;
 {% endif %}
 import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.Test;
-{% if features.client_actions and features.workspace_panel_actions %}
+{% if features.dev_core and features.dev_119 %}
 import sun.misc.Unsafe;
 {% endif %}
 
-{% if features.client_actions and features.workspace_panel_actions %}
+{% if features.dev_core and features.dev_119 %}
 import java.lang.reflect.Field;
 import java.util.List;
 import java.util.Map;
@@ -27,7 +27,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ResizeDividersActionTests {
-{% if features.client_actions and features.workspace_panel_actions %}
+{% if features.dev_core and features.dev_119 %}
     @Test
     void registeredGrammarSuggestsExplicitIdsAndExecutesTheSameConstrainedIntent() throws Exception {
         SFMWorkspaceLayout layout = SFMWorkspaceLayout.sideBySide(
@@ -87,7 +87,7 @@ class ResizeDividersActionTests {
         assertTrue(result.appliedDeltas().values().stream().allMatch(delta -> delta == 15));
     }
 
-{% if features.client_actions and features.workspace_panel_actions %}
+{% if features.dev_core and features.dev_119 %}
     private static SFMScreenMultiplexer headlessWorkspace(
             SFMWorkspaceLayout layout,
             int width,

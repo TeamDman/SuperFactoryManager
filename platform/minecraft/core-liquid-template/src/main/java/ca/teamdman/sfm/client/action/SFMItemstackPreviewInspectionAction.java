@@ -1,20 +1,18 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_actions and features.theme_preview_rules %}
-{% project_file_if features.canvas_text_editor or features.clipboard_action_commands %}
-{% project_file_if features.clipboard_action_commands or features.editor_document_panels %}
-{% project_file_if features.clipboard_action_commands or features.workspace_panel_actions %}
-{% project_file_if features.clipboard_action_commands or features.workspace_panel_reopening %}
-{% project_file_if features.clipboard_action_commands or features.workspace_stack_controls %}
+{% project_file_if features.dev_core and features.dev_119 %}
+{% project_file_if features.dev_core or features.dev_119 %}
+{% project_file_if features.dev_119 or features.dev_explorer_editor %}
+{% project_file_if features.dev_119 %}
 package ca.teamdman.sfm.client.action;
 
 import ca.teamdman.sfm.client.theme.preview.*;
-{% if features.editor_document_panels and features.canvas_text_editor and features.workspace_panel_actions and features.workspace_panel_reopening and features.workspace_stack_controls %}
+{% if features.dev_explorer_editor and features.dev_core and features.dev_119 %}
 import ca.teamdman.sfm.client.registry.SFMTextEditors;
 {% endif %}
-{% if features.editor_document_panels and features.canvas_text_editor and features.workspace_panel_actions and features.workspace_panel_reopening and features.workspace_stack_controls %}
+{% if features.dev_explorer_editor and features.dev_core and features.dev_119 %}
 import ca.teamdman.sfm.client.text_editor.*;
 {% endif %}
-{% if features.command_palette or features.workspace_panel_actions or features.workspace_toast_actions %}
+{% if features.dev_core or features.dev_119 %}
 import ca.teamdman.sfm.client.screen.SFMActionChoice;
 {% endif %}
 import ca.teamdman.sfm.common.localization.*;
@@ -35,33 +33,33 @@ public final class SFMItemstackPreviewInspectionAction implements SFMClientActio
     @SFMLocalizationDatagen public static final LocalizationEntry BOUNDS=new LocalizationEntry("gui.sfm.preview_rule.bounds","Inspect icon geometry");
     @SFMLocalizationDatagen public static final LocalizationEntry CACHE=new LocalizationEntry("gui.sfm.preview_rule.cache","Inspect icon cache provenance");
     public enum Kind {
-{% if features.editor_document_panels and features.canvas_text_editor and features.workspace_panel_actions and features.workspace_panel_reopening and features.workspace_stack_controls %}
-{% if features.clipboard_action_commands %}
+{% if features.dev_explorer_editor and features.dev_core and features.dev_119 %}
+{% if features.dev_119 %}
         RULE("explorer/icon/rule/explain",SFMItemstackPreviewInspectionAction.RULE),
         RENDER("explain/itemstack_rendering_in_the_title_screen",SFMItemstackPreviewInspectionAction.RENDER),
         IDS("explorer/icon/ids/copy",SFMItemstackPreviewInspectionAction.IDS),
         BOUNDS("explorer/icon/bounds/show",SFMItemstackPreviewInspectionAction.BOUNDS),
         CACHE("explorer/icon/cache/show",SFMItemstackPreviewInspectionAction.CACHE);
 {% else %}
-{% if features.editor_document_panels and features.canvas_text_editor and features.workspace_panel_actions and features.workspace_panel_reopening and features.workspace_stack_controls %}
+{% if features.dev_explorer_editor and features.dev_core and features.dev_119 %}
         RULE("explorer/icon/rule/explain",SFMItemstackPreviewInspectionAction.RULE),
         RENDER("explain/itemstack_rendering_in_the_title_screen",SFMItemstackPreviewInspectionAction.RENDER),
         BOUNDS("explorer/icon/bounds/show",SFMItemstackPreviewInspectionAction.BOUNDS),
         CACHE("explorer/icon/cache/show",SFMItemstackPreviewInspectionAction.CACHE),
 {% endif %}
-{% if features.clipboard_action_commands %}
+{% if features.dev_119 %}
         IDS("explorer/icon/ids/copy",SFMItemstackPreviewInspectionAction.IDS),
 {% endif %}
         ;
 {% endif %}
 {% else %}
-{% if features.editor_document_panels and features.canvas_text_editor and features.workspace_panel_actions and features.workspace_panel_reopening and features.workspace_stack_controls %}
+{% if features.dev_explorer_editor and features.dev_core and features.dev_119 %}
         RULE("explorer/icon/rule/explain",SFMItemstackPreviewInspectionAction.RULE),
         RENDER("explain/itemstack_rendering_in_the_title_screen",SFMItemstackPreviewInspectionAction.RENDER),
         BOUNDS("explorer/icon/bounds/show",SFMItemstackPreviewInspectionAction.BOUNDS),
         CACHE("explorer/icon/cache/show",SFMItemstackPreviewInspectionAction.CACHE),
 {% endif %}
-{% if features.clipboard_action_commands %}
+{% if features.dev_119 %}
         IDS("explorer/icon/ids/copy",SFMItemstackPreviewInspectionAction.IDS),
 {% endif %}
         ;
@@ -72,7 +70,7 @@ public final class SFMItemstackPreviewInspectionAction implements SFMClientActio
     }
     private final Kind kind;
     public SFMItemstackPreviewInspectionAction(Kind kind) { this.kind=kind; }
-{% if features.command_palette or features.workspace_panel_actions or features.workspace_toast_actions %}
+{% if features.dev_core or features.dev_119 %}
     public static List<SFMActionChoice> choices(long capture) {
         return java.util.Arrays.stream(Kind.values()).map(kind->SFMActionChoice.invoke(kind.id(),Long.toString(capture),kind.title.getComponent().getString())).toList();
     }
@@ -90,13 +88,13 @@ public final class SFMItemstackPreviewInspectionAction implements SFMClientActio
         var capture=SFMItemstackPreviewCaptures.find(LongArgumentType.getLong(context,"icon_capture"))
                 .orElseThrow(()->new SimpleCommandExceptionType(Component.literal("Icon capture expired; inspect the entry again")).create());
         String payload=payload(kind,capture.inspection());
-{% if features.clipboard_action_commands %}
+{% if features.dev_119 %}
         if(kind==Kind.IDS) {
             Minecraft.getInstance().keyboardHandler.setClipboard(payload);
             context.getSource().sendFeedback(Component.literal("Copied icon, rule and provider IDs"));return 1;
         }
 {% endif %}
-{% if features.editor_document_panels and features.canvas_text_editor and features.workspace_panel_actions and features.workspace_panel_reopening and features.workspace_stack_controls %}
+{% if features.dev_explorer_editor and features.dev_core and features.dev_119 %}
         var recipe=new SFMTextEditorPanelRecipe(new ResourceLocation("sfm:text_editor"),SFMTextEditors.V3.getId().orElseThrow().location(),
                 new SFMTextDocumentSource.Literal(payload,SFMTextDocumentLanguage.plainText()),true,kind.title.getComponent().getString());
         return OpenPanelAction.openPanel(target,recipe.reopen(),OpenPanelAction.Direction.FOCUSED,recipe);
@@ -106,25 +104,25 @@ public final class SFMItemstackPreviewInspectionAction implements SFMClientActio
     }
     public static String payload(Kind kind,SFMItemstackPreviewInspection inspection) {
         return switch(kind) {
-{% if features.editor_document_panels and features.canvas_text_editor and features.workspace_panel_actions and features.workspace_panel_reopening and features.workspace_stack_controls %}
-{% if features.clipboard_action_commands %}
+{% if features.dev_explorer_editor and features.dev_core and features.dev_119 %}
+{% if features.dev_119 %}
             case RULE -> inspection.ruleExplanation(); case RENDER -> inspection.renderingExplanation();
             case IDS -> inspection.idsPayload(); case BOUNDS -> inspection.boundsPayload(); case CACHE -> inspection.cachePayload();
 {% else %}
-{% if features.editor_document_panels and features.canvas_text_editor and features.workspace_panel_actions and features.workspace_panel_reopening and features.workspace_stack_controls %}
+{% if features.dev_explorer_editor and features.dev_core and features.dev_119 %}
             case RULE -> inspection.ruleExplanation(); case RENDER -> inspection.renderingExplanation();
             case BOUNDS -> inspection.boundsPayload(); case CACHE -> inspection.cachePayload();
 {% endif %}
-{% if features.clipboard_action_commands %}
+{% if features.dev_119 %}
             case IDS -> inspection.idsPayload();
 {% endif %}
 {% endif %}
 {% else %}
-{% if features.editor_document_panels and features.canvas_text_editor and features.workspace_panel_actions and features.workspace_panel_reopening and features.workspace_stack_controls %}
+{% if features.dev_explorer_editor and features.dev_core and features.dev_119 %}
             case RULE -> inspection.ruleExplanation(); case RENDER -> inspection.renderingExplanation();
             case BOUNDS -> inspection.boundsPayload(); case CACHE -> inspection.cachePayload();
 {% endif %}
-{% if features.clipboard_action_commands %}
+{% if features.dev_119 %}
             case IDS -> inspection.idsPayload();
 {% endif %}
 {% endif %}

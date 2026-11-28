@@ -1,5 +1,5 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_actions and features.document_history %}
+{% project_file_if features.dev_core and features.dev_119 %}
 package ca.teamdman.sfm.client.action;
 
 import ca.teamdman.sfm.client.history.SFMDocumentHistoryHost;
@@ -8,7 +8,7 @@ import ca.teamdman.sfm.client.history.SFMDocumentHistoryTarget;
 import ca.teamdman.sfm.client.history.document.SFMDocumentHistorySession;
 import ca.teamdman.sfm.client.history.document.runtime.SFMDocumentHistoryRuntime;
 import ca.teamdman.sfm.client.history.document.runtime.SFMDocumentHistorySelector;
-{% if features.workspace_panels %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.screen.workspace.SFMScreenMultiplexer;
 {% endif %}
 
@@ -65,8 +65,8 @@ final class SFMDocumentHistoryActionSupport {
         if (host instanceof SFMDocumentHistoryTarget direct) {
             return CapturedTarget.resolved(target(direct));
         }
-{% if features.workspace_panels %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
         if (host instanceof SFMScreenMultiplexer workspace) {
             Object focusedPanel = workspace.focusedPanelInstance();
             if (focusedPanel instanceof SFMDocumentHistoryHost focusedHost

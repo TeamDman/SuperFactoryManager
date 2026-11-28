@@ -1,7 +1,7 @@
-{% project_file_if features.workspace_panels %}
+{% project_file_if features.dev_core %}
 package ca.teamdman.sfm.client.screen.workspace;
 
-{% if features.workspace_keyboard_context %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.registry.SFMKeyboardUsageSituations;
 {% endif %}
 {% case minecraft_version %}
@@ -14,10 +14,10 @@ import net.minecraft.client.gui.GuiGraphics;
 {% endcase %}
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
-{% if features.workspace_keyboard_context %}
+{% if features.dev_119 %}
 import net.minecraft.resources.ResourceLocation;
 {% endif %}
-{% if features.workspace_widget_hosts or features.workspace_panel_tooltips %}
+{% if features.dev_119 %}
 
 import java.util.Optional;
 {% endif %}
@@ -34,7 +34,7 @@ import java.util.Optional;
 public interface SFMScreenPanel {
     Component title();
 
-{% if features.workspace_keyboard_context %}
+{% if features.dev_119 %}
     /** Deepest contextual keybinding situation when no child widget owns focus. */
     default ResourceLocation keyboardUsageSituationId() {
         return SFMKeyboardUsageSituations.DEFAULT;
@@ -45,14 +45,14 @@ public interface SFMScreenPanel {
         return title();
     }
 
-{% if features.workspace_lifecycle %}
+{% if features.dev_119 %}
     /** Current data-loss posture used by pane-level close preflight. */
     default SFMPanelCloseState closeState() {
         return SFMPanelCloseState.cleanEditable();
     }
 
 {% endif %}
-{% if features.workspace_widget_hosts %}
+{% if features.dev_119 %}
     /**
      * Optional Minecraft-like child surface hosted by this panel.
      *
@@ -90,7 +90,7 @@ public interface SFMScreenPanel {
     default void tick() {
     }
 
-{% if features.workspace_panel_tooltips %}
+{% if features.dev_119 %}
     /**
      * Describes a tooltip for the current pointer without painting it.
      * The workspace renders the returned tooltip after all panel scissors and

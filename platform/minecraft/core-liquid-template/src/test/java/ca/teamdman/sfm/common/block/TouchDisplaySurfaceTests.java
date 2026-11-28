@@ -1,5 +1,5 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.touch_display %}
+{% project_file_if features.dev_119 %}
 package ca.teamdman.sfm.common.block;
 
 import net.minecraft.core.BlockPos;
@@ -16,7 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** The same top-left UV contract must hold for every world-facing display. */
 class TouchDisplaySurfaceTests {
     private static final BlockPos POSITION = new BlockPos(12, 64, -7);
-{% if features.touch_display_seamless_surface %}
+{% if features.dev_1192_only %}
     private static final double INSET = 8.0 / 16.0;
 {% else %}
     private static final double INSET = 7.0 / 16.0;

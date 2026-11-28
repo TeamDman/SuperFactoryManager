@@ -121,7 +121,7 @@ public class SFMBlockStatesAndModelsDatagen extends MCVersionAgnosticBlockStates
         registerCableVariants(blockModels,
 {% else %}
         registerManager();
-{% if features.client_manager %}
+{% if features.dev_119 %}
         registerClientManager();
 {% endif %}
         registerTunnelledManager();
@@ -166,7 +166,7 @@ public class SFMBlockStatesAndModelsDatagen extends MCVersionAgnosticBlockStates
         registerBuffer(blockModels);
 {% else %}
         registerPrintingPress();
-{% if features.touch_display %}
+{% if features.dev_119 %}
         registerTouchDisplay();
 {% endif %}
         registerWaterTank();
@@ -279,13 +279,13 @@ public class SFMBlockStatesAndModelsDatagen extends MCVersionAgnosticBlockStates
                 blockModels.modelOutput
         );
 {% else %}
-{% if features.touch_display %}
+{% if features.dev_119 %}
     private void registerTouchDisplay() {
 
         // The model's top is the display face; rotate it to the block's FACING direction.
         ModelFile displayModel = models().cubeBottomTop(
                 SFMBlocks.TOUCH_DISPLAY.getPath(),
-{% if features.touch_display_custom_textures %}
+{% if features.dev_1192_only %}
                 modLoc("block/touch_display_side"),
                 modLoc("block/touch_display_bottom"),
                 modLoc("block/touch_display_face")
@@ -432,13 +432,13 @@ public class SFMBlockStatesAndModelsDatagen extends MCVersionAgnosticBlockStates
     private void registerWaterTank(BlockModelGenerators blockModels) {
         Block block = SFMBlocks.WATER_TANK.get();
 {% else %}
-{% if features.client_manager %}
+{% if features.dev_119 %}
     private void registerClientManager() {
         // Cyan body and familiar manager face make the logical execution side visible in-world.
         simpleBlock(
                 SFMBlocks.CLIENT_MANAGER.get(), models().cubeBottomTop(
                         SFMBlocks.CLIENT_MANAGER.getPath(),
-{% if features.client_manager_custom_textures %}
+{% if features.dev_1192_only %}
                         modLoc("block/client_manager_side"),
                         modLoc("block/client_manager_bottom"),
                         modLoc("block/client_manager_top")
@@ -752,7 +752,7 @@ public class SFMBlockStatesAndModelsDatagen extends MCVersionAgnosticBlockStates
         getVariantBuilder(SFMBlocks.BUFFER_BLOCK.get())
                 .forAllStates(state -> {
                     BufferBlock.ContainedResource containedResource = state.getValue(BufferBlock.CONTAINED_RESOURCE);
-{% if features.image_resources %}
+{% if features.dev_119 %}
                     // The image buffer uses the existing neutral texture until it has dedicated art.
                     String texture = containedResource == BufferBlock.ContainedResource.Image
                                      ? "unknown"
@@ -760,7 +760,7 @@ public class SFMBlockStatesAndModelsDatagen extends MCVersionAgnosticBlockStates
 {% endif %}
                     ModelFile modelFile = models().cubeAll(
                             SFMBlocks.BUFFER_BLOCK.getPath() + "_" + containedResource.getSerializedName(),
-{% if features.image_resources %}
+{% if features.dev_119 %}
                             modLoc("block/buffer_" + texture)
 {% else %}
                             modLoc("block/buffer_" + containedResource.getSerializedName())

@@ -1,29 +1,29 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_actions and features.clipboard_action_commands %}
+{% project_file_if features.dev_core and features.dev_119 %}
 package ca.teamdman.sfm.client.action;
 
-{% if features.command_palette or features.workspace_panel_actions or features.workspace_toast_actions %}
-{% if features.client_control_cli or features.explorer_compaction or features.explorer_navigation or features.explorer_search or features.file_explorer or features.java_symbols or features.registry_explorer or features.release_review or features.workspace_counterfactuals %}
+{% if features.dev_core or features.dev_119 %}
+{% if features.dev_119 or features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.explorer.SFMExplorerId;
 {% endif %}
 {% endif %}
-{% if features.command_palette or features.workspace_panel_actions or features.workspace_toast_actions %}
-{% if features.client_control_cli or features.explorer_compaction or features.explorer_navigation or features.explorer_search or features.file_explorer or features.java_symbols or features.registry_explorer or features.release_review or features.workspace_counterfactuals %}
+{% if features.dev_core or features.dev_119 %}
+{% if features.dev_119 or features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.explorer.SFMPath;
 {% endif %}
 {% endif %}
-{% if features.command_palette or features.workspace_panel_actions or features.workspace_toast_actions %}
-{% if features.client_control_cli or features.explorer_compaction or features.explorer_navigation or features.explorer_search or features.file_explorer or features.java_symbols or features.registry_explorer or features.release_review or features.workspace_counterfactuals %}
+{% if features.dev_core or features.dev_119 %}
+{% if features.dev_119 or features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.explorer.lazy.SFMExplorerProjection;
 {% endif %}
 {% endif %}
-{% if features.command_palette or features.workspace_panel_actions or features.workspace_toast_actions %}
-{% if features.client_control_cli or features.explorer_compaction or features.explorer_navigation or features.explorer_search or features.file_explorer or features.java_symbols or features.registry_explorer or features.release_review or features.workspace_counterfactuals %}
+{% if features.dev_core or features.dev_119 %}
+{% if features.dev_119 or features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.screen.SFMActionChoice;
 {% endif %}
 {% endif %}
-{% if features.command_palette or features.workspace_panel_actions or features.workspace_toast_actions %}
-{% if features.client_control_cli or features.explorer_compaction or features.explorer_navigation or features.explorer_search or features.file_explorer or features.java_symbols or features.registry_explorer or features.release_review or features.workspace_counterfactuals %}
+{% if features.dev_core or features.dev_119 %}
+{% if features.dev_119 or features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.screen.explorer.SFMExplorerRowInspection;
 {% endif %}
 {% endif %}
@@ -40,8 +40,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class SFMExplorerRowCopyDetailsActionTests {
-{% if features.command_palette or features.workspace_panel_actions or features.workspace_toast_actions %}
-{% if features.client_control_cli or features.explorer_compaction or features.explorer_navigation or features.explorer_search or features.file_explorer or features.java_symbols or features.registry_explorer or features.release_review or features.workspace_counterfactuals %}
+{% if features.dev_core or features.dev_119 %}
+{% if features.dev_119 or features.dev_explorer_editor %}
     @Test
     void capturedContextChoiceCopiesTheImmutableDeterministicPayload() throws Exception {
         SFMExplorerRowInspection inspection = inspection();
@@ -74,8 +74,8 @@ class SFMExplorerRowCopyDetailsActionTests {
         assertTrue(clipboard.isEmpty());
     }
 
-{% if features.command_palette or features.workspace_panel_actions or features.workspace_toast_actions %}
-{% if features.client_control_cli or features.explorer_compaction or features.explorer_navigation or features.explorer_search or features.file_explorer or features.java_symbols or features.registry_explorer or features.release_review or features.workspace_counterfactuals %}
+{% if features.dev_core or features.dev_119 %}
+{% if features.dev_119 or features.dev_explorer_editor %}
     private static SFMExplorerRowInspection inspection() {
         return new SFMExplorerRowInspection(
                 new SFMExplorerId("explorer-7"),

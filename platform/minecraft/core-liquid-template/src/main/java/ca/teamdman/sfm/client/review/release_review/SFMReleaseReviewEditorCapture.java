@@ -1,8 +1,8 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.editor_documents and features.release_review %}
+{% project_file_if features.dev_explorer_editor and features.dev_119 %}
 package ca.teamdman.sfm.client.review.release_review;
 
-{% if features.client_actions %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.action.SFMClientActionContext;
 {% endif %}
 import ca.teamdman.sfm.client.context.SFMContextContribution;
@@ -13,15 +13,15 @@ import ca.teamdman.sfm.client.context.SFMContextSelectionProjection;
 import ca.teamdman.sfm.client.context.SFMContextSnapshot;
 import ca.teamdman.sfm.client.explorer.SFMPath;
 import ca.teamdman.sfm.client.review.session.SFMReviewSessionV1Kernel;
-{% if features.client_actions and features.java_symbols and features.canvas_text_editor and features.editor_document_panels and features.workspace_panels %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions or features.workspace_panel_reopening or features.workspace_toast_path_actions %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions or features.workspace_panel_reopening or features.workspace_notifications %}
+{% if features.dev_core and features.dev_119 and features.dev_explorer_editor %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.screen.text_editor.SFMTextEditorPanel;
 import ca.teamdman.sfm.client.screen.workspace.SFMScreenMultiplexer;
 {% endif %}
 {% endif %}
 {% endif %}
-{% if features.client_actions and features.java_symbols %}
+{% if features.dev_core and features.dev_119 %}
 import ca.teamdman.sfm.client.symbol.SFMJavaInteractionMap;
 {% endif %}
 import ca.teamdman.sfm.client.text_editor.SFMTextDocumentPosition;
@@ -69,7 +69,7 @@ public final class SFMReleaseReviewEditorCapture {
     private SFMReleaseReviewEditorCapture() {
     }
 
-{% if features.client_actions %}
+{% if features.dev_core %}
     public static Capture capture(
             SFMClientActionContext actionContext,
             SFMContextSnapshot snapshot,
@@ -136,7 +136,7 @@ public final class SFMReleaseReviewEditorCapture {
         List<SFMTextDocumentSelection> exactSelections = exactSelections(projection);
         String sourceExpression = path.canonical();
         String selectionRevision = selectionRevision(documentRevisionId, projection, exactSelections);
-{% if features.java_symbols %}
+{% if features.dev_119 %}
         Optional<SFMJavaInteractionMap.Result> interactionMap = currentInteractionMap(actionContext)
                 .filter(value -> value.document().contentHash().equals("sha256:" + projection.currentSha256()));
         String sourceAddress = interactionMap
@@ -165,7 +165,7 @@ public final class SFMReleaseReviewEditorCapture {
                 SFMReleaseReviewSelectionAdapter.adapt(selection);
         SFMReleaseReviewSelectionAdapter.DocumentResolver documents =
                 SFMReleaseReviewSelectionAdapter.resolver(selection);
-{% if features.java_symbols %}
+{% if features.dev_119 %}
         Optional<SFMReleaseReviewSelectorProposalAdapter.SemanticEvidenceProvider> exactJavaProvider =
                 interactionMap.map(value -> new SFMReleaseReviewSelectorProposalAdapter.JavaInteractionMapProvider(
                         Map.of(documentRevisionId, value)));
@@ -177,11 +177,11 @@ public final class SFMReleaseReviewEditorCapture {
         SFMReleaseReviewSelectorProposalAdapter.ProposalBatch proposals =
                 SFMReleaseReviewSelectorProposalAdapter.propose(adapted, documents, providers);
         ArrayList<String> diagnostics = new ArrayList<>();
-{% if features.java_symbols %}
+{% if features.dev_119 %}
         if (interactionMap.isEmpty()) {
 {% endif %}
             diagnostics.add("No exact Java semantic publication matched this pinned snapshot; literal selection remains available");
-{% if features.java_symbols %}
+{% if features.dev_119 %}
         }
 {% endif %}
         proposals.diagnostics().forEach(value -> diagnostics.add(
@@ -230,7 +230,7 @@ public final class SFMReleaseReviewEditorCapture {
                 .isPresent();
     }
 
-{% if features.client_actions %}
+{% if features.dev_core %}
     static Capture captureGeneratedSurface(
             SFMClientActionContext actionContext,
             SFMContextDocumentProjection projection,
@@ -403,13 +403,13 @@ public final class SFMReleaseReviewEditorCapture {
                 witness.toString().getBytes(StandardCharsets.UTF_8));
     }
 
-{% if features.client_actions and features.java_symbols %}
+{% if features.dev_core and features.dev_119 %}
     private static Optional<SFMJavaInteractionMap.Result> currentInteractionMap(
             SFMClientActionContext actionContext
     ) {
-{% if features.canvas_text_editor and features.editor_document_panels and features.workspace_panels %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions or features.workspace_panel_reopening or features.workspace_toast_path_actions %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions or features.workspace_panel_reopening or features.workspace_notifications %}
+{% if features.dev_core and features.dev_explorer_editor %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
         if (!(actionContext.originatingHost() instanceof SFMScreenMultiplexer workspace)
                 || actionContext.originatingPanelId() == null
                 || !(workspace.panelInstance(actionContext.originatingPanelId()) instanceof SFMTextEditorPanel panel)) {

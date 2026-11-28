@@ -1,4 +1,4 @@
-{% project_file_if features.client_theme %}
+{% project_file_if features.dev_core %}
 package ca.teamdman.sfm.client.theme;
 
 import java.util.Arrays;
@@ -14,7 +14,7 @@ public enum SFMColourRole {
     TEXT_MUTED("text.muted", 0xFFB0B0B0),
     TEXT_ERROR("text.error", 0xFFFF5555),
     TEXT_ACCENT("text.accent", 0xFF55FFFF),
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
     SEARCH_FIND("search.find", 0xFFFFC857),
     SEARCH_FILTER("search.filter", 0xFF5FDDE5),
     SEARCH_INTERSECTION("search.intersection", 0xFFC8A0FF),

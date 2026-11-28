@@ -1,5 +1,5 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.context_actions %}
+{% project_file_if features.dev_119 %}
 package ca.teamdman.sfm.client.context;
 
 import ca.teamdman.sfm.client.screen.SFMActionChoice;
@@ -64,18 +64,18 @@ public final class SFMContextActionRegistry {
             .thenComparingInt(RankedChoice::offerRank)
             .thenComparing(candidate -> candidate.choice().command());
     private static final SFMContextActionRegistry MINECRAFT_DEFAULTS = builder()
-{% if features.release_review %}
+{% if features.dev_119 %}
             .register(SFMReleaseReviewContextActionProvider.ID, 50,
                     new SFMReleaseReviewContextActionProvider())
 {% endif %}
-{% if features.release_review and features.editor_documents %}
+{% if features.dev_119 and features.dev_explorer_editor %}
             .register("sfm:review-evidence-export", 45,
                     ca.teamdman.sfm.client.action.SFMReviewEvidenceExportAction::contextOffers)
 {% endif %}
-{% if features.java_symbols and features.editor_documents %}
+{% if features.dev_119 and features.dev_explorer_editor %}
             .register(SFMJavaSymbolContextActionProvider.ID, 100, new SFMJavaSymbolContextActionProvider())
 {% endif %}
-{% if features.editor_search %}
+{% if features.dev_119 %}
             .register("sfm:document-search", 110, new SFMTextEditorSearchContextActionProvider())
 {% endif %}
             .build();

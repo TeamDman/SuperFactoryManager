@@ -1,6 +1,6 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.game_puppet_runtime and features.multiplayer_packets and features.packet_transport_private %}
-{% project_file_if features.packet_values %}
+{% project_file_if features.dev_core and features.dev_119 %}
+{% project_file_if features.dev_119 %}
 package ca.teamdman.sfm.gametest.puppet.definition;
 
 import ca.teamdman.sfm.gametest.puppet.SFMGamePuppet;

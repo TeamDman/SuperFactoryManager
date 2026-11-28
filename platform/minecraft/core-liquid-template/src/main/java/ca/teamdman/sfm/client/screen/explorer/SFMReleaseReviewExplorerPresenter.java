@@ -1,6 +1,6 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.release_review and features.workspace_panels %}
-{% project_file_if features.client_theme or features.command_palette %}
+{% project_file_if features.dev_119 and features.dev_core %}
+{% project_file_if features.dev_core %}
 package ca.teamdman.sfm.client.screen.explorer;
 
 import ca.teamdman.sfm.client.explorer.lazy.SFMExplorerEntry;

@@ -14,7 +14,7 @@ import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-{% if features.computercraft %}
+{% if features.dev_core %}
 import java.util.Comparator;
 {% endif %}
 import java.util.List;
@@ -172,7 +172,7 @@ public class CableNetwork extends BlockNetwork<Level, Unit> {
         return members().keySet();
     }
 
-{% if features.computercraft %}
+{% if features.dev_core %}
     /**
      * Returns the currently loaded managers that are members of this cable network.
      *

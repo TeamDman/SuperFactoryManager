@@ -1,5 +1,5 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.typed_command_palette and features.workspace_panels %}
+{% project_file_if features.dev_119 and features.dev_core %}
 package ca.teamdman.sfm.client.screen;
 
 import ca.teamdman.sfm.client.action.SFMClientAction;
@@ -201,7 +201,7 @@ class SFMChoiceSessionTests {
         assertEquals(2, attempts.get());
     }
 
-{% if features.workspace_focus_tracking or features.workspace_panel_actions or features.workspace_stack_controls %}
+{% if features.dev_119 or features.dev_explorer_editor %}
     @Test
     void executionRetainsThePanelIdentityCapturedWhenTheSessionOpened() throws Exception {
         SFMScreenMultiplexer workspace = headlessWorkspace(SFMWorkspaceLayout.sideBySide(

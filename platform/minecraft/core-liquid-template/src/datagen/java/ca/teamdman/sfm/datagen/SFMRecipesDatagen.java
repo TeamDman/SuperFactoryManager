@@ -383,7 +383,7 @@ public class SFMRecipesDatagen extends MCVersionAgnosticRecipeDataGen {
 {% case minecraft_version %}
 {% when "26.1.2" %}
 {% else %}
-{% if features.client_manager %}
+{% if features.dev_119 %}
         beginShaped(SFMBlocks.CLIENT_MANAGER.get(), 1)
                 .define('A', Tags.Items.CHESTS)
                 .define('B', SFMBlocks.CABLE.get())
@@ -396,7 +396,7 @@ public class SFMRecipesDatagen extends MCVersionAgnosticRecipeDataGen {
                 .save(writer);
 
 {% endif %}
-{% if features.touch_display %}
+{% if features.dev_119 %}
         beginShaped(SFMBlocks.TOUCH_DISPLAY.get(), 1)
                 .define('I', Items.IRON_BARS)
                 .define('G', Tags.Items.GLASS)

@@ -2,12 +2,12 @@ package ca.teamdman.sfml.ast;
 
 import ca.teamdman.sfm.common.localization.LocalizationEntry;
 import ca.teamdman.sfm.common.localization.SFMLocalizationDatagen;
-{% if features.packet_computation %}
+{% if features.dev_119 %}
 {% else %}
 import ca.teamdman.sfm.common.program.ExecuteProgramBehaviour;
 {% endif %}
 import ca.teamdman.sfm.common.program.ProgramContext;
-{% if features.packet_computation %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.common.program.ProgramInputForgetRequest;
 import ca.teamdman.sfm.common.program.ProgramInputSource;
 {% else %}
@@ -21,14 +21,14 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 public record ForgetStatement(
-{% if features.packet_computation %}
+{% if features.dev_119 %}
         Set<Label> labelToForget,
         boolean allInputs
 {% else %}
         Set<Label> labelToForget
 {% endif %}
 ) implements Statement {
-{% if features.packet_computation %}
+{% if features.dev_119 %}
     public ForgetStatement(Set<Label> labelToForget) {
         this(Set.copyOf(labelToForget), false);
     }
@@ -55,7 +55,7 @@ public record ForgetStatement(
     @Override
     public void tick(ProgramContext context) {
 
-{% if features.packet_computation %}
+{% if features.dev_119 %}
         ProgramInputForgetRequest request = allInputs
                                             ? ProgramInputForgetRequest.all()
                                             : ProgramInputForgetRequest.labels(labelToForget);
@@ -102,7 +102,7 @@ public record ForgetStatement(
 {% endif %}
             }
         }
-{% if features.packet_computation %}
+{% if features.dev_119 %}
         context.replaceInputs(newInputs);
 {% else %}
         context.getInputs().clear();
@@ -115,7 +115,7 @@ public record ForgetStatement(
 
     @Override
     public String toString() {
-{% if features.packet_computation %}
+{% if features.dev_119 %}
         if (allInputs) {
             return "FORGET";
         }

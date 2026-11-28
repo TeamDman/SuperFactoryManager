@@ -1,5 +1,5 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.route_comparison and features.workspace_panels %}
+{% project_file_if features.dev_119 and features.dev_core %}
 package ca.teamdman.sfm.client.screen.history;
 
 import ca.teamdman.sfm.client.explorer.SFMEntitySelector;
@@ -9,7 +9,7 @@ import ca.teamdman.sfm.client.history.SFMHistoryGraphRuntime;
 import ca.teamdman.sfm.client.history.SFMRouteComparisonRuntime;
 import ca.teamdman.sfm.client.history.SFMTrajectoryContract;
 import ca.teamdman.sfm.client.history.comparison.SFMRouteComparisonSession;
-{% if features.review_sessions %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.review.session.SFMReviewSessionRuntime;
 import ca.teamdman.sfm.client.review.session.SFMReviewSessionV2;
 {% endif %}
@@ -45,7 +45,7 @@ public final class SFMRouteComparisonPanel implements SFMScreenPanel, SFMEpisode
 
     private final SFMRouteComparisonRuntime comparisonRuntime;
     private final SFMHistoryGraphRuntime historyRuntime;
-{% if features.review_sessions %}
+{% if features.dev_119 %}
     private final SFMReviewSessionRuntime reviewRuntime;
 {% endif %}
     private final String sessionId;
@@ -63,7 +63,7 @@ public final class SFMRouteComparisonPanel implements SFMScreenPanel, SFMEpisode
         this(
                 SFMRouteComparisonRuntime.get(),
                 SFMHistoryGraphRuntime.get(),
-{% if features.review_sessions %}
+{% if features.dev_119 %}
                 SFMReviewSessionRuntime.get(),
 {% endif %}
                 sessionId
@@ -73,14 +73,14 @@ public final class SFMRouteComparisonPanel implements SFMScreenPanel, SFMEpisode
     SFMRouteComparisonPanel(
             SFMRouteComparisonRuntime comparisonRuntime,
             SFMHistoryGraphRuntime historyRuntime,
-{% if features.review_sessions %}
+{% if features.dev_119 %}
             SFMReviewSessionRuntime reviewRuntime,
 {% endif %}
             String sessionId
     ) {
         this.comparisonRuntime = Objects.requireNonNull(comparisonRuntime, "comparisonRuntime");
         this.historyRuntime = Objects.requireNonNull(historyRuntime, "historyRuntime");
-{% if features.review_sessions %}
+{% if features.dev_119 %}
         this.reviewRuntime = Objects.requireNonNull(reviewRuntime, "reviewRuntime");
 {% endif %}
         this.sessionId = requireText(sessionId, "sessionId");
@@ -367,14 +367,14 @@ public final class SFMRouteComparisonPanel implements SFMScreenPanel, SFMEpisode
         drawClipped(poseStack, minecraft, sideBounds, x, y,
                 "frame " + session.cursor(side)
                         + " · final hash " + finalHash
-{% if features.review_sessions %}
+{% if features.dev_119 %}
                         + " · comments " + commentTotal(address)
 {% endif %}
                         + " · " + session.disposition(side).name().toLowerCase(java.util.Locale.ROOT),
                 session.disposition(side) == SFMRouteComparisonSession.Disposition.REJECTED ? BAD : MUTED);
     }
 
-{% if features.review_sessions %}
+{% if features.dev_119 %}
     private int commentTotal(SFMRouteComparisonSession.RouteAddress address) {
         return (int) reviewRuntime.session(address.machineId()).comments().stream()
                 .filter(comment -> comment.target() instanceof SFMReviewSessionV2.CandidateTrajectoryTarget)

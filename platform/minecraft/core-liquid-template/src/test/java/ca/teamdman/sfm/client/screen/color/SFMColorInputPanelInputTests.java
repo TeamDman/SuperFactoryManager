@@ -1,4 +1,4 @@
-{% project_file_if features.client_theme and features.workspace_panels %}
+{% project_file_if features.dev_core %}
 package ca.teamdman.sfm.client.screen.color;
 
 import ca.teamdman.sfm.client.screen.workspace.SFMScreenPanelBounds;
@@ -14,7 +14,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class SFMColorInputPanelInputTests {
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.single_line_input %}
+{% if features.dev_explorer_editor %}
     @Test
     void hexFieldUsesSelectionReplacementHomeEndAndUndo() {
         var panel = new SFMColorInputPanel(new SFMArgbColor(0xFF3366CC), List.of(), ignored -> {}, () -> {});

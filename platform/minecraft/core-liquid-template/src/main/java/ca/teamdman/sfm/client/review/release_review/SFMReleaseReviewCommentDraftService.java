@@ -1,5 +1,5 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.release_review %}
+{% project_file_if features.dev_119 %}
 package ca.teamdman.sfm.client.review.release_review;
 
 import ca.teamdman.sfm.client.review.session.SFMReviewSessionV1Kernel;
@@ -24,7 +24,7 @@ public final class SFMReleaseReviewCommentDraftService {
     private static final SFMReleaseReviewCommentDraftService INSTANCE =
             new SFMReleaseReviewCommentDraftService(SFMReleaseReviewRuntime.get());
 
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
     public record Draft(
             String id,
             Path reviewPath,
@@ -52,14 +52,14 @@ public final class SFMReleaseReviewCommentDraftService {
 
 {% endif %}
     private final SFMReleaseReviewRuntime runtime;
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
     private final LinkedHashMap<String, Draft> drafts = new LinkedHashMap<>();
 {% endif %}
     private record PendingDraft(String text, long operationId,
                                 CompletableFuture<SFMReleaseReviewRuntime.CommentMutationResult> result) { }
     private final LinkedHashMap<String, PendingDraft> pendingDrafts = new LinkedHashMap<>();
     public enum Cancellation { DISCARDED, REQUESTED_BEFORE_COMMIT, COMMITTING, ABSENT }
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
     private long nextId = 1;
 {% endif %}
 
@@ -71,7 +71,7 @@ public final class SFMReleaseReviewCommentDraftService {
         return INSTANCE;
     }
 
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
     public synchronized Draft create(
             SFMReleaseReviewEditorCapture.Capture capture,
             SFMReleaseReviewV1.SelectorProposal proposal
@@ -205,7 +205,7 @@ public final class SFMReleaseReviewCommentDraftService {
         return List.copyOf(newestFirst);
     }
 
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
     synchronized List<Draft> draftsForTests() {
         return List.copyOf(drafts.values());
     }

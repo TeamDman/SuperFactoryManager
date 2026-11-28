@@ -1,5 +1,5 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.terminal_properties %}
+{% project_file_if features.dev_119 %}
 package ca.teamdman.sfm.client.terminal;
 
 import org.junit.jupiter.api.Test;
@@ -18,7 +18,7 @@ class SFMUnavailableTerminalServiceTests {
             assertFalse(service.isConnecting());
             assertTrue(service.failureMessage().orElseThrow()
                     .contains("Rust/Vox terminal support is not present in this artifact"));
-{% if features.terminal_keyboard_input %}
+{% if features.dev_119 %}
             assertFalse(service.sendKey(65, 0, true, false));
 {% endif %}
             assertFalse(service.resize(80, 20));

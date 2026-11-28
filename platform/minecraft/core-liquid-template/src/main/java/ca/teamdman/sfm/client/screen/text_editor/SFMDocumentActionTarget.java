@@ -1,4 +1,4 @@
-{% project_file_if features.client_actions %}
+{% project_file_if features.dev_core %}
 package ca.teamdman.sfm.client.screen.text_editor;
 
 import ca.teamdman.sfm.SFM;

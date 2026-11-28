@@ -1,5 +1,5 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_theme and features.file_explorer %}
+{% project_file_if features.dev_core and features.dev_explorer_editor %}
 package ca.teamdman.sfm.client.screen.explorer;
 
 import ca.teamdman.sfm.client.explorer.SFMPath;
@@ -7,14 +7,14 @@ import ca.teamdman.sfm.client.explorer.lazy.SFMExplorerEntry;
 import ca.teamdman.sfm.client.explorer.lazy.SFMExplorerProjection;
 import ca.teamdman.sfm.client.presentation.SFMItemIcon;
 import ca.teamdman.sfm.client.presentation.SFMItemIconResolver;
-{% if features.java_symbols %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.symbol.SFMSymbolReferenceResultRepository;
 {% endif %}
 import ca.teamdman.sfm.client.theme.SFMClientTheme;
-{% if features.theme_file_icon_matching and features.theme_file_icon_defaults %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.theme.SFMClientThemeLoader;
 {% endif %}
-{% if features.theme_file_icon_matching and features.theme_file_icon_defaults %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.theme.SFMClientThemeService;
 {% endif %}
 import net.minecraft.resources.ResourceLocation;
@@ -23,7 +23,7 @@ import org.junit.jupiter.api.Test;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
-{% if features.java_symbols %}
+{% if features.dev_119 %}
 import java.util.TreeMap;
 {% endif %}
 
@@ -38,7 +38,7 @@ public class SFMExplorerFilePresentationTests {
     private static final ResourceLocation WRITTEN_BOOK = new ResourceLocation("minecraft", "written_book");
     private static final ResourceLocation BELL = new ResourceLocation("minecraft", "bell");
 
-{% if features.theme_preview_rules %}
+{% if features.dev_119 %}
     @Test
     public void fileDirectoriesUseSpecificNameRulesOrChestForRootChildCollapsedAndExpandedRows() {
         SFMExplorerPresentationRegistry registry = SFMExplorerPresentationRegistry.minecraftDefaults();
@@ -64,7 +64,7 @@ public class SFMExplorerFilePresentationTests {
     }
 {% endif %}
 
-{% if features.theme_file_icon_matching and features.theme_file_icon_defaults %}
+{% if features.dev_119 %}
     @Test
     public void javaLeavesUseCocoaBeansCaseInsensitivelyWithoutChangingTheirLabel() {
         SFMExplorerPresentationRegistry.Resolution resolution =
@@ -88,7 +88,7 @@ public class SFMExplorerFilePresentationTests {
     }
 {% endif %}
 
-{% if features.theme_file_icon_matching and features.theme_file_icon_defaults %}
+{% if features.dev_119 %}
     @Test
     public void persistedDefaultThemeAndInMemoryDefaultAgreeOnTheJavaCocoaIcon() {
         SFMClientTheme persistedDefault = SFMClientThemeLoader.load(
@@ -103,7 +103,7 @@ public class SFMExplorerFilePresentationTests {
     }
 {% endif %}
 
-{% if features.theme_file_icon_matching and features.theme_file_icon_defaults %}
+{% if features.dev_119 %}
     @Test
     public void jsonAndReleaseReviewCompoundSuffixesUseDistinctIconsWithLongestMatchWinning() {
         SFMExplorerPresentationRegistry registry = SFMExplorerPresentationRegistry.minecraftDefaults();
@@ -166,7 +166,7 @@ public class SFMExplorerFilePresentationTests {
                 "archive.unknown",
                 PAPER
         );
-{% if features.theme_file_icon_defaults %}
+{% if features.dev_119 %}
         assertFileIcon(
                 SFMExplorerPresentationRegistry.minecraftDefaults().resolve(row(
                         "file:///C:/project/README", "README", false, 0, false
@@ -177,7 +177,7 @@ public class SFMExplorerFilePresentationTests {
 {% endif %}
     }
 
-{% if features.theme_file_icon_matching %}
+{% if features.dev_119 %}
     @Test
     public void longestCompoundThemeExtensionWinsBeforeTheOrdinaryExtension() {
         SFMClientTheme defaults = SFMClientTheme.defaults();
@@ -217,7 +217,7 @@ public class SFMExplorerFilePresentationTests {
     public void filePresenterDoesNotClaimRegistryOrOtherSchemesBasedOnExpandability() {
         SFMExplorerPresentationRegistry registry = SFMExplorerPresentationRegistry.minecraftDefaults();
 
-{% if features.registry_explorer %}
+{% if features.dev_119 %}
         SFMExplorerPresentationRegistry.Resolution item = registry.resolve(row(
                 "registry://minecraft/item/minecraft/stone",
                 "Stone",
@@ -243,7 +243,7 @@ public class SFMExplorerFilePresentationTests {
                 false
         ));
         assertEquals(SFMExplorerPresentationRegistry.GENERIC_FALLBACK_ID, contributedDirectory.contributorId());
-{% if features.client_theme or features.command_palette %}
+{% if features.dev_core %}
         assertEquals("directory", assertInstanceOf(
                 SFMExplorerPresentation.ItemIcon.class,
                 contributedDirectory.presentation().icon()
@@ -266,8 +266,8 @@ public class SFMExplorerFilePresentationTests {
                 false
         ));
         assertEquals(SFMExplorerPresentationRegistry.GENERIC_FALLBACK_ID, contributedLeaf.contributorId());
-{% if features.client_theme or features.command_palette %}
-{% if features.client_theme %}
+{% if features.dev_core %}
+{% if features.dev_core %}
         String expectedFileLabel = "unknown file";
 {% else %}
         String expectedFileLabel = "file";
@@ -287,7 +287,7 @@ public class SFMExplorerFilePresentationTests {
 {% endif %}
     }
 
-{% if features.java_symbols and features.theme_file_icon_defaults %}
+{% if features.dev_119 %}
     @Test
     public void symbolReferenceRowsUseTypedThemeBackedIconsWithoutChangingLabels() {
         SFMExplorerPresentationRegistry registry = SFMExplorerPresentationRegistry.minecraftDefaults();
@@ -344,7 +344,7 @@ public class SFMExplorerFilePresentationTests {
     }
 {% endif %}
 
-{% if features.java_symbols %}
+{% if features.dev_119 %}
     @Test
     public void symbolReferencePresenterRequiresRepositoryOwnedMetadataAndRetainsPrecedence() {
         SFMExplorerProjection.Row withoutMetadata = row(
@@ -391,7 +391,7 @@ public class SFMExplorerFilePresentationTests {
     }
 {% endif %}
 
-{% if features.java_symbols %}
+{% if features.dev_119 %}
     @Test
     public void unavailableReferenceThemeItemsRetainDeclaredFallbackAndNarration() {
         ResourceLocation unavailable = new ResourceLocation("test", "missing_reference_java_icon");
@@ -430,7 +430,7 @@ public class SFMExplorerFilePresentationTests {
                         row -> Optional.of(marker("later", "[L]")))
                 .register(SFMFilePathExplorerPresenter.ID, SFMFilePathExplorerPresenter.ORDER,
                         new SFMFilePathExplorerPresenter())
-{% if features.theme_file_icon_matching %}
+{% if features.dev_119 %}
                 .register(SFMFileExtensionExplorerPresenter.ID, SFMFileExtensionExplorerPresenter.ORDER,
                         new SFMFileExtensionExplorerPresenter())
 {% endif %}
@@ -453,7 +453,7 @@ public class SFMExplorerFilePresentationTests {
                 richer.presentation().icon()
         ).marker());
 
-{% if features.theme_file_icon_matching and features.theme_file_icon_defaults %}
+{% if features.dev_119 %}
         SFMExplorerPresentationRegistry.Resolution ordinary = registry.resolve(row(
                 "file:///C:/project/example.txt",
                 "example.txt",
@@ -469,7 +469,7 @@ public class SFMExplorerFilePresentationTests {
 {% endif %}
     }
 
-{% if features.theme_file_icon_matching %}
+{% if features.dev_119 %}
     @Test
     public void anEarlierCustomContributorCanOverrideTheDefaultJavaExtensionTheme() {
         SFMExplorerPresentationRegistry registry = SFMExplorerPresentationRegistry.builder()
@@ -494,7 +494,7 @@ public class SFMExplorerFilePresentationTests {
     }
 {% endif %}
 
-{% if features.theme_file_icon_matching %}
+{% if features.dev_119 %}
     @Test
     public void missingJavaThemeItemFallsBackToPaperWithoutLosingAccessibleNarration() {
         ResourceLocation unavailable = new ResourceLocation("test", "missing_java_icon");
@@ -605,7 +605,7 @@ public class SFMExplorerFilePresentationTests {
         );
     }
 
-{% if features.java_symbols %}
+{% if features.dev_119 %}
     private static SFMExplorerProjection.Row referenceRow(
             String path,
             String label,

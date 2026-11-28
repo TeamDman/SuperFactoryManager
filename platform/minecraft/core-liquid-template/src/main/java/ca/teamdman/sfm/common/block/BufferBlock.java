@@ -8,7 +8,7 @@ import ca.teamdman.sfm.common.registry.registration.SFMBlockEntities;
 import ca.teamdman.sfm.common.registry.registration.SFMBlocks;
 import ca.teamdman.sfm.common.registry.registration.SFMResourceTypes;
 import ca.teamdman.sfm.common.resourcetype.ResourceType;
-{% if features.redstone_buffer_storage %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.common.util.MCVersionDependentBehaviour;
 {% endif %}
 {% case minecraft_version %}
@@ -17,7 +17,7 @@ import com.mojang.serialization.MapCodec;
 {% else %}
 {% endcase %}
 import net.minecraft.core.BlockPos;
-{% if features.redstone_buffer_storage %}
+{% if features.dev_119 %}
 import net.minecraft.util.Mth;
 {% endif %}
 import net.minecraft.util.StringRepresentable;
@@ -55,7 +55,7 @@ public class BufferBlock extends BaseEntityBlock {
 
     public final BufferBlockTier tier;
 
-{% if features.redstone_buffer_storage %}
+{% if features.dev_119 %}
     @SuppressWarnings("deprecation")
     @MCVersionDependentBehaviour
     @Override
@@ -151,7 +151,7 @@ public class BufferBlock extends BaseEntityBlock {
         Energy,
         Chemical,
         Redstone,
-{% if features.image_resources %}
+{% if features.dev_119 %}
         Image,
 {% endif %}
         Unknown;
@@ -165,7 +165,7 @@ public class BufferBlock extends BaseEntityBlock {
                 case Energy -> "energy";
                 case Chemical -> "chemical";
                 case Redstone -> "redstone";
-{% if features.image_resources %}
+{% if features.dev_119 %}
                 case Image -> "image";
 {% endif %}
                 case Unknown -> "unknown";
@@ -183,7 +183,7 @@ public class BufferBlock extends BaseEntityBlock {
                 return Energy;
             } else if (name.equals("redstone")) {
                 return Redstone;
-{% if features.image_resources %}
+{% if features.dev_119 %}
             } else if (name.equals("image")) {
                 return Image;
 {% endif %}

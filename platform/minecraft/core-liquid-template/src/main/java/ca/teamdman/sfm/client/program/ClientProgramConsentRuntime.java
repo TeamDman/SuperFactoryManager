@@ -1,5 +1,5 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_program_consent %}
+{% project_file_if features.dev_119 %}
 package ca.teamdman.sfm.client.program;
 
 import ca.teamdman.sfm.SFM;
@@ -16,7 +16,7 @@ public final class ClientProgramConsentRuntime {
     private static final class Holder {
         private static final ClientProgramConsentService SERVICE = new ClientProgramConsentService(
                 FMLPaths.CONFIGDIR.get().resolve("sfm").resolve("client-program-consents.bin"),
-{% if features.client_program_signing %}
+{% if features.dev_119 %}
                 System::currentTimeMillis, ClientProgramSignerTrustRuntime.service());
 {% else %}
                 System::currentTimeMillis);

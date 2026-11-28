@@ -1,49 +1,49 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.editor_documents and features.game_puppet_runtime %}
-{% project_file_if features.context_actions or features.java_symbols or features.release_review or features.spatial_coverage or features.syntax_languages %}
+{% project_file_if features.dev_explorer_editor and features.dev_core %}
+{% project_file_if features.dev_119 or features.dev_explorer_editor %}
 package ca.teamdman.sfm.gametest.puppet.action;
 
 import ca.teamdman.sfm.client.context.SFMContextTextCoordinates;
 import ca.teamdman.sfm.client.context.SFMContextDocumentProjection;
 import ca.teamdman.sfm.client.explorer.SFMPath;
 import ca.teamdman.sfm.client.explorer.lazy.SFMResolverTextResult;
-{% if features.editor_document_panels and features.canvas_text_editor %}
+{% if features.dev_explorer_editor and features.dev_core %}
 import ca.teamdman.sfm.client.screen.SFMDrawCanvasModel;
 {% endif %}
-{% if features.editor_document_panels and features.canvas_text_editor %}
+{% if features.dev_explorer_editor and features.dev_core %}
 import ca.teamdman.sfm.client.screen.SFMDrawCanvasScreen;
 {% endif %}
-{% if features.editor_document_panels and features.canvas_text_editor %}
+{% if features.dev_explorer_editor and features.dev_core %}
 import ca.teamdman.sfm.client.screen.SFMDrawCanvasSyntaxHighlightingHelper;
 {% endif %}
-{% if features.file_explorer and features.workspace_panels %}
+{% if features.dev_explorer_editor and features.dev_core %}
 import ca.teamdman.sfm.client.screen.explorer.SFMExplorerPanel;
 {% endif %}
-{% if features.editor_document_panels %}
+{% if features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.screen.text_editor.SFMDeferredTextEditorPanel;
 {% endif %}
-{% if features.editor_document_panels %}
+{% if features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.screen.text_editor.SFMTextDocumentPanelState;
 {% endif %}
-{% if features.editor_document_panels %}
+{% if features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.screen.text_editor.SFMTextEditorPanel;
 {% endif %}
-{% if features.workspace_panels %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.screen.workspace.SFMScreenMultiplexer;
 {% endif %}
-{% if features.workspace_panels %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.screen.workspace.SFMWorkspacePanelId;
 {% endif %}
-{% if features.editor_document_panels and features.canvas_text_editor and features.syntax_languages %}
+{% if features.dev_explorer_editor and features.dev_core %}
 import ca.teamdman.sfm.client.syntax.SFMSyntaxHighlightRequest;
 {% endif %}
 import ca.teamdman.sfm.client.text_editor.SFMTextDocumentRange;
 import ca.teamdman.sfm.client.text_editor.SFMTextDocumentSnapshot;
 import com.google.gson.JsonObject;
-{% if features.editor_document_panels and features.canvas_text_editor %}
+{% if features.dev_explorer_editor and features.dev_core %}
 import net.minecraft.client.Minecraft;
 {% endif %}
-{% if features.editor_document_panels and features.canvas_text_editor %}
+{% if features.dev_explorer_editor and features.dev_core %}
 import net.minecraft.client.gui.screens.Screen;
 {% endif %}
 
@@ -61,7 +61,7 @@ import java.util.OptionalLong;
 final class SFMSourcePuppetProbe {
     static final long ONE_SECOND_MICROS = 1_000_000L;
     static final long MULTI_SECOND_MICROS = 2_000_000L;
-{% if features.editor_document_panels %}
+{% if features.dev_explorer_editor %}
 
     record EditorHandle(
             SFMWorkspacePanelId panelId,
@@ -75,7 +75,7 @@ final class SFMSourcePuppetProbe {
         }
     }
 {% endif %}
-{% if features.file_explorer and features.workspace_panels %}
+{% if features.dev_explorer_editor and features.dev_core %}
 
     record ExplorerHandle(SFMWorkspacePanelId panelId, SFMExplorerPanel panel) {
         ExplorerHandle {
@@ -85,27 +85,27 @@ final class SFMSourcePuppetProbe {
     }
 {% endif %}
 
-{% if features.editor_document_panels %}
+{% if features.dev_explorer_editor %}
     private static final Field DEFERRED_DELEGATE = deferredDelegateField();
 {% endif %}
-{% if features.editor_document_panels and features.canvas_text_editor %}
+{% if features.dev_explorer_editor and features.dev_core %}
     private static final Field EDITOR_SCREEN = field(SFMTextEditorPanel.class, "screen");
 {% endif %}
-{% if features.editor_document_panels and features.canvas_text_editor %}
+{% if features.dev_explorer_editor and features.dev_core %}
     private static final Field DRAW_MODEL = field(SFMDrawCanvasScreen.class, "model");
 {% endif %}
-{% if features.editor_document_panels and features.canvas_text_editor %}
+{% if features.dev_explorer_editor and features.dev_core %}
     private static final Field CONTEXT_GENERATION = field(SFMDrawCanvasScreen.class, "contextGeneration");
 {% endif %}
-{% if features.editor_document_panels and features.canvas_text_editor %}
+{% if features.dev_explorer_editor and features.dev_core %}
     private static final Field DOCUMENT_GENERATION = field(SFMDrawCanvasScreen.class, "documentGeneration");
 {% endif %}
 
     private SFMSourcePuppetProbe() {
     }
-{% if features.editor_document_panels %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions or features.workspace_panel_reopening or features.workspace_toast_path_actions %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions or features.workspace_panel_reopening or features.workspace_notifications %}
+{% if features.dev_explorer_editor %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
 
     static Optional<EditorHandle> editor(SFMScreenMultiplexer workspace, Path file) {
         Objects.requireNonNull(workspace, "workspace");
@@ -124,9 +124,9 @@ final class SFMSourcePuppetProbe {
 {% endif %}
 {% endif %}
 {% endif %}
-{% if features.editor_document_panels %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions or features.workspace_panel_reopening or features.workspace_toast_path_actions %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions or features.workspace_panel_reopening or features.workspace_notifications %}
+{% if features.dev_explorer_editor %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
 
     static List<EditorHandle> editors(SFMScreenMultiplexer workspace) {
         return workspace.panelIds().stream()
@@ -144,15 +144,15 @@ final class SFMSourcePuppetProbe {
      * with the same typed error a user sees instead of timing out after the
      * transient toast has expired.
      */
-{% if features.workspace_notifications %}
+{% if features.dev_119 %}
     static Optional<String> workspaceToastText(SFMScreenMultiplexer workspace) {
         Objects.requireNonNull(workspace, "workspace");
         return workspace.latestWorkspaceToast().map(snapshot -> snapshot.text());
     }
 {% endif %}
-{% if features.file_explorer and features.workspace_panels %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions or features.workspace_panel_reopening or features.workspace_toast_path_actions %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions or features.workspace_panel_reopening or features.workspace_notifications %}
+{% if features.dev_explorer_editor and features.dev_core %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
 
     static Optional<ExplorerHandle> explorer(SFMScreenMultiplexer workspace) {
         return workspace.panelIds().stream()
@@ -252,7 +252,7 @@ final class SFMSourcePuppetProbe {
      * Test-only seeding of an unsaved current document while retaining the real
      * immutable disk snapshot used by the definition protocol's stale check.
      */
-{% if features.editor_document_panels and features.canvas_text_editor %}
+{% if features.dev_explorer_editor and features.dev_core %}
     static SFMContextDocumentProjection seedReadOnlyCurrentText(
             EditorHandle handle,
             String currentText,
@@ -305,7 +305,7 @@ final class SFMSourcePuppetProbe {
         }
     }
 {% endif %}
-{% if features.editor_document_panels and features.canvas_text_editor %}
+{% if features.dev_explorer_editor and features.dev_core %}
 
     static SFMContextDocumentProjection captureReadOnlyCurrentText(EditorHandle handle) {
         Objects.requireNonNull(handle, "handle");
@@ -333,7 +333,7 @@ final class SFMSourcePuppetProbe {
      * highlighting, however, styles the glyph projection, so its independent
      * puppet witness must hash that same visual document.</p>
      */
-{% if features.editor_document_panels and features.canvas_text_editor and features.syntax_languages %}
+{% if features.dev_explorer_editor and features.dev_core %}
     static String currentCanvasProjectionSha256(EditorHandle handle) {
         Objects.requireNonNull(handle, "handle");
         SFMTextEditorPanel editor = handle.resolvedPanel()
@@ -358,9 +358,9 @@ final class SFMSourcePuppetProbe {
         }
     }
 {% endif %}
-{% if features.editor_document_panels %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions or features.workspace_panel_reopening or features.workspace_toast_path_actions %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions or features.workspace_panel_reopening or features.workspace_notifications %}
+{% if features.dev_explorer_editor %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
 
     static Optional<EditorHandle> editor(
             SFMScreenMultiplexer workspace,
@@ -373,7 +373,7 @@ final class SFMSourcePuppetProbe {
 {% endif %}
 {% endif %}
 {% endif %}
-{% if features.editor_document_panels %}
+{% if features.dev_explorer_editor %}
 
     private static Optional<SFMTextEditorPanel> resolvedPanel(Object panel) {
         if (panel instanceof SFMTextEditorPanel editor) return Optional.of(editor);
@@ -386,7 +386,7 @@ final class SFMSourcePuppetProbe {
         }
     }
 {% endif %}
-{% if features.editor_document_panels %}
+{% if features.dev_explorer_editor %}
 
     private static Field deferredDelegateField() {
         return field(SFMDeferredTextEditorPanel.class, "delegate");
@@ -402,7 +402,7 @@ final class SFMSourcePuppetProbe {
             throw new ExceptionInInitializerError(failure);
         }
     }
-{% if features.editor_document_panels and features.canvas_text_editor %}
+{% if features.dev_explorer_editor and features.dev_core %}
 
     private static SFMDrawCanvasScreen drawScreen(SFMTextEditorPanel editor) throws IllegalAccessException {
         Screen embedded = (Screen) EDITOR_SCREEN.get(editor);

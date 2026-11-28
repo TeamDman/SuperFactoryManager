@@ -1,8 +1,8 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.canvas_text_editor and features.command_palette and features.editor_document_panels %}
-{% project_file_if features.game_puppet_runtime and features.workspace_focus_tracking and features.workspace_panel_measurement %}
-{% project_file_if features.workspace_panel_metadata and features.workspace_panel_reopening and features.workspace_panels %}
-{% project_file_if features.workspace_stack_controls %}
+{% project_file_if features.dev_core and features.dev_explorer_editor %}
+{% project_file_if features.dev_core and features.dev_119 %}
+{% project_file_if features.dev_explorer_editor and features.dev_119 and features.dev_core %}
+{% project_file_if features.dev_explorer_editor %}
 package ca.teamdman.sfm.gametest.puppet.definition;
 
 import ca.teamdman.sfm.client.screen.workspace.SFMScreenMultiplexer;
@@ -61,7 +61,7 @@ public final class TitleScreenPaletteFocusAndLifecycleGamePuppet {
         puppet.executeCommandPalette("sfm action invoke sfm:palette/close");
         puppet.waitForScreen(TitleScreen.class);
 
-{% if features.screen_diagnostics %}
+{% if features.dev_core %}
         puppet.openCommandPalette();
         puppet.executeCommandPalette("sfm action invoke sfm:screen/diagnostics");
         puppet.waitForScreen(SFMScreenMultiplexer.class);

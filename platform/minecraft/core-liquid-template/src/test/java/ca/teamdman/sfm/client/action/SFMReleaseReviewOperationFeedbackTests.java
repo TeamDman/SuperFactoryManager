@@ -1,14 +1,14 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_actions and features.release_review %}
+{% project_file_if features.dev_core and features.dev_119 %}
 package ca.teamdman.sfm.client.action;
 
-{% if features.workspace_panels and features.workspace_panel_reopening and features.workspace_notifications %}
+{% if features.dev_core and features.dev_119 %}
 import ca.teamdman.sfm.client.screen.workspace.*;
 {% endif %}
-{% if features.workspace_panels and features.workspace_panel_reopening and features.workspace_notifications %}
+{% if features.dev_core and features.dev_119 %}
 import com.mojang.blaze3d.vertex.PoseStack;
 {% endif %}
-{% if features.workspace_panels and features.workspace_panel_reopening and features.workspace_notifications %}
+{% if features.dev_core and features.dev_119 %}
 import net.minecraft.client.Minecraft;
 {% endif %}
 import net.minecraft.network.chat.Component;
@@ -19,7 +19,7 @@ import java.util.ArrayList;
 import static org.junit.jupiter.api.Assertions.*;
 
 class SFMReleaseReviewOperationFeedbackTests {
-{% if features.workspace_panels and features.workspace_panel_reopening and features.workspace_notifications %}
+{% if features.dev_core and features.dev_119 %}
     @Test
     void pendingOutlivesTransientPaletteAndTerminalOutcomeReplacesOnlyItsOwnLane() {
         var workspace = SFMHeadlessWorkspaceTestSupport.create(SFMWorkspaceLayout.single(new Panel()));
@@ -46,7 +46,7 @@ class SFMReleaseReviewOperationFeedbackTests {
     void nonWorkspaceInvocationStillReportsWithoutCreatingAPanel() {
         var messages = new ArrayList<Component>();
         var feedback = new SFMReleaseReviewOperationFeedback(
-{% if features.workspace_panels %}
+{% if features.dev_core %}
                 new SFMClientActionContext(new Object(), () -> true, null), 2, messages::add);
 {% else %}
                 new SFMClientActionContext(new Object(), () -> true), 2, messages::add);
@@ -56,7 +56,7 @@ class SFMReleaseReviewOperationFeedbackTests {
         assertEquals(java.util.List.of("Saving…", "Saved"), messages.stream().map(Component::getString).toList());
     }
 
-{% if features.workspace_panels and features.workspace_panel_reopening and features.workspace_notifications %}
+{% if features.dev_core and features.dev_119 %}
     private static final class Panel implements SFMScreenPanel {
         @Override public Component title() { return Component.literal("Test panel"); }
         @Override public void render(PoseStack stack, Minecraft minecraft, SFMScreenPanelBounds bounds,

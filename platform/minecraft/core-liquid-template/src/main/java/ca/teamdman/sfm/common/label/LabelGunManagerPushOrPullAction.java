@@ -17,7 +17,7 @@ public record LabelGunManagerPushOrPullAction(
 ) implements LabelGunPlan {
     @Override
     public void run() {
-{% if features.computercraft %}
+{% if features.dev_core %}
 {% else %}
         var disk = manager.getDisk();
         if (disk == null) {
@@ -25,7 +25,7 @@ public record LabelGunManagerPushOrPullAction(
         }
 {% endif %}
         if (msg.isPullModifierActive()) {
-{% if features.computercraft %}
+{% if features.dev_core %}
             if (LabelGunActions.pull(gunStack, manager).success()) {
                 new ClientboundLabelGunUseResponsePacket(ClientboundLabelGunUseResponsePacket.Behaviour.Pulled)
                         .sendToPlayer(player);
@@ -42,7 +42,7 @@ public record LabelGunManagerPushOrPullAction(
                     .sendToPlayer(player);
 {% endif %}
         } else {
-{% if features.computercraft %}
+{% if features.dev_core %}
             if (LabelGunActions.push(gunStack, manager).success()) {
                 new ClientboundLabelGunUseResponsePacket(ClientboundLabelGunUseResponsePacket.Behaviour.Pushed)
                         .sendToPlayer(player);

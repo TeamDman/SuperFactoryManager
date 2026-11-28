@@ -64,7 +64,7 @@ public class SFMLootTablesDatagen extends MCVersionAgnosticLootTablesDataGen {
 {% case minecraft_version %}
 {% when "26.1.2" %}
 {% else %}
-{% if features.client_manager %}
+{% if features.dev_119 %}
         writer.dropSelf(SFMBlocks.CLIENT_MANAGER);
 {% endif %}
 {% endcase %}
@@ -94,7 +94,7 @@ public class SFMLootTablesDatagen extends MCVersionAgnosticLootTablesDataGen {
 {% case minecraft_version %}
 {% when "26.1.2" %}
 {% else %}
-{% if features.touch_display %}
+{% if features.dev_119 %}
         writer.dropSelf(SFMBlocks.TOUCH_DISPLAY);
 {% endif %}
 {% endcase %}

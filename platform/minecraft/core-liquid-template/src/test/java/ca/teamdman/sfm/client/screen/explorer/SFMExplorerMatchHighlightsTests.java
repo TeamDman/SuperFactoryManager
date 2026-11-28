@@ -1,11 +1,11 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.explorer_search %}
+{% project_file_if features.dev_explorer_editor %}
 package ca.teamdman.sfm.client.screen.explorer;
 
 import ca.teamdman.sfm.client.explorer.SFMPath;
 import ca.teamdman.sfm.client.explorer.lazy.*;
 import ca.teamdman.sfm.client.search.*;
-{% if features.client_theme and features.workspace_panels %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.theme.*;
 {% endif %}
 import org.junit.jupiter.api.Test;
@@ -43,7 +43,7 @@ class SFMExplorerMatchHighlightsTests {
         assertTrue(SFMExplorerMatchHighlights.project("Alpha.java", pathOnly).isEmpty());
     }
 
-{% if features.client_theme and features.workspace_panels %}
+{% if features.dev_core %}
     @Test void explicitIntersectionIsItsOwnThemeColourAndForegroundHasContrastOnLightAndDark() {
         var theme = SFMClientTheme.defaults();
         var colours = new EnumMap<SFMColourRole, Integer>(theme.colours());
@@ -62,7 +62,7 @@ class SFMExplorerMatchHighlightsTests {
     }
 {% endif %}
 
-{% if features.workspace_panel_actions %}
+{% if features.dev_119 %}
     @Test void narrowAndTinySearchBarsDoNotOverlapOrPlaceButtonsOutsideTheirRow() {
         for (int width : new int[] {0, 1, 20, 79, 80, 209, 210, 800}) {
             var row = new SFMExplorerPanelViewport.Rect(50, 60, width, 18);
@@ -78,13 +78,13 @@ class SFMExplorerMatchHighlightsTests {
     }
 {% endif %}
 
-{% if features.client_theme and features.workspace_panels %}
+{% if features.dev_core %}
     private static double contrast(int a, int b) {
         double one = luminance(a), two = luminance(b);
         return (Math.max(one, two) + .05) / (Math.min(one, two) + .05);
     }
 {% endif %}
-{% if features.client_theme and features.workspace_panels %}
+{% if features.dev_core %}
     private static double luminance(int rgb) {
         double total = 0;
         int[] shifts = {16, 8, 0};

@@ -1,5 +1,5 @@
-{% project_file_if features.terminal_local or !features.terminal_properties %}
-{% project_file_if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
+{% project_file_if features.dev_core or !features.dev_119 %}
+{% project_file_if features.dev_core %}
 package ca.teamdman.sfm.client.terminal;
 
 import java.util.ArrayList;

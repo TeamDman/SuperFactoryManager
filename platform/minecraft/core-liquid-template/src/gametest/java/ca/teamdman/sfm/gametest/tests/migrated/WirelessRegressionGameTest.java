@@ -30,7 +30,7 @@ public class WirelessRegressionGameTest extends SFMGameTestDefinition {
 
     @Override
     public String template() {
-{% if features.gametest_infrastructure_invariants %}
+{% if features.dev_core %}
         return "3x3x1";
 {% else %}
         return "3x2x1";
@@ -42,7 +42,7 @@ public class WirelessRegressionGameTest extends SFMGameTestDefinition {
         helper.setBlock(new BlockPos(1, 2, 0), SFMBlocks.MANAGER.get());
         BlockPos rightPos = new BlockPos(0, 2, 0);
         helper.setBlock(rightPos, SFMBlocks.TEST_BARREL.get());
-{% if features.gametest_infrastructure_invariants %}
+{% if features.dev_core %}
         BlockPos leftPos = new BlockPos(2, 3, 0);
 {% else %}
         BlockPos leftPos = new BlockPos(2, 1, 0);

@@ -4,20 +4,20 @@ import ca.teamdman.sfm.client.ProgramTokenContextActions;
 import ca.teamdman.sfm.client.text_styling.ProgramSyntaxHighlightingHelper;
 import ca.teamdman.sfm.common.config.SFMConfig;
 import ca.teamdman.sfm.common.net.ServerboundLabelGunSetActiveLabelPacket;
-{% if features.client_properties %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.properties.SFMProperties;
 {% endif %}
 import ca.teamdman.sfml.ast.ResourceIdentifier;
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.packet_transport_private %}
+{% if features.dev_119 %}
 import ca.teamdman.sfml.ast.*;
 import ca.teamdman.sfm.common.value.SFMValuePattern;
 {% endif %}
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1", "26.1.2" %}
 {% endcase %}
 import com.google.common.collect.Sets;
-{% if features.client_theme %}
+{% if features.dev_core %}
 import net.minecraft.ChatFormatting;
 {% endif %}
 import net.minecraft.network.chat.Component;
@@ -40,7 +40,7 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-{% if features.client_properties %}
+{% if features.dev_core %}
 {% else %}
 import java.nio.file.Paths;
 {% endif %}
@@ -56,7 +56,7 @@ public class SFMLTests {
     @Test
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.packet_transport_private %}
+{% if features.dev_119 %}
     public void packetComputationLanguageSurfaceBuildsDefinitionsAndStatements() {
         String source = """
                 let me be player of TeamDman
@@ -115,7 +115,7 @@ public class SFMLTests {
 
     @Test
 {% endif %}
-{% if features.client_inbox %}
+{% if features.dev_119 %}
     public void addressedBroadcastPreservesLegacyFormAndSourceRoundTrip() {
         String source = """
                 let viewer be player of TeamDman
@@ -136,7 +136,7 @@ public class SFMLTests {
 
     @Test
 {% endif %}
-{% if features.packet_computation or features.packet_transport_private or features.client_inbox %}
+{% if features.dev_119 %}
     public void newKeywordsRemainLegalLegacyLabels() {
         assertNoCompileErrors("""
                 every 20 ticks do
@@ -627,7 +627,7 @@ public class SFMLTests {
         }
     }
 
-{% if features.client_theme %}
+{% if features.dev_core %}
     @Test
     public void syntaxHighlightingTokenRanges() {
         var rawInput = "EVERY 20 TICKS DO\nEND";
@@ -854,7 +854,7 @@ public class SFMLTests {
     @Test
     public void demos() throws IOException {
         var examplesPath = findDirectoryUpwards("examples");
-{% if features.client_properties %}
+{% if features.dev_core %}
         assertNotNull(examplesPath, "Could not locate examples directory starting from " + SFMProperties.userDirectory());
 {% else %}
         assertNotNull(examplesPath, "Could not locate examples directory starting from " + System.getProperty("user.dir"));
@@ -876,7 +876,7 @@ public class SFMLTests {
     @Test
     public void templates() throws IOException {
         var examplesPath = findDirectoryUpwards("src/main/resources/assets/sfm/template_programs");
-{% if features.client_properties %}
+{% if features.dev_core %}
         assertNotNull(examplesPath, "Could not locate template programs directory starting from " + SFMProperties.userDirectory());
 {% else %}
         assertNotNull(examplesPath, "Could not locate template programs directory starting from " + System.getProperty("user.dir"));
@@ -911,13 +911,13 @@ public class SFMLTests {
     }
 
     private static Path findDirectoryUpwards(String relativePath) {
-{% if features.client_properties %}
+{% if features.dev_core %}
         Path cwd = SFMProperties.userDirectory();
 {% else %}
         Path cwd = Paths.get(System.getProperty("user.dir"));
 {% endif %}
         System.out.println("Starting search for " + relativePath + " from " + cwd);
-{% if features.projection_test_directory_search or features.client_properties %}
+{% if features.dev_core %}
         while (cwd != null) {
 {% else %}
         for (int i = 0; i < 5; i++) {

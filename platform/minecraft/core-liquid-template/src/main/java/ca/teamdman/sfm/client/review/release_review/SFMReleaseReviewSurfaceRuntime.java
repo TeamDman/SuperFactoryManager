@@ -1,11 +1,11 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.release_review %}
+{% project_file_if features.dev_119 %}
 package ca.teamdman.sfm.client.review.release_review;
 
 import ca.teamdman.sfm.SFM;
 import ca.teamdman.sfm.client.explorer.SFMPath;
 import ca.teamdman.sfm.client.explorer.lazy.SFMExplorerCancellationToken;
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.text_editor.SFMTextDocumentLanguage;
 import ca.teamdman.sfm.client.text_editor.SFMTextDocumentSnapshot;
 {% endif %}
@@ -119,7 +119,7 @@ public final class SFMReleaseReviewSurfaceRuntime implements AutoCloseable {
             Objects.requireNonNull(surface, "surface");
         }
 
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
         SFMTextDocumentSnapshot snapshot() {
             SFMTextDocumentSnapshot pinned = SFMTextDocumentSnapshot.pinned(
                     identity.path(), authorizedRoot, surface.text(), identity.snapshotSha256(),
@@ -174,7 +174,7 @@ public final class SFMReleaseReviewSurfaceRuntime implements AutoCloseable {
                                 SFMReleaseReviewSurfaceV1.Surface surface) { }
     private final Map<GeneratedDocumentIdentity, SplitDocument> splitDocuments = new ConcurrentHashMap<>();
 
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
     public Optional<SplitDocument> splitDocument(SFMTextDocumentSnapshot snapshot) {
         if (!snapshot.ready() || snapshot.path().isEmpty() || snapshot.sha256().isEmpty()) return Optional.empty();
         return Optional.ofNullable(splitDocuments.get(new GeneratedDocumentIdentity(
@@ -208,7 +208,7 @@ public final class SFMReleaseReviewSurfaceRuntime implements AutoCloseable {
                 cache.size(), sourceMaps.size());
     }
 
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
     public CompletableFuture<SFMTextDocumentSnapshot> loadDocument(
             SFMReleaseReviewSurfaceV1.Recipe recipe,
             long reviewGeneration,
@@ -480,7 +480,7 @@ public final class SFMReleaseReviewSurfaceRuntime implements AutoCloseable {
         };
     }
 
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
     public Optional<SFMReleaseReviewSurfaceV1.Surface> sourceMap(SFMTextDocumentSnapshot snapshot) {
         Objects.requireNonNull(snapshot, "snapshot");
         if (!snapshot.ready() || snapshot.path().isEmpty() || snapshot.sha256().isEmpty()) return Optional.empty();

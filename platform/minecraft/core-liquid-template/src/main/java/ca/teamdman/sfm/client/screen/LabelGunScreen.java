@@ -199,7 +199,7 @@ public class LabelGunScreen extends Screen {
         SFMScreenRenderUtils.enableKeyRepeating();
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.single_line_input %}
+{% if features.dev_explorer_editor %}
         this.labelField = addRenderableWidget(new ca.teamdman.sfm.client.input.SFMSingleLineEditBox(
 {% else %}
         this.labelField = addRenderableWidget(new EditBox(

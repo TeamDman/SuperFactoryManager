@@ -1,5 +1,5 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.file_explorer and features.theme_preview_rules %}
+{% project_file_if features.dev_explorer_editor and features.dev_119 %}
 package ca.teamdman.sfm.client.theme.preview;
 
 import ca.teamdman.sfm.client.explorer.*;

@@ -1,9 +1,9 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.canvas_text_editor and features.command_palette and features.document_history %}
-{% project_file_if features.editor_document_panels and features.editor_documents and features.game_puppet_runtime %}
-{% project_file_if features.workspace_directional_opening and features.workspace_focus_tracking and features.workspace_panel_actions %}
-{% project_file_if features.workspace_panel_measurement and features.workspace_panel_metadata and features.workspace_panel_reopening %}
-{% project_file_if features.workspace_panels and features.workspace_stack_controls %}
+{% project_file_if features.dev_core and features.dev_119 %}
+{% project_file_if features.dev_explorer_editor and features.dev_core %}
+{% project_file_if features.dev_explorer_editor and features.dev_119 %}
+{% project_file_if features.dev_119 and features.dev_explorer_editor %}
+{% project_file_if features.dev_core and features.dev_explorer_editor %}
 package ca.teamdman.sfm.gametest.puppet.definition;
 
 import ca.teamdman.sfm.client.screen.workspace.SFMScreenMultiplexer;
@@ -11,7 +11,7 @@ import ca.teamdman.sfm.gametest.puppet.SFMGamePuppet;
 import ca.teamdman.sfm.gametest.puppet.SFMGamePuppetHelper;
 import ca.teamdman.sfm.gametest.puppet.SFMGamePuppetViewportProfile;
 import ca.teamdman.sfm.gametest.puppet.action.AssertOrdinaryDocumentHistoryPuppetAction;
-{% if features.typed_command_palette and features.command_history and features.single_line_input and features.workspace_panel_actions and features.editor_document_panels and features.canvas_text_editor and features.trajectory_panels and features.client_overlay_scenes and features.echo_action %}
+{% if features.dev_119 and features.dev_explorer_editor and features.dev_core %}
 import ca.teamdman.sfm.gametest.puppet.action.AssertProgressivePaletteCompletionPuppetAction;
 {% endif %}
 import net.minecraft.ChatFormatting;
@@ -35,7 +35,7 @@ public final class TitleScreenOrdinaryDocumentHistoryGamePuppet {
         // Seed one real complete panel-open MRU entry, then browse its grammar
         // naturally rather than injecting a preselected suggestion.
         puppet.openCommandPalette();
-{% if features.command_history %}
+{% if features.dev_119 %}
         puppet.executeCommandPalette("sfm action invoke sfm:palette/history/clear");
 {% endif %}
         puppet.openCommandPalette();
@@ -44,7 +44,7 @@ public final class TitleScreenOrdinaryDocumentHistoryGamePuppet {
                 SFMScreenMultiplexer.class
         );
         puppet.assertWorkspaceState(1, 1, 1, "Text Editor v3", -1);
-{% if features.typed_command_palette and features.command_history and features.single_line_input and features.workspace_panel_actions and features.editor_document_panels and features.canvas_text_editor and features.trajectory_panels and features.client_overlay_scenes and features.echo_action %}
+{% if features.dev_119 and features.dev_explorer_editor and features.dev_core %}
         puppet.openCommandPalette();
         paletteCheckpoint(puppet, AssertProgressivePaletteCompletionPuppetAction.Stage.BLANK_MRU,
                 "palette-blank-mru", "palette-blank-mru",
@@ -176,7 +176,7 @@ public final class TitleScreenOrdinaryDocumentHistoryGamePuppet {
         }
     }
 
-{% if features.typed_command_palette and features.command_history and features.single_line_input and features.workspace_panel_actions and features.editor_document_panels and features.canvas_text_editor and features.trajectory_panels and features.client_overlay_scenes and features.echo_action %}
+{% if features.dev_119 and features.dev_explorer_editor and features.dev_core %}
     private static void paletteCheckpoint(
             SFMGamePuppetHelper puppet,
             AssertProgressivePaletteCompletionPuppetAction.Stage stage,

@@ -1,12 +1,12 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_actions and features.tooltip_mode_override %}
+{% project_file_if features.dev_core and features.dev_119 %}
 package ca.teamdman.sfm.client.action;
 
 import ca.teamdman.sfm.client.tooltip.SFMTooltipModeService;
-{% if features.structured_action_results %}
+{% if features.dev_119 %}
 import com.google.gson.JsonObject;
 {% endif %}
-{% if features.structured_action_results %}
+{% if features.dev_119 %}
 import com.google.gson.JsonParser;
 {% endif %}
 import com.mojang.brigadier.CommandDispatcher;
@@ -29,18 +29,18 @@ class SFMTooltipModeActionTests {
         fixture.run(EXPANDED);
         assertEquals(EXPANDED, fixture.service.mode());
         assertTrue(fixture.service.isExpanded());
-{% if features.structured_action_results %}
+{% if features.dev_119 %}
         fixture.expectLast("expanded", true);
 {% endif %}
         fixture.run(COMPACT);
         assertEquals(COMPACT, fixture.service.mode());
         assertFalse(fixture.service.isExpanded());
-{% if features.structured_action_results %}
+{% if features.dev_119 %}
         fixture.expectLast("compact", true);
 {% endif %}
         fixture.run(AUTO);
         assertEquals(AUTO, fixture.service.mode());
-{% if features.structured_action_results %}
+{% if features.dev_119 %}
         fixture.expectLast("auto", true);
 {% endif %}
         assertEquals(0, fixture.polls.get());
@@ -54,7 +54,7 @@ class SFMTooltipModeActionTests {
         for (var mode : List.of(EXPANDED, COMPACT, AUTO)) {
             fixture.run(mode);
             fixture.run(mode);
-{% if features.structured_action_results %}
+{% if features.dev_119 %}
             fixture.expectLast(mode.name().toLowerCase(java.util.Locale.ROOT), false);
 {% endif %}
             assertEquals(mode, fixture.service.mode());
@@ -83,7 +83,7 @@ class SFMTooltipModeActionTests {
         }
         assertEquals(3, fixture.dispatcher.execute("sfm action list", fixture.source));
         assertEquals(AUTO, fixture.service.mode());
-{% if features.structured_action_results %}
+{% if features.dev_119 %}
         assertTrue(fixture.results.isEmpty());
 {% endif %}
         assertEquals(0, fixture.polls.get());
@@ -93,13 +93,13 @@ class SFMTooltipModeActionTests {
         var service = new SFMTooltipModeService(() -> { throw new AssertionError("Input reached"); });
         for (var mode : SFMTooltipModeService.Mode.values()) {
             var action = new SFMTooltipModeAction(mode, service);
-{% if features.client_program_actions %}
+{% if features.dev_119 %}
             assertTrue(action.programmaticDescriptor().isEmpty());
 {% endif %}
-{% if features.client_program_actions %}
+{% if features.dev_119 %}
             assertTrue(action.programmaticHandler().isEmpty());
 {% endif %}
-{% if features.workspace_panels %}
+{% if features.dev_core %}
             assertTrue(action.requirement().resolve(new SFMClientActionContext(null, () -> false, null)).isAvailable());
 {% else %}
             assertTrue(action.requirement().resolve(new SFMClientActionContext(null, () -> false)).isAvailable());
@@ -116,12 +116,12 @@ class SFMTooltipModeActionTests {
         final AtomicBoolean hostCurrent = new AtomicBoolean(true);
         final AtomicInteger polls = new AtomicInteger();
         final SFMTooltipModeService service = new SFMTooltipModeService(() -> { polls.incrementAndGet(); return true; });
-{% if features.structured_action_results %}
+{% if features.dev_119 %}
         final ArrayList<SFMClientActionStructuredResult> results = new ArrayList<>();
 {% endif %}
         final ArrayList<String> feedback = new ArrayList<>();
-{% if features.structured_action_results %}
-{% if features.workspace_panels %}
+{% if features.dev_119 %}
+{% if features.dev_core %}
         final SFMClientActionSource source = new SFMClientActionSource(new SFMClientActionContext(null, hostCurrent::get, null),
                 message -> feedback.add(message.getString()), results::add);
 {% else %}
@@ -129,7 +129,7 @@ class SFMTooltipModeActionTests {
                 message -> feedback.add(message.getString()), results::add);
 {% endif %}
 {% else %}
-{% if features.workspace_panels %}
+{% if features.dev_core %}
         final SFMClientActionSource source = new SFMClientActionSource(new SFMClientActionContext(null, hostCurrent::get, null),
                 message -> feedback.add(message.getString()));
 {% else %}
@@ -141,7 +141,7 @@ class SFMTooltipModeActionTests {
                 Arrays.stream(SFMTooltipModeService.Mode.values()).map(mode -> Map.entry(SFMTooltipModeAction.idFor(mode),
                         new SFMTooltipModeAction(mode, service))).toList());
         void run(SFMTooltipModeService.Mode mode) throws CommandSyntaxException { assertEquals(1, dispatcher.execute(command(mode), source)); }
-{% if features.structured_action_results %}
+{% if features.dev_119 %}
         void expectLast(String mode, boolean changed) {
             var result = results.get(results.size() - 1);
             assertEquals("sfm.tooltip.mode/1", result.schemaId());

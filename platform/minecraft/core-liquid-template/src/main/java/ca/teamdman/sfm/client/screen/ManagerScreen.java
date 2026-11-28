@@ -4,7 +4,7 @@ import ca.teamdman.sfm.SFM;
 import ca.teamdman.sfm.client.registry.SFMKeyMappings;
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.manager_editor_actions %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.action.SFMClientActionContext;
 import ca.teamdman.sfm.client.action.SFMClientActionExecutor;
 import ca.teamdman.sfm.client.action.SFMClientActionSource;
@@ -15,12 +15,12 @@ import ca.teamdman.sfm.client.screen.tick_graph.TickTimeGraphRenderState;
 import ca.teamdman.sfm.client.screen.widget.SFMButtonBuilder;
 {% case minecraft_version %}
 {% when "1.19.2" %}
-{% if features.manager_editor_actions %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.screen.widget.SFMActionButton;
 {% endif %}
 import ca.teamdman.sfm.client.screen.widget.SFMExtendedButtonWithTooltip;
 {% when "1.19.4" %}
-{% if features.manager_editor_actions %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.screen.widget.SFMActionButton;
 {% endif %}
 {% endcase %}
@@ -408,7 +408,7 @@ public class ManagerScreen extends AbstractContainerScreen<ManagerContainerMenu>
                    && editButton.visible) {
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.manager_editor_actions %}
+{% if features.dev_core %}
             invokeEditAction();
 {% else %}
             onEditButtonClicked();
@@ -523,7 +523,7 @@ public class ManagerScreen extends AbstractContainerScreen<ManagerContainerMenu>
         );
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.manager_editor_actions %}
+{% if features.dev_core %}
         editButton = this.addRenderableWidget(new SFMActionButton(
                 (this.width - this.imageWidth) / 2 - buttonWidth,
                 (this.height - this.imageHeight) / 2 + 16 + 50,
@@ -588,7 +588,7 @@ public class ManagerScreen extends AbstractContainerScreen<ManagerContainerMenu>
                         )
                         .build()
         );
-{% if features.dynamic_editor_picker %}
+{% if features.dev_119 %}
         this.addRenderableWidget(new SFMButtonBuilder()
                 .setPosition((this.width - this.imageWidth) / 2 - buttonWidth,
                         (this.height - this.imageHeight) / 2 + 98)
@@ -705,7 +705,7 @@ public class ManagerScreen extends AbstractContainerScreen<ManagerContainerMenu>
 
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.manager_editor_actions %}
+{% if features.dev_core %}
     public void openProgramEditorFromAction() {
 {% else %}
     private void onEditButtonClicked() {
@@ -723,7 +723,7 @@ public class ManagerScreen extends AbstractContainerScreen<ManagerContainerMenu>
 
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.manager_editor_actions %}
+{% if features.dev_core %}
     private void invokeEditAction() {
         try {
             SFMClientActionExecutor.execute(
@@ -1037,7 +1037,7 @@ public class ManagerScreen extends AbstractContainerScreen<ManagerContainerMenu>
         Duration peakTickTime = Duration.ZERO;
         for (int i = 0; i < menu.tickTimes.length; i++) {
             Duration candidate = menu.tickTimes[i];
-{% if features.tick_graph_null_safety %}
+{% if features.dev_core %}
             if (candidate != null && candidate.compareTo(peakTickTime) > 0) {
 {% else %}
             if (candidate.compareTo(peakTickTime) > 0) {
@@ -1137,7 +1137,7 @@ public class ManagerScreen extends AbstractContainerScreen<ManagerContainerMenu>
         for (int i = 0; i < menu.tickTimes.length; i++) {
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4", "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1" %}
-{% if features.tick_graph_null_safety %}
+{% if features.dev_core %}
             Duration tickTime = menu.tickTimes[i];
             if (tickTime == null) {
                 continue;
@@ -1150,7 +1150,7 @@ public class ManagerScreen extends AbstractContainerScreen<ManagerContainerMenu>
             int plotPosY = plotY + plotHeight - (int) (normalizedTickTime * plotHeight);
 {% when "26.1.2" %}
             Duration candidate = menu.tickTimes[i];
-{% if features.tick_graph_null_safety %}
+{% if features.dev_core %}
             if (candidate != null && candidate.compareTo(peakTickTime) > 0) {
 {% else %}
             if (candidate.compareTo(peakTickTime) > 0) {
@@ -1198,7 +1198,7 @@ public class ManagerScreen extends AbstractContainerScreen<ManagerContainerMenu>
                 && my - topPos >= plotY - 2
                 && my - topPos <= plotY + plotHeight + 2) {
 {% when "26.1.2" %}
-{% if features.tick_graph_null_safety %}
+{% if features.dev_core %}
             if (candidate != null
                 && mx - leftPos >= plotPosX - spaceBetweenPoints / 2
                 && mx - leftPos <= plotPosX + spaceBetweenPoints / 2
@@ -1244,7 +1244,7 @@ public class ManagerScreen extends AbstractContainerScreen<ManagerContainerMenu>
         // Draw the tick time text
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4", "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1" %}
-{% if features.tick_graph_null_safety %}
+{% if features.dev_core %}
         var format = new DecimalFormat("0.000"); // TODO: this should respect the user's locale
 {% else %}
         var format = new DecimalFormat("0.000");

@@ -1,49 +1,49 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 or targets.mc_1_21_1 %}
-{% project_file_if features.client_actions or targets.mc_1_21_1 %}
+{% project_file_if features.dev_core or targets.mc_1_21_1 %}
 {% project_file_if features.inspection_workspace or !targets.mc_1_21_1 %}
-{% project_file_if features.file_explorer or features.java_symbols or features.release_review or features.workspace_counterfactuals or targets.mc_1_21_1 %}
+{% project_file_if features.dev_explorer_editor or features.dev_119 or targets.mc_1_21_1 %}
 package ca.teamdman.sfm.client.action;
 
-{% if features.inspection_workspace or features.canvas_text_editor and features.editor_document_panels and features.workspace_panel_actions and features.workspace_panel_reopening %}
+{% if features.inspection_workspace or features.dev_core and features.dev_explorer_editor and features.dev_119 %}
 import ca.teamdman.sfm.SFM;
 {% endif %}
-{% if features.inspection_workspace or features.canvas_text_editor and features.editor_document_panels and features.workspace_panel_actions and features.workspace_panel_reopening %}
+{% if features.inspection_workspace or features.dev_core and features.dev_explorer_editor and features.dev_119 %}
 import ca.teamdman.sfm.client.explorer.SFMExplorerRuntime;
 {% endif %}
 import ca.teamdman.sfm.client.explorer.SFMPath;
 import ca.teamdman.sfm.client.explorer.SFMPathExpression;
-{% if features.canvas_text_editor and features.editor_document_panels and features.workspace_panel_actions and features.workspace_panel_reopening and features.workspace_counterfactuals %}
+{% if features.dev_core and features.dev_explorer_editor and features.dev_119 %}
 import ca.teamdman.sfm.client.history.workspace.SFMWorkspaceCounterfactualRuntime;
 {% endif %}
-{% if features.inspection_workspace or features.canvas_text_editor and features.editor_document_panels and features.workspace_panel_actions and features.workspace_panel_reopening %}
+{% if features.inspection_workspace or features.dev_core and features.dev_explorer_editor and features.dev_119 %}
 import ca.teamdman.sfm.client.registry.SFMTextEditors;
 {% endif %}
-{% if features.canvas_text_editor and features.editor_document_panels and features.workspace_panel_actions and features.workspace_panel_reopening and features.release_review %}
+{% if features.dev_core and features.dev_explorer_editor and features.dev_119 %}
 import ca.teamdman.sfm.client.review.release_review.SFMReleaseReviewExplorerRuntime;
 {% endif %}
-{% if features.inspection_workspace or features.canvas_text_editor and features.editor_document_panels and features.workspace_panel_actions and features.workspace_panel_reopening %}
+{% if features.inspection_workspace or features.dev_core and features.dev_explorer_editor and features.dev_119 %}
 import ca.teamdman.sfm.client.screen.explorer.SFMExplorerPanel;
 {% endif %}
-{% if features.inspection_workspace or features.canvas_text_editor and features.editor_document_panels and features.workspace_panel_actions and features.workspace_panel_reopening %}
+{% if features.inspection_workspace or features.dev_core and features.dev_explorer_editor and features.dev_119 %}
 import ca.teamdman.sfm.client.screen.explorer.SFMExplorerPreviewPlacement;
 {% endif %}
-{% if features.inspection_workspace or features.canvas_text_editor and features.editor_document_panels and features.workspace_panel_actions and features.workspace_panel_reopening %}
+{% if features.inspection_workspace or features.dev_core and features.dev_explorer_editor and features.dev_119 %}
 import ca.teamdman.sfm.client.screen.workspace.SFMScreenMultiplexer;
 {% endif %}
-{% if features.workspace_panels %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.screen.workspace.SFMWorkspacePanelId;
 {% endif %}
-{% if features.inspection_workspace or features.canvas_text_editor and features.editor_document_panels and features.workspace_panel_actions and features.workspace_panel_reopening %}
+{% if features.inspection_workspace or features.dev_core and features.dev_explorer_editor and features.dev_119 %}
 import ca.teamdman.sfm.client.text_editor.SFMTextDocumentSource;
 {% endif %}
-{% if features.inspection_workspace or features.canvas_text_editor and features.editor_document_panels and features.workspace_panel_actions and features.workspace_panel_reopening %}
+{% if features.inspection_workspace or features.dev_core and features.dev_explorer_editor and features.dev_119 %}
 import ca.teamdman.sfm.client.text_editor.SFMTextEditorPanelRecipe;
 {% endif %}
-{% if features.canvas_text_editor and features.editor_document_panels and features.workspace_panel_actions and features.workspace_panel_reopening and features.java_symbols %}
+{% if features.dev_core and features.dev_explorer_editor and features.dev_119 %}
 import ca.teamdman.sfm.client.symbol.SFMDefinitionNavigation;
 import ca.teamdman.sfm.client.symbol.SFMDefinitionResult;
 {% endif %}
-{% if features.java_symbols %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.symbol.SFMSymbolReferenceResultRepository;
 {% endif %}
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
@@ -52,7 +52,7 @@ import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.exceptions.SimpleCommandExceptionType;
 import net.minecraft.network.chat.Component;
-{% if features.inspection_workspace or features.canvas_text_editor and features.editor_document_panels and features.workspace_panel_actions and features.workspace_panel_reopening %}
+{% if features.inspection_workspace or features.dev_core and features.dev_explorer_editor and features.dev_119 %}
 import net.minecraft.resources.ResourceLocation;
 {% endif %}
 
@@ -75,7 +75,7 @@ public final class SFMPathOpenAction implements SFMClientAction<SFMClientActionC
 
     @Override
     public SFMClientActionRequirement<SFMClientActionContext> requirement() {
-{% if features.inspection_workspace or features.canvas_text_editor and features.editor_document_panels and features.workspace_panel_actions and features.workspace_panel_reopening %}
+{% if features.inspection_workspace or features.dev_core and features.dev_explorer_editor and features.dev_119 %}
         return context -> context.originatingHostIsCurrent().getAsBoolean()
                 ? SFMClientActionAvailability.available(context)
                 : SFMClientActionAvailability.unavailable(
@@ -87,7 +87,7 @@ public final class SFMPathOpenAction implements SFMClientAction<SFMClientActionC
 {% endif %}
     }
 
-{% if features.inspection_workspace or features.canvas_text_editor and features.editor_document_panels and features.workspace_panel_actions and features.workspace_panel_reopening %}
+{% if features.inspection_workspace or features.dev_core and features.dev_explorer_editor and features.dev_119 %}
     @Override
     public void configureCommandNode(LiteralArgumentBuilder<SFMClientActionSource> node) {
         RequiredArgumentBuilder<SFMClientActionSource, String> path = RequiredArgumentBuilder
@@ -109,19 +109,19 @@ public final class SFMPathOpenAction implements SFMClientAction<SFMClientActionC
         throw new SimpleCommandExceptionType(Component.literal("Provide one concrete resolver path")).create();
     }
 
-{% if features.inspection_workspace or features.canvas_text_editor and features.editor_document_panels and features.workspace_panel_actions and features.workspace_panel_reopening %}
+{% if features.inspection_workspace or features.dev_core and features.dev_explorer_editor and features.dev_119 %}
     private int invokeOpen(
             CommandContext<SFMClientActionSource> commandContext,
             SFMExplorerPreviewPlacement.Mode mode
     ) throws CommandSyntaxException {
         try {
             SFMPath path = concretePath(SFMCanonicalTokenArgument.get(commandContext, "concrete_path"));
-{% if features.java_symbols %}
+{% if features.dev_119 %}
             if (path.scheme().equals(SFMSymbolReferenceResultRepository.SCHEME)) {
                 return openReferenceLeaf(commandContext, path);
             }
 {% endif %}
-{% if features.workspace_counterfactuals %}
+{% if features.dev_119 %}
             if (path.scheme().equals(SFMWorkspaceCounterfactualRuntime.PATH_SCHEME)) {
                 int opened = SFMWorkspaceCounterfactualRuntime.get().openDocument(
                         commandContext.getSource().context(),
@@ -134,7 +134,7 @@ public final class SFMPathOpenAction implements SFMClientAction<SFMClientActionC
                 return opened;
             }
 {% endif %}
-{% if features.release_review %}
+{% if features.dev_119 %}
             if (path.scheme().equals(SFMReleaseReviewExplorerRuntime.PATH_SCHEME)) {
                 int opened = SFMReleaseReviewExplorerRuntime.get().openDocument(
                         commandContext.getSource().context(),
@@ -190,7 +190,7 @@ public final class SFMPathOpenAction implements SFMClientAction<SFMClientActionC
                         sourceExplorer.explorerId().value(),
                         mode,
                         panel,
-{% if features.workspace_panel_reopening %}
+{% if features.dev_119 %}
                         recipe
 {% else %}
                         null
@@ -201,7 +201,7 @@ public final class SFMPathOpenAction implements SFMClientAction<SFMClientActionC
                 OpenPanelAction.Direction direction = mode == SFMExplorerPreviewPlacement.Mode.ADJACENT
                         ? OpenPanelAction.Direction.RIGHT
                         : OpenPanelAction.Direction.FOCUSED;
-{% if features.workspace_panel_reopening %}
+{% if features.dev_119 %}
                 opened = OpenPanelAction.openPanel(actionContext, panel, direction, recipe);
 {% else %}
                 opened = OpenPanelAction.openPanel(actionContext, panel, direction);
@@ -226,7 +226,7 @@ public final class SFMPathOpenAction implements SFMClientAction<SFMClientActionC
     }
 {% endif %}
 
-{% if features.canvas_text_editor and features.editor_document_panels and features.workspace_panel_actions and features.workspace_panel_reopening and features.java_symbols %}
+{% if features.dev_core and features.dev_explorer_editor and features.dev_119 %}
     private int openReferenceLeaf(
             CommandContext<SFMClientActionSource> commandContext,
             SFMPath path
@@ -277,7 +277,7 @@ public final class SFMPathOpenAction implements SFMClientAction<SFMClientActionC
     }
 {% endif %}
 
-{% if features.workspace_panels %}
+{% if features.dev_core %}
     static Optional<SFMWorkspacePanelId> chooseReferenceNavigationPanel(
             boolean sourcePanelAvailable,
             SFMWorkspacePanelId sourcePanelId,
@@ -291,7 +291,7 @@ public final class SFMPathOpenAction implements SFMClientAction<SFMClientActionC
     }
 {% endif %}
 
-{% if features.java_symbols %}
+{% if features.dev_119 %}
     private static SFMPath referenceRoot(SFMPath path) {
         return SFMSymbolReferenceResultRepository.rootPath(
                 new SFMSymbolReferenceResultRepository.ResultId(path.authority())

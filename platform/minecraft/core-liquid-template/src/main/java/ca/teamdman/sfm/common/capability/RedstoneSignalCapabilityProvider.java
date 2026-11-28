@@ -1,12 +1,12 @@
 package ca.teamdman.sfm.common.capability;
 
-{% if features.redstone_live_read %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.common.block.BufferBlock;
 import ca.teamdman.sfm.common.util.SFMDirections;
 {% endif %}
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-{% if features.redstone_live_read %}
+{% if features.dev_119 %}
 import net.minecraft.util.Mth;
 {% endif %}
 {% case minecraft_version %}
@@ -22,7 +22,7 @@ import net.neoforged.neoforge.capabilities.IBlockCapabilityProvider;
 {% endcase %}
 import org.jetbrains.annotations.Nullable;
 
-{% if features.redstone_live_read %}
+{% if features.dev_119 %}
 /// Exposes a block's emitted signal as a live, read-only resource query.
 /// The network may cache the handler, but must never cache the measured strength.
 {% else %}
@@ -30,7 +30,7 @@ import org.jetbrains.annotations.Nullable;
 /// See {@link SFMBlockCapabilityProvider} for more information.
 /// This is the fallback provider for the "built-in" behaviour provided by the modding framework.
 {% endif %}
-{% if features.redstone_live_read %}
+{% if features.dev_119 %}
 public class RedstoneSignalCapabilityProvider implements SFMBlockCapabilityProvider<IRedstoneSignalStorage> {
 {% else %}
 {% case minecraft_version %}
@@ -40,7 +40,7 @@ public class RedstoneSignalCapabilityProvider implements SFMBlockCapabilityProvi
 public class RedstoneSignalCapabilityProvider implements SFMBlockCapabilityProvider<RedstoneSignalStorage> {
 {% endcase %}
 {% endif %}
-{% if features.redstone_live_read %}
+{% if features.dev_119 %}
     @Override
     public int priority() {
         // Actual stored redstone (such as a buffer capability) takes precedence
@@ -55,7 +55,7 @@ public class RedstoneSignalCapabilityProvider implements SFMBlockCapabilityProvi
     }
 
     @Override
-{% if features.redstone_live_read %}
+{% if features.dev_119 %}
     public SFMBlockCapabilityResult<IRedstoneSignalStorage> getCapability(
             SFMBlockCapabilityKind<IRedstoneSignalStorage> capabilityKind,
 {% else %}
@@ -79,7 +79,7 @@ public class RedstoneSignalCapabilityProvider implements SFMBlockCapabilityProvi
             @Nullable BlockEntity blockEntity,
             @Nullable Direction direction
     ) {
-{% if features.redstone_live_read %}
+{% if features.dev_119 %}
         // An occupied buffer can temporarily hide its redstone capability.
         // Do not cache a world-signal fallback that would hide later storage.
         if (state.getBlock() instanceof BufferBlock) return SFMBlockCapabilityResult.empty();
@@ -123,7 +123,7 @@ public class RedstoneSignalCapabilityProvider implements SFMBlockCapabilityProvi
     }
 
 {% endcase %}
-{% if features.redstone_live_read %}
+{% if features.dev_119 %}
 
     private record WorldSignal(
             LevelAccessor level,

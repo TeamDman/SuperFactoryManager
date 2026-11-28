@@ -109,7 +109,7 @@ public class RecipesGameTest extends SFMGameTestDefinition {
         exemptions.put(SFMItems.BUFFER, "buffer item is WIP");
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.packet_values %}
+{% if features.dev_119 %}
         exemptions.put(SFMItems.PACKET, "data packets are created by computation, touch events and authorised packet delivery");
 {% endif %}
 {% endcase %}

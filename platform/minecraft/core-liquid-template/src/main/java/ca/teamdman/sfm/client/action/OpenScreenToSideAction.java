@@ -1,9 +1,9 @@
 {% project_file_unless targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.workspace_legacy_open_action %}
+{% project_file_if features.dev_legacy_review %}
 package ca.teamdman.sfm.client.action;
 
 import ca.teamdman.sfm.client.registry.SFMClientScreenTypes;
-{% if features.command_palette %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.screen.SFMCommandPaletteScreen;
 {% endif %}
 import ca.teamdman.sfm.client.screen.workspace.SFMClientScreenType;
@@ -108,7 +108,7 @@ public final class OpenScreenToSideAction implements SFMClientAction<SFMClientAc
         SFMClientActionContext actionContext = commandContext.getSource().context();
         @Nullable Screen origin = actionContext.originatingHost() instanceof Screen screen ? screen : null;
         Minecraft minecraft = Minecraft.getInstance();
-{% if features.command_palette %}
+{% if features.dev_core %}
         if (minecraft.screen instanceof SFMCommandPaletteScreen palette) {
             palette.onClose();
         }

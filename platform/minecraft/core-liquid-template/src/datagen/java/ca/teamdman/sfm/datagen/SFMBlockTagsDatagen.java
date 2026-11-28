@@ -64,7 +64,7 @@ public class SFMBlockTagsDatagen extends MCVersionAgnosticBlockTagsDataGen {
 {% case minecraft_version %}
 {% when "26.1.2" %}
 {% else %}
-{% if features.client_manager %}
+{% if features.dev_119 %}
                 .add(SFMBlocks.CLIENT_MANAGER.get())
 {% endif %}
 {% endcase %}
@@ -72,7 +72,7 @@ public class SFMBlockTagsDatagen extends MCVersionAgnosticBlockTagsDataGen {
 {% case minecraft_version %}
 {% when "26.1.2" %}
 {% else %}
-{% if features.touch_display %}
+{% if features.dev_119 %}
                 .add(SFMBlocks.TOUCH_DISPLAY.get())
 {% endif %}
 {% endcase %}

@@ -7,7 +7,7 @@ import ca.teamdman.sfm.client.text_editor.ISFMTextEditorRegistration;
 import ca.teamdman.sfm.client.text_editor.SFMTextEditScreenV1Registration;
 import ca.teamdman.sfm.client.text_editor.SFMTextEditScreenV2Registration;
 {% endcase %}
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
 import ca.teamdman.sfm.client.text_editor.SFMTextEditorV3Registration;
@@ -61,7 +61,7 @@ public class SFMTextEditors {
             SFMTextEditScreenV2Registration::new
     );
 
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
     public static final SFMRegistryObject<ISFMTextEditorRegistration, SFMTextEditorV3Registration> V3 = REGISTERER.register(

@@ -1,7 +1,7 @@
 package ca.teamdman.sfm.common.event_bus;
 
 import ca.teamdman.sfm.SFM;
-{% if features.mod_event_filtering %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.common.compat.SFMModCompat;
 {% endif %}
 import ca.teamdman.sfm.common.util.SFMAnnotationUtils;
@@ -40,7 +40,7 @@ public class SFMAutomaticEventSubscriber {
 
                     return sides.contains(SFMDist.current());
                 })
-{% if features.mod_event_filtering %}
+{% if features.dev_core %}
                 .filter(annotationData -> {
                     String requiredModId = annotationData.getString("requiredModId", "");
                     return requiredModId.isEmpty() || SFMModCompat.isModLoaded(requiredModId);

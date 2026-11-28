@@ -1,20 +1,20 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_actions and features.java_symbols %}
+{% project_file_if features.dev_core and features.dev_119 %}
 package ca.teamdman.sfm.client.action;
 
-{% if features.keyboard_profiles %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.keybinding.SFMKeyBinding;
 {% endif %}
-{% if features.keyboard_profiles %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.keybinding.SFMKeyBindingDefaults;
 {% endif %}
-{% if features.keyboard_profiles %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.keybinding.SFMKeyModifier;
 {% endif %}
-{% if features.keyboard_profiles %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.registry.SFMKeyboardUsageSituations;
 {% endif %}
-{% if features.editor_document_panels %}
+{% if features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.screen.text_editor.SFMTextDocumentPanelState;
 import ca.teamdman.sfm.client.screen.workspace.SFMScreenMultiplexer;
 import ca.teamdman.sfm.client.screen.workspace.SFMScreenPanel;
@@ -25,14 +25,14 @@ import ca.teamdman.sfm.client.text_editor.SFMTextDocumentSnapshot;
 import com.mojang.blaze3d.vertex.PoseStack;
 {% endif %}
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
-{% if features.editor_document_panels %}
+{% if features.dev_explorer_editor %}
 import net.minecraft.client.Minecraft;
 {% endif %}
-{% if features.editor_document_panels %}
+{% if features.dev_explorer_editor %}
 import net.minecraft.network.chat.Component;
 {% endif %}
 import org.junit.jupiter.api.Test;
-{% if features.keyboard_profiles %}
+{% if features.dev_core %}
 import org.lwjgl.glfw.GLFW;
 {% endif %}
 
@@ -40,10 +40,10 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
-{% if features.editor_document_panels %}
+{% if features.dev_explorer_editor %}
 import java.util.Optional;
 {% endif %}
-{% if features.keyboard_profiles %}
+{% if features.dev_core %}
 import java.util.Set;
 {% endif %}
 
@@ -65,20 +65,20 @@ class SFMSymbolContextActionTests {
         assertEquals("sfm:symbol/references/open", SFMFindReferencesAction.ID.toString());
         assertNotNull(builder.build().getCommand());
         assertFalse(action.requirement().resolve(
-{% if features.workspace_panels %}
+{% if features.dev_core %}
                 new SFMClientActionContext(null, () -> true, null)).isAvailable());
 {% else %}
                 new SFMClientActionContext(null, () -> true)).isAvailable());
 {% endif %}
         assertFalse(action.requirement().resolve(
-{% if features.workspace_panels %}
+{% if features.dev_core %}
                 new SFMClientActionContext(null, () -> false, null)).isAvailable());
 {% else %}
                 new SFMClientActionContext(null, () -> false)).isAvailable());
 {% endif %}
 
-{% if features.editor_document_panels %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions or features.workspace_panel_reopening %}
+{% if features.dev_explorer_editor %}
+{% if features.dev_119 %}
         DocumentPanel document = new DocumentPanel();
         SFMScreenMultiplexer workspace = headlessWorkspace(document);
         assertTrue(action.requirement().resolve(SFMClientActionContext.create(workspace, () -> true)).isAvailable());
@@ -87,7 +87,7 @@ class SFMSymbolContextActionTests {
         assertFalse(action.requirement().resolve(
                 SFMClientActionContext.create(nonEditor, () -> true)).isAvailable());
 {% else %}
-{% if features.workspace_toast_path_actions and features.workspace_notifications %}
+{% if features.dev_119 %}
         DocumentPanel document = new DocumentPanel();
         SFMScreenMultiplexer workspace = headlessWorkspace(document);
         assertTrue(action.requirement().resolve(SFMClientActionContext.create(workspace, () -> true)).isAvailable());
@@ -100,7 +100,7 @@ class SFMSymbolContextActionTests {
 {% endif %}
     }
 
-{% if features.keyboard_profiles %}
+{% if features.dev_core %}
     @Test
     void altF7IsTheSingleTextEditorScopedDefaultForPersistentReferences() {
         List<SFMKeyBinding> bindings = SFMKeyBindingDefaults.definitions().stream()
@@ -118,7 +118,7 @@ class SFMSymbolContextActionTests {
     @Test
     void altEnterAndRightClickUseTheSameOfferAndOfferOrdersDefinitionBeforeReferences()
             throws IOException {
-{% if features.keyboard_profiles %}
+{% if features.dev_core %}
         List<SFMKeyBinding> offerBindings = SFMKeyBindingDefaults.definitions().stream()
                 .filter(binding -> binding.commandDraft().equals(OFFER_COMMAND))
                 .toList();
@@ -127,10 +127,10 @@ class SFMSymbolContextActionTests {
         assertEquals(Set.of(SFMKeyModifier.ALT), offerBindings.get(0).sequence().strokes().get(0).modifiers());
 
 {% endif %}
-{% if features.editor_document_panels and features.canvas_text_editor %}
+{% if features.dev_explorer_editor and features.dev_core %}
         String panelSource = Files.readString(source(
                 "ca/teamdman/sfm/client/screen/text_editor/SFMTextEditorPanel.java"));
-{% if features.context_actions %}
+{% if features.dev_119 %}
         assertTrue(panelSource.contains("executeEditorAction(SFMContextActionsOpenAction.ID)"),
                 "right-click must invoke the same constrained action surface as Alt+Enter");
 {% endif %}
@@ -138,7 +138,7 @@ class SFMSymbolContextActionTests {
                 "Ctrl+click must invoke definition through the typed panel-action seam");
 
 {% endif %}
-{% if features.context_actions and features.editor_documents %}
+{% if features.dev_119 and features.dev_explorer_editor %}
         String actionSource = Files.readString(source(
                 "ca/teamdman/sfm/client/context/SFMJavaSymbolContextActionProvider.java"));
         int definition = actionSource.indexOf("SFMActionChoice.invoke(SFMJumpToDefinitionAction.ID, \"\")");
@@ -153,10 +153,10 @@ class SFMSymbolContextActionTests {
         String source = Files.readString(source("ca/teamdman/sfm/client/action/SFMSymbolActions.java"));
         assertEquals(1, occurrences(source, "register(\"symbol/definition/open\""));
         assertEquals(1, occurrences(source, "register(\"symbol/references/open\""));
-{% if features.context_actions %}
+{% if features.dev_119 %}
         assertEquals(1, occurrences(source, "register(\"context/actions/open\""));
 {% endif %}
-{% if features.editor_documents and features.workspace_panels %}
+{% if features.dev_explorer_editor and features.dev_core %}
         assertEquals(7, occurrences(source, "copy(SFMSymbolInspectionFormatters.Projection."));
 {% endif %}
 
@@ -184,7 +184,7 @@ class SFMSymbolContextActionTests {
         return count;
     }
 
-{% if features.editor_document_panels %}
+{% if features.dev_explorer_editor %}
     private static SFMScreenMultiplexer headlessWorkspace(SFMScreenPanel panel) {
         try {
             java.lang.reflect.Field unsafeField = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");

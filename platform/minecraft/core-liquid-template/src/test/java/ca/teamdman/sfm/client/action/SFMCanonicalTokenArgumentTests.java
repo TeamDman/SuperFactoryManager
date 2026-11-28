@@ -1,6 +1,6 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_actions %}
-{% project_file_if features.client_program_consent or features.keyboard_profiles or features.review_sessions or features.route_comparison or features.trajectory_panels or features.workspace_counterfactuals %}
+{% project_file_if features.dev_core %}
+{% project_file_if features.dev_119 or features.dev_core %}
 package ca.teamdman.sfm.client.action;
 
 import com.mojang.brigadier.StringReader;

@@ -1,5 +1,5 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.explorer_navigation %}
+{% project_file_if features.dev_explorer_editor %}
 package ca.teamdman.sfm.client.screen.explorer;
 
 import ca.teamdman.sfm.client.explorer.*;
@@ -14,7 +14,7 @@ class SFMExplorerNavigationChoicesTests {
                 .resolve(relative).toAbsolutePath().normalize());
     }
 
-{% if features.workspace_panel_actions %}
+{% if features.dev_119 %}
     @Test void nativeRootOffersDistinctReplaceAddAndRefresh() {
         var root=fixturePath("fixture/child");
         var session=new SFMExplorerSession(new SFMExplorerId("navigation-test"),root,new SFMSelectionRepository());
@@ -30,7 +30,7 @@ class SFMExplorerNavigationChoicesTests {
                 .anyMatch(c->c.command().contains("sfm:explorer/root/add ") && c.command().endsWith("/nested")));
     }
 {% endif %}
-{% if features.workspace_panel_actions %}
+{% if features.dev_119 %}
     @Test void mountedFileCanReplaceOrJoinTheCurrentRootSetWithoutPretendingToBeADirectory() {
         var root=fixturePath("fixture");
         var mountedPath=fixturePath("fixture/review.sfm-review.json");

@@ -14,10 +14,10 @@ public record ProblemTracker(HashSet<TranslatableContents> problems) {
 
     public AddProblemResult add(TranslatableContents problem) {
         int size = problems.size();
-{% if features.unloaded_config_defaults %}
+{% if features.dev_119 %}
         int maxProblems = SFMConfig.getOrDefault(SFMConfig.SERVER_CONFIG.maxDiskProblems);
 {% endif %}
-{% if features.unloaded_config_defaults %}
+{% if features.dev_119 %}
         if (size >= maxProblems) {
 {% else %}
         if (size >= SFMConfig.SERVER_CONFIG.maxDiskProblems.get()) {
@@ -25,7 +25,7 @@ public record ProblemTracker(HashSet<TranslatableContents> problems) {
             return AddProblemResult.TOO_MANY_PROBLEMS;
         }
         problems.add(problem);
-{% if features.unloaded_config_defaults %}
+{% if features.dev_119 %}
         if (size < maxProblems) {
 {% else %}
         if (size < SFMConfig.SERVER_CONFIG.maxDiskProblems.get()) {
@@ -37,7 +37,7 @@ public record ProblemTracker(HashSet<TranslatableContents> problems) {
     }
 
     public boolean isSaturated() {
-{% if features.unloaded_config_defaults %}
+{% if features.dev_119 %}
         return problems.size() >= SFMConfig.getOrDefault(SFMConfig.SERVER_CONFIG.maxDiskProblems);
 {% else %}
         return problems.size() >= SFMConfig.SERVER_CONFIG.maxDiskProblems.get();

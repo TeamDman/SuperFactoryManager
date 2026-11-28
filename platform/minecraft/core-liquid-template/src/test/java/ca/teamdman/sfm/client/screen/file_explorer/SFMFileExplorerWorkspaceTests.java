@@ -1,6 +1,6 @@
-{% project_file_if features.file_explorer or targets.mc_1_20 or targets.mc_1_20_1 or targets.mc_1_20_2 or targets.mc_1_20_3 or targets.mc_1_20_4 or targets.mc_1_21_0 or targets.mc_1_21_1 or targets.mc_26_1_2 %}
-{% project_file_if features.legacy_file_explorer or targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.workspace_panels %}
+{% project_file_if features.dev_explorer_editor or targets.mc_1_20 or targets.mc_1_20_1 or targets.mc_1_20_2 or targets.mc_1_20_3 or targets.mc_1_20_4 or targets.mc_1_21_0 or targets.mc_1_21_1 or targets.mc_26_1_2 %}
+{% project_file_if features.dev_legacy_review or targets.mc_1_19_2 or targets.mc_1_19_4 %}
+{% project_file_if features.dev_core %}
 package ca.teamdman.sfm.client.screen.file_explorer;
 
 import ca.teamdman.sfm.client.screen.workspace.SFMScreenPanelBounds;
@@ -8,10 +8,10 @@ import ca.teamdman.sfm.client.screen.workspace.SFMWorkspaceLayout;
 import ca.teamdman.sfm.client.screen.workspace.SFMWorkspacePanelContext;
 import ca.teamdman.sfm.client.screen.workspace.SFMWorkspacePanelIntentDispatcher;
 import org.junit.jupiter.api.Test;
-{% if features.workspace_panel_reopening %}
+{% if features.dev_119 %}
 import org.junit.jupiter.api.io.TempDir;
 {% endif %}
-{% if features.workspace_panel_reopening %}
+{% if features.dev_119 %}
 import java.nio.file.Files;
 import java.nio.file.Path;
 {% endif %}
@@ -20,16 +20,16 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-{% if features.workspace_panel_reopening %}
+{% if features.dev_119 %}
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 {% endif %}
 import static org.junit.jupiter.api.Assertions.assertSame;
-{% if features.workspace_panel_reopening %}
+{% if features.dev_119 %}
 import static org.junit.jupiter.api.Assertions.assertTrue;
 {% endif %}
 
 class SFMFileExplorerWorkspaceTests {
-{% if features.workspace_panel_reopening %}
+{% if features.dev_119 %}
     @TempDir Path temp;
 
 {% endif %}
@@ -80,7 +80,7 @@ class SFMFileExplorerWorkspaceTests {
         assertEquals("two.txt", viewer.path());
         assertEquals("replacement", viewer.text());
     }
-{% if features.workspace_panel_reopening %}
+{% if features.dev_119 %}
 
     @Test
     void typedSourceRecipeSharesOnlyImmutableRootAddressAndRebuildsExplorerState() throws Exception {

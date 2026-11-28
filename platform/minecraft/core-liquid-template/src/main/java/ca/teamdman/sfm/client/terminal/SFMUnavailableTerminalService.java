@@ -1,5 +1,5 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.terminal_properties %}
+{% project_file_if features.dev_119 %}
 package ca.teamdman.sfm.client.terminal;
 
 import java.net.InetSocketAddress;
@@ -19,13 +19,13 @@ final class SFMUnavailableTerminalService implements SFMTerminalRemoteService {
     @Override public boolean isConnecting() { return false; }
     @Override public Optional<String> failureMessage() { return Optional.of(failure); }
     @Override public boolean resize(int columns, int rows) { return false; }
-{% if features.terminal_keyboard_input %}
+{% if features.dev_119 %}
     @Override public boolean sendKey(int keyCode, int modifiers, boolean pressed, boolean repeat) { return false; }
 {% endif %}
-{% if features.terminal_keyboard_input %}
+{% if features.dev_119 %}
     @Override public boolean sendText(String text) { return false; }
 {% endif %}
-{% if features.terminal_keyboard_input %}
+{% if features.dev_119 %}
     @Override public boolean sendMouse(int x, int y, int buttons, int button, boolean pressed, boolean motion,
                                        int wheelX, int wheelY) { return false; }
 {% endif %}

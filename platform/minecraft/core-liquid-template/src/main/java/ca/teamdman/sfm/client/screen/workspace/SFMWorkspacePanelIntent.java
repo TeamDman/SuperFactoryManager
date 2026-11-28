@@ -1,7 +1,7 @@
-{% project_file_if features.workspace_panels %}
+{% project_file_if features.dev_core %}
 package ca.teamdman.sfm.client.screen.workspace;
 
-{% if features.workspace_panel_reopening %}
+{% if features.dev_119 %}
 import org.jetbrains.annotations.Nullable;
 
 {% endif %}
@@ -12,18 +12,18 @@ public sealed interface SFMWorkspacePanelIntent {
     record Close() implements SFMWorkspacePanelIntent {
     }
 
-{% if features.workspace_panel_metadata or features.workspace_panel_reopening %}
+{% if features.dev_explorer_editor or features.dev_119 %}
     record OpenToSide(
             SFMWorkspaceSide side,
             SFMScreenPanel panel,
-{% if features.workspace_panel_metadata %}
-{% if features.workspace_panel_reopening %}
+{% if features.dev_explorer_editor %}
+{% if features.dev_119 %}
             SFMWorkspacePanelMetadata metadata,
 {% else %}
             SFMWorkspacePanelMetadata metadata
 {% endif %}
 {% endif %}
-{% if features.workspace_panel_reopening %}
+{% if features.dev_119 %}
             @Nullable SFMPanelReopenRecipe reopenRecipe
 {% endif %}
     ) implements SFMWorkspacePanelIntent {
@@ -36,15 +36,15 @@ public sealed interface SFMWorkspacePanelIntent {
         public OpenToSide {
             Objects.requireNonNull(side);
             Objects.requireNonNull(panel);
-{% if features.workspace_panel_metadata %}
+{% if features.dev_explorer_editor %}
             Objects.requireNonNull(metadata);
 {% endif %}
         }
-{% if features.workspace_panel_metadata or features.workspace_panel_reopening %}
+{% if features.dev_explorer_editor or features.dev_119 %}
 
         public OpenToSide(SFMWorkspaceSide side, SFMScreenPanel panel) {
-{% if features.workspace_panel_metadata %}
-{% if features.workspace_panel_reopening %}
+{% if features.dev_explorer_editor %}
+{% if features.dev_119 %}
             this(side, panel, SFMWorkspacePanelMetadata.ordinary(), null);
 {% else %}
             this(side, panel, SFMWorkspacePanelMetadata.ordinary());
@@ -54,8 +54,8 @@ public sealed interface SFMWorkspacePanelIntent {
 {% endif %}
         }
 {% endif %}
-{% if features.workspace_panel_metadata %}
-{% if features.workspace_panel_reopening %}
+{% if features.dev_explorer_editor %}
+{% if features.dev_119 %}
 
         public OpenToSide(
                 SFMWorkspaceSide side,
@@ -68,17 +68,17 @@ public sealed interface SFMWorkspacePanelIntent {
 {% endif %}
     }
 
-{% if features.workspace_panel_metadata or features.workspace_panel_reopening %}
+{% if features.dev_explorer_editor or features.dev_119 %}
     record OpenAsTab(
             SFMScreenPanel panel,
-{% if features.workspace_panel_metadata %}
-{% if features.workspace_panel_reopening %}
+{% if features.dev_explorer_editor %}
+{% if features.dev_119 %}
             SFMWorkspacePanelMetadata metadata,
 {% else %}
             SFMWorkspacePanelMetadata metadata
 {% endif %}
 {% endif %}
-{% if features.workspace_panel_reopening %}
+{% if features.dev_119 %}
             @Nullable SFMPanelReopenRecipe reopenRecipe
 {% endif %}
     ) implements SFMWorkspacePanelIntent {
@@ -89,15 +89,15 @@ public sealed interface SFMWorkspacePanelIntent {
 {% endif %}
         public OpenAsTab {
             Objects.requireNonNull(panel);
-{% if features.workspace_panel_metadata %}
+{% if features.dev_explorer_editor %}
             Objects.requireNonNull(metadata);
 {% endif %}
         }
-{% if features.workspace_panel_metadata or features.workspace_panel_reopening %}
+{% if features.dev_explorer_editor or features.dev_119 %}
 
         public OpenAsTab(SFMScreenPanel panel) {
-{% if features.workspace_panel_metadata %}
-{% if features.workspace_panel_reopening %}
+{% if features.dev_explorer_editor %}
+{% if features.dev_119 %}
             this(panel, SFMWorkspacePanelMetadata.ordinary(), null);
 {% else %}
             this(panel, SFMWorkspacePanelMetadata.ordinary());
@@ -107,8 +107,8 @@ public sealed interface SFMWorkspacePanelIntent {
 {% endif %}
         }
 {% endif %}
-{% if features.workspace_panel_metadata %}
-{% if features.workspace_panel_reopening %}
+{% if features.dev_explorer_editor %}
+{% if features.dev_119 %}
 
         public OpenAsTab(SFMScreenPanel panel, SFMWorkspacePanelMetadata metadata) {
             this(panel, metadata, null);
@@ -116,7 +116,7 @@ public sealed interface SFMWorkspacePanelIntent {
 {% endif %}
 {% endif %}
     }
-{% if features.workspace_stack_controls %}
+{% if features.dev_explorer_editor %}
 
     record Move(SFMWorkspaceSide side) implements SFMWorkspacePanelIntent {
         public Move {

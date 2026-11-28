@@ -1,9 +1,9 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.workspace_counterfactuals %}
+{% project_file_if features.dev_119 %}
 package ca.teamdman.sfm.client.history.workspace;
 
-{% if features.workspace_panel_actions %}
-{% if features.editor_document_panels %}
+{% if features.dev_119 %}
+{% if features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.action.SFMClientActionContext;
 {% endif %}
 {% endif %}
@@ -13,36 +13,36 @@ import ca.teamdman.sfm.client.explorer.SFMPath;
 import ca.teamdman.sfm.client.explorer.lazy.SFMExplorerEntry;
 import ca.teamdman.sfm.client.explorer.lazy.SFMInMemoryTextExplorerResolver;
 import ca.teamdman.sfm.client.history.SFMHistoryGraphRuntime;
-{% if features.workspace_panels %}
-{% if features.editor_document_panels %}
-{% if features.client_properties %}
+{% if features.dev_core %}
+{% if features.dev_explorer_editor %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.history.chamber.SFMChamberAmbientCheckoutProbe;
 import ca.teamdman.sfm.client.screen.explorer.SFMExplorerPanel;
 {% endif %}
 {% endif %}
 {% endif %}
-{% if features.workspace_panel_actions %}
-{% if features.editor_document_panels %}
-{% if features.canvas_text_editor %}
+{% if features.dev_119 %}
+{% if features.dev_explorer_editor %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.screen.explorer.SFMExplorerPreviewPlacement;
 import ca.teamdman.sfm.client.screen.history.workspace.SFMWorkspaceCounterfactualDocumentPanel;
 {% endif %}
 {% endif %}
 {% endif %}
-{% if features.workspace_panels %}
-{% if features.editor_document_panels %}
+{% if features.dev_core %}
+{% if features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.screen.history.workspace.SFMWorkspaceCounterfactualExplorerPanel;
 {% endif %}
 {% endif %}
-{% if features.workspace_panel_actions %}
-{% if features.editor_document_panels %}
+{% if features.dev_119 %}
+{% if features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.screen.workspace.SFMScreenMultiplexer;
 import ca.teamdman.sfm.client.screen.workspace.SFMWorkspacePanelId;
 {% endif %}
 {% endif %}
-{% if features.workspace_panels %}
-{% if features.editor_document_panels %}
-{% if features.client_properties %}
+{% if features.dev_core %}
+{% if features.dev_explorer_editor %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.properties.SFMProperties;
 {% endif %}
 {% endif %}
@@ -102,9 +102,9 @@ public final class SFMWorkspaceCounterfactualRuntime {
         return INSTANCE;
     }
 
-{% if features.workspace_panels %}
-{% if features.editor_document_panels %}
-{% if features.client_properties %}
+{% if features.dev_core %}
+{% if features.dev_explorer_editor %}
+{% if features.dev_core %}
     /** Creates a fresh fixture and returns its ordinary explorer wrapped only for episode observation. */
     public synchronized SFMWorkspaceCounterfactualExplorerPanel openScene() {
         SFMExplorerRuntime explorerRuntime = SFMExplorerRuntime.get();
@@ -197,9 +197,9 @@ public final class SFMWorkspaceCounterfactualRuntime {
         return List.copyOf(results);
     }
 
-{% if features.workspace_panel_actions %}
-{% if features.editor_document_panels %}
-{% if features.canvas_text_editor %}
+{% if features.dev_119 %}
+{% if features.dev_explorer_editor %}
+{% if features.dev_core %}
     public int openDocument(
             SFMClientActionContext actionContext,
             SFMPath path,

@@ -1,54 +1,54 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.editor_documents and features.game_puppet_runtime %}
-{% project_file_if features.context_actions or features.java_symbols or features.spatial_coverage %}
+{% project_file_if features.dev_explorer_editor and features.dev_core %}
+{% project_file_if features.dev_119 %}
 package ca.teamdman.sfm.gametest.puppet.action;
 
 import ca.teamdman.sfm.client.context.SFMContextContribution;
 import ca.teamdman.sfm.client.context.SFMContextDocumentProjection;
 import ca.teamdman.sfm.client.context.SFMContextOriginId;
-{% if features.editor_document_panels and features.canvas_text_editor %}
+{% if features.dev_explorer_editor and features.dev_core %}
 import ca.teamdman.sfm.client.screen.SFMDrawCanvasDocumentIndex;
 {% endif %}
-{% if features.editor_document_panels and features.canvas_text_editor %}
+{% if features.dev_explorer_editor and features.dev_core %}
 import ca.teamdman.sfm.client.screen.SFMDrawCanvasModel;
 {% endif %}
-{% if features.editor_document_panels and features.canvas_text_editor %}
+{% if features.dev_explorer_editor and features.dev_core %}
 import ca.teamdman.sfm.client.screen.SFMDrawCanvasPerformanceTracker;
 {% endif %}
-{% if features.editor_document_panels and features.canvas_text_editor %}
+{% if features.dev_explorer_editor and features.dev_core %}
 import ca.teamdman.sfm.client.screen.SFMDrawCanvasScreen;
 {% endif %}
-{% if features.file_explorer and features.workspace_panels %}
+{% if features.dev_explorer_editor and features.dev_core %}
 import ca.teamdman.sfm.client.screen.explorer.SFMExplorerPanel;
 {% endif %}
-{% if features.editor_document_panels %}
+{% if features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.screen.text_editor.SFMDeferredTextEditorPanel;
 {% endif %}
-{% if features.editor_document_panels %}
+{% if features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.screen.text_editor.SFMTextDocumentPanelState;
 {% endif %}
-{% if features.editor_document_panels %}
+{% if features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.screen.text_editor.SFMTextEditorPanel;
 {% endif %}
-{% if features.workspace_panels %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.screen.workspace.SFMScreenMultiplexer;
 {% endif %}
-{% if features.workspace_panels %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.screen.workspace.SFMScreenPanelBounds;
 {% endif %}
-{% if features.workspace_panels %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.screen.workspace.SFMWorkspacePanelId;
 {% endif %}
-{% if features.spatial_coverage %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.semantic.SFMSpatialCoverageService;
 {% endif %}
-{% if features.spatial_coverage %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.semantic.SFMSpatialSemanticContract;
 {% endif %}
-{% if features.java_symbols %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.symbol.SFMSymbolHoverIdentity;
 {% endif %}
-{% if features.java_symbols %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.symbol.SFMSymbolHoverStateMachine;
 {% endif %}
 import ca.teamdman.sfm.client.text_editor.SFMTextDocumentRange;
@@ -56,10 +56,10 @@ import ca.teamdman.sfm.client.text_editor.SFMTextDocumentSelection;
 import ca.teamdman.sfm.client.text_editor.SFMTextDocumentSnapshot;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
-{% if features.editor_document_panels and features.canvas_text_editor %}
+{% if features.dev_explorer_editor and features.dev_core %}
 import net.minecraft.client.Minecraft;
 {% endif %}
-{% if features.editor_document_panels and features.canvas_text_editor %}
+{% if features.dev_explorer_editor and features.dev_core %}
 import net.minecraft.client.gui.screens.Screen;
 {% endif %}
 
@@ -73,7 +73,7 @@ import java.util.Optional;
 
 /** C-11-only live probes; no production behavior depends on these reflective witnesses. */
 final class C11SourceNavigationPuppetProbe {
-{% if features.editor_document_panels and features.canvas_text_editor and features.java_symbols %}
+{% if features.dev_explorer_editor and features.dev_core and features.dev_119 %}
     record Pointer(
             double canvasX,
             double canvasY,
@@ -88,7 +88,7 @@ final class C11SourceNavigationPuppetProbe {
         }
     }
 {% endif %}
-{% if features.java_symbols %}
+{% if features.dev_119 %}
 
     record Hover(
             SFMSymbolHoverStateMachine.Snapshot snapshot,
@@ -103,7 +103,7 @@ final class C11SourceNavigationPuppetProbe {
         }
     }
 {% endif %}
-{% if features.spatial_coverage %}
+{% if features.dev_119 %}
 
     record SpatialWitness(
             SFMSpatialSemanticContract.SnapshotIdentity snapshot,
@@ -123,39 +123,39 @@ final class C11SourceNavigationPuppetProbe {
     }
 {% endif %}
 
-{% if features.editor_document_panels %}
+{% if features.dev_explorer_editor %}
     private static final Field DEFERRED_DELEGATE = field(SFMDeferredTextEditorPanel.class, "delegate");
 {% endif %}
-{% if features.editor_document_panels and features.canvas_text_editor %}
+{% if features.dev_explorer_editor and features.dev_core %}
     private static final Field EDITOR_SCREEN = field(SFMTextEditorPanel.class, "screen");
 {% endif %}
-{% if features.editor_document_panels and features.java_symbols %}
+{% if features.dev_explorer_editor and features.dev_119 %}
     private static final Field EDITOR_SYMBOL_HOVER = field(SFMTextEditorPanel.class, "symbolHover");
 {% endif %}
-{% if features.editor_document_panels and features.java_symbols %}
+{% if features.dev_explorer_editor and features.dev_119 %}
     private static final Field EDITOR_LINK_CURSOR = field(SFMTextEditorPanel.class, "linkCursor");
 {% endif %}
-{% if features.editor_document_panels and features.canvas_text_editor %}
+{% if features.dev_explorer_editor and features.dev_core %}
     private static final Field DRAW_MODEL = field(SFMDrawCanvasScreen.class, "model");
 {% endif %}
-{% if features.editor_document_panels and features.canvas_text_editor %}
+{% if features.dev_explorer_editor and features.dev_core %}
     private static final Field DRAW_CAMERA_X = field(SFMDrawCanvasScreen.class, "cameraX");
 {% endif %}
-{% if features.editor_document_panels and features.canvas_text_editor %}
+{% if features.dev_explorer_editor and features.dev_core %}
     private static final Field DRAW_CAMERA_Y = field(SFMDrawCanvasScreen.class, "cameraY");
 {% endif %}
-{% if features.editor_document_panels and features.canvas_text_editor %}
+{% if features.dev_explorer_editor and features.dev_core %}
     private static final Field DRAW_ZOOM = field(SFMDrawCanvasScreen.class, "zoom");
 {% endif %}
-{% if features.editor_document_panels and features.canvas_text_editor and features.java_symbols %}
+{% if features.dev_explorer_editor and features.dev_core and features.dev_119 %}
     private static final Field DRAW_HOVER_UNDERLINE = field(SFMDrawCanvasScreen.class, "symbolHoverUnderline");
 {% endif %}
 
     private C11SourceNavigationPuppetProbe() {
     }
-{% if features.editor_document_panels %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions or features.workspace_panel_reopening or features.workspace_toast_path_actions %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions or features.workspace_panel_reopening or features.workspace_notifications %}
+{% if features.dev_explorer_editor %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
 
     static Optional<SFMSourcePuppetProbe.EditorHandle> editor(SFMScreenMultiplexer workspace, Path path) {
         return SFMSourcePuppetProbe.editor(workspace, path);
@@ -163,9 +163,9 @@ final class C11SourceNavigationPuppetProbe {
 {% endif %}
 {% endif %}
 {% endif %}
-{% if features.editor_document_panels %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions or features.workspace_panel_reopening or features.workspace_toast_path_actions %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions or features.workspace_panel_reopening or features.workspace_notifications %}
+{% if features.dev_explorer_editor %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
 
     static Optional<SFMSourcePuppetProbe.EditorHandle> focusedEditor(SFMScreenMultiplexer workspace) {
         return editor(workspace, workspace.focusedPanelId());
@@ -173,9 +173,9 @@ final class C11SourceNavigationPuppetProbe {
 {% endif %}
 {% endif %}
 {% endif %}
-{% if features.editor_document_panels %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions or features.workspace_panel_reopening or features.workspace_toast_path_actions %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions or features.workspace_panel_reopening or features.workspace_notifications %}
+{% if features.dev_explorer_editor %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
 
     static List<SFMSourcePuppetProbe.EditorHandle> editors(SFMScreenMultiplexer workspace) {
         return SFMSourcePuppetProbe.editors(workspace);
@@ -183,9 +183,9 @@ final class C11SourceNavigationPuppetProbe {
 {% endif %}
 {% endif %}
 {% endif %}
-{% if features.editor_document_panels %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions or features.workspace_panel_reopening or features.workspace_toast_path_actions %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions or features.workspace_panel_reopening or features.workspace_notifications %}
+{% if features.dev_explorer_editor %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
 
     static Optional<SFMSourcePuppetProbe.EditorHandle> editor(
             SFMScreenMultiplexer workspace,
@@ -199,7 +199,7 @@ final class C11SourceNavigationPuppetProbe {
 {% endif %}
 {% endif %}
 {% endif %}
-{% if features.editor_document_panels and features.canvas_text_editor and features.java_symbols and features.workspace_panel_measurement %}
+{% if features.dev_explorer_editor and features.dev_core and features.dev_119 %}
 
     static Pointer pointer(
             SFMScreenMultiplexer workspace,
@@ -252,7 +252,7 @@ final class C11SourceNavigationPuppetProbe {
         }
     }
 {% endif %}
-{% if features.editor_document_panels and features.canvas_text_editor and features.java_symbols %}
+{% if features.dev_explorer_editor and features.dev_core and features.dev_119 %}
 
     static Hover hover(SFMSourcePuppetProbe.EditorHandle editor) {
         SFMTextEditorPanel panel = editor.resolvedPanel().orElseThrow();
@@ -270,7 +270,7 @@ final class C11SourceNavigationPuppetProbe {
         }
     }
 {% endif %}
-{% if features.editor_document_panels and features.spatial_coverage %}
+{% if features.dev_explorer_editor and features.dev_119 %}
 
     static Optional<SFMTextEditorPanel.SpatialCoverageCapture> spatialCoverage(
             SFMSourcePuppetProbe.EditorHandle editor
@@ -278,7 +278,7 @@ final class C11SourceNavigationPuppetProbe {
         return editor.resolvedPanel().flatMap(SFMTextEditorPanel::captureSpatialCoverage);
     }
 {% endif %}
-{% if features.editor_document_panels and features.canvas_text_editor and features.java_symbols and features.spatial_coverage %}
+{% if features.dev_explorer_editor and features.dev_core and features.dev_119 %}
 
     static Optional<SpatialWitness> spatialWitness(
             SFMSourcePuppetProbe.EditorHandle editor,
@@ -291,7 +291,7 @@ final class C11SourceNavigationPuppetProbe {
         ));
     }
 {% endif %}
-{% if features.editor_document_panels and features.canvas_text_editor and features.spatial_coverage %}
+{% if features.dev_explorer_editor and features.dev_core and features.dev_119 %}
 
     static Optional<SFMSpatialSemanticContract.FramingObservation> framing(
             SFMSourcePuppetProbe.EditorHandle editor
@@ -303,13 +303,13 @@ final class C11SourceNavigationPuppetProbe {
         }
     }
 {% endif %}
-{% if features.editor_document_panels %}
+{% if features.dev_explorer_editor %}
 
     static Optional<SFMTextDocumentRange> openTargetRange(SFMSourcePuppetProbe.EditorHandle editor) {
         return editor.state().documentSnapshot().flatMap(SFMTextDocumentSnapshot::targetRange);
     }
 {% endif %}
-{% if features.editor_document_panels and features.canvas_text_editor %}
+{% if features.dev_explorer_editor and features.dev_core %}
 
     static Optional<List<SFMTextDocumentSelection>> exactDocumentSelections(
             SFMSourcePuppetProbe.EditorHandle editor
@@ -321,7 +321,7 @@ final class C11SourceNavigationPuppetProbe {
         }
     }
 {% endif %}
-{% if features.editor_document_panels and features.canvas_text_editor %}
+{% if features.dev_explorer_editor and features.dev_core %}
 
     static SFMDrawCanvasPerformanceTracker.Snapshot performance(
             SFMSourcePuppetProbe.EditorHandle editor
@@ -333,7 +333,7 @@ final class C11SourceNavigationPuppetProbe {
         }
     }
 {% endif %}
-{% if features.editor_document_panels and features.canvas_text_editor %}
+{% if features.dev_explorer_editor and features.dev_core %}
 
     static void beginWarmPerformanceMeasurement(SFMSourcePuppetProbe.EditorHandle editor) {
         try {
@@ -343,7 +343,7 @@ final class C11SourceNavigationPuppetProbe {
         }
     }
 {% endif %}
-{% if features.context_actions and features.workspace_panels %}
+{% if features.dev_119 and features.dev_core %}
 
     static Optional<SFMContextContribution> focusedDocument(SFMScreenMultiplexer workspace) {
         var snapshot = workspace.contextSnapshot();
@@ -355,9 +355,9 @@ final class C11SourceNavigationPuppetProbe {
                 .findFirst();
     }
 {% endif %}
-{% if features.file_explorer and features.workspace_panels %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions or features.workspace_panel_reopening or features.workspace_toast_path_actions %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions or features.workspace_panel_reopening or features.workspace_notifications %}
+{% if features.dev_explorer_editor and features.dev_core %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
 
     static Optional<SFMSourcePuppetProbe.ExplorerHandle> referenceExplorer(
             SFMScreenMultiplexer workspace,
@@ -383,11 +383,11 @@ final class C11SourceNavigationPuppetProbe {
 {% endif %}
 {% endif %}
 {% endif %}
-{% if features.workspace_panels %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions or features.workspace_panel_reopening or features.workspace_toast_path_actions %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions or features.workspace_panel_reopening or features.workspace_notifications %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions or features.workspace_stack_controls %}
-{% if features.workspace_stack_controls or features.workspace_dividers %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
+{% if features.dev_119 or features.dev_explorer_editor %}
+{% if features.dev_explorer_editor or features.dev_119 %}
 
     static JsonObject topology(SFMScreenMultiplexer workspace) {
         JsonObject result = new JsonObject();
@@ -422,7 +422,7 @@ final class C11SourceNavigationPuppetProbe {
     static String textAtRange(String text, SFMTextDocumentRange range) {
         return SFMSourcePuppetProbe.textAtRange(text, range);
     }
-{% if features.editor_document_panels %}
+{% if features.dev_explorer_editor %}
 
     private static Optional<SFMTextEditorPanel> resolvedPanel(Object panel) {
         if (panel instanceof SFMTextEditorPanel editor) return Optional.of(editor);
@@ -435,7 +435,7 @@ final class C11SourceNavigationPuppetProbe {
         }
     }
 {% endif %}
-{% if features.editor_document_panels and features.canvas_text_editor %}
+{% if features.dev_explorer_editor and features.dev_core %}
 
     private static SFMDrawCanvasScreen drawCanvas(SFMTextEditorPanel editor) throws IllegalAccessException {
         Screen embedded = (Screen) EDITOR_SCREEN.get(editor);

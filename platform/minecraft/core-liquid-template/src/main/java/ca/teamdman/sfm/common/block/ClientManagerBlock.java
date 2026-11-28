@@ -1,9 +1,9 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_manager %}
+{% project_file_if features.dev_119 %}
 package ca.teamdman.sfm.common.block;
 
 import ca.teamdman.sfm.common.blockentity.ClientManagerBlockEntity;
-{% if features.client_manager_gui %}
+{% if features.dev_1192_only %}
 {% else %}
 import ca.teamdman.sfm.common.item.DiskItem;
 {% endif %}
@@ -26,7 +26,7 @@ import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.Material;
 import net.minecraft.world.phys.BlockHitResult;
-{% if features.client_manager_gui %}
+{% if features.dev_1192_only %}
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.network.NetworkHooks;
 {% endif %}
@@ -38,7 +38,7 @@ public final class ClientManagerBlock extends BaseEntityBlock {
     public static final LocalizationEntry NAME = new LocalizationEntry(
             () -> SFMBlocks.CLIENT_MANAGER.get().getDescriptionId(), () -> "Client Manager"
     );
-{% if features.client_manager_gui %}
+{% if features.dev_1192_only %}
 {% else %}
     @SFMLocalizationDatagen
     public static final LocalizationEntry PROGRAM_TOO_LARGE = new LocalizationEntry(
@@ -69,7 +69,7 @@ public final class ClientManagerBlock extends BaseEntityBlock {
     ) {
         if (hand != InteractionHand.MAIN_HAND || player.isSpectator()) return InteractionResult.CONSUME;
         if (!(level.getBlockEntity(pos) instanceof ClientManagerBlockEntity manager)) return InteractionResult.CONSUME;
-{% if features.client_manager_gui %}
+{% if features.dev_1192_only %}
         if (level.isClientSide()) return InteractionResult.SUCCESS;
         if (player instanceof ServerPlayer serverPlayer) {
             NetworkHooks.openScreen(serverPlayer, manager,

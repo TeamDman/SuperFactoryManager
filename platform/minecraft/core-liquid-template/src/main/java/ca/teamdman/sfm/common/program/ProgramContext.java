@@ -5,14 +5,14 @@ import ca.teamdman.sfm.common.block_network.CableNetworkManager;
 import ca.teamdman.sfm.common.blockentity.ManagerBlockEntity;
 import ca.teamdman.sfm.common.label.LabelPositionHolder;
 import ca.teamdman.sfm.common.logging.TranslatableLogger;
-{% if features.packet_computation %}
+{% if features.dev_119 %}
 {% else %}
 import ca.teamdman.sfml.ast.InputStatement;
 {% endif %}
 import ca.teamdman.sfml.ast.Program;
 import net.minecraft.world.level.Level;
 
-{% if features.packet_computation %}
+{% if features.dev_119 %}
 {% else %}
 import java.util.ArrayList;
 {% endif %}
@@ -26,7 +26,7 @@ public class ProgramContext {
 
     private final CableNetwork NETWORK;
 
-{% if features.packet_computation %}
+{% if features.dev_119 %}
     private final ProgramExecutionScope EXECUTION_SCOPE;
 {% else %}
     private final List<InputStatement> INPUTS = new ArrayList<>();
@@ -63,7 +63,7 @@ public class ProgramContext {
         this.BEHAVIOUR = executionBehaviour;
         this.LABEL_POSITIONS = labelPositions;
         this.LOGGER = logger;
-{% if features.packet_computation %}
+{% if features.dev_119 %}
         this.EXECUTION_SCOPE = new ProgramExecutionScope();
 {% else %}
 {% endif %}
@@ -92,7 +92,7 @@ public class ProgramContext {
         LABEL_POSITIONS = LabelPositionHolder.from(Objects.requireNonNull(manager.getDisk()));
 {% endcase %}
         LOGGER = manager.logger;
-{% if features.packet_computation %}
+{% if features.dev_119 %}
         EXECUTION_SCOPE = new ProgramExecutionScope();
 {% else %}
 {% endif %}
@@ -106,7 +106,7 @@ public class ProgramContext {
         LEVEL = other.LEVEL;
         REDSTONE_PULSES = other.REDSTONE_PULSES;
         BEHAVIOUR = other.BEHAVIOUR.fork();
-{% if features.packet_computation %}
+{% if features.dev_119 %}
         EXECUTION_SCOPE = new ProgramExecutionScope();
 {% else %}
         INPUTS.addAll(other.INPUTS);
@@ -150,7 +150,7 @@ public class ProgramContext {
         );
     }
 
-{% if features.packet_computation %}
+{% if features.dev_119 %}
     /** World-free execution context used by focused runtime ownership tests. */
     static ProgramContext createDetachedTestContext(
             Program program,
@@ -207,13 +207,13 @@ public class ProgramContext {
     }
 
     /**
-{% if features.packet_computation %}
+{% if features.dev_119 %}
      * Create an isolated context for one trigger execution or simulated path.
 {% else %}
      * Copy the context, used in branch investigation.
 {% endif %}
      * <p>
-{% if features.packet_computation %}
+{% if features.dev_119 %}
      * Runtime inputs, variables, and ephemeral resources are deliberately not
      * copied from the parent context.
 {% else %}
@@ -234,7 +234,7 @@ public class ProgramContext {
 
     public void free() {
 
-{% if features.packet_computation %}
+{% if features.dev_119 %}
         EXECUTION_SCOPE.free();
 {% else %}
         INPUTS.forEach(InputStatement::freeSlots);
@@ -252,40 +252,40 @@ public class ProgramContext {
         return LOGGER;
     }
 
-{% if features.packet_computation %}
+{% if features.dev_119 %}
     public void addInput(ProgramInputSource input) {
 {% else %}
     public void addInput(InputStatement input) {
 {% endif %}
 
-{% if features.packet_computation %}
+{% if features.dev_119 %}
         EXECUTION_SCOPE.addInput(input);
 {% else %}
         INPUTS.add(input);
 {% endif %}
     }
 
-{% if features.packet_computation %}
+{% if features.dev_119 %}
     public List<ProgramInputSource> getInputs() {
 {% else %}
     public List<InputStatement> getInputs() {
 {% endif %}
 
-{% if features.packet_computation %}
+{% if features.dev_119 %}
         return EXECUTION_SCOPE.activeInputs();
 {% else %}
         return INPUTS;
 {% endif %}
     }
 
-{% if features.packet_computation %}
+{% if features.dev_119 %}
     public void replaceInputs(List<? extends ProgramInputSource> inputs) {
         EXECUTION_SCOPE.replaceInputs(inputs);
     }
 {% else %}
 {% endif %}
 
-{% if features.packet_computation %}
+{% if features.dev_119 %}
     public ProgramVariableEnvironment getVariableEnvironment() {
         return EXECUTION_SCOPE.variables();
     }
@@ -313,7 +313,7 @@ public class ProgramContext {
                "PROGRAM=" + PROGRAM +
                ", MANAGER=" + MANAGER +
                ", NETWORK=" + NETWORK +
-{% if features.packet_computation %}
+{% if features.dev_119 %}
                ", INPUTS=" + EXECUTION_SCOPE.activeInputs() +
 {% else %}
                ", INPUTS=" + INPUTS +

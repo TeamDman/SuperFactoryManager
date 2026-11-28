@@ -1,32 +1,32 @@
-{% project_file_if features.developer_tools %}
+{% project_file_if features.dev_core %}
 package ca.teamdman.sfm.client.screen;
 
 import ca.teamdman.sfm.client.screen.text_editor.ISFMTextEditScreen;
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
 {% else %}
-{% if features.legacy_file_explorer %}
+{% if features.dev_legacy_review %}
 import ca.teamdman.sfm.client.screen.file_explorer.SFMFileExplorerScreen;
 {% endif %}
-{% if features.legacy_file_explorer %}
+{% if features.dev_legacy_review %}
 import ca.teamdman.sfm.client.screen.file_explorer.SFMFileExplorerFixtureSource;
 {% endif %}
-{% if features.legacy_file_explorer %}
+{% if features.dev_legacy_review %}
 import ca.teamdman.sfm.client.screen.file_explorer.SFMFileExplorerWorkspace;
 {% endif %}
-{% if features.legacy_file_explorer %}
+{% if features.dev_legacy_review %}
 import ca.teamdman.sfm.client.screen.file_explorer.SFMPathFileExplorerSource;
 {% endif %}
-{% if features.item_picker %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.presentation.SFMItemIcon;
 {% endif %}
-{% if features.item_picker %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.screen.item_picker.SFMItemPickerScreen;
 {% endif %}
-{% if features.legacy_source_review_ui %}
+{% if features.dev_legacy_review %}
 import ca.teamdman.sfm.client.screen.review.SFMSourceComparisonWorkspace;
 {% endif %}
-{% if features.legacy_comment_review_ui %}
+{% if features.dev_legacy_review %}
 import ca.teamdman.sfm.client.screen.review.comment.SFMReviewCommentWorkspace;
 {% endif %}
 {% endcase %}
@@ -35,7 +35,7 @@ import ca.teamdman.sfm.client.text_editor.SFMTextEditScreenTitleScreenOpenContex
 import ca.teamdman.sfm.common.label.LabelPositionHolder;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
-{% if features.legacy_file_explorer %}
+{% if features.dev_legacy_review %}
 import net.minecraft.client.Minecraft;
 {% endif %}
 import net.minecraft.network.chat.Component;
@@ -58,19 +58,19 @@ public enum SFMTitleScreenDevScreen {
         }
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.input_diagnostics_screen %}
+{% if features.dev_core %}
     },
 {% else %}
     };
 {% endif %}
 {% else %}
-{% if features.input_diagnostics_screen or features.canvas_text_editor or features.legacy_file_explorer or features.item_picker or features.legacy_source_review_ui or features.legacy_comment_review_ui %}
+{% if features.dev_core or features.dev_legacy_review %}
     },
 {% else %}
     };
 {% endif %}
 {% endcase %}
-{% if features.input_diagnostics_screen %}
+{% if features.dev_core %}
     INPUT_DIAG("input-diag", Component.literal("Input Diagnostics")) {
         @Override
         public Screen create(TitleScreen titleScreen) {
@@ -80,7 +80,7 @@ public enum SFMTitleScreenDevScreen {
 {% when "1.19.2", "1.19.4" %}
     };
 {% else %}
-{% if features.canvas_text_editor or features.legacy_file_explorer or features.item_picker or features.legacy_source_review_ui or features.legacy_comment_review_ui %}
+{% if features.dev_core or features.dev_legacy_review %}
     },
 {% else %}
     };
@@ -90,31 +90,31 @@ public enum SFMTitleScreenDevScreen {
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
 {% else %}
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
     DRAW_CANVAS("draw-canvas", Component.literal("Draw Canvas")) {
         @Override
         public Screen create(TitleScreen titleScreen) {
             return new SFMDrawCanvasScreen(titleScreen);
         }
-{% if features.legacy_file_explorer or features.item_picker or features.legacy_source_review_ui or features.legacy_comment_review_ui %}
+{% if features.dev_legacy_review or features.dev_core %}
     },
 {% else %}
     };
 {% endif %}
 {% endif %}
-{% if features.legacy_file_explorer %}
+{% if features.dev_legacy_review %}
     FILE_EXPLORER("file-explorer", Component.literal("File Explorer")) {
         @Override
         public Screen create(TitleScreen titleScreen) {
             return SFMFileExplorerWorkspace.create(titleScreen, new SFMFileExplorerFixtureSource());
         }
-{% if features.legacy_file_explorer or features.item_picker or features.legacy_source_review_ui or features.legacy_comment_review_ui %}
+{% if features.dev_legacy_review or features.dev_core %}
     },
 {% else %}
     };
 {% endif %}
 {% endif %}
-{% if features.legacy_file_explorer %}
+{% if features.dev_legacy_review %}
     INSTANCE_FILE_EXPLORER("instance-file-explorer", Component.literal("Instance File Explorer")) {
         @Override
         public Screen create(TitleScreen titleScreen) {
@@ -123,13 +123,13 @@ public enum SFMTitleScreenDevScreen {
                     new SFMPathFileExplorerSource(Minecraft.getInstance().gameDirectory.toPath())
             );
         }
-{% if features.item_picker or features.legacy_source_review_ui or features.legacy_comment_review_ui %}
+{% if features.dev_core or features.dev_legacy_review %}
     },
 {% else %}
     };
 {% endif %}
 {% endif %}
-{% if features.item_picker %}
+{% if features.dev_core %}
     ITEM_ICON_PICKER("item-icon-picker", Component.literal("Item Icon Picker")) {
         @Override
         public Screen create(TitleScreen titleScreen) {
@@ -139,25 +139,25 @@ public enum SFMTitleScreenDevScreen {
                     ignored -> {}
             );
         }
-{% if features.legacy_source_review_ui or features.legacy_comment_review_ui %}
+{% if features.dev_legacy_review %}
     },
 {% else %}
     };
 {% endif %}
 {% endif %}
-{% if features.legacy_source_review_ui %}
+{% if features.dev_legacy_review %}
     SOURCE_REVIEW("source-review", Component.literal("Source Review Ledger")) {
         @Override
         public Screen create(TitleScreen titleScreen) {
             return SFMSourceComparisonWorkspace.create(titleScreen);
         }
-{% if features.legacy_comment_review_ui %}
+{% if features.dev_legacy_review %}
     },
 {% else %}
     };
 {% endif %}
 {% endif %}
-{% if features.legacy_comment_review_ui %}
+{% if features.dev_legacy_review %}
     COMMENT_REVIEW("comment-review", Component.literal("Review Comments")) {
         @Override
         public Screen create(TitleScreen titleScreen) {

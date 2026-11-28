@@ -1,4 +1,4 @@
-{% project_file_if features.game_puppet_runtime %}
+{% project_file_if features.dev_core %}
 package ca.teamdman.sfm.gametest.puppet.definition;
 
 import ca.teamdman.sfm.gametest.SFMGameTestDefinition;

@@ -1,5 +1,5 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.explorer_compaction %}
+{% project_file_if features.dev_119 %}
 package ca.teamdman.sfm.client.explorer.lazy;
 
 import ca.teamdman.sfm.client.explorer.*;
@@ -68,7 +68,7 @@ class SFMExplorerCompactionTests {
                 unknown.snapshot(), Map.of(A, List.of(B)), f.entries));
     }
 
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
     @Test void filterDoesNotCertifyASingleChildAndRetainsExactMatchEvidence() {
         var f = new Fixture();
         var sibling = SFMPath.parse("file:///C:/project/ca/other");
@@ -84,7 +84,7 @@ class SFMExplorerCompactionTests {
     }
 
 {% endif %}
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
     @Test void overridesAndAxesAreIndependentAndRootsStaySeparate() {
         var f = new Fixture();
         var second = new Fixture();

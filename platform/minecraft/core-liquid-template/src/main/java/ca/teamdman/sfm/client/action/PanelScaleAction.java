@@ -1,6 +1,6 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_actions and features.workspace_panel_actions and features.workspace_panel_metadata %}
-{% project_file_if features.workspace_stack_controls %}
+{% project_file_if features.dev_core and features.dev_119 and features.dev_explorer_editor %}
+{% project_file_if features.dev_explorer_editor %}
 package ca.teamdman.sfm.client.action;
 
 import ca.teamdman.sfm.client.screen.workspace.SFMScreenMultiplexer;
@@ -81,7 +81,7 @@ public final class PanelScaleAction implements SFMClientAction<SFMScreenMultiple
         };
         if (requested != null && (requested < 1 || requested > maximum)) {
             if (operation == Operation.INCREASE || operation == Operation.DECREASE) {
-{% if features.workspace_notifications %}
+{% if features.dev_119 %}
                 workspace.showGuiScaleToast(currentOverride, inheritedScale, true);
 {% endif %}
             }
@@ -93,13 +93,13 @@ public final class PanelScaleAction implements SFMClientAction<SFMScreenMultiple
                 : workspace.setPanelGuiScale(capturedPanelId, requested);
         if (!changed) {
             if (operation == Operation.CLEAR) {
-{% if features.workspace_notifications %}
+{% if features.dev_119 %}
                 workspace.showGuiScaleToast(null, inheritedScale, false);
 {% endif %}
             }
             return 0;
         }
-{% if features.workspace_notifications %}
+{% if features.dev_119 %}
         workspace.showGuiScaleToast(requested, inheritedScale, false);
 {% endif %}
         context.getSource().sendFeedback(Component.literal(

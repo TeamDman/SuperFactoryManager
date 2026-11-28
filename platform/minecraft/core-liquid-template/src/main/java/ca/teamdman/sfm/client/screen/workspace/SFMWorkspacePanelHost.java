@@ -1,6 +1,6 @@
-{% project_file_if features.workspace_panels %}
+{% project_file_if features.dev_core %}
 package ca.teamdman.sfm.client.screen.workspace;
-{% if features.workspace_panel_measurement or features.workspace_panel_lookup %}
+{% if features.dev_119 %}
 
 import java.util.Optional;
 {% endif %}
@@ -10,10 +10,10 @@ public interface SFMWorkspacePanelHost {
     SFMWorkspacePanelHost UNAVAILABLE = (source, intent) -> SFMWorkspacePanelIntentResult.UNAVAILABLE;
 
     SFMWorkspacePanelIntentResult submit(SFMWorkspacePanelId source, SFMWorkspacePanelIntent intent);
-{% if features.workspace_panel_measurement or features.workspace_panel_lookup %}
+{% if features.dev_119 %}
 
 {% endif %}
-{% if features.workspace_panel_measurement %}
+{% if features.dev_119 %}
     /** Maps panel-local logical coordinates to their exact framebuffer allocation when hosted. */
     default Optional<SFMWorkspacePanelMetrics> measure(
             SFMWorkspacePanelId source,
@@ -23,7 +23,7 @@ public interface SFMWorkspacePanelHost {
     }
 
 {% endif %}
-{% if features.workspace_panel_lookup %}
+{% if features.dev_119 %}
     /** Resolves the exact stable panel identity without retargeting to focus. */
     default Optional<SFMScreenPanel> panel(SFMWorkspacePanelId panelId) {
         return Optional.empty();

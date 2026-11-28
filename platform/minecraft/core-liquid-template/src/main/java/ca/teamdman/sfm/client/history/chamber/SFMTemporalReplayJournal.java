@@ -1,12 +1,12 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.trajectory_panels %}
+{% project_file_if features.dev_119 %}
 package ca.teamdman.sfm.client.history.chamber;
 
-{% if features.keyboard_profiles %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.action.SFMClientActionInvocationTrace;
 {% endif %}
 import ca.teamdman.sfm.client.history.replay.SFMTemporalReplayArchive;
-{% if features.keyboard_profiles %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.keybinding.SFMKeyBinding;
 import ca.teamdman.sfm.client.keybinding.SFMKeyBindingConflict;
 import ca.teamdman.sfm.client.keybinding.SFMKeyBindingSnapshot;
@@ -344,7 +344,7 @@ final class SFMTemporalReplayJournal {
                     origin
             );
         }
-{% if features.keyboard_profiles %}
+{% if features.dev_core %}
         Optional<SFMClientActionInvocationTrace.Provenance> current = SFMClientActionInvocationTrace.current();
         if (current.filter(SFMClientActionInvocationTrace.DynamicBindingProvenance.class::isInstance).isPresent()) {
             return recordDynamicInvocation(
@@ -448,7 +448,7 @@ final class SFMTemporalReplayJournal {
         return maximum;
     }
 
-{% if features.keyboard_profiles %}
+{% if features.dev_core %}
     private InvocationCapture recordDynamicInvocation(
             SFMDecimalNumberingChamber.ChamberAction semanticAction,
             SFMClientActionInvocationTrace.DynamicBindingProvenance provenance
@@ -639,7 +639,7 @@ final class SFMTemporalReplayJournal {
         return new SFMTemporalReplayArchive.TypedArgument(name, type, value);
     }
 
-{% if features.keyboard_profiles %}
+{% if features.dev_core %}
     private SFMTemporalReplayArchive.BindingSnapshot bindingSnapshot(SFMKeyBindingSnapshot source) {
         List<SFMTemporalReplayArchive.BindingDefinition> definitions = source.bindings().stream()
                 .map(SFMTemporalReplayJournal::bindingDefinition)

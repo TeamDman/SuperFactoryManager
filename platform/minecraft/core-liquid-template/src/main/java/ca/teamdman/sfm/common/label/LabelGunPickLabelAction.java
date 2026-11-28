@@ -22,7 +22,7 @@ public record LabelGunPickLabelAction(
 ) implements LabelGunPlan {
     @Override
     public void run() {
-{% if features.computercraft %}
+{% if features.dev_core %}
         LabelGunActions.pick(level, gunStack, msg.pos(), msg.isContiguousModifierActive());
 {% else %}
         // pick the next label in the list to become active

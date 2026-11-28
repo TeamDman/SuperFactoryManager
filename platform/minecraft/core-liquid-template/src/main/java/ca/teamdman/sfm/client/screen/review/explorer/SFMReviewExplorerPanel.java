@@ -1,88 +1,88 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.release_review and features.workspace_panels %}
+{% project_file_if features.dev_119 and features.dev_core %}
 package ca.teamdman.sfm.client.screen.review.explorer;
 
 import ca.teamdman.sfm.SFM;
-{% if features.command_palette and features.client_actions %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.action.SFMClientActionContext;
 {% endif %}
-{% if features.command_palette and features.client_actions %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.action.SFMReleaseReviewAction;
 {% endif %}
-{% if features.editor_document_panels %}
+{% if features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.context.SFMContextTextCoordinates;
 {% endif %}
-{% if features.workspace_panel_reopening and features.client_actions and features.timeline_panels and features.client_theme %}
-{% if features.trajectory_panels or features.review_sessions or features.route_comparison %}
+{% if features.dev_119 and features.dev_core %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.explorer.SFMEntitySelector;
 {% endif %}
 {% endif %}
-{% if features.editor_document_panels %}
+{% if features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.explorer.SFMPath;
 {% endif %}
-{% if features.editor_document_panels %}
+{% if features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.review.release_review.SFMReleaseReviewAnalysisIdentityResolver;
 {% endif %}
-{% if features.command_palette and features.client_actions %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.review.release_review.SFMReleaseReviewKernel;
 {% endif %}
 import ca.teamdman.sfm.client.review.release_review.SFMReleaseReviewRuntime;
 import ca.teamdman.sfm.client.review.release_review.SFMReleaseReviewV1;
-{% if features.command_palette and features.client_actions %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.screen.SFMActionChoice;
 {% endif %}
-{% if features.command_palette and features.client_actions %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.screen.SFMCommandPaletteScreen;
 {% endif %}
 import ca.teamdman.sfm.client.screen.SFMFontUtils;
-{% if features.editor_document_panels %}
+{% if features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.screen.text_editor.SFMTextEditorPanel;
 {% endif %}
-{% if features.workspace_panel_reopening and features.client_actions and features.timeline_panels and features.client_theme %}
-{% if features.trajectory_panels or features.review_sessions or features.route_comparison %}
+{% if features.dev_119 and features.dev_core %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.screen.workspace.SFMCandidateHistoryScreenType;
 {% endif %}
 {% endif %}
-{% if features.workspace_stack_controls and features.workspace_panel_actions and features.workspace_panel_metadata and features.workspace_panel_lookup and features.workspace_panel_reopening %}
+{% if features.dev_explorer_editor and features.dev_119 %}
 import ca.teamdman.sfm.client.screen.workspace.SFMScreenMultiplexer;
 {% endif %}
-{% if features.editor_document_panels and features.workspace_panel_reopening %}
+{% if features.dev_explorer_editor and features.dev_119 %}
 import ca.teamdman.sfm.client.screen.workspace.SFMPanelReopenRecipe;
 {% endif %}
 import ca.teamdman.sfm.client.screen.workspace.SFMScreenPanel;
 import ca.teamdman.sfm.client.screen.workspace.SFMScreenPanelBounds;
 import ca.teamdman.sfm.client.screen.workspace.SFMWorkspacePanelContext;
-{% if features.workspace_stack_controls and features.workspace_panel_actions and features.workspace_panel_metadata and features.workspace_panel_lookup and features.workspace_panel_reopening %}
+{% if features.dev_explorer_editor and features.dev_119 %}
 import ca.teamdman.sfm.client.screen.workspace.SFMWorkspacePanelId;
 {% endif %}
 import ca.teamdman.sfm.client.screen.workspace.SFMWorkspacePanelIntent;
 import ca.teamdman.sfm.client.screen.workspace.SFMWorkspacePanelIntentResult;
-{% if features.workspace_panel_metadata %}
+{% if features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.screen.workspace.SFMWorkspacePanelMetadata;
 {% endif %}
 import ca.teamdman.sfm.client.screen.workspace.SFMWorkspaceSide;
-{% if features.workspace_panel_reopening and features.client_actions and features.timeline_panels and features.client_theme %}
-{% if features.trajectory_panels or features.review_sessions or features.route_comparison %}
+{% if features.dev_119 and features.dev_core %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.screen.workspace.timeline.SFMTimelinePanel;
 {% endif %}
 {% endif %}
-{% if features.editor_document_panels %}
+{% if features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.registry.SFMTextEditors;
 {% endif %}
-{% if features.editor_document_panels %}
+{% if features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.text_editor.SFMTextDocumentSource;
 {% endif %}
-{% if features.editor_document_panels %}
+{% if features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.text_editor.SFMTextDocumentRange;
 {% endif %}
-{% if features.editor_document_panels %}
+{% if features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.text_editor.SFMTextEditorPanelRecipe;
 {% endif %}
-{% if features.editor_document_panels %}
+{% if features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.text_editor.SFMTextEditorPanelOpenContext;
 {% endif %}
 import com.mojang.blaze3d.vertex.PoseStack;
-{% if features.command_palette and features.client_actions %}
+{% if features.dev_core %}
 import com.mojang.brigadier.arguments.StringArgumentType;
 {% endif %}
 import net.minecraft.client.Minecraft;
@@ -115,7 +115,7 @@ public final class SFMReviewExplorerPanel implements SFMScreenPanel {
     private final @Nullable Supplier<SFMReviewExplorerModel> liveProjection;
     private @Nullable Object observedRevision;
     private @Nullable SFMWorkspacePanelContext hostContext;
-{% if features.workspace_stack_controls and features.workspace_panel_actions and features.workspace_panel_metadata and features.workspace_panel_lookup and features.workspace_panel_reopening %}
+{% if features.dev_explorer_editor and features.dev_119 %}
     private @Nullable SFMWorkspacePanelId previewSlot;
 {% endif %}
     private int firstVisibleRow;
@@ -170,7 +170,7 @@ public final class SFMReviewExplorerPanel implements SFMScreenPanel {
     @Override
     public void closed() {
         hostContext = null;
-{% if features.workspace_stack_controls and features.workspace_panel_actions and features.workspace_panel_metadata and features.workspace_panel_lookup and features.workspace_panel_reopening %}
+{% if features.dev_explorer_editor and features.dev_119 %}
         previewSlot = null;
 {% endif %}
     }
@@ -232,7 +232,7 @@ public final class SFMReviewExplorerPanel implements SFMScreenPanel {
     }
 
     private void openMigrationChoices() {
-{% if features.command_palette and features.client_actions %}
+{% if features.dev_core %}
         String prefix = "release/migration/";
         if (!model.selected().id().startsWith(prefix)) {
             status = "No contextual migration actions are available for this row";
@@ -363,8 +363,8 @@ public final class SFMReviewExplorerPanel implements SFMScreenPanel {
             status = "Preview unavailable: explorer is not hosted";
             return;
         }
-{% if features.editor_document_panels %}
-{% if features.workspace_panel_reopening %}
+{% if features.dev_explorer_editor %}
+{% if features.dev_119 %}
         SFMPanelReopenRecipe reopenRecipe = new SFMTextEditorPanelRecipe(
 {% else %}
         SFMTextEditorPanelRecipe reopenRecipe = new SFMTextEditorPanelRecipe(
@@ -376,7 +376,7 @@ public final class SFMReviewExplorerPanel implements SFMScreenPanel {
                 "Review · " + leaf.title()
         );
         SFMScreenPanel preview = reopenRecipe.reopen();
-{% if features.workspace_stack_controls and features.workspace_panel_actions and features.workspace_panel_metadata and features.workspace_panel_lookup and features.workspace_panel_reopening %}
+{% if features.dev_explorer_editor and features.dev_119 %}
         SFMWorkspacePanelMetadata metadata = SFMWorkspacePanelMetadata.explorerPreview(hostContext.panelId().toString());
         SFMWorkspacePanelIntentResult result;
         SFMScreenMultiplexer workspace = hostContext.host() instanceof SFMScreenMultiplexer value ? value : null;
@@ -420,7 +420,7 @@ public final class SFMReviewExplorerPanel implements SFMScreenPanel {
 {% endif %}
     }
 
-{% if features.editor_document_panels %}
+{% if features.dev_explorer_editor %}
     private static SFMTextDocumentSource documentSource(SFMReviewExplorerModel.SourceLeaf leaf) {
         if (leaf.documentRevisionId().isEmpty()) return new SFMTextDocumentSource.Literal(leaf.text());
         String revisionId = leaf.documentRevisionId().orElseThrow();
@@ -467,8 +467,8 @@ public final class SFMReviewExplorerPanel implements SFMScreenPanel {
 {% endif %}
 
     private void openCandidateTarget(SFMReviewExplorerModel.CandidateNavigation navigation) {
-{% if features.workspace_panel_reopening and features.client_actions and features.timeline_panels and features.client_theme %}
-{% if features.trajectory_panels or features.review_sessions or features.route_comparison %}
+{% if features.dev_119 and features.dev_core %}
+{% if features.dev_119 %}
         if (hostContext == null) {
             status = "Candidate navigation unavailable: explorer is not hosted";
             return;
@@ -489,7 +489,7 @@ public final class SFMReviewExplorerPanel implements SFMScreenPanel {
         panel.seek(target.routeStepPosition());
         SFMWorkspacePanelIntentResult result = hostContext.submit(new SFMWorkspacePanelIntent.OpenAsTab(
                 panel,
-{% if features.workspace_panel_metadata %}
+{% if features.dev_explorer_editor %}
                 SFMWorkspacePanelMetadata.ordinary(),
 {% endif %}
                 recipe

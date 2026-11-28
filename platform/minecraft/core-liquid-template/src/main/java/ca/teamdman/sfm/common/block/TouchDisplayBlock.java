@@ -1,5 +1,5 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.touch_display %}
+{% project_file_if features.dev_119 %}
 package ca.teamdman.sfm.common.block;
 
 import ca.teamdman.sfm.common.blockentity.TouchDisplayBlockEntity;
@@ -172,7 +172,7 @@ public class TouchDisplayBlock extends BaseEntityBlock {
 
     @Override
     public @Nullable BlockState getStateForPlacement(BlockPlaceContext context) {
-{% if features.touch_display_furnace_placement %}
+{% if features.dev_1192_only %}
         // Match furnace placement: the horizontal front faces the player,
         // rather than inheriting the support block's clicked face. This keeps
         // a side placement usable immediately while explicit block states can

@@ -1,5 +1,5 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_actions and features.editor_search %}
+{% project_file_if features.dev_core and features.dev_119 %}
 package ca.teamdman.sfm.client.action;
 
 import com.mojang.brigadier.CommandDispatcher;
@@ -9,7 +9,7 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
 
 class SFMTextEditorSearchActionTests {
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
     @Test void onlyExactQueryAndOptionPrefixesOptIntoContextualConstruction() {
         for (var kind : SFMTextEditorSearchAction.Kind.values()) {
             SFMClientActionCompletion action = new SFMTextEditorSearchAction(kind);

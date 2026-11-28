@@ -1,5 +1,5 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.canvas_text_editor and features.syntax_languages %}
+{% project_file_if features.dev_core and features.dev_explorer_editor %}
 package ca.teamdman.sfm.client.syntax;
 
 import org.junit.jupiter.api.Test;
@@ -20,7 +20,7 @@ class SFMLocalLexicalStylesTests {
         assertTrue(SFMLocalLexicalStyles.highlight("gradle","x".repeat(SFMLocalLexicalStyles.MAX_CHARACTERS+1)).isEmpty());
         assertTrue(SFMLocalLexicalStyles.highlight("unknown","def x = 1").isEmpty());
     }
-{% if features.item_inspection_language %}
+{% if features.dev_1192_only %}
 
     @Test void itemInspectionColoursMetadataKeysAndJsonStrings() {
         String text = "schema: sfm.item-inspection/1\nitem-id: sfm:packet\nmessage: \"first\\nsecond\"\n";

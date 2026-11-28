@@ -1,4 +1,4 @@
-{% project_file_if features.client_actions or features.workspace_panels %}
+{% project_file_if features.dev_core %}
 package ca.teamdman.sfm.client.action;
 
 import net.minecraft.network.chat.Component;

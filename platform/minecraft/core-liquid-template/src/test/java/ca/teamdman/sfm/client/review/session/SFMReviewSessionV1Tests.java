@@ -1,11 +1,11 @@
-{% project_file_if features.review_sessions or targets.mc_1_20 or targets.mc_1_20_1 or targets.mc_1_20_2 or targets.mc_1_20_3 or targets.mc_1_20_4 or targets.mc_1_21_0 or targets.mc_1_21_1 or targets.mc_26_1_2 %}
-{% project_file_if features.legacy_comment_review or features.legacy_repository_review or targets.mc_1_19_2 or targets.mc_1_19_4 %}
+{% project_file_if features.dev_119 or targets.mc_1_20 or targets.mc_1_20_1 or targets.mc_1_20_2 or targets.mc_1_20_3 or targets.mc_1_20_4 or targets.mc_1_21_0 or targets.mc_1_21_1 or targets.mc_26_1_2 %}
+{% project_file_if features.dev_legacy_review or targets.mc_1_19_2 or targets.mc_1_19_4 %}
 package ca.teamdman.sfm.client.review.session;
 
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
 {% else %}
-{% if features.legacy_repository_review and features.legacy_source_review %}
+{% if features.dev_legacy_review %}
 import ca.teamdman.sfm.client.screen.review.SFMReviewLedger;
 import ca.teamdman.sfm.client.screen.review.SFMSourceComparisonFixtures;
 {% endif %}
@@ -118,7 +118,7 @@ class SFMReviewSessionV1Tests {
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
 {% else %}
-{% if features.legacy_repository_review and features.legacy_source_review %}
+{% if features.dev_legacy_review %}
     @Test
     void legacyLedgerProjectsToOrdinaryCommentsWithoutBooleanFields() {
         var comparison = SFMSourceComparisonFixtures.reviewWalkthrough();

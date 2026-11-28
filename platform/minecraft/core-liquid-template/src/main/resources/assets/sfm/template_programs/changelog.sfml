@@ -1,5 +1,5 @@
 NAME "Changelog"
-{% if features.client_action_services %}
+{% if features.dev_119 %}
 -- Extended tooling: File and Vox Action Servers start disabled; enable each from the palette or its environment flag.
 -- Action dispatch and fresh framebuffer captures remain available after a puppet yields.
 -- External mutation of an active puppet requires a bounded pause lease for its exact execution ID.
@@ -10,26 +10,26 @@ NAME "Changelog"
 -- https://github.com/sponsors/TeamDman
 -- SFM submit new issue:
 -- https://github.com/TeamDman/SuperFactoryManager/issues/new
-{% if features.game_puppet_runtime %}
+{% if features.dev_core %}
 -- Game puppets may explicitly yield a prepared world to the user, restoring normal input and pause behavior without closing the client.
 {% endif %}
 {% if features.locked_dependency_projection %}
-{% if features.client_control_cli or features.terminal_vox_runtime %}
+{% if features.dev_119 or features.dev_core %}
 -- Upgrade the Vox wire protocol; rebuild the matching control CLI and terminal service together.
 -- Peers using the previous wire protocol are not supported.
 {% endif %}
 {% endif %}
-{% if features.inspection_workspace or features.release_review and features.file_explorer %}
+{% if features.inspection_workspace or features.dev_119 and features.dev_explorer_editor %}
 -- Explorer: select two JARs or working trees and Show diff to add a comparison root.
 -- Expand strategies, file pairs and source/structured/instruction representations with retained provenance.
 -- Search collapsed comparison entries with bounded Find/Filter; comparison progress and failures remain visible after row actions close.
 -- Explorer pointer selection preserves scroll; external reveal and keyboard navigation may scroll.
 {% endif %}
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
 -- Explorer: add an optional Nucleo fuzzy mode with Unicode highlights, background filtering and preserved tree order.
 -- Keep substring, legacy fuzzy, regex and independent highlight controls; Nucleo whole-word matching reports unsupported.
 {% endif %}
-{% if features.dynamic_editor_picker %}
+{% if features.dev_119 %}
 -- Report editor factory failures without replacing the current screen; offer the editor picker for recovery.
 -- Choose any registered editor from the manager or editor settings, including third-party editors.
 -- Search and page through editor IDs; Apply changes the next editor opened without replacing unsaved work.
@@ -72,42 +72,42 @@ NAME "Changelog"
 {% endif %}
 {% case minecraft_version %}
 {% when "1.19.2" %}
-{% if features.energy_starvation_characterization_tests or features.ae2_mekanism_bank_tests or features.canvas_text_editor or features.redstone_live_read or features.redstone_buffer_storage or features.release_review or features.tooltip_mode_override or features.buffer_image_persistence or features.client_program_actions or features.multiplayer_packets or features.client_program_signing or features.client_program_consent or features.packet_transport_private or features.touch_display or features.packet_values or features.terminal_keyboard_input or features.item_inspection or features.packet_computation or features.client_inbox or features.command_palette or features.workspace_panels or features.explorer_navigation or features.icon_rules or features.explorer_search or features.game_puppet_runtime or features.input_diagnostics_panel or features.trajectory_panels or features.document_history or features.java_symbols or features.terminal_local or features.terminal_vox_runtime or features.terminal_properties %}
+{% if features.dev_119 or features.dev_core or features.dev_explorer_editor %}
 
 ---- 4.35.0 PRE ----
 {% else %}
-{% if features.screen_diagnostics or features.terminal_clipboard or features.terminal_paste_confirmation or features.terminal_server_lifecycle or features.typed_command_palette or features.command_history or features.client_control_cli or features.syntax_languages or features.spatial_coverage or features.sfml_literal_globs or features.client_theme or features.item_picker or features.timeline_panels or features.computercraft %}
+{% if features.dev_core or features.dev_119 or features.dev_explorer_editor %}
 
 ---- 4.35.0 PRE ----
 {% else %}
-{% if features.mod_event_filtering %}
-{% if features.version_adapter_notes or features.gametest_sides %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
 
 ---- 4.35.0 PRE ----
 {% else %}
-{% if features.canvas_pointer_defaults %}
-{% if features.editor_pointer_actions %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
 
 ---- 4.35.0 PRE ----
 {% else %}
-{% if features.client_actions %}
-{% if features.developer_tools %}
-{% if features.developer_world_actions %}
+{% if features.dev_core %}
+{% if features.dev_core %}
+{% if features.dev_core %}
 
 ---- 4.35.0 PRE ----
 {% else %}
-{% if features.keybinding_settings %}
-{% if features.keyboard_profiles %}
+{% if features.dev_119 %}
+{% if features.dev_core %}
 
 ---- 4.35.0 PRE ----
 {% else %}
-{% if features.legacy_review_retirement %}
-{% if features.review_sessions %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
 
 ---- 4.35.0 PRE ----
 {% else %}
-{% if features.touch_display_furnace_placement %}
-{% if features.touch_display_seamless_surface %}
+{% if features.dev_1192_only %}
+{% if features.dev_1192_only %}
 
 ---- 4.35.0 PRE ----
 {% else %}
@@ -116,8 +116,8 @@ NAME "Changelog"
 {% endif %}
 {% endif %}
 {% else %}
-{% if features.touch_display_furnace_placement %}
-{% if features.touch_display_seamless_surface %}
+{% if features.dev_1192_only %}
+{% if features.dev_1192_only %}
 
 ---- 4.35.0 PRE ----
 {% else %}
@@ -127,13 +127,13 @@ NAME "Changelog"
 {% endif %}
 {% endif %}
 {% else %}
-{% if features.legacy_review_retirement %}
-{% if features.review_sessions %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
 
 ---- 4.35.0 PRE ----
 {% else %}
-{% if features.touch_display_furnace_placement %}
-{% if features.touch_display_seamless_surface %}
+{% if features.dev_1192_only %}
+{% if features.dev_1192_only %}
 
 ---- 4.35.0 PRE ----
 {% else %}
@@ -142,8 +142,8 @@ NAME "Changelog"
 {% endif %}
 {% endif %}
 {% else %}
-{% if features.touch_display_furnace_placement %}
-{% if features.touch_display_seamless_surface %}
+{% if features.dev_1192_only %}
+{% if features.dev_1192_only %}
 
 ---- 4.35.0 PRE ----
 {% else %}
@@ -154,18 +154,18 @@ NAME "Changelog"
 {% endif %}
 {% endif %}
 {% else %}
-{% if features.keybinding_settings %}
-{% if features.keyboard_profiles %}
+{% if features.dev_119 %}
+{% if features.dev_core %}
 
 ---- 4.35.0 PRE ----
 {% else %}
-{% if features.legacy_review_retirement %}
-{% if features.review_sessions %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
 
 ---- 4.35.0 PRE ----
 {% else %}
-{% if features.touch_display_furnace_placement %}
-{% if features.touch_display_seamless_surface %}
+{% if features.dev_1192_only %}
+{% if features.dev_1192_only %}
 
 ---- 4.35.0 PRE ----
 {% else %}
@@ -174,8 +174,8 @@ NAME "Changelog"
 {% endif %}
 {% endif %}
 {% else %}
-{% if features.touch_display_furnace_placement %}
-{% if features.touch_display_seamless_surface %}
+{% if features.dev_1192_only %}
+{% if features.dev_1192_only %}
 
 ---- 4.35.0 PRE ----
 {% else %}
@@ -185,13 +185,13 @@ NAME "Changelog"
 {% endif %}
 {% endif %}
 {% else %}
-{% if features.legacy_review_retirement %}
-{% if features.review_sessions %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
 
 ---- 4.35.0 PRE ----
 {% else %}
-{% if features.touch_display_furnace_placement %}
-{% if features.touch_display_seamless_surface %}
+{% if features.dev_1192_only %}
+{% if features.dev_1192_only %}
 
 ---- 4.35.0 PRE ----
 {% else %}
@@ -200,8 +200,8 @@ NAME "Changelog"
 {% endif %}
 {% endif %}
 {% else %}
-{% if features.touch_display_furnace_placement %}
-{% if features.touch_display_seamless_surface %}
+{% if features.dev_1192_only %}
+{% if features.dev_1192_only %}
 
 ---- 4.35.0 PRE ----
 {% else %}
@@ -212,18 +212,18 @@ NAME "Changelog"
 {% endif %}
 {% endif %}
 {% else %}
-{% if features.keybinding_settings %}
-{% if features.keyboard_profiles %}
+{% if features.dev_119 %}
+{% if features.dev_core %}
 
 ---- 4.35.0 PRE ----
 {% else %}
-{% if features.legacy_review_retirement %}
-{% if features.review_sessions %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
 
 ---- 4.35.0 PRE ----
 {% else %}
-{% if features.touch_display_furnace_placement %}
-{% if features.touch_display_seamless_surface %}
+{% if features.dev_1192_only %}
+{% if features.dev_1192_only %}
 
 ---- 4.35.0 PRE ----
 {% else %}
@@ -232,8 +232,8 @@ NAME "Changelog"
 {% endif %}
 {% endif %}
 {% else %}
-{% if features.touch_display_furnace_placement %}
-{% if features.touch_display_seamless_surface %}
+{% if features.dev_1192_only %}
+{% if features.dev_1192_only %}
 
 ---- 4.35.0 PRE ----
 {% else %}
@@ -243,13 +243,13 @@ NAME "Changelog"
 {% endif %}
 {% endif %}
 {% else %}
-{% if features.legacy_review_retirement %}
-{% if features.review_sessions %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
 
 ---- 4.35.0 PRE ----
 {% else %}
-{% if features.touch_display_furnace_placement %}
-{% if features.touch_display_seamless_surface %}
+{% if features.dev_1192_only %}
+{% if features.dev_1192_only %}
 
 ---- 4.35.0 PRE ----
 {% else %}
@@ -258,8 +258,8 @@ NAME "Changelog"
 {% endif %}
 {% endif %}
 {% else %}
-{% if features.touch_display_furnace_placement %}
-{% if features.touch_display_seamless_surface %}
+{% if features.dev_1192_only %}
+{% if features.dev_1192_only %}
 
 ---- 4.35.0 PRE ----
 {% else %}
@@ -271,24 +271,24 @@ NAME "Changelog"
 {% endif %}
 {% endif %}
 {% else %}
-{% if features.client_actions %}
-{% if features.developer_tools %}
-{% if features.developer_world_actions %}
+{% if features.dev_core %}
+{% if features.dev_core %}
+{% if features.dev_core %}
 
 ---- 4.35.0 PRE ----
 {% else %}
-{% if features.keybinding_settings %}
-{% if features.keyboard_profiles %}
+{% if features.dev_119 %}
+{% if features.dev_core %}
 
 ---- 4.35.0 PRE ----
 {% else %}
-{% if features.legacy_review_retirement %}
-{% if features.review_sessions %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
 
 ---- 4.35.0 PRE ----
 {% else %}
-{% if features.touch_display_furnace_placement %}
-{% if features.touch_display_seamless_surface %}
+{% if features.dev_1192_only %}
+{% if features.dev_1192_only %}
 
 ---- 4.35.0 PRE ----
 {% else %}
@@ -297,8 +297,8 @@ NAME "Changelog"
 {% endif %}
 {% endif %}
 {% else %}
-{% if features.touch_display_furnace_placement %}
-{% if features.touch_display_seamless_surface %}
+{% if features.dev_1192_only %}
+{% if features.dev_1192_only %}
 
 ---- 4.35.0 PRE ----
 {% else %}
@@ -308,13 +308,13 @@ NAME "Changelog"
 {% endif %}
 {% endif %}
 {% else %}
-{% if features.legacy_review_retirement %}
-{% if features.review_sessions %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
 
 ---- 4.35.0 PRE ----
 {% else %}
-{% if features.touch_display_furnace_placement %}
-{% if features.touch_display_seamless_surface %}
+{% if features.dev_1192_only %}
+{% if features.dev_1192_only %}
 
 ---- 4.35.0 PRE ----
 {% else %}
@@ -323,8 +323,8 @@ NAME "Changelog"
 {% endif %}
 {% endif %}
 {% else %}
-{% if features.touch_display_furnace_placement %}
-{% if features.touch_display_seamless_surface %}
+{% if features.dev_1192_only %}
+{% if features.dev_1192_only %}
 
 ---- 4.35.0 PRE ----
 {% else %}
@@ -335,18 +335,18 @@ NAME "Changelog"
 {% endif %}
 {% endif %}
 {% else %}
-{% if features.keybinding_settings %}
-{% if features.keyboard_profiles %}
+{% if features.dev_119 %}
+{% if features.dev_core %}
 
 ---- 4.35.0 PRE ----
 {% else %}
-{% if features.legacy_review_retirement %}
-{% if features.review_sessions %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
 
 ---- 4.35.0 PRE ----
 {% else %}
-{% if features.touch_display_furnace_placement %}
-{% if features.touch_display_seamless_surface %}
+{% if features.dev_1192_only %}
+{% if features.dev_1192_only %}
 
 ---- 4.35.0 PRE ----
 {% else %}
@@ -355,8 +355,8 @@ NAME "Changelog"
 {% endif %}
 {% endif %}
 {% else %}
-{% if features.touch_display_furnace_placement %}
-{% if features.touch_display_seamless_surface %}
+{% if features.dev_1192_only %}
+{% if features.dev_1192_only %}
 
 ---- 4.35.0 PRE ----
 {% else %}
@@ -366,13 +366,13 @@ NAME "Changelog"
 {% endif %}
 {% endif %}
 {% else %}
-{% if features.legacy_review_retirement %}
-{% if features.review_sessions %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
 
 ---- 4.35.0 PRE ----
 {% else %}
-{% if features.touch_display_furnace_placement %}
-{% if features.touch_display_seamless_surface %}
+{% if features.dev_1192_only %}
+{% if features.dev_1192_only %}
 
 ---- 4.35.0 PRE ----
 {% else %}
@@ -381,8 +381,8 @@ NAME "Changelog"
 {% endif %}
 {% endif %}
 {% else %}
-{% if features.touch_display_furnace_placement %}
-{% if features.touch_display_seamless_surface %}
+{% if features.dev_1192_only %}
+{% if features.dev_1192_only %}
 
 ---- 4.35.0 PRE ----
 {% else %}
@@ -393,18 +393,18 @@ NAME "Changelog"
 {% endif %}
 {% endif %}
 {% else %}
-{% if features.keybinding_settings %}
-{% if features.keyboard_profiles %}
+{% if features.dev_119 %}
+{% if features.dev_core %}
 
 ---- 4.35.0 PRE ----
 {% else %}
-{% if features.legacy_review_retirement %}
-{% if features.review_sessions %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
 
 ---- 4.35.0 PRE ----
 {% else %}
-{% if features.touch_display_furnace_placement %}
-{% if features.touch_display_seamless_surface %}
+{% if features.dev_1192_only %}
+{% if features.dev_1192_only %}
 
 ---- 4.35.0 PRE ----
 {% else %}
@@ -413,8 +413,8 @@ NAME "Changelog"
 {% endif %}
 {% endif %}
 {% else %}
-{% if features.touch_display_furnace_placement %}
-{% if features.touch_display_seamless_surface %}
+{% if features.dev_1192_only %}
+{% if features.dev_1192_only %}
 
 ---- 4.35.0 PRE ----
 {% else %}
@@ -424,13 +424,13 @@ NAME "Changelog"
 {% endif %}
 {% endif %}
 {% else %}
-{% if features.legacy_review_retirement %}
-{% if features.review_sessions %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
 
 ---- 4.35.0 PRE ----
 {% else %}
-{% if features.touch_display_furnace_placement %}
-{% if features.touch_display_seamless_surface %}
+{% if features.dev_1192_only %}
+{% if features.dev_1192_only %}
 
 ---- 4.35.0 PRE ----
 {% else %}
@@ -439,8 +439,8 @@ NAME "Changelog"
 {% endif %}
 {% endif %}
 {% else %}
-{% if features.touch_display_furnace_placement %}
-{% if features.touch_display_seamless_surface %}
+{% if features.dev_1192_only %}
+{% if features.dev_1192_only %}
 
 ---- 4.35.0 PRE ----
 {% else %}
@@ -453,29 +453,29 @@ NAME "Changelog"
 {% endif %}
 {% endif %}
 {% else %}
-{% if features.canvas_pointer_defaults %}
-{% if features.editor_pointer_actions %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
 
 ---- 4.35.0 PRE ----
 {% else %}
-{% if features.client_actions %}
-{% if features.developer_tools %}
-{% if features.developer_world_actions %}
+{% if features.dev_core %}
+{% if features.dev_core %}
+{% if features.dev_core %}
 
 ---- 4.35.0 PRE ----
 {% else %}
-{% if features.keybinding_settings %}
-{% if features.keyboard_profiles %}
+{% if features.dev_119 %}
+{% if features.dev_core %}
 
 ---- 4.35.0 PRE ----
 {% else %}
-{% if features.legacy_review_retirement %}
-{% if features.review_sessions %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
 
 ---- 4.35.0 PRE ----
 {% else %}
-{% if features.touch_display_furnace_placement %}
-{% if features.touch_display_seamless_surface %}
+{% if features.dev_1192_only %}
+{% if features.dev_1192_only %}
 
 ---- 4.35.0 PRE ----
 {% else %}
@@ -484,8 +484,8 @@ NAME "Changelog"
 {% endif %}
 {% endif %}
 {% else %}
-{% if features.touch_display_furnace_placement %}
-{% if features.touch_display_seamless_surface %}
+{% if features.dev_1192_only %}
+{% if features.dev_1192_only %}
 
 ---- 4.35.0 PRE ----
 {% else %}
@@ -495,13 +495,13 @@ NAME "Changelog"
 {% endif %}
 {% endif %}
 {% else %}
-{% if features.legacy_review_retirement %}
-{% if features.review_sessions %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
 
 ---- 4.35.0 PRE ----
 {% else %}
-{% if features.touch_display_furnace_placement %}
-{% if features.touch_display_seamless_surface %}
+{% if features.dev_1192_only %}
+{% if features.dev_1192_only %}
 
 ---- 4.35.0 PRE ----
 {% else %}
@@ -510,8 +510,8 @@ NAME "Changelog"
 {% endif %}
 {% endif %}
 {% else %}
-{% if features.touch_display_furnace_placement %}
-{% if features.touch_display_seamless_surface %}
+{% if features.dev_1192_only %}
+{% if features.dev_1192_only %}
 
 ---- 4.35.0 PRE ----
 {% else %}
@@ -522,18 +522,18 @@ NAME "Changelog"
 {% endif %}
 {% endif %}
 {% else %}
-{% if features.keybinding_settings %}
-{% if features.keyboard_profiles %}
+{% if features.dev_119 %}
+{% if features.dev_core %}
 
 ---- 4.35.0 PRE ----
 {% else %}
-{% if features.legacy_review_retirement %}
-{% if features.review_sessions %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
 
 ---- 4.35.0 PRE ----
 {% else %}
-{% if features.touch_display_furnace_placement %}
-{% if features.touch_display_seamless_surface %}
+{% if features.dev_1192_only %}
+{% if features.dev_1192_only %}
 
 ---- 4.35.0 PRE ----
 {% else %}
@@ -542,8 +542,8 @@ NAME "Changelog"
 {% endif %}
 {% endif %}
 {% else %}
-{% if features.touch_display_furnace_placement %}
-{% if features.touch_display_seamless_surface %}
+{% if features.dev_1192_only %}
+{% if features.dev_1192_only %}
 
 ---- 4.35.0 PRE ----
 {% else %}
@@ -553,13 +553,13 @@ NAME "Changelog"
 {% endif %}
 {% endif %}
 {% else %}
-{% if features.legacy_review_retirement %}
-{% if features.review_sessions %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
 
 ---- 4.35.0 PRE ----
 {% else %}
-{% if features.touch_display_furnace_placement %}
-{% if features.touch_display_seamless_surface %}
+{% if features.dev_1192_only %}
+{% if features.dev_1192_only %}
 
 ---- 4.35.0 PRE ----
 {% else %}
@@ -568,8 +568,8 @@ NAME "Changelog"
 {% endif %}
 {% endif %}
 {% else %}
-{% if features.touch_display_furnace_placement %}
-{% if features.touch_display_seamless_surface %}
+{% if features.dev_1192_only %}
+{% if features.dev_1192_only %}
 
 ---- 4.35.0 PRE ----
 {% else %}
@@ -580,18 +580,18 @@ NAME "Changelog"
 {% endif %}
 {% endif %}
 {% else %}
-{% if features.keybinding_settings %}
-{% if features.keyboard_profiles %}
+{% if features.dev_119 %}
+{% if features.dev_core %}
 
 ---- 4.35.0 PRE ----
 {% else %}
-{% if features.legacy_review_retirement %}
-{% if features.review_sessions %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
 
 ---- 4.35.0 PRE ----
 {% else %}
-{% if features.touch_display_furnace_placement %}
-{% if features.touch_display_seamless_surface %}
+{% if features.dev_1192_only %}
+{% if features.dev_1192_only %}
 
 ---- 4.35.0 PRE ----
 {% else %}
@@ -600,8 +600,8 @@ NAME "Changelog"
 {% endif %}
 {% endif %}
 {% else %}
-{% if features.touch_display_furnace_placement %}
-{% if features.touch_display_seamless_surface %}
+{% if features.dev_1192_only %}
+{% if features.dev_1192_only %}
 
 ---- 4.35.0 PRE ----
 {% else %}
@@ -611,13 +611,13 @@ NAME "Changelog"
 {% endif %}
 {% endif %}
 {% else %}
-{% if features.legacy_review_retirement %}
-{% if features.review_sessions %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
 
 ---- 4.35.0 PRE ----
 {% else %}
-{% if features.touch_display_furnace_placement %}
-{% if features.touch_display_seamless_surface %}
+{% if features.dev_1192_only %}
+{% if features.dev_1192_only %}
 
 ---- 4.35.0 PRE ----
 {% else %}
@@ -626,8 +626,8 @@ NAME "Changelog"
 {% endif %}
 {% endif %}
 {% else %}
-{% if features.touch_display_furnace_placement %}
-{% if features.touch_display_seamless_surface %}
+{% if features.dev_1192_only %}
+{% if features.dev_1192_only %}
 
 ---- 4.35.0 PRE ----
 {% else %}
@@ -639,24 +639,24 @@ NAME "Changelog"
 {% endif %}
 {% endif %}
 {% else %}
-{% if features.client_actions %}
-{% if features.developer_tools %}
-{% if features.developer_world_actions %}
+{% if features.dev_core %}
+{% if features.dev_core %}
+{% if features.dev_core %}
 
 ---- 4.35.0 PRE ----
 {% else %}
-{% if features.keybinding_settings %}
-{% if features.keyboard_profiles %}
+{% if features.dev_119 %}
+{% if features.dev_core %}
 
 ---- 4.35.0 PRE ----
 {% else %}
-{% if features.legacy_review_retirement %}
-{% if features.review_sessions %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
 
 ---- 4.35.0 PRE ----
 {% else %}
-{% if features.touch_display_furnace_placement %}
-{% if features.touch_display_seamless_surface %}
+{% if features.dev_1192_only %}
+{% if features.dev_1192_only %}
 
 ---- 4.35.0 PRE ----
 {% else %}
@@ -665,8 +665,8 @@ NAME "Changelog"
 {% endif %}
 {% endif %}
 {% else %}
-{% if features.touch_display_furnace_placement %}
-{% if features.touch_display_seamless_surface %}
+{% if features.dev_1192_only %}
+{% if features.dev_1192_only %}
 
 ---- 4.35.0 PRE ----
 {% else %}
@@ -676,13 +676,13 @@ NAME "Changelog"
 {% endif %}
 {% endif %}
 {% else %}
-{% if features.legacy_review_retirement %}
-{% if features.review_sessions %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
 
 ---- 4.35.0 PRE ----
 {% else %}
-{% if features.touch_display_furnace_placement %}
-{% if features.touch_display_seamless_surface %}
+{% if features.dev_1192_only %}
+{% if features.dev_1192_only %}
 
 ---- 4.35.0 PRE ----
 {% else %}
@@ -691,8 +691,8 @@ NAME "Changelog"
 {% endif %}
 {% endif %}
 {% else %}
-{% if features.touch_display_furnace_placement %}
-{% if features.touch_display_seamless_surface %}
+{% if features.dev_1192_only %}
+{% if features.dev_1192_only %}
 
 ---- 4.35.0 PRE ----
 {% else %}
@@ -703,18 +703,18 @@ NAME "Changelog"
 {% endif %}
 {% endif %}
 {% else %}
-{% if features.keybinding_settings %}
-{% if features.keyboard_profiles %}
+{% if features.dev_119 %}
+{% if features.dev_core %}
 
 ---- 4.35.0 PRE ----
 {% else %}
-{% if features.legacy_review_retirement %}
-{% if features.review_sessions %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
 
 ---- 4.35.0 PRE ----
 {% else %}
-{% if features.touch_display_furnace_placement %}
-{% if features.touch_display_seamless_surface %}
+{% if features.dev_1192_only %}
+{% if features.dev_1192_only %}
 
 ---- 4.35.0 PRE ----
 {% else %}
@@ -723,8 +723,8 @@ NAME "Changelog"
 {% endif %}
 {% endif %}
 {% else %}
-{% if features.touch_display_furnace_placement %}
-{% if features.touch_display_seamless_surface %}
+{% if features.dev_1192_only %}
+{% if features.dev_1192_only %}
 
 ---- 4.35.0 PRE ----
 {% else %}
@@ -734,13 +734,13 @@ NAME "Changelog"
 {% endif %}
 {% endif %}
 {% else %}
-{% if features.legacy_review_retirement %}
-{% if features.review_sessions %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
 
 ---- 4.35.0 PRE ----
 {% else %}
-{% if features.touch_display_furnace_placement %}
-{% if features.touch_display_seamless_surface %}
+{% if features.dev_1192_only %}
+{% if features.dev_1192_only %}
 
 ---- 4.35.0 PRE ----
 {% else %}
@@ -749,8 +749,8 @@ NAME "Changelog"
 {% endif %}
 {% endif %}
 {% else %}
-{% if features.touch_display_furnace_placement %}
-{% if features.touch_display_seamless_surface %}
+{% if features.dev_1192_only %}
+{% if features.dev_1192_only %}
 
 ---- 4.35.0 PRE ----
 {% else %}
@@ -761,18 +761,18 @@ NAME "Changelog"
 {% endif %}
 {% endif %}
 {% else %}
-{% if features.keybinding_settings %}
-{% if features.keyboard_profiles %}
+{% if features.dev_119 %}
+{% if features.dev_core %}
 
 ---- 4.35.0 PRE ----
 {% else %}
-{% if features.legacy_review_retirement %}
-{% if features.review_sessions %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
 
 ---- 4.35.0 PRE ----
 {% else %}
-{% if features.touch_display_furnace_placement %}
-{% if features.touch_display_seamless_surface %}
+{% if features.dev_1192_only %}
+{% if features.dev_1192_only %}
 
 ---- 4.35.0 PRE ----
 {% else %}
@@ -781,8 +781,8 @@ NAME "Changelog"
 {% endif %}
 {% endif %}
 {% else %}
-{% if features.touch_display_furnace_placement %}
-{% if features.touch_display_seamless_surface %}
+{% if features.dev_1192_only %}
+{% if features.dev_1192_only %}
 
 ---- 4.35.0 PRE ----
 {% else %}
@@ -792,13 +792,13 @@ NAME "Changelog"
 {% endif %}
 {% endif %}
 {% else %}
-{% if features.legacy_review_retirement %}
-{% if features.review_sessions %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
 
 ---- 4.35.0 PRE ----
 {% else %}
-{% if features.touch_display_furnace_placement %}
-{% if features.touch_display_seamless_surface %}
+{% if features.dev_1192_only %}
+{% if features.dev_1192_only %}
 
 ---- 4.35.0 PRE ----
 {% else %}
@@ -807,8 +807,8 @@ NAME "Changelog"
 {% endif %}
 {% endif %}
 {% else %}
-{% if features.touch_display_furnace_placement %}
-{% if features.touch_display_seamless_surface %}
+{% if features.dev_1192_only %}
+{% if features.dev_1192_only %}
 
 ---- 4.35.0 PRE ----
 {% else %}
@@ -823,63 +823,37 @@ NAME "Changelog"
 {% endif %}
 {% endif %}
 {% when "1.19.4" %}
-{% if features.energy_starvation_characterization_tests or features.ae2_mekanism_bank_tests or features.canvas_text_editor or features.redstone_live_read or features.redstone_buffer_storage or features.release_review or features.tooltip_mode_override or features.buffer_image_persistence or features.client_program_actions or features.multiplayer_packets or features.client_program_signing or features.client_program_consent or features.packet_transport_private or features.touch_display or features.packet_values or features.terminal_keyboard_input or features.item_inspection or features.packet_computation or features.client_inbox or features.command_palette or features.workspace_panels or features.explorer_navigation or features.icon_rules or features.explorer_search or features.game_puppet_runtime or features.input_diagnostics_panel or features.trajectory_panels or features.document_history or features.java_symbols or features.terminal_local or features.terminal_vox_runtime or features.terminal_properties %}
+{% if features.dev_119 or features.dev_core or features.dev_explorer_editor %}
 
 ---- 4.35.0 PRE ----
 {% else %}
-{% if features.screen_diagnostics or features.terminal_clipboard or features.terminal_paste_confirmation or features.terminal_server_lifecycle or features.typed_command_palette or features.command_history or features.client_control_cli or features.syntax_languages or features.spatial_coverage or features.sfml_literal_globs or features.client_theme or features.item_picker or features.timeline_panels or features.computercraft %}
+{% if features.dev_core or features.dev_119 or features.dev_explorer_editor %}
 
 ---- 4.35.0 PRE ----
 {% else %}
-{% if features.mod_event_filtering %}
-{% if features.version_adapter_notes or features.gametest_sides %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
 
 ---- 4.35.0 PRE ----
 {% else %}
-{% if features.canvas_pointer_defaults %}
-{% if features.editor_pointer_actions %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
 
 ---- 4.35.0 PRE ----
 {% else %}
-{% if features.client_actions %}
-{% if features.developer_tools %}
-{% if features.developer_world_actions %}
+{% if features.dev_core %}
+{% if features.dev_core %}
+{% if features.dev_core %}
 
 ---- 4.35.0 PRE ----
 {% else %}
-{% if features.keybinding_settings %}
-{% if features.keyboard_profiles %}
+{% if features.dev_119 %}
+{% if features.dev_core %}
 
 ---- 4.35.0 PRE ----
 {% else %}
-{% if features.legacy_review_retirement %}
-{% if features.review_sessions %}
-
----- 4.35.0 PRE ----
-{% else %}
-{% endif %}
-{% else %}
-{% endif %}
-{% endif %}
-{% else %}
-{% if features.legacy_review_retirement %}
-{% if features.review_sessions %}
-
----- 4.35.0 PRE ----
-{% else %}
-{% endif %}
-{% else %}
-{% endif %}
-{% endif %}
-{% endif %}
-{% else %}
-{% if features.keybinding_settings %}
-{% if features.keyboard_profiles %}
-
----- 4.35.0 PRE ----
-{% else %}
-{% if features.legacy_review_retirement %}
-{% if features.review_sessions %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
 
 ---- 4.35.0 PRE ----
 {% else %}
@@ -888,8 +862,8 @@ NAME "Changelog"
 {% endif %}
 {% endif %}
 {% else %}
-{% if features.legacy_review_retirement %}
-{% if features.review_sessions %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
 
 ---- 4.35.0 PRE ----
 {% else %}
@@ -899,46 +873,13 @@ NAME "Changelog"
 {% endif %}
 {% endif %}
 {% else %}
-{% if features.keybinding_settings %}
-{% if features.keyboard_profiles %}
+{% if features.dev_119 %}
+{% if features.dev_core %}
 
 ---- 4.35.0 PRE ----
 {% else %}
-{% if features.legacy_review_retirement %}
-{% if features.review_sessions %}
-
----- 4.35.0 PRE ----
-{% else %}
-{% endif %}
-{% else %}
-{% endif %}
-{% endif %}
-{% else %}
-{% if features.legacy_review_retirement %}
-{% if features.review_sessions %}
-
----- 4.35.0 PRE ----
-{% else %}
-{% endif %}
-{% else %}
-{% endif %}
-{% endif %}
-{% endif %}
-{% endif %}
-{% else %}
-{% if features.client_actions %}
-{% if features.developer_tools %}
-{% if features.developer_world_actions %}
-
----- 4.35.0 PRE ----
-{% else %}
-{% if features.keybinding_settings %}
-{% if features.keyboard_profiles %}
-
----- 4.35.0 PRE ----
-{% else %}
-{% if features.legacy_review_retirement %}
-{% if features.review_sessions %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
 
 ---- 4.35.0 PRE ----
 {% else %}
@@ -947,8 +888,8 @@ NAME "Changelog"
 {% endif %}
 {% endif %}
 {% else %}
-{% if features.legacy_review_retirement %}
-{% if features.review_sessions %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
 
 ---- 4.35.0 PRE ----
 {% else %}
@@ -958,39 +899,13 @@ NAME "Changelog"
 {% endif %}
 {% endif %}
 {% else %}
-{% if features.keybinding_settings %}
-{% if features.keyboard_profiles %}
+{% if features.dev_119 %}
+{% if features.dev_core %}
 
 ---- 4.35.0 PRE ----
 {% else %}
-{% if features.legacy_review_retirement %}
-{% if features.review_sessions %}
-
----- 4.35.0 PRE ----
-{% else %}
-{% endif %}
-{% else %}
-{% endif %}
-{% endif %}
-{% else %}
-{% if features.legacy_review_retirement %}
-{% if features.review_sessions %}
-
----- 4.35.0 PRE ----
-{% else %}
-{% endif %}
-{% else %}
-{% endif %}
-{% endif %}
-{% endif %}
-{% else %}
-{% if features.keybinding_settings %}
-{% if features.keyboard_profiles %}
-
----- 4.35.0 PRE ----
-{% else %}
-{% if features.legacy_review_retirement %}
-{% if features.review_sessions %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
 
 ---- 4.35.0 PRE ----
 {% else %}
@@ -999,99 +914,8 @@ NAME "Changelog"
 {% endif %}
 {% endif %}
 {% else %}
-{% if features.legacy_review_retirement %}
-{% if features.review_sessions %}
-
----- 4.35.0 PRE ----
-{% else %}
-{% endif %}
-{% else %}
-{% endif %}
-{% endif %}
-{% endif %}
-{% endif %}
-{% endif %}
-{% else %}
-{% if features.canvas_pointer_defaults %}
-{% if features.editor_pointer_actions %}
-
----- 4.35.0 PRE ----
-{% else %}
-{% if features.client_actions %}
-{% if features.developer_tools %}
-{% if features.developer_world_actions %}
-
----- 4.35.0 PRE ----
-{% else %}
-{% if features.keybinding_settings %}
-{% if features.keyboard_profiles %}
-
----- 4.35.0 PRE ----
-{% else %}
-{% if features.legacy_review_retirement %}
-{% if features.review_sessions %}
-
----- 4.35.0 PRE ----
-{% else %}
-{% endif %}
-{% else %}
-{% endif %}
-{% endif %}
-{% else %}
-{% if features.legacy_review_retirement %}
-{% if features.review_sessions %}
-
----- 4.35.0 PRE ----
-{% else %}
-{% endif %}
-{% else %}
-{% endif %}
-{% endif %}
-{% endif %}
-{% else %}
-{% if features.keybinding_settings %}
-{% if features.keyboard_profiles %}
-
----- 4.35.0 PRE ----
-{% else %}
-{% if features.legacy_review_retirement %}
-{% if features.review_sessions %}
-
----- 4.35.0 PRE ----
-{% else %}
-{% endif %}
-{% else %}
-{% endif %}
-{% endif %}
-{% else %}
-{% if features.legacy_review_retirement %}
-{% if features.review_sessions %}
-
----- 4.35.0 PRE ----
-{% else %}
-{% endif %}
-{% else %}
-{% endif %}
-{% endif %}
-{% endif %}
-{% else %}
-{% if features.keybinding_settings %}
-{% if features.keyboard_profiles %}
-
----- 4.35.0 PRE ----
-{% else %}
-{% if features.legacy_review_retirement %}
-{% if features.review_sessions %}
-
----- 4.35.0 PRE ----
-{% else %}
-{% endif %}
-{% else %}
-{% endif %}
-{% endif %}
-{% else %}
-{% if features.legacy_review_retirement %}
-{% if features.review_sessions %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
 
 ---- 4.35.0 PRE ----
 {% else %}
@@ -1102,45 +926,19 @@ NAME "Changelog"
 {% endif %}
 {% endif %}
 {% else %}
-{% if features.client_actions %}
-{% if features.developer_tools %}
-{% if features.developer_world_actions %}
+{% if features.dev_core %}
+{% if features.dev_core %}
+{% if features.dev_core %}
 
 ---- 4.35.0 PRE ----
 {% else %}
-{% if features.keybinding_settings %}
-{% if features.keyboard_profiles %}
+{% if features.dev_119 %}
+{% if features.dev_core %}
 
 ---- 4.35.0 PRE ----
 {% else %}
-{% if features.legacy_review_retirement %}
-{% if features.review_sessions %}
-
----- 4.35.0 PRE ----
-{% else %}
-{% endif %}
-{% else %}
-{% endif %}
-{% endif %}
-{% else %}
-{% if features.legacy_review_retirement %}
-{% if features.review_sessions %}
-
----- 4.35.0 PRE ----
-{% else %}
-{% endif %}
-{% else %}
-{% endif %}
-{% endif %}
-{% endif %}
-{% else %}
-{% if features.keybinding_settings %}
-{% if features.keyboard_profiles %}
-
----- 4.35.0 PRE ----
-{% else %}
-{% if features.legacy_review_retirement %}
-{% if features.review_sessions %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
 
 ---- 4.35.0 PRE ----
 {% else %}
@@ -1149,8 +947,8 @@ NAME "Changelog"
 {% endif %}
 {% endif %}
 {% else %}
-{% if features.legacy_review_retirement %}
-{% if features.review_sessions %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
 
 ---- 4.35.0 PRE ----
 {% else %}
@@ -1160,13 +958,13 @@ NAME "Changelog"
 {% endif %}
 {% endif %}
 {% else %}
-{% if features.keybinding_settings %}
-{% if features.keyboard_profiles %}
+{% if features.dev_119 %}
+{% if features.dev_core %}
 
 ---- 4.35.0 PRE ----
 {% else %}
-{% if features.legacy_review_retirement %}
-{% if features.review_sessions %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
 
 ---- 4.35.0 PRE ----
 {% else %}
@@ -1175,8 +973,210 @@ NAME "Changelog"
 {% endif %}
 {% endif %}
 {% else %}
-{% if features.legacy_review_retirement %}
-{% if features.review_sessions %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
+
+---- 4.35.0 PRE ----
+{% else %}
+{% endif %}
+{% else %}
+{% endif %}
+{% endif %}
+{% endif %}
+{% else %}
+{% if features.dev_119 %}
+{% if features.dev_core %}
+
+---- 4.35.0 PRE ----
+{% else %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
+
+---- 4.35.0 PRE ----
+{% else %}
+{% endif %}
+{% else %}
+{% endif %}
+{% endif %}
+{% else %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
+
+---- 4.35.0 PRE ----
+{% else %}
+{% endif %}
+{% else %}
+{% endif %}
+{% endif %}
+{% endif %}
+{% endif %}
+{% endif %}
+{% else %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
+
+---- 4.35.0 PRE ----
+{% else %}
+{% if features.dev_core %}
+{% if features.dev_core %}
+{% if features.dev_core %}
+
+---- 4.35.0 PRE ----
+{% else %}
+{% if features.dev_119 %}
+{% if features.dev_core %}
+
+---- 4.35.0 PRE ----
+{% else %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
+
+---- 4.35.0 PRE ----
+{% else %}
+{% endif %}
+{% else %}
+{% endif %}
+{% endif %}
+{% else %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
+
+---- 4.35.0 PRE ----
+{% else %}
+{% endif %}
+{% else %}
+{% endif %}
+{% endif %}
+{% endif %}
+{% else %}
+{% if features.dev_119 %}
+{% if features.dev_core %}
+
+---- 4.35.0 PRE ----
+{% else %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
+
+---- 4.35.0 PRE ----
+{% else %}
+{% endif %}
+{% else %}
+{% endif %}
+{% endif %}
+{% else %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
+
+---- 4.35.0 PRE ----
+{% else %}
+{% endif %}
+{% else %}
+{% endif %}
+{% endif %}
+{% endif %}
+{% else %}
+{% if features.dev_119 %}
+{% if features.dev_core %}
+
+---- 4.35.0 PRE ----
+{% else %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
+
+---- 4.35.0 PRE ----
+{% else %}
+{% endif %}
+{% else %}
+{% endif %}
+{% endif %}
+{% else %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
+
+---- 4.35.0 PRE ----
+{% else %}
+{% endif %}
+{% else %}
+{% endif %}
+{% endif %}
+{% endif %}
+{% endif %}
+{% else %}
+{% if features.dev_core %}
+{% if features.dev_core %}
+{% if features.dev_core %}
+
+---- 4.35.0 PRE ----
+{% else %}
+{% if features.dev_119 %}
+{% if features.dev_core %}
+
+---- 4.35.0 PRE ----
+{% else %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
+
+---- 4.35.0 PRE ----
+{% else %}
+{% endif %}
+{% else %}
+{% endif %}
+{% endif %}
+{% else %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
+
+---- 4.35.0 PRE ----
+{% else %}
+{% endif %}
+{% else %}
+{% endif %}
+{% endif %}
+{% endif %}
+{% else %}
+{% if features.dev_119 %}
+{% if features.dev_core %}
+
+---- 4.35.0 PRE ----
+{% else %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
+
+---- 4.35.0 PRE ----
+{% else %}
+{% endif %}
+{% else %}
+{% endif %}
+{% endif %}
+{% else %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
+
+---- 4.35.0 PRE ----
+{% else %}
+{% endif %}
+{% else %}
+{% endif %}
+{% endif %}
+{% endif %}
+{% else %}
+{% if features.dev_119 %}
+{% if features.dev_core %}
+
+---- 4.35.0 PRE ----
+{% else %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
+
+---- 4.35.0 PRE ----
+{% else %}
+{% endif %}
+{% else %}
+{% endif %}
+{% endif %}
+{% else %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
 
 ---- 4.35.0 PRE ----
 {% else %}
@@ -1190,7 +1190,7 @@ NAME "Changelog"
 {% endif %}
 {% endif %}
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1", "26.1.2" %}
-{% if features.terminal_local or features.workspace_panels or features.game_puppet_runtime or features.sfml_literal_globs or features.legacy_source_review or features.keyboard_profiles or features.client_theme or features.command_palette or features.item_picker or features.timeline_panels or features.computercraft or features.canvas_text_editor %}
+{% if features.dev_core or features.dev_legacy_review %}
 
 ---- 4.35.0 PRE ----
 {% else %}
@@ -1198,10 +1198,10 @@ NAME "Changelog"
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2" %}
-{% if features.client_manager_gui %}
-{% if features.item_details_jei %}
-{% if features.item_inspection %}
-{% if features.item_inspection_language %}
+{% if features.dev_1192_only %}
+{% if features.dev_1192_only %}
+{% if features.dev_119 %}
+{% if features.dev_1192_only %}
 -- Keep Client Manager item tooltips inside its GUI; let Alt+D inspect JEI-hovered items and preserve tooltip formatting and escaped SNBT strings
 {% endif %}
 {% endif %}
@@ -1210,17 +1210,17 @@ NAME "Changelog"
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2" %}
-{% if features.touch_display_furnace_placement %}
-{% if features.touch_display_seamless_surface %}
+{% if features.dev_1192_only %}
+{% if features.dev_1192_only %}
 -- Fill Touch Display faces edge to edge for seamless panels and orient placed displays toward the player like a furnace
 {% endif %}
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2" %}
-{% if features.client_control_cli %}
-{% if features.game_puppet_runtime %}
-{% if features.structured_logs %}
+{% if features.dev_119 %}
+{% if features.dev_core %}
+{% if features.dev_1192_only %}
 -- Enable file-driven client control from the command palette without relaunch; list actions, show specific help and inspect bounded game logs through sfm CLI
 {% endif %}
 {% endif %}
@@ -1228,85 +1228,85 @@ NAME "Changelog"
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.mod_event_filtering %}
-{% if features.version_adapter_notes %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
 -- Repair release-branch rendering, input and identifier adapters through 26.1.2, and keep client GUI registrations out of dedicated-server startup
 {% endif %}
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.energy_starvation_characterization_tests %}
+{% if features.dev_119 %}
 -- Add real Just Dire Things and Mekanism GameTests demonstrating one-FE-gap downstream starvation and label-order/retention controls without changing production energy transfers
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.ae2_mekanism_bank_tests %}
+{% if features.dev_119 %}
 -- Double the AE2/Mekanism fixture's netherite scrap pattern input without increasing its declared output, allowing for partial batches stranded across factories
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
 -- Make Text Editor v3 Backspace and Delete directional across glyphs, blank lines, joined lines and multi-cursor boundaries
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.ae2_mekanism_bank_tests %}
+{% if features.dev_119 %}
 -- Add an AE2/Mekanism autocrafting GameTest with eight banks of 64 ultimate infusing factories, fully stocked interfaces and ten crafting CPUs
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_navigation %}
-{% if features.release_review %}
+{% if features.dev_explorer_editor %}
+{% if features.dev_119 %}
 -- Copy bounded summaries for an Explorer row's immediate published children or its current multi-selection, retaining display, internal, review and lazy-completeness evidence
 {% endif %}
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.redstone_live_read %}
+{% if features.dev_119 %}
 -- Fix labeled redstone:: conditions to read live emitted signals, with strongest-face defaults and explicit block-face selection
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.redstone_live_read %}
+{% if features.dev_119 %}
 -- Recognize redstone sources in label validation and fancy cable connections, including switched-off sources
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.redstone_live_read %}
+{% if features.dev_119 %}
 -- Keep world redstone signal queries read-only and reject unsupported signal transfers
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.redstone_buffer_storage %}
+{% if features.dev_119 %}
 -- Support redstone:: transfers between experimental resource buffers, with exact stored counts and comparator output capped at 15
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.redstone_buffer_storage %}
+{% if features.dev_119 %}
 -- Save and restore buffer redstone counts, and update comparators when counters change or buffers are removed
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.release_review %}
+{% if features.dev_119 %}
 -- Expand review files into explicit Changes, Comments, Hashtags, Query, Status and Migrations children instead of hiding projection state in header controls
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_compaction %}
-{% if features.explorer_navigation %}
-{% if features.release_review %}
+{% if features.dev_119 %}
+{% if features.dev_explorer_editor %}
+{% if features.dev_119 %}
 -- Add compact Explorer row summaries with review/source identities, clickable canonical-command copying and explicit selected-text copying
 {% endif %}
 {% endif %}
@@ -1314,10 +1314,10 @@ NAME "Changelog"
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.client_overlay_input %}
-{% if features.explorer_search %}
-{% if features.input_diagnostics_panel %}
-{% if features.workspace_panels %}
+{% if features.dev_119 %}
+{% if features.dev_explorer_editor %}
+{% if features.dev_119 %}
+{% if features.dev_core %}
 -- Collapse empty Explorer search rows, expose every input-diagnostics panel direction in F3 and keep the FPS overlay visible above workspaces
 {% endif %}
 {% endif %}
@@ -1326,41 +1326,41 @@ NAME "Changelog"
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.release_review %}
+{% if features.dev_119 %}
 -- Color every source byte in wholly added or deleted structured split files while retaining independent syntax highlighting
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.tooltip_mode_override %}
+{% if features.dev_119 %}
 -- Control more-info tooltip presentation with expand, compact and reset actions; keep configured-key behaviour as the default and support file-driven tests without physical key injection
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.buffer_image_persistence %}
+{% if features.dev_119 %}
 -- Replace or clear persisted buffer images on reload without orphaning cached handlers or erasing occupied nonpersisted resources
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.client_manager %}
-{% if features.touch_display %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
 -- Craft Client Managers with a comparator-centered manager recipe and Touch Displays with glass, iron bars, cable and redstone
 {% endif %}
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.client_program_actions %}
+{% if features.dev_119 %}
 -- Allow quoted static action IDs in INVOKE and STRING OF INVOKE so registry paths can contain SFML keywords without changing inventory syntax
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.terminal_local %}
-{% if features.touch_display %}
-{% if features.touch_display_terminal_mount %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
 -- Create or connect an owned terminal session to a Touch Display, with separate raster and touch-input permissions and explicit teardown
 {% endif %}
 {% endif %}
@@ -1368,123 +1368,123 @@ NAME "Changelog"
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.multiplayer_packets %}
+{% if features.dev_119 %}
 -- Add separate negotiated multiplayer packet transport with default-deny operator grants for exact players, inventory targets, inbox channels and server-manager publishers
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.client_program_signing %}
+{% if features.dev_119 %}
 -- Review and explicitly sign the acknowledged Client Manager revision with protected local keys, a cosmetic signing pad or accessible confirmation; saving alone never signs
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.client_program_consent %}
-{% if features.client_program_signing %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
 -- Review scoped Client Manager signer trust separately from exact-program consent; explicit denials and policy still take precedence, and stop-all removes signer rules
 {% endif %}
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.client_program_signing %}
+{% if features.dev_119 %}
 -- Preserve Client Manager signing revisions and independent author attestations through saves and reloads; require matching network protocol 1.4.0
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.client_program_consent %}
+{% if features.dev_119 %}
 -- Review exact Client Manager source, bindings, capability history, approval expiry and denial cooldown in the client_script_consents panel, with persistent revocation and stop-all controls
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.packet_transport_private %}
+{% if features.dev_119 %}
 -- Report local packet-send rate limits and enforce shared server quotas with private-world owner and spectator checks
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.client_manager %}
-{% if features.client_program_consent %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
 -- Add a separate Client Manager for consented EVERY FRAME display programs, with label-gun targets, bounded pure animation, and cached unchanged frames
 {% endif %}
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.client_program_actions %}
+{% if features.dev_119 %}
 -- Let Client Managers invoke approved typed actions and inspect results with JSON, INVOKE and FIELD bindings, independently of drawing permission
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.client_inbox %}
-{% if features.client_program_reads %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
 -- Let Client Managers read approved block states and addressed inbox values, with cached results, explicit delivery gaps and cleanup while displays are hidden
 {% endif %}
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.touch_display %}
-{% if features.touch_display_terminal_mount %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
 -- Support bounded live Touch Display rasters with approved writers, unchanged-frame caching, visibility suspension and automatic unload cleanup
 {% endif %}
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.touch_display %}
+{% if features.dev_119 %}
 -- Turn a Touch Display main-hand press into one server-validated, stackable touch packet in its rear inventory, with normalized face coordinates and an explicit delivery-failure notice
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.image_resources %}
-{% if features.touch_display %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
 -- Add a six-direction Touch Display that shows a static server-selected image on its outward face with an atomic, persistent interaction-state revision
 {% endif %}
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.packet_values %}
+{% if features.dev_119 %}
 -- Let data packets carry finite floating-point values with codec-v2 writing while preserving codec-v1 packet reads
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.terminal_keyboard_input %}
+{% if features.dev_119 %}
 -- Treat keypad Enter like normal Enter in the integrated terminal
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.packet_values %}
-{% if features.tooltip_mode_override %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
 -- Give data packets a spiral-notebook icon and reveal their pretty-printed value while the more-info key is held
 {% endif %}
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.item_inspection %}
+{% if features.dev_119 %}
 -- Make Alt+D open a read-only tooltip, item ID, item data, and packet-value snapshot when hovering any container item
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.packet_computation %}
+{% if features.dev_119 %}
 -- Add packet-computation SFML for structural aliases and patterns, copied text reads, lazy packet creation, player broadcast, and ordinary ACK/Response routing
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.packet_computation %}
-{% if features.packet_transport_private %}
-{% if features.packet_terminal_worker_tests %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
 -- Add a complete packet-computation template and a deterministic in-game terminal worker journey using the source-matched sfm CLI
 {% endif %}
 {% endif %}
@@ -1492,335 +1492,335 @@ NAME "Changelog"
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.gametest_sides %}
-{% if features.mod_event_filtering %}
+{% if features.dev_119 %}
+{% if features.dev_core %}
 -- Keep dedicated servers from initializing client-action contributors and exclude integrated-client-only packet GameTests before class loading
 {% endif %}
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.client_inbox %}
+{% if features.dev_119 %}
 -- List bounded, session-aware packet observations and attempt exact-address packet sends through versioned structured client-action and sfm CLI results
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.packet_transport_private %}
+{% if features.dev_119 %}
 -- Allow private integrated-world packet responses to insert one data packet into an exact loaded inventory address without opening a menu
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.packet_values %}
+{% if features.dev_119 %}
 -- Add the stackable sfm:packet generic data carrier and its bounded, versioned value codec
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.release_review %}
+{% if features.dev_119 %}
 -- Remove human review comments through a stale-safe writable confirmation, refreshing surviving review Explorers without disturbing shared evidence
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.release_review %}
+{% if features.dev_119 %}
 -- Reveal raw, inline and split generated review surfaces at their exact originating Explorer rows
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.release_review %}
+{% if features.dev_119 %}
 -- Separate compact raw text patches from complete source-interposed inline text diffs
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.release_review %}
+{% if features.dev_119 %}
 -- Restore complete source order, whitespace, syntax, copying and exact change spans in structured split Before/After views
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.release_review %}
+{% if features.dev_119 %}
 -- Show independently clickable comment gutter lanes on both split-diff sides, including overlapping comments
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.release_review %}
+{% if features.dev_119 %}
 -- Close freeform review editors immediately after Save and close while a durable saving operation retains exact retryable drafts on failure
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.release_review %}
+{% if features.dev_119 %}
 -- Expand .sfm-review.json files in place inside the ordinary multi-root Explorer while retaining raw JSON opening and explicit read-only/writable authority
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.command_palette %}
+{% if features.dev_core %}
 -- Show canonical standalone commands beneath constrained choice palettes and copy all visible candidates at useful detail levels
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.release_review %}
+{% if features.dev_119 %}
 -- Keep review source row identities stable so newly saved comments appear as expandable children without reopening the review
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.release_review %}
+{% if features.dev_119 %}
 -- Preserve true source order and unchanged shared syntax in structured split diffs, including added imports and repeated registration calls
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.release_review %}
+{% if features.dev_119 %}
 -- Make split-diff Before/After headers, generation status and warnings hoverable and action-backed with copyable structured details
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.release_review %}
+{% if features.dev_119 %}
 -- Use exact displayed Java review bytes as a one-document semantic-analysis overlay while retaining disk freshness guards for ordinary files
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.release_review %}
+{% if features.dev_119 %}
 -- Use plain-text language for both creating and editing comments, acknowledge copied source selections, deduplicate equivalent target choices and visually group review-lens actions
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.editor_pointer_actions %}
-{% if features.release_review %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
 -- Keep pointer mode actions available in asynchronously loaded source and diff editors
 {% endif %}
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.canvas_text_editor %}
-{% if features.pointer_modifier_ingress %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
 -- Honor virtual pointer modifiers for horizontal Shift-wheel scrolling in the canvas editor
 {% endif %}
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.pointer_modifier_ingress %}
-{% if features.workspace_panels %}
+{% if features.dev_119 %}
+{% if features.dev_core %}
 -- Honor explicit Alt pointer input for panel movement without inheriting physical keyboard state
 {% endif %}
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.release_review %}
+{% if features.dev_119 %}
 -- Present retained comment evidence as a historical commented snapshot rather than a second change pair with unavailable diffs
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.release_review %}
+{% if features.dev_119 %}
 -- Offer existing comment text, reveal, targets and selector actions from keyboard context menus at matching source selections
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.release_review %}
+{% if features.dev_119 %}
 -- Resolve retained source and diff Explorer rows after comment saves without requiring users to re-expand the hierarchy
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.release_review %}
-{% if features.workspace_panels %}
+{% if features.dev_119 %}
+{% if features.dev_core %}
 -- Clip source and inline/split diff canvas content above the v3 toolbar while preserving enclosing panel clipping
 {% endif %}
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.release_review %}
+{% if features.dev_119 %}
 -- Keep legacy generated release-change markers out of annotation views without deleting historical evidence or hiding human comments that use the same hashtag
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.release_review %}
-{% if features.syntax_languages %}
+{% if features.dev_119 %}
+{% if features.dev_explorer_editor %}
 -- Expose pending and unavailable source highlighting in source and diff editors, and add a repository-root syntax coverage audit for actual grammar spans
 {% endif %}
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.release_review %}
+{% if features.dev_119 %}
 -- Keep live-review change surfaces separate from human comments, avoiding expensive generated-comment materialization when opening large reviews
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.release_review %}
-{% if features.syntax_languages %}
+{% if features.dev_119 %}
+{% if features.dev_explorer_editor %}
 -- Route Rust, JSON, Groovy/Gradle, Markdown, PowerShell, TypeScript and TOML source highlighting through exact-pinned Arborium grammars in ordinary and review editors
 {% endif %}
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.canvas_pointer_defaults %}
-{% if features.editor_pointer_actions %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
 -- Add per-editor wheel zoom/scroll and middle/right pan/action controls beside the v3 settings button, with explicit saved defaults and contextual mouse access
 {% endif %}
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.release_review %}
+{% if features.dev_119 %}
 -- Refresh surviving review explorers when a comment finishes saving after its source editor was closed
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.release_review %}
+{% if features.dev_119 %}
 -- Extend exact source-preview selections with Shift and navigation keys, retaining their anchor and comment byte ranges
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.release_review %}
+{% if features.dev_119 %}
 -- Add named comment text, reveal, target and selector actions to Changes comment rows, bound to the review that opened the menu
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.release_review %}
+{% if features.dev_119 %}
 -- Show source filenames in review reveal notifications while retaining exact review-row links for copy and context actions
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.release_review %}
-{% if features.workspace_panels %}
+{% if features.dev_119 %}
+{% if features.dev_core %}
 -- Reuse unchanged review source pairing and diff recipes across comment updates while keeping panel expansion and comment children independent; avoid redundant evidence hashing and nested JSON serialization
 {% endif %}
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.release_review %}
+{% if features.dev_119 %}
 -- Reuse verified later-committed bytes in explicit Git-dependent review exports without changing original comment targets; restore self-contained evidence from pinned storage references
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.release_review %}
+{% if features.dev_119 %}
 -- Preview single-file review evidence copies with exact byte counts and explicit portable versus Git-dependent policies; confirm new-file publication without replacing original comments or approvals
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.release_review %}
+{% if features.dev_119 %}
 -- Open retained v3 review comments and embedded evidence in the ordinary Explorer without Git or source access; clearly distinguish offline evidence from current release coverage
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.release_review %}
+{% if features.dev_119 %}
 -- Preview exact comment successors against current observed review sources, inspect original/proposed targets, and explicitly accept a linked comment while retaining original evidence; ambiguous or incomplete matches cannot transfer approval
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.release_review %}
+{% if features.dev_119 %}
 -- Explain retained historical approvals and exact current byte coverage in the review status tree, with links to comment text and source evidence
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.release_review %}
+{% if features.dev_119 %}
 -- Inspect review storage and exact source evidence from explicit review/source context actions, with background reads and stale-file protection
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.release_review %}
+{% if features.dev_119 %}
 -- Refine matched Java declaration diffs to exact changed Unicode spans, keeping unchanged annotations and surrounding code neutral while retaining syntax and comment source mappings
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.release_review %}
+{% if features.dev_119 %}
 -- Create small single-file reviews from pinned Git targets or live working-tree scopes; retain exact disk source bytes only when adding a comment, and keep historical evidence separate from current completion
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.release_review %}
+{% if features.dev_119 %}
 -- Refresh live review observations explicitly without rewriting original comment targets; probe freshness against the source observation actually open in the editor
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.release_review %}
+{% if features.dev_119 %}
 -- Quiet the review freshness age after ten seconds by updating its displayed age in ten-second steps; preserve exact check evidence and immediate status changes
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.workspace_panels %}
+{% if features.dev_core %}
 -- Reserve plain Ctrl+1 through Ctrl+9 for workspace tabs so Ctrl+Shift+9 reaches the editor's Fit Width action
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.release_review %}
+{% if features.dev_119 %}
 -- Keep Enter/double-click opening source documents that also have comment children; route split-preview keyboard selection to its visible source side instead of hidden inline cursors
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.release_review %}
+{% if features.dev_119 %}
 -- Open existing review comments from highlighted-region context choices or source-document children, with separate text and Explorer navigation actions
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.release_review %}
+{% if features.dev_119 %}
 -- Explain generated release-change gutter markers and remove their automatic line underlines; prevent adjacent translucent highlight rows from double-blending at fractional zoom
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.release_review %}
+{% if features.dev_119 %}
 -- Expose creation of a new latest-disk review directly from freshness choices; keep original snapshots, comments and approvals unchanged
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.release_review %}
+{% if features.dev_119 %}
 -- Add explicitly labelled inline and single-canvas split text/structured review diffs with independent source-side selections and syntax colours
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.release_review %}
-{% if features.workspace_panels %}
+{% if features.dev_119 %}
+{% if features.dev_core %}
 -- Keep review capture progress visible after its choice menu closes; open refreshed reviews and comment text in existing areas instead of repeatedly subdividing the workspace
 {% endif %}
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.icon_rules %}
-{% if features.java_symbols %}
-{% if features.release_review %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
 -- Add repository-wide ItemStack icon coverage reports and semantic default icons for build artifacts, scripts, source, tests, review, exploration and configuration directories; retain explicit user overrides
 {% endif %}
 {% endif %}
@@ -1828,35 +1828,35 @@ NAME "Changelog"
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_navigation %}
+{% if features.dev_explorer_editor %}
 -- Add Explorer context actions for refreshing roots, adding directories as roots, and navigating to a root's parent while preserving other roots
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.release_review %}
+{% if features.dev_119 %}
 -- Restore working-tree review creation continuations and refresh an already-known parent listing after a new review is created
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.icon_rules %}
+{% if features.dev_119 %}
 -- Extend default file icons for configuration, archive, source, image and world-data types; use a grass block for a Minecraft-named container unless overridden by user rules
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.release_review %}
-{% if features.syntax_languages %}
+{% if features.dev_119 %}
+{% if features.dev_explorer_editor %}
 -- Add bounded local lexical highlighting for Gradle/Groovy and Markdown/configuration documents, including mapped diff source fragments; brighten added and removed diff backgrounds
 {% endif %}
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_compaction %}
-{% if features.explorer_navigation %}
-{% if features.workspace_panels %}
+{% if features.dev_119 %}
+{% if features.dev_explorer_editor %}
+{% if features.dev_core %}
 -- Compact certified single-child Explorer containers into exact-path chains, with local unmerge/reset, per-panel defaults, anchored layout changes, typed reopen preferences and portable explicit JSON presets
 {% endif %}
 {% endif %}
@@ -1864,49 +1864,49 @@ NAME "Changelog"
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.canvas_text_editor %}
-{% if features.editor_search %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
 -- Add next/all occurrence selection to ordinary Text Editor V3 with Alt+J and Ctrl+Shift+Alt+J, shared bounded matching, exact glyph geometry and atomic range replacement through existing undo history
 {% endif %}
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
 -- Separate Explorer Find (Ctrl+F) from Filter (Ctrl+Shift+F), with shared Unicode editing and literal defaults; retain optional fuzzy ranking, case, whole-word, bounded regex, dot-all and matched-glyph highlight controls
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_navigation %}
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
+{% if features.dev_explorer_editor %}
 -- Show distinct Find, Filter and intersecting glyph highlights, descendant-match markers, and exact range/additive Explorer selection using Shift, Ctrl and Ctrl+Shift clicks
 {% endif %}
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.release_review %}
+{% if features.dev_119 %}
 -- Label review sources with actual pinned revisions and separately checked freshness, rather than implying that a saved HEAD target follows later commits
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.release_review %}
+{% if features.dev_119 %}
 -- Create portable working-tree reviews of scoped uncommitted and untracked files without committing; preserve immutable captured bytes, exact comments, queries and resume state across restarts
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
 -- Keep read-only document Select All as one exact source range instead of expanding an editing cursor for every glyph; copy published exact selections including Unicode and line endings
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.client_actions %}
-{% if features.icon_rules %}
-{% if features.release_review %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
 -- Author typed ItemStack preview rules from flat Explorer icon actions; inspect rule/rendering/cache facts independently and retain exact theme revisions through picker, draft, save and reset
 {% endif %}
 {% endif %}
@@ -1914,175 +1914,175 @@ NAME "Changelog"
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.icon_rules %}
+{% if features.dev_119 %}
 -- Copy shared entry details or a self-contained rule-authoring prompt with registered string/Boolean signatures, without enumerating the item catalogue, reading source contents or calling an AI service
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.command_palette %}
+{% if features.dev_core %}
 -- Keep contextual command continuations alive when handing off from a choice menu to the ordinary palette, preserving captured entry and theme identity
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.workspace_panels %}
+{% if features.dev_core %}
 -- Close read-only inspection panels without a false unsaved-changes prompt when the canvas omits a trailing newline
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.release_review %}
+{% if features.dev_119 %}
 -- Reuse an equivalent saved work-queue lens for Show current, retaining populated rows and in-flight loading instead of restarting the same queue
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.command_palette %}
+{% if features.dev_core %}
 -- Keep long command-palette candidate tooltips on-screen at large GUI scales instead of flipping them beyond the left viewport edge
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.game_puppet_runtime %}
-{% if features.release_review %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
 -- Permit an explicit 2000x2000 square viewport for adaptive review puppets while retaining bounded per-puppet viewport support
 {% endif %}
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.game_puppet_runtime %}
+{% if features.dev_core %}
 -- Report completed puppet assertions before a final-scene hold; accept normal held-scene shutdown with explicit retained viewport evidence instead of a false missing-completion failure
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.java_symbols %}
-{% if features.release_review %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
 -- Avoid Java interaction-map requests for non-Java review/file documents; keep real Java failures traceable by language, document/content identity and source-root metadata
 {% endif %}
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_navigation %}
-{% if features.release_review %}
+{% if features.dev_explorer_editor %}
+{% if features.dev_119 %}
 -- Add visible Previous, Next, Defer, Resume and Show current controls to review work queues; save the stable cursor off-thread without wrapping or confusing it with Explorer selection
 {% endif %}
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_search %}
-{% if features.release_review %}
+{% if features.dev_explorer_editor %}
+{% if features.dev_119 %}
 -- Discover remaining review work and exact before/after coverage from the Explorer lens menu; persist writable work queues asynchronously and make retained filters explicit and clearable
 {% endif %}
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.release_review %}
+{% if features.dev_119 %}
 -- Let a newly opened review Explorer join in-flight reveal loading instead of replacing it with a competing initial refresh
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.release_review %}
+{% if features.dev_119 %}
 -- Keep long review menus and tooltips within the viewport, suggest human-authored recent notes, and expose complete failed-save diagnostics separately from concise notifications
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.release_review %}
-{% if features.workspace_panels %}
+{% if features.dev_119 %}
+{% if features.dev_core %}
 -- Keep review comment values, targets and drafts in existing tab areas, and reject delayed navigation after its review, lens or exact panel changes
 {% endif %}
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.release_review %}
+{% if features.dev_119 %}
 -- Keep pending review notifications visible with exact cancellation actions, and preserve review Explorer lenses when reopening the same review writable
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.release_review %}
+{% if features.dev_119 %}
 -- Stage review opening and preset/freeform comment saves off the client thread; preserve pending drafts, cancel before commit, and never close over newer unsaved text
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.release_review %}
+{% if features.dev_119 %}
 -- Let repeated Save/Done update the same exact-target review note while ignoring callbacks for closed editor hosts
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_navigation %}
+{% if features.dev_explorer_editor %}
 -- Keep reveal notifications concise with exact-path hover, copy, open-as-text and Explorer actions; report unavailable clipboard access honestly
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_navigation %}
-{% if features.release_review %}
+{% if features.dev_explorer_editor %}
+{% if features.dev_119 %}
 -- Reuse immutable Explorer path identities and document highlight projections to reduce review navigation and rendering overhead
 {% endif %}
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.release_review %}
+{% if features.dev_119 %}
 -- Restore large source-mapped text diffs and quoted comment-marker actions without weakening exact source validation
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.release_review %}
+{% if features.dev_119 %}
 -- Require complete before-and-after source coverage for release approval; partial approvals retain exact navigable unreviewed regions
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.release_review %}
-{% if features.workspace_panels %}
+{% if features.dev_119 %}
+{% if features.dev_core %}
 -- Let empty and panel-hosted V1 text areas retain keyboard focus while writing review notes
 {% endif %}
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.release_review %}
+{% if features.dev_119 %}
 -- Allow multiple comments on the same exact selection with distinct durable selector identities
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.release_review %}
+{% if features.dev_119 %}
 -- Preserve source syntax highlighting beneath independent added/removed diff backgrounds and interactive review-comment markers
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_navigation %}
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
+{% if features.dev_explorer_editor %}
 -- Allow indexed Explorer search results and their explicitly expanded context groups to remain actionable beyond the first loaded page
 {% endif %}
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.input_diagnostics_panel %}
+{% if features.dev_119 %}
 -- Add panelized raw-input diagnostics to F3 with safe raw/semantic event inspection, copying, clearing, and scrolling
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.client_actions %}
-{% if features.keyboard_profiles %}
-{% if features.workspace_panels %}
+{% if features.dev_core %}
+{% if features.dev_core %}
+{% if features.dev_core %}
 -- Add typed Minecraft Title, Controls, and Key Binds screen actions while keeping legacy developer panel openings lifecycle-safe
 {% endif %}
 {% endif %}
@@ -2090,23 +2090,23 @@ NAME "Changelog"
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.command_palette %}
-{% if features.keybinding_settings %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
 -- Improve command-palette focus tooltips and keybinding management with explicit sort, scope, and action-ID/display-name controls
 {% endif %}
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
 -- Make Ctrl+Arrow navigation stop at colons, slashes, and hyphens while retaining underscores inside identifiers
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.client_overlay_input %}
-{% if features.explorer_navigation %}
-{% if features.input_diagnostics_panel %}
+{% if features.dev_119 %}
+{% if features.dev_explorer_editor %}
+{% if features.dev_119 %}
 -- Add a selector-addressed FPS overlay, expose its toggle through F3, and add canonical Explorer-location copy/edit actions
 {% endif %}
 {% endif %}
@@ -2114,47 +2114,47 @@ NAME "Changelog"
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_navigation %}
+{% if features.dev_explorer_editor %}
 -- Add immediate Explorer scrolling, a draggable scrollbar, and generation-aware projection reuse
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.icon_rules %}
-{% if features.workspace_panels %}
+{% if features.dev_119 %}
+{% if features.dev_core %}
 -- Fix ItemStack icons disappearing in translated split panels
 {% endif %}
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.release_review %}
+{% if features.dev_119 %}
 -- Fix structured-diff right-click crashing when a stale UTF-8 selection ended beyond the current document
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.release_review %}
+{% if features.dev_119 %}
 -- Add portable repository-tracked release-review documents over complete pinned Git change domains with structural comments, queryable work queues, and fail-closed completion
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.release_review %}
+{% if features.dev_119 %}
 -- Add asynchronous in-game and typed CLI release-review create, refresh, open, query, status, and restart-safe resume workflows
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.release_review %}
+{% if features.dev_119 %}
 -- Prevent release-review selection highlights at trailing-newline EOF positions from crashing the render thread
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_navigation %}
-{% if features.explorer_search %}
-{% if features.release_review %}
+{% if features.dev_explorer_editor %}
+{% if features.dev_explorer_editor %}
+{% if features.dev_119 %}
 -- Project release-review changes, comments, hashtags, queries, status, and migrations through the generic lazy Explorer with canonical location, filtering, context actions, and target-block reveal
 {% endif %}
 {% endif %}
@@ -2162,133 +2162,133 @@ NAME "Changelog"
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.release_review %}
-{% if features.workspace_panels %}
+{% if features.dev_119 %}
+{% if features.dev_core %}
 -- Make target-block reveal appear only for an addressable document, render unclipped tooltips above adjacent panels, play ordinary click feedback, and avoid cold review projection on the render thread
 {% endif %}
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.release_review %}
+{% if features.dev_119 %}
 -- Add lazy source-mapped text and Java structured-diff leaves beside every release-review before/after pair with explicit tombstone and fallback diagnostics
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.release_review %}
+{% if features.dev_119 %}
 -- Reject oversized raw review ledgers promptly at the ordinary 4 MiB eager-text boundary while keeping projected review surfaces usable
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.release_review %}
-{% if features.syntax_languages %}
+{% if features.dev_119 %}
+{% if features.dev_explorer_editor %}
 -- Carry explicit source-language metadata through review previews so Java uses Arborium highlighting and generated diffs never fall back to SFML colours
 {% endif %}
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.icon_rules %}
-{% if features.release_review %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
 -- Distinguish review ledgers, JSON, Java, generic files, and directories with specificity-aware ItemStack icons
 {% endif %}
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.release_review %}
+{% if features.dev_119 %}
 -- Add mouse-driven review lens switching and persistent source-backed comment choices for approvals, requested changes, recent templates, and custom notes
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_navigation %}
-{% if features.release_review %}
+{% if features.dev_explorer_editor %}
+{% if features.dev_119 %}
 -- Make Explorer Alt+Enter open the row context menu, show animated lazy-loading status, and surface newest review comments first
 {% endif %}
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.release_review %}
+{% if features.dev_119 %}
 -- Make release-review filtering cover the complete immutable review row domain instead of only the first materialized page
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.release_review %}
+{% if features.dev_119 %}
 -- Keep release-review file-name searches compact while preserving semantic searches for before, after, text-diff, and structured-diff rows
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.release_review %}
+{% if features.dev_119 %}
 -- Preserve textual review gutter markers without treating them as ARGB colours when opening Comments
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.release_review %}
+{% if features.dev_119 %}
 -- Persist built-in release-review approval and requested-change comments on an owned worker with truthful pending feedback
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.release_review %}
+{% if features.dev_119 %}
 -- Show persisted source-review comments as syntax-preserving background, underline, and gutter decorations in open before/after previews
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.release_review %}
-{% if features.workspace_panels %}
+{% if features.dev_119 %}
+{% if features.dev_core %}
 -- Open generated text and structured review diffs through a visible non-blocking deferred editor panel
 {% endif %}
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.release_review %}
+{% if features.dev_119 %}
 -- Add bounded generated-review-surface request identities, timing, and failure codes for text/structured diff diagnosis
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.release_review %}
-{% if features.workspace_panels %}
+{% if features.dev_119 %}
+{% if features.dev_core %}
 -- Keep release-review before/after previews bounded by typed identity and make numbered pane entries focusable, closeable, movable, and context-operable with the mouse
 {% endif %}
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.command_palette %}
-{% if features.workspace_panels %}
+{% if features.dev_core %}
+{% if features.dev_core %}
 -- Add safe whole-pane close confirmation and restore ordinary Home/End command-palette caret editing alongside explicit first/last-suggestion actions
 {% endif %}
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.client_overlay_scenes %}
-{% if features.trajectory_panels %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
 -- Add a reusable selector-addressed non-pausing gameplay overlay scene with canonical direct restore, explicit passive/interactive focus, action/CLI parity, and the live History Graph as its first consumer
 {% endif %}
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.trajectory_panels %}
+{% if features.dev_119 %}
 -- Add a read-only Candidate History timeline with immutable plan pinning, exact projected document frames, and explicit unavailable, invalidated, external-barrier, and unknown states
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.canvas_text_editor %}
-{% if features.game_puppet_runtime %}
-{% if features.trajectory_panels %}
+{% if features.dev_core %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
 -- Add a supervised temporal-numbering chamber with natural Text Editor v3 edits, non-destructive Ctrl+Z branches, retained replans, and exact checkout-safe puppet evidence
 {% endif %}
 {% endif %}
@@ -2296,140 +2296,140 @@ NAME "Changelog"
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.keyboard_profiles %}
-{% if features.trajectory_panels %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
 -- Add canonical temporal causal archives with raw keybinding provenance, immutable restoration, exact replay, semantic rebase, and retained two-/three-item sibling histories
 {% endif %}
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.client_actions %}
-{% if features.command_palette %}
+{% if features.dev_core %}
+{% if features.dev_core %}
 -- Preserve canonical registered-action provenance through ordinary and constrained command-palette execution
 {% endif %}
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.trajectory_panels %}
+{% if features.dev_119 %}
 -- Expose trajectory plans through a live History Graph with explicit committed, executed, projected, frontier, head, and instruction-pointer states
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.trajectory_panels %}
+{% if features.dev_119 %}
 -- Add a deterministic bounded A*/Dijkstra trajectory planner with oracle-proven costs, typed barriers, immutable replans, and exact stale-parent guards
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.document_history %}
+{% if features.dev_119 %}
 -- Preserve undo-undo-do selection branches with explicit ambiguous redo, named heads, checkout, and deterministic history archives
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.trajectory_panels %}
+{% if features.dev_119 %}
 -- Add validated history-graph, trajectory-machine, supervision, and bounded-optimality contracts for the temporal numbering chamber
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_navigation %}
+{% if features.dev_explorer_editor %}
 -- Make Explorer Left Arrow move to and collapse the expanded parent that reveals the selected child
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.java_symbols %}
+{% if features.dev_119 %}
 -- Fix Ctrl-hover crashing on CRLF-backed Java source after the first line
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.java_symbols %}
+{% if features.dev_119 %}
 -- Keep Ctrl-hover and Ctrl+click available when a cold lexical result is replaced by richer Java semantic-map evidence
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.java_symbols %}
+{% if features.dev_119 %}
 -- Keep Ctrl-hover and Ctrl+click retryable after rapid-hover cancellation storms instead of retaining a dead negative answer
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.java_symbols %}
+{% if features.dev_119 %}
 -- Keep Java navigation working in acquired dependency sources whose Windows paths exceed the legacy MAX_PATH boundary
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.java_symbols %}
+{% if features.dev_119 %}
 -- Resolve managed JDK imports from acquired dependency sources so successful Ctrl-hover underlines remain actionable
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.java_symbols %}
+{% if features.dev_119 %}
 -- Resolve authenticated Minecraft classpath types such as Log4j Logger through source-first generated type declarations
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.java_symbols %}
+{% if features.dev_119 %}
 -- Include exact source location, root, hash, outcome, and diagnostic codes in Java navigation development logs
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.java_symbols %}
+{% if features.dev_119 %}
 -- Keep exact semantic dependency-source identity so Find References works when indexed roots share one physical tree
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.java_symbols %}
+{% if features.dev_119 %}
 -- Fix Java definition navigation for varargs constructors, fully qualified static receivers, and locked Forge loader source
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.java_symbols %}
+{% if features.dev_119 %}
 -- Keep asynchronous source navigation valid across harmless cursor changes while rejecting changed documents with precise reasons
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.java_symbols %}
+{% if features.dev_119 %}
 -- Add action-backed aggregate and granular symbol-detail copying with deterministic replay evidence
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
 -- Preserve materialized root-to-match ancestry and honest context counts while fuzzy-filtering explorers
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.command_palette %}
+{% if features.dev_core %}
 -- Add a visible shared Cancel action to full and constrained command-palette surfaces
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.java_symbols %}
+{% if features.dev_119 %}
 -- Confirm toast and symbol clipboard actions without replacing or dismissing their source notification
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.canvas_text_editor %}
-{% if features.release_review %}
-{% if features.syntax_languages %}
-{% if features.workspace_panels %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
+{% if features.dev_explorer_editor %}
+{% if features.dev_core %}
 -- Add panelized Text Editor v3, read-only grammar viewing, and review changes/comments/hashtags explorers
 {% endif %}
 {% endif %}
@@ -2438,9 +2438,9 @@ NAME "Changelog"
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.developer_tools %}
-{% if features.workspace_panels %}
-{% if features.editor_document_panels %}
+{% if features.dev_core %}
+{% if features.dev_core %}
+{% if features.dev_explorer_editor %}
 -- Retire the title-screen SFM Dev chooser and superseded managed-bundle/source-review entry points
 {% endif %}
 {% endif %}
@@ -2448,9 +2448,9 @@ NAME "Changelog"
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.command_palette %}
-{% if features.keybinding_settings %}
-{% if features.keyboard_profiles %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
+{% if features.dev_core %}
 -- Add command-palette actions for vanilla keybindings and setting, incrementing, or decrementing GUI scale
 {% endif %}
 {% endif %}
@@ -2458,43 +2458,43 @@ NAME "Changelog"
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.workspace_panels %}
+{% if features.dev_core %}
 -- Add panel stacks with hierarchical close/move actions, deterministic Ctrl+number focus, and Ctrl+Tab traversal
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.workspace_panels %}
+{% if features.dev_core %}
 -- Add action-backed middle-click panel actions and middle-drag movement into another pane
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.workspace_panels %}
+{% if features.dev_core %}
 -- Add per-panel scale and content/scale rotation actions with visible stack and scale affordances
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_navigation %}
-{% if features.release_review %}
+{% if features.dev_explorer_editor %}
+{% if features.dev_119 %}
 -- Route explorer previews through the explorer-owned preview slot, with Space preserving explorer focus and Ctrl+Enter focusing the preview
 {% endif %}
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.command_palette %}
-{% if features.keybinding_settings %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
 -- Separate SFM Key Binds from Minecraft Controls in the command palette
 {% endif %}
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.client_actions %}
-{% if features.developer_tools %}
-{% if features.developer_world_actions %}
+{% if features.dev_core %}
+{% if features.dev_core %}
+{% if features.dev_core %}
 -- Add numeric GUI-scale suggestions and a countdown before command-palette GameTests
 {% endif %}
 {% endif %}
@@ -2502,9 +2502,9 @@ NAME "Changelog"
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.client_actions %}
-{% if features.developer_tools %}
-{% if features.developer_world_actions %}
+{% if features.dev_core %}
+{% if features.dev_core %}
+{% if features.dev_core %}
 -- Announce pass/fail counts when command-palette GameTests complete
 {% endif %}
 {% endif %}
@@ -2512,9 +2512,9 @@ NAME "Changelog"
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.client_actions %}
-{% if features.developer_tools %}
-{% if features.developer_world_actions %}
+{% if features.dev_core %}
+{% if features.dev_core %}
+{% if features.dev_core %}
 -- Fix repeated developer-world creation after quitting to the title screen
 {% endif %}
 {% endif %}
@@ -2522,63 +2522,63 @@ NAME "Changelog"
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.terminal_local %}
+{% if features.dev_core %}
 -- Add a Java-local in-game REPL with bounded virtual files and safe commands
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.terminal_vox_runtime %}
+{% if features.dev_core %}
 -- Add a Rust-authoritative Vox terminal scene with full-PNG presentation and an explicit disconnected state
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.terminal_vox_runtime %}
+{% if features.dev_core %}
 -- Improve Rust-authoritative terminal responsiveness by retaining fonts, glyphs, frame buffers, and Minecraft textures between frames
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.terminal_vox_runtime %}
+{% if features.dev_core %}
 -- Replace periodic Rust-terminal snapshot polling with bounded pushed Vox frame subscriptions
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.terminal_vox_runtime %}
-{% if features.workspace_panels %}
+{% if features.dev_core %}
+{% if features.dev_core %}
 -- Add panel-local Rust terminal transport selection for full PNG, full RGBA, and dirty RGBA while preserving the shell session
 {% endif %}
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.terminal_vox_runtime %}
-{% if features.workspace_panels %}
+{% if features.dev_core %}
+{% if features.dev_core %}
 -- Add a true no-window Vulkan Slug terminal renderer with independent panel-local renderer and transport selection
 {% endif %}
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.terminal_properties %}
+{% if features.dev_119 %}
 -- Add a terminal properties panel with exact surface, font-size, and cell-grid controls shared with hierarchical command-palette actions
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.terminal_keyboard_input %}
-{% if features.terminal_properties %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
 -- Make Rust terminal, Presentation, Start/Retry, and terminal-properties controls share Minecraft-like keyboard focus, activation, and narration
 {% endif %}
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.command_palette %}
-{% if features.input_diagnostics_panel %}
-{% if features.terminal_focus_gestures %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
+{% if features.dev_core %}
 -- Present bounded F3 diagnostics and Escape close choices through constrained command-palette sessions while preserving the terminal's triple-Escape gesture
 {% endif %}
 {% endif %}
@@ -2586,63 +2586,63 @@ NAME "Changelog"
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.command_palette %}
-{% if features.keybinding_settings %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
 -- Add wheel, keyboard, and scrollbar navigation to command-palette suggestions and the complete SFM Key Binds list
 {% endif %}
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.command_palette %}
+{% if features.dev_core %}
 -- Restore command-palette Enter execution while keeping Tab dedicated to completion and adding Alt+E/Alt+C focus actions for Execute/Cancel
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.command_palette %}
+{% if features.dev_core %}
 -- Scope command-palette shortcut badges and tooltips to exact command drafts so parameterized actions do not display unrelated bindings
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.canvas_text_editor %}
-{% if features.workspace_panels %}
+{% if features.dev_core %}
+{% if features.dev_core %}
 -- Make untitled-editor and Explorer shortcuts global and preserve the real title/world/workspace beneath palette-launched panels
 {% endif %}
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.screen_diagnostics %}
+{% if features.dev_core %}
 -- Add read-only screen and overlay diagnostics with focused widget, viewport, workspace-panel, and overlay-scene details
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.keybinding_settings %}
-{% if features.terminal_keyboard_input %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
 -- Fix shortcut search-area clicks opening the first action and loaded terminal clicks activating a stale Start/Retry control
 {% endif %}
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.terminal_keyboard_input %}
+{% if features.dev_119 %}
 -- Return keyboard input to the Rust terminal immediately when its viewport is clicked after using the Presentation menu
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.terminal_vox_runtime %}
+{% if features.dev_core %}
 -- Fix large raw Rust terminal frames disconnecting Vox when byte payloads exceed the unrelated collection-entry limit
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.canvas_text_editor %}
-{% if features.keybinding_settings %}
-{% if features.terminal_vox_runtime %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
+{% if features.dev_core %}
 -- Request Rust terminal targets in framebuffer pixels so high GUI scales render crisp glyphs without stretching a small raster
 {% endif %}
 {% endif %}
@@ -2650,9 +2650,9 @@ NAME "Changelog"
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.command_palette %}
-{% if features.terminal_vox_runtime %}
-{% if features.workspace_panels %}
+{% if features.dev_core %}
+{% if features.dev_core %}
+{% if features.dev_core %}
 -- Fuzzy-find nested command-palette literals such as the terminal scene in panel-opening actions
 {% endif %}
 {% endif %}
@@ -2660,55 +2660,55 @@ NAME "Changelog"
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.command_palette %}
-{% if features.terminal_vox_runtime %}
+{% if features.dev_core %}
+{% if features.dev_core %}
 -- Explain server-advertised terminal renderer failures in cached dropdown and command-palette options
 {% endif %}
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.terminal_vox_runtime %}
+{% if features.dev_core %}
 -- Keep the active Rust terminal presentation live until a replacement delivers a valid full resynchronization frame
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.terminal_vox_runtime %}
-{% if features.game_puppet_runtime %}
+{% if features.dev_core %}
+{% if features.dev_core %}
 -- Add strict raster validation and durable screenshot, terminal-content, and push-telemetry puppet evidence
 {% endif %}
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.terminal_vox_runtime %}
+{% if features.dev_core %}
 -- Add renderer-neutral Rust-authoritative terminal selection with crisp Java highlight overlays across PNG and raw transports
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.terminal_clipboard %}
+{% if features.dev_119 %}
 -- Add exact Ctrl+C and right-click copy/clear behavior while preserving no-selection Ctrl+C interruption and child mouse reporting
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.terminal_paste_confirmation %}
+{% if features.dev_119 %}
 -- Guard multiline Rust-terminal paste behind an exact warning, bounded preview, explicit approval, and stale-session invalidation
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.terminal_server_lifecycle %}
+{% if features.dev_119 %}
 -- Make owned Rust terminal server restarts wait for listener shutdown before reconnecting
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.client_actions %}
-{% if features.terminal_server_lifecycle %}
-{% if features.workspace_panels %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
+{% if features.dev_core %}
 -- Add hierarchical panel-opening actions and lifecycle-only Rust terminal server actions
 {% endif %}
 {% endif %}
@@ -2716,31 +2716,31 @@ NAME "Changelog"
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.legacy_review_retirement %}
-{% if features.review_sessions %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
 -- Retire the superseded managed-bundle review surface while preserving comment and review-session behavior
 {% endif %}
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
 -- Keep command-palette completion bounded to in-memory candidates and improve incomplete-argument guidance
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.command_history %}
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
 -- Make command-palette completion progress through reusable grammar boundaries, deliberate argument spaces, compatible parameter history, and named usage hints without regressing blank MRU ranking
 {% endif %}
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.canvas_text_editor %}
-{% if features.command_palette %}
-{% if features.document_history %}
+{% if features.dev_core %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
 -- Add retained per-document undo and redo histories to writable Text Editor v3 and command-palette input, including exact Unicode selections and constrained ambiguous-redo choices
 {% endif %}
 {% endif %}
@@ -2748,179 +2748,179 @@ NAME "Changelog"
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.document_history %}
+{% if features.dev_119 %}
 -- Add a push-fed Document History canvas with paired action/state lanes, curved head-movement jumps, pan, zoom, transpose, inspection details, and a chronological transcript
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.command_history %}
+{% if features.dev_119 %}
 -- Persist successful command-palette commands as bounded MRU history with read-only history open and clear actions
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.command_history %}
+{% if features.dev_119 %}
 -- Allow command-palette history to be enabled or disabled persistently, with explicit clear remaining available
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1", "26.1.2" %}
-{% if features.terminal_local %}
+{% if features.dev_core %}
 -- Add a Java-local in-game terminal with bounded virtual files, safe commands, and a Rust/Vox-unavailable fallback
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1", "26.1.2" %}
-{% if features.terminal_local %}
-{% if features.terminal_vox_runtime %}
+{% if features.dev_core %}
+{% if features.dev_core %}
 -- Add an optional Rust-authoritative Vox terminal mode with full-PNG in-game presentation and Java-local fallback
 {% endif %}
 {% endif %}
 {% endcase %}
-{% if features.terminal_local %}
+{% if features.dev_core %}
 -- Add bounded Java-local terminal scrollback with wheel, page, Home, End, and follow-output navigation
 {% endif %}
-{% if features.terminal_local %}
+{% if features.dev_core %}
 -- Fix Java-local terminal scrollback preserving the viewed output while new lines arrive
 {% endif %}
-{% if features.workspace_panels %}
+{% if features.dev_core %}
 -- Add a composable size-display panel that makes solid-colour panel bounds and logical dimensions visible in nested layouts
 {% endif %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.client_control_cli %}
+{% if features.dev_119 %}
 -- Add an independently installable sfm.exe with authenticated live-instance discovery and registered in-game action invocation
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_navigation %}
+{% if features.dev_explorer_editor %}
 -- Add typed versioned selections and child relations behind a heterogeneous lazy explorer with bounded filesystem and item-registry roots
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.client_control_cli %}
+{% if features.dev_119 %}
 -- Add direct sfm.exe explorer commands with explicit set-valued targets, all-or-none actions, and self-orchestrating visual evidence
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.canvas_text_editor %}
-{% if features.explorer_navigation %}
+{% if features.dev_core %}
+{% if features.dev_explorer_editor %}
 -- Replace redundant explorer headers with the exact canonical location and open revision-safe location editing in the preferred text editor
 {% endif %}
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.canvas_text_editor %}
-{% if features.explorer_navigation %}
+{% if features.dev_core %}
+{% if features.dev_explorer_editor %}
 -- Replace one-off developer explorer actions with the generic path-expression explorer and open resolver-authorized source files read-only in Text Editor v3
 {% endif %}
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.icon_rules %}
+{% if features.dev_119 %}
 -- Replace file-explorer text markers with themeable chest ItemStacks for directories and paper ItemStacks for files
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
 -- Mark explorer-opened read-only Text Editor v3 documents with contrast-backed bottom chrome
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.syntax_languages %}
+{% if features.dev_explorer_editor %}
 -- Highlight Java source asynchronously through a cached Rust Arborium service while keeping rendering and unsupported files responsive
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.command_palette %}
-{% if features.workspace_panels %}
+{% if features.dev_core %}
+{% if features.dev_core %}
 -- Add F12, Alt+Enter, and command-palette jump-to-definition for addressed Java documents with safe panel navigation
 {% endif %}
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
 -- Resolve JDK, local, member, annotation, and import definitions from Text Editor v3 without surprise side splits
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.java_symbols %}
+{% if features.dev_119 %}
 -- Add Ctrl-hover link affordances, Ctrl+click definition navigation, and shared Alt+Enter/right-click contextual actions
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
 -- Preserve EditorV3 multi-cursor clicks when no current actionable definition-hover target owns the gesture
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.java_symbols %}
+{% if features.dev_119 %}
 -- Add Alt+F7 persistent reference explorers and reveal-in-explorer for focused source documents
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.java_symbols %}
+{% if features.dev_119 %}
 -- Add versioned Java semantic interaction maps with deliberate punctuation, delimiter, JDK, dependency-source, and reciprocal definition/reference navigation
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.spatial_coverage %}
+{% if features.dev_119 %}
 -- Add a canonical spatial-navigation coverage action with reproducible JSON, compact map, heatmap, framing, and GUI-scale-matrix evidence
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.java_symbols %}
+{% if features.dev_119 %}
 -- Show Java reference-result rows with themed cocoa-bean, chest, and paper ItemStack presentations instead of legacy text markers
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.workspace_panels %}
+{% if features.dev_core %}
 -- Replace transient workspace failures with readable actionable toasts that can be paused, copied, pinned, resumed, and exactly dismissed
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
 -- Make large Text Editor v3 documents responsive with viewport indexes and reusable projection, style, and selection state
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.workspace_panels %}
+{% if features.dev_core %}
 -- Avoid reinitializing large editor panels when focus is already unchanged, preserving responsive input-to-frame latency
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_navigation %}
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
+{% if features.dev_explorer_editor %}
 -- Add extension-aware explorer icons, discoverable view/path modes, fuzzy filtering, immediate wheel scrolling, and corrected focus borders
 {% endif %}
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.canvas_text_editor %}
-{% if features.file_explorer %}
-{% if features.item_inspection %}
-{% if features.workspace_panels %}
+{% if features.dev_core %}
+{% if features.dev_explorer_editor %}
+{% if features.dev_119 %}
+{% if features.dev_core %}
 -- Route Explorer wheel input across its complete panel surface and add Alt+D/Ctrl+Shift+E defaults for untitled editors and current-instance File Explorers
 {% endif %}
 {% endif %}
@@ -2929,15 +2929,15 @@ NAME "Changelog"
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.workspace_panels %}
+{% if features.dev_core %}
 -- Add pointer-driven panel divider resizing with horizontal, vertical, and intersection cursor affordances
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.canvas_text_editor %}
-{% if features.explorer_navigation %}
-{% if features.workspace_panels %}
+{% if features.dev_core %}
+{% if features.dev_explorer_editor %}
+{% if features.dev_core %}
 -- Keep preferred text editors responsive, clipped, and panel-local when explorer locations are opened beside narrow panels
 {% endif %}
 {% endif %}
@@ -2945,73 +2945,73 @@ NAME "Changelog"
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1", "26.1.2" %}
-{% if features.legacy_repository_review %}
-{% if features.workspace_panels %}
+{% if features.dev_legacy_review %}
+{% if features.dev_core %}
 -- Make repository review a responsive group of changed-file, source, and complete comment-detail panels
 {% endif %}
 {% endif %}
 {% endcase %}
-{% if features.game_puppet_runtime %}
+{% if features.dev_core %}
 -- Add single-client responsive viewport sweeps and browsable puppet evidence reports
 {% endif %}
 {% case minecraft_version %}
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1", "26.1.2" %}
-{% if features.command_palette %}
-{% if features.legacy_repository_review %}
+{% if features.dev_core %}
+{% if features.dev_legacy_review %}
 -- Open validated repository review bundles from the command palette and restore persisted comments
 {% endif %}
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1", "26.1.2" %}
-{% if features.legacy_repository_review %}
-{% if features.workspace_panels %}
+{% if features.dev_legacy_review %}
+{% if features.dev_core %}
 -- Add a changed-file repository review workspace with Minecraft item icons, search, before/after source, and persistent user comments
 {% endif %}
 {% endif %}
 {% endcase %}
-{% if features.sfml_literal_globs %}
+{% if features.dev_core %}
 -- Make literal punctuation in unquoted SFML wildcard matchers match only itself
 {% endif %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.release_review %}
-{% if features.workspace_panels %}
+{% if features.dev_119 %}
+{% if features.dev_core %}
 -- Add a comment-driven before/after review workspace with overlap, hashtag styles, migration, and legacy projection
 {% endif %}
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1", "26.1.2" %}
-{% if features.legacy_comment_review %}
-{% if features.workspace_panels %}
+{% if features.dev_legacy_review %}
+{% if features.dev_core %}
 -- Add a comment-driven before/after review workspace with overlap, hashtag styles, migration, and legacy projection
 {% endif %}
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.release_review %}
+{% if features.dev_119 %}
 -- Add a persistent, theme-aware source review ledger with visible reviewed, approved, audit, and stale states
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1", "26.1.2" %}
-{% if features.legacy_source_review %}
+{% if features.dev_legacy_review %}
 -- Add a persistent, theme-aware source review ledger with visible reviewed, approved, audit, and stale states
 {% endif %}
 {% endcase %}
-{% if features.command_palette %}
-{% if features.workspace_panels %}
+{% if features.dev_core %}
+{% if features.dev_core %}
 -- Add an experimental two-panel SFM workspace with typed command-palette screen opening
 {% endif %}
 {% endif %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_navigation %}
-{% if features.file_explorer %}
-{% if features.release_review %}
-{% if features.workspace_panels %}
+{% if features.dev_explorer_editor %}
+{% if features.dev_explorer_editor %}
+{% if features.dev_119 %}
+{% if features.dev_core %}
 -- Add a read-only file explorer workspace with safe directory drops and reusable side-by-side text previews
 {% endif %}
 {% endif %}
@@ -3020,47 +3020,47 @@ NAME "Changelog"
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1", "26.1.2" %}
-{% if features.legacy_file_explorer %}
-{% if features.workspace_panels %}
+{% if features.dev_legacy_review %}
+{% if features.dev_core %}
 -- Add a read-only file explorer workspace with safe directory drops and reusable side-by-side text previews
 {% endif %}
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.keybinding_settings %}
-{% if features.keyboard_profiles %}
+{% if features.dev_119 %}
+{% if features.dev_core %}
 -- Add searchable runtime SFM shortcuts with action details, cycling palette badges, and typed command prompting
 {% endif %}
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1", "26.1.2" %}
-{% if features.keyboard_profiles %}
+{% if features.dev_core %}
 -- Add searchable runtime SFM shortcuts with action details, cycling palette badges, and typed command prompting
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.input_diagnostics_panel %}
-{% if features.workspace_panels %}
+{% if features.dev_119 %}
+{% if features.dev_core %}
 -- Add contributor-defined contextual shortcuts with explicit global scope, safe migration, overridable panel defaults, and action-backed F3 diagnostics
 {% endif %}
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.command_palette %}
-{% if features.game_puppet_runtime %}
+{% if features.dev_core %}
+{% if features.dev_core %}
 -- Make puppet command-palette submissions observable for 500 ms and add live key-sequence capture/cancellation evidence
 {% endif %}
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.command_palette %}
-{% if features.terminal_vox_runtime %}
-{% if features.workspace_panels %}
+{% if features.dev_core %}
+{% if features.dev_core %}
+{% if features.dev_core %}
 -- Discover complete nested command-palette paths such as panel-opening terminal scenes from later-literal fuzzy queries
 {% endif %}
 {% endif %}
@@ -3068,51 +3068,51 @@ NAME "Changelog"
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.workspace_panels %}
+{% if features.dev_core %}
 -- Fix panel-scale shortcuts to use one physical Ctrl+Equal default and render unambiguous pink keycaps
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.workspace_panels %}
+{% if features.dev_core %}
 -- Make the first panel-scale adjustment relative to the effective auto scale instead of the auto sentinel
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.workspace_panels %}
+{% if features.dev_core %}
 -- Show panel-scale changes as fading workspace toasts, including effective auto scale and boundary shake feedback
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.workspace_panels %}
+{% if features.dev_core %}
 -- Add bounded directional panel resizing and independent recipe-backed duplication with Microsoft Terminal-compatible contextual shortcuts
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.terminal_vox_runtime %}
+{% if features.dev_core %}
 -- Fix terminal presentation menu sizing, exclusive focus, and click-away dismissal
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.terminal_vox_runtime %}
+{% if features.dev_core %}
 -- Separate the disconnected Rust terminal landing page from the connected terminal widget tree and retain connection results without flashing
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.terminal_vox_runtime %}
+{% if features.dev_core %}
 -- Fix Start/Retry button texture bleed and make connected terminal-presentation failures retryable without launching another server
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.command_palette %}
-{% if features.file_explorer %}
-{% if features.icon_rules %}
+{% if features.dev_core %}
+{% if features.dev_explorer_editor %}
+{% if features.dev_119 %}
 -- Add Minecraft ItemStack icons with accessible text to the file explorer and command palette
 {% endif %}
 {% endif %}
@@ -3120,32 +3120,32 @@ NAME "Changelog"
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1", "26.1.2" %}
-{% if features.command_palette %}
-{% if features.legacy_file_explorer %}
+{% if features.dev_core %}
+{% if features.dev_legacy_review %}
 -- Add Minecraft ItemStack icons with accessible text to the file explorer and command palette
 {% endif %}
 {% endif %}
 {% endcase %}
-{% if features.client_theme %}
+{% if features.dev_core %}
 -- Add reloadable TOML client themes for palette/timeline colours, SFML syntax styles, and item icons
 {% endif %}
-{% if features.command_palette %}
+{% if features.dev_core %}
 -- Insert the required separator when a palette action still needs Brigadier arguments
 {% endif %}
-{% if features.client_theme %}
+{% if features.dev_core %}
 -- Add a reusable ARGB/RGBA colour picker with HSV controls, recents, and typed callbacks
 {% endif %}
-{% if features.item_picker %}
+{% if features.dev_core %}
 -- Add a searchable, keyboard-accessible ItemStack picker for choosing typed client icons
 {% endif %}
-{% if features.item_picker %}
+{% if features.dev_core %}
 -- Add a dense icon-grid view to the ItemStack picker with accessible hover details
 {% endif %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.client_theme %}
-{% if features.icon_rules %}
-{% if features.release_review %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
 -- Add responsive in-game theme settings with live colour and ItemStack icon previews and atomic TOML saving
 {% endif %}
 {% endif %}
@@ -3153,88 +3153,88 @@ NAME "Changelog"
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1", "26.1.2" %}
-{% if features.client_theme %}
+{% if features.dev_core %}
 -- Add responsive in-game theme settings with live colour and ItemStack icon previews and atomic TOML saving
 {% endif %}
 {% endcase %}
-{% if features.item_picker %}
-{% if features.workspace_panels %}
+{% if features.dev_core %}
+{% if features.dev_core %}
 -- Reuse SFML wildcard and tag matchers in the ItemStack picker and protect multiplexer panel borders
 {% endif %}
 {% endif %}
-{% if features.item_picker %}
-{% if features.workspace_panels %}
+{% if features.dev_core %}
+{% if features.dev_core %}
 -- Center dense ItemStack picker grids within their available panel space
 {% endif %}
 {% endif %}
-{% if features.timeline_panels %}
+{% if features.dev_core %}
 -- Add a reusable timeline panel with a visual chest-to-player inventory replay fixture
 {% endif %}
-{% if features.timeline_panels %}
+{% if features.dev_core %}
 -- Refine timeline replay with vanilla inventory spacing, semantic keyframes, interpolation, and elapsed-time seeking
 {% endif %}
-{% if features.computercraft %}
+{% if features.dev_core %}
 -- Rework CC:Tweaked support with mutable disk/label-gun handles and the Labeler turtle upgrade
 {% endif %}
-{% if features.computercraft %}
+{% if features.dev_core %}
 -- Add a flat CC:Tweaked SFM turtle peripheral with disk/gun editing and composable contiguous label discovery
 {% endif %}
-{% if features.computercraft %}
+{% if features.dev_core %}
 -- Add CC:Tweaked cable-network peripherals, structured SFM item details, and turtle inventory support
 {% endif %}
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
 -- Fix draw canvas selection highlights covering unselected gaps between glyphs
 {% endif %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
 -- Preserve explicitly typed and trailing spaces as addressable Text Editor v3 glyphs while keeping inferred canvas gaps synthetic
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
 -- Fix blank-line Backspace/Delete deleting the wrong glyph
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1", "26.1.2" %}
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
 -- Fix draw canvas spaces being stored as glyphs and blank-line Backspace/Delete deleting the wrong glyph
 {% endif %}
 {% endcase %}
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
 -- Add draw canvas keyboard shortcuts for zooming, panning, reset zoom, and fitting content
 {% endif %}
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
 -- Improve draw canvas insert/delete shifting and add Ctrl+Backspace/Ctrl+Delete word deletion
 {% endif %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.canvas_text_editor %}
-{% if features.input_diagnostics_panel %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
 -- Improve draw canvas Enter/edge-arrow navigation and raw input diagnostics
 {% endif %}
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1", "26.1.2" %}
-{% if features.canvas_text_editor %}
-{% if features.input_diagnostics_screen %}
+{% if features.dev_core %}
+{% if features.dev_core %}
 -- Improve draw canvas Enter/edge-arrow navigation and raw input diagnostics
 {% endif %}
 {% endif %}
 {% endcase %}
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
 -- Change draw canvas camera panning to the numpad and add Alt+Arrow/Ctrl+Alt+Arrow crosshair insertion
 {% endif %}
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
 -- Add copy and paste support to the draw canvas
 {% endif %}
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
 -- Improve draw canvas selection highlight positioning while panning
 {% endif %}
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
 -- Add a draw canvas Done button tooltip for the Shift+Enter shortcut
 {% endif %}
 

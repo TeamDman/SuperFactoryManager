@@ -1,5 +1,5 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.explorer_search %}
+{% project_file_if features.dev_explorer_editor %}
 package ca.teamdman.sfm.client.explorer.action;
 
 import ca.teamdman.sfm.client.explorer.SFMChildEdge;
@@ -88,7 +88,7 @@ public class SFMExplorerFinderActionTests {
         assertEquals(relationBefore.relation().edges(), loader.relationSnapshot().relation().edges(),
                 "query-specific finder publication must not mutate the ordinary relation");
 
-{% if features.explorer_navigation %}
+{% if features.dev_explorer_editor %}
         engine.execute(request(selector, new SFMExplorerActionRequest.FindNext()));
         assertEquals(Optional.of(ALPHA), session.snapshot().navigationCursor());
         engine.execute(request(selector, new SFMExplorerActionRequest.FindNext()));
@@ -168,7 +168,7 @@ public class SFMExplorerFinderActionTests {
         assertTrue(session.snapshot().finder().diagnostics().get(0).message().contains("fixture-specific source limit"));
     }
 
-{% if features.explorer_navigation %}
+{% if features.dev_explorer_editor %}
     @Test
     public void finderSelectionPublishesOnlyAfterTheRevealChainMaterializes() {
         PendingFinderResolver resolver = new PendingFinderResolver();

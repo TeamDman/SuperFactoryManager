@@ -1,5 +1,5 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_actions and features.release_review %}
+{% project_file_if features.dev_core and features.dev_119 %}
 package ca.teamdman.sfm.client.action;
 
 import com.mojang.brigadier.CommandDispatcher;
@@ -19,8 +19,8 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class SFMReleaseReviewCommentChoiceActionTests {
-{% if features.workspace_panels and features.workspace_panel_reopening %}
-{% if features.workspace_panel_actions or features.workspace_lifecycle or features.workspace_notifications %}
+{% if features.dev_core and features.dev_119 %}
+{% if features.dev_119 %}
     @Test
     void saveRefreshOutlivesClosedEditorButNeverTransfersToAnotherWorkspace() throws Exception {
         var layout = ca.teamdman.sfm.client.screen.workspace.SFMWorkspaceLayout.sideBySide(
@@ -124,7 +124,7 @@ class SFMReleaseReviewCommentChoiceActionTests {
         assertTrue(choices.get(1).command().contains("cancel"));
     }
 
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
     @Test
     void newAndReopenedCommentValuesUseTheSamePlainTextLanguage() {
         var source = SFMReleaseReviewCommentChoiceAction.newCommentDocumentSource();
@@ -139,7 +139,7 @@ class SFMReleaseReviewCommentChoiceActionTests {
         dispatcher.register(node);
         ParseResults<SFMClientActionSource> parsed = dispatcher.parse(
                 command,
-{% if features.workspace_panels %}
+{% if features.dev_core %}
                 new SFMClientActionSource(new SFMClientActionContext(null, () -> true, null))
 {% else %}
                 new SFMClientActionSource(new SFMClientActionContext(null, () -> true))

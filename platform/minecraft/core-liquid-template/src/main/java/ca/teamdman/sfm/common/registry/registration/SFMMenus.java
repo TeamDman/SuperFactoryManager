@@ -4,11 +4,11 @@ package ca.teamdman.sfm.common.registry.registration;
 import ca.teamdman.sfm.SFM;
 import ca.teamdman.sfm.client.ClientRayCastHelpers;
 import ca.teamdman.sfm.common.blockentity.ManagerBlockEntity;
-{% if features.client_manager_gui %}
+{% if features.dev_1192_only %}
 import ca.teamdman.sfm.common.blockentity.ClientManagerBlockEntity;
 {% endif %}
 import ca.teamdman.sfm.common.blockentity.TestBarrelTankBlockEntity;
-{% if features.client_manager_gui %}
+{% if features.dev_1192_only %}
 import ca.teamdman.sfm.common.containermenu.ClientManagerContainerMenu;
 {% endif %}
 import ca.teamdman.sfm.common.containermenu.ManagerContainerMenu;
@@ -95,7 +95,7 @@ public class SFMMenus {
                     })
     );
 
-{% if features.client_manager_gui %}
+{% if features.dev_1192_only %}
     public static final SFMRegistryObject<MenuType<?>, MenuType<ClientManagerContainerMenu>> CLIENT_MANAGER = MENU_TYPES.register(
             "client_manager",
             () -> IForgeMenuType.create(

@@ -1,5 +1,5 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_actions and features.review_sessions %}
+{% project_file_if features.dev_core and features.dev_119 %}
 package ca.teamdman.sfm.client.action;
 
 import ca.teamdman.sfm.client.explorer.SFMEntitySelector;
@@ -270,7 +270,7 @@ public final class SFMCandidateCommentAction implements SFMClientAction<SFMScree
                 Optional.of(candidate.routeId())
         );
         SFMTimelinePanel panel = recipe.reopen();
-{% if features.timeline_dynamic_bounds %}
+{% if features.dev_119 %}
         panel.seekWhenAvailable(candidate.routeStepPosition());
 {% endif %}
         SFMWorkspacePanelIntentResult opened = workspace.submit(
@@ -318,7 +318,7 @@ public final class SFMCandidateCommentAction implements SFMClientAction<SFMScree
                 || context.originatingPanelId() == null) return Optional.empty();
         return workspace.panel(context.originatingPanelId()).flatMap(panel -> {
             if (panel instanceof SFMCandidateHistoryPanel candidate) return Optional.of(candidate);
-{% if features.timeline_wrapper_transparency %}
+{% if features.dev_119 %}
             if (panel instanceof SFMTimelinePanel timeline
                     && timeline.child() instanceof SFMCandidateHistoryPanel candidate) return Optional.of(candidate);
 {% endif %}

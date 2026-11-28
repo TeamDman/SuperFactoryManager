@@ -1,4 +1,4 @@
-{% project_file_if features.structured_action_results %}
+{% project_file_if features.dev_119 %}
 package ca.teamdman.sfm.client.action;
 
 import com.google.gson.JsonElement;

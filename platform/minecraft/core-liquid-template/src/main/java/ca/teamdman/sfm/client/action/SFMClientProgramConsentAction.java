@@ -1,13 +1,13 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_program_actions %}
+{% project_file_if features.dev_119 %}
 package ca.teamdman.sfm.client.action;
 
 import ca.teamdman.sfm.client.program.*;
-{% if features.client_frame_language %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.common.blockentity.ClientManagerBlockEntity;
 {% endif %}
 import ca.teamdman.sfm.common.value.*;
-{% if features.structured_action_results %}
+{% if features.dev_119 %}
 import com.google.gson.JsonParser;
 {% endif %}
 import com.mojang.brigadier.arguments.IntegerArgumentType;
@@ -16,7 +16,7 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import net.minecraft.client.Minecraft;
-{% if features.client_frame_language %}
+{% if features.dev_119 %}
 import net.minecraft.core.BlockPos;
 {% endif %}
 import net.minecraft.network.chat.Component;
@@ -106,7 +106,7 @@ public final class SFMClientProgramConsentAction implements SFMClientAction<SFMC
                 .executes(this::invoke)))));
     }
     @Override public int execute(SFMClientActionContext ignored, CommandContext<SFMClientActionSource> context) {
-{% if features.client_frame_language %}
+{% if features.dev_119 %}
         BlockPos pos = new BlockPos(IntegerArgumentType.getInteger(context, "x"), IntegerArgumentType.getInteger(context, "y"),
                 IntegerArgumentType.getInteger(context, "z"));
         var level = Minecraft.getInstance().level;
@@ -115,7 +115,7 @@ public final class SFMClientProgramConsentAction implements SFMClientAction<SFMC
                 ? ClientManagerFrameRuntime.identityFor(manager) : Optional.empty();
         SFMValue output = identity.isEmpty() ? result("missing_manager", null, false, false)
                 : query(identity.orElseThrow(), SFMValue.object(Map.of("capability", SFMValue.of(StringArgumentType.getString(context, "capability")))));
-{% if features.structured_action_results %}
+{% if features.dev_119 %}
         context.getSource().publishStructuredResult(SFMClientActionStructuredResult.of("sfm.client-program.consent/1",
                 JsonParser.parseString(SFMValueSchema.canonicalActionJson(output))));
 {% endif %}

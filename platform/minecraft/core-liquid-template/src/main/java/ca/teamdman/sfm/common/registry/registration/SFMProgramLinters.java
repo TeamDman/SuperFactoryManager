@@ -83,7 +83,7 @@ public class SFMProgramLinters {
 
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.sfml_worded_intervals %}
+{% if features.dev_119 %}
     public static final SFMRegistryObject<IProgramLinter, LegacyIntervalOffsetProgramLinter>
             LEGACY_INTERVAL_OFFSET = REGISTERER.register(
             "legacy_interval_offset",

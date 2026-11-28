@@ -1,12 +1,12 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_actions and features.spatial_coverage %}
+{% project_file_if features.dev_core and features.dev_119 %}
 package ca.teamdman.sfm.client.action;
 
-{% if features.editor_document_panels %}
+{% if features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.screen.text_editor.SFMDeferredTextEditorPanel;
 import ca.teamdman.sfm.client.screen.text_editor.SFMTextEditorPanel;
 {% endif %}
-{% if features.workspace_panel_actions %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.screen.workspace.SFMScreenMultiplexer;
 import ca.teamdman.sfm.client.screen.workspace.SFMScreenPanel;
 import ca.teamdman.sfm.client.screen.workspace.SFMWorkspaceLayout;
@@ -23,7 +23,7 @@ import sun.misc.Unsafe;
 import java.lang.reflect.Field;
 import java.util.List;
 import java.util.Map;
-{% if features.workspace_panel_actions %}
+{% if features.dev_119 %}
 import java.util.concurrent.ExecutionException;
 
 {% endif %}
@@ -39,7 +39,7 @@ class SFMSpatialCoverageRunActionTests {
             + "document focused sfm:strict_java_navigation "
             + "sfm:auto_1_through_8 0 100000 auto";
 
-{% if features.workspace_panel_actions %}
+{% if features.dev_119 %}
     @Test
     void canonicalCommandDelegatesToInjectedHandlerWithCapturedTarget() throws Exception {
         RecordingHandler handler = new RecordingHandler();
@@ -124,7 +124,7 @@ class SFMSpatialCoverageRunActionTests {
     }
 
 {% endif %}
-{% if features.editor_document_panels %}
+{% if features.dev_explorer_editor %}
     @Test
     void productionCoverageRuntimeResolvesTheLoadedEditorInsideItsDeferredHost() throws Exception {
         SFMDeferredTextEditorPanel deferred = allocateWithoutConstructor(SFMDeferredTextEditorPanel.class);
@@ -139,7 +139,7 @@ class SFMSpatialCoverageRunActionTests {
     }
 
 {% endif %}
-{% if features.workspace_panel_actions %}
+{% if features.dev_119 %}
     private static void assertSuggestionsContain(TestRig rig, String command, String... expected)
             throws ExecutionException, InterruptedException {
         List<String> actual = rig.tree().getCompletionSuggestions(
@@ -201,7 +201,7 @@ class SFMSpatialCoverageRunActionTests {
         return type.cast(unsafe.allocateInstance(type));
     }
 
-{% if features.workspace_panel_actions %}
+{% if features.dev_119 %}
     private static final class RecordingHandler implements SFMSpatialCoverageRunAction.Handler {
         private final java.util.ArrayList<SFMSpatialCoverageRunAction.Request> requests =
                 new java.util.ArrayList<>();

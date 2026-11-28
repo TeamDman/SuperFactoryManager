@@ -32,7 +32,7 @@ public @interface SFMSubscribeEvent {
 
     boolean receiveCanceled() default false;
 
-{% if features.mod_event_filtering %}
+{% if features.dev_core %}
     /**
      * Optional dependency that must be loaded before this subscriber class is resolved.
      * This keeps handlers whose signatures reference an optional mod out of automatic discovery.

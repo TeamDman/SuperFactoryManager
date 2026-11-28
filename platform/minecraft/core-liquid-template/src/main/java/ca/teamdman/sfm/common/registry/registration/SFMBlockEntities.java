@@ -58,7 +58,7 @@ public final class SFMBlockEntities {
 
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.client_manager %}
+{% if features.dev_119 %}
     public static final SFMRegistryObject<BlockEntityType<?>, BlockEntityType<ClientManagerBlockEntity>>
             CLIENT_MANAGER = REGISTERER.register(
             "client_manager",
@@ -136,7 +136,7 @@ public final class SFMBlockEntities {
 
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.touch_display %}
+{% if features.dev_119 %}
     public static final SFMRegistryObject<BlockEntityType<?>, BlockEntityType<TouchDisplayBlockEntity>>
             TOUCH_DISPLAY = REGISTERER.register(
             "touch_display",

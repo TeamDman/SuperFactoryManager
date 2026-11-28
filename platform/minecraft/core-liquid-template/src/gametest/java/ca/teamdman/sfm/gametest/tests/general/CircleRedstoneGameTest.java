@@ -33,7 +33,7 @@ public class CircleRedstoneGameTest extends SFMGameTestDefinition {
     @Override
     public String template() {
 
-{% if features.gametest_infrastructure_invariants %}
+{% if features.dev_core %}
         return "5x3x5";
 {% else %}
         return "5x2x5";
@@ -45,7 +45,7 @@ public class CircleRedstoneGameTest extends SFMGameTestDefinition {
 
         for (int x = 0; x < 5; x++) {
             for (int z = 0; z < 5; z++) {
-{% if features.gametest_infrastructure_invariants %}
+{% if features.dev_core %}
                 helper.setBlock(new BlockPos(x, 1, z).above(), SFMBlocks.CABLE.get());
 {% else %}
                 helper.setBlock(new BlockPos(x, 1, z), SFMBlocks.CABLE.get());
@@ -53,7 +53,7 @@ public class CircleRedstoneGameTest extends SFMGameTestDefinition {
             }
         }
 
-{% if features.gametest_infrastructure_invariants %}
+{% if features.dev_core %}
         BlockPos barrelPos = new BlockPos(2, 2, 0).above();
 {% else %}
         BlockPos barrelPos = new BlockPos(2, 2, 0);
@@ -62,13 +62,13 @@ public class CircleRedstoneGameTest extends SFMGameTestDefinition {
         IItemHandler barrelHandler = helper.getItemHandler(barrelPos);
         barrelHandler.insertItem(0, new ItemStack(Items.DIRT, 64), false);
 
-{% if features.gametest_infrastructure_invariants %}
+{% if features.dev_core %}
         BlockPos manager1Pos = new BlockPos(1, 2, 1).above();
 {% else %}
         BlockPos manager1Pos = new BlockPos(1, 2, 1);
 {% endif %}
         helper.setBlock(manager1Pos, SFMBlocks.MANAGER.get());
-{% if features.gametest_infrastructure_invariants %}
+{% if features.dev_core %}
         BlockPos manager2Pos = new BlockPos(3, 2, 3).above();
 {% else %}
         BlockPos manager2Pos = new BlockPos(3, 2, 3);
@@ -116,7 +116,7 @@ public class CircleRedstoneGameTest extends SFMGameTestDefinition {
                 .setValue(RepeaterBlock.FACING, Direction.NORTH)
                 .setValue(RepeaterBlock.DELAY, 4);
 
-{% if features.gametest_infrastructure_invariants %}
+{% if features.dev_core %}
         helper.setBlock(new BlockPos(2, 2, 1).above(), repeaterFacingEast);
         helper.setBlock(new BlockPos(3, 2, 2).above(), repeaterFacingSouth);
         helper.setBlock(new BlockPos(2, 2, 3).above(), repeaterFacingWest);
@@ -129,7 +129,7 @@ public class CircleRedstoneGameTest extends SFMGameTestDefinition {
 {% endif %}
 
         List<BlockPos> redstoneDustPositions = List.of(
-{% if features.gametest_infrastructure_invariants %}
+{% if features.dev_core %}
                 new BlockPos(3, 2, 1).above(),
                 new BlockPos(1, 2, 3).above()
 {% else %}
@@ -141,7 +141,7 @@ public class CircleRedstoneGameTest extends SFMGameTestDefinition {
             helper.setBlock(pos, Blocks.REDSTONE_WIRE.defaultBlockState());
         }
 
-{% if features.gametest_infrastructure_invariants %}
+{% if features.dev_core %}
         BlockPos buttonPos = new BlockPos(1, 2, 4).above();
 {% else %}
         BlockPos buttonPos = new BlockPos(1, 2, 4);

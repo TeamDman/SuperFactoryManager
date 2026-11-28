@@ -1,10 +1,10 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.java_symbols %}
+{% project_file_if features.dev_119 %}
 package ca.teamdman.sfm.client.symbol;
 
 import ca.teamdman.sfm.SFM;
 import ca.teamdman.sfm.client.context.SFMContextContribution;
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.context.SFMContextCursorProjection;
 import ca.teamdman.sfm.client.context.SFMContextDocumentProjection;
 import ca.teamdman.sfm.client.context.SFMContextPosition;
@@ -77,7 +77,7 @@ public final class SFMSymbolNavigationRuntime
                     new IllegalStateException("SFM symbol navigation is closed")), () -> { });
         }
 
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
         CompletableFuture<SFMDefinitionLookupService.Lookup> answer = new CompletableFuture<>();
         AtomicBoolean cancelled = new AtomicBoolean();
         AtomicReference<Runnable> activeCancellation = new AtomicReference<>(() -> { });
@@ -188,7 +188,7 @@ public final class SFMSymbolNavigationRuntime
                     new IllegalStateException("SFM symbol navigation is closed")), () -> { });
         }
 
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
         CompletableFuture<SFMReferenceLookupService.Lookup> answer = new CompletableFuture<>();
         AtomicBoolean cancelled = new AtomicBoolean();
         AtomicReference<Runnable> activeCancellation = new AtomicReference<>(() -> { });
@@ -267,7 +267,7 @@ public final class SFMSymbolNavigationRuntime
             return new SFMJavaInteractionMapLookupService.Submission(CompletableFuture.failedFuture(
                     new IllegalStateException("SFM symbol navigation is closed")), () -> { });
         }
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
         if (!(contribution.projection() instanceof SFMContextDocumentProjection document)) {
             return new SFMJavaInteractionMapLookupService.Submission(CompletableFuture.failedFuture(
                     new IllegalArgumentException("Java interaction maps require a text document")), () -> { });
@@ -341,7 +341,7 @@ public final class SFMSymbolNavigationRuntime
 {% endif %}
     }
 
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
     private static SFMContextContribution withDocumentOriginCursor(
             SFMContextContribution contribution,
             SFMContextDocumentProjection document

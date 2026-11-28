@@ -1,7 +1,7 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 or targets.mc_1_21_1 %}
 {% project_file_if features.inspection_workspace or !targets.mc_1_21_1 %}
-{% project_file_if features.workspace_panel_reopening or targets.mc_1_21_1 %}
-{% project_file_if features.workspace_panels or targets.mc_1_21_1 %}
+{% project_file_if features.dev_119 or targets.mc_1_21_1 %}
+{% project_file_if features.dev_core or targets.mc_1_21_1 %}
 package ca.teamdman.sfm.client.screen.workspace;
 
 import net.minecraft.client.gui.screens.Screen;
@@ -25,10 +25,10 @@ public final class SFMHeadlessWorkspaceTestSupport {
                     (SFMScreenMultiplexer) unsafe.allocateInstance(SFMScreenMultiplexer.class);
             setField(SFMScreenMultiplexer.class, workspace, "layout", layout);
             setField(SFMScreenMultiplexer.class, workspace, "openedPanels", new HashSet<>());
-{% if features.workspace_lifecycle %}
+{% if features.dev_119 %}
             setField(SFMScreenMultiplexer.class, workspace, "openedPanelInstances", new HashMap<>());
 {% endif %}
-{% if features.workspace_panel_reopening %}
+{% if features.dev_119 %}
             setField(SFMScreenMultiplexer.class, workspace, "reopenRecipes", new SFMPanelReopenCatalog());
 {% endif %}
             setField(

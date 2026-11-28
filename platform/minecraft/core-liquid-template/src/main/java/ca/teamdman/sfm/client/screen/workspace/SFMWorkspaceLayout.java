@@ -1,26 +1,26 @@
-{% project_file_if features.workspace_panels %}
+{% project_file_if features.dev_core %}
 package ca.teamdman.sfm.client.screen.workspace;
 
 import java.util.ArrayList;
 import java.util.Collections;
-{% if features.workspace_dividers or features.workspace_stack_controls %}
+{% if features.dev_119 or features.dev_explorer_editor %}
 import java.util.Comparator;
 {% endif %}
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
-{% if features.workspace_dividers %}
+{% if features.dev_119 %}
 import java.util.LinkedHashSet;
 {% endif %}
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-{% if features.workspace_stack_controls or features.workspace_dividers %}
+{% if features.dev_explorer_editor or features.dev_119 %}
 import java.util.Optional;
 {% endif %}
-{% if features.workspace_dividers %}
+{% if features.dev_119 %}
 import java.util.Set;
 {% endif %}
-{% if features.workspace_panel_metadata or features.workspace_stack_controls or features.workspace_dividers %}
+{% if features.dev_explorer_editor or features.dev_119 %}
 import org.jetbrains.annotations.Nullable;
 {% endif %}
 
@@ -30,7 +30,7 @@ import org.jetbrains.annotations.Nullable;
  */
 public final class SFMWorkspaceLayout {
     public static final int DEFAULT_MINIMUM_PIXELS = 1;
-{% if features.workspace_directional_resize %}
+{% if features.dev_119 %}
     /** Microsoft Terminal-compatible deterministic resize increment. */
     public static final double DIRECTIONAL_RESIZE_STEP_FRACTION = 0.05;
 {% endif %}
@@ -38,14 +38,14 @@ public final class SFMWorkspaceLayout {
     private Node root;
     private long nextPanelId;
     private SFMWorkspacePanelId focusedPanel;
-{% if features.workspace_panel_metadata or features.workspace_stack_controls or features.workspace_directional_resize or features.workspace_dividers %}
+{% if features.dev_explorer_editor or features.dev_119 %}
     private long mutationRevision;
 {% endif %}
     private final IdentityHashMap<SFMScreenPanel, SFMWorkspacePanelId> persistentPanelIds;
-{% if features.workspace_panel_metadata %}
+{% if features.dev_explorer_editor %}
     private final IdentityHashMap<SFMScreenPanel, SFMWorkspacePanelMetadata> persistentPanelMetadata;
 {% endif %}
-{% if features.workspace_dividers %}
+{% if features.dev_119 %}
     private final Map<SFMWorkspaceDividerLinkId, List<SFMWorkspaceDividerId>> dividerLinks;
 {% endif %}
 
@@ -53,19 +53,19 @@ public final class SFMWorkspaceLayout {
         this.root = root;
         this.nextPanelId = nextPanelId;
         this.focusedPanel = focusedPanel;
-{% if features.workspace_panel_metadata or features.workspace_stack_controls or features.workspace_directional_resize or features.workspace_dividers %}
+{% if features.dev_explorer_editor or features.dev_119 %}
         this.mutationRevision = 0;
 {% endif %}
         this.persistentPanelIds = new IdentityHashMap<>();
-{% if features.workspace_panel_metadata %}
+{% if features.dev_explorer_editor %}
         this.persistentPanelMetadata = new IdentityHashMap<>();
 {% endif %}
-{% if features.workspace_dividers %}
+{% if features.dev_119 %}
         this.dividerLinks = new LinkedHashMap<>();
 {% endif %}
         List<PanelEntry> entries = new ArrayList<>();
         collectPanels(root, entries);
-{% if features.workspace_panel_metadata %}
+{% if features.dev_explorer_editor %}
         entries.forEach(entry -> {
             persistentPanelIds.put(entry.panel(), entry.id());
             persistentPanelMetadata.put(entry.panel(), entry.metadata());
@@ -102,7 +102,7 @@ public final class SFMWorkspaceLayout {
         validateUniquePanels(spec);
         IdentityHashMap<SFMScreenPanel, SFMWorkspacePanelId> ids = new IdentityHashMap<>();
         long[] nextId = {0};
-{% if features.workspace_panel_metadata %}
+{% if features.dev_explorer_editor %}
         IdentityHashMap<SFMScreenPanel, SFMWorkspacePanelMetadata> metadata = new IdentityHashMap<>();
         Node root = materialize(spec, ids, metadata, nextId);
 {% else %}
@@ -113,7 +113,7 @@ public final class SFMWorkspaceLayout {
         if (panels.isEmpty()) throw new IllegalArgumentException("Panel group must contain a panel");
         SFMWorkspaceLayout layout = new SFMWorkspaceLayout(root, nextId[0], panels.get(0).id());
         layout.persistentPanelIds.putAll(ids);
-{% if features.workspace_panel_metadata %}
+{% if features.dev_explorer_editor %}
         layout.persistentPanelMetadata.putAll(metadata);
 {% endif %}
         return layout;
@@ -127,7 +127,7 @@ public final class SFMWorkspaceLayout {
         Objects.requireNonNull(spec);
         validateUniquePanels(spec);
         long[] candidateNextId = {nextPanelId};
-{% if features.workspace_panel_metadata %}
+{% if features.dev_explorer_editor %}
         Node candidate = materialize(spec, persistentPanelIds, persistentPanelMetadata, candidateNextId);
 {% else %}
         Node candidate = materialize(spec, persistentPanelIds, candidateNextId);
@@ -140,14 +140,14 @@ public final class SFMWorkspaceLayout {
         if (focusedPanel == null || !isVisible(root, focusedPanel)) {
             focusedPanel = firstVisible(root).id();
         }
-{% if features.workspace_panel_metadata or features.workspace_stack_controls or features.workspace_directional_resize or features.workspace_dividers %}
+{% if features.dev_explorer_editor or features.dev_119 %}
         mutationRevision++;
 {% endif %}
-{% if features.workspace_dividers %}
+{% if features.dev_119 %}
         pruneDividerLinks();
 {% endif %}
     }
-{% if features.workspace_panel_metadata or features.workspace_stack_controls or features.workspace_directional_resize or features.workspace_dividers %}
+{% if features.dev_explorer_editor or features.dev_119 %}
 
     /** Changes for which an in-flight absolute resize capture must be discarded. */
     public long mutationRevision() {
@@ -162,7 +162,7 @@ public final class SFMWorkspaceLayout {
     public boolean focus(SFMWorkspacePanelId panelId) {
         Activation activated = activate(root, panelId);
         if (!activated.found()) return false;
-{% if features.workspace_panel_metadata or features.workspace_stack_controls or features.workspace_directional_resize or features.workspace_dividers %}
+{% if features.dev_explorer_editor or features.dev_119 %}
         if (!root.equals(activated.node())) mutationRevision++;
 {% endif %}
         root = activated.node();
@@ -175,7 +175,7 @@ public final class SFMWorkspaceLayout {
             SFMWorkspaceSide side,
             SFMScreenPanel panel
     ) {
-{% if features.workspace_panel_metadata %}
+{% if features.dev_explorer_editor %}
         return insert(source, side, panel, SFMWorkspacePanelMetadata.ordinary());
 {% else %}
         Objects.requireNonNull(source);
@@ -187,16 +187,16 @@ public final class SFMWorkspaceLayout {
         persistentPanelIds.put(panel, inserted);
         root = normalize(insert(root, source, side, new PanelNode(inserted, panel)));
         focusedPanel = inserted;
-{% if features.workspace_panel_metadata or features.workspace_stack_controls or features.workspace_directional_resize or features.workspace_dividers %}
+{% if features.dev_explorer_editor or features.dev_119 %}
         mutationRevision++;
 {% endif %}
-{% if features.workspace_dividers %}
+{% if features.dev_119 %}
         pruneDividerLinks();
 {% endif %}
         return inserted;
 {% endif %}
     }
-{% if features.workspace_panel_metadata %}
+{% if features.dev_explorer_editor %}
 
     public SFMWorkspacePanelId insert(
             SFMWorkspacePanelId source,
@@ -216,13 +216,13 @@ public final class SFMWorkspaceLayout {
         root = normalize(insert(root, source, side, new PanelNode(inserted, panel, metadata)));
         focusedPanel = inserted;
         mutationRevision++;
-{% if features.workspace_dividers %}
+{% if features.dev_119 %}
         pruneDividerLinks();
 {% endif %}
         return inserted;
     }
 {% endif %}
-{% if features.workspace_stack_controls %}
+{% if features.dev_explorer_editor %}
 
     /** Pushes a new entry into the focused slot and makes it the visible entry. */
     public SFMWorkspacePanelId pushToFocusedStack(
@@ -232,7 +232,7 @@ public final class SFMWorkspaceLayout {
         return pushToStack(focusedPanel, panel, metadata);
     }
 {% endif %}
-{% if features.workspace_stack_controls %}
+{% if features.dev_explorer_editor %}
 
     /** Pushes a new entry into the slot containing {@code source}, even when that slot is not focused. */
     public SFMWorkspacePanelId pushToStack(
@@ -251,13 +251,13 @@ public final class SFMWorkspaceLayout {
         root = pushIntoNearestStack(root, source, new PanelNode(inserted, panel, metadata));
         focusedPanel = inserted;
         mutationRevision++;
-{% if features.workspace_dividers %}
+{% if features.dev_119 %}
         pruneDividerLinks();
 {% endif %}
         return inserted;
     }
 {% endif %}
-{% if features.workspace_stack_controls %}
+{% if features.dev_explorer_editor %}
 
     /** Moves the visible entry into the adjacent slot without cloning its identity or content. */
     public boolean move(SFMWorkspacePanelId panelId, SFMWorkspaceSide side) {
@@ -286,13 +286,13 @@ public final class SFMWorkspaceLayout {
         }
         focusedPanel = panelId;
         mutationRevision++;
-{% if features.workspace_dividers %}
+{% if features.dev_119 %}
         pruneDividerLinks();
 {% endif %}
         return true;
     }
 {% endif %}
-{% if features.workspace_stack_controls %}
+{% if features.dev_explorer_editor %}
 
     /**
      * Moves one entry into the exact stack containing {@code destination}.
@@ -322,13 +322,13 @@ public final class SFMWorkspaceLayout {
         root = pushIntoNearestStack(root, destination, moved);
         focusedPanel = panelId;
         mutationRevision++;
-{% if features.workspace_dividers %}
+{% if features.dev_119 %}
         pruneDividerLinks();
 {% endif %}
         return true;
     }
 {% endif %}
-{% if features.workspace_stack_controls %}
+{% if features.dev_explorer_editor %}
 
     /** Traverses visible slots and then entries within a stacked slot. */
     public boolean traverse(int direction) {
@@ -342,7 +342,7 @@ public final class SFMWorkspaceLayout {
         return focus(visible.get(next).id());
     }
 {% endif %}
-{% if features.workspace_stack_controls %}
+{% if features.dev_explorer_editor %}
 
     public boolean rotateVisibleContent(int direction) {
         if (direction == 0) return false;
@@ -360,13 +360,13 @@ public final class SFMWorkspaceLayout {
         }
         rebuildPersistentIndexes();
         mutationRevision++;
-{% if features.workspace_dividers %}
+{% if features.dev_119 %}
         pruneDividerLinks();
 {% endif %}
         return true;
     }
 {% endif %}
-{% if features.workspace_panel_metadata %}
+{% if features.dev_explorer_editor %}
 
     public boolean rotateVisibleScale(int direction) {
         if (direction == 0) return false;
@@ -382,13 +382,13 @@ public final class SFMWorkspaceLayout {
         return true;
     }
 {% endif %}
-{% if features.workspace_panel_metadata %}
+{% if features.dev_explorer_editor %}
 
     public boolean setFocusedGuiScale(@Nullable Integer scale) {
         return setGuiScale(focusedPanel, scale);
     }
 {% endif %}
-{% if features.workspace_panel_metadata %}
+{% if features.dev_explorer_editor %}
 
     public boolean setGuiScale(SFMWorkspacePanelId panelId, @Nullable Integer scale) {
         PanelNode focused = find(root, panelId);
@@ -408,12 +408,12 @@ public final class SFMWorkspaceLayout {
         if (minimumPixels < 0) throw new IllegalArgumentException("Track minimum must be non-negative");
         Configuration configured = configure(root, panelId, share, minimumPixels);
         root = configured.node();
-{% if features.workspace_panel_metadata or features.workspace_stack_controls or features.workspace_directional_resize or features.workspace_dividers %}
+{% if features.dev_explorer_editor or features.dev_119 %}
         if (configured.changed()) mutationRevision++;
 {% endif %}
         return configured.changed();
     }
-{% if features.workspace_directional_resize %}
+{% if features.dev_119 %}
 
     /** Returns whether the corresponding resize would change the layout without mutating it. */
     public boolean canResize(
@@ -426,7 +426,7 @@ public final class SFMWorkspaceLayout {
         return computeResize(panelId, side, viewport, dividerPixels, minimumPanelPixels).changed();
     }
 {% endif %}
-{% if features.workspace_directional_resize %}
+{% if features.dev_119 %}
 
     /**
      * Grows the slot containing {@code panelId} toward {@code side} by one named
@@ -453,7 +453,7 @@ public final class SFMWorkspaceLayout {
         return true;
     }
 {% endif %}
-{% if features.workspace_directional_resize %}
+{% if features.dev_119 %}
 
     private Resize computeResize(
             SFMWorkspacePanelId panelId,
@@ -483,25 +483,25 @@ public final class SFMWorkspaceLayout {
     public boolean remove(SFMWorkspacePanelId panelId) {
         Objects.requireNonNull(panelId);
         List<PanelEntry> before = panels();
-{% if features.workspace_layout_focus_fix %}
+{% if features.dev_119 %}
         List<PanelEntry> visibleBefore = visiblePanels();
 {% endif %}
         int removedIndex = indexOf(before, panelId);
-{% if features.workspace_layout_focus_fix %}
+{% if features.dev_119 %}
         int removedVisibleIndex = indexOf(visibleBefore, panelId);
 {% endif %}
         if (removedIndex < 0) return false;
         SFMScreenPanel removedPanel = before.get(removedIndex).panel();
         root = normalize(remove(root, panelId));
         persistentPanelIds.remove(removedPanel);
-{% if features.workspace_panel_metadata %}
+{% if features.dev_explorer_editor %}
         persistentPanelMetadata.remove(removedPanel);
 {% endif %}
         List<PanelEntry> after = panels();
         if (after.isEmpty()) {
             focusedPanel = null;
         } else if (panelId.equals(focusedPanel)) {
-{% if features.workspace_layout_focus_fix %}
+{% if features.dev_119 %}
             List<PanelEntry> visibleAfter = visiblePanels();
             int targetIndex = removedVisibleIndex < 0 ? 0 : removedVisibleIndex;
             focusedPanel = visibleAfter.get(Math.min(targetIndex, visibleAfter.size() - 1)).id();
@@ -509,10 +509,10 @@ public final class SFMWorkspaceLayout {
             focusedPanel = after.get(Math.min(removedIndex, after.size() - 1)).id();
 {% endif %}
         }
-{% if features.workspace_panel_metadata or features.workspace_stack_controls or features.workspace_directional_resize or features.workspace_dividers %}
+{% if features.dev_explorer_editor or features.dev_119 %}
         mutationRevision++;
 {% endif %}
-{% if features.workspace_dividers %}
+{% if features.dev_119 %}
         pruneDividerLinks();
 {% endif %}
         return true;
@@ -527,7 +527,7 @@ public final class SFMWorkspaceLayout {
     /** Every panel identity seen by this group, including leaves hidden by a temporary maximize shape. */
     public List<PanelEntry> allPanels() {
         return persistentPanelIds.entrySet().stream()
-{% if features.workspace_panel_metadata %}
+{% if features.dev_explorer_editor %}
                 .map(entry -> new PanelEntry(
                         entry.getValue(),
                         entry.getKey(),
@@ -545,21 +545,21 @@ public final class SFMWorkspaceLayout {
         PanelNode found = find(panelId);
         return found == null ? null : found.panel();
     }
-{% if features.workspace_panel_metadata %}
+{% if features.dev_explorer_editor %}
 
     public @Nullable PanelEntry entry(SFMWorkspacePanelId panelId) {
         PanelNode found = find(panelId);
         return found == null ? null : new PanelEntry(found.id(), found.panel(), found.metadata());
     }
 {% endif %}
-{% if features.workspace_panel_metadata %}
+{% if features.dev_explorer_editor %}
 
     public SFMWorkspacePanelMetadata metadata(SFMWorkspacePanelId panelId) {
         PanelNode found = find(root, panelId);
         return found == null ? null : found.metadata();
     }
 {% endif %}
-{% if features.workspace_panel_metadata %}
+{% if features.dev_explorer_editor %}
 
     public boolean updateMetadata(SFMWorkspacePanelId panelId, SFMWorkspacePanelMetadata metadata) {
         Objects.requireNonNull(metadata);
@@ -570,7 +570,7 @@ public final class SFMWorkspaceLayout {
         return true;
     }
 {% endif %}
-{% if features.workspace_panel_metadata or features.workspace_stack_controls or features.workspace_dividers or features.workspace_directional_resize or features.workspace_layout_focus_fix %}
+{% if features.dev_explorer_editor or features.dev_119 %}
 
     /** Visible entries in layout order; hidden stack entries are intentionally omitted. */
     public List<PanelEntry> visiblePanels() {
@@ -579,14 +579,14 @@ public final class SFMWorkspaceLayout {
         return List.copyOf(answer);
     }
 {% endif %}
-{% if features.workspace_stack_controls %}
+{% if features.dev_explorer_editor %}
 
     /** Entries that share the focused panel's slot, in stack order. */
     public List<PanelEntry> focusedSlotEntries() {
         return slotEntries(focusedPanel);
     }
 {% endif %}
-{% if features.workspace_stack_controls %}
+{% if features.dev_explorer_editor %}
 
     /** Entries that share the slot containing the supplied visible or hidden entry. */
     public List<PanelEntry> slotEntries(SFMWorkspacePanelId panelId) {
@@ -595,7 +595,7 @@ public final class SFMWorkspaceLayout {
         return List.copyOf(answer);
     }
 {% endif %}
-{% if features.workspace_stack_controls %}
+{% if features.dev_explorer_editor %}
 
     public boolean rotateFocusedSlot(int direction) {
         if (direction == 0) return false;
@@ -604,7 +604,7 @@ public final class SFMWorkspaceLayout {
         root = rotation.node();
         focusedPanel = rotation.focused();
         mutationRevision++;
-{% if features.workspace_dividers %}
+{% if features.dev_119 %}
         pruneDividerLinks();
 {% endif %}
         return true;
@@ -620,7 +620,7 @@ public final class SFMWorkspaceLayout {
         allocate(root, viewport, dividerPixels, answer);
         return Collections.unmodifiableMap(answer);
     }
-{% if features.workspace_stack_controls or features.workspace_dividers %}
+{% if features.dev_explorer_editor or features.dev_119 %}
 
     /** Stable slot identity; every entry in a stack resolves to the same value. */
     public Optional<SFMWorkspaceStackId> stackId(SFMWorkspacePanelId panelId) {
@@ -628,7 +628,7 @@ public final class SFMWorkspaceLayout {
         return Optional.ofNullable(stackId(root, panelId));
     }
 {% endif %}
-{% if features.workspace_dividers %}
+{% if features.dev_119 %}
 
     /** Describes all currently visible dividers in deterministic tree order. */
     public List<SFMWorkspaceDivider> dividers(
@@ -655,7 +655,7 @@ public final class SFMWorkspaceLayout {
         return List.copyOf(answer);
     }
 {% endif %}
-{% if features.workspace_dividers %}
+{% if features.dev_119 %}
 
     /**
      * Selects at most one directly-hit divider per axis, then expands only its
@@ -703,7 +703,7 @@ public final class SFMWorkspaceLayout {
         return hits.isEmpty() ? SFMWorkspaceDividerHit.empty() : new SFMWorkspaceDividerHit(hits, cursor);
     }
 {% endif %}
-{% if features.workspace_dividers %}
+{% if features.dev_119 %}
 
     /** Explicitly links same-axis dividers. This is the only source of synchronized same-axis motion. */
     public boolean linkDividers(
@@ -731,7 +731,7 @@ public final class SFMWorkspaceLayout {
         return true;
     }
 {% endif %}
-{% if features.workspace_dividers %}
+{% if features.dev_119 %}
 
     public boolean unlinkDividers(SFMWorkspaceDividerLinkId linkId) {
         Objects.requireNonNull(linkId);
@@ -740,7 +740,7 @@ public final class SFMWorkspaceLayout {
         return true;
     }
 {% endif %}
-{% if features.workspace_dividers %}
+{% if features.dev_119 %}
 
     public Map<SFMWorkspaceDividerLinkId, List<SFMWorkspaceDividerId>> dividerLinks() {
         Map<SFMWorkspaceDividerLinkId, List<SFMWorkspaceDividerId>> answer = new LinkedHashMap<>();
@@ -748,7 +748,7 @@ public final class SFMWorkspaceLayout {
         return Collections.unmodifiableMap(answer);
     }
 {% endif %}
-{% if features.workspace_dividers %}
+{% if features.dev_119 %}
 
     /** Captures absolute drag state so repeated pointer events never accumulate rounding drift. */
     public Optional<DividerResizeSession> captureDividerResize(
@@ -794,7 +794,7 @@ public final class SFMWorkspaceLayout {
         ));
     }
 {% endif %}
-{% if features.workspace_dividers %}
+{% if features.dev_119 %}
 
     /** Re-evaluates one capture from its immutable starting tree using absolute deltas. */
     public SFMWorkspaceDividerResizeResult updateDividerResize(
@@ -869,7 +869,7 @@ public final class SFMWorkspaceLayout {
         return sessionResult(session, status, appliedDeltas);
     }
 {% endif %}
-{% if features.workspace_dividers %}
+{% if features.dev_119 %}
 
     private static int sharedClampedDelta(int current, int candidate, int requested) {
         if (requested > 0) return Math.min(current, candidate);
@@ -877,7 +877,7 @@ public final class SFMWorkspaceLayout {
         return 0;
     }
 {% endif %}
-{% if features.workspace_dividers %}
+{% if features.dev_119 %}
 
     /** Commits the current share state and invalidates the capture. */
     public boolean finishDividerResize(DividerResizeSession session) {
@@ -891,7 +891,7 @@ public final class SFMWorkspaceLayout {
         return true;
     }
 {% endif %}
-{% if features.workspace_dividers %}
+{% if features.dev_119 %}
 
     /** Restores the exact starting tree unless another layout mutation superseded the capture. */
     public boolean cancelDividerResize(DividerResizeSession session) {
@@ -907,7 +907,7 @@ public final class SFMWorkspaceLayout {
         return changed;
     }
 {% endif %}
-{% if features.workspace_dividers %}
+{% if features.dev_119 %}
 
     /** Ends a superseded capture without restoring stale state over a newer layout. */
     public void abandonDividerResize(DividerResizeSession session) {
@@ -915,7 +915,7 @@ public final class SFMWorkspaceLayout {
         session.active = false;
     }
 {% endif %}
-{% if features.workspace_dividers %}
+{% if features.dev_119 %}
 
     public SFMWorkspaceDividerResizeResult resizeDividers(
             SFMWorkspaceResizeDividersIntent intent,
@@ -939,7 +939,7 @@ public final class SFMWorkspaceLayout {
         return result;
     }
 {% endif %}
-{% if features.workspace_dividers %}
+{% if features.dev_119 %}
 
     private static void validateDividerGeometryArguments(
             int dividerPixels,
@@ -951,7 +951,7 @@ public final class SFMWorkspaceLayout {
         if (minimumPanelPixels < 0) throw new IllegalArgumentException("Panel minimum must be non-negative");
     }
 {% endif %}
-{% if features.workspace_dividers %}
+{% if features.dev_119 %}
 
     private Map<SFMWorkspaceDividerId, SFMWorkspaceDividerLinkId> linksByDivider() {
         Map<SFMWorkspaceDividerId, SFMWorkspaceDividerLinkId> answer = new LinkedHashMap<>();
@@ -959,7 +959,7 @@ public final class SFMWorkspaceLayout {
         return answer;
     }
 {% endif %}
-{% if features.workspace_dividers %}
+{% if features.dev_119 %}
 
     private Set<SFMWorkspaceDividerId> structuralDividerIds() {
         Set<SFMWorkspaceDividerId> answer = new LinkedHashSet<>();
@@ -967,7 +967,7 @@ public final class SFMWorkspaceLayout {
         return Set.copyOf(answer);
     }
 {% endif %}
-{% if features.workspace_dividers %}
+{% if features.dev_119 %}
 
     private void pruneDividerLinks() {
         Set<SFMWorkspaceDividerId> current = structuralDividerIds();
@@ -978,7 +978,7 @@ public final class SFMWorkspaceLayout {
         dividerLinks.values().removeIf(members -> members.size() < 2);
     }
 {% endif %}
-{% if features.workspace_dividers %}
+{% if features.dev_119 %}
 
     private static void collectStructuralDividerIds(
             Node node,
@@ -1002,7 +1002,7 @@ public final class SFMWorkspaceLayout {
         }
     }
 {% endif %}
-{% if features.workspace_dividers %}
+{% if features.dev_119 %}
 
     private static void collectDividers(
             Node node,
@@ -1094,7 +1094,7 @@ public final class SFMWorkspaceLayout {
         }
     }
 {% endif %}
-{% if features.workspace_dividers %}
+{% if features.dev_119 %}
 
     private static SFMWorkspaceDividerId dividerId(LinearNode linear, String path, int boundaryIndex) {
         return new SFMWorkspaceDividerId(
@@ -1106,13 +1106,13 @@ public final class SFMWorkspaceLayout {
         );
     }
 {% endif %}
-{% if features.workspace_dividers %}
+{% if features.dev_119 %}
 
     private static SFMWorkspacePanelId anchorPanelId(Node node) {
         return panelIds(node).stream().min(Comparator.comparingLong(SFMWorkspacePanelId::value)).orElseThrow();
     }
 {% endif %}
-{% if features.workspace_stack_controls or features.workspace_dividers %}
+{% if features.dev_explorer_editor or features.dev_119 %}
 
     private static List<SFMWorkspacePanelId> panelIds(Node node) {
         List<SFMWorkspacePanelId> answer = new ArrayList<>();
@@ -1120,7 +1120,7 @@ public final class SFMWorkspaceLayout {
         return answer.stream().distinct().sorted(Comparator.comparingLong(SFMWorkspacePanelId::value)).toList();
     }
 {% endif %}
-{% if features.workspace_stack_controls or features.workspace_dividers %}
+{% if features.dev_explorer_editor or features.dev_119 %}
 
     private static void collectPanelIds(Node node, List<SFMWorkspacePanelId> answer) {
         if (node instanceof PanelNode panel) {
@@ -1132,7 +1132,7 @@ public final class SFMWorkspaceLayout {
         }
     }
 {% endif %}
-{% if features.workspace_stack_controls or features.workspace_dividers %}
+{% if features.dev_explorer_editor or features.dev_119 %}
 
     private static @Nullable SFMWorkspaceStackId stackId(Node node, SFMWorkspacePanelId panelId) {
         if (node == null) return null;
@@ -1161,7 +1161,7 @@ public final class SFMWorkspaceLayout {
         return null;
     }
 {% endif %}
-{% if features.workspace_dividers %}
+{% if features.dev_119 %}
 
     private static SFMScreenPanelBounds expandAndClip(
             SFMScreenPanelBounds bounds,
@@ -1180,7 +1180,7 @@ public final class SFMWorkspaceLayout {
         );
     }
 {% endif %}
-{% if features.workspace_dividers %}
+{% if features.dev_119 %}
 
     private static Comparator<SFMWorkspaceDivider> dividerHitComparator(double mouseX, double mouseY) {
         return Comparator
@@ -1194,7 +1194,7 @@ public final class SFMWorkspaceLayout {
                 .thenComparing(SFMWorkspaceDivider::id);
     }
 {% endif %}
-{% if features.workspace_dividers %}
+{% if features.dev_119 %}
 
     private static DividerApplication applyDividerDelta(
             Node node,
@@ -1263,7 +1263,7 @@ public final class SFMWorkspaceLayout {
         return DividerApplication.unmatched(linear);
     }
 {% endif %}
-{% if features.workspace_directional_resize or features.workspace_dividers %}
+{% if features.dev_119 %}
 
     /** Shared minimum/clamping/share-normalization model for keyboard, pointer, and action resizing. */
     private static DividerApplication applyLinearDividerDelta(
@@ -1299,7 +1299,7 @@ public final class SFMWorkspaceLayout {
                 appliedDelta);
     }
 {% endif %}
-{% if features.workspace_dividers %}
+{% if features.dev_119 %}
 
     private SFMWorkspaceDividerResizeResult sessionResult(
             DividerResizeSession session,
@@ -1318,7 +1318,7 @@ public final class SFMWorkspaceLayout {
         );
     }
 {% endif %}
-{% if features.workspace_dividers %}
+{% if features.dev_119 %}
 
     public static final class DividerResizeSession {
         private final SFMWorkspaceLayout owner;
@@ -1429,7 +1429,7 @@ public final class SFMWorkspaceLayout {
     }
 
     private static Node insert(Node node, SFMWorkspacePanelId source, SFMWorkspaceSide side, PanelNode inserted) {
-{% if features.workspace_stack_controls %}
+{% if features.dev_explorer_editor %}
         if (node == null || !contains(node, source)) return node;
         if (node instanceof PanelNode panel) return wrapAdjacent(panel, side, inserted);
         if (node instanceof StackNode) return wrapAdjacent(node, side, inserted);
@@ -1460,14 +1460,14 @@ public final class SFMWorkspaceLayout {
                 children.set(index, insert(children.get(index), source, side, inserted));
 {% endif %}
             }
-{% if features.workspace_stack_controls %}
+{% if features.dev_explorer_editor %}
             children.set(index, child.withNode(insert(child.node(), source, side, inserted)));
             return new LinearNode(linear.axis(), children);
 {% else %}
             return new StackNode(children, stack.active());
 {% endif %}
         }
-{% if features.workspace_stack_controls %}
+{% if features.dev_explorer_editor %}
         return node;
 {% else %}
         LinearNode linear = (LinearNode) node;
@@ -1478,7 +1478,7 @@ public final class SFMWorkspaceLayout {
         return new LinearNode(linear.axis(), children);
 {% endif %}
     }
-{% if features.workspace_stack_controls %}
+{% if features.dev_explorer_editor %}
 
     private static Node wrapAdjacent(Node existing, SFMWorkspaceSide side, PanelNode inserted) {
         Track oldTrack = new Track(existing, 1.0, DEFAULT_MINIMUM_PIXELS);
@@ -1548,7 +1548,7 @@ public final class SFMWorkspaceLayout {
     }
 
     private static Node normalize(Node node) {
-{% if features.workspace_layout_focus_fix %}
+{% if features.dev_119 %}
         if (node == null) return null;
 {% endif %}
         if (node instanceof StackNode stack) {
@@ -1582,7 +1582,7 @@ public final class SFMWorkspaceLayout {
             int dividerPixels,
             Map<SFMWorkspacePanelId, SFMScreenPanelBounds> answer
     ) {
-{% if features.workspace_layout_focus_fix %}
+{% if features.dev_119 %}
         if (node == null) return;
 {% endif %}
         if (node instanceof PanelNode panel) {
@@ -1627,7 +1627,7 @@ public final class SFMWorkspaceLayout {
         for (int i = 0; i < tracks.size(); i++) {
             int extra = i == tracks.size() - 1
                     ? remaining - distributed
-{% if features.workspace_layout_rounding_fix %}
+{% if features.dev_119 %}
                     : (int) Math.floor(Math.nextUp(remaining * tracks.get(i).share() / shares));
 {% else %}
                     : (int) Math.floor(remaining * tracks.get(i).share() / shares);
@@ -1637,7 +1637,7 @@ public final class SFMWorkspaceLayout {
         }
         return answer;
     }
-{% if features.workspace_directional_resize %}
+{% if features.dev_119 %}
 
     private static Resize resize(
             Node node,
@@ -1717,13 +1717,13 @@ public final class SFMWorkspaceLayout {
         return new Resize(applied.node(), true, applied.appliedDelta() != 0);
     }
 {% endif %}
-{% if features.workspace_directional_resize or features.workspace_dividers %}
+{% if features.dev_119 %}
 
     private static int axisLength(SFMScreenPanelBounds bounds, SFMWorkspaceAxis axis) {
         return axis == SFMWorkspaceAxis.HORIZONTAL ? bounds.width() : bounds.height();
     }
 {% endif %}
-{% if features.workspace_directional_resize or features.workspace_dividers %}
+{% if features.dev_119 %}
 
     private static SFMScreenPanelBounds trackBounds(
             SFMScreenPanelBounds bounds,
@@ -1739,7 +1739,7 @@ public final class SFMWorkspaceLayout {
                 : new SFMScreenPanelBounds(bounds.x(), cursor, bounds.width(), lengths[trackIndex]);
     }
 {% endif %}
-{% if features.workspace_directional_resize or features.workspace_dividers %}
+{% if features.dev_119 %}
 
     private static int minimumExtent(
             Node node,
@@ -1769,7 +1769,7 @@ public final class SFMWorkspaceLayout {
         return (int) Math.min(Integer.MAX_VALUE, total);
     }
 {% endif %}
-{% if features.workspace_directional_resize or features.workspace_dividers %}
+{% if features.dev_119 %}
 
     /** Re-encodes exact allocated lengths as normalized flexible shares. */
     private static List<Track> normalizedTracksForLengths(List<Track> tracks, int[] lengths, int available) {
@@ -1865,7 +1865,7 @@ public final class SFMWorkspaceLayout {
     private static void collectPanels(Node node, List<PanelEntry> answer) {
         if (node == null) return;
         if (node instanceof PanelNode panel) {
-{% if features.workspace_panel_metadata %}
+{% if features.dev_explorer_editor %}
             answer.add(new PanelEntry(panel.id(), panel.panel(), panel.metadata()));
 {% else %}
             answer.add(new PanelEntry(panel.id(), panel.panel()));
@@ -1878,12 +1878,12 @@ public final class SFMWorkspaceLayout {
         }
         for (Track child : ((LinearNode) node).children()) collectPanels(child.node(), answer);
     }
-{% if features.workspace_panel_metadata or features.workspace_stack_controls or features.workspace_dividers or features.workspace_directional_resize or features.workspace_layout_focus_fix %}
+{% if features.dev_explorer_editor or features.dev_119 %}
 
     private static void collectVisiblePanels(Node node, List<PanelEntry> answer) {
         if (node == null) return;
         if (node instanceof PanelNode panel) {
-{% if features.workspace_panel_metadata %}
+{% if features.dev_explorer_editor %}
             answer.add(new PanelEntry(panel.id(), panel.panel(), panel.metadata()));
 {% else %}
             answer.add(new PanelEntry(panel.id(), panel.panel()));
@@ -1898,13 +1898,13 @@ public final class SFMWorkspaceLayout {
         for (Track child : ((LinearNode) node).children()) collectVisiblePanels(child.node(), answer);
     }
 {% endif %}
-{% if features.workspace_stack_controls or features.workspace_dividers or features.workspace_directional_resize %}
+{% if features.dev_explorer_editor or features.dev_119 %}
 
     private static boolean contains(Node node, SFMWorkspacePanelId panelId) {
         return find(node, panelId) != null;
     }
 {% endif %}
-{% if features.workspace_stack_controls %}
+{% if features.dev_explorer_editor %}
 
     /** Adds to the deepest existing stack on the focused path, or creates one at a leaf. */
     private static Node pushIntoNearestStack(
@@ -1947,7 +1947,7 @@ public final class SFMWorkspaceLayout {
         return new StackNode(List.of(panel, inserted), 1);
     }
 {% endif %}
-{% if features.workspace_stack_controls %}
+{% if features.dev_explorer_editor %}
 
     private static void collectFocusedSlot(
             Node node,
@@ -1977,7 +1977,7 @@ public final class SFMWorkspaceLayout {
         if (panel.id().equals(focused)) answer.add(new PanelEntry(panel.id(), panel.panel(), panel.metadata()));
     }
 {% endif %}
-{% if features.workspace_panel_metadata %}
+{% if features.dev_explorer_editor %}
 
     private static Node updateMetadata(
             Node node,
@@ -2000,7 +2000,7 @@ public final class SFMWorkspaceLayout {
         return new LinearNode(linear.axis(), children);
     }
 {% endif %}
-{% if features.workspace_stack_controls %}
+{% if features.dev_explorer_editor %}
 
     private static Node replacePayload(
             Node node,
@@ -2022,7 +2022,7 @@ public final class SFMWorkspaceLayout {
                 .map(child -> child.withNode(replacePayload(child.node(), panelId, panel, metadata))).toList());
     }
 {% endif %}
-{% if features.workspace_stack_controls %}
+{% if features.dev_explorer_editor %}
 
     private void rebuildPersistentIndexes() {
         persistentPanelIds.clear();
@@ -2035,7 +2035,7 @@ public final class SFMWorkspaceLayout {
         }
     }
 {% endif %}
-{% if features.workspace_stack_controls %}
+{% if features.dev_explorer_editor %}
 
     private static Rotation rotateSlot(Node node, SFMWorkspacePanelId focused, int direction) {
         if (node instanceof StackNode stack) {
@@ -2075,7 +2075,7 @@ public final class SFMWorkspaceLayout {
         for (int i = 0; i < panels.size(); i++) if (panels.get(i).id().equals(panelId)) return i;
         return -1;
     }
-{% if features.workspace_stack_controls %}
+{% if features.dev_explorer_editor %}
 
     private @Nullable SFMWorkspacePanelId directionalNeighbor(
             SFMWorkspacePanelId source,
@@ -2121,7 +2121,7 @@ public final class SFMWorkspaceLayout {
         return best;
     }
 {% endif %}
-{% if features.workspace_stack_controls %}
+{% if features.dev_explorer_editor %}
 
     private static int intervalDistance(int firstStart, int firstEnd, int secondStart, int secondEnd) {
         if (firstEnd < secondStart) return secondStart - firstEnd;
@@ -2130,7 +2130,7 @@ public final class SFMWorkspaceLayout {
     }
 {% endif %}
 
-{% if features.workspace_panel_metadata %}
+{% if features.dev_explorer_editor %}
     public record PanelEntry(
             SFMWorkspacePanelId id,
             SFMScreenPanel panel,
@@ -2155,14 +2155,14 @@ public final class SFMWorkspaceLayout {
     private static Node materialize(
             LayoutSpec spec,
             IdentityHashMap<SFMScreenPanel, SFMWorkspacePanelId> ids,
-{% if features.workspace_panel_metadata %}
+{% if features.dev_explorer_editor %}
             IdentityHashMap<SFMScreenPanel, SFMWorkspacePanelMetadata> metadata,
 {% endif %}
             long[] nextId
     ) {
         if (spec instanceof PanelSpec panel) {
             SFMWorkspacePanelId id = ids.computeIfAbsent(panel.panel(), ignored -> new SFMWorkspacePanelId(nextId[0]++));
-{% if features.workspace_panel_metadata %}
+{% if features.dev_explorer_editor %}
             SFMWorkspacePanelMetadata entryMetadata = metadata.computeIfAbsent(
                     panel.panel(), ignored -> SFMWorkspacePanelMetadata.ordinary());
             return new PanelNode(id, panel.panel(), entryMetadata);
@@ -2171,7 +2171,7 @@ public final class SFMWorkspaceLayout {
 {% endif %}
         }
         if (spec instanceof StackSpec stack) {
-{% if features.workspace_panel_metadata %}
+{% if features.dev_explorer_editor %}
             return new StackNode(stack.children().stream()
                     .map(child -> materialize(child, ids, metadata, nextId)).toList(), stack.active());
 {% else %}
@@ -2181,7 +2181,7 @@ public final class SFMWorkspaceLayout {
         }
         LinearSpec linear = (LinearSpec) spec;
         return new LinearNode(linear.axis(), linear.children().stream()
-{% if features.workspace_panel_metadata %}
+{% if features.dev_explorer_editor %}
                 .map(child -> new Track(materialize(child, ids, metadata, nextId), 1.0, DEFAULT_MINIMUM_PIXELS)).toList());
 {% else %}
                 .map(child -> new Track(materialize(child, ids, nextId), 1.0, DEFAULT_MINIMUM_PIXELS)).toList());
@@ -2206,7 +2206,7 @@ public final class SFMWorkspaceLayout {
     }
 
     private static boolean isVisible(Node node, SFMWorkspacePanelId id) {
-{% if features.workspace_layout_focus_fix %}
+{% if features.dev_119 %}
         if (node == null) return false;
 {% endif %}
         if (node instanceof PanelNode panel) return panel.id().equals(id);
@@ -2246,7 +2246,7 @@ public final class SFMWorkspaceLayout {
     private sealed interface Node permits PanelNode, LinearNode, StackNode {
     }
 
-{% if features.workspace_panel_metadata %}
+{% if features.dev_explorer_editor %}
     private record PanelNode(
             SFMWorkspacePanelId id,
             SFMScreenPanel panel,
@@ -2286,7 +2286,7 @@ public final class SFMWorkspaceLayout {
     private record Track(Node node, double share, int minimumPixels) {
         private Track {
             Objects.requireNonNull(node);
-{% if features.workspace_directional_resize or features.workspace_dividers %}
+{% if features.dev_119 %}
             if (share < 0.0 || !Double.isFinite(share)) {
                 throw new IllegalArgumentException("Track share must be finite and non-negative");
 {% else %}
@@ -2304,7 +2304,7 @@ public final class SFMWorkspaceLayout {
 
     private record Configuration(Node node, boolean changed) {
     }
-{% if features.workspace_directional_resize %}
+{% if features.dev_119 %}
 
     private record Resize(Node node, boolean matched, boolean changed) {
         private static Resize unmatched(Node node) {
@@ -2312,7 +2312,7 @@ public final class SFMWorkspaceLayout {
         }
     }
 {% endif %}
-{% if features.workspace_directional_resize or features.workspace_dividers %}
+{% if features.dev_119 %}
 
     private record DividerApplication(Node node, boolean matched, int appliedDelta) {
         private static DividerApplication unmatched(Node node) {
@@ -2320,7 +2320,7 @@ public final class SFMWorkspaceLayout {
         }
     }
 {% endif %}
-{% if features.workspace_stack_controls %}
+{% if features.dev_explorer_editor %}
 
     private record Rotation(Node node, SFMWorkspacePanelId focused, boolean changed) {
     }

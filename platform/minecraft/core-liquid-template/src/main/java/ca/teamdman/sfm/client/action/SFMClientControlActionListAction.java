@@ -1,4 +1,4 @@
-{% project_file_if targets.mc_1_19_2 and features.client_action_listing %}
+{% project_file_if targets.mc_1_19_2 and features.dev_1192_only %}
 package ca.teamdman.sfm.client.action;
 
 import ca.teamdman.sfm.client.registry.SFMClientActions;
@@ -62,7 +62,7 @@ public final class SFMClientControlActionListAction implements SFMClientAction<S
             value.addProperty("id", id.toString());
             value.addProperty("title", action.title().getString());
             value.addProperty("description", action.description().getString());
-{% if features.client_program_actions %}
+{% if features.dev_119 %}
             value.addProperty("programmatic", action.programmaticDescriptor().isPresent());
 {% else %}
             value.addProperty("programmatic", false);

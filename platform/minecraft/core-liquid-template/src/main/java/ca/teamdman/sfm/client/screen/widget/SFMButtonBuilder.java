@@ -5,7 +5,7 @@ import ca.teamdman.sfm.common.util.MCVersionDependentBehaviour;
 {% case minecraft_version %}
 {% when "1.19.2" %}
 {% when "1.19.4" %}
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
 import com.mojang.blaze3d.vertex.PoseStack;
 {% else %}
 {% endif %}
@@ -27,7 +27,7 @@ import org.jetbrains.annotations.Nullable;
 {% case minecraft_version %}
 {% when "1.19.2" %}
 {% when "1.19.4" %}
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
 import java.util.function.Supplier;
 
 {% else %}
@@ -45,7 +45,7 @@ public class SFMButtonBuilder {
 {% when "1.19.2" %}
     private @MCVersionDependentBehaviour @Nullable Button.OnTooltip tooltip = null;
 {% when "1.19.4" %}
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
     private @Nullable Supplier<Component> tooltip = null;
 {% else %}
     private @MCVersionDependentBehaviour @Nullable Tooltip tooltip = null;
@@ -98,7 +98,7 @@ public class SFMButtonBuilder {
 {% when "1.19.2" %}
     @MCVersionDependentBehaviour
 {% when "1.19.4" %}
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
 {% else %}
     @MCVersionDependentBehaviour
     @SuppressWarnings("unused")
@@ -114,7 +114,7 @@ public class SFMButtonBuilder {
     ) {
 {% case minecraft_version %}
 {% when "1.19.2" %}
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
         return setTooltipSupplier(screen, font, () -> tooltip);
     }
 
@@ -141,7 +141,7 @@ public class SFMButtonBuilder {
         );
 {% endif %}
 {% when "1.19.4" %}
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
         return setTooltipSupplier(screen, font, () -> tooltip);
     }
 
@@ -164,7 +164,7 @@ public class SFMButtonBuilder {
 {% case minecraft_version %}
 {% when "1.19.2" %}
 {% when "1.19.4" %}
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
     @MCVersionDependentBehaviour
     private Button buildWithTooltip(Supplier<Component> supplier) {
         Component initialTooltip = supplier.get();
@@ -210,7 +210,7 @@ public class SFMButtonBuilder {
                     tooltip
             );
 {% when "1.19.4" %}
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
             return buildWithTooltip(tooltip);
 {% else %}
             return new SFMExtendedButtonWithTooltip(

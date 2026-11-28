@@ -1,4 +1,4 @@
-{% project_file_if features.keyboard_profiles %}
+{% project_file_if features.dev_core %}
 package ca.teamdman.sfm.client.keybinding;
 
 import java.util.EnumSet;

@@ -1,6 +1,6 @@
 {% project_file_unless targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.command_palette and features.developer_tools and features.game_puppet_runtime %}
-{% project_file_if features.legacy_file_explorer %}
+{% project_file_if features.dev_core %}
+{% project_file_if features.dev_legacy_review %}
 package ca.teamdman.sfm.gametest.puppet.definition;
 
 import ca.teamdman.sfm.client.screen.file_explorer.SFMFileExplorerScreen;

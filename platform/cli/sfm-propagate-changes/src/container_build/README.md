@@ -360,7 +360,7 @@ derivative and let the canonical generator validate it:
 ```sh
 sfm-propagate-changes --output-format json container support-agent generate --session release-support \
   --projection sfm-4.35.0/mc-1.20.4 --name release-support \
-  --feature game_puppet_runtime --feature client_properties
+  --feature dev_core
 ```
 
 This release-based derivative was generated successfully; it has its own

@@ -1,13 +1,6 @@
-{% project_file_if features.command_palette and features.game_puppet_runtime %}
-{% project_file_if features.terminal_keyboard_input or targets.mc_1_20 or targets.mc_1_20_1 or targets.mc_1_20_2 or targets.mc_1_20_3 or targets.mc_1_20_4 or targets.mc_1_21_0 or targets.mc_1_21_1 or targets.mc_26_1_2 %}
-{% project_file_if features.terminal_legacy_open_actions or targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.terminal_remote and features.terminal_repl_actions %}
-{% project_file_if features.terminal_server_lifecycle or targets.mc_1_20 or targets.mc_1_20_1 or targets.mc_1_20_2 or targets.mc_1_20_3 or targets.mc_1_20_4 or targets.mc_1_21_0 or targets.mc_1_21_1 or targets.mc_26_1_2 %}
-{% project_file_if features.workspace_panel_actions or targets.mc_1_20 or targets.mc_1_20_1 or targets.mc_1_20_2 or targets.mc_1_20_3 or targets.mc_1_20_4 or targets.mc_1_21_0 or targets.mc_1_21_1 or targets.mc_26_1_2 %}
-{% project_file_if features.workspace_panel_measurement or targets.mc_1_20 or targets.mc_1_20_1 or targets.mc_1_20_2 or targets.mc_1_20_3 or targets.mc_1_20_4 or targets.mc_1_21_0 or targets.mc_1_21_1 or targets.mc_26_1_2 %}
-{% project_file_if features.workspace_panel_reopening or targets.mc_1_20 or targets.mc_1_20_1 or targets.mc_1_20_2 or targets.mc_1_20_3 or targets.mc_1_20_4 or targets.mc_1_21_0 or targets.mc_1_21_1 or targets.mc_26_1_2 %}
-{% project_file_if features.workspace_panels %}
-{% project_file_if features.workspace_widget_hosts or targets.mc_1_20 or targets.mc_1_20_1 or targets.mc_1_20_2 or targets.mc_1_20_3 or targets.mc_1_20_4 or targets.mc_1_21_0 or targets.mc_1_21_1 or targets.mc_26_1_2 %}
+{% project_file_if features.dev_core %}
+{% project_file_if features.dev_119 or targets.mc_1_20 or targets.mc_1_20_1 or targets.mc_1_20_2 or targets.mc_1_20_3 or targets.mc_1_20_4 or targets.mc_1_21_0 or targets.mc_1_21_1 or targets.mc_26_1_2 %}
+{% project_file_if features.dev_legacy_review or targets.mc_1_19_2 or targets.mc_1_19_4 %}
 package ca.teamdman.sfm.gametest.puppet.definition;
 
 import ca.teamdman.sfm.gametest.puppet.SFMGamePuppet;
@@ -26,7 +19,7 @@ public final class TitleScreenRustTerminalGamePuppet {
     public static void run(SFMGamePuppetHelper puppet) {
         puppet.waitForOverlayToNotBePresent(LoadingOverlay.class);
         puppet.waitTicks(20);
-{% if features.terminal_local %}
+{% if features.dev_core %}
         // Prove the Java-only surface is usable before any Rust process exists.
         puppet.openTerminal();
         puppet.executeTerminal("pwd");
@@ -123,7 +116,7 @@ public final class TitleScreenRustTerminalGamePuppet {
                 .append(Component.literal("Ctrl+V sends clipboard text directly to the Rust-owned PTY.")));
         puppet.writeTerminalContent("paste", "pasted-through-ctrl-v", null);
 {% when "1.19.2", "1.19.4" %}
-{% if features.terminal_clipboard %}
+{% if features.dev_119 %}
         puppet.pasteTerminalText("Write-Output pasted-through-ctrl-v");
         puppet.pressTerminalKey(GLFW.GLFW_KEY_ENTER);
         puppet.waitTicks(30);
@@ -160,7 +153,7 @@ public final class TitleScreenRustTerminalGamePuppet {
                 .withStyle(ChatFormatting.GOLD)
                 .append(Component.literal("Rust-authoritative PNG terminal with cyan Write-Host output.")));
         puppet.writeTerminalContent("powershell-cyan", "hello, world!", null);
-{% if features.terminal_focus_gestures %}
+{% if features.dev_core %}
         puppet.executeTerminal("& 'G:\\Programming\\Repos\\ratatui-key-debug\\target\\debug\\ratatui_key_debug.exe'");
         puppet.waitTicks(30);
         puppet.clickTerminal();
@@ -210,7 +203,7 @@ public final class TitleScreenRustTerminalGamePuppet {
         // particular number that may have just scrolled out of view.
         puppet.writeTerminalContent("cancel-rpc", "line:❯", "line:10000");
         puppet.assertTerminalPushEvidence("push-delivery", true);
-{% if features.terminal_host_escape %}
+{% if features.dev_119 %}
         puppet.pressScreenKey(GLFW.GLFW_KEY_ESCAPE, 0);
         puppet.pressScreenKey(GLFW.GLFW_KEY_ESCAPE, 0);
         puppet.pressScreenKey(GLFW.GLFW_KEY_ESCAPE, 0);

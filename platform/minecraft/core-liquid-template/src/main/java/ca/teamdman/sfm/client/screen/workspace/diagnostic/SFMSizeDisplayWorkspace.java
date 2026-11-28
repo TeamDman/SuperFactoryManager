@@ -1,9 +1,6 @@
-{% project_file_if features.screen_diagnostics or targets.mc_1_21_1 %}
-{% project_file_if features.workspace_panels or targets.mc_1_21_1 %}
-{% project_file_if features.game_puppet_runtime or features.screen_diagnostics or !targets.mc_1_21_1 %}
-{% project_file_if features.game_puppet_runtime or features.workspace_panels or !targets.mc_1_21_1 %}
-{% project_file_if features.inspection_workspace or features.screen_diagnostics or !targets.mc_1_21_1 %}
-{% project_file_if features.inspection_workspace or features.workspace_panels or !targets.mc_1_21_1 %}
+{% project_file_if features.dev_core or targets.mc_1_21_1 %}
+{% project_file_if features.dev_core or !targets.mc_1_21_1 %}
+{% project_file_if features.inspection_workspace or features.dev_core or !targets.mc_1_21_1 %}
 package ca.teamdman.sfm.client.screen.workspace.diagnostic;
 
 import ca.teamdman.sfm.client.screen.workspace.SFMScreenMultiplexer;

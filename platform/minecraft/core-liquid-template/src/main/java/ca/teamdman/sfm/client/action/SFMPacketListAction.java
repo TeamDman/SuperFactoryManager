@@ -1,5 +1,5 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_actions and features.packet_actions and features.packet_transport_private %}
+{% project_file_if features.dev_core and features.dev_119 %}
 package ca.teamdman.sfm.client.action;
 
 import ca.teamdman.sfm.client.net.SFMPacketObservationLog;
@@ -146,7 +146,7 @@ public final class SFMPacketListAction implements SFMClientAction<SFMClientActio
                 staleSession ? Math.max(0L, value.oldestSequence() - 1L) : value.nextCursor().afterSequence()
         );
         result.addProperty("has_more", !staleSession && value.hasMore());
-{% if features.structured_action_results %}
+{% if features.dev_119 %}
         context.getSource().publishStructuredResult(SFMClientActionStructuredResult.of(RESULT_SCHEMA, result));
 {% endif %}
         context.getSource().sendFeedback(Component.literal(staleSession
@@ -205,7 +205,7 @@ public final class SFMPacketListAction implements SFMClientAction<SFMClientActio
         result.add("entries", new JsonArray());
         result.addProperty("next_after_sequence", requestedAfter.orElse(0L));
         result.addProperty("has_more", false);
-{% if features.structured_action_results %}
+{% if features.dev_119 %}
         context.getSource().publishStructuredResult(SFMClientActionStructuredResult.of(RESULT_SCHEMA, result));
 {% endif %}
         context.getSource().sendFeedback(Component.literal(

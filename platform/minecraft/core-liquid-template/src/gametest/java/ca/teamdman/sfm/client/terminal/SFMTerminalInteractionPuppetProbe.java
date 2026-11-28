@@ -1,6 +1,6 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.game_puppet_runtime and features.terminal_clipboard and features.terminal_vox_runtime %}
-{% project_file_if features.workspace_panels %}
+{% project_file_if features.dev_core and features.dev_119 %}
+{% project_file_if features.dev_core %}
 package ca.teamdman.sfm.client.terminal;
 
 import java.lang.reflect.Field;

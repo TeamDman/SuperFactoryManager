@@ -1,6 +1,6 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 or targets.mc_1_21_1 %}
 {% project_file_if features.inspection_workspace or !targets.mc_1_21_1 %}
-{% project_file_if features.context_actions or features.editor_documents or features.java_symbols or targets.mc_1_21_1 %}
+{% project_file_if features.dev_119 or features.dev_explorer_editor or targets.mc_1_21_1 %}
 package ca.teamdman.sfm.client.context;
 
 import ca.teamdman.sfm.client.explorer.SFMPath;
@@ -26,7 +26,7 @@ public final class SFMContextPathRootDeriver {
         return derive(projection.path(), projection.authorizedRoot(), projection.nodeKind());
     }
 
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
     /** Text documents are leaf addresses, so addressed documents seed their parent. */
     public static Optional<SFMPath> derive(SFMContextDocumentProjection document) {
         Objects.requireNonNull(document, "document");

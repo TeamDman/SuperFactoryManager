@@ -81,7 +81,7 @@ public class SFMItemModelsDatagen extends MCVersionAgnosticItemModelsDataGen {
 {% else %}
     protected void registerModels() {
         justParent(SFMItems.MANAGER, SFMBlocks.MANAGER);
-{% if features.client_manager %}
+{% if features.dev_119 %}
         justParent(SFMItems.CLIENT_MANAGER, SFMBlocks.CLIENT_MANAGER);
 {% endif %}
         justParent(SFMItems.TUNNELLED_MANAGER, SFMBlocks.TUNNELLED_MANAGER);
@@ -97,7 +97,7 @@ public class SFMItemModelsDatagen extends MCVersionAgnosticItemModelsDataGen {
         justParent(SFMItems.TUNNELLED_FANCY_CABLE, SFMBlocks.TUNNELLED_FANCY_CABLE, "_core");
 
         justParent(SFMItems.PRINTING_PRESS, SFMBlocks.PRINTING_PRESS);
-{% if features.touch_display %}
+{% if features.dev_119 %}
         justParent(SFMItems.TOUCH_DISPLAY, SFMBlocks.TOUCH_DISPLAY);
 {% endif %}
         justParent(SFMItems.WATER_TANK, SFMBlocks.WATER_TANK, "_active");
@@ -107,7 +107,7 @@ public class SFMItemModelsDatagen extends MCVersionAgnosticItemModelsDataGen {
         basicItem(SFMItems.EXPERIENCE_GOOP);
         basicItem(SFMItems.EXPERIENCE_SHARD);
         basicItem(SFMItems.NETWORK_TOOL);
-{% if features.packet_values %}
+{% if features.dev_119 %}
         basicItem(SFMItems.PACKET);
 {% endif %}
 {% endcase %}

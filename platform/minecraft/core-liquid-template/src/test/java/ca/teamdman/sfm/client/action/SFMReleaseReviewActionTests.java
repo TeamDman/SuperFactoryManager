@@ -1,11 +1,11 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_actions and features.release_review %}
+{% project_file_if features.dev_core and features.dev_119 %}
 package ca.teamdman.sfm.client.action;
 
-{% if features.workspace_panels and features.workspace_panel_reopening and features.file_explorer %}
+{% if features.dev_core and features.dev_119 and features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.explorer.SFMPath;
 {% endif %}
-{% if features.workspace_panels and features.workspace_panel_reopening and features.file_explorer %}
+{% if features.dev_core and features.dev_119 and features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.explorer.SFMPathExpression;
 {% endif %}
 import com.mojang.brigadier.CommandDispatcher;
@@ -18,13 +18,13 @@ import java.nio.file.Path;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-{% if features.workspace_panels and features.workspace_panel_reopening and features.file_explorer %}
+{% if features.dev_core and features.dev_119 and features.dev_explorer_editor %}
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 {% endif %}
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class SFMReleaseReviewActionTests {
-{% if features.workspace_panels and features.workspace_panel_reopening and features.file_explorer %}
+{% if features.dev_core and features.dev_119 and features.dev_explorer_editor %}
     @Test
     void reviewViewRecipeUsesTheReviewFileAsAnOrdinaryExpandableExplorerRoot() {
         Path path = Path.of("D:\\review\\current.sfm-review.json").toAbsolutePath().normalize();
@@ -87,7 +87,7 @@ class SFMReleaseReviewActionTests {
         dispatcher.register(node);
         ParseResults<SFMClientActionSource> parsed = dispatcher.parse(
                 command,
-{% if features.workspace_panels %}
+{% if features.dev_core %}
                 new SFMClientActionSource(new SFMClientActionContext(null, () -> true, null))
 {% else %}
                 new SFMClientActionSource(new SFMClientActionContext(null, () -> true))

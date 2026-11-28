@@ -1,15 +1,15 @@
-{% project_file_if features.client_action_services %}
+{% project_file_if features.dev_119 %}
 package ca.teamdman.sfm.client.control;
 
 import ca.teamdman.sfm.SFM;
 import ca.teamdman.sfm.client.action.SFMClientActionContext;
 import ca.teamdman.sfm.client.action.SFMClientActionExecutor;
-{% if features.structured_action_results %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.action.SFMClientActionStructuredResult;
 {% endif %}
 {% case minecraft_version %}
 {% when "1.19.2" %}
-{% if features.manager_operator_queries %}
+{% if features.dev_1192_only %}
 import ca.teamdman.sfm.common.net.ClientboundManagerShowPacket;
 import ca.teamdman.sfm.common.net.ClientManagerShowResponses;
 import ca.teamdman.sfm.common.net.ServerboundManagerShowPacket;
@@ -17,7 +17,7 @@ import ca.teamdman.sfm.common.registry.registration.SFMPackets;
 {% endif %}
 {% when "1.19.4" %}
 {% endcase %}
-{% if features.client_control_cli %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.explorer.SFMEntitySelector;
 import ca.teamdman.sfm.client.explorer.SFMExplorerId;
 import ca.teamdman.sfm.client.explorer.SFMExplorerRuntime;
@@ -25,7 +25,7 @@ import ca.teamdman.sfm.client.explorer.SFMPath;
 import ca.teamdman.sfm.client.explorer.action.SFMExplorerActionRequest;
 import ca.teamdman.sfm.client.explorer.action.SFMExplorerActionResult;
 import ca.teamdman.sfm.client.explorer.lazy.SFMExplorerProjection;
-{% if features.workspace_panels %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.screen.workspace.SFMScreenMultiplexer;
 {% endif %}
 {% endif %}
@@ -147,7 +147,7 @@ public final class SFMClientControlServer implements AutoCloseable, SfmControlHa
     private final SFMClientActionRuntime.Session session;
 {% case minecraft_version %}
 {% when "1.19.2" %}
-{% if features.manager_operator_queries %}
+{% if features.dev_1192_only %}
     private final SFMManagerShowPending managerShowPending = new SFMManagerShowPending();
 {% endif %}
 {% when "1.19.4" %}
@@ -216,7 +216,7 @@ public final class SFMClientControlServer implements AutoCloseable, SfmControlHa
             server.observeClientTick();
 {% case minecraft_version %}
 {% when "1.19.2" %}
-{% if features.manager_operator_queries %}
+{% if features.dev_1192_only %}
             ClientManagerShowResponses.setReceiver(server::acceptManagerShowResponse);
 {% endif %}
 {% when "1.19.4" %}
@@ -377,19 +377,19 @@ public final class SFMClientControlServer implements AutoCloseable, SfmControlHa
                 snapshot.worldLabel(),
                 List.of(
                         "instance.describe", "client-action.invoke", "client-control.services.v1", "client-capture.v1"
-{% if features.structured_action_results %}
+{% if features.dev_119 %}
                         , "client-action.structured-result.v1"
 {% endif %}
-{% if features.client_action_listing %}
+{% if features.dev_1192_only %}
                         , "client-action.list.v1"
 {% endif %}
-{% if features.client_log_read_actions %}
+{% if features.dev_1192_only %}
                         , "client-logs.tail.v1"
 {% endif %}
-{% if features.client_control_file_actions or features.client_action_services %}
+{% if features.dev_1192_only or features.dev_119 %}
                         , "client-control.files.v1"
 {% endif %}
-{% if features.client_control_cli %}
+{% if features.dev_119 %}
                         , "explorer.control.v1"
 {% endif %}
                 ),
@@ -434,7 +434,7 @@ public final class SFMClientControlServer implements AutoCloseable, SfmControlHa
                 .collect(java.util.stream.Collectors.joining(" ", "sfm action invoke ", ""));
 {% case minecraft_version %}
 {% when "1.19.2" %}
-{% if features.manager_operator_queries %}
+{% if features.dev_1192_only %}
         if (request.actionTokens().get(0).equals("sfm:manager/show")) {
             return invokeManagerShow(context, request, canonicalAction);
         }
@@ -451,7 +451,7 @@ public final class SFMClientControlServer implements AutoCloseable, SfmControlHa
 
 {% case minecraft_version %}
 {% when "1.19.2" %}
-{% if features.manager_operator_queries %}
+{% if features.dev_1192_only %}
     private record ManagerShowTarget(ResourceLocation dimension, BlockPos position) { }
 
     private CompletableFuture<VoxResult<SfmControlInvokeClientActionResult, SfmControlError>> invokeManagerShow(
@@ -542,7 +542,7 @@ public final class SFMClientControlServer implements AutoCloseable, SfmControlHa
             });
             json.add("labels", labels);
         }
-{% if features.structured_action_results %}
+{% if features.dev_119 %}
         SFMClientActionStructuredResult structured = SFMClientActionStructuredResult.of("sfm.manager.show/1", json);
 {% endif %}
         ClientSnapshot snapshot = clientSnapshot.get();
@@ -550,7 +550,7 @@ public final class SFMClientControlServer implements AutoCloseable, SfmControlHa
         return new SfmControlInvokeClientActionResult(
                 instanceId, processId, requestId, canonicalAction, managerShowResultCode(packet.status()),
                 List.of(allowed ? "Manager observed" : "Manager show denied: " + packet.status().name().toLowerCase(java.util.Locale.ROOT)),
-{% if features.structured_action_results %}
+{% if features.dev_119 %}
                 true, structured.schemaId(), structured.json(),
 {% else %}
                 false, "", "",
@@ -566,7 +566,7 @@ public final class SFMClientControlServer implements AutoCloseable, SfmControlHa
 {% endif %}
 {% when "1.19.4" %}
 {% endcase %}
-{% if features.client_control_cli %}
+{% if features.dev_119 %}
     @Override
     public CompletableFuture<VoxResult<SfmControlExplorerOperationResult, SfmControlError>> explorerOperation(
             CallContext context,
@@ -750,7 +750,7 @@ public final class SFMClientControlServer implements AutoCloseable, SfmControlHa
             Screen origin = minecraft.screen;
             var prepared = runtime.prepare(parseExplorerActionRequest(request));
             SFMExplorerControlBounds.validatePrepared(prepared);
-{% if features.workspace_panels %}
+{% if features.dev_core %}
             SFMExplorerActionResult action = runtime.publishAndOpen(
                     prepared,
                     SFMClientActionContext.create(origin, () -> minecraft.screen == origin)
@@ -853,7 +853,7 @@ public final class SFMClientControlServer implements AutoCloseable, SfmControlHa
                     SFMExplorerControlBounds.MAX_FEEDBACK_MESSAGE_BYTES
             ));
             Screen resultingScreen = minecraft.screen;
-{% if features.workspace_panels %}
+{% if features.dev_core %}
             SFMScreenMultiplexer workspace = resultingScreen instanceof SFMScreenMultiplexer multiplexer
                     ? multiplexer
                     : null;
@@ -882,7 +882,7 @@ public final class SFMClientControlServer implements AutoCloseable, SfmControlHa
                     resultingScreen == null
                             ? ""
                             : SFMExplorerControlBounds.boundedEvidenceText(resultingScreen.getClass().getName()),
-{% if features.workspace_panels %}
+{% if features.dev_core %}
                     workspace != null,
                     workspace == null ? 0 : workspace.panels().size()
 {% else %}
@@ -966,13 +966,13 @@ public final class SFMClientControlServer implements AutoCloseable, SfmControlHa
         } catch (RuntimeException failure) {
             return VoxResult.applicationError(error(SfmControlErrorCode.ACTION_FAILED, failure.getMessage(), false, requestId));
         }
-{% if features.client_control_cli and features.workspace_panels %}
+{% if features.dev_119 and features.dev_core %}
         SFMScreenMultiplexer workspace = minecraft.screen instanceof SFMScreenMultiplexer multiplexer ? multiplexer : null;
 {% endif %}
         return VoxResult.success(new SfmControlInvokeClientActionResult(
                 instanceId, processId, requestId, canonicalAction, action.code(), action.feedback(),
                 !action.schema().isEmpty(), action.schema(), action.json(), action.screenPresent(), action.screenClass(),
-{% if features.client_control_cli and features.workspace_panels %}
+{% if features.dev_119 and features.dev_core %}
                 workspace != null, workspace == null ? 0 : workspace.panels().size()
 {% else %}
                 false, 0
@@ -987,7 +987,7 @@ public final class SFMClientControlServer implements AutoCloseable, SfmControlHa
         }
 {% case minecraft_version %}
 {% when "1.19.2" %}
-{% if features.manager_operator_queries %}
+{% if features.dev_1192_only %}
         if (cause instanceof SFMManagerShowPending.CapacityExceededException) {
             return error(SfmControlErrorCode.CAPACITY_EXCEEDED, cause.getMessage(), true, requestId);
         }
@@ -1175,7 +1175,7 @@ public final class SFMClientControlServer implements AutoCloseable, SfmControlHa
         connections.clear();
 {% case minecraft_version %}
 {% when "1.19.2" %}
-{% if features.manager_operator_queries %}
+{% if features.dev_1192_only %}
         ClientManagerShowResponses.setReceiver(ignored -> { });
         managerShowPending.close();
 {% endif %}

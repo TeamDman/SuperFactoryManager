@@ -35,7 +35,7 @@ public class WitherAggressionWallBreakGameTestGenerator extends SFMGameTestGener
 
     private static final int BOX_MIN_X = 2;
 
-{% if features.gametest_infrastructure_invariants %}
+{% if features.dev_core %}
     private static final int BOX_MIN_Y = 2;
 {% else %}
     private static final int BOX_MIN_Y = 1;
@@ -371,7 +371,7 @@ public class WitherAggressionWallBreakGameTestGenerator extends SFMGameTestGener
 
             return new Vec3(
                     getBoxCenterX() + 0.5,
-{% if features.gametest_infrastructure_invariants %}
+{% if features.dev_core %}
                     BOX_MIN_Y + 1,
 {% else %}
                     BOX_MIN_Y,

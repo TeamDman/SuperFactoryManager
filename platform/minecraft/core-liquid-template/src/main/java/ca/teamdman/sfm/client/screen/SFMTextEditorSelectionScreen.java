@@ -1,5 +1,5 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.dynamic_editor_picker %}
+{% project_file_if features.dev_119 %}
 package ca.teamdman.sfm.client.screen;
 
 import ca.teamdman.sfm.client.registry.SFMTextEditors;
@@ -226,7 +226,7 @@ public final class SFMTextEditorSelectionScreen extends Screen {
     @MCVersionDependentBehaviour
     private void drawLine(PoseStack pose, Component text, int y) {
         String visible = font.plainSubstrByWidth(text.getString(), Math.max(1, width - 24));
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
         SFMFontUtils.draw(pose, font, visible, (width - font.width(visible)) / 2, y, 0xFFFFFF, true);
 {% else %}
         drawString(pose, font, visible, (width - font.width(visible)) / 2, y, 0xFFFFFF);

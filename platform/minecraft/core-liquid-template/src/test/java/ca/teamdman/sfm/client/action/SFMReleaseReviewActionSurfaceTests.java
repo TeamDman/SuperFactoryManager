@@ -1,5 +1,5 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_actions and features.release_review %}
+{% project_file_if features.dev_core and features.dev_119 %}
 package ca.teamdman.sfm.client.action;
 
 import ca.teamdman.sfm.client.review.release_review.SFMReleaseReviewKernel;
@@ -29,7 +29,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Focused action-discovery and fail-closed attestation evidence for RCS-6/RCS-8. */
 class SFMReleaseReviewActionSurfaceTests {
-{% if features.workspace_panels and features.workspace_panel_reopening %}
+{% if features.dev_core and features.dev_119 %}
     @Test
     void commentRowMenuRejectsReopenedReviewBeforeOpeningAnyPanel(@TempDir Path directory) throws Exception {
         Path path = directory.resolve("stale-comment-menu.sfm-review.json");
@@ -80,7 +80,7 @@ class SFMReleaseReviewActionSurfaceTests {
         assertTrue(SFMClientActionExecutor.isExecutable(dispatcher.parse("accept migration-test \"I checked the proposed regions\"", source)));
         assertTrue(SFMClientActionExecutor.isExecutable(dispatcher.parse("report migration-test", source)));
     }
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
     @Test void baselineContinuationSurvivesTheRealAvailabilityCatalog() {
         var action=new SFMReleaseReviewAction(SFMReleaseReviewAction.Kind.CREATE_WORKING_TREE);
         var id=new net.minecraft.resources.ResourceLocation("sfm:review/session/create/working_tree");
@@ -203,7 +203,7 @@ class SFMReleaseReviewActionSurfaceTests {
     }
 
     private static final SFMClientActionContext CURRENT_CONTEXT =
-{% if features.workspace_panels %}
+{% if features.dev_core %}
             new SFMClientActionContext(null, () -> true, null);
 {% else %}
             new SFMClientActionContext(null, () -> true);

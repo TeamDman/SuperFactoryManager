@@ -1,5 +1,5 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_actions and features.multiplayer_packets and features.packet_actions %}
+{% project_file_if features.dev_core and features.dev_119 %}
 package ca.teamdman.sfm.client.action;
 
 import ca.teamdman.sfm.client.net.SFMMultiplayerClientRuntime;
@@ -33,7 +33,7 @@ public final class SFMPacketRemoteStatusAction implements SFMClientAction<SFMCli
             receipts.add(item);
         }
         result.add("receipts", receipts);
-{% if features.structured_action_results %}
+{% if features.dev_119 %}
         context.getSource().publishStructuredResult(SFMClientActionStructuredResult.of(SCHEMA, result));
 {% endif %}
         context.getSource().sendFeedback(Component.literal(SFMMultiplayerClientRuntime.diagnostics()));

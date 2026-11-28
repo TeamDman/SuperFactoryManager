@@ -1,5 +1,5 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_actions and features.clipboard_action_commands and features.explorer_navigation %}
+{% project_file_if features.dev_core and features.dev_119 and features.dev_explorer_editor %}
 package ca.teamdman.sfm.client.action;
 
 import ca.teamdman.sfm.client.explorer.SFMEntitySelector;
@@ -104,8 +104,8 @@ public final class SFMExplorerLocationCopyAction implements SFMClientAction<SFMC
                 .toList();
         Minecraft.getInstance().keyboardHandler.setClipboard(String.join(System.lineSeparator(), locations));
         context.getSource().sendFeedback(COPIED.getComponent(Component.literal(Integer.toString(locations.size()))));
-{% if features.command_palette %}
-{% if features.workspace_panel_actions or features.client_screen_actions or features.workspace_lifecycle %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
         return PanelActionSupport.closePaletteAfter(Math.max(1, locations.size()));
 {% else %}
         return Math.max(1, locations.size());

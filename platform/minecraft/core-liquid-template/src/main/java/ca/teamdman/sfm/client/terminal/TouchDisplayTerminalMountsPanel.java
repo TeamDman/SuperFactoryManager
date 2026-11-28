@@ -1,8 +1,7 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_frame_render and features.client_inbox and features.client_program_actions %}
-{% project_file_if features.client_program_reads and features.terminal_frame_metadata and features.terminal_keyboard_input %}
-{% project_file_if features.touch_display_terminal_mount and features.workspace_panels and features.workspace_widget_hosts %}
-{% project_file_if features.terminal_properties or features.terminal_remote or features.terminal_vox_runtime %}
+{% project_file_if features.dev_119 %}
+{% project_file_if features.dev_119 and features.dev_core %}
+{% project_file_if features.dev_119 or features.dev_core %}
 package ca.teamdman.sfm.client.terminal;
 
 import ca.teamdman.sfm.client.screen.workspace.*;

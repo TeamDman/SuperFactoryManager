@@ -1,6 +1,6 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.editor_documents and features.release_review %}
-{% project_file_if features.client_actions or features.workspace_panels %}
+{% project_file_if features.dev_explorer_editor and features.dev_119 %}
+{% project_file_if features.dev_core %}
 package ca.teamdman.sfm.client.review.release_review;
 
 import ca.teamdman.sfm.client.action.SFMClientActionContext;
@@ -218,7 +218,7 @@ class SFMReleaseReviewSemanticProviderRegistryTests {
                 ))
         );
         return SFMReleaseReviewEditorCapture.capture(
-{% if features.workspace_panels %}
+{% if features.dev_core %}
                 new SFMClientActionContext(null, () -> true, null),
 {% else %}
                 new SFMClientActionContext(null, () -> true),

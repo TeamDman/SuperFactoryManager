@@ -1,10 +1,10 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_actions and features.context_actions and features.editor_documents and features.java_symbols %}
-{% project_file_if features.workspace_panels %}
+{% project_file_if features.dev_core and features.dev_119 and features.dev_explorer_editor %}
+{% project_file_if features.dev_core %}
 package ca.teamdman.sfm.client.symbol;
 
 import ca.teamdman.sfm.SFM;
-{% if features.workspace_panel_actions %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.action.OpenPanelAction;
 {% else %}
 import ca.teamdman.sfm.client.screen.workspace.SFMWorkspacePanelIntent;
@@ -247,7 +247,7 @@ public final class SFMFindReferencesController {
         SFMExplorerRuntime runtime = SFMExplorerRuntime.get();
         SFMExplorerRuntime.ReferenceExplorer reference = runtime.publishReferenceResult(
                 lookup.result(), lookup.hello(), workspace, sourcePanelId);
-{% if features.workspace_panel_actions %}
+{% if features.dev_119 %}
         int opened = OpenPanelAction.openPanel(
                 context,
                 reference.panel(),
@@ -337,7 +337,7 @@ public final class SFMFindReferencesController {
             Component message
     ) {
         feedback.accept(message);
-{% if features.workspace_notifications %}
+{% if features.dev_119 %}
         if (workspace != null) workspace.showWorkspaceToast(TOAST_REPLACEMENT_KEY, message, false);
 {% endif %}
     }

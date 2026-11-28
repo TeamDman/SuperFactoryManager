@@ -243,7 +243,7 @@ public class LabelGunItem extends Item implements TooltipProvider {
 
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4", "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4" %}
-{% if features.label_readonly_access %}
+{% if features.dev_core %}
     /**
      * Returns the current enum mode for the label gun item.
      */
@@ -296,7 +296,7 @@ public class LabelGunItem extends Item implements TooltipProvider {
         gun.remove(SFMDataComponents.ACTIVE_LABEL);
     }
 
-{% if features.label_readonly_access %}
+{% if features.dev_core %}
     /**
      * Returns the current enum mode for the label gun item.
      */
@@ -435,7 +435,7 @@ public class LabelGunItem extends Item implements TooltipProvider {
 
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.tooltip_mode_override %}
+{% if features.dev_119 %}
         if (SFMItemUtils.isClientAndMoreInfoRequested()) {
 {% else %}
         if (SFMItemUtils.isClientAndMoreInfoKeyPressed()) {

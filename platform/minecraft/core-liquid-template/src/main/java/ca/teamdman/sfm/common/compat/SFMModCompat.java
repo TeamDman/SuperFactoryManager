@@ -26,7 +26,7 @@ public class SFMModCompat {
         return isModLoaded("ae2");
     }
 
-{% if features.computercraft %}
+{% if features.dev_core %}
     public static boolean isComputerCraftLoaded() {
         return isModLoaded("computercraft");
     }

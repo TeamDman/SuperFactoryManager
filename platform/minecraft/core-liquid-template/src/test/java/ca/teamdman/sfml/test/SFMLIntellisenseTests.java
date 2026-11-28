@@ -30,24 +30,24 @@ public class SFMLIntellisenseTests {
 
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.packet_computation or features.packet_transport_private %}
+{% if features.dev_119 %}
     @Test
     public void packetLanguageStatementStartersAreCompletionCandidates() {
         Set<Integer> candidates = candidateTokensAtEnd("""
                 EVERY 20 TICKS DO
                 """);
         assertTrue(candidates.contains(SFMLLexer.INPUT));
-{% if features.packet_computation %}
+{% if features.dev_119 %}
         assertTrue(candidates.contains(SFMLLexer.LET));
         assertTrue(candidates.contains(SFMLLexer.CREATE));
 {% endif %}
-{% if features.packet_transport_private %}
+{% if features.dev_119 %}
         assertTrue(candidates.contains(SFMLLexer.BROADCAST));
 {% endif %}
     }
 
 {% endif %}
-{% if features.packet_computation %}
+{% if features.dev_119 %}
     @Test
     public void packetLanguageDeclarationsAreCompletionCandidates() {
         Set<Integer> candidates = candidateTokensAtEnd("");
@@ -600,7 +600,7 @@ public class SFMLIntellisenseTests {
 
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.packet_computation or features.packet_transport_private %}
+{% if features.dev_119 %}
     private static Set<Integer> candidateTokensAtEnd(String source) {
         ProgramBuildResult result = new ProgramBuilder(source).build();
         CommonTokenStream tokens = result.metadata().tokens();

@@ -1,24 +1,24 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_frame_language %}
+{% project_file_if features.dev_119 %}
 package ca.teamdman.sfm.client.program;
 
-{% if features.client_program_actions %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.action.SFMClientActionAuthorizationService;
 import ca.teamdman.sfm.client.action.SFMClientProgramActionDispatcher;
 import ca.teamdman.sfm.client.registry.SFMClientActions;
 {% endif %}
-{% if features.multiplayer_packets %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.net.SFMMultiplayerClientRuntime;
 {% endif %}
-{% if features.client_program_actions %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.common.value.SFMValue;
 {% endif %}
-{% if features.touch_display %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.common.block.TouchDisplayBlock;
 {% endif %}
 import ca.teamdman.sfm.common.blockentity.ClientManagerBlockEntity;
 import ca.teamdman.sfm.common.blockentity.ClientManagerLoadedRegistry;
-{% if features.touch_display %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.common.blockentity.TouchDisplayBlockEntity;
 {% endif %}
 import ca.teamdman.sfm.common.event_bus.SFMSubscribeEvent;
@@ -28,7 +28,7 @@ import ca.teamdman.sfm.common.localization.SFMLocalizationDatagen;
 import ca.teamdman.sfm.common.util.SFMDist;
 import ca.teamdman.sfml.ast.FrameTrigger;
 import ca.teamdman.sfml.ast.Block;
-{% if features.client_frame_render %}
+{% if features.dev_119 %}
 import ca.teamdman.sfml.ast.IfStatement;
 import ca.teamdman.sfml.ast.RenderImageStatement;
 {% endif %}
@@ -36,21 +36,21 @@ import ca.teamdman.sfml.ast.Program;
 import ca.teamdman.sfml.ast.ProgramExecutionSide;
 import ca.teamdman.sfml.program_builder.ProgramBuilder;
 import net.minecraft.client.Minecraft;
-{% if features.touch_display %}
+{% if features.dev_119 %}
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 {% endif %}
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.Level;
-{% if features.touch_display %}
+{% if features.dev_119 %}
 import net.minecraft.world.phys.Vec3;
 {% endif %}
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.level.LevelEvent;
 import org.jetbrains.annotations.Nullable;
 
-{% if features.touch_display %}
+{% if features.dev_119 %}
 import java.util.ArrayList;
 {% endif %}
 import java.util.List;
@@ -58,7 +58,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.WeakHashMap;
-{% if features.touch_display %}
+{% if features.dev_119 %}
 import java.util.Map;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -77,14 +77,14 @@ public final class ClientManagerFrameRuntime {
             "Client Manager paused: approve its program before it can render"
     );
 
-{% if features.client_program_actions %}
+{% if features.dev_119 %}
     private static final SFMClientProgramActionDispatcher ACTIONS = new SFMClientProgramActionDispatcher(
             SFMClientActions::programmaticBinding, SFMClientActionAuthorizationService.shared());
 {% endif %}
     private static final WeakHashMap<ClientManagerBlockEntity, Compiled> COMPILED = new WeakHashMap<>();
     private static final WeakHashMap<ClientManagerBlockEntity, Optional<ClientProgramWorldIdentity>> COMPILED_WORLDS = new WeakHashMap<>();
     private static final WeakHashMap<ClientManagerBlockEntity, Integer> COMPILE_COUNTS = new WeakHashMap<>();
-{% if features.touch_display %}
+{% if features.dev_119 %}
     private static final WeakHashMap<TouchDisplayBlockEntity, FrameState> FRAMES = new WeakHashMap<>();
     private static final WeakHashMap<TouchDisplayBlockEntity, Map<ExecutionKey, FrameState>> EXECUTIONS = new WeakHashMap<>();
     private static final WeakHashMap<TouchDisplayBlockEntity, Long> DISPLAY_EPOCHS = new WeakHashMap<>();
@@ -123,7 +123,7 @@ public final class ClientManagerFrameRuntime {
         return Optional.ofNullable(compiled(manager).diagnostic());
     }
 
-{% if features.touch_display %}
+{% if features.dev_119 %}
     public static Optional<String> diagnosticFor(TouchDisplayBlockEntity display) {
         return Optional.ofNullable(DIAGNOSTICS.get(display));
     }
@@ -133,7 +133,7 @@ public final class ClientManagerFrameRuntime {
         return COMPILE_COUNTS.getOrDefault(manager, 0);
     }
 
-{% if features.touch_display %}
+{% if features.dev_119 %}
     /** Called only from the selected display's block-entity renderer. */
     public static Optional<ResourceLocation> textureFor(TouchDisplayBlockEntity display) {
         Minecraft minecraft = Minecraft.getInstance();
@@ -191,7 +191,7 @@ public final class ClientManagerFrameRuntime {
             }
             state.lastEpoch = epoch;
             try {
-{% if features.client_program_actions %}
+{% if features.dev_119 %}
                 ClientFrameEvaluator.Evaluation evaluated = ClientFrameEvaluator.evaluate(writer.trigger(), state.frameIndex,
                         (action, input) -> ACTIONS.invoke(action, input, writer.identity(), consent(),
                                 ClientManagerFrameRuntime::policyBlockers,
@@ -204,7 +204,7 @@ public final class ClientManagerFrameRuntime {
 {% endif %}
                 state.frameIndex++;
                 state.evaluations++;
-{% if features.client_program_actions %}
+{% if features.dev_119 %}
                 if (evaluated.image().isPresent() && !Objects.equals(evaluated.image().get(), state.texture)) {
                     state.texture = evaluated.image().get();
                     state.changedFrames++;
@@ -217,7 +217,7 @@ public final class ClientManagerFrameRuntime {
                 }
 {% endif %}
             } catch (RuntimeException failure) {
-{% if features.client_program_actions %}
+{% if features.dev_119 %}
                 state.values = Map.of();
 {% endif %}
                 DIAGNOSTICS.put(display, "Client Manager frame evaluation failed");
@@ -274,7 +274,7 @@ public final class ClientManagerFrameRuntime {
                     }
                     if (!execution.allowed()) continue;
                 }
-{% if features.client_program_actions %}
+{% if features.dev_119 %}
                 programs.add(new Writer(frame, compiled.identity(), compiled.manifest(), triggerIndex,
 {% else %}
                 programs.add(new Writer(frame, compiled.identity(), triggerIndex,
@@ -288,7 +288,7 @@ public final class ClientManagerFrameRuntime {
 
 {% endif %}
     private static boolean requestsRender(Block block) {
-{% if features.client_frame_render %}
+{% if features.dev_119 %}
         return block.statements().stream().anyMatch(statement -> statement instanceof RenderImageStatement
                 || statement instanceof IfStatement branch
                    && (requestsRender(branch.trueBlock()) || requestsRender(branch.falseBlock())));
@@ -297,7 +297,7 @@ public final class ClientManagerFrameRuntime {
 {% endif %}
     }
 
-{% if features.touch_display %}
+{% if features.dev_119 %}
     /** The sole live approved presentation writer; independent of transient render eligibility. */
     public static Optional<ClientProgramIdentity> presentationIdentity(TouchDisplayBlockEntity display) {
         if (!Minecraft.getInstance().isSameThread()) return Optional.empty();
@@ -305,7 +305,7 @@ public final class ClientManagerFrameRuntime {
         return writers.size() == 1 ? liveIdentityFor(writers.get(0).identity()) : Optional.empty();
     }
 
-{% if features.client_program_actions %}
+{% if features.dev_119 %}
     /** Bounded ephemeral result observation for ambient integration tests and diagnostics. */
     public static Optional<SFMValue> valueFor(TouchDisplayBlockEntity display, ClientProgramIdentity identity, String name) {
         Map<ExecutionKey, FrameState> states = EXECUTIONS.get(display);
@@ -359,7 +359,7 @@ public final class ClientManagerFrameRuntime {
         });
     }
 
-{% if features.touch_display %}
+{% if features.dev_119 %}
     private static void observeWorld(Level world) {
         if (activeWorld == world) return;
         clearWorld();
@@ -372,7 +372,7 @@ public final class ClientManagerFrameRuntime {
         COMPILED.clear();
         COMPILED_WORLDS.clear();
         COMPILE_COUNTS.clear();
-{% if features.touch_display %}
+{% if features.dev_119 %}
         FRAMES.clear();
         EXECUTIONS.clear();
         DISPLAY_EPOCHS.clear();
@@ -398,7 +398,7 @@ public final class ClientManagerFrameRuntime {
 
     private static Compiled compile(ClientManagerBlockEntity manager) {
         if (!runtimeAvailable()) {
-{% if features.client_program_actions %}
+{% if features.dev_119 %}
             return new Compiled(manager.clientSnapshotRevision(), null, null, null, LabelPositionHolder.empty(),
 {% else %}
             return new Compiled(manager.clientSnapshotRevision(), null, null, LabelPositionHolder.empty(),
@@ -408,14 +408,14 @@ public final class ClientManagerFrameRuntime {
         LabelPositionHolder labels = manager.labels();
         String source = manager.storedSource();
         if (source.isBlank() || worldIdentity(manager.worldId()).isEmpty() || manager.getLevel() == null) {
-{% if features.client_program_actions %}
+{% if features.dev_119 %}
             return new Compiled(manager.clientSnapshotRevision(), null, null, null, labels, "No synced program/world identity");
 {% else %}
             return new Compiled(manager.clientSnapshotRevision(), null, null, labels, "No synced program/world identity");
 {% endif %}
         }
         if (!ClientFrameSourceBudget.permits(source)) {
-{% if features.client_program_actions %}
+{% if features.dev_119 %}
             return new Compiled(manager.clientSnapshotRevision(), null, null, null, labels,
 {% else %}
             return new Compiled(manager.clientSnapshotRevision(), null, null, labels,
@@ -424,7 +424,7 @@ public final class ClientManagerFrameRuntime {
         }
         var result = new ProgramBuilder(source).forExecutionSide(ProgramExecutionSide.CLIENT).build();
         if (!result.isBuildSuccessful() || result.program() == null) {
-{% if features.client_program_actions %}
+{% if features.dev_119 %}
             return new Compiled(manager.clientSnapshotRevision(), null, null, null, labels,
 {% else %}
             return new Compiled(manager.clientSnapshotRevision(), null, null, labels,
@@ -434,7 +434,7 @@ public final class ClientManagerFrameRuntime {
         Program program = result.program();
         if (program.triggers().isEmpty() || program.triggers().size() > MAX_FRAME_TRIGGERS
             || program.triggers().stream().anyMatch(t -> !(t instanceof FrameTrigger))) {
-{% if features.client_program_actions %}
+{% if features.dev_119 %}
             return new Compiled(manager.clientSnapshotRevision(), null, null, null, labels,
 {% else %}
             return new Compiled(manager.clientSnapshotRevision(), null, null, labels,
@@ -443,7 +443,7 @@ public final class ClientManagerFrameRuntime {
         }
         try {
             String bindings = ClientManagerTargetBindings.canonical(program, labels);
-{% if features.client_program_actions %}
+{% if features.dev_119 %}
             ClientProgramActionManifest manifest = ClientProgramActionManifest.compile(program, SFMClientActions::programmaticBinding);
 {% endif %}
             ClientProgramIdentity identity = ClientProgramIdentity.fromStoredSourceAndBindings(
@@ -451,7 +451,7 @@ public final class ClientManagerFrameRuntime {
                     worldIdentity(manager.worldId()).orElseThrow(),
                     manager.getLevel().dimension().location(), manager.getBlockPos(),
                     ClientProgramIdentity.CLIENT_MANAGER_RUNTIME,
-{% if features.client_program_actions %}
+{% if features.dev_119 %}
                     manifest.capabilities()
 {% else %}
                     program.triggers().stream().anyMatch(trigger -> requestsRender(((FrameTrigger) trigger).block()))
@@ -460,13 +460,13 @@ public final class ClientManagerFrameRuntime {
 {% endif %}
             );
             ClientProgramConsentRuntime.observe(identity, source, bindings);
-{% if features.client_program_actions %}
+{% if features.dev_119 %}
             return new Compiled(manager.clientSnapshotRevision(), program, identity, manifest, labels, null);
 {% else %}
             return new Compiled(manager.clientSnapshotRevision(), program, identity, labels, null);
 {% endif %}
         } catch (IllegalArgumentException invalidBindings) {
-{% if features.client_program_actions %}
+{% if features.dev_119 %}
             return new Compiled(manager.clientSnapshotRevision(), null, null, null, labels,
 {% else %}
             return new Compiled(manager.clientSnapshotRevision(), null, null, labels,
@@ -492,7 +492,7 @@ public final class ClientManagerFrameRuntime {
     }
 
     private static boolean runtimeAvailable() {
-{% if features.multiplayer_packets %}
+{% if features.dev_119 %}
         return privateWorldAvailable() || SFMMultiplayerClientRuntime.available();
 {% else %}
         return privateWorldAvailable();
@@ -501,7 +501,7 @@ public final class ClientManagerFrameRuntime {
 
     private static Optional<ClientProgramWorldIdentity> worldIdentity(@Nullable java.util.UUID worldId) {
         if (worldId == null) return Optional.empty();
-{% if features.multiplayer_packets %}
+{% if features.dev_119 %}
         return privateWorldAvailable() ? Optional.of(ClientProgramWorldIdentity.integrated(worldId))
                 : SFMMultiplayerClientRuntime.worldIdentity(worldId);
 {% else %}
@@ -509,7 +509,7 @@ public final class ClientManagerFrameRuntime {
 {% endif %}
     }
 
-{% if features.touch_display %}
+{% if features.dev_119 %}
     public static boolean renderEligible(TouchDisplayBlockEntity display) {
         Minecraft minecraft = Minecraft.getInstance();
         return minecraft.isSameThread() && minecraft.level != null && display.getLevel() == minecraft.level
@@ -546,15 +546,15 @@ public final class ClientManagerFrameRuntime {
             long snapshotRevision,
             @Nullable Program program,
             @Nullable ClientProgramIdentity identity,
-{% if features.client_program_actions %}
+{% if features.dev_119 %}
             @Nullable ClientProgramActionManifest manifest,
 {% endif %}
             LabelPositionHolder labels,
             @Nullable String diagnostic
     ) {}
 
-{% if features.touch_display %}
-{% if features.client_program_actions %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
     private record Writer(FrameTrigger trigger, ClientProgramIdentity identity, ClientProgramActionManifest manifest,
 {% else %}
     private record Writer(FrameTrigger trigger, ClientProgramIdentity identity,
@@ -569,7 +569,7 @@ public final class ClientManagerFrameRuntime {
         long evaluations;
         long changedFrames;
         @Nullable ResourceLocation texture;
-{% if features.client_program_actions %}
+{% if features.dev_119 %}
         Map<String, SFMValue> values = Map.of();
 {% endif %}
 

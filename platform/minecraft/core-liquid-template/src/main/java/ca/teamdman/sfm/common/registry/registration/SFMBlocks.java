@@ -42,7 +42,7 @@ public class SFMBlocks {
             REGISTERER.register("manager", ManagerBlock::new);
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.client_manager %}
+{% if features.dev_119 %}
 
     public static final SFMRegistryObject<Block, ClientManagerBlock> CLIENT_MANAGER
             = REGISTERER.register("client_manager", ClientManagerBlock::new);
@@ -105,7 +105,7 @@ public class SFMBlocks {
 
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.touch_display %}
+{% if features.dev_119 %}
     public static final SFMRegistryObject<Block, TouchDisplayBlock> TOUCH_DISPLAY
             =
             REGISTERER.register("touch_display", TouchDisplayBlock::new);

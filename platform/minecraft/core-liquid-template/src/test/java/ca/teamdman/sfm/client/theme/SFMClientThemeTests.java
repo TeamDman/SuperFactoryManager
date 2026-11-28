@@ -1,4 +1,4 @@
-{% project_file_if features.client_theme %}
+{% project_file_if features.dev_core %}
 package ca.teamdman.sfm.client.theme;
 
 {% case minecraft_version %}
@@ -134,7 +134,7 @@ public class SFMClientThemeTests {
 
         assertEquals(new ResourceLocation("minecraft", "chest"),
                 theme.fileIcon("directory").requestedItem());
-{% if features.theme_file_icon_defaults %}
+{% if features.dev_119 %}
         assertEquals(SFMItemIcon.BARREL, theme.fileIcon("directory").fallbackItem());
 {% else %}
         assertEquals(SFMItemIcon.PAPER, theme.fileIcon("directory").fallbackItem());

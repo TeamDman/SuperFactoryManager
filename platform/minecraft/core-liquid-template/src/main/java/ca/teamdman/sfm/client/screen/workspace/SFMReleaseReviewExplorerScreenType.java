@@ -1,8 +1,8 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.release_review %}
+{% project_file_if features.dev_119 %}
 package ca.teamdman.sfm.client.screen.workspace;
 
-{% if features.workspace_panels and features.workspace_panel_reopening and features.client_actions %}
+{% if features.dev_core and features.dev_119 %}
 import ca.teamdman.sfm.client.action.SFMClientActionSource;
 import ca.teamdman.sfm.client.review.release_review.SFMReleaseReviewExplorerRuntime;
 import com.mojang.brigadier.arguments.StringArgumentType;
@@ -15,14 +15,14 @@ import java.util.Optional;
 {% endif %}
 
 /** Ordinary panel surface over the currently open portable release-review document. */
-{% if features.workspace_panels and features.workspace_panel_reopening and features.client_actions %}
+{% if features.dev_core and features.dev_119 %}
 public final class SFMReleaseReviewExplorerScreenType implements SFMClientScreenType {
 {% else %}
 public final class SFMReleaseReviewExplorerScreenType {
 {% endif %}
     public enum Projection { CHANGES, COMMENTS, HASHTAGS, QUERY, STATUS, MIGRATIONS }
 
-{% if features.workspace_panels and features.workspace_panel_reopening and features.client_actions %}
+{% if features.dev_core and features.dev_119 %}
     private final Projection projection;
 
     public SFMReleaseReviewExplorerScreenType(Projection projection) {

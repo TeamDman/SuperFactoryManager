@@ -1,6 +1,6 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_actions %}
-{% project_file_if features.release_review or features.review_sessions %}
+{% project_file_if features.dev_core %}
+{% project_file_if features.dev_119 %}
 package ca.teamdman.sfm.client.action;
 
 import ca.teamdman.sfm.SFM;
@@ -14,7 +14,7 @@ public final class SFMReviewActions {
     private static final SFMDeferredRegister<SFMClientAction<?>> REGISTERER =
             SFMClientActions.createContributor(SFM.MOD_ID);
 
-{% if features.review_sessions %}
+{% if features.dev_119 %}
     public static final SFMRegistryObject<SFMClientAction<?>, SFMCandidateCommentAction> CREATE_CANDIDATE_ROUTE = register(
             SFMCandidateCommentAction.Kind.CREATE_ROUTE);
     public static final SFMRegistryObject<SFMClientAction<?>, SFMCandidateCommentAction> CREATE_CANDIDATE_STEP = register(
@@ -36,7 +36,7 @@ public final class SFMReviewActions {
     public static final SFMRegistryObject<SFMClientAction<?>, SFMCandidateCommentAction> MIGRATE_WITNESSED = register(
             SFMCandidateCommentAction.Kind.MIGRATE_WITNESSED);
 {% endif %}
-{% if features.release_review %}
+{% if features.dev_119 %}
     public static final SFMRegistryObject<SFMClientAction<?>, SFMReleaseReviewAction> RELEASE_CREATE = register(
             SFMReleaseReviewAction.Kind.CREATE);
     public static final SFMRegistryObject<SFMClientAction<?>, SFMReleaseReviewAction> RELEASE_CREATE_WORKING_TREE = register(
@@ -143,7 +143,7 @@ public final class SFMReviewActions {
     private SFMReviewActions() {
     }
 
-{% if features.review_sessions %}
+{% if features.dev_119 %}
     private static SFMRegistryObject<SFMClientAction<?>, SFMCandidateCommentAction> register(
             SFMCandidateCommentAction.Kind kind
     ) {
@@ -151,7 +151,7 @@ public final class SFMReviewActions {
     }
 
 {% endif %}
-{% if features.release_review %}
+{% if features.dev_119 %}
     private static SFMRegistryObject<SFMClientAction<?>, SFMReleaseReviewAction> register(
             SFMReleaseReviewAction.Kind kind
     ) {

@@ -1,6 +1,6 @@
 package ca.teamdman.sfm.common.resourcetype;
 
-{% if features.redstone_buffer_storage %}
+{% if features.dev_119 %}
 {% else %}
 import ca.teamdman.sfm.common.block.BufferBlock;
 {% endif %}
@@ -23,7 +23,7 @@ public class RedstoneResourceType extends IntegerResourceType<IRedstoneSignalSto
         return new RedstoneSignalStorage(0, contents.tier.getIntScalarMaxStackSize()) {
             @Override
             public boolean canReceive() {
-{% if features.redstone_buffer_storage %}
+{% if features.dev_119 %}
                 return contents.allowInsertion(RedstoneResourceType.this);
 {% else %}
                 boolean isValid = this.getStoredAmount() > 0 || contents.isEmpty();
@@ -33,7 +33,7 @@ public class RedstoneResourceType extends IntegerResourceType<IRedstoneSignalSto
                 return isValid;
 {% endif %}
             }
-{% if features.redstone_buffer_storage %}
+{% if features.dev_119 %}
 
             @Override
             protected void onContentsChanged() {
@@ -58,14 +58,14 @@ public class RedstoneResourceType extends IntegerResourceType<IRedstoneSignalSto
             long amount,
             boolean simulate
     ) {
-{% if features.redstone_buffer_storage %}
+{% if features.dev_119 %}
         int requested = (int) Math.max(0L, Math.min(amount, Integer.MAX_VALUE));
         return redstoneCapability.extract(requested, simulate);
 {% else %}
         return 0;
 {% endif %}
     }
-{% if features.redstone_buffer_storage %}
+{% if features.dev_119 %}
 
     @Override
     public boolean canExtract(IRedstoneSignalStorage capability, int slot) {
@@ -88,7 +88,7 @@ public class RedstoneResourceType extends IntegerResourceType<IRedstoneSignalSto
             IRedstoneSignalStorage redstoneCapability,
             int slot
     ) {
-{% if features.redstone_buffer_storage %}
+{% if features.dev_119 %}
         return redstoneCapability.getMaxStoredAmount();
 {% else %}
         return 15;
@@ -102,7 +102,7 @@ public class RedstoneResourceType extends IntegerResourceType<IRedstoneSignalSto
             Integer integer,
             boolean simulate
     ) {
-{% if features.redstone_buffer_storage %}
+{% if features.dev_119 %}
         return integer - redstoneCapability.insert(integer, simulate);
 {% else %}
         return 0;

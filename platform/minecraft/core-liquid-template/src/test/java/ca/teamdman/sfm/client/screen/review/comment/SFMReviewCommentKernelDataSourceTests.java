@@ -1,8 +1,8 @@
-{% project_file_if features.legacy_comment_review or targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.release_review or features.review_sessions or targets.mc_1_20 or targets.mc_1_20_1 or targets.mc_1_20_2 or targets.mc_1_20_3 or targets.mc_1_20_4 or targets.mc_1_21_0 or targets.mc_1_21_1 or targets.mc_26_1_2 %}
+{% project_file_if features.dev_legacy_review or targets.mc_1_19_2 or targets.mc_1_19_4 %}
+{% project_file_if features.dev_119 or targets.mc_1_20 or targets.mc_1_20_1 or targets.mc_1_20_2 or targets.mc_1_20_3 or targets.mc_1_20_4 or targets.mc_1_21_0 or targets.mc_1_21_1 or targets.mc_26_1_2 %}
 package ca.teamdman.sfm.client.screen.review.comment;
 
-{% if features.legacy_comment_review %}
+{% if features.dev_legacy_review %}
 {% else %}
 import ca.teamdman.sfm.client.history.SFMCandidateHistoryContract;
 import ca.teamdman.sfm.client.history.SFMHistoryGraphContract;
@@ -10,10 +10,10 @@ import ca.teamdman.sfm.client.history.SFMHistoryGraphContract;
 import ca.teamdman.sfm.client.review.session.SFMReviewSessionV1;
 import ca.teamdman.sfm.client.review.session.SFMReviewSessionV1Codec;
 import ca.teamdman.sfm.client.review.session.SFMReviewSessionV1Kernel;
-{% if features.legacy_comment_review %}
+{% if features.dev_legacy_review %}
 import ca.teamdman.sfm.client.review.session.SFMReviewSessionV1Store;
 {% else %}
-{% if features.review_sessions %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.review.session.SFMReviewSessionStore;
 {% endif %}
 import ca.teamdman.sfm.client.review.session.SFMReviewSessionV2;
@@ -25,12 +25,12 @@ import org.junit.jupiter.api.io.TempDir;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
-{% if features.legacy_comment_review %}
+{% if features.dev_legacy_review %}
 {% else %}
 import java.util.Optional;
 {% endif %}
 import static org.junit.jupiter.api.Assertions.assertEquals;
-{% if features.legacy_comment_review %}
+{% if features.dev_legacy_review %}
 {% else %}
 import static org.junit.jupiter.api.Assertions.assertFalse;
 {% endif %}
@@ -38,11 +38,11 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class SFMReviewCommentKernelDataSourceTests {
-{% if features.review_sessions or features.legacy_comment_review %}
+{% if features.dev_119 or features.dev_legacy_review %}
     @Test
     void uiCommandsMutateAndPersistTheAuthoritativeKernelSession(@TempDir Path directory) throws Exception {
         SFMReviewSessionV1 fixture = SFMReviewSessionV1Codec.parse(Files.readString(fixturePath()));
-{% if features.legacy_comment_review %}
+{% if features.dev_legacy_review %}
         SFMReviewSessionV1Store store = new SFMReviewSessionV1Store(directory.resolve("session.json"));
         SFMReviewCommentKernelDataSource source = new SFMReviewCommentKernelDataSource(fixture, store, List.of());
 {% else %}
@@ -62,13 +62,13 @@ class SFMReviewCommentKernelDataSourceTests {
                 new SFMReviewCommentDataSource.RangeView(initial.documents().get(0).id(), 0, 5),
                 new SFMReviewCommentDataSource.RangeView(initial.documents().get(1).id(), 0, 5)
         ));
-{% if features.legacy_comment_review %}
+{% if features.dev_legacy_review %}
         SFMReviewSessionV1.Comment created = source.session().comments().stream()
 {% else %}
         SFMReviewSessionV2.Comment created = source.session().comments().stream()
 {% endif %}
                 .filter(comment -> comment.id().equals(id)).findFirst().orElseThrow();
-{% if features.legacy_comment_review %}
+{% if features.dev_legacy_review %}
         assertInstanceOf(SFMReviewSessionV1.Union.class, created.selectionRule());
 {% else %}
         SFMReviewSessionV2.CommittedReviewTarget createdTarget = assertInstanceOf(
@@ -79,7 +79,7 @@ class SFMReviewCommentKernelDataSourceTests {
 
         source.editComment(id, "#approved Reviewed in game.");
         source.archiveComment(id);
-{% if features.legacy_comment_review %}
+{% if features.dev_legacy_review %}
 {% else %}
         assertEquals(createdTarget, source.session().comments().stream()
                 .filter(comment -> comment.id().equals(id)).findFirst().orElseThrow().target(),
@@ -94,13 +94,13 @@ class SFMReviewCommentKernelDataSourceTests {
         assertEquals(Integer.valueOf(0xFFAA11CC), source.refresh().styleRules().stream()
                 .filter(style -> style.id().equals("problem-underline")).findFirst().orElseThrow().background());
         assertEquals(source.session(), store.load().session().orElseThrow());
-{% if features.legacy_comment_review %}
+{% if features.dev_legacy_review %}
 {% else %}
         assertTrue(Files.readString(store.path()).contains("\"schema\": \"sfm.review-session/2\""));
 {% endif %}
     }
 {% endif %}
-{% if features.legacy_comment_review %}
+{% if features.dev_legacy_review %}
 
 {% else %}
 

@@ -1,9 +1,9 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_actions and features.tooltip_mode_override %}
+{% project_file_if features.dev_core and features.dev_119 %}
 package ca.teamdman.sfm.client.action;
 
 import ca.teamdman.sfm.client.tooltip.SFMTooltipModeService;
-{% if features.structured_action_results %}
+{% if features.dev_119 %}
 import com.google.gson.JsonObject;
 {% endif %}
 import com.mojang.brigadier.context.CommandContext;
@@ -52,7 +52,7 @@ public final class SFMTooltipModeAction implements SFMClientAction<SFMClientActi
         service.setMode(requested);
         // Reporting a mode must not poll the keyboard, including after reset to AUTO.
         String mode = requested.name().toLowerCase(Locale.ROOT);
-{% if features.structured_action_results %}
+{% if features.dev_119 %}
         JsonObject result = new JsonObject();
         result.addProperty("status", "ok"); result.addProperty("mode", mode); result.addProperty("changed", changed);
         context.getSource().publishStructuredResult(SFMClientActionStructuredResult.of("sfm.tooltip.mode/1", result));

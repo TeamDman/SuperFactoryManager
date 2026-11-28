@@ -1,8 +1,7 @@
-{% project_file_if features.command_palette and features.game_puppet_runtime %}
-{% project_file_if features.workspace_directional_opening or targets.mc_1_20 or targets.mc_1_20_1 or targets.mc_1_20_2 or targets.mc_1_20_3 or targets.mc_1_20_4 or targets.mc_1_21_0 or targets.mc_1_21_1 or targets.mc_26_1_2 %}
-{% project_file_if features.workspace_legacy_open_action or targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.workspace_panel_actions or targets.mc_1_20 or targets.mc_1_20_1 or targets.mc_1_20_2 or targets.mc_1_20_3 or targets.mc_1_20_4 or targets.mc_1_21_0 or targets.mc_1_21_1 or targets.mc_26_1_2 %}
-{% project_file_if features.workspace_panels %}
+{% project_file_if features.dev_core %}
+{% project_file_if features.dev_explorer_editor or targets.mc_1_20 or targets.mc_1_20_1 or targets.mc_1_20_2 or targets.mc_1_20_3 or targets.mc_1_20_4 or targets.mc_1_21_0 or targets.mc_1_21_1 or targets.mc_26_1_2 %}
+{% project_file_if features.dev_legacy_review or targets.mc_1_19_2 or targets.mc_1_19_4 %}
+{% project_file_if features.dev_119 or targets.mc_1_20 or targets.mc_1_20_1 or targets.mc_1_20_2 or targets.mc_1_20_3 or targets.mc_1_20_4 or targets.mc_1_21_0 or targets.mc_1_21_1 or targets.mc_26_1_2 %}
 package ca.teamdman.sfm.gametest.puppet.definition;
 
 import ca.teamdman.sfm.client.screen.workspace.SFMScreenMultiplexer;
@@ -46,7 +45,7 @@ public final class TitleScreenWorkspaceGamePuppet {
         puppet.waitForScreen(SFMScreenMultiplexer.class);
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.workspace_stack_controls and features.workspace_panel_metadata and features.workspace_panel_measurement and features.workspace_focus_tracking %}
+{% if features.dev_explorer_editor and features.dev_119 %}
         puppet.assertWorkspaceState(2, 2, 1, "first workspace opening", -1);
 {% endif %}
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1", "26.1.2" %}
@@ -55,7 +54,7 @@ public final class TitleScreenWorkspaceGamePuppet {
 
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.workspace_stack_controls and features.workspace_panel_metadata and features.workspace_panel_measurement and features.workspace_focus_tracking %}
+{% if features.dev_explorer_editor and features.dev_119 %}
         puppet.openCommandPalette();
         puppet.executeCommandPalette("sfm action invoke sfm:panel/open sfm:test_screen stacked workspace opening");
         puppet.waitTicks(SFMGamePuppetHelper.RENDER_SETTLE_TICKS);
@@ -77,7 +76,7 @@ public final class TitleScreenWorkspaceGamePuppet {
         puppet.pressScreenKey(GLFW.GLFW_KEY_0, GLFW.GLFW_MOD_CONTROL);
         puppet.waitTicks(SFMGamePuppetHelper.RENDER_SETTLE_TICKS);
         puppet.assertWorkspaceState(3, 2, 2, "stacked workspace opening", -1);
-{% if features.screen_diagnostics %}
+{% if features.dev_core %}
         puppet.pressScreenKey(GLFW.GLFW_KEY_F3, 0);
         puppet.assertActionChoice(java.util.List.of(
                 "sfm action invoke sfm:panel/open sfm:size_display",
@@ -117,7 +116,7 @@ public final class TitleScreenWorkspaceGamePuppet {
 
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.workspace_stack_controls and features.workspace_panel_metadata and features.workspace_panel_measurement and features.workspace_focus_tracking and features.workspace_directional_resize and features.workspace_panel_reopening and features.workspace_panel_lookup %}
+{% if features.dev_explorer_editor and features.dev_119 %}
         puppet.openCommandPalette();
         puppet.executeCommandPalette(OPEN_COMMAND + "K-4 resize and duplicate source");
         puppet.waitForScreen(SFMScreenMultiplexer.class);
@@ -173,7 +172,7 @@ public final class TitleScreenWorkspaceGamePuppet {
         puppet.capture("workspace-reopened", caption("The same registered action reopened a fresh workspace."));
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.workspace_stack_controls and features.workspace_panel_metadata and features.workspace_panel_measurement and features.workspace_focus_tracking %}
+{% if features.dev_explorer_editor and features.dev_119 %}
         puppet.pressScreenKey(
                 GLFW.GLFW_KEY_W,
                 GLFW.GLFW_MOD_CONTROL | GLFW.GLFW_MOD_SHIFT);

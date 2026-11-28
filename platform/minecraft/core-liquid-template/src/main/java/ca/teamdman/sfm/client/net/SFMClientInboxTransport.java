@@ -1,5 +1,5 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_inbox %}
+{% project_file_if features.dev_119 %}
 package ca.teamdman.sfm.client.net;
 
 import ca.teamdman.sfm.common.net.ClientboundClientInboxValuePacket;
@@ -10,7 +10,7 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.server.IntegratedServer;
 
 import java.util.Optional;
-{% if features.client_program_consent %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.program.ClientProgramIdentity;
 {% endif %}
 
@@ -20,7 +20,7 @@ public final class SFMClientInboxTransport {
     }
 
     public static Optional<SFMClientInboxRuntime.Subscription> subscribe(SFMClientInboxAddress address) {
-{% if features.client_program_consent %}
+{% if features.dev_119 %}
         return subscribe(address, Optional.empty());
     }
 
@@ -29,7 +29,7 @@ public final class SFMClientInboxTransport {
 {% endif %}
         observeCurrentWorld();
         if (!SFMClientPacketTransport.effectsAllowed(Minecraft.getInstance())) {
-{% if features.multiplayer_packets %}
+{% if features.dev_119 %}
             if (!SFMMultiplayerClientRuntime.available()) return Optional.empty();
             return SFMClientInboxRuntime.get().subscribe(address, caller, packet -> {
                 if (!SFMMultiplayerClientRuntime.sendSubscription(packet.session(), address, caller, packet.subscribe())) {
@@ -54,7 +54,7 @@ public final class SFMClientInboxTransport {
         IntegratedServer server = minecraft.getSingleplayerServer();
         LocalPlayer player = minecraft.player;
         SFMClientInboxRuntime.get().observeSessionIdentity(
-{% if features.multiplayer_packets %}
+{% if features.dev_119 %}
                 SFMClientPacketTransport.effectsAllowed(minecraft) ? server : SFMMultiplayerClientRuntime.session().orElse(null),
 {% else %}
                 SFMClientPacketTransport.effectsAllowed(minecraft) ? server : null,
@@ -62,7 +62,7 @@ public final class SFMClientInboxTransport {
                 minecraft.level,
                 player == null ? null : player.getUUID(),
                 minecraft.level == null ? null : minecraft.level.dimension().location(),
-{% if features.multiplayer_packets %}
+{% if features.dev_119 %}
                 SFMClientPacketTransport.effectsAllowed(minecraft) || SFMMultiplayerClientRuntime.available()
 {% else %}
                 SFMClientPacketTransport.effectsAllowed(minecraft)

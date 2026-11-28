@@ -102,7 +102,7 @@ versionRange = "[10.8.0,)"
 {% else %}
 versionRange = "[10.3.2,)"
 {% endcase %}
-{% if features.computercraft %}
+{% if features.dev_core %}
 
 [[dependencies.${ mod_id }]]
 modId = "computercraft"

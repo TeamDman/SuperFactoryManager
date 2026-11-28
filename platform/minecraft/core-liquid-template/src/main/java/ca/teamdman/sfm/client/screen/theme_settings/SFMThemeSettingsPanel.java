@@ -1,11 +1,11 @@
-{% project_file_if features.client_theme and features.workspace_panels %}
+{% project_file_if features.dev_core %}
 package ca.teamdman.sfm.client.screen.theme_settings;
 
 import ca.teamdman.sfm.client.presentation.SFMItemIconRenderer;
 import ca.teamdman.sfm.client.screen.SFMFontUtils;
 import ca.teamdman.sfm.client.screen.color.SFMArgbColor;
 import ca.teamdman.sfm.client.screen.color.SFMColorInputPanel;
-{% if features.item_picker %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.screen.item_picker.SFMItemPickerPanel;
 {% endif %}
 import ca.teamdman.sfm.client.screen.workspace.*;
@@ -50,7 +50,7 @@ public final class SFMThemeSettingsPanel implements SFMScreenPanel {
     public SFMThemeSettingsPanel(SFMThemeSettingsModel model) { this.model = model; }
     public SFMThemeSettingsModel model() { return model; }
     @Override public Component title() { return Component.literal("Theme settings"); }
-{% if features.workspace_lifecycle %}
+{% if features.dev_119 %}
     @Override public SFMPanelCloseState closeState() { return new SFMPanelCloseState(model.dirty(), false); }
 {% endif %}
     @Override public Component narration() { return Component.literal("Theme settings. " + model.status()); }
@@ -138,7 +138,7 @@ public final class SFMThemeSettingsPanel implements SFMScreenPanel {
         SFMThemeProperty p=model.selected(); SFMScreenPanel editor;
         if(p.kind()==SFMThemeProperty.Kind.COLOUR||p.kind()==SFMThemeProperty.Kind.SYNTAX)
             editor=new SFMColorInputPanel(new SFMArgbColor(model.selectedColour()),List.of(),c->model.setSelectedColour(c.argb()),()->model.setStatus("Edit cancelled"));
-{% if features.item_picker %}
+{% if features.dev_core %}
         else editor=SFMItemPickerPanel.fromRegistry(model.selectedIcon(),model::setSelectedIcon,()->model.setStatus("Edit cancelled"));
 {% else %}
         else { model.setStatus("Icon editing unavailable: item picker is disabled"); return; }

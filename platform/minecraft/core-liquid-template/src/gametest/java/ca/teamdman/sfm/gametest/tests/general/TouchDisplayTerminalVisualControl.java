@@ -1,5 +1,5 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.touch_display_terminal_mount %}
+{% project_file_if features.dev_119 %}
 package ca.teamdman.sfm.gametest.tests.general;
 
 /** Thread-safe, test-only gates. The ambient constructor never creates or observes this control. */

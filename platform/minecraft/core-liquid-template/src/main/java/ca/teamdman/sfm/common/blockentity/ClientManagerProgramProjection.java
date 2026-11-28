@@ -1,5 +1,5 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_manager or features.client_program_signing or features.manager_operator_queries or features.multiplayer_packets %}
+{% project_file_if features.dev_119 or features.dev_1192_only %}
 package ca.teamdman.sfm.common.blockentity;
 
 import ca.teamdman.sfml.ast.Program;

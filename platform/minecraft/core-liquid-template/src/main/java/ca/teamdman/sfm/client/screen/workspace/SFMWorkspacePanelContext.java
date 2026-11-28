@@ -1,8 +1,8 @@
-{% project_file_if features.workspace_panels %}
+{% project_file_if features.dev_core %}
 package ca.teamdman.sfm.client.screen.workspace;
 
 import java.util.Objects;
-{% if features.workspace_panel_measurement or features.workspace_panel_lookup %}
+{% if features.dev_119 %}
 import java.util.Optional;
 {% endif %}
 
@@ -17,13 +17,13 @@ public record SFMWorkspacePanelContext(SFMWorkspacePanelId panelId, SFMWorkspace
         return host.submit(panelId, Objects.requireNonNull(intent));
     }
 
-{% if features.workspace_panel_measurement %}
+{% if features.dev_119 %}
     public Optional<SFMWorkspacePanelMetrics> measure(SFMScreenPanelBounds logicalBounds) {
         return host.measure(panelId, Objects.requireNonNull(logicalBounds));
     }
 
 {% endif %}
-{% if features.workspace_panel_lookup %}
+{% if features.dev_119 %}
     public Optional<SFMScreenPanel> panel(SFMWorkspacePanelId requestedPanelId) {
         return host.panel(Objects.requireNonNull(requestedPanelId));
     }

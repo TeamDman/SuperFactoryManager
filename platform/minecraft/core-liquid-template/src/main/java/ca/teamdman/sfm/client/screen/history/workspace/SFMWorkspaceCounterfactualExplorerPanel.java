@@ -1,13 +1,13 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.workspace_counterfactuals and features.workspace_panels %}
+{% project_file_if features.dev_119 and features.dev_core %}
 package ca.teamdman.sfm.client.screen.history.workspace;
 
 import ca.teamdman.sfm.SFM;
-{% if features.client_actions %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.action.SFMClientActionContext;
 import ca.teamdman.sfm.client.action.SFMClientActionExecutor;
 {% endif %}
-{% if features.context_actions or features.editor_documents or features.java_symbols %}
+{% if features.dev_119 or features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.context.SFMContextCaptureRequest;
 import ca.teamdman.sfm.client.context.SFMContextContribution;
 import ca.teamdman.sfm.client.context.SFMContextContributor;
@@ -20,8 +20,8 @@ import ca.teamdman.sfm.client.history.SFMEpisodeContext;
 import ca.teamdman.sfm.client.history.workspace.SFMWorkspaceCounterfactualController;
 import ca.teamdman.sfm.client.history.workspace.SFMWorkspaceCounterfactualRuntime;
 import ca.teamdman.sfm.client.screen.explorer.SFMExplorerPanel;
-{% if features.workspace_directional_opening %}
-{% if features.workspace_panel_metadata %}
+{% if features.dev_explorer_editor %}
+{% if features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.screen.history.SFMHistoryGraphPanel;
 {% endif %}
 {% endif %}
@@ -29,15 +29,15 @@ import ca.teamdman.sfm.client.screen.workspace.SFMFileDropTarget;
 import ca.teamdman.sfm.client.screen.workspace.SFMScreenPanel;
 import ca.teamdman.sfm.client.screen.workspace.SFMScreenPanelBounds;
 import ca.teamdman.sfm.client.screen.workspace.SFMWorkspacePanelContext;
-{% if features.workspace_directional_opening %}
-{% if features.workspace_panel_metadata %}
+{% if features.dev_explorer_editor %}
+{% if features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.screen.workspace.SFMWorkspacePanelIntent;
 import ca.teamdman.sfm.client.screen.workspace.SFMWorkspacePanelMetadata;
 import ca.teamdman.sfm.client.screen.workspace.SFMWorkspaceSide;
 {% endif %}
 {% endif %}
 import com.mojang.blaze3d.vertex.PoseStack;
-{% if features.client_actions %}
+{% if features.dev_core %}
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 {% endif %}
 import net.minecraft.client.Minecraft;
@@ -51,7 +51,7 @@ import java.util.Optional;
 
 /** Ordinary explorer projection plus the bounded X5 episode observation seam. */
 public final class SFMWorkspaceCounterfactualExplorerPanel
-{% if features.context_actions or features.editor_documents or features.java_symbols %}
+{% if features.dev_119 or features.dev_explorer_editor %}
         implements SFMScreenPanel, SFMEpisodeContext, SFMContextContributor, SFMFileDropTarget {
 {% else %}
         implements SFMScreenPanel, SFMEpisodeContext, SFMFileDropTarget {
@@ -86,7 +86,7 @@ public final class SFMWorkspaceCounterfactualExplorerPanel
 
     @Override public Component title() { return delegate.title(); }
     @Override public Component narration() { return delegate.narration(); }
-{% if features.keyboard_profiles %}
+{% if features.dev_core %}
     @Override public ResourceLocation keyboardUsageSituationId() { return delegate.keyboardUsageSituationId(); }
 {% endif %}
 
@@ -95,8 +95,8 @@ public final class SFMWorkspaceCounterfactualExplorerPanel
         panelContext = Objects.requireNonNull(context, "context");
         delegate.opened(minecraft, bounds, context);
         observeSelection(false);
-{% if features.workspace_directional_opening %}
-{% if features.workspace_panel_metadata %}
+{% if features.dev_explorer_editor %}
+{% if features.dev_explorer_editor %}
         if (!historyOpened) {
             historyOpened = true;
             minecraft.execute(() -> {
@@ -107,7 +107,7 @@ public final class SFMWorkspaceCounterfactualExplorerPanel
                                 SFMEntitySelector.Domain.EPISODE,
                                 controller.machineId()
                         )),
-{% if features.workspace_panel_reopening %}
+{% if features.dev_119 %}
                         SFMWorkspacePanelMetadata.ordinary(),
                         null
 {% else %}
@@ -179,7 +179,7 @@ public final class SFMWorkspaceCounterfactualExplorerPanel
     }
     @Override public void onFilesDrop(List<Path> paths) { delegate.onFilesDrop(paths); }
 
-{% if features.context_actions or features.editor_documents or features.java_symbols %}
+{% if features.dev_119 or features.dev_explorer_editor %}
     @Override public Optional<SFMContextOriginId> focusedOriginId() { return delegate.focusedOriginId(); }
     @Override public String id() { return delegate.id(); }
     @Override public List<SFMContextContribution> capture(SFMContextCaptureRequest request) {
@@ -196,14 +196,14 @@ public final class SFMWorkspaceCounterfactualExplorerPanel
         }
         if (!userInputHandled || current.equals(observedSelection)) return;
         observedSelection = current;
-{% if features.client_actions %}
+{% if features.dev_core %}
         current.filter(path -> path.scheme().equals(SFMWorkspaceCounterfactualRuntime.PATH_SCHEME))
                 .filter(path -> path.segments().size() == 1)
                 .ifPresent(this::submitSelectionAction);
 {% endif %}
     }
 
-{% if features.client_actions %}
+{% if features.dev_core %}
     private void submitSelectionAction(SFMPath path) {
         SFMWorkspacePanelContext context = panelContext;
         if (context == null) return;

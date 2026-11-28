@@ -1,4 +1,4 @@
-{% project_file_if targets.mc_1_19_2 and features.manager_operator_queries and features.packet_direction_validation %}
+{% project_file_if targets.mc_1_19_2 and features.dev_1192_only and features.dev_119 %}
 package ca.teamdman.sfm.common.net;
 
 import io.netty.buffer.Unpooled;

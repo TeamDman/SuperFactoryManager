@@ -98,7 +98,7 @@ public class SFMAnnotationUtils {
             return inner.clazz();
         }
 
-{% if features.mod_event_filtering %}
+{% if features.dev_core %}
         public String getString(String key, String defaultValue) {
 
             Object value = annotationData().get(key);

@@ -1,9 +1,9 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.editor_documents and features.java_symbols and features.workspace_panels %}
+{% project_file_if features.dev_explorer_editor and features.dev_119 and features.dev_core %}
 package ca.teamdman.sfm.client.symbol;
 
 import ca.teamdman.sfm.SFM;
-{% if features.client_properties %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.properties.SFMProperties;
 import net.minecraftforge.fml.loading.FMLEnvironment;
 {% endif %}
@@ -340,14 +340,14 @@ public final class SFMNavigationPuppetCompletionGate implements SFMNavigationCom
     }
 
     private static boolean sharedArmingAllowed() {
-{% if features.client_properties %}
+{% if features.dev_core %}
         return puppetHookAllowed(SFMProperties.clientRunMode(), !FMLEnvironment.production);
 {% else %}
         return false;
 {% endif %}
     }
 
-{% if features.client_properties %}
+{% if features.dev_core %}
     static boolean puppetHookAllowed(SFMProperties.ClientRunMode runMode, boolean inIde) {
         return Objects.requireNonNull(runMode, "runMode") == SFMProperties.ClientRunMode.GAME_PUPPET
                 && inIde;

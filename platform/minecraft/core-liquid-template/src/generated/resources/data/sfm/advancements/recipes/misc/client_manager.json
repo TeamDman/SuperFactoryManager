@@ -1,6 +1,6 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_manager %}
-{% project_file_path_if targets.mc_1_19_2 and features.client_manager 'src/generated/resources/data/sfm/advancements/recipes/sfm/client_manager.json' %}
+{% project_file_if features.dev_119 %}
+{% project_file_path_if targets.mc_1_19_2 and features.dev_119 'src/generated/resources/data/sfm/advancements/recipes/sfm/client_manager.json' %}
 {
   "parent": "minecraft:recipes/root",
   "criteria": {

@@ -1,16 +1,16 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_actions %}
-{% project_file_if features.editor_pointer_actions or features.spatial_coverage %}
+{% project_file_if features.dev_core %}
+{% project_file_if features.dev_119 %}
 package ca.teamdman.sfm.client.action;
 
-{% if features.editor_document_panels %}
+{% if features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.screen.text_editor.SFMTextEditorPanel;
 import ca.teamdman.sfm.client.screen.text_editor.SFMDeferredTextEditorPanel;
 {% endif %}
-{% if features.spatial_coverage and features.canvas_text_editor and features.editor_document_panels and features.java_symbols %}
-{% if features.workspace_panel_actions or features.client_screen_actions or features.workspace_lifecycle %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions or features.workspace_panel_reopening or features.workspace_toast_path_actions %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions or features.workspace_panel_reopening or features.workspace_notifications %}
+{% if features.dev_119 and features.dev_core and features.dev_explorer_editor %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.semantic.SFMSpatialCoverageArtifacts;
 import ca.teamdman.sfm.client.semantic.SFMSpatialCoverageService;
 import ca.teamdman.sfm.client.semantic.SFMSpatialSamplingPolicies;
@@ -20,32 +20,32 @@ import ca.teamdman.sfm.client.symbol.SFMJavaInteractionMap;
 {% endif %}
 {% endif %}
 {% endif %}
-{% if features.spatial_coverage %}
-{% if features.workspace_panel_actions or features.client_screen_actions or features.workspace_lifecycle %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.exceptions.SimpleCommandExceptionType;
 {% endif %}
 {% endif %}
-{% if features.spatial_coverage and features.canvas_text_editor and features.editor_document_panels and features.java_symbols %}
-{% if features.workspace_panel_actions or features.client_screen_actions or features.workspace_lifecycle %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions or features.workspace_panel_reopening or features.workspace_toast_path_actions %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions or features.workspace_panel_reopening or features.workspace_notifications %}
+{% if features.dev_119 and features.dev_core and features.dev_explorer_editor %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 {% endif %}
 {% endif %}
 {% endif %}
 {% endif %}
-{% if features.spatial_coverage %}
-{% if features.workspace_panel_actions or features.client_screen_actions or features.workspace_lifecycle %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
 import net.minecraft.network.chat.Component;
 {% endif %}
 {% endif %}
 
-{% if features.spatial_coverage and features.canvas_text_editor and features.editor_document_panels and features.java_symbols %}
-{% if features.workspace_panel_actions or features.client_screen_actions or features.workspace_lifecycle %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions or features.workspace_panel_reopening or features.workspace_toast_path_actions %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions or features.workspace_panel_reopening or features.workspace_notifications %}
+{% if features.dev_119 and features.dev_core and features.dev_explorer_editor %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -53,16 +53,16 @@ import java.util.List;
 {% endif %}
 {% endif %}
 {% endif %}
-{% if features.spatial_coverage %}
-{% if features.workspace_panel_actions or features.client_screen_actions or features.workspace_lifecycle %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
 import java.util.Objects;
 {% endif %}
 {% endif %}
 import java.util.Optional;
-{% if features.spatial_coverage and features.canvas_text_editor and features.editor_document_panels and features.java_symbols %}
-{% if features.workspace_panel_actions or features.client_screen_actions or features.workspace_lifecycle %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions or features.workspace_panel_reopening or features.workspace_toast_path_actions %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions or features.workspace_panel_reopening or features.workspace_notifications %}
+{% if features.dev_119 and features.dev_core and features.dev_explorer_editor %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ThreadFactory;
@@ -71,18 +71,18 @@ import java.util.concurrent.atomic.AtomicLong;
 {% endif %}
 {% endif %}
 {% endif %}
-{% if features.spatial_coverage %}
-{% if features.workspace_panel_actions or features.client_screen_actions or features.workspace_lifecycle %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
 import java.util.function.Consumer;
 {% endif %}
 {% endif %}
 
 /** Client-thread capture plus bounded background execution for the canonical coverage action. */
 final class SFMSpatialCoverageRuntime {
-{% if features.spatial_coverage and features.canvas_text_editor and features.editor_document_panels and features.java_symbols %}
-{% if features.workspace_panel_actions or features.client_screen_actions or features.workspace_lifecycle %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions or features.workspace_panel_reopening or features.workspace_toast_path_actions %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions or features.workspace_panel_reopening or features.workspace_notifications %}
+{% if features.dev_119 and features.dev_core and features.dev_explorer_editor %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
     private static final AtomicLong NEXT_RUN = new AtomicLong();
     private static final ExecutorService WORKER = Executors.newSingleThreadExecutor(
             daemonThreads("sfm-spatial-coverage"));
@@ -100,17 +100,17 @@ final class SFMSpatialCoverageRuntime {
     private SFMSpatialCoverageRuntime() {
     }
 
-{% if features.spatial_coverage %}
-{% if features.workspace_panel_actions or features.client_screen_actions or features.workspace_lifecycle %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
     static int run(
             PanelActionSupport.CapturedPanel target,
             SFMSpatialCoverageRunAction.Request request,
             Consumer<Component> feedback
     ) throws CommandSyntaxException {
-{% if features.spatial_coverage and features.canvas_text_editor and features.editor_document_panels and features.java_symbols %}
-{% if features.workspace_panel_actions or features.client_screen_actions or features.workspace_lifecycle %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions or features.workspace_panel_reopening or features.workspace_toast_path_actions %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions or features.workspace_panel_reopening or features.workspace_notifications %}
+{% if features.dev_119 and features.dev_core and features.dev_explorer_editor %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
         Objects.requireNonNull(target, "target");
         Objects.requireNonNull(request, "request");
         Objects.requireNonNull(feedback, "feedback");
@@ -174,10 +174,10 @@ final class SFMSpatialCoverageRuntime {
 {% endif %}
 {% endif %}
 
-{% if features.spatial_coverage and features.canvas_text_editor and features.editor_document_panels and features.java_symbols %}
-{% if features.workspace_panel_actions or features.client_screen_actions or features.workspace_lifecycle %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions or features.workspace_panel_reopening or features.workspace_toast_path_actions %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions or features.workspace_panel_reopening or features.workspace_notifications %}
+{% if features.dev_119 and features.dev_core and features.dev_explorer_editor %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
     private static List<SFMTextEditorPanel.SpatialCoverageCapture> captures(
             PanelActionSupport.CapturedPanel target,
             SFMSpatialCoverageRunAction.Request request,
@@ -202,7 +202,7 @@ final class SFMSpatialCoverageRuntime {
 {% endif %}
 {% endif %}
 
-{% if features.editor_document_panels %}
+{% if features.dev_explorer_editor %}
     static Optional<SFMTextEditorPanel> resolveTextEditorPanel(Object hostedPanel) {
         if (hostedPanel instanceof SFMTextEditorPanel editor) return Optional.of(editor);
         if (hostedPanel instanceof SFMDeferredTextEditorPanel deferred) {
@@ -212,10 +212,10 @@ final class SFMSpatialCoverageRuntime {
     }
 {% endif %}
 
-{% if features.spatial_coverage and features.canvas_text_editor and features.editor_document_panels and features.java_symbols %}
-{% if features.workspace_panel_actions or features.client_screen_actions or features.workspace_lifecycle %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions or features.workspace_panel_reopening or features.workspace_toast_path_actions %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions or features.workspace_panel_reopening or features.workspace_notifications %}
+{% if features.dev_119 and features.dev_core and features.dev_explorer_editor %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
     private static SFMSpatialCoverageService.WorkspaceSnapshot workspaceSnapshot(
             SFMSpatialCoverageRunAction.Request request,
             SFMTextEditorPanel.SpatialCoverageCapture focused,
@@ -320,7 +320,7 @@ final class SFMSpatialCoverageRuntime {
     ) {
         Minecraft.getInstance().execute(() -> {
             feedback.accept(message);
-{% if features.workspace_notifications %}
+{% if features.dev_119 %}
             if (Minecraft.getInstance().screen == target.workspace()) {
                 target.workspace().showWorkspaceToast("sfm:spatial-coverage", message, false);
             }

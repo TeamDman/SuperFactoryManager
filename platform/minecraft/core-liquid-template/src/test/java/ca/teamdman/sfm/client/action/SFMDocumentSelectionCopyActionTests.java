@@ -1,5 +1,5 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_actions and features.context_actions and features.editor_documents %}
+{% project_file_if features.dev_core and features.dev_119 and features.dev_explorer_editor %}
 package ca.teamdman.sfm.client.action;
 
 import ca.teamdman.sfm.client.context.SFMContextDocumentProjection;

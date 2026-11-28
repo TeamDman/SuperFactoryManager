@@ -30,7 +30,7 @@ public class SFMClientTextEditorConfig {
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4", "1.20", "1.20.1" %}
     public final ForgeConfigSpec.BooleanValue showLineNumbers;
-{% if features.canvas_pointer_defaults %}
+{% if features.dev_119 %}
     public final ForgeConfigSpec.BooleanValue canvasWheelZooms;
     public final ForgeConfigSpec.BooleanValue canvasMiddlePans;
 {% endif %}
@@ -50,7 +50,7 @@ public class SFMClientTextEditorConfig {
 {% endcase %}
 
         showLineNumbers = builder.define("showLineNumbers", false);
-{% if features.canvas_pointer_defaults %}
+{% if features.dev_119 %}
         canvasWheelZooms = builder.comment("Default for newly opened v3 editors; existing editors keep their own setting.")
                 .define("canvasWheelZooms", true);
         canvasMiddlePans = builder.comment("Middle pans and right opens actions; false swaps the two buttons in new v3 editors.")
@@ -70,7 +70,7 @@ public class SFMClientTextEditorConfig {
         @Nullable ResourceLocation id = SFMResourceLocation.tryParse(SFMConfig.CLIENT_TEXT_EDITOR_CONFIG.preferredEditor.get());
 {% endcase %}
         if (id == null) {
-{% if features.dynamic_editor_picker %}
+{% if features.dev_119 %}
 {% else %}
             // Clobber the invalid ID
             SFMTextEditors.V1.getId().ifPresent(defaultId -> {

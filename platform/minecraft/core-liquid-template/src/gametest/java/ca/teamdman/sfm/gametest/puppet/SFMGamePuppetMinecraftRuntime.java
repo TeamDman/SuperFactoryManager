@@ -1,4 +1,4 @@
-{% project_file_if features.game_puppet_runtime %}
+{% project_file_if features.dev_core %}
 package ca.teamdman.sfm.gametest.puppet;
 
 import ca.teamdman.sfm.SFM;
@@ -7,7 +7,7 @@ import ca.teamdman.sfm.SFM;
 import ca.teamdman.sfm.gametest.SFMGameTestDefinition;
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1", "26.1.2" %}
 {% endcase %}
-{% if features.command_palette %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.handler.SFMCommandPaletteKeyHandler;
 {% endif %}
 import ca.teamdman.sfm.client.screen.ManagerScreen;
@@ -16,166 +16,166 @@ import ca.teamdman.sfm.client.screen.ManagerScreen;
 import ca.teamdman.sfm.client.screen.SFMFontUtils;
 {% when "26.1.2" %}
 {% endcase %}
-{% if features.command_palette %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.screen.SFMCommandPaletteScreen;
 {% endif %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.workspace_panels and features.workspace_widget_hosts and features.client_actions and features.terminal_clipboard and features.terminal_paste_confirmation %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% if features.dev_core and features.dev_119 %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.screen.SFMTerminalPasteConfirmationScreen;
 {% endif %}
 {% endif %}
 {% endif %}
-{% if features.file_explorer %}
+{% if features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.screen.file_explorer.SFMFileExplorerScreen;
 {% endif %}
-{% if features.file_explorer %}
+{% if features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.screen.file_explorer.SFMFileExplorerPanel;
 {% endif %}
-{% if features.file_explorer %}
+{% if features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.screen.file_explorer.SFMFileExplorerLayout;
 {% endif %}
-{% if features.file_explorer %}
+{% if features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.screen.file_explorer.SFMPathFileExplorerSource;
 {% endif %}
-{% if features.file_explorer %}
+{% if features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.screen.file_explorer.SFMReadOnlyTextPanel;
 {% endif %}
-{% if features.file_explorer %}
+{% if features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.screen.file_explorer.SFMFileExplorerSnapshot;
 {% endif %}
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1", "26.1.2" %}
-{% if features.legacy_file_explorer %}
+{% if features.dev_legacy_review %}
 import ca.teamdman.sfm.client.screen.file_explorer.SFMFileExplorerScreen;
 {% endif %}
-{% if features.legacy_file_explorer %}
+{% if features.dev_legacy_review %}
 import ca.teamdman.sfm.client.screen.file_explorer.SFMFileExplorerPanel;
 {% endif %}
-{% if features.legacy_file_explorer %}
+{% if features.dev_legacy_review %}
 import ca.teamdman.sfm.client.screen.file_explorer.SFMFileExplorerLayout;
 {% endif %}
-{% if features.legacy_file_explorer %}
+{% if features.dev_legacy_review %}
 import ca.teamdman.sfm.client.screen.file_explorer.SFMPathFileExplorerSource;
 {% endif %}
-{% if features.legacy_file_explorer %}
+{% if features.dev_legacy_review %}
 import ca.teamdman.sfm.client.screen.file_explorer.SFMReadOnlyTextPanel;
 {% endif %}
-{% if features.legacy_file_explorer %}
+{% if features.dev_legacy_review %}
 import ca.teamdman.sfm.client.screen.file_explorer.SFMFileExplorerWorkspace;
 {% endif %}
-{% if features.legacy_file_explorer %}
+{% if features.dev_legacy_review %}
 import ca.teamdman.sfm.client.screen.file_explorer.SFMFileExplorerSnapshot;
 {% endif %}
-{% if features.legacy_file_explorer %}
+{% if features.dev_legacy_review %}
 import ca.teamdman.sfm.client.screen.file_explorer.SFMFileExplorerSource;
 {% endif %}
 {% endcase %}
-{% if features.workspace_panels %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.screen.workspace.SFMScreenMultiplexer;
 {% endif %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.workspace_panels and features.workspace_widget_hosts and features.client_actions %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% if features.dev_core and features.dev_119 %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.terminal.SFMTerminalPanel;
 {% endif %}
 {% endif %}
 {% endif %}
-{% if features.workspace_panels and features.workspace_widget_hosts and features.client_actions and features.terminal_clipboard %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% if features.dev_core and features.dev_119 %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.terminal.SFMTerminalInteractionPuppetProbe;
 {% endif %}
 {% endif %}
 {% endif %}
-{% if features.workspace_panels and features.workspace_widget_hosts and features.client_actions and features.terminal_presentation_actions %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% if features.dev_core and features.dev_119 %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.terminal.SFMTerminalPresentationPuppetProbe;
 {% endif %}
 {% endif %}
 {% endif %}
-{% if features.workspace_panels and features.workspace_widget_hosts and features.client_actions and features.terminal_properties %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% if features.dev_core and features.dev_119 %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.terminal.SFMTerminalPropertiesPanel;
 {% endif %}
 {% endif %}
 {% endif %}
-{% if features.workspace_panels and features.workspace_widget_hosts and features.client_actions and features.terminal_properties %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% if features.dev_core and features.dev_119 %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.terminal.SFMTerminalPropertiesSnapshot;
 {% endif %}
 {% endif %}
 {% endif %}
-{% if features.workspace_panels and features.workspace_widget_hosts and features.client_actions and features.terminal_properties %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% if features.dev_core and features.dev_119 %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.terminal.SFMTerminalErrorCode;
 {% endif %}
 {% endif %}
 {% endif %}
-{% if features.workspace_panels and features.workspace_widget_hosts and features.client_actions and features.terminal_properties %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% if features.dev_core and features.dev_119 %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.terminal.SFMTerminalTuningOperation;
 {% endif %}
 {% endif %}
 {% endif %}
-{% if features.workspace_panels and features.workspace_widget_hosts and features.client_actions %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% if features.dev_core and features.dev_119 %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.terminal.SFMTerminalServiceFactory;
 {% endif %}
 {% endif %}
 {% endif %}
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1", "26.1.2" %}
-{% if features.workspace_panels %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.terminal.SFMTerminalPanel;
 {% endif %}
 {% endif %}
-{% if features.workspace_panels %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.terminal.SFMTerminalServiceFactory;
 {% endif %}
 {% endif %}
 {% endcase %}
-{% if features.workspace_panels %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.screen.workspace.SFMScreenPanelBounds;
 {% endif %}
-{% if features.workspace_panels %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.screen.workspace.SFMWorkspacePanelId;
 {% endif %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.workspace_panels or features.workspace_dividers %}
+{% if features.dev_core or features.dev_119 %}
 import ca.teamdman.sfm.client.screen.workspace.SFMWorkspaceAxis;
 {% endif %}
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1", "26.1.2" %}
 {% endcase %}
-{% if features.workspace_panels and features.timeline_panels %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.screen.workspace.timeline.SFMFalsifiedInventoryReplayPanel;
 {% endif %}
-{% if features.workspace_panels and features.timeline_panels %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.screen.workspace.timeline.SFMTimelinePanel;
 {% endif %}
-{% if features.workspace_panels %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.screen.color.SFMArgbColor;
 {% endif %}
-{% if features.workspace_panels %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.screen.color.SFMColorInputPanel;
 {% endif %}
-{% if features.workspace_panels %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.screen.color.SFMColorInputPanelLayout;
 {% endif %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.touch_display %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.common.block.TouchDisplaySurface;
 {% endif %}
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1", "26.1.2" %}
@@ -315,11 +315,11 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
     private final Minecraft minecraft;
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.file_explorer and features.workspace_panels %}
+{% if features.dev_explorer_editor and features.dev_core %}
     private SFMWorkspacePanelId rememberedFileViewerId;
 {% endif %}
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1", "26.1.2" %}
-{% if features.legacy_file_explorer and features.workspace_panels %}
+{% if features.dev_legacy_review and features.dev_core %}
     private SFMWorkspacePanelId rememberedFileViewerId;
 {% endif %}
 {% endcase %}
@@ -590,7 +590,7 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
 
 
     private void executeServerMutation(java.util.concurrent.Executor server, Runnable work) {
-{% if features.client_action_services %}
+{% if features.dev_119 %}
         active.externalControlWork.execute(server, work);
 {% else %}
         server.execute(work);
@@ -647,7 +647,7 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
     }
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.touch_display %}
+{% if features.dev_119 %}
 
     @Override
     public void positionForTouchDisplayFace(BlockPos localTarget, Direction face, double u, double v) {
@@ -667,7 +667,7 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
         teleportAndLook(new Vec3(eye.x, floorY, eye.z), hit.add(0D, -eyeHeight, 0D));
     }
 {% endif %}
-{% if features.touch_display %}
+{% if features.dev_119 %}
 
     @Override
     public void pressTouchDisplayFace(BlockPos localTarget, Direction face, double u, double v) {
@@ -708,7 +708,7 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
         }
         throw new IllegalStateException("Touch Display proof needs an empty hotbar slot");
     }
-{% if features.touch_display %}
+{% if features.dev_119 %}
 
     private static Vec3 touchDisplayHit(BlockPos target, Direction face, double u, double v) {
         if (!Double.isFinite(u) || !Double.isFinite(v) || u < 0D || u > 1D || v < 0D || v > 1D) {
@@ -731,7 +731,7 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
     public String currentScreenName() {
         return minecraft.screen == null ? "world" : minecraft.screen.getClass().getName();
     }
-{% if features.command_palette %}
+{% if features.dev_core %}
 
     @Override
     public boolean openCommandPalette() {
@@ -740,7 +740,7 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
 {% endif %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.command_palette %}
+{% if features.dev_core %}
 
     @Override
     public void setCommandPaletteInput(String command) {
@@ -750,7 +750,7 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
         palette.setInputForAutomation(command);
     }
 {% endif %}
-{% if features.command_palette %}
+{% if features.dev_core %}
 
     @Override
     public void submitCommandPalette() {
@@ -760,7 +760,7 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
         palette.submitInputForAutomation();
     }
 {% endif %}
-{% if features.command_palette %}
+{% if features.dev_core %}
 
     @Override
     public void executeCommandPalette(String command) {
@@ -778,13 +778,13 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
         }
         var press = new net.minecraftforge.client.event.ScreenEvent.KeyPressed.Pre(
                 screen, keyCode, 0, modifiers);
-{% if features.keyboard_profiles %}
+{% if features.dev_core %}
         ca.teamdman.sfm.client.handler.SFMDynamicKeyBindingHandler.onScreenKeyPressed(press);
 {% endif %}
         SFM.LOGGER.info("SFM_PUPPET_SCREEN_KEY key={} modifiers={} consumed={}",
                 keyCode, modifiers, press.isCanceled());
         if (!press.isCanceled()) screen.keyPressed(keyCode, 0, modifiers);
-{% if features.keyboard_profiles %}
+{% if features.dev_core %}
         ca.teamdman.sfm.client.handler.SFMDynamicKeyBindingHandler.onKey(
                 new net.minecraftforge.client.event.InputEvent.Key(
                         keyCode, 0, GLFW.GLFW_PRESS, modifiers));
@@ -794,12 +794,12 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
         if (releaseScreen != null) {
             var release = new net.minecraftforge.client.event.ScreenEvent.KeyReleased.Pre(
                     releaseScreen, keyCode, 0, modifiers);
-{% if features.keyboard_profiles %}
+{% if features.dev_core %}
             ca.teamdman.sfm.client.handler.SFMDynamicKeyBindingHandler.onScreenKeyReleased(release);
 {% endif %}
             if (!release.isCanceled()) releaseScreen.keyReleased(keyCode, 0, modifiers);
         }
-{% if features.keyboard_profiles %}
+{% if features.dev_core %}
         ca.teamdman.sfm.client.handler.SFMDynamicKeyBindingHandler.onKey(
                 new net.minecraftforge.client.event.InputEvent.Key(
                         keyCode, 0, GLFW.GLFW_RELEASE, modifiers));
@@ -821,7 +821,7 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
                 character,
                 modifiers
         );
-{% if features.keyboard_profiles %}
+{% if features.dev_core %}
         ca.teamdman.sfm.client.handler.SFMDynamicKeyBindingHandler.onScreenCharacterTyped(event);
 {% endif %}
         SFM.LOGGER.info("SFM_PUPPET_SCREEN_CHARACTER codepoint={} modifiers={} consumed={}",
@@ -830,7 +830,7 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
             throw new IllegalStateException("Screen rejected typed character " + (int) character);
         }
     }
-{% if features.command_palette %}
+{% if features.dev_core %}
 
     @Override
     public void exerciseCommandPaletteViewport() {
@@ -840,9 +840,9 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
         palette.exerciseSuggestionViewportForAutomation();
     }
 {% endif %}
-{% if features.workspace_panels and features.workspace_widget_hosts and features.client_actions and features.terminal_server_lifecycle and features.workspace_panel_measurement %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% if features.dev_core and features.dev_119 %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
 
     @Override
     public void assertFormerTerminalStartButtonRoutesToTerminal() {
@@ -872,9 +872,9 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
 {% endif %}
 {% endif %}
 {% endif %}
-{% if features.workspace_panels and features.workspace_widget_hosts and features.client_actions and features.terminal_server_lifecycle and features.workspace_panel_measurement %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% if features.dev_core and features.dev_119 %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
 
     @Override
     public boolean isFormerTerminalStartButtonRoutingReady() {
@@ -884,7 +884,7 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
 {% endif %}
 {% endif %}
 {% endif %}
-{% if features.command_palette %}
+{% if features.dev_core %}
 
     @Override
     public void assertActionChoice(List<String> expectedCommands) {
@@ -899,7 +899,7 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
         }
     }
 {% endif %}
-{% if features.command_palette %}
+{% if features.dev_core %}
 
     @Override
     public void clickActionChoice(String command) {
@@ -909,7 +909,7 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
         palette.clickChoiceForAutomation(command);
     }
 {% endif %}
-{% if features.workspace_panels and features.workspace_stack_controls and features.workspace_panel_metadata and features.workspace_panel_measurement and features.workspace_focus_tracking %}
+{% if features.dev_core and features.dev_explorer_editor and features.dev_119 %}
 
     @Override
     public void assertWorkspaceState(
@@ -957,7 +957,7 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
         }
     }
 {% endif %}
-{% if features.workspace_panels and features.workspace_panel_lookup and features.workspace_panel_measurement %}
+{% if features.dev_core and features.dev_119 %}
 
     @Override
     public void assertWorkspacePanelExtentComparison(
@@ -994,7 +994,7 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
         }
     }
 {% endif %}
-{% if features.workspace_panels and features.workspace_panel_lookup and features.workspace_panel_measurement %}
+{% if features.dev_core and features.dev_119 %}
 
     @Override
     public void assertWorkspacePanelInstancesDistinct(int firstPanelIndex, int secondPanelIndex) {
@@ -1015,9 +1015,9 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
         }
     }
 {% endif %}
-{% if features.workspace_panels and features.workspace_widget_hosts and features.client_actions %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% if features.dev_core and features.dev_119 %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
 
     @Override
     public void openTerminal() {
@@ -1027,9 +1027,9 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
 {% endif %}
 {% endif %}
 {% endif %}
-{% if features.workspace_panels and features.workspace_widget_hosts and features.client_actions and features.terminal_repl_actions %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% if features.dev_core and features.dev_119 %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
 
     @Override
     public void executeTerminal(String command) {
@@ -1039,9 +1039,9 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
 {% endif %}
 {% endif %}
 {% endif %}
-{% if features.workspace_panels and features.workspace_widget_hosts and features.client_actions %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% if features.dev_core and features.dev_119 %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
 
     @Override
     public void cancelTerminal() {
@@ -1051,9 +1051,9 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
 {% endif %}
 {% endif %}
 {% endif %}
-{% if features.workspace_panels and features.workspace_widget_hosts and features.client_actions and features.terminal_server_lifecycle and features.workspace_panel_measurement %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% if features.dev_core and features.dev_119 %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
 
     @Override
     public void restartRustTerminalServer() {
@@ -1073,9 +1073,9 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
 {% endif %}
 {% endif %}
 {% endif %}
-{% if features.workspace_panels and features.workspace_widget_hosts and features.client_actions and features.terminal_server_lifecycle and features.workspace_panel_measurement %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% if features.dev_core and features.dev_119 %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
 
     @Override
     public void startRustTerminalThroughUi() {
@@ -1099,9 +1099,9 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
 {% endif %}
 {% endif %}
 {% endif %}
-{% if features.workspace_panels and features.workspace_widget_hosts and features.client_actions and features.terminal_keyboard_input %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% if features.dev_core and features.dev_119 %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
 
     @Override
     public void typeTerminalText(String text) {
@@ -1115,9 +1115,9 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
 {% endif %}
 {% endif %}
 {% endif %}
-{% if features.workspace_panels and features.workspace_widget_hosts and features.client_actions and features.terminal_clipboard %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% if features.dev_core and features.dev_119 %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
 
     @Override
     public void pasteTerminalText(String text) {
@@ -1126,9 +1126,9 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
 {% endif %}
 {% endif %}
 {% endif %}
-{% if features.workspace_panels and features.workspace_widget_hosts and features.client_actions and features.terminal_clipboard %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% if features.dev_core and features.dev_119 %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
 
     @Override
     public SFMTerminalInteractionPuppetProbe.TextRange locateTerminalText(String exactText) {
@@ -1137,9 +1137,9 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
 {% endif %}
 {% endif %}
 {% endif %}
-{% if features.workspace_panels and features.workspace_widget_hosts and features.client_actions and features.terminal_clipboard %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% if features.dev_core and features.dev_119 %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
 
     @Override
     public SFMTerminalInteractionPuppetProbe.Observation observeTerminalInteraction(
@@ -1152,9 +1152,9 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
 {% endif %}
 {% endif %}
 {% endif %}
-{% if features.workspace_panels and features.workspace_widget_hosts and features.client_actions and features.terminal_clipboard %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% if features.dev_core and features.dev_119 %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
 
     @Override
     public void dragTerminalRange(
@@ -1182,9 +1182,9 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
 {% endif %}
 {% endif %}
 {% endif %}
-{% if features.workspace_panels and features.workspace_widget_hosts and features.client_actions and features.terminal_clipboard %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% if features.dev_core and features.dev_119 %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
 
     @Override
     public void copyTerminalSelection(boolean rightClick) {
@@ -1202,9 +1202,9 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
 {% endif %}
 {% endif %}
 {% endif %}
-{% if features.workspace_panels and features.workspace_widget_hosts and features.client_actions and features.terminal_clipboard %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% if features.dev_core and features.dev_119 %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
 
     @Override
     public String terminalClipboard() {
@@ -1213,9 +1213,9 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
 {% endif %}
 {% endif %}
 {% endif %}
-{% if features.workspace_panels and features.workspace_widget_hosts and features.client_actions and features.terminal_clipboard and features.terminal_paste_confirmation %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% if features.dev_core and features.dev_119 %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
 
     @Override
     public void pasteTerminalTextByRightClick(String text) {
@@ -1225,9 +1225,9 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
 {% endif %}
 {% endif %}
 {% endif %}
-{% if features.workspace_panels and features.workspace_widget_hosts and features.client_actions and features.terminal_clipboard and features.terminal_paste_confirmation %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% if features.dev_core and features.dev_119 %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
 
     @Override
     public boolean isTerminalPasteWarningOpen() {
@@ -1236,9 +1236,9 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
 {% endif %}
 {% endif %}
 {% endif %}
-{% if features.workspace_panels and features.workspace_widget_hosts and features.client_actions and features.terminal_clipboard and features.terminal_paste_confirmation %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% if features.dev_core and features.dev_119 %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
 
     @Override
     public String terminalPasteWarningText() {
@@ -1250,9 +1250,9 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
 {% endif %}
 {% endif %}
 {% endif %}
-{% if features.workspace_panels and features.workspace_widget_hosts and features.client_actions and features.terminal_clipboard and features.terminal_paste_confirmation %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% if features.dev_core and features.dev_119 %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
 
     @Override
     public boolean terminalPasteWarningCancelFocused() {
@@ -1264,9 +1264,9 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
 {% endif %}
 {% endif %}
 {% endif %}
-{% if features.workspace_panels and features.workspace_widget_hosts and features.client_actions %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% if features.dev_core and features.dev_119 %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
 
     @Override
     public boolean terminalContentHasExactLine(String line) {
@@ -1277,9 +1277,9 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
 {% endif %}
 {% endif %}
 {% endif %}
-{% if features.workspace_panels and features.workspace_widget_hosts and features.client_actions and features.terminal_clipboard %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% if features.dev_core and features.dev_119 %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
 
     @Override
     public void writeTerminalInteractionEvidence(String artifactName, String evidence) {
@@ -1305,9 +1305,9 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
 {% endif %}
 {% endif %}
 {% endif %}
-{% if features.workspace_panels and features.workspace_widget_hosts and features.client_actions %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% if features.dev_core and features.dev_119 %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
 
     @Override
     public void writeTerminalContent(String artifactName, String requiredText, String forbiddenText) {
@@ -1363,9 +1363,9 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
 {% endif %}
 {% endif %}
 {% endif %}
-{% if features.workspace_panels and features.workspace_widget_hosts and features.client_actions %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% if features.dev_core and features.dev_119 %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
 
     @Override
     public void assertTerminalPushEvidence(String artifactName, boolean reconnectExpected) {
@@ -1392,9 +1392,9 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
 {% endif %}
 {% endif %}
 {% endif %}
-{% if features.workspace_panels and features.workspace_widget_hosts and features.client_actions and features.terminal_properties and features.workspace_panel_lookup %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% if features.dev_core and features.dev_119 %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
 
     @Override
     public boolean assertTerminalPropertiesEvidence(
@@ -1580,9 +1580,9 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
         }
         return false;
     }
-{% if features.workspace_panels and features.workspace_widget_hosts and features.client_actions and features.terminal_properties %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% if features.dev_core and features.dev_119 %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
 
     private void reportTerminalPropertiesWait(String artifactName, String state) {
         String identified = artifactName + " " + state;
@@ -1593,9 +1593,9 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
 {% endif %}
 {% endif %}
 {% endif %}
-{% if features.workspace_panels and features.workspace_widget_hosts and features.client_actions and features.terminal_properties %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% if features.dev_core and features.dev_119 %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
 
     @Override
     public boolean clickTerminalPropertiesControl(String operation) {
@@ -1668,9 +1668,9 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
             );
         }
     }
-{% if features.workspace_panels and features.workspace_widget_hosts and features.client_actions and features.terminal_properties %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% if features.dev_core and features.dev_119 %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
 
     private static void assertTerminalProperty(
             String axis,
@@ -1687,9 +1687,9 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
 {% endif %}
 {% endif %}
 {% endif %}
-{% if features.workspace_panels and features.workspace_widget_hosts and features.client_actions and features.terminal_properties %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% if features.dev_core and features.dev_119 %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
 
     private static void assertTerminalMode(String axis, String expected, boolean automatic) {
         String actual = automatic ? "auto" : "manual";
@@ -1700,9 +1700,9 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
 {% endif %}
 {% endif %}
 {% endif %}
-{% if features.workspace_panels and features.workspace_widget_hosts and features.client_actions and features.terminal_presentation_actions and features.workspace_panel_measurement %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% if features.dev_core and features.dev_119 %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
 
     @Override
     public void assertTerminalPresentationEvidence(
@@ -1867,9 +1867,9 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
 {% endif %}
 {% endif %}
 {% endif %}
-{% if features.workspace_panels and features.workspace_widget_hosts and features.client_actions and features.terminal_presentation_actions and features.workspace_panel_measurement %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% if features.dev_core and features.dev_119 %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
 
     @Override
     public void selectTerminalPresentationThroughUi(boolean rendererAxis, String optionId) {
@@ -1941,9 +1941,9 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
      * {@code line:...} assertion searches trimmed terminal rows instead, so
      * a literal echoed in the prompt command is not mistaken for output.
      */
-{% if features.workspace_panels and features.workspace_widget_hosts and features.client_actions %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% if features.dev_core and features.dev_119 %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
     private static boolean containsTerminalAssertionText(String content, String assertionText) {
         if (assertionText.startsWith("line:")) {
             String assertedLine = assertionText.substring("line:".length()).strip();
@@ -1954,9 +1954,9 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
 {% endif %}
 {% endif %}
 {% endif %}
-{% if features.workspace_panels and features.workspace_widget_hosts and features.client_actions and features.terminal_focus_gestures and features.workspace_panel_measurement %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% if features.dev_core and features.dev_119 %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
 
     @Override
     public void clickTerminal() {
@@ -1970,9 +1970,9 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
 {% endif %}
 {% endif %}
 {% endif %}
-{% if features.workspace_panels and features.workspace_widget_hosts and features.client_actions and features.terminal_focus_gestures and features.workspace_panel_measurement %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% if features.dev_core and features.dev_119 %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
 
     @Override
     public void dragTerminal() {
@@ -1992,9 +1992,9 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
 {% endif %}
 {% endif %}
 {% endif %}
-{% if features.workspace_panels and features.workspace_widget_hosts and features.client_actions %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% if features.dev_core and features.dev_119 %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
 
     @Override
     public void resizeTerminal(int columns, int rows) {
@@ -2003,9 +2003,9 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
 {% endif %}
 {% endif %}
 {% endif %}
-{% if features.workspace_panels and features.workspace_widget_hosts and features.client_actions and features.terminal_focus_gestures and features.workspace_panel_measurement %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% if features.dev_core and features.dev_119 %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
 
     @Override
     public void scrollTerminal(double delta) {
@@ -2017,9 +2017,9 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
 {% endif %}
 {% endif %}
 {% endif %}
-{% if features.workspace_panels and features.workspace_widget_hosts and features.client_actions and features.terminal_keyboard_input %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% if features.dev_core and features.dev_119 %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
 
     @Override
     public void pressTerminalKey(int keyCode) {
@@ -2028,9 +2028,9 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
 {% endif %}
 {% endif %}
 {% endif %}
-{% if features.workspace_panels and features.workspace_widget_hosts and features.client_actions and features.terminal_keyboard_input %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% if features.dev_core and features.dev_119 %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
 
     @Override
     public void pressTerminalKey(int keyCode, int modifiers) {
@@ -2043,9 +2043,9 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
 {% endif %}
 {% endif %}
 {% endif %}
-{% if features.workspace_panels and features.workspace_widget_hosts and features.client_actions and features.terminal_keyboard_input %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% if features.dev_core and features.dev_119 %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
 
     @Override
     public void pressTerminalKeyDirect(int keyCode, int modifiers) {
@@ -2054,21 +2054,21 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
 {% endif %}
 {% endif %}
 {% endif %}
-{% if features.file_explorer and features.workspace_panels %}
+{% if features.dev_explorer_editor and features.dev_core %}
 
     @Override
     public void pressFileExplorerKey(int keyCode) {
         requireFileExplorerPanel().keyPressed(keyCode, 0, 0);
     }
 {% endif %}
-{% if features.file_explorer and features.workspace_panels %}
+{% if features.dev_explorer_editor and features.dev_core %}
 
     @Override
     public void setFileExplorerSnapshot(SFMFileExplorerSnapshot snapshot) {
         requireFileExplorerPanel().acceptSnapshot(snapshot);
     }
 {% endif %}
-{% if features.file_explorer and features.workspace_panels %}
+{% if features.dev_explorer_editor and features.dev_core %}
 
     @Override
     public boolean isFileExplorerOpen() {
@@ -2080,7 +2080,7 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
         }
     }
 {% endif %}
-{% if features.file_explorer and features.workspace_panels %}
+{% if features.dev_explorer_editor and features.dev_core %}
 
     @Override
     public void deliverFileExplorerDropFixture() {
@@ -2096,7 +2096,7 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
         minecraft.screen.onFilesDrop(List.of(fixture));
     }
 {% endif %}
-{% if features.file_explorer and features.workspace_panels and features.workspace_panel_lookup and features.workspace_panel_measurement and features.workspace_focus_tracking %}
+{% if features.dev_explorer_editor and features.dev_core and features.dev_119 %}
 
     @Override
     public void clickFileExplorerRow(int visibleRowIndex) {
@@ -2119,7 +2119,7 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
         multiplexer.mouseClicked(mouseX, mouseY, GLFW.GLFW_MOUSE_BUTTON_LEFT);
     }
 {% endif %}
-{% if features.file_explorer and features.workspace_panels and features.workspace_panel_lookup and features.workspace_panel_measurement and features.workspace_focus_tracking %}
+{% if features.dev_explorer_editor and features.dev_core and features.dev_119 %}
 
     @Override
     public void assertFileExplorerWorkspace(
@@ -2174,7 +2174,7 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
         }
     }
 {% endif %}
-{% if features.file_explorer and features.workspace_panels and features.workspace_panel_lookup and features.workspace_panel_measurement and features.workspace_focus_tracking %}
+{% if features.dev_explorer_editor and features.dev_core and features.dev_119 %}
 
     @Override
     public void assertFileExplorerPreviewFocus(boolean previewFocused) {
@@ -2197,7 +2197,7 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
         }
     }
 {% endif %}
-{% if features.file_explorer and features.workspace_panels %}
+{% if features.dev_explorer_editor and features.dev_core %}
 
     private SFMScreenMultiplexer requireFileExplorerMultiplexer() {
         if (!(minecraft.screen instanceof SFMScreenMultiplexer multiplexer)) {
@@ -2206,9 +2206,9 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
         return multiplexer;
     }
 {% endif %}
-{% if features.workspace_panels and features.workspace_widget_hosts and features.client_actions %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% if features.dev_core and features.dev_119 %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
 
     private SFMTerminalPanel requireTerminalPanel() {
         SFMScreenMultiplexer multiplexer = requireTerminalMultiplexer();
@@ -2218,9 +2218,9 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
 {% endif %}
 {% endif %}
 {% endif %}
-{% if features.workspace_panels and features.workspace_widget_hosts and features.client_actions %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% if features.dev_core and features.dev_119 %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
 
     private SFMScreenPanelBounds terminalBounds(SFMScreenMultiplexer multiplexer) {
         SFMTerminalPanel panel = requireTerminalPanel();
@@ -2233,9 +2233,9 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
 {% endif %}
 {% endif %}
 {% endif %}
-{% if features.workspace_panels and features.workspace_widget_hosts and features.client_actions %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% if features.dev_core and features.dev_119 %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
 
     private SFMScreenMultiplexer requireTerminalMultiplexer() {
         if (minecraft.screen instanceof SFMScreenMultiplexer multiplexer) return multiplexer;
@@ -2244,7 +2244,7 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
 {% endif %}
 {% endif %}
 {% endif %}
-{% if features.file_explorer and features.workspace_panels %}
+{% if features.dev_explorer_editor and features.dev_core %}
 
     private SFMFileExplorerPanel requireFileExplorerPanel() {
         if (minecraft.screen instanceof SFMFileExplorerScreen screen) return screen.panel();
@@ -2259,7 +2259,7 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
     }
 {% endif %}
 {% when "1.20", "1.20.1" %}
-{% if features.command_palette %}
+{% if features.dev_core %}
 
     @Override
     public void executeCommandPalette(String command) {
@@ -2269,8 +2269,8 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
         palette.executeCommandForAutomation(command);
     }
 {% endif %}
-{% if features.workspace_panels %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
+{% if features.dev_core %}
 
     @Override
     public void openTerminal() {
@@ -2279,8 +2279,8 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
     }
 {% endif %}
 {% endif %}
-{% if features.workspace_panels and features.terminal_repl_actions %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
+{% if features.dev_core %}
 
     @Override
     public void executeTerminal(String command) {
@@ -2289,8 +2289,8 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
     }
 {% endif %}
 {% endif %}
-{% if features.workspace_panels %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
+{% if features.dev_core %}
 
     @Override
     public void cancelTerminal() {
@@ -2299,8 +2299,8 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
     }
 {% endif %}
 {% endif %}
-{% if features.workspace_panels %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
+{% if features.dev_core %}
 
     @Override
     public void restartRustTerminalServer() {
@@ -2315,8 +2315,8 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
     }
 {% endif %}
 {% endif %}
-{% if features.workspace_panels %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
+{% if features.dev_core %}
 
     @Override
     public void typeTerminalText(String text) {
@@ -2329,8 +2329,8 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
     }
 {% endif %}
 {% endif %}
-{% if features.workspace_panels %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
+{% if features.dev_core %}
 
     @Override
     public void pasteTerminalText(String text) {
@@ -2338,8 +2338,8 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
     }
 {% endif %}
 {% endif %}
-{% if features.workspace_panels %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
+{% if features.dev_core %}
 
     @Override
     public void writeTerminalContent(String artifactName, String requiredText, String forbiddenText) {
@@ -2376,8 +2376,8 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
     }
 {% endif %}
 {% endif %}
-{% if features.workspace_panels and features.terminal_focus_gestures %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
+{% if features.dev_core %}
 
     @Override
     public void clickTerminal() {
@@ -2390,8 +2390,8 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
     }
 {% endif %}
 {% endif %}
-{% if features.workspace_panels and features.terminal_focus_gestures %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
+{% if features.dev_core %}
 
     @Override
     public void dragTerminal() {
@@ -2410,8 +2410,8 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
     }
 {% endif %}
 {% endif %}
-{% if features.workspace_panels %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
+{% if features.dev_core %}
 
     @Override
     public void resizeTerminal(int columns, int rows) {
@@ -2419,8 +2419,8 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
     }
 {% endif %}
 {% endif %}
-{% if features.workspace_panels and features.terminal_focus_gestures %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
+{% if features.dev_core %}
 
     @Override
     public void scrollTerminal(double delta) {
@@ -2431,8 +2431,8 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
     }
 {% endif %}
 {% endif %}
-{% if features.workspace_panels %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
+{% if features.dev_core %}
 
     @Override
     public void pressTerminalKey(int keyCode) {
@@ -2440,8 +2440,8 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
     }
 {% endif %}
 {% endif %}
-{% if features.workspace_panels %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
+{% if features.dev_core %}
 
     @Override
     public void pressTerminalKey(int keyCode, int modifiers) {
@@ -2453,8 +2453,8 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
     }
 {% endif %}
 {% endif %}
-{% if features.workspace_panels %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
+{% if features.dev_core %}
 
     @Override
     public void pressTerminalKeyDirect(int keyCode, int modifiers) {
@@ -2462,28 +2462,28 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
     }
 {% endif %}
 {% endif %}
-{% if features.legacy_file_explorer and features.workspace_panels %}
+{% if features.dev_legacy_review and features.dev_core %}
 
     @Override
     public void pressFileExplorerKey(int keyCode) {
         requireFileExplorerPanel().keyPressed(keyCode, 0, 0);
     }
 {% endif %}
-{% if features.legacy_file_explorer and features.workspace_panels %}
+{% if features.dev_legacy_review and features.dev_core %}
 
     @Override
     public void setFileExplorerSnapshot(SFMFileExplorerSnapshot snapshot) {
         requireFileExplorerPanel().acceptSnapshot(snapshot);
     }
 {% endif %}
-{% if features.legacy_file_explorer and features.workspace_panels %}
+{% if features.dev_legacy_review and features.dev_core %}
 
     @Override
     public void openFileExplorer(SFMFileExplorerSource source) {
         minecraft.setScreen(SFMFileExplorerWorkspace.create(minecraft.screen, source));
     }
 {% endif %}
-{% if features.legacy_file_explorer and features.workspace_panels %}
+{% if features.dev_legacy_review and features.dev_core %}
 
     @Override
     public boolean isFileExplorerOpen() {
@@ -2495,7 +2495,7 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
         }
     }
 {% endif %}
-{% if features.legacy_file_explorer and features.workspace_panels %}
+{% if features.dev_legacy_review and features.dev_core %}
 
     @Override
     public void deliverFileExplorerDropFixture() {
@@ -2511,7 +2511,7 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
         minecraft.screen.onFilesDrop(List.of(fixture));
     }
 {% endif %}
-{% if features.legacy_file_explorer and features.workspace_panels %}
+{% if features.dev_legacy_review and features.dev_core %}
 
     @Override
     public void clickFileExplorerRow(int visibleRowIndex) {
@@ -2534,7 +2534,7 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
         multiplexer.mouseClicked(mouseX, mouseY, GLFW.GLFW_MOUSE_BUTTON_LEFT);
     }
 {% endif %}
-{% if features.legacy_file_explorer and features.workspace_panels %}
+{% if features.dev_legacy_review and features.dev_core %}
 
     @Override
     public void assertFileExplorerWorkspace(
@@ -2585,7 +2585,7 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
         }
     }
 {% endif %}
-{% if features.legacy_file_explorer and features.workspace_panels %}
+{% if features.dev_legacy_review and features.dev_core %}
 
     private SFMScreenMultiplexer requireFileExplorerMultiplexer() {
         if (!(minecraft.screen instanceof SFMScreenMultiplexer multiplexer)) {
@@ -2594,8 +2594,8 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
         return multiplexer;
     }
 {% endif %}
-{% if features.workspace_panels %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
+{% if features.dev_core %}
 
     private SFMTerminalPanel requireTerminalPanel() {
         return requireTerminalMultiplexer().panels().stream()
@@ -2606,8 +2606,8 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
     }
 {% endif %}
 {% endif %}
-{% if features.workspace_panels %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
+{% if features.dev_core %}
 
     private SFMScreenPanelBounds terminalBounds(SFMScreenMultiplexer multiplexer) {
         SFMTerminalPanel panel = requireTerminalPanel();
@@ -2619,8 +2619,8 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
     }
 {% endif %}
 {% endif %}
-{% if features.workspace_panels %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
+{% if features.dev_core %}
 
     private SFMScreenMultiplexer requireTerminalMultiplexer() {
         if (minecraft.screen instanceof SFMScreenMultiplexer multiplexer) return multiplexer;
@@ -2628,7 +2628,7 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
     }
 {% endif %}
 {% endif %}
-{% if features.legacy_file_explorer and features.workspace_panels %}
+{% if features.dev_legacy_review and features.dev_core %}
 
     private SFMFileExplorerPanel requireFileExplorerPanel() {
         if (minecraft.screen instanceof SFMFileExplorerScreen screen) return screen.panel();
@@ -2643,7 +2643,7 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
     }
 {% endif %}
 {% when "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1" %}
-{% if features.command_palette %}
+{% if features.dev_core %}
 
     @Override
     public void executeCommandPalette(String command) {
@@ -2653,8 +2653,8 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
         palette.executeCommandForAutomation(command);
     }
 {% endif %}
-{% if features.workspace_panels %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
+{% if features.dev_core %}
 
     @Override
     public void openTerminal() {
@@ -2663,8 +2663,8 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
     }
 {% endif %}
 {% endif %}
-{% if features.workspace_panels and features.terminal_repl_actions %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
+{% if features.dev_core %}
 
     @Override
     public void executeTerminal(String command) {
@@ -2673,8 +2673,8 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
     }
 {% endif %}
 {% endif %}
-{% if features.workspace_panels %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
+{% if features.dev_core %}
 
     @Override
     public void cancelTerminal() {
@@ -2683,8 +2683,8 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
     }
 {% endif %}
 {% endif %}
-{% if features.workspace_panels %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
+{% if features.dev_core %}
 
     @Override
     public void restartRustTerminalServer() {
@@ -2699,8 +2699,8 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
     }
 {% endif %}
 {% endif %}
-{% if features.workspace_panels %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
+{% if features.dev_core %}
 
     @Override
     public void typeTerminalText(String text) {
@@ -2713,8 +2713,8 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
     }
 {% endif %}
 {% endif %}
-{% if features.workspace_panels %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
+{% if features.dev_core %}
 
     @Override
     public void pasteTerminalText(String text) {
@@ -2722,8 +2722,8 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
     }
 {% endif %}
 {% endif %}
-{% if features.workspace_panels %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
+{% if features.dev_core %}
 
     @Override
     public void writeTerminalContent(String artifactName, String requiredText, String forbiddenText) {
@@ -2760,8 +2760,8 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
     }
 {% endif %}
 {% endif %}
-{% if features.workspace_panels and features.terminal_focus_gestures %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
+{% if features.dev_core %}
 
     @Override
     public void clickTerminal() {
@@ -2774,8 +2774,8 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
     }
 {% endif %}
 {% endif %}
-{% if features.workspace_panels and features.terminal_focus_gestures %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
+{% if features.dev_core %}
 
     @Override
     public void dragTerminal() {
@@ -2794,8 +2794,8 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
     }
 {% endif %}
 {% endif %}
-{% if features.workspace_panels %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
+{% if features.dev_core %}
 
     @Override
     public void resizeTerminal(int columns, int rows) {
@@ -2803,8 +2803,8 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
     }
 {% endif %}
 {% endif %}
-{% if features.workspace_panels and features.terminal_focus_gestures %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
+{% if features.dev_core %}
 
     @Override
     @ca.teamdman.sfm.common.util.MCVersionDependentBehaviour
@@ -2816,8 +2816,8 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
     }
 {% endif %}
 {% endif %}
-{% if features.workspace_panels %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
+{% if features.dev_core %}
 
     @Override
     public void pressTerminalKey(int keyCode) {
@@ -2825,8 +2825,8 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
     }
 {% endif %}
 {% endif %}
-{% if features.workspace_panels %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
+{% if features.dev_core %}
 
     @Override
     public void pressTerminalKey(int keyCode, int modifiers) {
@@ -2838,8 +2838,8 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
     }
 {% endif %}
 {% endif %}
-{% if features.workspace_panels %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
+{% if features.dev_core %}
 
     @Override
     public void pressTerminalKeyDirect(int keyCode, int modifiers) {
@@ -2847,28 +2847,28 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
     }
 {% endif %}
 {% endif %}
-{% if features.legacy_file_explorer and features.workspace_panels %}
+{% if features.dev_legacy_review and features.dev_core %}
 
     @Override
     public void pressFileExplorerKey(int keyCode) {
         requireFileExplorerPanel().keyPressed(keyCode, 0, 0);
     }
 {% endif %}
-{% if features.legacy_file_explorer and features.workspace_panels %}
+{% if features.dev_legacy_review and features.dev_core %}
 
     @Override
     public void setFileExplorerSnapshot(SFMFileExplorerSnapshot snapshot) {
         requireFileExplorerPanel().acceptSnapshot(snapshot);
     }
 {% endif %}
-{% if features.legacy_file_explorer and features.workspace_panels %}
+{% if features.dev_legacy_review and features.dev_core %}
 
     @Override
     public void openFileExplorer(SFMFileExplorerSource source) {
         minecraft.setScreen(SFMFileExplorerWorkspace.create(minecraft.screen, source));
     }
 {% endif %}
-{% if features.legacy_file_explorer and features.workspace_panels %}
+{% if features.dev_legacy_review and features.dev_core %}
 
     @Override
     public boolean isFileExplorerOpen() {
@@ -2880,7 +2880,7 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
         }
     }
 {% endif %}
-{% if features.legacy_file_explorer and features.workspace_panels %}
+{% if features.dev_legacy_review and features.dev_core %}
 
     @Override
     public void deliverFileExplorerDropFixture() {
@@ -2896,7 +2896,7 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
         minecraft.screen.onFilesDrop(List.of(fixture));
     }
 {% endif %}
-{% if features.legacy_file_explorer and features.workspace_panels %}
+{% if features.dev_legacy_review and features.dev_core %}
 
     @Override
     public void clickFileExplorerRow(int visibleRowIndex) {
@@ -2919,7 +2919,7 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
         multiplexer.mouseClicked(mouseX, mouseY, GLFW.GLFW_MOUSE_BUTTON_LEFT);
     }
 {% endif %}
-{% if features.legacy_file_explorer and features.workspace_panels %}
+{% if features.dev_legacy_review and features.dev_core %}
 
     @Override
     public void assertFileExplorerWorkspace(
@@ -2970,7 +2970,7 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
         }
     }
 {% endif %}
-{% if features.legacy_file_explorer and features.workspace_panels %}
+{% if features.dev_legacy_review and features.dev_core %}
 
     private SFMScreenMultiplexer requireFileExplorerMultiplexer() {
         if (!(minecraft.screen instanceof SFMScreenMultiplexer multiplexer)) {
@@ -2979,8 +2979,8 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
         return multiplexer;
     }
 {% endif %}
-{% if features.workspace_panels %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
+{% if features.dev_core %}
 
     private SFMTerminalPanel requireTerminalPanel() {
         return requireTerminalMultiplexer().panels().stream()
@@ -2991,8 +2991,8 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
     }
 {% endif %}
 {% endif %}
-{% if features.workspace_panels %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
+{% if features.dev_core %}
 
     private SFMScreenPanelBounds terminalBounds(SFMScreenMultiplexer multiplexer) {
         SFMTerminalPanel panel = requireTerminalPanel();
@@ -3004,8 +3004,8 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
     }
 {% endif %}
 {% endif %}
-{% if features.workspace_panels %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
+{% if features.dev_core %}
 
     private SFMScreenMultiplexer requireTerminalMultiplexer() {
         if (minecraft.screen instanceof SFMScreenMultiplexer multiplexer) return multiplexer;
@@ -3013,7 +3013,7 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
     }
 {% endif %}
 {% endif %}
-{% if features.legacy_file_explorer and features.workspace_panels %}
+{% if features.dev_legacy_review and features.dev_core %}
 
     private SFMFileExplorerPanel requireFileExplorerPanel() {
         if (minecraft.screen instanceof SFMFileExplorerScreen screen) return screen.panel();
@@ -3028,7 +3028,7 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
     }
 {% endif %}
 {% when "26.1.2" %}
-{% if features.command_palette %}
+{% if features.dev_core %}
 
     @Override
     public void executeCommandPalette(String command) {
@@ -3038,8 +3038,8 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
         palette.executeCommandForAutomation(command);
     }
 {% endif %}
-{% if features.workspace_panels %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
+{% if features.dev_core %}
 
     @Override
     public void openTerminal() {
@@ -3048,8 +3048,8 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
     }
 {% endif %}
 {% endif %}
-{% if features.workspace_panels and features.terminal_repl_actions %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
+{% if features.dev_core %}
 
     @Override
     public void executeTerminal(String command) {
@@ -3058,8 +3058,8 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
     }
 {% endif %}
 {% endif %}
-{% if features.workspace_panels %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
+{% if features.dev_core %}
 
     @Override
     public void cancelTerminal() {
@@ -3068,8 +3068,8 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
     }
 {% endif %}
 {% endif %}
-{% if features.workspace_panels %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
+{% if features.dev_core %}
 
     @Override
     public void restartRustTerminalServer() {
@@ -3084,8 +3084,8 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
     }
 {% endif %}
 {% endif %}
-{% if features.workspace_panels %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
+{% if features.dev_core %}
 
     @Override
     public void typeTerminalText(String text) {
@@ -3098,8 +3098,8 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
     }
 {% endif %}
 {% endif %}
-{% if features.workspace_panels %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
+{% if features.dev_core %}
 
     @Override
     public void pasteTerminalText(String text) {
@@ -3107,8 +3107,8 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
     }
 {% endif %}
 {% endif %}
-{% if features.workspace_panels %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
+{% if features.dev_core %}
 
     @Override
     public void writeTerminalContent(String artifactName, String requiredText, String forbiddenText) {
@@ -3145,8 +3145,8 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
     }
 {% endif %}
 {% endif %}
-{% if features.workspace_panels and features.terminal_focus_gestures %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
+{% if features.dev_core %}
 
     @Override
     public void clickTerminal() {
@@ -3159,8 +3159,8 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
     }
 {% endif %}
 {% endif %}
-{% if features.workspace_panels and features.terminal_focus_gestures %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
+{% if features.dev_core %}
 
     @Override
     public void dragTerminal() {
@@ -3179,8 +3179,8 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
     }
 {% endif %}
 {% endif %}
-{% if features.workspace_panels %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
+{% if features.dev_core %}
 
     @Override
     public void resizeTerminal(int columns, int rows) {
@@ -3188,8 +3188,8 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
     }
 {% endif %}
 {% endif %}
-{% if features.workspace_panels and features.terminal_focus_gestures %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
+{% if features.dev_core %}
 
     @Override
     @ca.teamdman.sfm.common.util.MCVersionDependentBehaviour
@@ -3201,8 +3201,8 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
     }
 {% endif %}
 {% endif %}
-{% if features.workspace_panels %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
+{% if features.dev_core %}
 
     @Override
     public void pressTerminalKey(int keyCode) {
@@ -3210,8 +3210,8 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
     }
 {% endif %}
 {% endif %}
-{% if features.workspace_panels %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
+{% if features.dev_core %}
 
     @Override
     public void pressTerminalKey(int keyCode, int modifiers) {
@@ -3223,8 +3223,8 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
     }
 {% endif %}
 {% endif %}
-{% if features.workspace_panels %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
+{% if features.dev_core %}
 
     @Override
     public void pressTerminalKeyDirect(int keyCode, int modifiers) {
@@ -3232,28 +3232,28 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
     }
 {% endif %}
 {% endif %}
-{% if features.legacy_file_explorer and features.workspace_panels %}
+{% if features.dev_legacy_review and features.dev_core %}
 
     @Override
     public void pressFileExplorerKey(int keyCode) {
         requireFileExplorerPanel().keyPressed(keyCode, 0, 0);
     }
 {% endif %}
-{% if features.legacy_file_explorer and features.workspace_panels %}
+{% if features.dev_legacy_review and features.dev_core %}
 
     @Override
     public void setFileExplorerSnapshot(SFMFileExplorerSnapshot snapshot) {
         requireFileExplorerPanel().acceptSnapshot(snapshot);
     }
 {% endif %}
-{% if features.legacy_file_explorer and features.workspace_panels %}
+{% if features.dev_legacy_review and features.dev_core %}
 
     @Override
     public void openFileExplorer(SFMFileExplorerSource source) {
         minecraft.setScreen(SFMFileExplorerWorkspace.create(minecraft.screen, source));
     }
 {% endif %}
-{% if features.legacy_file_explorer and features.workspace_panels %}
+{% if features.dev_legacy_review and features.dev_core %}
 
     @Override
     public boolean isFileExplorerOpen() {
@@ -3265,7 +3265,7 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
         }
     }
 {% endif %}
-{% if features.legacy_file_explorer and features.workspace_panels %}
+{% if features.dev_legacy_review and features.dev_core %}
 
     @Override
     public void deliverFileExplorerDropFixture() {
@@ -3281,7 +3281,7 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
         minecraft.screen.onFilesDrop(List.of(fixture));
     }
 {% endif %}
-{% if features.legacy_file_explorer and features.workspace_panels %}
+{% if features.dev_legacy_review and features.dev_core %}
 
     @Override
     public void clickFileExplorerRow(int visibleRowIndex) {
@@ -3304,7 +3304,7 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
         multiplexer.mouseClicked(leftButtonEvent(mouseX, mouseY), false);
     }
 {% endif %}
-{% if features.legacy_file_explorer and features.workspace_panels %}
+{% if features.dev_legacy_review and features.dev_core %}
 
     @Override
     public void assertFileExplorerWorkspace(
@@ -3355,7 +3355,7 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
         }
     }
 {% endif %}
-{% if features.legacy_file_explorer and features.workspace_panels %}
+{% if features.dev_legacy_review and features.dev_core %}
 
     private SFMScreenMultiplexer requireFileExplorerMultiplexer() {
         if (!(minecraft.screen instanceof SFMScreenMultiplexer multiplexer)) {
@@ -3364,8 +3364,8 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
         return multiplexer;
     }
 {% endif %}
-{% if features.workspace_panels %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
+{% if features.dev_core %}
 
     private SFMTerminalPanel requireTerminalPanel() {
         return requireTerminalMultiplexer().panels().stream()
@@ -3376,8 +3376,8 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
     }
 {% endif %}
 {% endif %}
-{% if features.workspace_panels %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
+{% if features.dev_core %}
 
     private SFMScreenPanelBounds terminalBounds(SFMScreenMultiplexer multiplexer) {
         SFMTerminalPanel panel = requireTerminalPanel();
@@ -3389,8 +3389,8 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
     }
 {% endif %}
 {% endif %}
-{% if features.workspace_panels %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
+{% if features.dev_core %}
 
     private SFMScreenMultiplexer requireTerminalMultiplexer() {
         if (minecraft.screen instanceof SFMScreenMultiplexer multiplexer) return multiplexer;
@@ -3398,7 +3398,7 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
     }
 {% endif %}
 {% endif %}
-{% if features.legacy_file_explorer and features.workspace_panels %}
+{% if features.dev_legacy_review and features.dev_core %}
 
     private SFMFileExplorerPanel requireFileExplorerPanel() {
         if (minecraft.screen instanceof SFMFileExplorerScreen screen) return screen.panel();
@@ -3973,7 +3973,7 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
     }
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.workspace_panels and features.workspace_panel_lookup and features.workspace_panel_measurement %}
+{% if features.dev_core and features.dev_119 %}
 
     @Override
     public boolean clickWorkspacePanel(int panelIndex) {
@@ -3994,7 +3994,7 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
     }
 {% endif %}
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1" %}
-{% if features.workspace_panels %}
+{% if features.dev_core %}
 
     @Override
     public boolean clickWorkspacePanel(int panelIndex) {
@@ -4011,7 +4011,7 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
     }
 {% endif %}
 {% when "26.1.2" %}
-{% if features.workspace_panels %}
+{% if features.dev_core %}
 
     @Override
     public boolean clickWorkspacePanel(int panelIndex) {
@@ -4028,7 +4028,7 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
     }
 {% endif %}
 {% endcase %}
-{% if features.timeline_panels and features.workspace_panels %}
+{% if features.dev_core %}
 
     @Override
     public void openFalsifiedInventoryTimeline() {
@@ -4038,28 +4038,28 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
         ));
     }
 {% endif %}
-{% if features.timeline_panels and features.workspace_panels %}
+{% if features.dev_core %}
 
     @Override
     public void seekFalsifiedInventoryTimeline(int timestep) {
         requireFalsifiedInventoryTimeline().seek(timestep);
     }
 {% endif %}
-{% if features.timeline_panels and features.workspace_panels %}
+{% if features.dev_core %}
 
     @Override
     public void seekFalsifiedInventoryKeyframePosition(double position) {
         requireFalsifiedInventoryTimeline().seekKeyframePosition(position);
     }
 {% endif %}
-{% if features.timeline_panels and features.workspace_panels %}
+{% if features.dev_core %}
 
     @Override
     public void seekFalsifiedInventoryElapsedTicks(double ticks) {
         requireFalsifiedInventoryTimeline().seekElapsedTicks(ticks);
     }
 {% endif %}
-{% if features.timeline_panels and features.workspace_panels %}
+{% if features.dev_core %}
 
     @Override
     public void jumpFalsifiedInventoryKeyframe(int direction) {
@@ -4068,7 +4068,7 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
 {% endif %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4", "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1" %}
-{% if features.timeline_panels and features.workspace_panels %}
+{% if features.dev_core %}
 
     @Override
     public void dragFalsifiedInventoryTimeline(int fromTimestep, int toTimestep) {
@@ -4089,7 +4089,7 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
     }
 {% endif %}
 {% when "26.1.2" %}
-{% if features.timeline_panels and features.workspace_panels %}
+{% if features.dev_core %}
 
     @Override
     public void dragFalsifiedInventoryTimeline(int fromTimestep, int toTimestep) {
@@ -4110,7 +4110,7 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
     }
 {% endif %}
 {% endcase %}
-{% if features.timeline_panels and features.workspace_panels %}
+{% if features.dev_core %}
 
     private SFMTimelinePanel requireFalsifiedInventoryTimeline() {
         if (!(minecraft.screen instanceof SFMScreenMultiplexer multiplexer)) {
@@ -4147,7 +4147,7 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
         buttons.get(1).onPress(new net.minecraft.client.input.KeyEvent(257, 0, 0));
 {% endcase %}
     }
-{% if features.workspace_panels %}
+{% if features.dev_core %}
 
     @Override
     public void openColorInput(boolean toSide) {
@@ -4162,7 +4162,7 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
         else minecraft.setScreen(SFMScreenMultiplexer.create(minecraft.screen, panel));
     }
 {% endif %}
-{% if features.workspace_panels %}
+{% if features.dev_core %}
 
     @Override
     public void setColorInputHueSaturation(double hue, double saturation) {
@@ -4172,7 +4172,7 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
                 field.y() + (1D - saturation) * (field.height() - 1D));
     }
 {% endif %}
-{% if features.workspace_panels %}
+{% if features.dev_core %}
 
     @Override
     public void setColorInputValue(double value) {
@@ -4180,7 +4180,7 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
         clickWorkspace(slider.x() + value * (slider.width() - 1D), slider.y() + slider.height() / 2D);
     }
 {% endif %}
-{% if features.workspace_panels %}
+{% if features.dev_core %}
 
     @Override
     public void adjustColorInputChannel(int channel, int direction, int clicks) {
@@ -4194,7 +4194,7 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
         for (int i = 0; i < clicks; i++) clickWorkspace(x, y);
     }
 {% endif %}
-{% if features.workspace_panels %}
+{% if features.dev_core %}
 
     @Override
     public void selectColorInputRecent(int index) {
@@ -4204,7 +4204,7 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
         clickWorkspace(recents.x() + index * (size + 4) + size / 2D, recents.y() + size / 2D);
     }
 {% endif %}
-{% if features.workspace_panels %}
+{% if features.dev_core %}
 
     @Override public void resetColorInput() { clickRect(requireColorInput().layout().reset()); }
 
@@ -4214,7 +4214,7 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
                 rgbaOrder ? SFMArgbColor.HexOrder.RGBA : SFMArgbColor.HexOrder.ARGB);
     }
 {% endif %}
-{% if features.workspace_panels %}
+{% if features.dev_core %}
 
     @Override
     public void confirmColorInput() {
@@ -4223,7 +4223,7 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
         if (panel.confirmedResult() == null) throw new IllegalStateException("Colour input did not confirm a typed result");
     }
 {% endif %}
-{% if features.workspace_panels %}
+{% if features.dev_core %}
 
     private SFMColorInputPanel requireColorInput() {
         if (!(minecraft.screen instanceof SFMScreenMultiplexer multiplexer)) {
@@ -4234,7 +4234,7 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
                 .orElseThrow(() -> new IllegalStateException("Workspace has no colour input panel"));
     }
 {% endif %}
-{% if features.workspace_panels %}
+{% if features.dev_core %}
 
     private void clickRect(SFMColorInputPanelLayout.Rect rect) {
         clickWorkspace(rect.x() + rect.width() / 2D, rect.y() + rect.height() / 2D);
@@ -4242,7 +4242,7 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
 {% endif %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4", "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1" %}
-{% if features.workspace_panels %}
+{% if features.dev_core %}
 
     private void clickWorkspace(double x, double y) {
         if (!(minecraft.screen instanceof SFMScreenMultiplexer multiplexer)) {
@@ -4253,7 +4253,7 @@ final class SFMGamePuppetMinecraftRuntime implements ISFMGamePuppetRuntime {
     }
 {% endif %}
 {% when "26.1.2" %}
-{% if features.workspace_panels %}
+{% if features.dev_core %}
 
     private void clickWorkspace(double x, double y) {
         if (!(minecraft.screen instanceof SFMScreenMultiplexer multiplexer)) {

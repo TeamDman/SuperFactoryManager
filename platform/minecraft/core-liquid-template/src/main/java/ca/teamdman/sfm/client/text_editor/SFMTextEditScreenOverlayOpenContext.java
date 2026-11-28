@@ -1,4 +1,4 @@
-{% project_file_if features.editor_overlay_push %}
+{% project_file_if features.dev_core %}
 package ca.teamdman.sfm.client.text_editor;
 
 import ca.teamdman.sfm.common.label.LabelPositionHolder;

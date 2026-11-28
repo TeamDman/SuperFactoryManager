@@ -1,10 +1,10 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_actions and features.release_review %}
+{% project_file_if features.dev_core and features.dev_119 %}
 package ca.teamdman.sfm.client.action;
 
 import ca.teamdman.sfm.client.review.release_review.SFMReleaseReviewKernel;
-{% if features.context_actions and features.editor_document_panels %}
-{% if features.workspace_panel_actions or features.workspace_focus_tracking or features.workspace_panel_reopening or features.workspace_toast_path_actions and features.workspace_notifications %}
+{% if features.dev_119 and features.dev_explorer_editor %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.review.release_review.SFMReleaseReviewEditorCapture;
 {% endif %}
 {% endif %}
@@ -12,16 +12,16 @@ import ca.teamdman.sfm.client.review.release_review.SFMReleaseReviewRuntime;
 import ca.teamdman.sfm.client.review.release_review.SFMReleaseReviewV1;
 import ca.teamdman.sfm.client.explorer.SFMPath;
 import ca.teamdman.sfm.client.explorer.SFMPathExpression;
-{% if features.workspace_panels %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.screen.workspace.SFMScreenMultiplexer;
 {% endif %}
-{% if features.workspace_panels and features.workspace_panel_reopening and features.file_explorer %}
+{% if features.dev_core and features.dev_119 and features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.screen.workspace.SFMExplorerScreenType;
 {% endif %}
-{% if features.workspace_panel_actions and features.workspace_panel_reopening and features.file_explorer %}
+{% if features.dev_119 and features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.screen.workspace.SFMPanelReopenRecipe;
 {% endif %}
-{% if features.workspace_panel_actions and features.workspace_panel_reopening and features.file_explorer %}
+{% if features.dev_119 and features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.screen.workspace.SFMScreenPanel;
 {% endif %}
 import net.minecraft.resources.ResourceLocation;
@@ -39,12 +39,12 @@ import java.util.Locale;
 import java.util.Optional;
 
 /** Ordinary palette actions for the explicit-path portable release-review runtime. */
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
 public final class SFMReleaseReviewAction implements SFMClientAction<SFMClientActionContext>, SFMClientActionCompletion {
 {% else %}
 public final class SFMReleaseReviewAction implements SFMClientAction<SFMClientActionContext> {
 {% endif %}
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
     @Override public Optional<java.util.List<SFMPaletteCandidate>> argumentCandidates(String command, int argumentStart,
             int cursor, SFMClientActionContext context) { return Optional.empty(); }
 
@@ -73,7 +73,7 @@ public final class SFMReleaseReviewAction implements SFMClientAction<SFMClientAc
         return path.toString();
     }
 
-{% if features.workspace_panels and features.workspace_panel_reopening and features.file_explorer %}
+{% if features.dev_core and features.dev_119 and features.dev_explorer_editor %}
     /** Primary review presentation: an ordinary Explorer rooted at the mountable review file. */
     public static SFMExplorerScreenType.Recipe mountedExplorerRecipe(Path path) {
         return new SFMExplorerScreenType.Recipe(
@@ -160,14 +160,14 @@ public final class SFMReleaseReviewAction implements SFMClientAction<SFMClientAc
                 return SFMClientActionAvailability.unavailable(
                         SFMClientActionContext.ORIGINATING_HOST_CHANGED.getComponent());
             }
-{% if features.workspace_panel_actions and features.workspace_panel_reopening and features.file_explorer %}
-{% if features.workspace_directional_opening %}
+{% if features.dev_119 and features.dev_explorer_editor %}
+{% if features.dev_explorer_editor %}
 {% else %}
             if ((kind == Kind.CREATE_WORKING_TREE || kind == Kind.OPEN_VIEW || kind == Kind.OPEN_READ_ONLY_VIEW) && context.originatingHost() instanceof SFMScreenMultiplexer) {
                 return SFMClientActionAvailability.unavailable(Component.literal("Review view opening requires workspace directional opening from a workspace"));
             }
 {% endif %}
-{% if features.workspace_stack_controls %}
+{% if features.dev_explorer_editor %}
 {% else %}
             if ((kind == Kind.CREATE_WORKING_TREE || kind == Kind.OPEN_VIEW || kind == Kind.OPEN_READ_ONLY_VIEW) && !(context.originatingHost() instanceof SFMScreenMultiplexer)) {
                 return SFMClientActionAvailability.unavailable(Component.literal("Review view opening requires workspace stack controls from this host"));
@@ -178,8 +178,8 @@ public final class SFMReleaseReviewAction implements SFMClientAction<SFMClientAc
                 return SFMClientActionAvailability.unavailable(Component.literal("Review view opening requires file Explorer, panel actions and reopening"));
             }
 {% endif %}
-{% if features.context_actions and features.editor_document_panels %}
-{% if features.workspace_panel_actions or features.workspace_focus_tracking or features.workspace_panel_reopening or features.workspace_toast_path_actions and features.workspace_notifications %}
+{% if features.dev_119 and features.dev_explorer_editor %}
+{% if features.dev_119 %}
             if (kind == Kind.COMMENT_CREATE
                     && (!(context.originatingHost() instanceof SFMScreenMultiplexer)
                     || context.originatingPanelId() == null
@@ -197,7 +197,7 @@ public final class SFMReleaseReviewAction implements SFMClientAction<SFMClientAc
                 return SFMClientActionAvailability.unavailable(Component.literal("Review comment capture requires editor panels, context actions and exact panel access"));
             }
 {% endif %}
-{% if features.workspace_panels and features.workspace_panel_reopening and features.workspace_panel_actions or features.workspace_lifecycle or features.workspace_notifications %}
+{% if features.dev_119 %}
             if (SFMReviewWorkQueueControls.isQueueKind(kind)) {
                 var available = SFMReviewLensSetAction.capture(context);
                 if (!available.isAvailable()) return SFMClientActionAvailability.unavailable(available.unavailableReason());
@@ -301,14 +301,14 @@ public final class SFMReleaseReviewAction implements SFMClientAction<SFMClientAc
     @Override
     public int execute(SFMClientActionContext target, CommandContext<SFMClientActionSource> context)
             throws CommandSyntaxException {
-{% if features.workspace_panel_actions and features.workspace_panel_reopening and features.file_explorer %}
-{% if features.workspace_directional_opening %}
+{% if features.dev_119 and features.dev_explorer_editor %}
+{% if features.dev_explorer_editor %}
 {% else %}
             if ((kind == Kind.CREATE_WORKING_TREE || kind == Kind.OPEN_VIEW || kind == Kind.OPEN_READ_ONLY_VIEW) && target.originatingHost() instanceof SFMScreenMultiplexer) {
                 throw new SimpleCommandExceptionType(Component.literal("Review view opening requires workspace directional opening from a workspace")).create();
             }
 {% endif %}
-{% if features.workspace_stack_controls %}
+{% if features.dev_explorer_editor %}
 {% else %}
             if ((kind == Kind.CREATE_WORKING_TREE || kind == Kind.OPEN_VIEW || kind == Kind.OPEN_READ_ONLY_VIEW) && !(target.originatingHost() instanceof SFMScreenMultiplexer)) {
                 throw new SimpleCommandExceptionType(Component.literal("Review view opening requires workspace stack controls from this host")).create();
@@ -319,8 +319,8 @@ public final class SFMReleaseReviewAction implements SFMClientAction<SFMClientAc
                 throw new SimpleCommandExceptionType(Component.literal("Review view opening requires file Explorer, panel actions and reopening")).create();
             }
 {% endif %}
-{% if features.context_actions and features.editor_document_panels %}
-{% if features.workspace_panel_actions or features.workspace_focus_tracking or features.workspace_panel_reopening or features.workspace_toast_path_actions and features.workspace_notifications %}
+{% if features.dev_119 and features.dev_explorer_editor %}
+{% if features.dev_119 %}
 {% else %}
             if (kind == Kind.COMMENT_CREATE) {
                 throw new SimpleCommandExceptionType(Component.literal("Review comment capture requires editor panels, context actions and exact panel access")).create();
@@ -331,7 +331,7 @@ public final class SFMReleaseReviewAction implements SFMClientAction<SFMClientAc
                 throw new SimpleCommandExceptionType(Component.literal("Review comment capture requires editor panels, context actions and exact panel access")).create();
             }
 {% endif %}
-{% if features.workspace_panels and features.workspace_panel_reopening and features.workspace_panel_actions or features.workspace_lifecycle or features.workspace_notifications %}
+{% if features.dev_119 %}
 {% else %}
             if (SFMReviewWorkQueueControls.isQueueKind(kind)) {
                 throw new SimpleCommandExceptionType(Component.literal("Review work navigation requires workspace reopening and live continuation support")).create();
@@ -340,7 +340,7 @@ public final class SFMReleaseReviewAction implements SFMClientAction<SFMClientAc
         SFMReleaseReviewRuntime runtime = SFMReleaseReviewRuntime.get();
         try {
             return switch (kind) {
-{% if features.workspace_panel_actions and features.workspace_panel_reopening and features.file_explorer %}
+{% if features.dev_119 and features.dev_explorer_editor %}
                 case CREATE_WORKING_TREE -> {
                     var continuation = SFMClientActionContinuation.capture(target);
                     yield SFMReleaseReviewCreateRuntime.queue(new SFMReleaseReviewCreateRuntime.Request(
@@ -382,7 +382,7 @@ public final class SFMReleaseReviewAction implements SFMClientAction<SFMClientAc
                     boolean writable = kind == Kind.OPEN || kind == Kind.OPEN_VIEW;
                     yield queueOpen(target, path, writable, context.getSource()::sendFeedback, continuation -> {
                         if (kind != Kind.OPEN_VIEW && kind != Kind.OPEN_READ_ONLY_VIEW) return;
-{% if features.workspace_panel_actions and features.workspace_panel_reopening and features.file_explorer %}
+{% if features.dev_119 and features.dev_explorer_editor %}
                         SFMPanelReopenRecipe recipe = mountedExplorerRecipe(path);
                         SFMScreenPanel panel = recipe.reopen();
                         OpenPanelAction.Direction direction = continuation.originatingHost() instanceof SFMScreenMultiplexer
@@ -465,8 +465,8 @@ public final class SFMReleaseReviewAction implements SFMClientAction<SFMClientAc
                         target, kind, kind == Kind.SELECT
                                 ? Optional.of(StringArgumentType.getString(context, "unit")) : Optional.empty(),
                         context.getSource()::sendFeedback) ? 1 : 0;
-{% if features.context_actions and features.editor_document_panels %}
-{% if features.workspace_panel_actions or features.workspace_focus_tracking or features.workspace_panel_reopening or features.workspace_toast_path_actions and features.workspace_notifications %}
+{% if features.dev_119 and features.dev_explorer_editor %}
+{% if features.dev_119 %}
                 case COMMENT_CREATE -> {
                     SFMScreenMultiplexer workspace = (SFMScreenMultiplexer) target.originatingHost();
                     SFMReleaseReviewEditorCapture.Capture capture = SFMReleaseReviewEditorCapture.capture(
@@ -541,7 +541,7 @@ public final class SFMReleaseReviewAction implements SFMClientAction<SFMClientAc
             java.util.function.Consumer<Component> feedback,
             java.util.function.Consumer<SFMClientActionContext> afterOpen
     ) {
-{% if features.workspace_panel_actions %}
+{% if features.dev_119 %}
         var continuation = SFMClientActionContinuation.capture(target);
 {% else %}
         var continuationIsCurrent = target.originatingHostIsCurrent();
@@ -549,7 +549,7 @@ public final class SFMReleaseReviewAction implements SFMClientAction<SFMClientAc
         var runtime = SFMReleaseReviewRuntime.get();
         var normalized = path.toAbsolutePath().normalize();
         var previousReview = runtime.snapshot();
-{% if features.workspace_panels and features.workspace_panel_reopening and features.workspace_panel_actions or features.workspace_lifecycle or features.workspace_notifications %}
+{% if features.dev_119 %}
         var previousExplorers = captureReopenedExplorers(target, normalized, previousReview.openEpoch());
 {% endif %}
         var pending = runtime.openAsync(normalized, writable);
@@ -577,7 +577,7 @@ public final class SFMReleaseReviewAction implements SFMClientAction<SFMClientAc
                     writable ? " writable" : " read-only"));
             ca.teamdman.sfm.client.explorer.SFMExplorerRuntime.get().mountedFileChanged(
                     ca.teamdman.sfm.client.explorer.SFMPath.fromNative(normalized));
-{% if features.workspace_panel_actions %}
+{% if features.dev_119 %}
             if (!continuation.isCurrent()) {
 {% else %}
             if (!continuationIsCurrent.getAsBoolean()) {
@@ -586,10 +586,10 @@ public final class SFMReleaseReviewAction implements SFMClientAction<SFMClientAc
                 return;
             }
             try {
-{% if features.workspace_panels and features.workspace_panel_reopening and features.workspace_panel_actions or features.workspace_lifecycle or features.workspace_notifications %}
+{% if features.dev_119 %}
                 for (var captured : previousExplorers) captured.rebind(current.openEpoch(), status::complete);
 {% endif %}
-{% if features.workspace_panel_actions %}
+{% if features.dev_119 %}
                 afterOpen.accept(continuation.context());
 {% else %}
                 afterOpen.accept(target);
@@ -601,7 +601,7 @@ public final class SFMReleaseReviewAction implements SFMClientAction<SFMClientAc
         return 1;
     }
 
-{% if features.workspace_panels and features.workspace_panel_reopening and features.workspace_panel_actions or features.workspace_lifecycle or features.workspace_notifications %}
+{% if features.dev_119 %}
     private record ReopenedExplorer(
             SFMClientActionContinuation continuation,
             ca.teamdman.sfm.client.screen.explorer.SFMExplorerPanel explorer,

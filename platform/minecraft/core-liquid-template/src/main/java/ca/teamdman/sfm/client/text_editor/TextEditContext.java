@@ -225,7 +225,7 @@ public record TextEditContext(
                 line.insert(gapIndex, text);
             }
         });
-{% if features.editor_v2_cursor_advance %}
+{% if features.dev_core %}
         ArrayDeque<Cursor> advancedCursors = new ArrayDeque<>();
         for (Cursor cursor : multiCursor().cursors()) {
             IntList lineCarets = caretsByLine.get(cursor.head().lineIndex());

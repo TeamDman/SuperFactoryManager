@@ -1,12 +1,12 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.explorer_compaction and features.workspace_panel_actions %}
+{% project_file_if features.dev_119 %}
 package ca.teamdman.sfm.client.screen.explorer;
 
 import ca.teamdman.sfm.client.action.SFMExplorerCompactAction.Kind;
 import ca.teamdman.sfm.client.explorer.*;
 import ca.teamdman.sfm.client.explorer.lazy.*;
 import ca.teamdman.sfm.client.screen.workspace.*;
-{% if features.workspace_panel_reopening %}
+{% if features.dev_119 %}
 import net.minecraft.resources.ResourceLocation;
 {% endif %}
 import org.junit.jupiter.api.Test;
@@ -60,7 +60,7 @@ class SFMExplorerCompactPanelTests {
         one.panel.resized(null, new SFMScreenPanelBounds(0, 0, 300, 240));
         assertEquals(before, one.session.snapshot().rowSelection());
     }
-{% if features.workspace_panel_reopening %}
+{% if features.dev_119 %}
     @Test void clipboardPresetAndTypedReopenPreservePreferencesWithoutSharedMutation() {
         var one = fixture();
         var catalog = new SFMPanelReopenCatalog();
@@ -82,7 +82,7 @@ class SFMExplorerCompactPanelTests {
     }
 {% endif %}
 
-{% if features.command_palette and features.clipboard_action_commands %}
+{% if features.dev_core and features.dev_119 %}
     @Test void compactRowContextRetainsTerminalIdentityAndOffersExecutableLocalActions() {
         var one = fixture();
         var row = one.panel.model().state(BOUNDS).projection().rows().get(0);

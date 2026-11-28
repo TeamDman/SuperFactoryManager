@@ -1,9 +1,9 @@
-{% project_file_if features.game_puppet_runtime %}
+{% project_file_if features.dev_core %}
 package ca.teamdman.sfm.gametest.puppet.definition;
 
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4", "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1", "26.1.2" %}
-{% if features.game_puppet_runtime %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.gametest.puppet.SFMGamePuppet;
 import ca.teamdman.sfm.gametest.puppet.SFMGamePuppetHelper;
 import ca.teamdman.sfm.properties.SFMProperties;

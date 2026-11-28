@@ -34,7 +34,7 @@ public class SideResolveDirectionGameTest extends SFMGameTestDefinition {
     @Override
     public String template() {
 
-{% if features.gametest_infrastructure_invariants %}
+{% if features.dev_core %}
         return SFMDirections.DIRECTIONS_WITHOUT_NULL.length + "x2x1";
 {% else %}
         return SFMDirections.DIRECTIONS_WITHOUT_NULL.length + "x1x1";
@@ -47,7 +47,7 @@ public class SideResolveDirectionGameTest extends SFMGameTestDefinition {
         Direction[] directions = SFMDirections.DIRECTIONS_WITHOUT_NULL;
         for (int i = 0; i < directions.length; i++) {
             Direction dir = directions[i];
-{% if features.gametest_infrastructure_invariants %}
+{% if features.dev_core %}
             BlockPos pos = new BlockPos(i, 2, 0);
 {% else %}
             BlockPos pos = new BlockPos(i, 1, 0);
@@ -60,7 +60,7 @@ public class SideResolveDirectionGameTest extends SFMGameTestDefinition {
         // Now resolve all Side variants for each observer
         for (int i = 0; i < directions.length; i++) {
             Direction facing = directions[i];
-{% if features.gametest_infrastructure_invariants %}
+{% if features.dev_core %}
             BlockPos pos = new BlockPos(i, 2, 0);
 {% else %}
             BlockPos pos = new BlockPos(i, 1, 0);

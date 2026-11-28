@@ -1,5 +1,5 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.editor_async_save and features.editor_documents and features.release_review %}
+{% project_file_if features.dev_119 and features.dev_explorer_editor %}
 package ca.teamdman.sfm.client.review.release_review;
 
 import org.junit.jupiter.api.Test;

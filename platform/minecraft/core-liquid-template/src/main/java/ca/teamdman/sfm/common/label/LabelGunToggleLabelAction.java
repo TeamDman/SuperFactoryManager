@@ -17,7 +17,7 @@ public record LabelGunToggleLabelAction(
 ) implements LabelGunPlan {
     @Override
     public void run() {
-{% if features.computercraft %}
+{% if features.dev_core %}
         LabelGunActions.toggle(level, gunStack, msg.pos(), msg.isContiguousModifierActive());
 {% else %}
         // if any missing label, make all blocks have label, otherwise remove label from all those blocks

@@ -1,4 +1,4 @@
-{% project_file_if features.workspace_panels %}
+{% project_file_if features.dev_core %}
 package ca.teamdman.sfm.client.screen.workspace;
 
 import org.junit.jupiter.api.Test;
@@ -98,7 +98,7 @@ class SFMWorkspaceLayoutTests {
         assertSame(left, layout.panel(leftId));
         assertFalse(layout.remove(thirdId));
     }
-{% if features.workspace_layout_focus_fix %}
+{% if features.dev_119 %}
 
     @Test
     void removingTheFinalPanelLeavesAnEmptySafeLayout() {
@@ -181,7 +181,7 @@ class SFMWorkspaceLayoutTests {
         assertEquals(leftId, layout.panels().get(0).id());
         assertEquals(rightId, layout.panels().get(1).id());
     }
-{% if features.workspace_stack_controls %}
+{% if features.dev_explorer_editor %}
 
     @Test
     void focusedOpenPushesIntoTheFocusedSlotAndTraversalVisitsEveryEntry() {
@@ -205,7 +205,7 @@ class SFMWorkspaceLayoutTests {
     }
 {% else %}
 {% endif %}
-{% if features.workspace_stack_controls %}
+{% if features.dev_explorer_editor %}
 
     @Test
     void movingPreservesEntryIdentityAndPushesIntoTheNeighborSlot() {
@@ -223,7 +223,7 @@ class SFMWorkspaceLayoutTests {
     }
 {% else %}
 {% endif %}
-{% if features.workspace_stack_controls %}
+{% if features.dev_explorer_editor %}
 
     @Test
     void movingUsesPhysicalDirectionAndCanCreateAnEdgeSlotFromAStack() {
@@ -252,7 +252,7 @@ class SFMWorkspaceLayoutTests {
     }
 {% else %}
 {% endif %}
-{% if features.workspace_stack_controls %}
+{% if features.dev_explorer_editor %}
 
     @Test
     void directionalInsertionAroundAStackKeepsTheStackAsOneSlot() {
@@ -276,7 +276,7 @@ class SFMWorkspaceLayoutTests {
     }
 {% else %}
 {% endif %}
-{% if features.workspace_stack_controls %}
+{% if features.dev_explorer_editor %}
 
     @Test
     void contentAndScaleRotationsAreIndependentVisibleEntryAssignments() {
@@ -298,7 +298,7 @@ class SFMWorkspaceLayoutTests {
     }
 {% else %}
 {% endif %}
-{% if features.workspace_panel_metadata %}
+{% if features.dev_explorer_editor %}
 
     @Test
     void capturedPanelScaleDoesNotRetargetAfterFocusChanges() {
@@ -315,7 +315,7 @@ class SFMWorkspaceLayoutTests {
     }
 {% else %}
 {% endif %}
-{% if features.workspace_directional_resize %}
+{% if features.dev_119 %}
 
     @Test
     void directionalResizeUsesTheDeepestMatchingAxis() {
@@ -361,7 +361,7 @@ class SFMWorkspaceLayoutTests {
     }
 {% else %}
 {% endif %}
-{% if features.workspace_directional_resize %}
+{% if features.dev_119 %}
 
     @Test
     void directionalResizeSearchesOutwardButIsUnavailableAtTheOuterEdge() {
@@ -397,7 +397,7 @@ class SFMWorkspaceLayoutTests {
     }
 {% else %}
 {% endif %}
-{% if features.workspace_directional_resize %}
+{% if features.dev_119 %}
 
     @Test
     void repeatedResizeStopsAtMinimumAndNeighborInverseRestoresTheAllocation() {
@@ -422,7 +422,7 @@ class SFMWorkspaceLayoutTests {
     }
 {% else %}
 {% endif %}
-{% if features.workspace_directional_resize %}
+{% if features.dev_119 %}
 
     @Test
     void threeTrackResizeChangesOnlyTheAdjacentPairAndDoesNotDrift() {
@@ -454,7 +454,7 @@ class SFMWorkspaceLayoutTests {
     }
 {% else %}
 {% endif %}
-{% if features.workspace_directional_resize and features.workspace_stack_controls %}
+{% if features.dev_119 and features.dev_explorer_editor %}
 
     @Test
     void resizingAStackPreservesItsEntriesActiveLeafAndFocus() {
@@ -487,7 +487,7 @@ class SFMWorkspaceLayoutTests {
     }
 {% else %}
 {% endif %}
-{% if features.workspace_directional_resize %}
+{% if features.dev_119 %}
 
     @Test
     void nestedDonorCannotShrinkAnyPanelBelowTheRequestedMinimum() {
@@ -522,7 +522,7 @@ class SFMWorkspaceLayoutTests {
     }
 {% else %}
 {% endif %}
-{% if features.workspace_directional_resize and features.workspace_stack_controls %}
+{% if features.dev_119 and features.dev_explorer_editor %}
 
     @Test
     void canResizeUsesTheSameComputationWithoutMutatingLayoutState() {

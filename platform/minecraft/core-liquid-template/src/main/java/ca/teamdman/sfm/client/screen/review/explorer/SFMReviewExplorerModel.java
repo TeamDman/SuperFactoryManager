@@ -1,15 +1,15 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.release_review %}
+{% project_file_if features.dev_119 %}
 package ca.teamdman.sfm.client.screen.review.explorer;
 
-{% if features.release_review %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.review.release_review.SFMReleaseReviewCorpus;
 import ca.teamdman.sfm.client.review.release_review.SFMReleaseReviewCoverage;
 import ca.teamdman.sfm.client.review.release_review.SFMReleaseReviewKernel;
 import ca.teamdman.sfm.client.review.release_review.SFMReleaseReviewSurfaceV1;
 {% endif %}
 import ca.teamdman.sfm.client.review.release_review.SFMReleaseReviewV1;
-{% if features.release_review %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.review.release_review.SFMWorkingTreeCaptureV1;
 {% endif %}
 import ca.teamdman.sfm.client.review.session.SFMReviewSessionV1;
@@ -64,7 +64,7 @@ public final class SFMReviewExplorerModel {
             boolean missing,
             Optional<String> documentRevisionId,
             Optional<String> sha256,
-{% if features.release_review %}
+{% if features.dev_119 %}
             Optional<SFMReleaseReviewV1.Utf8Range> targetRange,
             Optional<SFMReleaseReviewSurfaceV1.Recipe> generatedSurface
 {% else %}
@@ -79,13 +79,13 @@ public final class SFMReviewExplorerModel {
             Objects.requireNonNull(documentRevisionId, "documentRevisionId");
             Objects.requireNonNull(sha256, "sha256");
             Objects.requireNonNull(targetRange, "targetRange");
-{% if features.release_review %}
+{% if features.dev_119 %}
             Objects.requireNonNull(generatedSurface, "generatedSurface");
 {% endif %}
             if (documentRevisionId.isPresent() != sha256.isPresent()) {
                 throw new IllegalArgumentException("Pinned review identity requires both revision id and SHA-256");
             }
-{% if features.release_review %}
+{% if features.dev_119 %}
             if (generatedSurface.isPresent() && (missing || documentRevisionId.isPresent() || !text.isEmpty())) {
                 throw new IllegalArgumentException("Generated review leaves must be lazy and independent of one revision");
             }
@@ -97,7 +97,7 @@ public final class SFMReviewExplorerModel {
             });
         }
 
-{% if features.release_review %}
+{% if features.dev_119 %}
         public SourceLeaf(
                 String id,
                 String title,
@@ -121,7 +121,7 @@ public final class SFMReviewExplorerModel {
                 Optional<String> documentRevisionId,
                 Optional<String> sha256
         ) {
-{% if features.release_review %}
+{% if features.dev_119 %}
             this(id, title, path, text, missing, documentRevisionId, sha256, Optional.empty(), Optional.empty());
 {% else %}
             this(id, title, path, text, missing, documentRevisionId, sha256, Optional.empty());
@@ -129,7 +129,7 @@ public final class SFMReviewExplorerModel {
         }
 
         public SourceLeaf(String id, String title, String path, String text, boolean missing) {
-{% if features.release_review %}
+{% if features.dev_119 %}
             this(id, title, path, text, missing, Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty());
 {% else %}
             this(id, title, path, text, missing, Optional.empty(), Optional.empty(), Optional.empty());
@@ -220,7 +220,7 @@ public final class SFMReviewExplorerModel {
 
     public record FileData(String path, String beforeText, String afterText) {}
 
-{% if features.release_review %}
+{% if features.dev_119 %}
     private record ReleasePair(
             String laneId,
             SFMReleaseReviewV1.ChangeOperation operation,
@@ -361,7 +361,7 @@ public final class SFMReviewExplorerModel {
         return sessionComments(session, true);
     }
 
-{% if features.release_review %}
+{% if features.dev_119 %}
     /** Complete pinned before/after plus lazy source-mapped diff projection. */
     public static SFMReviewExplorerModel releaseChanges(SFMReleaseReviewV1 review) {
         return releaseChanges(review, PathLayout.FLAT_PATHS);
@@ -824,7 +824,7 @@ public final class SFMReviewExplorerModel {
         return comments(session, Map.of(), Map.of(), Map.of(), hashtags);
     }
 
-{% if features.release_review %}
+{% if features.dev_119 %}
     /** Evaluate once per comment, not once per source row. Only exact resolved ranges are listed. */
     private static Map<String, List<Node>> documentCommentChildren(SFMReviewSessionV2 session) {
         return documentCommentChildren(session, comment ->
@@ -1557,7 +1557,7 @@ public final class SFMReviewExplorerModel {
         );
     }
 
-{% if features.release_review %}
+{% if features.dev_119 %}
     private static String releasePairGroupingKey(SFMReleaseReviewV1.ReviewUnit unit) {
         return unit.laneId() + "\u0000" + unit.pathBefore().orElse("") + "\u0000" + unit.pathAfter().orElse("");
     }
@@ -1695,7 +1695,7 @@ public final class SFMReviewExplorerModel {
         return separator < 0 ? normalized : normalized.substring(separator + 1);
     }
 
-{% if features.release_review %}
+{% if features.dev_119 %}
     private static Optional<SFMReleaseReviewSurfaceV1.FilePair> releaseSurfacePair(
             SFMReleaseReviewCorpus corpus,
             ReleasePair pair
@@ -1782,7 +1782,7 @@ public final class SFMReviewExplorerModel {
         return UUID.nameUUIDFromBytes(value.getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString();
     }
 
-{% if features.release_review %}
+{% if features.dev_119 %}
     private static Node releaseUnitLeaf(
             SFMReleaseReviewCorpus corpus,
             SFMReleaseReviewV1.ReviewUnit unit,

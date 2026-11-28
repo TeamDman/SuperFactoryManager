@@ -12,7 +12,7 @@ import ca.teamdman.sfm.common.util.SFMEnvironmentUtils;
 import ca.teamdman.sfm.common.util.SFMTranslationUtils;
 import ca.teamdman.sfml.ast.ASTBuilder;
 import ca.teamdman.sfml.ast.Program;
-{% if features.sfml_execution_side %}
+{% if features.dev_119 %}
 import ca.teamdman.sfml.ast.ProgramExecutionSide;
 {% endif %}
 import ca.teamdman.sfml.ast.ResourceIdentifier;
@@ -34,11 +34,11 @@ import org.antlr.v4.runtime.CommonTokenStream;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
-{% if features.sfml_execution_side %}
+{% if features.dev_119 %}
 import java.util.HashMap;
 {% endif %}
 import java.util.List;
-{% if features.sfml_execution_side %}
+{% if features.dev_119 %}
 import java.util.Map;
 {% endif %}
 import java.util.Objects;
@@ -77,7 +77,7 @@ public class ProgramBuilder {
     );
 
     /// Reduce duplication of effort compiling the same program over and over again
-{% if features.sfml_execution_side %}
+{% if features.dev_119 %}
     private static final WeakHashMap<String, Map<ProgramExecutionSide, CachedProgramBuildResult>> cache = new WeakHashMap<>();
 {% else %}
     private static final WeakHashMap<String, CachedProgramBuildResult> cache = new WeakHashMap<>();
@@ -95,7 +95,7 @@ public class ProgramBuilder {
     /// Indicates that the resulting program may be mutated in naughty ways that we don't want interfering with our cache.
     private boolean useCache = true;
 
-{% if features.sfml_execution_side %}
+{% if features.dev_119 %}
     /** Null means a portable syntax-only build; an actual manager supplies its logical host. */
     private @Nullable ProgramExecutionSide executionSide;
 
@@ -112,7 +112,7 @@ public class ProgramBuilder {
     /// If so, mutating the program object is a disallowed behaviour.
     public static boolean isMutationAllowed(Program program) {
 
-{% if features.sfml_execution_side %}
+{% if features.dev_119 %}
         return cache.values().stream()
                 .flatMap(bySide -> bySide.values().stream())
                 .noneMatch(cached -> cached.result().program() == program);
@@ -133,7 +133,7 @@ public class ProgramBuilder {
         return this;
     }
 
-{% if features.sfml_execution_side %}
+{% if features.dev_119 %}
     public ProgramBuilder forExecutionSide(ProgramExecutionSide side) {
         this.executionSide = Objects.requireNonNull(side, "side");
         return this;
@@ -145,7 +145,7 @@ public class ProgramBuilder {
 
         int serverConfigRevision = SFMConfig.SERVER_CONFIG.getRevision();
         if (useCache) {
-{% if features.sfml_execution_side %}
+{% if features.dev_119 %}
             Map<ProgramExecutionSide, CachedProgramBuildResult> bySide = cache.get(programString);
             @Nullable CachedProgramBuildResult cached = bySide == null ? null : bySide.get(executionSide);
 {% else %}
@@ -191,7 +191,7 @@ public class ProgramBuilder {
         if (errors.isEmpty()) {
             try {
                 program = builder.visitProgram(context);
-{% if features.sfml_execution_side %}
+{% if features.dev_119 %}
                 if (executionSide != null) {
                     program.assertCompatibleWith(executionSide);
                 }
@@ -235,7 +235,7 @@ public class ProgramBuilder {
 
         // We don't cache results with errors because the server config can change, and it affects the outcome.
         if (useCache && errors.isEmpty()) {
-{% if features.sfml_execution_side %}
+{% if features.dev_119 %}
             cache.computeIfAbsent(programString, ignored -> new HashMap<>())
                     .put(executionSide, new CachedProgramBuildResult(serverConfigRevision, programBuildResult));
 {% else %}

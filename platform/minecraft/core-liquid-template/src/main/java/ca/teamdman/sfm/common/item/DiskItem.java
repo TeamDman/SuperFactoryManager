@@ -2,7 +2,7 @@ package ca.teamdman.sfm.common.item;
 
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.tooltip_mode_override %}
+{% if features.dev_119 %}
 {% else %}
 import ca.teamdman.sfm.client.registry.SFMKeyMappings;
 {% endif %}
@@ -29,7 +29,7 @@ import ca.teamdman.sfm.common.registry.registration.SFMItems;
 import ca.teamdman.sfm.common.registry.registration.SFMPackets;
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.tooltip_mode_override %}
+{% if features.dev_119 %}
 {% else %}
 import ca.teamdman.sfm.common.util.SFMEnvironmentUtils;
 {% endif %}
@@ -37,7 +37,7 @@ import ca.teamdman.sfm.common.util.SFMEnvironmentUtils;
 import ca.teamdman.sfm.common.util.SFMEnvironmentUtils;
 {% endcase %}
 import ca.teamdman.sfm.common.util.SFMItemUtils;
-{% if features.disk_readonly_access %}
+{% if features.dev_core %}
 {% case minecraft_version %}
 {% when "1.21", "1.21.1", "26.1.2" %}
 import ca.teamdman.sfm.common.util.MCVersionDependentBehaviour;
@@ -162,7 +162,7 @@ public class DiskItem extends Item implements TooltipProvider {
 {% endcase %}
     }
 
-{% if features.disk_readonly_access or features.packet_computation %}
+{% if features.dev_core or features.dev_119 %}
     /**
 {% case minecraft_version %}
 {% when "1.21", "1.21.1", "26.1.2" %}
@@ -254,7 +254,7 @@ public class DiskItem extends Item implements TooltipProvider {
 
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.sfml_execution_side %}
+{% if features.dev_119 %}
         ProgramBuilder builder = new ProgramBuilder(programString);
         if (manager != null) {
             builder.forExecutionSide(ca.teamdman.sfml.ast.ProgramExecutionSide.SERVER);
@@ -450,7 +450,7 @@ public class DiskItem extends Item implements TooltipProvider {
 
 {% when "1.21", "1.21.1", "26.1.2" %}
 {% endcase %}
-{% if features.disk_readonly_access %}
+{% if features.dev_core %}
     /**
 {% case minecraft_version %}
 {% when "1.21", "1.21.1", "26.1.2" %}
@@ -549,7 +549,7 @@ public class DiskItem extends Item implements TooltipProvider {
 
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.tooltip_mode_override %}
+{% if features.dev_119 %}
         if (SFMItemUtils.isClientAndMoreInfoRequested()) return super.getName(stack);
 {% else %}
         if (SFMEnvironmentUtils.isClient()) {
@@ -600,7 +600,7 @@ public class DiskItem extends Item implements TooltipProvider {
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.tooltip_mode_override %}
+{% if features.dev_119 %}
         if (SFMItemUtils.isClientAndMoreInfoRequested() && !program.isEmpty()) {
 {% else %}
         if (SFMItemUtils.isClientAndMoreInfoKeyPressed() && !program.isEmpty()) {

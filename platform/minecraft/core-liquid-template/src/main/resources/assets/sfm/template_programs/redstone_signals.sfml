@@ -5,7 +5,7 @@ every redstone pulse do
     output to b
 end
 
-{% if features.redstone_live_read %}
+{% if features.dev_119 %}
 every 20 ticks do
     -- Label a lever, comparator, redstone block, or other signal source "abc".
     -- Connect it to this manager's cable network and push the labels.
@@ -25,31 +25,31 @@ every 20 ticks do
 end
 
 {% endif %}
-{% if features.redstone_live_read %}
+{% if features.dev_119 %}
 -- Labeled queries read emitted signals, not incoming neighbor power.
 -- Readings update when the source changes. Reading does not consume redstone.
-{% if features.redstone_buffer_storage %}
+{% if features.dev_119 %}
 -- redstone:: reads signal strength on world sources and stored units in buffers.
 {% else %}
 -- redstone:: reads signal strength on world sources.
 {% endif %}
 -- The redstone item is a different resource. World signals remain read-only.
 {% else %}
-{% if features.redstone_buffer_storage %}
+{% if features.dev_119 %}
 -- redstone:: reads stored units in buffers.
 {% endif %}
 {% endif %}
-{% if features.redstone_buffer_storage %}
+{% if features.dev_119 %}
 -- Experimental buffers transfer stored units and expose them to comparators.
 -- See "Buffer redstone counter (experimental)" for a counter example.
 {% endif %}
-{% if features.redstone_live_read %}
+{% if features.dev_119 %}
 -- Use SOME/EVERY to query multiple labeled sources individually:
 -- IF SOME abc HAS GT 0 redstone:: THEN ... END
 -- OVERALL adds their strengths; EACH SIDE also adds the selected face readings,
 -- including NULL's strongest-face reading. Omit sides to read each block once.
 {% endif %}
-{% if features.redstone_live_read or features.redstone_buffer_storage %}
+{% if features.dev_119 %}
 
 {% endif %}
 every 20 ticks do

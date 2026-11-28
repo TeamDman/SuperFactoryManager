@@ -1,9 +1,9 @@
-{% project_file_if features.game_puppet_runtime %}
+{% project_file_if features.dev_core %}
 package ca.teamdman.sfm.gametest.puppet;
 
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.workspace_panels %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.screen.workspace.SFMWorkspacePanelId;
 {% endif %}
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1", "26.1.2" %}
@@ -18,7 +18,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 public final class ActivePuppet {
-{% if features.client_action_services %}
+{% if features.dev_119 %}
     public final ca.teamdman.sfm.client.control.SFMActionWorkTracker externalControlWork =
             ca.teamdman.sfm.client.control.SFMClientControlLifecycle.runtime().puppetWork();
 {% endif %}
@@ -34,13 +34,13 @@ public final class ActivePuppet {
 
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.workspace_panels %}
-{% if features.terminal_properties or features.terminal_presentation_actions %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
     public final Map<SFMWorkspacePanelId, TerminalPresentationProgress> terminalPresentations =
             new HashMap<>();
 {% endif %}
 {% endif %}
-{% if features.workspace_panels and features.terminal_presentation_actions %}
+{% if features.dev_core and features.dev_119 %}
     public final Map<SFMWorkspacePanelId, Integer> terminalPresentationUiSelections =
             new HashMap<>();
 {% endif %}
@@ -48,8 +48,8 @@ public final class ActivePuppet {
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.workspace_panels %}
-{% if features.terminal_properties or features.terminal_presentation_actions %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
     public record TerminalPresentationProgress(
             String generation,
             long fullResyncFrames,
@@ -109,7 +109,7 @@ public final class ActivePuppet {
 
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.terminal_properties %}
+{% if features.dev_119 %}
     public String terminalPropertiesWaitState = "";
 {% endif %}
 

@@ -1,5 +1,5 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_frame_language %}
+{% project_file_if features.dev_119 %}
 package ca.teamdman.sfml.ast;
 
 import ca.teamdman.sfm.common.program.ProgramContext;
@@ -28,22 +28,22 @@ public record FrameTrigger(List<Label> labels, String binding, Block block) impl
         checkBudget(nodes, depth);
         for (Statement statement : block.statements()) {
             checkBudget(nodes, depth);
-{% if features.client_frame_render %}
+{% if features.dev_119 %}
             if (statement instanceof RenderImageStatement render) {
                 if (!render.binding().equalsIgnoreCase(binding)) {
                     throw new IllegalArgumentException("RENDER target must be the frame binding " + binding);
                 }
-{% if features.client_program_actions %}
+{% if features.dev_119 %}
             } else if (statement instanceof LetStatement let && let.expression() instanceof ClientValueExpression) {
 {% else %}
             } else if (statement instanceof IfStatement condition) {
 {% endif %}
-{% elsif features.client_program_actions %}
+{% elsif features.dev_119 %}
             if (statement instanceof LetStatement let && let.expression() instanceof ClientValueExpression) {
 {% else %}
             if (statement instanceof IfStatement condition) {
 {% endif %}
-{% if features.client_program_actions %}
+{% if features.dev_119 %}
                 if (let.variableName().equalsIgnoreCase(binding)) {
                     throw new IllegalArgumentException("A value binding cannot replace the frame display binding");
                 }
@@ -62,7 +62,7 @@ public record FrameTrigger(List<Label> labels, String binding, Block block) impl
 
     private static void validateBoolean(BoolExpr condition, int[] nodes, int depth) {
         checkBudget(nodes, depth);
-{% if features.client_program_actions %}
+{% if features.dev_119 %}
         if (condition instanceof BoolFrameModulo || condition instanceof BoolTrue || condition instanceof BoolFalse
             || condition instanceof BoolClientValueEquals) {
 {% else %}

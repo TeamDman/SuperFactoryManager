@@ -1,6 +1,6 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_actions and features.client_program_consent and features.confirmation_review_callbacks %}
-{% project_file_if features.workspace_panel_lookup and features.workspace_panels and features.workspace_widget_hosts %}
+{% project_file_if features.dev_core and features.dev_119 %}
+{% project_file_if features.dev_119 and features.dev_core %}
 package ca.teamdman.sfm.client.program;
 
 import ca.teamdman.sfm.client.screen.SFMConfirmationScreen;
@@ -17,7 +17,7 @@ import java.util.*;
 
 /** Explicit review only: discovery and program requests never open this panel or its confirmation. */
 public final class ClientProgramConsentsPanel implements SFMScreenPanel {
-{% if features.client_program_signing %}
+{% if features.dev_119 %}
     public enum Control { PREVIOUS, NEXT, CAPABILITY, VIEW, LIFETIME, RETRY, REVIEW, DENY, REVOKE, FORGET, STOP_ALL, RESUME, SAVE, SIGNER, TRUST_SIGNER, UNTRUST_SIGNER, SIGN_REVIEW }
 {% else %}
     public enum Control { PREVIOUS, NEXT, CAPABILITY, VIEW, LIFETIME, RETRY, REVIEW, DENY, REVOKE, FORGET, STOP_ALL, RESUME, SAVE }
@@ -27,7 +27,7 @@ public final class ClientProgramConsentsPanel implements SFMScreenPanel {
     private static final Long[] LIFETIMES = {DAY, 365 * DAY, null};
     private static final Long[] RETRIES = {null, 60_000L, DAY};
     private final ClientProgramConsentService service;
-{% if features.client_program_signing %}
+{% if features.dev_119 %}
     private final ClientProgramSignerTrustService signers;
 {% endif %}
     private final SFMPanelWidgetHost widgets = new SFMPanelWidgetHost();
@@ -39,7 +39,7 @@ public final class ClientProgramConsentsPanel implements SFMScreenPanel {
     private int capabilityIndex;
     private int lifetimeIndex = 1;
     private int retryIndex;
-{% if features.client_program_signing %}
+{% if features.dev_119 %}
     private ClientProgramIdentity signerIdentity;
     private List<String> signerChoices = List.of();
     private int signerIndex;
@@ -52,12 +52,12 @@ public final class ClientProgramConsentsPanel implements SFMScreenPanel {
     private List<FormattedCharSequence> wrappedLines = List.of();
     private int wrappedWidth = -1;
 
-{% if features.client_program_signing %}
+{% if features.dev_119 %}
     public ClientProgramConsentsPanel() { this(ClientProgramConsentRuntime.service(), ClientProgramSignerTrustRuntime.service()); }
 {% else %}
     public ClientProgramConsentsPanel() { this(ClientProgramConsentRuntime.service()); }
 {% endif %}
-{% if features.client_program_signing %}
+{% if features.dev_119 %}
     public ClientProgramConsentsPanel(ClientProgramConsentService service) {
         this(service, null);
     }
@@ -66,7 +66,7 @@ public final class ClientProgramConsentsPanel implements SFMScreenPanel {
     public ClientProgramConsentsPanel(ClientProgramConsentService service) {
 {% endif %}
         this.service = Objects.requireNonNull(service);
-{% if features.client_program_signing %}
+{% if features.dev_119 %}
         this.signers = signers;
 {% endif %}
         List<SFMPanelActionButton> ordered = new ArrayList<>();
@@ -86,7 +86,7 @@ public final class ClientProgramConsentsPanel implements SFMScreenPanel {
     }
 
     @Override public Component title() { return Component.literal("Client program consents"); }
-{% if features.workspace_widget_hosts %}
+{% if features.dev_119 %}
     @Override public Optional<SFMPanelWidgetHost> widgetHost() { return Optional.of(widgets); }
 {% endif %}
     @Override public void opened(Minecraft minecraft, SFMScreenPanelBounds bounds, SFMWorkspacePanelContext context) {
@@ -133,7 +133,7 @@ public final class ClientProgramConsentsPanel implements SFMScreenPanel {
         if (control == Control.CAPABILITY) { capabilityIndex = (capabilityIndex + 1) % capabilities.size(); return true; }
         ResourceLocation capability = capabilities.get(Math.floorMod(capabilityIndex, capabilities.size()));
         switch (control) {
-{% if features.client_program_signing %}
+{% if features.dev_119 %}
             case SIGN_REVIEW -> message = ca.teamdman.sfm.client.program.signing.ClientProgramSigningRuntime.open(identity,
                     ClientProgramConsentReview.previous(service.store(), record.orElseThrow())
                             .flatMap(ClientProgramConsentStore.Snapshot::evidence)
@@ -163,7 +163,7 @@ public final class ClientProgramConsentsPanel implements SFMScreenPanel {
         return true;
     }
 
-{% if features.client_program_signing %}
+{% if features.dev_119 %}
     private void selectSigner(ClientProgramIdentity identity) {
         if (signers == null) { message = "Signer review is unavailable in this panel."; return; }
         try {
@@ -301,7 +301,7 @@ public final class ClientProgramConsentsPanel implements SFMScreenPanel {
             nextLines.add("Capability: " + capability);
             nextLines.add("Consent: " + evaluation.consent() + " / effective: " + evaluation.effective());
             nextLines.add("Authority: " + evaluation.authority());
-{% if features.client_program_signing %}
+{% if features.dev_119 %}
             selectedSigner(identity).ifPresent(fingerprint -> {
                 nextLines.add("Selected signer: " + fingerprint);
                 nextLines.add("Signer rule scope: exact world, location, runtime and label bindings.");
@@ -355,7 +355,7 @@ public final class ClientProgramConsentsPanel implements SFMScreenPanel {
             case RETRY -> switch (retryIndex) { case 0 -> "Deny: never ask"; case 1 -> "Deny: 1 minute"; default -> "Deny: 1 day"; };
             case REVIEW -> "Review approval"; case DENY -> "Deny"; case REVOKE -> "Revoke";
             case FORGET -> "Forget program"; case STOP_ALL -> "Stop all"; case RESUME -> "Resume review"; case SAVE -> "Retry save";
-{% if features.client_program_signing %}
+{% if features.dev_119 %}
             case SIGNER -> "Next signer"; case TRUST_SIGNER -> "Trust signer"; case UNTRUST_SIGNER -> "Remove signer";
             case SIGN_REVIEW -> "Review signing";
 {% endif %}

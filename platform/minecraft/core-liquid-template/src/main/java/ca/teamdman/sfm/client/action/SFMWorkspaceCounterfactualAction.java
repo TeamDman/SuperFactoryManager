@@ -1,5 +1,5 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_actions and features.workspace_counterfactuals %}
+{% project_file_if features.dev_core and features.dev_119 %}
 package ca.teamdman.sfm.client.action;
 
 import ca.teamdman.sfm.client.explorer.SFMEntitySelector;
@@ -7,10 +7,10 @@ import ca.teamdman.sfm.client.history.SFMEpisodeContext;
 import ca.teamdman.sfm.client.history.SFMHistoryGraphRuntime;
 import ca.teamdman.sfm.client.history.workspace.SFMWorkspaceCounterfactualController;
 import ca.teamdman.sfm.client.history.workspace.SFMWorkspaceCounterfactualRuntime;
-{% if features.canvas_text_editor and features.editor_document_panels and features.workspace_panel_actions %}
+{% if features.dev_core and features.dev_explorer_editor and features.dev_119 %}
 import ca.teamdman.sfm.client.screen.history.workspace.SFMWorkspaceCounterfactualDocumentPanel;
 {% endif %}
-{% if features.workspace_panels and features.workspace_panel_lookup or features.canvas_text_editor and features.editor_document_panels and features.workspace_panel_actions %}
+{% if features.dev_core and features.dev_119 %}
 import ca.teamdman.sfm.client.screen.workspace.SFMScreenMultiplexer;
 {% endif %}
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
@@ -132,7 +132,7 @@ public final class SFMWorkspaceCounterfactualAction implements SFMClientAction<S
                 focusedEpisode(context.getSource().context()),
                 operation
         ));
-{% if features.canvas_text_editor and features.editor_document_panels and features.workspace_panel_actions %}
+{% if features.dev_core and features.dev_explorer_editor and features.dev_119 %}
         if (kind == Kind.FORK_BEFORE_SELECTION && affected > 0) closeInvokingDocument(context.getSource().context());
 {% endif %}
         return affected;
@@ -165,7 +165,7 @@ public final class SFMWorkspaceCounterfactualAction implements SFMClientAction<S
     }
 
     private static Optional<String> focusedEpisode(SFMClientActionContext context) {
-{% if features.workspace_panels and features.workspace_panel_lookup %}
+{% if features.dev_core and features.dev_119 %}
         if (!(context.originatingHost() instanceof SFMScreenMultiplexer workspace)
                 || context.originatingPanelId() == null) return Optional.empty();
         return workspace.panel(context.originatingPanelId())
@@ -177,7 +177,7 @@ public final class SFMWorkspaceCounterfactualAction implements SFMClientAction<S
 {% endif %}
     }
 
-{% if features.canvas_text_editor and features.editor_document_panels and features.workspace_panel_actions %}
+{% if features.dev_core and features.dev_explorer_editor and features.dev_119 %}
     private static void closeInvokingDocument(SFMClientActionContext context) {
         if (!(context.originatingHost() instanceof SFMScreenMultiplexer workspace)
                 || context.originatingPanelId() == null) return;

@@ -1,17 +1,16 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_actions or features.client_program_actions %}
-{% project_file_if features.client_program_actions or features.packet_actions %}
-{% project_file_if features.client_program_actions or features.packet_transport_private %}
+{% project_file_if features.dev_core or features.dev_119 %}
+{% project_file_if features.dev_119 %}
 package ca.teamdman.sfm.client.action;
 
-{% if features.client_program_actions %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.program.ClientProgramConsentGate;
 {% endif %}
-{% if features.client_program_actions %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.program.ClientProgramIdentity;
 {% endif %}
-{% if features.client_program_actions %}
-{% if features.client_frame_language %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.program.ClientManagerFrameRuntime;
 {% endif %}
 {% endif %}
@@ -19,7 +18,7 @@ import ca.teamdman.sfm.common.net.SFMBoundedEffectBudget;
 import ca.teamdman.sfm.common.value.SFMValue;
 import ca.teamdman.sfm.common.value.SFMValueSchema;
 import ca.teamdman.sfm.client.registry.SFMClientActions;
-{% if features.client_program_actions %}
+{% if features.dev_119 %}
 import ca.teamdman.sfml.ast.ProgramExecutionSide;
 {% endif %}
 import net.minecraft.resources.ResourceLocation;
@@ -52,15 +51,15 @@ public final class SFMClientActionAuthorizationService {
     public static final int MAX_TRACES = 128;
     private static final UUID LOCAL_CONNECTION_BUDGET_KEY = new UUID(0L, 0L);
     private static final SFMClientActionAuthorizationService SHARED = new SFMClientActionAuthorizationService(
-{% if features.client_program_actions %}
+{% if features.dev_119 %}
             SFMClientActions::programmaticDescriptor,
 {% else %}
             ignored -> Optional.empty(),
 {% endif %}
             new SFMBoundedEffectBudget(MAX_ACTIONS_PER_SECOND, MAX_ACTION_BYTES_PER_SECOND),
-{% if features.client_program_actions %}
+{% if features.dev_119 %}
             () -> System.nanoTime() / 1_000_000_000L,
-{% if features.client_frame_language %}
+{% if features.dev_119 %}
             ClientManagerFrameRuntime::liveIdentityFor
 {% else %}
             expected -> Optional.empty()
@@ -96,7 +95,7 @@ public final class SFMClientActionAuthorizationService {
     public record ScopeWitness(ResourceLocation permission, String subjectSha256) {}
 
     public record Trace(long sequence, ResourceLocation actionId, PrincipalKind principal,
-{% if features.client_program_actions %}
+{% if features.dev_119 %}
                         Optional<ProgramWitness> program, Map<ResourceLocation, ClientProgramConsentGate.ConsentState> consent,
 {% else %}
                         Optional<ProgramWitness> program, Map<ResourceLocation, ?> consent,
@@ -132,7 +131,7 @@ public final class SFMClientActionAuthorizationService {
     @FunctionalInterface
     public interface DescriptorLookup extends Function<ResourceLocation, Optional<SFMClientActionDescriptor>> {}
 
-{% if features.client_program_actions %}
+{% if features.dev_119 %}
     @FunctionalInterface
     public interface ScopePolicy {
         /** Explicit target policy; consent for an action ID is not consent for every address. */
@@ -151,7 +150,7 @@ public final class SFMClientActionAuthorizationService {
     // Cached reads must not starve the shared desktop/server-effect allowance.
     private final SFMBoundedEffectBudget readBudget = new SFMBoundedEffectBudget(2048, 1024 * 1024);
     private final LongSupplier secondWindow;
-{% if features.client_program_actions %}
+{% if features.dev_119 %}
     private final LiveProgramLookup livePrograms;
 {% endif %}
     private final ArrayDeque<Trace> traces = new ArrayDeque<>();
@@ -159,8 +158,8 @@ public final class SFMClientActionAuthorizationService {
 
     public SFMClientActionAuthorizationService(DescriptorLookup descriptors,
                                                SFMBoundedEffectBudget budget, LongSupplier secondWindow) {
-{% if features.client_program_actions %}
-{% if features.client_frame_language %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
         this(descriptors, budget, secondWindow, ClientManagerFrameRuntime::liveIdentityFor);
 {% else %}
         this(descriptors, budget, secondWindow, expected -> Optional.empty());
@@ -174,7 +173,7 @@ public final class SFMClientActionAuthorizationService {
         this.descriptors = Objects.requireNonNull(descriptors);
         this.budget = Objects.requireNonNull(budget);
         this.secondWindow = Objects.requireNonNull(secondWindow);
-{% if features.client_program_actions %}
+{% if features.dev_119 %}
         this.livePrograms = Objects.requireNonNull(livePrograms);
 {% endif %}
     }
@@ -190,7 +189,7 @@ public final class SFMClientActionAuthorizationService {
                                  BooleanSupplier effectsAvailable) {
         Objects.requireNonNull(descriptor);
         return authorize(descriptor.actionId(), descriptor, input, PrincipalKind.HUMAN,
-{% if features.client_program_actions %}
+{% if features.dev_119 %}
                 Optional.empty(), null, null, null, effectsAvailable);
 {% else %}
                 effectsAvailable);
@@ -205,7 +204,7 @@ public final class SFMClientActionAuthorizationService {
         return new EffectAttempt(authorization, true, effect.attempt(input));
     }
 
-{% if features.client_program_actions %}
+{% if features.dev_119 %}
     /** Program callers never fall back to human authority. IDs are registry-resolved. */
     public Authorization authorizeProgram(ResourceLocation actionId, SFMValue input,
                                           ClientProgramIdentity identity, ClientProgramConsentGate consent,
@@ -234,7 +233,7 @@ public final class SFMClientActionAuthorizationService {
 
 {% endif %}
     private Authorization authorize(ResourceLocation actionId, SFMClientActionDescriptor descriptor, SFMValue input,
-{% if features.client_program_actions %}
+{% if features.dev_119 %}
                                     PrincipalKind principal, Optional<ClientProgramIdentity> program,
                                     ClientProgramConsentGate consent, ClientProgramConsentGate.Policy policy,
                                     ScopePolicy scopePolicy,
@@ -244,7 +243,7 @@ public final class SFMClientActionAuthorizationService {
                                     BooleanSupplier effectsAvailable) {
         Objects.requireNonNull(input);
         Objects.requireNonNull(effectsAvailable);
-{% if features.client_program_actions %}
+{% if features.dev_119 %}
         LinkedHashMap<ResourceLocation, ClientProgramConsentGate.ConsentState> decisions = new LinkedHashMap<>();
 {% else %}
         LinkedHashMap<ResourceLocation, Object> decisions = new LinkedHashMap<>();
@@ -256,14 +255,14 @@ public final class SFMClientActionAuthorizationService {
 
         if (descriptor == null || !descriptor.actionId().equals(actionId)) {
             status = Status.ACTION_UNDESCRIBED;
-{% if features.client_program_actions %}
+{% if features.dev_119 %}
         } else if (descriptor.executionSide() != SFMClientActionDescriptor.ExecutionSide.CLIENT
                    || program.isPresent() && program.orElseThrow().hostSide() != ProgramExecutionSide.CLIENT) {
 {% else %}
         } else if (descriptor.executionSide() != SFMClientActionDescriptor.ExecutionSide.CLIENT) {
 {% endif %}
             status = Status.WRONG_EXECUTION_SIDE;
-{% if features.client_program_actions %}
+{% if features.dev_119 %}
         } else if (program.isPresent() && !isCurrent(program.orElseThrow())) {
             status = Status.STALE_PROGRAM_CONTEXT;
         } else if (program.isPresent() && !program.orElseThrow().requestedCapabilities()
@@ -277,7 +276,7 @@ public final class SFMClientActionAuthorizationService {
                 failure = Optional.of(rejected.failure());
             } else {
                 scopes = ((SFMClientActionDescriptor.InputCheck.Accepted) inputCheck).dataScopes();
-{% if features.client_program_actions %}
+{% if features.dev_119 %}
                 status = program.isEmpty() ? Status.ALLOWED : checkProgramPermissions(
                         program.orElseThrow(), descriptor, scopes, consent, policy, scopePolicy, decisions);
 {% else %}
@@ -288,7 +287,7 @@ public final class SFMClientActionAuthorizationService {
                 }
                 // Recheck immediately before admission: a scope/policy adapter may
                 // have observed a world change while resolving evaluated arguments.
-{% if features.client_program_actions %}
+{% if features.dev_119 %}
                 if (status == Status.ALLOWED && program.isPresent() && !isCurrent(program.orElseThrow())) {
                     status = Status.STALE_PROGRAM_CONTEXT;
                 }
@@ -307,7 +306,7 @@ public final class SFMClientActionAuthorizationService {
             }
         }
 
-{% if features.client_program_actions %}
+{% if features.dev_119 %}
         Trace trace = appendTrace(actionId, principal, program, decisions, scopes, bytes, status);
 {% else %}
         Trace trace = appendTrace(actionId, principal, decisions, scopes, bytes, status);
@@ -315,7 +314,7 @@ public final class SFMClientActionAuthorizationService {
         return new Authorization(status, failure, scopes, trace);
     }
 
-{% if features.client_program_actions %}
+{% if features.dev_119 %}
     private boolean isCurrent(ClientProgramIdentity expected) {
         return livePrograms.currentIdentity(expected).filter(expected::equals).isPresent();
     }
@@ -353,7 +352,7 @@ public final class SFMClientActionAuthorizationService {
     }
 
     private synchronized Trace appendTrace(ResourceLocation actionId, PrincipalKind principal,
-{% if features.client_program_actions %}
+{% if features.dev_119 %}
                                            Optional<ClientProgramIdentity> program,
                                            Map<ResourceLocation, ClientProgramConsentGate.ConsentState> decisions,
 {% else %}
@@ -365,7 +364,7 @@ public final class SFMClientActionAuthorizationService {
             scopeWitnesses.add(new ScopeWitness(scope.permission(), sha256(
                     SFMValueSchema.canonicalActionJson(scope.subject()))));
         }
-{% if features.client_program_actions %}
+{% if features.dev_119 %}
         Optional<ProgramWitness> witness = program.map(identity -> new ProgramWitness(
                 identity.sourceSha256(), identity.bindingSha256(), sha256(identity.world().serverEndpoint()),
                 identity.world().worldId(), identity.dimension(),

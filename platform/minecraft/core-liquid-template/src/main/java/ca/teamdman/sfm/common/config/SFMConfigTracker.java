@@ -107,7 +107,7 @@ public class SFMConfigTracker {
         return null;
     }
 
-{% if features.command_history %}
+{% if features.dev_119 %}
     /** Persist a client-config mutation made by an in-game action. */
     public static boolean saveClientConfig() {
         ModConfig modConfig = getClientModConfig();

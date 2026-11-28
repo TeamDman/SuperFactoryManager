@@ -1,15 +1,15 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 or targets.mc_1_21_1 %}
-{% project_file_if features.editor_documents or targets.mc_1_21_1 %}
+{% project_file_if features.dev_explorer_editor or targets.mc_1_21_1 %}
 {% project_file_if features.inspection_workspace or !targets.mc_1_21_1 %}
 package ca.teamdman.sfm.client.text_editor;
 
-{% if features.client_control_cli or features.explorer_compaction or features.explorer_navigation or features.explorer_search or features.file_explorer or features.java_symbols or features.registry_explorer or features.release_review or features.workspace_counterfactuals %}
+{% if features.dev_119 or features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.explorer.SFMExplorerRuntime;
 {% endif %}
 import ca.teamdman.sfm.client.explorer.SFMPath;
 import ca.teamdman.sfm.client.explorer.lazy.SFMExplorerCancellationToken;
 import ca.teamdman.sfm.client.explorer.lazy.SFMResolverTextRequest;
-{% if features.release_review %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.review.release_review.SFMReleaseReviewSurfaceRuntime;
 import ca.teamdman.sfm.client.review.release_review.SFMReleaseReviewSurfaceV1;
 {% endif %}
@@ -32,7 +32,7 @@ public sealed interface SFMTextDocumentSource permits
         SFMTextDocumentSource.Literal,
         SFMTextDocumentSource.PinnedSnapshot,
         SFMTextDocumentSource.ResourceAddress,
-{% if features.release_review %}
+{% if features.dev_119 %}
         SFMTextDocumentSource.PathAddress,
         SFMTextDocumentSource.GeneratedReviewSurface {
 {% else %}
@@ -143,7 +143,7 @@ public sealed interface SFMTextDocumentSource permits
         }
     }
 
-{% if features.release_review %}
+{% if features.dev_119 %}
     /** Lazily generated, immutable review presentation backed by exact source mappings. */
     record GeneratedReviewSurface(
             SFMReleaseReviewSurfaceRuntime runtime,
@@ -218,7 +218,7 @@ public sealed interface SFMTextDocumentSource permits
         @Override
         public CompletableFuture<SFMTextDocumentSnapshot> load(SFMExplorerCancellationToken cancellation) {
             Objects.requireNonNull(cancellation, "cancellation");
-{% if features.client_control_cli or features.explorer_compaction or features.explorer_navigation or features.explorer_search or features.file_explorer or features.java_symbols or features.registry_explorer or features.release_review or features.workspace_counterfactuals %}
+{% if features.dev_119 or features.dev_explorer_editor %}
             SFMExplorerRuntime runtime = SFMExplorerRuntime.get();
             Optional<Long> generation = runtime.resolverGeneration(path.scheme());
             if (generation.isEmpty()) {

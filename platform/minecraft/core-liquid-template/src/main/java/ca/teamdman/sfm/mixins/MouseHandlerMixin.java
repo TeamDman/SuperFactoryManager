@@ -1,18 +1,18 @@
-{% project_file_if features.client_overlay_input or features.game_puppet_runtime or features.pointer_modifier_ingress %}
+{% project_file_if features.dev_119 or features.dev_core %}
 package ca.teamdman.sfm.mixins;
 
-{% if features.client_overlay_input and features.client_overlay_scenes and features.workspace_panels %}
+{% if features.dev_119 and features.dev_core %}
 import ca.teamdman.sfm.client.overlay.scene.SFMClientOverlayRuntime;
 {% endif %}
-{% if features.game_puppet_runtime %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.properties.SFMProperties;
-{% if targets.mc_1_19_2 and features.client_automation_pause_restore %}
+{% if targets.mc_1_19_2 and features.dev_core %}
 import ca.teamdman.sfm.gametest.puppet.SFMGamePuppetInputOwnership;
 {% else %}
 import ca.teamdman.sfm.gametest.puppet.SFMGamePuppetMouseOwnership;
 {% endif %}
 {% endif %}
-{% if features.pointer_modifier_ingress or features.client_overlay_input and features.client_overlay_scenes and features.workspace_panels %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.common.util.MCVersionDependentBehaviour;
 {% endif %}
 import net.minecraft.client.MouseHandler;
@@ -21,7 +21,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-{% if features.game_puppet_runtime %}
+{% if features.dev_core %}
 /**
  * Keeps the operating-system cursor available while an SFM client puppet is
  * running. Vanilla {@link MouseHandler#grabMouse()} recentres and captures the
@@ -30,7 +30,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 {% endif %}
 @Mixin(MouseHandler.class)
 public class MouseHandlerMixin {
-{% if features.pointer_modifier_ingress or features.client_overlay_input and features.client_overlay_scenes and features.workspace_panels %}
+{% if features.dev_119 %}
     @Inject(method = "onPress", at = @At("HEAD"), cancellable = true)
     @MCVersionDependentBehaviour
     private void routeSfmOverlayButton(
@@ -40,11 +40,11 @@ public class MouseHandlerMixin {
             int modifiers,
             CallbackInfo callback
     ) {
-{% if features.pointer_modifier_ingress %}
+{% if features.dev_119 %}
         ca.teamdman.sfm.client.input.SFMPointerInputModifiers.begin(modifiers);
 {% endif %}
-{% if features.client_overlay_input and features.client_overlay_scenes and features.workspace_panels %}
-{% if features.pointer_modifier_ingress %}
+{% if features.dev_119 and features.dev_core %}
+{% if features.dev_119 %}
         try {
             if (SFMClientOverlayRuntime.get().mouseButton(window, button, action, modifiers)) {
                 ca.teamdman.sfm.client.input.SFMPointerInputModifiers.end();
@@ -62,7 +62,7 @@ public class MouseHandlerMixin {
 {% endif %}
     }
 {% endif %}
-{% if features.pointer_modifier_ingress %}
+{% if features.dev_119 %}
 
     @Inject(method = "onPress", at = @At("RETURN"))
     @MCVersionDependentBehaviour
@@ -70,7 +70,7 @@ public class MouseHandlerMixin {
         ca.teamdman.sfm.client.input.SFMPointerInputModifiers.end();
     }
 {% endif %}
-{% if features.client_overlay_input and features.client_overlay_scenes and features.workspace_panels %}
+{% if features.dev_119 and features.dev_core %}
 
     @Inject(method = "onScroll", at = @At("HEAD"), cancellable = true)
     @MCVersionDependentBehaviour
@@ -94,8 +94,8 @@ public class MouseHandlerMixin {
         SFMClientOverlayRuntime.get().mouseMoved(window, x, y);
     }
 {% endif %}
-{% if features.game_puppet_runtime %}
-{% if features.pointer_modifier_ingress or features.client_overlay_input and features.client_overlay_scenes and features.workspace_panels %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
 
 {% endif %}
 {% case minecraft_version %}
@@ -108,7 +108,7 @@ public class MouseHandlerMixin {
         var mode = SFMProperties.clientRunMode();
         if (mode == SFMProperties.ClientRunMode.PUPPET
                 || (mode == SFMProperties.ClientRunMode.GAME_PUPPET
-{% if targets.mc_1_19_2 and features.client_automation_pause_restore %}
+{% if targets.mc_1_19_2 and features.dev_core %}
                     && SFMGamePuppetInputOwnership.INSTANCE.suppressMouseGrab())) {
 {% else %}
                     && SFMGamePuppetMouseOwnership.suppressMouseGrab())) {

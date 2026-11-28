@@ -1,4 +1,4 @@
-{% project_file_if targets.mc_1_19_2 and features.mekanism_energy_provider_recovery_tests %}
+{% project_file_if targets.mc_1_19_2 and features.dev_1192_only %}
 package ca.teamdman.sfm.gametest.tests.compat.mekanism;
 
 import ca.teamdman.sfm.common.compat.SFMMekanismCompat;

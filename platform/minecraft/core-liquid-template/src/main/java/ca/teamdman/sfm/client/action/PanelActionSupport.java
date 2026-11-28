@@ -1,17 +1,17 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_actions %}
-{% project_file_if features.client_screen_actions or features.workspace_lifecycle or features.workspace_panel_actions %}
+{% project_file_if features.dev_core %}
+{% project_file_if features.dev_119 %}
 package ca.teamdman.sfm.client.action;
 
-{% if features.command_palette %}
-{% if features.document_history %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.history.SFMDocumentHistoryHost;
 {% endif %}
 {% endif %}
-{% if features.command_palette %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.screen.SFMCommandPaletteScreen;
 {% endif %}
-{% if features.workspace_panels %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.screen.workspace.SFMScreenMultiplexer;
 import ca.teamdman.sfm.client.screen.workspace.SFMScreenPanel;
 import ca.teamdman.sfm.client.screen.workspace.SFMWorkspacePanelId;
@@ -23,7 +23,7 @@ final class PanelActionSupport {
     private PanelActionSupport() {
     }
 
-{% if features.workspace_panels %}
+{% if features.dev_core %}
     static SFMClientActionAvailability<SFMScreenMultiplexer> resolve(SFMClientActionContext context) {
         if (!context.originatingHostIsCurrent().getAsBoolean()) {
             return SFMClientActionAvailability.unavailable(SFMClientActionContext.ORIGINATING_HOST_CHANGED.getComponent());
@@ -41,7 +41,7 @@ final class PanelActionSupport {
     }
 
 {% endif %}
-{% if features.workspace_panel_actions %}
+{% if features.dev_119 %}
     static java.util.Optional<SFMScreenPanel> capturedPanel(
             SFMScreenMultiplexer workspace,
             SFMClientActionContext context
@@ -73,7 +73,7 @@ final class PanelActionSupport {
 {% endif %}
     static int closePaletteAfter(int result) {
         Minecraft minecraft = Minecraft.getInstance();
-{% if features.command_palette %}
+{% if features.dev_core %}
         if (result > 0 && minecraft != null
                 && minecraft.screen instanceof SFMCommandPaletteScreen palette) {
             palette.onClose();
@@ -93,7 +93,7 @@ final class PanelActionSupport {
     static int closePaletteChainAfter(int result, Object owningHost) {
         Minecraft minecraft = Minecraft.getInstance();
         if (result <= 0 || minecraft == null) return result;
-{% if features.command_palette %}
+{% if features.dev_core %}
         for (int depth = 0; depth < 16
                 && minecraft.screen instanceof SFMCommandPaletteScreen palette;
                 depth++) {
@@ -123,8 +123,8 @@ final class PanelActionSupport {
             Object target,
             String targetSessionId
     ) {
-{% if features.command_palette %}
-{% if features.document_history %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
         java.util.Optional<String> activePaletteSession = activeScreen instanceof SFMCommandPaletteScreen palette
                 && palette.documentHistoryAvailable()
                 ? java.util.Optional.of(palette.documentHistorySessionId())
@@ -147,7 +147,7 @@ final class PanelActionSupport {
                || activePaletteSessionId.filter(targetSessionId::equals).isPresent();
     }
 
-{% if features.workspace_panel_actions %}
+{% if features.dev_119 %}
     record CapturedPanel(SFMScreenMultiplexer workspace, SFMWorkspacePanelId panelId) {
     }
 {% endif %}

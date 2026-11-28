@@ -10,7 +10,7 @@ import ca.teamdman.sfm.client.screen.widget.SFMButtonBuilder;
 import ca.teamdman.sfm.client.text_editor.ISFMTextEditScreenOpenContext;
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.text_editor.SFMTextDocumentSaveResult;
 {% endif %}
 {% else %}
@@ -84,7 +84,7 @@ import java.util.ArrayList;
 import java.util.List;
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
 import java.util.Optional;
 {% endif %}
 {% else %}
@@ -132,10 +132,10 @@ public class SFMTextEditScreenV1 extends Screen implements ISFMTextEditScreen {
     private boolean suppressNextCharTypedForIntellisenseAccept = false;
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
     private Optional<Component> saveDiagnostic = Optional.empty();
 {% endif %}
-{% if features.editor_async_save %}
+{% if features.dev_119 %}
     private final ca.teamdman.sfm.client.text_editor.SFMTextDocumentSaveSession asyncSave =
             new ca.teamdman.sfm.client.text_editor.SFMTextDocumentSaveSession();
 {% endif %}
@@ -167,7 +167,7 @@ public class SFMTextEditScreenV1 extends Screen implements ISFMTextEditScreen {
     public void saveAndClose() {
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.editor_async_save %}
+{% if features.dev_119 %}
         if (openContext.asynchronousSave()) {
             saveDiagnostic = Optional.of(ca.teamdman.sfm.client.text_editor.SFMTextDocumentSaveSession.SAVING.getComponent());
             boolean submitted = asyncSave.submit(textarea.getValue(), true, openContext::saveDocumentAsync,
@@ -192,7 +192,7 @@ public class SFMTextEditScreenV1 extends Screen implements ISFMTextEditScreen {
             return;
         }
 {% endif %}
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
         SFMTextDocumentSaveResult result = openContext.trySaveAndClose(textarea.getValue());
         saveDiagnostic = result.diagnostic();
         SFM.LOGGER.info("SFM_TEXT_EDITOR_SAVE_COMPLETED editor=sfm:v1 saved={} diagnostic={}",
@@ -319,7 +319,7 @@ public class SFMTextEditScreenV1 extends Screen implements ISFMTextEditScreen {
         // save and close - execute
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.editor_v1_event_modifiers %}
+{% if features.dev_119 %}
         if (isSaveAndCloseShortcut(pKeyCode, pModifiers)) {
 {% else %}
         if ((pKeyCode == GLFW.GLFW_KEY_ENTER || pKeyCode == GLFW.GLFW_KEY_KP_ENTER) && Screen.hasShiftDown()) {
@@ -462,7 +462,7 @@ public class SFMTextEditScreenV1 extends Screen implements ISFMTextEditScreen {
 
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.editor_v1_event_modifiers %}
+{% if features.dev_119 %}
     static boolean isSaveAndCloseShortcut(int keyCode, int modifiers) {
         // Use the event's state, including virtual inputs, not an OS key poll.
         return (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER)
@@ -475,7 +475,7 @@ public class SFMTextEditScreenV1 extends Screen implements ISFMTextEditScreen {
     @Override
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.editor_async_save %}
+{% if features.dev_119 %}
     public void onDocumentHostClosed() {
         asyncSave.detach();
     }
@@ -562,7 +562,7 @@ public class SFMTextEditScreenV1 extends Screen implements ISFMTextEditScreen {
 
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
         if (saveDiagnostic.isPresent()) {
             String message = saveDiagnostic.orElseThrow().getString();
             String rendered = font.plainSubstrByWidth(message, Math.max(0, width - 8));
@@ -583,7 +583,7 @@ public class SFMTextEditScreenV1 extends Screen implements ISFMTextEditScreen {
         // render tooltips
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.editor_v1_widget_focus %}
+{% if features.dev_119 %}
         // A panel-hosted editor is not Minecraft.screen: the multiplexer is.
         // Do not clear widget keyboard focus while drawing tooltips. Doing so
         // accepts one character after a click, then drops all later typing on
@@ -656,7 +656,7 @@ public class SFMTextEditScreenV1 extends Screen implements ISFMTextEditScreen {
 
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.editor_v1_adaptive_layout %}
+{% if features.dev_119 %}
         EditorLayout layout = editorLayout(this.width, this.height, this.font.lineHeight);
 
 {% endif %}
@@ -666,7 +666,7 @@ public class SFMTextEditScreenV1 extends Screen implements ISFMTextEditScreen {
                 SFMTextEditScreenV1.this.font,
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.editor_v1_adaptive_layout %}
+{% if features.dev_119 %}
                 layout.textareaX(),
                 layout.textareaY(),
                 layout.textareaWidth(),
@@ -693,7 +693,7 @@ public class SFMTextEditScreenV1 extends Screen implements ISFMTextEditScreen {
                 0,
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.editor_v1_adaptive_layout %}
+{% if features.dev_119 %}
                 layout.suggestionWidth(),
                 layout.suggestionHeight(),
 {% else %}
@@ -712,7 +712,7 @@ public class SFMTextEditScreenV1 extends Screen implements ISFMTextEditScreen {
                 new SFMButtonBuilder()
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.editor_v1_adaptive_layout %}
+{% if features.dev_119 %}
                         .setPosition(layout.configX(), layout.footerY())
 {% else %}
                         .setPosition(this.width / 2 - 200, this.height / 2 - 100 + 195)
@@ -744,7 +744,7 @@ public class SFMTextEditScreenV1 extends Screen implements ISFMTextEditScreen {
                 new SFMButtonBuilder()
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.editor_v1_adaptive_layout %}
+{% if features.dev_119 %}
                         .setPosition(layout.doneX(), layout.footerY())
                         .setSize(layout.doneWidth(), 20)
 {% else %}
@@ -770,7 +770,7 @@ public class SFMTextEditScreenV1 extends Screen implements ISFMTextEditScreen {
                 new SFMButtonBuilder()
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.editor_v1_adaptive_layout %}
+{% if features.dev_119 %}
                         .setPosition(layout.cancelX(), layout.footerY())
                         .setSize(layout.cancelWidth(), 20)
 {% else %}
@@ -805,7 +805,7 @@ public class SFMTextEditScreenV1 extends Screen implements ISFMTextEditScreen {
 
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.editor_v1_adaptive_layout %}
+{% if features.dev_119 %}
     static EditorLayout editorLayout(int width, int height, int lineHeight) {
         int safeWidth = Math.max(1, width);
         int safeHeight = Math.max(1, height);
@@ -929,7 +929,7 @@ public class SFMTextEditScreenV1 extends Screen implements ISFMTextEditScreen {
 
 {% case minecraft_version %}
 {% when "1.19.2" %}
-{% if features.editor_v1_panel_clipping %}
+{% if features.dev_119 %}
         /**
          * Vanilla's implementation uses screen-global scissor coordinates and
          * disables any parent scissor.  This editor can live in a transformed
@@ -984,7 +984,7 @@ public class SFMTextEditScreenV1 extends Screen implements ISFMTextEditScreen {
 
 {% endif %}
 {% when "1.19.4" %}
-{% if features.editor_v1_panel_clipping %}
+{% if features.dev_119 %}
         /**
          * Vanilla's implementation uses screen-global scissor coordinates and
          * disables any parent scissor.  This editor can live in a transformed
@@ -1130,7 +1130,7 @@ public class SFMTextEditScreenV1 extends Screen implements ISFMTextEditScreen {
                     if (content.isEmpty()) {
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.editor_v1_widget_focus %}
+{% if features.dev_119 %}
                         // Empty literal documents (including a new review note)
                         // still need a focusable insertion target. Returning false
                         // here prevents Screen from routing subsequent characters.

@@ -1,4 +1,4 @@
-{% project_file_if features.timeline_panels %}
+{% project_file_if features.dev_core %}
 package ca.teamdman.sfm.client.screen.workspace.timeline;
 
 import net.minecraft.world.item.ItemStack;

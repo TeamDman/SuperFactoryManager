@@ -1,9 +1,9 @@
 {% project_file_unless targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.developer_tools %}
+{% project_file_if features.dev_core %}
 package ca.teamdman.sfm.client.screen;
 
 import ca.teamdman.sfm.client.screen.widget.SFMButtonBuilder;
-{% if features.developer_world_actions %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.developer.SFMDeveloperWorldLauncher;
 {% endif %}
 {% case minecraft_version %}
@@ -67,7 +67,7 @@ public class SFMTitleScreenDevScreenChooserScreen extends Screen {
             y += buttonHeight + spacing;
         }
 
-{% if features.developer_world_actions %}
+{% if features.dev_core %}
         this.addRenderableWidget(new SFMButtonBuilder()
                 .setPosition(x, y)
                 .setSize(buttonWidth, buttonHeight)
@@ -142,7 +142,7 @@ public class SFMTitleScreenDevScreenChooserScreen extends Screen {
     }
 
     private static int panelHeight() {
-{% if features.developer_world_actions %}
+{% if features.dev_core %}
         return 76 + (SFMTitleScreenDevScreen.values().length + 3) * 26;
 {% else %}
         return 76 + (SFMTitleScreenDevScreen.values().length + 1) * 26;

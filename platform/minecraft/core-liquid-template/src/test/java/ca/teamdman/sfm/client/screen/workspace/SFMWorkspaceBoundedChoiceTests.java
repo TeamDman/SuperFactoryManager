@@ -1,7 +1,6 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_actions and features.input_diagnostics_panel and features.screen_diagnostics %}
-{% project_file_if features.terminal_properties and features.terminal_vox_runtime and features.workspace_panel_reopening %}
-{% project_file_if features.workspace_panels and features.workspace_widget_hosts %}
+{% project_file_if features.dev_core and features.dev_119 %}
+{% project_file_if features.dev_119 and features.dev_core %}
 package ca.teamdman.sfm.client.screen.workspace;
 
 import ca.teamdman.sfm.client.terminal.SFMTerminalPanel;

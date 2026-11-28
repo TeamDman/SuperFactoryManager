@@ -23,7 +23,7 @@ public record LabelGunPlanTargets(
             Level level,
             ServerboundLabelGunUsePacket msg
     ) {
-{% if features.computercraft %}
+{% if features.dev_core %}
 
         return getTargets(level, msg.pos(), msg.isContiguousModifierActive());
     }
@@ -41,13 +41,13 @@ public record LabelGunPlanTargets(
 {% else %}
 {% endif %}
         // get the block type of the target position
-{% if features.computercraft %}
+{% if features.dev_core %}
         Block targetBlock = level.getBlockState(targetPos).getBlock();
 {% else %}
         Block targetBlock = level.getBlockState(msg.pos()).getBlock();
 {% endif %}
 
-{% if features.computercraft %}
+{% if features.dev_core %}
         if (!contiguous) {
             return new LabelGunPlanTargets(BlockPosSet.of(targetPos), new BlockPosSet());
 {% else %}
@@ -62,7 +62,7 @@ public record LabelGunPlanTargets(
         if (level.isClientSide()) {
             // There are no cable networks on the client, so we need to discover the cable positions
             // We need to know this to determine how large the change is and if we need to ask the client for confirmation
-{% if features.computercraft %}
+{% if features.dev_core %}
             get3DNeighbours(targetPos)
 {% else %}
             get3DNeighbours(msg.pos())
@@ -71,7 +71,7 @@ public record LabelGunPlanTargets(
                     .flatMap(cablePos -> CableNetwork.discoverCables(level, cablePos))
                     .forEach(cablePositions::add);
         } else {
-{% if features.computercraft %}
+{% if features.dev_core %}
             get3DNeighbours(targetPos)
 {% else %}
             get3DNeighbours(msg.pos())
@@ -100,7 +100,7 @@ public record LabelGunPlanTargets(
                                     .filter(p -> level.getBlockState(p).getBlock() == targetBlock)
                                     .filter(isAdjacentToCable)
                                     .forEach(nextQueue);
-{% if features.computercraft %}
+{% if features.dev_core %}
                         }, targetPos
 {% else %}
                         }, msg.pos()

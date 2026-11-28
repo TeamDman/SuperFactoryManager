@@ -1,10 +1,10 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.packet_values %}
+{% project_file_if features.dev_119 %}
 package ca.teamdman.sfm.client.action;
 
 import ca.teamdman.sfm.common.value.SFMValue;
 import ca.teamdman.sfm.common.value.SFMValueSchema;
-{% if features.client_program_actions and features.packet_actions %}
+{% if features.dev_119 %}
 import net.minecraft.resources.ResourceLocation;
 {% endif %}
 import org.junit.jupiter.api.Test;
@@ -12,18 +12,18 @@ import org.junit.jupiter.api.Test;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
-{% if features.client_program_actions and features.packet_actions %}
+{% if features.dev_119 %}
 import java.util.Optional;
 {% endif %}
-{% if features.client_program_actions and features.packet_actions %}
+{% if features.dev_119 %}
 import java.util.concurrent.atomic.AtomicBoolean;
 {% endif %}
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-{% if features.client_program_actions and features.packet_actions %}
+{% if features.dev_119 %}
 import static org.junit.jupiter.api.Assertions.assertFalse;
 {% endif %}
-{% if features.client_program_actions and features.packet_actions %}
+{% if features.dev_119 %}
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 {% endif %}
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -94,7 +94,7 @@ class SFMClientActionDescriptorTests {
         assertTrue(SFMValueSchema.optional(SFMValueSchema.union(List.of(schema))).validate(value).isEmpty());
     }
 
-{% if features.client_program_actions and features.packet_actions %}
+{% if features.dev_119 %}
     @Test
     void packetSendDescriptorIsTypedScopedAndNeverClaimsDelivery() {
         AtomicBoolean sent = new AtomicBoolean();
@@ -139,7 +139,7 @@ class SFMClientActionDescriptorTests {
     }
 
 {% endif %}
-{% if features.client_program_actions and features.packet_actions %}
+{% if features.dev_119 %}
     @Test
     void packetSendRejectsInvalidScopeAndMalformedValuesBeforeEffect() {
         SFMPacketSendAction action = new SFMPacketSendAction(Optional::empty, (address, value) -> {
@@ -192,16 +192,16 @@ class SFMClientActionDescriptorTests {
     }
 
 {% endif %}
-{% if features.client_program_actions %}
+{% if features.dev_119 %}
     @Test
     void clipboardFilesystemAndProcessActionsRemainUnavailableToPrograms() {
-{% if features.clipboard_action_commands %}
+{% if features.dev_119 %}
         assertTrue(new SFMClipboardCopyAction().programmaticDescriptor().isEmpty());
 {% endif %}
-{% if features.file_explorer or features.java_symbols or features.release_review or features.workspace_counterfactuals %}
+{% if features.dev_explorer_editor or features.dev_119 %}
         assertTrue(new SFMPathOpenAction().programmaticDescriptor().isEmpty());
 {% endif %}
-{% if features.terminal_remote %}
+{% if features.dev_core %}
         assertTrue(new StartRustServerAction().programmaticDescriptor().isEmpty());
 {% endif %}
     }

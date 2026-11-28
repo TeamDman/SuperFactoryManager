@@ -1,14 +1,14 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_program_signing %}
+{% project_file_if features.dev_119 %}
 package ca.teamdman.sfm.client.screen;
 
 import ca.teamdman.sfm.client.program.signing.*;
 import ca.teamdman.sfm.client.screen.widget.SFMButtonBuilder;
 import ca.teamdman.sfm.client.screen.widget.SFMSigningPassphraseWidget;
-{% if features.editor_overlay_push %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.text_editor.SFMTextEditScreenOverlayOpenContext;
 {% endif %}
-{% if features.editor_overlay_push %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.common.label.LabelPositionHolder;
 {% endif %}
 import ca.teamdman.sfm.common.program.signature.ClientManagerSigningAcknowledgement;
@@ -68,7 +68,7 @@ public final class ClientProgramSigningScreen extends Screen {
         int left = left(), span = span(), gap = 4, cell = (span - gap * 3) / 4;
         keysButton = button("keys", "Keys", left, 36, cell, b -> openKeys());
         refresh = button("review", "Refresh review", left + cell + gap, 36, cell, b -> requestReview());
-{% if features.editor_overlay_push %}
+{% if features.dev_core %}
         edit = button("edit", "Edit / save", left + (cell + gap) * 2, 36, cell, b -> openEditor());
 {% endif %}
         button("view", "View: " + mode.name(), left + (cell + gap) * 3, 36, cell, b -> {
@@ -116,7 +116,7 @@ public final class ClientProgramSigningScreen extends Screen {
             clearSensitiveInput();
         }));
     }
-{% if features.editor_overlay_push %}
+{% if features.dev_core %}
     private void openEditor() {
         var current = live.get();
         if (current.isEmpty() || controller.view().workerInFlight()) return;
@@ -197,7 +197,7 @@ public final class ClientProgramSigningScreen extends Screen {
                 || view.state() == ClientProgramSigningController.State.WAITING_RESULT;
         keysButton.active = !view.workerInFlight() && view.state() != ClientProgramSigningController.State.WAITING_RESULT;
         refresh.active = !waiting;
-{% if features.editor_overlay_push %}
+{% if features.dev_core %}
         edit.active = !waiting && live.get().isPresent();
 {% endif %}
     }
@@ -247,7 +247,7 @@ public final class ClientProgramSigningScreen extends Screen {
         SFMFontUtils.draw(pose, font, status, left(), 22, 0xFFFFFF99, false);
         fill(pose, left(), 62, left() + span(), height - 110, 0xC0101218);
         for (int index = 0; index < visibleLines() && scroll + index < lines.size(); index++) {
-{% if features.font_formatted_text %}
+{% if features.dev_core %}
             SFMFontUtils.draw(pose, font, lines.get(scroll + index), left() + 6, 65 + index * 10, 0xFFE0E0E0, false);
 {% else %}
             font.draw(pose, lines.get(scroll + index), left() + 6, 65 + index * 10, 0xFFE0E0E0);

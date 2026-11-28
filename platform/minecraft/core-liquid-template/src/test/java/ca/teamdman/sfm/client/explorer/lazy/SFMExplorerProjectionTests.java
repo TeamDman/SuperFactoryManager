@@ -1,5 +1,5 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_control_cli or features.explorer_compaction or features.explorer_navigation or features.explorer_search or features.file_explorer or features.java_symbols or features.registry_explorer or features.release_review or features.workspace_counterfactuals %}
+{% project_file_if features.dev_119 or features.dev_explorer_editor %}
 package ca.teamdman.sfm.client.explorer.lazy;
 
 import ca.teamdman.sfm.client.explorer.SFMChildEdge;
@@ -218,7 +218,7 @@ public class SFMExplorerProjectionTests {
         assertEquals(before, relations.snapshot(), "projection and navigation are read-only over semantic relations");
     }
 
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
     @Test
     public void fuzzyFilterRanksOnlyPublishedMaterializationAndIncludesNewlyPublishedRows() {
         SFMChildRelationRepository relations = new SFMChildRelationRepository();
@@ -275,7 +275,7 @@ public class SFMExplorerProjectionTests {
     }
 {% endif %}
 
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
     @Test
     public void filteredHierarchyMergesSharedAncestryAndMarksMatchingAncestorsHonestly() {
         SFMPath source = SFMPath.parse("registry://test/source");
@@ -340,7 +340,7 @@ public class SFMExplorerProjectionTests {
     }
 {% endif %}
 
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
     @Test
     public void explicitlyExpandedFilterMatchShowsImmediateContextChildrenOnly() {
         SFMPath root = SFMPath.parse("registry://test/review");
@@ -411,7 +411,7 @@ public class SFMExplorerProjectionTests {
     }
 {% endif %}
 
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
     @Test
     public void filteredSubtreesUseBestDescendantScoreAcrossMultipleRoots() {
         SFMPath rootA = SFMPath.parse("registry://test/a");
@@ -448,7 +448,7 @@ public class SFMExplorerProjectionTests {
     }
 {% endif %}
 
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
     @Test
     public void flatFilteredProjectionComposesWithViewPathAxesAndSuppressesCycles() {
         SFMPath leaf = SFMPath.parse("file:///C:/project/directory/qzxv-target-7391.java");
@@ -482,7 +482,7 @@ public class SFMExplorerProjectionTests {
     }
 {% endif %}
 
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
     @Test
     public void fuzzyFilterReportsPartialLazyScopeInsteadOfClaimingExhaustiveSearch() {
         SFMChildRelationRepository relations = new SFMChildRelationRepository();
@@ -514,7 +514,7 @@ public class SFMExplorerProjectionTests {
     }
 {% endif %}
 
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
     @Test void literalDefaultDoesNotInventTheRequestedFilenameAndFuzzyRemainsAvailable() {
         var relations = new SFMChildRelationRepository();
         publish(relations, FILE_ROOT, List.of(ALPHA, ZETA), 1);
@@ -532,7 +532,7 @@ public class SFMExplorerProjectionTests {
     }
 {% endif %}
 
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
     @Test void fourSelfAndDescendantStatesRetainGlyphEvidenceAndUnknownLazyDescendants() {
         var relations = new SFMChildRelationRepository();
         publish(relations, FILE_ROOT, List.of(DIRECTORY, ALPHA, README, ZETA), 1);
@@ -570,7 +570,7 @@ public class SFMExplorerProjectionTests {
     }
 {% endif %}
 
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
     @Test void findTraversalFollowsLabelsAndHierarchyRatherThanCanonicalPathsOrFuzzyRank() {
         var relations = new SFMChildRelationRepository();
         publish(relations, FILE_ROOT, List.of(DIRECTORY, ALPHA), 1);
@@ -589,7 +589,7 @@ public class SFMExplorerProjectionTests {
     }
 {% endif %}
 
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
     @Test void preparedBackgroundEvidenceIsReusedByProjection() {
         var relations = new SFMChildRelationRepository();
         publish(relations, FILE_ROOT, List.of(ALPHA), 1);

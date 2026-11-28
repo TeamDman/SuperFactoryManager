@@ -105,7 +105,7 @@ public class SFMWellKnownCapabilities {
 {% else %}
             = SFMCapabilities.REDSTONE_HANDLER;
 {% endcase %}
-{% if features.image_resources %}
+{% if features.dev_119 %}
     public static final SFMBlockCapabilityKind<IImageHandler> IMAGE_HANDLER
             = new SFMBlockCapabilityKind<>(get(new CapabilityToken<>() {
     }));

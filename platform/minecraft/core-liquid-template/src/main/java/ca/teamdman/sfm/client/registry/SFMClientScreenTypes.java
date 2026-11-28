@@ -1,4 +1,4 @@
-{% project_file_if features.workspace_panels %}
+{% project_file_if features.dev_core %}
 package ca.teamdman.sfm.client.registry;
 
 import ca.teamdman.sfm.SFM;

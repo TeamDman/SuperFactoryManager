@@ -1,9 +1,9 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_frame_language %}
+{% project_file_if features.dev_119 %}
 package ca.teamdman.sfm.client.program;
 
 import ca.teamdman.sfml.ast.*;
-{% if features.client_program_actions %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.common.value.SFMValue;
 import ca.teamdman.sfm.common.value.SFMValueSchema;
 {% endif %}
@@ -16,7 +16,7 @@ public final class ClientFrameEvaluator {
     private ClientFrameEvaluator() {}
 
     public static Optional<ResourceLocation> evaluate(FrameTrigger trigger, long frameIndex) {
-{% if features.client_program_actions %}
+{% if features.dev_119 %}
         return evaluate(trigger, frameIndex, (action, input) -> {
             throw new IllegalStateException("No client action service supplied");
         }, true).image();
@@ -26,7 +26,7 @@ public final class ClientFrameEvaluator {
 {% endif %}
     }
 
-{% if features.client_program_actions %}
+{% if features.dev_119 %}
     @FunctionalInterface
     public interface Actions { SFMValue invoke(ResourceLocation action, SFMValue input); }
 
@@ -41,7 +41,7 @@ public final class ClientFrameEvaluator {
     }
 
 {% endif %}
-{% if features.client_program_actions %}
+{% if features.dev_119 %}
     private static Optional<ResourceLocation> evaluateBlock(Block block, long frameIndex,
             Map<String, SFMValue> values, Actions actions, boolean renderAllowed) {
 {% else %}
@@ -49,12 +49,12 @@ public final class ClientFrameEvaluator {
 {% endif %}
         Optional<ResourceLocation> last = Optional.empty();
         for (Statement statement : block.statements()) {
-{% if features.client_frame_render %}
+{% if features.dev_119 %}
             if (statement instanceof RenderImageStatement render) {
                 if (renderAllowed) last = Optional.of(render.image());
 {% endif %}
-{% if features.client_program_actions %}
-{% if features.client_frame_render %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
             } else if (statement instanceof LetStatement let) {
 {% else %}
             if (statement instanceof LetStatement let) {
@@ -72,19 +72,19 @@ public final class ClientFrameEvaluator {
                     throw new IllegalStateException("Client value binding budget exceeded");
                 }
 {% endif %}
-{% if features.client_frame_render or features.client_program_actions %}
+{% if features.dev_119 %}
             } else if (statement instanceof IfStatement branch) {
 {% else %}
             if (statement instanceof IfStatement branch) {
 {% endif %}
                 Optional<ResourceLocation> nested = evaluateBlock(
-{% if features.client_program_actions %}
+{% if features.dev_119 %}
                         evaluateCondition(branch.condition(), frameIndex, values)
 {% else %}
                         evaluateCondition(branch.condition(), frameIndex)
 {% endif %}
                                 ? branch.trueBlock() : branch.falseBlock(), frameIndex,
-{% if features.client_program_actions %}
+{% if features.dev_119 %}
                         new HashMap<>(values), actions, renderAllowed
 {% else %}
                         renderAllowed
@@ -98,7 +98,7 @@ public final class ClientFrameEvaluator {
         return last;
     }
 
-{% if features.client_program_actions %}
+{% if features.dev_119 %}
     private static SFMValue require(Map<String, SFMValue> values, String name) {
         SFMValue value = values.get(ClientProgramActionManifest.key(name));
         if (value == null) throw new IllegalStateException("Unbound client value: " + name);
@@ -106,12 +106,12 @@ public final class ClientFrameEvaluator {
     }
 
 {% endif %}
-{% if features.client_program_actions %}
+{% if features.dev_119 %}
     private static boolean evaluateCondition(BoolExpr condition, long frameIndex, Map<String, SFMValue> values) {
 {% else %}
     private static boolean evaluateCondition(BoolExpr condition, long frameIndex) {
 {% endif %}
-{% if features.client_program_actions %}
+{% if features.dev_119 %}
         if (condition instanceof BoolClientValueEquals comparison) {
             return require(values, comparison.variable()).equals(comparison.expected());
         }
@@ -120,38 +120,38 @@ public final class ClientFrameEvaluator {
         if (condition instanceof BoolTrue) return true;
         if (condition instanceof BoolFalse) return false;
         if (condition instanceof BoolParen parenthesized) {
-{% if features.client_program_actions %}
+{% if features.dev_119 %}
             return evaluateCondition(parenthesized.inner(), frameIndex, values);
 {% else %}
             return evaluateCondition(parenthesized.inner(), frameIndex);
 {% endif %}
         }
         if (condition instanceof BoolNegation negated) {
-{% if features.client_program_actions %}
+{% if features.dev_119 %}
             return !evaluateCondition(negated.inner(), frameIndex, values);
 {% else %}
             return !evaluateCondition(negated.inner(), frameIndex);
 {% endif %}
         }
         if (condition instanceof BoolConjunction both) {
-{% if features.client_program_actions %}
+{% if features.dev_119 %}
             return evaluateCondition(both.left(), frameIndex, values)
 {% else %}
             return evaluateCondition(both.left(), frameIndex)
 {% endif %}
-{% if features.client_program_actions %}
+{% if features.dev_119 %}
                    && evaluateCondition(both.right(), frameIndex, values);
 {% else %}
                    && evaluateCondition(both.right(), frameIndex);
 {% endif %}
         }
         if (condition instanceof BoolDisjunction either) {
-{% if features.client_program_actions %}
+{% if features.dev_119 %}
             return evaluateCondition(either.left(), frameIndex, values)
 {% else %}
             return evaluateCondition(either.left(), frameIndex)
 {% endif %}
-{% if features.client_program_actions %}
+{% if features.dev_119 %}
                    || evaluateCondition(either.right(), frameIndex, values);
 {% else %}
                    || evaluateCondition(either.right(), frameIndex);

@@ -1,8 +1,8 @@
 {% project_file_unless targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.terminal_legacy_open_actions %}
+{% project_file_if features.dev_legacy_review %}
 package ca.teamdman.sfm.client.action;
 
-{% if features.command_palette %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.screen.SFMCommandPaletteScreen;
 {% endif %}
 import ca.teamdman.sfm.client.screen.SFMScreenChangeHelpers;
@@ -36,7 +36,7 @@ public final class OpenTerminalAction implements SFMClientAction<SFMClientAction
     static int open(SFMClientActionContext target, SFMTerminalService service) {
         Minecraft minecraft = Minecraft.getInstance();
         Screen origin = target.originatingHost() instanceof Screen screen ? screen : minecraft.screen;
-{% if features.command_palette %}
+{% if features.dev_core %}
         if (minecraft.screen instanceof SFMCommandPaletteScreen palette) palette.onClose();
 {% endif %}
         SFMScreenChangeHelpers.setScreen(SFMScreenMultiplexer.create(

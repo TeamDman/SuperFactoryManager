@@ -100,7 +100,7 @@ public class SimulateExploreAllPathsProgramBehaviour implements ProgramBehaviour
             ProgramContext context,
             @SuppressWarnings("unused") Trigger trigger
     ) {
-{% if features.packet_computation %}
+{% if features.dev_119 %}
         context.getInputs().stream()
                 .flatMap(inputSource -> inputSource.inputStatement().stream())
                 .forEach(inputStatement -> onInputStatementDropped(context, inputStatement));
@@ -114,7 +114,7 @@ public class SimulateExploreAllPathsProgramBehaviour implements ProgramBehaviour
         return new SimulateExploreAllPathsProgramBehaviour(this.seenPaths, this.currentPath, this.triggerPathCount);
     }
 
-{% if features.packet_computation %}
+{% if features.dev_119 %}
     @Override
     public boolean allowsRuntimeMaterialization() {
         return false;

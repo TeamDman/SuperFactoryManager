@@ -1,5 +1,5 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 or targets.mc_1_21_1 %}
-{% project_file_if features.command_palette or targets.mc_1_21_1 %}
+{% project_file_if features.dev_core or targets.mc_1_21_1 %}
 {% project_file_if features.inspection_workspace or !targets.mc_1_21_1 %}
 package ca.teamdman.sfm.client.screen;
 
@@ -34,7 +34,7 @@ public final class SFMActionChoiceCatalog {
             SFMClientAction<?> action = actionLookup.apply(candidate.actionId());
             if (action == null || !action.requirement().resolve(context).isAvailable()) continue;
             if (candidate.continuation()) {
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
                 if (!(action instanceof ca.teamdman.sfm.client.action.SFMClientActionCompletion completion)
                         || !completion.acceptsContinuation(candidate.command(), context)) continue;
 {% else %}

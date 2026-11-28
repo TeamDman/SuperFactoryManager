@@ -1,4 +1,4 @@
-{% project_file_if features.client_overlay_scenes or features.client_program_consent or features.file_explorer or features.registry_explorer or features.terminal_clipboard or features.terminal_properties or features.terminal_remote or features.terminal_vox_runtime or features.workspace_dividers or features.workspace_panels %}
+{% project_file_if features.dev_119 or features.dev_explorer_editor or features.dev_core %}
 package ca.teamdman.sfm.client.screen.workspace;
 
 import org.junit.jupiter.api.Test;

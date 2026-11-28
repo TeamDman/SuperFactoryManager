@@ -1,4 +1,4 @@
-{% project_file_if features.command_palette and features.game_puppet_runtime %}
+{% project_file_if features.dev_core %}
 package ca.teamdman.sfm.gametest.puppet.action;
 
 import ca.teamdman.sfm.client.screen.SFMCommandPaletteScreen;

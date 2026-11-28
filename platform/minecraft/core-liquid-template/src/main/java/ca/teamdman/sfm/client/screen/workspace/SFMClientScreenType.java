@@ -1,4 +1,4 @@
-{% project_file_if features.workspace_panels %}
+{% project_file_if features.dev_core %}
 package ca.teamdman.sfm.client.screen.workspace;
 
 import ca.teamdman.sfm.client.action.SFMClientActionSource;
@@ -30,7 +30,7 @@ public interface SFMClientScreenType {
                 CommandContext<SFMClientActionSource> context,
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.workspace_panel_reopening %}
+{% if features.dev_119 %}
                 SFMPanelReopenRecipe recipe
 {% else %}
                 SFMScreenPanel panel

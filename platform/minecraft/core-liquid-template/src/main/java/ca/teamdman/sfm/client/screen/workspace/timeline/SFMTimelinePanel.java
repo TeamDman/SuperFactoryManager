@@ -1,8 +1,8 @@
-{% project_file_if features.client_theme and features.timeline_panels %}
+{% project_file_if features.dev_core %}
 package ca.teamdman.sfm.client.screen.workspace.timeline;
 
 import ca.teamdman.sfm.client.screen.SFMFontUtils;
-{% if features.timeline_wrapper_transparency and features.trajectory_panels or features.timeline_wrapper_transparency and features.workspace_counterfactuals or features.timeline_wrapper_transparency and features.review_sessions or features.timeline_wrapper_transparency and features.route_comparison %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.history.SFMEpisodeContext;
 {% else %}
 {% endif %}
@@ -32,7 +32,7 @@ import org.lwjgl.glfw.GLFW;
 import java.util.Objects;
 
 /** Composable timeline transport with coupled keyframe-space and elapsed-time tracks. */
-{% if features.timeline_wrapper_transparency and features.trajectory_panels or features.timeline_wrapper_transparency and features.workspace_counterfactuals or features.timeline_wrapper_transparency and features.review_sessions or features.timeline_wrapper_transparency and features.route_comparison %}
+{% if features.dev_119 %}
 public final class SFMTimelinePanel implements SFMScreenPanel, SFMEpisodeContext {
 {% else %}
 public final class SFMTimelinePanel implements SFMScreenPanel {
@@ -45,7 +45,7 @@ public final class SFMTimelinePanel implements SFMScreenPanel {
     private static final int READOUT_WIDTH = 108;
 
     private final SFMSeekableTimelinePanel child;
-{% if features.timeline_dynamic_bounds %}
+{% if features.dev_119 %}
     private final int defaultTicksPerTransition;
     private SFMTimelineModel model;
     private Double pendingKeyframeSeek;
@@ -58,12 +58,12 @@ public final class SFMTimelinePanel implements SFMScreenPanel {
 
     public SFMTimelinePanel(SFMSeekableTimelinePanel child, int defaultTicksPerTransition) {
         this.child = Objects.requireNonNull(child, "child");
-{% if features.timeline_positive_transition_ticks %}
+{% if features.dev_119 %}
         if (defaultTicksPerTransition <= 0) {
             throw new IllegalArgumentException("defaultTicksPerTransition must be positive");
         }
 {% endif %}
-{% if features.timeline_dynamic_bounds %}
+{% if features.dev_119 %}
         this.defaultTicksPerTransition = defaultTicksPerTransition;
 {% else %}
 {% endif %}
@@ -73,12 +73,12 @@ public final class SFMTimelinePanel implements SFMScreenPanel {
     }
 
     public SFMTimelineModel model() { return model; }
-{% if features.timeline_wrapper_transparency %}
+{% if features.dev_119 %}
     public SFMSeekableTimelinePanel child() { return child; }
 {% else %}
 {% endif %}
     public void seek(int keyframe) { applyKeyframeSeek(keyframe); }
-{% if features.timeline_dynamic_bounds %}
+{% if features.dev_119 %}
     /**
      * Pins a requested keyframe across asynchronous timeline materialization.
      *
@@ -100,7 +100,7 @@ public final class SFMTimelinePanel implements SFMScreenPanel {
     @Override
     public Component title() { return Component.literal("Timeline: ").append(child.title()); }
 
-{% if features.timeline_wrapper_transparency and features.trajectory_panels or features.timeline_wrapper_transparency and features.workspace_counterfactuals or features.timeline_wrapper_transparency and features.review_sessions or features.timeline_wrapper_transparency and features.route_comparison %}
+{% if features.dev_119 %}
     @Override
     public java.util.Optional<String> episodeId() {
         return child instanceof SFMEpisodeContext context ? context.episodeId() : java.util.Optional.empty();
@@ -134,7 +134,7 @@ public final class SFMTimelinePanel implements SFMScreenPanel {
 
     @Override
     public void tick() {
-{% if features.timeline_dynamic_bounds %}
+{% if features.dev_119 %}
         child.tick();
         refreshTimelineBounds();
         if (model.tick()) child.setTimelinePosition(model.keyframePosition());
@@ -313,7 +313,7 @@ public final class SFMTimelinePanel implements SFMScreenPanel {
                 Math.max(1, bounds.height() - TRANSPORT_HEIGHT));
     }
 
-{% if features.timeline_dynamic_bounds %}
+{% if features.dev_119 %}
     private void refreshTimelineBounds() {
         SFMTimelineBounds nextBounds = child.timelineBounds();
         if (!nextBounds.equals(model.bounds())) {
@@ -332,14 +332,14 @@ public final class SFMTimelinePanel implements SFMScreenPanel {
 {% else %}
     private void applyKeyframeJump(int direction) {
 {% endif %}
-{% if features.timeline_dynamic_bounds %}
+{% if features.dev_119 %}
         pendingKeyframeSeek = null;
 {% else %}
 {% endif %}
         if (model.jumpKeyframe(direction)) child.setTimelinePosition(model.keyframePosition());
     }
     private void applyKeyframeSeek(double position) {
-{% if features.timeline_dynamic_bounds %}
+{% if features.dev_119 %}
         pendingKeyframeSeek = null;
 {% else %}
 {% endif %}
@@ -347,14 +347,14 @@ public final class SFMTimelinePanel implements SFMScreenPanel {
         if (model.seekKeyframePosition(position)) child.setTimelinePosition(model.keyframePosition());
     }
     private void applyTimeSeek(double ticks) {
-{% if features.timeline_dynamic_bounds %}
+{% if features.dev_119 %}
         pendingKeyframeSeek = null;
 {% else %}
 {% endif %}
         model.pause();
         if (model.seekElapsedTicks(ticks)) child.setTimelinePosition(model.keyframePosition());
     }
-{% if features.timeline_dynamic_bounds %}
+{% if features.dev_119 %}
     private void applyPendingKeyframeSeek() {
         if (pendingKeyframeSeek == null
                 || pendingKeyframeSeek < model.bounds().first()

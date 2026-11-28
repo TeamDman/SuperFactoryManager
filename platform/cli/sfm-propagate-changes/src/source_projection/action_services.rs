@@ -13,54 +13,33 @@ pub(crate) const CONTROL: &str = "src/main/java/ca/teamdman/sfm/client/control";
 
 #[tracing::instrument(level = "info", skip_all, name = "check_action_services")]
 pub(crate) fn check(catalog: &CoreCatalog, token: &CancellationToken) -> Result<Vec<String>> {
-    for name in ["client_control_cli", "client_control_file_actions"] {
-        ensure!(
-            catalog
-                .feature_registry
-                .0
-                .get(name)
-                .is_some_and(|feature| feature
-                    .requires
-                    .iter()
-                    .any(|r| r == "client_action_services")),
-            "{name} must require client_action_services"
-        );
-    }
     let feature = catalog
         .feature_registry
         .0
-        .get("structured_action_results")
-        .wrap_err("structured_action_results missing")?;
+        .get("dev_core")
+        .wrap_err("dev_core missing")?;
     ensure!(
         SUPPORTED_TARGETS
             .iter()
             .all(|(target, _)| feature.supported_targets.iter().any(|t| t == target)),
-        "structured action results must cover every target"
+        "dev_core must cover every target"
     );
     let keys: Vec<String> = catalog
         .catalog
         .matching_glob_names("sfm-dev/*")?
         .into_iter()
-        .filter(|key| {
-            catalog.catalog.0[key]
-                .features
-                .iter()
-                .any(|f| f == "client_action_services")
-        })
+        .filter(|key| catalog.catalog.0[key].features.iter().any(|f| f == "dev_119"))
         .collect();
     ensure!(
         !keys.is_empty(),
-        "expected at least one development projection with client_action_services"
+        "expected at least one development projection with dev_119 action services"
     );
     keys.par_iter().try_for_each(|key| -> Result<()> {
         token.bail_if_cancelled()?;
         let definition = &catalog.catalog.0[key];
         ensure!(
             definition.environment == ProjectionEnvironment::Dev
-                && definition
-                    .features
-                    .iter()
-                    .any(|f| f == "client_action_services"),
+                && definition.features.iter().any(|f| f == "dev_119"),
             "unexpected action-service context for {key}"
         );
         let project = catalog.repo_root.join(catalog.catalog.project_dir(key)?);

@@ -1,5 +1,5 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_program_actions %}
+{% project_file_if features.dev_119 %}
 package ca.teamdman.sfm.client.program;
 
 import ca.teamdman.sfm.client.action.SFMClientActionDescriptor;
@@ -33,7 +33,7 @@ public record ClientProgramActionManifest(Set<ResourceLocation> capabilities,
     }
 
     public static ClientProgramActionManifest compile(Program program, SFMClientProgramActionDispatcher.Lookup actions) {
-{% if features.client_frame_language %}
+{% if features.dev_119 %}
         Set<ResourceLocation> permissions = new HashSet<>(Set.of(ClientProgramConsentGate.EXECUTE));
         Map<ResourceLocation, Set<SFMClientActionDescriptor.DataScope>> scopes = new HashMap<>();
         for (Trigger trigger : program.triggers()) {
@@ -52,11 +52,11 @@ public record ClientProgramActionManifest(Set<ResourceLocation> capabilities,
                              SFMClientProgramActionDispatcher.Lookup actions, Set<ResourceLocation> permissions,
                              Map<ResourceLocation, Set<SFMClientActionDescriptor.DataScope>> scopes) {
         for (Statement statement : block.statements()) {
-{% if features.client_frame_render %}
+{% if features.dev_119 %}
             if (statement instanceof RenderImageStatement) {
                 permissions.add(ClientProgramConsentGate.RENDER);
 {% endif %}
-{% if features.client_frame_render %}
+{% if features.dev_119 %}
             } else if (statement instanceof LetStatement let) {
 {% else %}
             if (statement instanceof LetStatement let) {

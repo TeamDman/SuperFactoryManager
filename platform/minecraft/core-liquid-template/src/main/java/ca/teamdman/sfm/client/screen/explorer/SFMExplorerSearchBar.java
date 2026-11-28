@@ -1,10 +1,10 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 or targets.mc_1_21_1 %}
-{% project_file_if features.explorer_search or targets.mc_1_21_1 %}
+{% project_file_if features.dev_explorer_editor or targets.mc_1_21_1 %}
 {% project_file_if features.inspection_workspace or !targets.mc_1_21_1 %}
-{% project_file_if features.workspace_panels or targets.mc_1_21_1 %}
+{% project_file_if features.dev_core or targets.mc_1_21_1 %}
 package ca.teamdman.sfm.client.screen.explorer;
 
-{% if features.client_actions and features.workspace_panel_actions %}
+{% if features.dev_core and features.dev_119 %}
 import ca.teamdman.sfm.client.action.SFMExplorerSearchAction;
 {% endif %}
 import ca.teamdman.sfm.client.search.SFMTextMatchOptions;
@@ -20,7 +20,7 @@ final class SFMExplorerSearchBar {
         int inputWidth = Math.max(0, row.width() - count * 16);
         var buttons = new ArrayList<Button>();
         for (int i = 0; i < count; i++) {
-{% if features.client_actions and features.workspace_panel_actions %}
+{% if features.dev_core and features.dev_119 %}
             String option = count == 1 || i == 7 ? "menu" : SFMExplorerSearchAction.OPTIONS.get(i);
 {% else %}
             String option = count == 1 || i == 7 ? "menu" : List.of("case", "whole-word", "regex", "fuzzy", "nucleo", "dot-all", "highlight").get(i);

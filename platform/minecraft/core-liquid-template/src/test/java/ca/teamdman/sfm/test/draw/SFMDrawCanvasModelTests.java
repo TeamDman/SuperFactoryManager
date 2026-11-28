@@ -1,11 +1,11 @@
-{% project_file_if features.canvas_text_editor %}
+{% project_file_if features.dev_core %}
 package ca.teamdman.sfm.test.draw;
 
 import ca.teamdman.sfm.client.screen.SFMDrawCanvasModel;
 import ca.teamdman.sfm.client.screen.SFMDrawCanvasSyntaxHighlightingHelper;
 import org.junit.jupiter.api.Test;
 
-{% if features.canvas_directional_delete and features.canvas_indexed_document and features.canvas_cursor_projection %}
+{% if features.dev_119 and features.dev_explorer_editor %}
 import java.util.List;
 
 {% endif %}
@@ -79,7 +79,7 @@ public class SFMDrawCanvasModelTests {
     }
 
     @Test
-{% if features.canvas_explicit_spaces %}
+{% if features.dev_119 %}
     public void typingSpaceCreatesAnAddressableGlyph() {
 {% else %}
     public void typingSpaceAdvancesCursorWithoutCreatingGlyph() {
@@ -88,13 +88,13 @@ public class SFMDrawCanvasModelTests {
 
         canvas.typeText("a b", ignored -> 1, 9);
 
-{% if features.canvas_explicit_spaces %}
+{% if features.dev_119 %}
         assertEquals(3, canvas.glyphs().size());
 {% else %}
         assertEquals(2, canvas.glyphs().size());
 {% endif %}
         assertEquals("a", canvas.glyphs().get(0).text());
-{% if features.canvas_explicit_spaces %}
+{% if features.dev_119 %}
         assertEquals(" ", canvas.glyphs().get(1).text());
         assertEquals("b", canvas.glyphs().get(2).text());
         assertEquals(2, canvas.glyphs().get(2).x());
@@ -332,7 +332,7 @@ public class SFMDrawCanvasModelTests {
                 """, toFixture(canvas));
     }
 
-{% if features.canvas_word_navigation and features.canvas_explicit_spaces %}
+{% if features.dev_119 %}
     @Test
     public void ctrlBackspaceConsumesTrailingExplicitWhitespaceAndThePreviousWord() {
         SFMDrawCanvasModel canvas = new SFMDrawCanvasModel();
@@ -345,7 +345,7 @@ public class SFMDrawCanvasModelTests {
     }
 
 {% endif %}
-{% if features.canvas_word_navigation and features.canvas_explicit_spaces %}
+{% if features.dev_119 %}
     @Test
     public void ctrlDeleteConsumesLeadingExplicitWhitespaceAndTheNextWord() {
         SFMDrawCanvasModel canvas = new SFMDrawCanvasModel();
@@ -359,7 +359,7 @@ public class SFMDrawCanvasModelTests {
     }
 
 {% endif %}
-{% if features.canvas_word_navigation and features.canvas_explicit_spaces %}
+{% if features.dev_119 %}
     @Test
     public void ctrlDeleteAcrossInterstitialExplicitWhitespaceConsumesTheFollowingWord() {
         SFMDrawCanvasModel canvas = new SFMDrawCanvasModel();
@@ -618,7 +618,7 @@ public class SFMDrawCanvasModelTests {
     }
 
     @Test
-{% if features.canvas_directional_delete %}
+{% if features.dev_119 %}
     public void backspaceFromEmptyTrailingLineJoinsPreviousLine() {
 {% else %}
     public void backspaceFromBlankLineDeletesPreviousLineLastGlyph() {
@@ -633,7 +633,7 @@ public class SFMDrawCanvasModelTests {
 
         assertEquals("""
                 abc
-{% if features.canvas_directional_delete %}
+{% if features.dev_119 %}
                 def|
 {% else %}
                 de|
@@ -684,7 +684,7 @@ public class SFMDrawCanvasModelTests {
                 """, toFixture(canvas));
     }
 
-{% if features.canvas_directional_delete %}
+{% if features.dev_119 %}
     @Test
     public void backspaceFromEmptyTrailingLineJoinsPreviousLineWithoutDeletingItsLastGlyph() {
         SFMDrawCanvasModel canvas = fromFixture("""
@@ -700,7 +700,7 @@ public class SFMDrawCanvasModelTests {
     }
 
 {% endif %}
-{% if features.canvas_directional_delete %}
+{% if features.dev_119 %}
     @Test
     public void backspaceFromSecondEmptyTrailingLineRemovesOnlyOneLineBreak() {
         SFMDrawCanvasModel canvas = fromFixture("""
@@ -718,7 +718,7 @@ public class SFMDrawCanvasModelTests {
     }
 
 {% endif %}
-{% if features.canvas_directional_delete %}
+{% if features.dev_119 %}
     @Test
     public void backspaceAtStartOfNonEmptyLineJoinsItToPreviousLine() {
         SFMDrawCanvasModel canvas = fromFixture("""
@@ -745,7 +745,7 @@ public class SFMDrawCanvasModelTests {
 
         assertEquals("""
                 abc
-{% if features.canvas_directional_delete %}
+{% if features.dev_119 %}
                 d|f
 {% else %}
                 de|
@@ -764,7 +764,7 @@ public class SFMDrawCanvasModelTests {
         assertEquals(2, canvas.glyphs().size());
         assertEquals(0, canvas.glyphs().get(0).x());
         assertEquals(3, canvas.glyphs().get(1).x());
-{% if features.canvas_directional_delete %}
+{% if features.dev_119 %}
         assertEquals(0, canvas.cursorCanvasX());
 {% else %}
         assertEquals(3, canvas.cursorCanvasX());
@@ -772,7 +772,7 @@ public class SFMDrawCanvasModelTests {
         assertEquals(0, canvas.cursorCanvasY());
     }
 
-{% if features.canvas_directional_delete %}
+{% if features.dev_119 %}
     @Test
     public void backspaceAtDocumentStartDoesNotDeleteRightGlyph() {
         SFMDrawCanvasModel canvas = fromFixture("""
@@ -787,7 +787,7 @@ public class SFMDrawCanvasModelTests {
     }
 
 {% endif %}
-{% if features.canvas_directional_delete %}
+{% if features.dev_119 %}
     @Test
     public void deleteAtDocumentEndDoesNotDeleteLeftGlyph() {
         SFMDrawCanvasModel canvas = fromFixture("""
@@ -861,7 +861,7 @@ public class SFMDrawCanvasModelTests {
                 """, toFixture(canvas));
     }
 
-{% if features.canvas_directional_delete %}
+{% if features.dev_119 %}
     @Test
     public void deleteAtEndOfLineJoinsNextNonEmptyLine() {
         SFMDrawCanvasModel canvas = fromFixture("""
@@ -893,7 +893,7 @@ public class SFMDrawCanvasModelTests {
     }
 
     @Test
-{% if features.canvas_directional_delete %}
+{% if features.dev_119 %}
     public void deleteKeepsEmptyLineWhenItsLastGlyphIsExtinguished() {
 {% else %}
     public void deleteMovesToNextLineWhenDeletedLineIsExtinguished() {
@@ -908,7 +908,7 @@ public class SFMDrawCanvasModelTests {
 
         assertEquals("""
                 abc
-{% if features.canvas_directional_delete %}
+{% if features.dev_119 %}
                   |
                 ef
 {% else %}
@@ -918,7 +918,7 @@ public class SFMDrawCanvasModelTests {
                 """, toFixture(canvas));
     }
 
-{% if features.canvas_directional_delete and features.canvas_indexed_document and features.canvas_cursor_projection %}
+{% if features.dev_119 and features.dev_explorer_editor %}
     @Test
     public void multiCursorBackspaceJoinsAdjacentLineBoundariesTransactionally() {
         SFMDrawCanvasModel canvas = new SFMDrawCanvasModel();
@@ -936,7 +936,7 @@ public class SFMDrawCanvasModelTests {
     }
 
 {% endif %}
-{% if features.canvas_directional_delete and features.canvas_indexed_document and features.canvas_cursor_projection %}
+{% if features.dev_119 and features.dev_explorer_editor %}
     @Test
     public void multiCursorDeleteJoinsAdjacentLineBoundariesTransactionally() {
         SFMDrawCanvasModel canvas = new SFMDrawCanvasModel();
@@ -1005,7 +1005,7 @@ public class SFMDrawCanvasModelTests {
                 """, toFixture(canvas));
     }
 
-{% if features.canvas_word_navigation %}
+{% if features.dev_119 %}
     @Test
     public void controlRightTreatsActionAndPathSeparatorsAsIndividualStops() {
         SFMDrawCanvasModel canvas = fromFixture("""
@@ -1027,7 +1027,7 @@ public class SFMDrawCanvasModelTests {
     }
 
 {% endif %}
-{% if features.canvas_word_navigation %}
+{% if features.dev_119 %}
     @Test
     public void controlLeftKeepsUnderscoresInsideOneWordRun() {
         SFMDrawCanvasModel canvas = fromFixture("""
@@ -1040,7 +1040,7 @@ public class SFMDrawCanvasModelTests {
     }
 
 {% endif %}
-{% if features.canvas_word_navigation and features.canvas_explicit_spaces %}
+{% if features.dev_119 %}
     @Test
     public void controlLeftSkipsTrailingExplicitWhitespaceToThePreviousWordStart() {
         SFMDrawCanvasModel canvas = new SFMDrawCanvasModel();
@@ -1052,7 +1052,7 @@ public class SFMDrawCanvasModelTests {
     }
 
 {% endif %}
-{% if features.canvas_word_navigation and features.canvas_explicit_spaces %}
+{% if features.dev_119 %}
     @Test
     public void controlLeftFromTheNextWordStartSkipsInterstitialWhitespace() {
         SFMDrawCanvasModel canvas = new SFMDrawCanvasModel();
@@ -1065,7 +1065,7 @@ public class SFMDrawCanvasModelTests {
     }
 
 {% endif %}
-{% if features.canvas_word_navigation and features.canvas_explicit_spaces %}
+{% if features.dev_119 %}
     @Test
     public void controlRightSkipsLeadingExplicitWhitespaceToTheNextWordEnd() {
         SFMDrawCanvasModel canvas = new SFMDrawCanvasModel();

@@ -1,11 +1,11 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.touch_display %}
+{% project_file_if features.dev_119 %}
 package ca.teamdman.sfm.client.render;
 
-{% if features.client_frame_render %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.program.ClientManagerFrameRuntime;
 {% endif %}
-{% if features.touch_display_terminal_mount and features.client_frame_language %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.raster.TouchDisplayRasterRuntime;
 {% endif %}
 import ca.teamdman.sfm.common.block.TouchDisplayBlock;
@@ -55,17 +55,17 @@ public class TouchDisplayBlockEntityRenderer implements BlockEntityRenderer<Touc
         // The cache uploads each digest at most once while resident. If its
         // bounded admission is full or decoding fails, render the bundled
         // placeholder instead of binding an unregistered synthetic image ID.
-{% if features.client_frame_render %}
+{% if features.dev_119 %}
         var programTexture = ClientManagerFrameRuntime.textureFor(blockEntity);
 {% endif %}
-{% if features.touch_display_terminal_mount and features.client_frame_language %}
-{% if features.client_frame_render %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
         var imageLocation = TouchDisplayRasterRuntime.textureFor(blockEntity).or(() -> programTexture).orElseGet(() ->
 {% else %}
         var imageLocation = TouchDisplayRasterRuntime.textureFor(blockEntity).orElseGet(() ->
 {% endif %}
 {% else %}
-{% if features.client_frame_render %}
+{% if features.dev_119 %}
         var imageLocation = programTexture.orElseGet(() ->
 {% else %}
         var imageLocation = (

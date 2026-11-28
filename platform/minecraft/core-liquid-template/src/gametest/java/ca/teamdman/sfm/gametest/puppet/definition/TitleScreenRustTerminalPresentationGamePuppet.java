@@ -1,12 +1,11 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.command_palette and features.game_puppet_runtime and features.terminal_focus_gestures %}
-{% project_file_if features.terminal_keyboard_input and features.terminal_presentation_actions and features.terminal_repl_actions %}
-{% project_file_if features.terminal_server_lifecycle and features.workspace_directional_opening and features.workspace_panel_actions %}
-{% project_file_if features.workspace_panel_measurement and features.workspace_panel_reopening and features.workspace_panels %}
-{% project_file_if features.workspace_widget_hosts %}
+{% project_file_if features.dev_core %}
+{% project_file_if features.dev_119 and features.dev_core %}
+{% project_file_if features.dev_119 and features.dev_explorer_editor %}
+{% project_file_if features.dev_119 %}
 package ca.teamdman.sfm.gametest.puppet.definition;
 
-{% if features.terminal_clipboard and features.terminal_paste_confirmation %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.screen.SFMTerminalPasteConfirmationScreen;
 {% endif %}
 import ca.teamdman.sfm.client.screen.workspace.SFMScreenMultiplexer;
@@ -69,11 +68,11 @@ public final class TitleScreenRustTerminalPresentationGamePuppet {
         exercise(puppet, GPU, FULL_RGBA, "gpu-full-raw-rgba", 5, true, false);
         exercise(puppet, GPU, DIRTY_RGBA, "gpu-dirty-raw-rgba", 6, true, false);
 
-{% if features.terminal_clipboard and features.terminal_paste_confirmation %}
+{% if features.dev_119 %}
         exerciseClipboardAndGuard(puppet);
 {% endif %}
 
-{% if features.terminal_properties and features.terminal_tuning_actions and features.screen_diagnostics and features.client_screen_actions and features.workspace_panel_lookup and features.workspace_focus_tracking %}
+{% if features.dev_119 and features.dev_core %}
         exerciseTerminalPropertiesAndChoices(puppet);
 {% endif %}
 
@@ -88,7 +87,7 @@ public final class TitleScreenRustTerminalPresentationGamePuppet {
         puppet.dragTerminal();
         puppet.waitTicks(20);
         puppet.writeTerminalContent("gpu-dirty-child-mouse-text", "Drag(Left)", null);
-{% if features.terminal_clipboard %}
+{% if features.dev_119 %}
         puppet.assertTerminalSelectionAbsent(
                 "gpu-dirty-child-mouse-forwarding", GPU, DIRTY_RGBA, true);
 {% endif %}
@@ -147,7 +146,7 @@ public final class TitleScreenRustTerminalPresentationGamePuppet {
                 "independent-right-stable", GPU, DIRTY_RGBA,
                 "SFM-WITNESS:" + RIGHT_TOKEN + ":2", false);
 
-{% if features.terminal_properties and features.workspace_panel_lookup and features.screen_diagnostics %}
+{% if features.dev_119 and features.dev_core %}
         // The exact-owner relationship is also retained when multiple Rust
         // terminals exist and focus moves to the properties panel.
         puppet.pressScreenKey(GLFW.GLFW_KEY_F3, 0);
@@ -195,7 +194,7 @@ public final class TitleScreenRustTerminalPresentationGamePuppet {
                 "The same range, ANSI colour, and difficult-glyph fixture is pushed without polling."));
         puppet.assertTerminalPresentationEvidence(
                 artifact, renderer, transport, witness, freshPresentationExpected);
-{% if features.terminal_clipboard %}
+{% if features.dev_119 %}
         boolean reverse = (step & 1) == 0;
         boolean rightClickCopy = (step & 1) == 0;
         puppet.selectTerminalText(
@@ -205,7 +204,7 @@ public final class TitleScreenRustTerminalPresentationGamePuppet {
         puppet.copyTerminalSelection(
                 artifact + "-copy", renderer, transport, copyToken, rightClickCopy);
 {% endif %}
-{% if features.terminal_properties and features.workspace_panel_lookup %}
+{% if features.dev_119 %}
         puppet.openCommandPalette();
         puppet.executeCommandPalette("sfm action invoke sfm:panel/open/right sfm:terminal_properties");
         puppet.waitTicks(30);
@@ -220,7 +219,7 @@ public final class TitleScreenRustTerminalPresentationGamePuppet {
 {% endif %}
     }
 
-{% if features.terminal_clipboard and features.terminal_paste_confirmation %}
+{% if features.dev_119 %}
     private static void exerciseClipboardAndGuard(SFMGamePuppetHelper puppet) {
         puppet.executeTerminal("Clear-Host; Write-Output 'SFM-PASTE-BASELINE'");
         puppet.waitTicks(30);
@@ -281,7 +280,7 @@ public final class TitleScreenRustTerminalPresentationGamePuppet {
     }
 {% endif %}
 
-{% if features.terminal_properties and features.terminal_tuning_actions and features.screen_diagnostics and features.client_screen_actions and features.workspace_panel_lookup and features.workspace_focus_tracking %}
+{% if features.dev_119 and features.dev_core %}
     private static void exerciseTerminalPropertiesAndChoices(SFMGamePuppetHelper puppet) {
         // Keyboard selection from F3 opens the preferred exact-owner panel.
         puppet.pressScreenKey(GLFW.GLFW_KEY_F3, 0);
@@ -421,7 +420,7 @@ public final class TitleScreenRustTerminalPresentationGamePuppet {
         puppet.waitTicks(20);
         puppet.writeTerminalContent("chooser-mouse-return", "SFM-CHOOSER-MOUSE-RETURN", null);
 
-{% if features.terminal_host_escape %}
+{% if features.dev_119 %}
         // The terminal's first two Escapes reach the PTY; the third delegates
         // to the exact constrained close palette. Escape cancels it and keyboard
         // input immediately returns to the same terminal.
@@ -461,7 +460,7 @@ public final class TitleScreenRustTerminalPresentationGamePuppet {
     }
 {% endif %}
 
-{% if features.terminal_properties and features.workspace_panel_lookup and features.screen_diagnostics %}
+{% if features.dev_119 and features.dev_core %}
     private static List<String> terminalDiagnosticChoices() {
         return List.of(
                 "sfm action invoke sfm:panel/open/right sfm:terminal_properties",
@@ -483,7 +482,7 @@ public final class TitleScreenRustTerminalPresentationGamePuppet {
     }
 {% endif %}
 
-{% if features.terminal_properties and features.terminal_tuning_actions and features.screen_diagnostics and features.client_screen_actions and features.workspace_panel_lookup and features.workspace_focus_tracking and features.terminal_host_escape %}
+{% if features.dev_119 and features.dev_core %}
     private static List<String> escapeChoices() {
         return List.of(
                 "sfm action invoke sfm:panel/close",

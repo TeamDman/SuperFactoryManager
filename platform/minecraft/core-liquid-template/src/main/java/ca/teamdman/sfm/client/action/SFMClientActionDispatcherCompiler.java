@@ -1,4 +1,4 @@
-{% project_file_if features.client_actions %}
+{% project_file_if features.dev_core %}
 package ca.teamdman.sfm.client.action;
 
 import com.mojang.brigadier.CommandDispatcher;
@@ -21,7 +21,7 @@ import net.minecraft.resources.ResourceLocation;
 import java.util.Comparator;
 import java.util.Map;
 import java.util.TreeMap;
-{% if features.command_history %}
+{% if features.dev_119 %}
 import java.util.List;
 import java.util.function.Supplier;
 {% endif %}
@@ -49,7 +49,7 @@ public final class SFMClientActionDispatcherCompiler {
             Iterable<? extends Map.Entry<ResourceLocation, ? extends SFMClientAction<?>>> registrations
 {% endcase %}
     ) {
-{% if features.command_history %}
+{% if features.dev_119 %}
         return compileCommandTree(registrations, ca.teamdman.sfm.client.command.SFMCommandHistoryService::suggestionsNewestFirst);
     }
 
@@ -100,7 +100,7 @@ public final class SFMClientActionDispatcherCompiler {
 
         LiteralArgumentBuilder<SFMClientActionSource> help = LiteralArgumentBuilder.literal("help");
         SuggestionProvider<SFMClientActionSource> actionIdSuggestions = (context, builder) -> {
-{% if features.client_action_completion_diagnostics %}
+{% if features.dev_119 %}
             // This provider reads the immutable compiled action map only. Any
             // filesystem, network, or repository scan belongs in an explicit
             // preloaded snapshot and must never run during palette completion.
@@ -128,12 +128,12 @@ public final class SFMClientActionDispatcherCompiler {
                                                   .then(list)
                                                   .then(help)
                                                   .then(invoke)));
-{% if features.command_history %}
+{% if features.dev_119 %}
         return new SFMClientActionCommandTree(
                 dispatcher,
                 actions,
                 List.of("sfm action invoke "),
-{% if features.context_actions %}
+{% if features.dev_119 %}
                 Map.of(),
 {% endif %}
                 historySuggestions);

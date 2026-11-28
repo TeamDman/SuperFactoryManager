@@ -1,4 +1,4 @@
-{% project_file_if targets.mc_1_19_2 and features.gametest_sides and features.manager_operator_queries %}
+{% project_file_if targets.mc_1_19_2 and features.dev_119 and features.dev_1192_only %}
 package ca.teamdman.sfm.common.authorization;
 
 import ca.teamdman.sfm.common.blockentity.ManagerBlockEntity;

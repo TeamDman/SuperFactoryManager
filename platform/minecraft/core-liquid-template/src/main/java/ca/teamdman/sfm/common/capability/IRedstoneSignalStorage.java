@@ -13,14 +13,14 @@ public interface IRedstoneSignalStorage {
     /// @return The maximum amount of redstone that can be stored.
     int getMaxStoredAmount();
 
-{% if features.redstone_signal_documentation %}
+{% if features.dev_119 %}
     /// @return If false, extract will always return 0.
 {% else %}
     /// @return If false, insert will always return 0.
 {% endif %}
     boolean canExtract();
 
-{% if features.redstone_signal_documentation %}
+{% if features.dev_119 %}
     /// @return If false, insert will always return 0.
 {% else %}
     /// @return If false, extract will always return 0.

@@ -111,6 +111,25 @@ pub fn validate_network_context(
     target_id: &str,
     context: &ProjectionContext,
 ) -> Result<ReviewedNetworkLayout> {
+    if context.features.contains_key("dev_119") || context.features.contains_key("dev_1192_only") {
+        let resolve = |name: &str| {
+            context.features.get(name).copied().ok_or_else(|| {
+                eyre::eyre!("complete project network context must explicitly resolve `{name}`")
+            })
+        };
+        let dev_119 = resolve("dev_119")?;
+        let dev_1192_only = resolve("dev_1192_only")?;
+        return validate_network_layout(
+            target_id,
+            NetworkMessageFamilies {
+                packet_transport_private: dev_119,
+                client_inbox: dev_119,
+                client_program_signing: dev_119,
+                multiplayer_packets: dev_119,
+                manager_operator_queries: dev_1192_only,
+            },
+        );
+    }
     if !FAMILY_KEYS
         .iter()
         .any(|name| context.features.contains_key(*name))

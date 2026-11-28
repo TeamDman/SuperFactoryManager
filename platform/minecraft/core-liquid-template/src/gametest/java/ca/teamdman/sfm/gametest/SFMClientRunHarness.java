@@ -1,7 +1,7 @@
 package ca.teamdman.sfm.gametest;
 
 import ca.teamdman.sfm.SFM;
-{% if features.command_history %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.command.SFMCommandHistory;
 import ca.teamdman.sfm.client.command.SFMCommandHistoryService;
 {% endif %}
@@ -9,15 +9,15 @@ import ca.teamdman.sfm.common.event_bus.SFMSubscribeEvent;
 {% case minecraft_version %}
 {% when "1.19.2", "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1", "26.1.2" %}
 {% when "1.19.4" %}
-{% if features.client_automation_harness_annotations %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.common.util.MCVersionDependentBehaviour;
 {% endif %}
 {% endcase %}
 import ca.teamdman.sfm.common.util.SFMDist;
-{% if features.game_puppet_runtime %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.gametest.puppet.SFMGamePuppetHarness;
 {% endif %}
-{% if features.client_properties %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.properties.SFMProperties;
 {% endif %}
 import com.mojang.brigadier.Command;
@@ -118,14 +118,14 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.ScreenEvent;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 {% endcase %}
-{% if features.client_automation_harness_annotations %}
+{% if features.dev_core %}
 import org.jetbrains.annotations.Nullable;
 {% endif %}
 import java.util.Collection;
 import java.util.List;
 
 public class SFMClientRunHarness {
-{% if features.client_properties %}
+{% if features.dev_core %}
 {% else %}
     private static final String MODE_PROPERTY = "sfm.clientRun.mode";
     private static final String KEEP_OPEN_SECONDS_PROPERTY = "sfm.clientRun.keepOpenSeconds";
@@ -137,14 +137,14 @@ public class SFMClientRunHarness {
     private static boolean puppetWorldCreationStarted = false;
     private static boolean puppetTestsStarted = false;
     private static boolean puppetTestsCompleted = false;
-{% if features.client_automation_pause_restore %}
+{% if features.dev_core %}
     private static boolean pauseOnLostFocusCaptured = false;
     private static boolean pauseOnLostFocusBeforeAutomation = false;
 {% endif %}
     private static boolean keepOpen = false;
     private static int exitTicksRemaining = -1;
     private static int exitCountdownSecondAnnounced = -1;
-{% if features.client_automation_harness_annotations %}
+{% if features.dev_core %}
     private static @Nullable MultipleTestTracker activeTracker = null;
 {% else %}
     private static MultipleTestTracker activeTracker = null;
@@ -154,12 +154,12 @@ public class SFMClientRunHarness {
 
     @SFMSubscribeEvent(value = SFMDist.CLIENT)
     public static void onTitleScreenOpen(ScreenEvent.Opening event) {
-{% if features.client_properties %}
+{% if features.dev_core %}
         SFMProperties.ClientRunMode mode = SFMProperties.clientRunMode();
 {% else %}
         Mode mode = mode();
 {% endif %}
-{% if features.client_properties %}
+{% if features.dev_core %}
         if (mode == SFMProperties.ClientRunMode.NONE) {
 {% else %}
         if (mode == Mode.NONE) {
@@ -173,14 +173,14 @@ public class SFMClientRunHarness {
 
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4", "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1" %}
-{% if features.command_history %}
-{% if features.game_puppet_runtime %}
-{% if features.client_properties %}
+{% if features.dev_119 %}
+{% if features.dev_core %}
+{% if features.dev_core %}
         if (mode == SFMProperties.ClientRunMode.PUPPET
 {% else %}
         if (mode == Mode.PUPPET
 {% endif %}
-{% if features.client_properties %}
+{% if features.dev_core %}
                 || mode == SFMProperties.ClientRunMode.GAME_PUPPET) {
 {% else %}
                 || mode == SFMProperties.ClientRunMode.GAME_PUPPET) {
@@ -192,7 +192,7 @@ public class SFMClientRunHarness {
         }
 
 {% else %}
-{% if features.client_properties %}
+{% if features.dev_core %}
         if (mode == SFMProperties.ClientRunMode.PUPPET) {
 {% else %}
         if (mode == Mode.PUPPET) {
@@ -205,7 +205,7 @@ public class SFMClientRunHarness {
 
 {% endif %}
 {% endif %}
-{% if features.game_puppet_runtime %}
+{% if features.dev_core %}
         if (mode == SFMProperties.ClientRunMode.GAME_PUPPET && event.getNewScreen() instanceof TitleScreen) {
             SFMGamePuppetHarness.onTitleScreenOpened();
             return;
@@ -222,9 +222,9 @@ public class SFMClientRunHarness {
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4", "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1" %}
         titleScreenHandled = true;
-{% if features.client_smoke_harness %}
+{% if features.dev_core %}
 {% else %}
-{% if features.client_properties %}
+{% if features.dev_core %}
         if (mode == SFMProperties.ClientRunMode.SMOKE) {
 {% else %}
         if (mode == Mode.SMOKE) {
@@ -235,7 +235,7 @@ public class SFMClientRunHarness {
         }
 
 {% endif %}
-{% if features.client_properties %}
+{% if features.dev_core %}
         if (mode == SFMProperties.ClientRunMode.PUPPET) {
 {% else %}
         if (mode == Mode.PUPPET) {
@@ -255,8 +255,8 @@ public class SFMClientRunHarness {
 {% when "1.19.2", "1.19.4", "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1" %}
 {% when "26.1.2" %}
 
-{% if features.game_puppet_runtime %}
-{% if features.client_properties %}
+{% if features.dev_core %}
+{% if features.dev_core %}
         if (mode == SFMProperties.ClientRunMode.GAME_PUPPET && event.getNewScreen() instanceof TitleScreen) {
 {% else %}
         if (mode == SFMProperties.ClientRunMode.GAME_PUPPET && event.getNewScreen() instanceof TitleScreen) {
@@ -270,7 +270,7 @@ public class SFMClientRunHarness {
         }
 
         titleScreenHandled = true;
-{% if features.client_properties %}
+{% if features.dev_core %}
         if (mode == SFMProperties.ClientRunMode.PUPPET) {
 {% else %}
         if (mode == Mode.PUPPET) {
@@ -288,13 +288,13 @@ public class SFMClientRunHarness {
 {% endcase %}
     }
 
-{% if features.client_properties %}
+{% if features.dev_core %}
     private static boolean preventPuppetPauseScreen(ScreenEvent.Opening event, SFMProperties.ClientRunMode mode) {
 {% else %}
     private static boolean preventPuppetPauseScreen(ScreenEvent.Opening event, Mode mode) {
 {% endif %}
-{% if features.client_automation_pause_restore %}
-{% if features.client_properties %}
+{% if features.dev_core %}
+{% if features.dev_core %}
         if (mode == SFMProperties.ClientRunMode.PUPPET
 {% else %}
         if (mode == Mode.PUPPET
@@ -302,7 +302,7 @@ public class SFMClientRunHarness {
             && isClientGameTestAutomationActive()
             && event.getNewScreen() instanceof PauseScreen) {
 {% else %}
-{% if features.client_properties %}
+{% if features.dev_core %}
         if (mode == SFMProperties.ClientRunMode.PUPPET && event.getNewScreen() instanceof PauseScreen) {
 {% else %}
         if (mode == Mode.PUPPET && event.getNewScreen() instanceof PauseScreen) {
@@ -312,7 +312,7 @@ public class SFMClientRunHarness {
             event.setNewScreen(null);
             return true;
         }
-{% if features.game_puppet_runtime %}
+{% if features.dev_core %}
         if (mode == SFMProperties.ClientRunMode.GAME_PUPPET
             && SFMGamePuppetHarness.isAutomationActive()
             && event.getNewScreen() instanceof PauseScreen) {
@@ -327,22 +327,22 @@ public class SFMClientRunHarness {
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4", "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1" %}
 {% when "26.1.2" %}
-{% if features.client_properties %}
+{% if features.dev_core %}
     private static void continueFromClientMenu(SFMProperties.ClientRunMode mode) {
 {% else %}
     private static void continueFromClientMenu(Mode mode) {
 {% endif %}
         titleScreenHandled = true;
-{% if features.client_smoke_harness %}
+{% if features.dev_core %}
 {% else %}
-{% if features.client_properties %}
-{% if features.client_properties %}
+{% if features.dev_core %}
+{% if features.dev_core %}
         if (mode == SFMProperties.ClientRunMode.SMOKE) {
 {% else %}
         if (mode == SFMProperties.ClientRunMode.SMOKE) {
 {% endif %}
 {% else %}
-{% if features.client_properties %}
+{% if features.dev_core %}
         if (mode == SFMProperties.ClientRunMode.SMOKE) {
 {% else %}
         if (mode == Mode.SMOKE) {
@@ -354,7 +354,7 @@ public class SFMClientRunHarness {
         }
 
 {% endif %}
-{% if features.client_properties %}
+{% if features.dev_core %}
         if (mode == SFMProperties.ClientRunMode.PUPPET) {
 {% else %}
         if (mode == Mode.PUPPET) {
@@ -367,7 +367,7 @@ public class SFMClientRunHarness {
 {% endcase %}
     @SFMSubscribeEvent(value = SFMDist.CLIENT)
     public static void onRegisterCommands(RegisterCommandsEvent event) {
-{% if features.client_properties %}
+{% if features.dev_core %}
         if (SFMProperties.clientRunMode() != SFMProperties.ClientRunMode.PUPPET) {
 {% else %}
         if (mode() != Mode.PUPPET) {
@@ -392,17 +392,17 @@ public class SFMClientRunHarness {
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4", "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4" %}
     public static void onClientTick(TickEvent.ClientTickEvent event) {
-{% if features.game_puppet_runtime %}
+{% if features.dev_core %}
         if (event.phase != TickEvent.Phase.END) {
             return;
         }
 
-{% if features.client_properties %}
+{% if features.dev_core %}
         SFMProperties.ClientRunMode mode = SFMProperties.clientRunMode();
 {% else %}
         Mode mode = mode();
 {% endif %}
-{% if features.client_properties %}
+{% if features.dev_core %}
         if (mode == SFMProperties.ClientRunMode.GAME_PUPPET) {
 {% else %}
         if (mode == SFMProperties.ClientRunMode.GAME_PUPPET) {
@@ -410,7 +410,7 @@ public class SFMClientRunHarness {
             SFMGamePuppetHarness.onClientTick();
             return;
         }
-{% if features.client_properties %}
+{% if features.dev_core %}
         if (mode != SFMProperties.ClientRunMode.PUPPET) {
 {% else %}
         if (mode != Mode.PUPPET) {
@@ -418,7 +418,7 @@ public class SFMClientRunHarness {
             return;
         }
 {% else %}
-{% if features.client_properties %}
+{% if features.dev_core %}
         if (event.phase != TickEvent.Phase.END || SFMProperties.clientRunMode() != SFMProperties.ClientRunMode.PUPPET) {
 {% else %}
         if (event.phase != TickEvent.Phase.END || mode() != Mode.PUPPET) {
@@ -428,13 +428,13 @@ public class SFMClientRunHarness {
 {% endif %}
 {% when "1.21", "1.21.1" %}
     public static void onClientTick(ClientTickEvent.Post event) {
-{% if features.game_puppet_runtime %}
-{% if features.client_properties %}
+{% if features.dev_core %}
+{% if features.dev_core %}
         SFMProperties.ClientRunMode mode = SFMProperties.clientRunMode();
 {% else %}
         Mode mode = mode();
 {% endif %}
-{% if features.client_properties %}
+{% if features.dev_core %}
         if (mode == SFMProperties.ClientRunMode.GAME_PUPPET) {
 {% else %}
         if (mode == SFMProperties.ClientRunMode.GAME_PUPPET) {
@@ -442,7 +442,7 @@ public class SFMClientRunHarness {
             SFMGamePuppetHarness.onClientTick();
             return;
         }
-{% if features.client_properties %}
+{% if features.dev_core %}
         if (mode != SFMProperties.ClientRunMode.PUPPET) {
 {% else %}
         if (mode != Mode.PUPPET) {
@@ -450,7 +450,7 @@ public class SFMClientRunHarness {
             return;
         }
 {% else %}
-{% if features.client_properties %}
+{% if features.dev_core %}
         if (SFMProperties.clientRunMode() != SFMProperties.ClientRunMode.PUPPET) {
 {% else %}
         if (mode() != Mode.PUPPET) {
@@ -460,13 +460,13 @@ public class SFMClientRunHarness {
 {% endif %}
 {% when "26.1.2" %}
     public static void onClientTick(ClientTickEvent.Post event) {
-{% if features.game_puppet_runtime %}
-{% if features.client_properties %}
+{% if features.dev_core %}
+{% if features.dev_core %}
         SFMProperties.ClientRunMode mode = SFMProperties.clientRunMode();
 {% else %}
         Mode mode = mode();
 {% endif %}
-{% if features.client_properties %}
+{% if features.dev_core %}
         if (mode == SFMProperties.ClientRunMode.GAME_PUPPET) {
 {% else %}
         if (mode == SFMProperties.ClientRunMode.GAME_PUPPET) {
@@ -474,7 +474,7 @@ public class SFMClientRunHarness {
             SFMGamePuppetHarness.onClientTick();
             return;
         }
-{% if features.client_properties %}
+{% if features.dev_core %}
         if (mode != SFMProperties.ClientRunMode.PUPPET) {
 {% else %}
         if (mode != Mode.PUPPET) {
@@ -482,12 +482,12 @@ public class SFMClientRunHarness {
             return;
         }
 {% else %}
-{% if features.client_properties %}
+{% if features.dev_core %}
         SFMProperties.ClientRunMode mode = SFMProperties.clientRunMode();
 {% else %}
         Mode mode = mode();
 {% endif %}
-{% if features.client_properties %}
+{% if features.dev_core %}
         if (mode == SFMProperties.ClientRunMode.NONE) {
 {% else %}
         if (mode == Mode.NONE) {
@@ -500,7 +500,7 @@ public class SFMClientRunHarness {
         Minecraft minecraft = Minecraft.getInstance();
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4", "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1" %}
-{% if features.client_automation_pause_restore %}
+{% if features.dev_core %}
         if (isClientGameTestAutomationActive()) {
             keepPuppetRuntimeUnpaused(minecraft);
             dismissPuppetPauseScreen(minecraft);
@@ -515,9 +515,9 @@ public class SFMClientRunHarness {
             continueFromClientMenu(mode);
         }
 
-{% if features.game_puppet_runtime %}
+{% if features.dev_core %}
 {% else %}
-{% if features.client_properties %}
+{% if features.dev_core %}
         if (mode != SFMProperties.ClientRunMode.PUPPET) {
 {% else %}
         if (mode != Mode.PUPPET) {
@@ -526,7 +526,7 @@ public class SFMClientRunHarness {
         }
 
 {% endif %}
-{% if features.client_automation_pause_restore %}
+{% if features.dev_core %}
         if (isClientGameTestAutomationActive()) {
             keepPuppetRuntimeUnpaused(minecraft);
             dismissPuppetPauseScreen(minecraft);
@@ -552,7 +552,7 @@ public class SFMClientRunHarness {
     }
 
     private static void keepPuppetRuntimeUnpaused(Minecraft minecraft) {
-{% if features.client_automation_pause_restore %}
+{% if features.dev_core %}
         if (!pauseOnLostFocusCaptured) {
             pauseOnLostFocusCaptured = true;
             pauseOnLostFocusBeforeAutomation = minecraft.options.pauseOnLostFocus;
@@ -561,13 +561,13 @@ public class SFMClientRunHarness {
         if (minecraft.options.pauseOnLostFocus) {
             SFM.LOGGER.info("SFM_CLIENT_PUPPET_DISABLING_PAUSE_ON_LOST_FOCUS");
             minecraft.options.pauseOnLostFocus = false;
-{% if features.client_automation_pause_restore %}
+{% if features.dev_core %}
 {% else %}
             minecraft.options.save();
 {% endif %}
         }
     }
-{% if features.client_automation_pause_restore %}
+{% if features.dev_core %}
 
     private static void restorePuppetRuntimeOptions() {
         if (!pauseOnLostFocusCaptured) {
@@ -588,7 +588,7 @@ public class SFMClientRunHarness {
 {% case minecraft_version %}
 {% when "1.19.2", "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1", "26.1.2" %}
 {% when "1.19.4" %}
-{% if features.client_automation_harness_annotations %}
+{% if features.dev_core %}
     @MCVersionDependentBehaviour
 {% endif %}
 {% endcase %}
@@ -601,7 +601,7 @@ public class SFMClientRunHarness {
         Minecraft minecraft = Minecraft.getInstance();
 {% case minecraft_version %}
 {% when "1.19.2" %}
-{% if features.client_automation_registry_copy %}
+{% if features.dev_1192_only %}
         RegistryAccess registryAccess = RegistryAccess.builtinCopy();
 {% else %}
         RegistryAccess.Frozen registryAccess = RegistryAccess.BUILTIN.get();
@@ -815,7 +815,7 @@ public class SFMClientRunHarness {
     }
 
     private static void schedulePuppetExit(String resultMessage) {
-{% if features.client_automation_pause_restore %}
+{% if features.dev_core %}
         puppetTestsCompleted = true;
         restorePuppetRuntimeOptions();
 {% endif %}
@@ -936,14 +936,14 @@ public class SFMClientRunHarness {
 {% when "26.1.2" %}
 {% endcase %}
     private static int keepOpenSeconds() {
-{% if features.client_properties %}
-{% if features.client_automation_keep_open_default %}
+{% if features.dev_core %}
+{% if features.dev_core %}
         return SFMProperties.clientRunKeepOpenSeconds(25);
 {% else %}
         return SFMProperties.clientRunKeepOpenSeconds(10);
 {% endif %}
 {% else %}
-{% if features.client_automation_keep_open_default %}
+{% if features.dev_core %}
         return Integer.getInteger(KEEP_OPEN_SECONDS_PROPERTY, 25);
 {% else %}
         return Integer.getInteger(KEEP_OPEN_SECONDS_PROPERTY, 10);
@@ -951,12 +951,12 @@ public class SFMClientRunHarness {
 {% endif %}
     }
 
-{% if features.client_automation_pause_restore %}
+{% if features.dev_core %}
     private static boolean isClientGameTestAutomationActive() {
         return !puppetTestsCompleted;
     }
 {% endif %}
-{% if features.client_properties %}
+{% if features.dev_core %}
 {% else %}
     private static Mode mode() {
         return switch (System.getProperty(MODE_PROPERTY, "")) {

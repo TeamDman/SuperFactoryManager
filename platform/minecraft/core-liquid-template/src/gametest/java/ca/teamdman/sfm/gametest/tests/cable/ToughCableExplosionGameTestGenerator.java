@@ -209,7 +209,7 @@ public class ToughCableExplosionGameTestGenerator extends SFMGameTestGeneratorBa
             return scenario.explosionType == ExplosionType.TNT ? 100 : 300;
         }
 
-{% if features.gametest_infrastructure_invariants %}
+{% if features.dev_core %}
         @Override
         public boolean mayDamagePlatform() {
             return true;

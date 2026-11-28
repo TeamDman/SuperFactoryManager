@@ -51,24 +51,24 @@ public record LabelGunUnsetBlockLabelsAction(
 
     @Override
     public void run() {
-{% if features.computercraft %}
+{% if features.dev_core %}
 {% else %}
         // we are removing labels
 {% endif %}
         if (msg.isPickBlockModifierActive()) {
-{% if features.computercraft %}
+{% if features.dev_core %}
             LabelGunActions.clearActive(level, gunStack, msg.pos(), msg.isContiguousModifierActive());
 {% else %}
             targets.positions().forEach(p -> gunLabels.remove(activeLabel, p));
 {% endif %}
         } else {
-{% if features.computercraft %}
+{% if features.dev_core %}
             LabelGunActions.clearAll(level, gunStack, msg.pos(), msg.isContiguousModifierActive());
 {% else %}
             targets.positions().forEach(gunLabels::removeAll);
 {% endif %}
         }
-{% if features.computercraft %}
+{% if features.dev_core %}
 {% else %}
         gunLabels.save(gunStack);
 {% endif %}

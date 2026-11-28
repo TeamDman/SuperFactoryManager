@@ -11,25 +11,25 @@ public class LimitedInputSlot<STACK, ITEM, CAP> implements LimitedSlot<STACK, IT
 
     public CAP handler;
 
-{% if features.packet_computation %}
+{% if features.dev_119 %}
     public @Nullable BlockPos pos;
 {% else %}
     public BlockPos pos;
 {% endif %}
 
-{% if features.packet_computation %}
+{% if features.dev_119 %}
     public @Nullable Label label;
 {% else %}
     public Label label;
 {% endif %}
 
-{% if features.packet_computation %}
+{% if features.dev_119 %}
     public @Nullable Direction direction;
 {% else %}
     public Direction direction;
 {% endif %}
 
-{% if features.packet_computation %}
+{% if features.dev_119 %}
     private @Nullable String generatedSourceDescription;
 
 {% else %}
@@ -58,7 +58,7 @@ public class LimitedInputSlot<STACK, ITEM, CAP> implements LimitedSlot<STACK, IT
         this.init(handler, label, pos, direction, slot, tracker, stackCache, type);
     }
 
-{% if features.packet_computation %}
+{% if features.dev_119 %}
     public LimitedInputSlot(
             String generatedSourceDescription,
             int slot,
@@ -149,7 +149,7 @@ public class LimitedInputSlot<STACK, ITEM, CAP> implements LimitedSlot<STACK, IT
         this.pos = pos;
         this.label = label;
         this.direction = direction;
-{% if features.packet_computation %}
+{% if features.dev_119 %}
         this.generatedSourceDescription = null;
 {% else %}
 {% endif %}
@@ -157,7 +157,7 @@ public class LimitedInputSlot<STACK, ITEM, CAP> implements LimitedSlot<STACK, IT
         this.type = type;
     }
 
-{% if features.packet_computation %}
+{% if features.dev_119 %}
     public void initGenerated(
             CAP handler,
             String generatedSourceDescription,
@@ -193,7 +193,7 @@ public class LimitedInputSlot<STACK, ITEM, CAP> implements LimitedSlot<STACK, IT
     public String toString() {
 
         return "LimitedInputSlot{"
-{% if features.packet_computation %}
+{% if features.dev_119 %}
                + (generatedSourceDescription == null ? "" : "source=" + generatedSourceDescription + ", ")
 {% else %}
 {% endif %}
@@ -220,7 +220,7 @@ public class LimitedInputSlot<STACK, ITEM, CAP> implements LimitedSlot<STACK, IT
     }
 
     @Override
-{% if features.packet_computation %}
+{% if features.dev_119 %}
     public @Nullable BlockPos getPos() {
 {% else %}
     public BlockPos getPos() {
@@ -230,7 +230,7 @@ public class LimitedInputSlot<STACK, ITEM, CAP> implements LimitedSlot<STACK, IT
     }
 
     @Override
-{% if features.packet_computation %}
+{% if features.dev_119 %}
     public @Nullable Label getLabel() {
 {% else %}
     public Label getLabel() {
@@ -240,7 +240,7 @@ public class LimitedInputSlot<STACK, ITEM, CAP> implements LimitedSlot<STACK, IT
     }
 
     @Override
-{% if features.packet_computation %}
+{% if features.dev_119 %}
     public @Nullable Direction getDirection() {
 {% else %}
     public Direction getDirection() {

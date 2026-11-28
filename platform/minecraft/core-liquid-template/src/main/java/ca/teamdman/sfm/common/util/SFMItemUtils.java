@@ -1,7 +1,7 @@
 package ca.teamdman.sfm.common.util;
 
 import ca.teamdman.sfm.client.registry.SFMKeyMappings;
-{% if features.tooltip_mode_override %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.tooltip.SFMTooltipModeService;
 {% endif %}
 import ca.teamdman.sfm.common.localization.LocalizationEntry;
@@ -24,7 +24,7 @@ public class SFMItemUtils {
             "gui.sfm.advanced.tooltip.hint",
             "Hold %s to know more."
     );
-{% if features.tooltip_mode_override %}
+{% if features.dev_119 %}
     @SFMLocalizationDatagen
     public static final LocalizationEntry GUI_COMPACT_TOOLTIP_HINT = new LocalizationEntry(
             "gui.sfm.advanced.tooltip.compact_hint",
@@ -40,7 +40,7 @@ public class SFMItemUtils {
 {% endcase %}
 
         if (SFMEnvironmentUtils.isClient()) {
-{% if features.tooltip_mode_override %}
+{% if features.dev_119 %}
             if (SFMTooltipModeService.INSTANCE.mode() == SFMTooltipModeService.Mode.COMPACT) {
                 lines.add(GUI_COMPACT_TOOLTIP_HINT.getComponent().withStyle(ChatFormatting.GRAY));
                 return;
@@ -64,7 +64,7 @@ public class SFMItemUtils {
         }
     }
 
-{% if features.tooltip_mode_override %}
+{% if features.dev_119 %}
     public static boolean isClientAndMoreInfoRequested() {
         return SFMEnvironmentUtils.isClient() && SFMTooltipModeService.INSTANCE.isExpanded();
     }

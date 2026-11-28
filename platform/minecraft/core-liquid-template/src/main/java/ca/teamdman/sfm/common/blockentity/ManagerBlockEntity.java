@@ -391,7 +391,7 @@ public class ManagerBlockEntity extends BaseContainerBlockEntity {
         return State.RUNNING;
     }
 
-{% if features.computercraft %}
+{% if features.dev_core %}
     /**
      * Computes manager state without creating NBT on a blank disk.
      */

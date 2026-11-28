@@ -24,12 +24,12 @@ import net.minecraft.network.chat.Component;
 {% case minecraft_version %}
 {% when "1.19.2" %}
 import net.minecraft.util.FastColor;
-{% if features.font_formatted_text %}
+{% if features.dev_core %}
 import net.minecraft.util.FormattedCharSequence;
 {% endif %}
 {% when "1.19.4", "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1" %}
 import net.minecraft.util.FastColor;
-{% if features.font_formatted_text %}
+{% if features.dev_core %}
 import net.minecraft.util.FormattedCharSequence;
 {% endif %}
 import org.joml.Matrix4f;
@@ -117,7 +117,7 @@ public class SFMFontUtils {
     }
 {% case minecraft_version %}
 {% when "1.19.2" %}
-{% if features.font_caller_owned_batches %}
+{% if features.dev_119 %}
 
     /**
      * Draws coloured component text into a caller-owned batch. The caller is
@@ -150,7 +150,7 @@ public class SFMFontUtils {
     }
 {% endif %}
 {% when "1.19.4" %}
-{% if features.font_caller_owned_batches %}
+{% if features.dev_119 %}
 
     /**
      * Draws coloured component text into a caller-owned batch. The caller is
@@ -287,7 +287,7 @@ public class SFMFontUtils {
     }
 {% case minecraft_version %}
 {% when "1.19.2" %}
-{% if features.font_caller_owned_batches %}
+{% if features.dev_119 %}
 
     /**
      * Draws coloured plain text into a caller-owned batch. The caller is
@@ -320,7 +320,7 @@ public class SFMFontUtils {
     }
 {% endif %}
 {% when "1.19.4" %}
-{% if features.font_caller_owned_batches %}
+{% if features.dev_119 %}
 
     /**
      * Draws coloured plain text into a caller-owned batch. The caller is
@@ -462,7 +462,7 @@ public class SFMFontUtils {
     }
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.font_formatted_text %}
+{% if features.dev_core %}
 
     /**
      * @param colour See also: {@link FastColor.ARGB32#color(int, int, int, int)}
@@ -485,7 +485,7 @@ public class SFMFontUtils {
     }
 {% endif %}
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1" %}
-{% if features.font_formatted_text %}
+{% if features.dev_core %}
 
     /**
      * @param colour See also: {@link FastColor.ARGB32#color(int, int, int, int)}
@@ -512,7 +512,7 @@ public class SFMFontUtils {
         }
         return colour;
     }
-{% if features.font_formatted_text %}
+{% if features.dev_core %}
 
     @MCVersionDependentBehaviour
     public static void draw(

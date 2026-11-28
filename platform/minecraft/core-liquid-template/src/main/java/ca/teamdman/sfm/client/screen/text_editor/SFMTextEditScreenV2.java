@@ -88,7 +88,7 @@ public class SFMTextEditScreenV2 extends Screen implements ISFMTextEditScreen {
     );
 
     private final @Nullable Screen previousScreen;
-{% if features.editor_overlay_push %}
+{% if features.dev_core %}
     private final boolean pushed;
 {% endif %}
 
@@ -100,12 +100,12 @@ public class SFMTextEditScreenV2 extends Screen implements ISFMTextEditScreen {
             ISFMTextEditScreenOpenContext openContext,
             @Nullable Screen previousScreen
     ) {
-{% if features.editor_overlay_push %}
+{% if features.dev_core %}
         this(openContext, previousScreen, false);
     }
 {% endif %}
 
-{% if features.editor_overlay_push %}
+{% if features.dev_core %}
     public SFMTextEditScreenV2(
             ISFMTextEditScreenOpenContext openContext,
             @Nullable Screen previousScreen,
@@ -116,7 +116,7 @@ public class SFMTextEditScreenV2 extends Screen implements ISFMTextEditScreen {
         super(TEXT_EDIT_SCREEN_V2_TITLE.getComponent());
         this.openContext = openContext;
         this.previousScreen = previousScreen;
-{% if features.editor_overlay_push %}
+{% if features.dev_core %}
         this.pushed = pushed;
 {% endif %}
         this.textEditContext = new TextEditContext(openContext.initialValue());
@@ -356,7 +356,7 @@ public class SFMTextEditScreenV2 extends Screen implements ISFMTextEditScreen {
 
         openContext.onTryClose(
                 textEditContext.getContent(),
-{% if features.editor_overlay_push %}
+{% if features.dev_core %}
                 pushed
                         ? SFMScreenChangeHelpers::popScreen
                         : () -> SFMScreenChangeHelpers.setScreen(previousScreen)
@@ -375,7 +375,7 @@ public class SFMTextEditScreenV2 extends Screen implements ISFMTextEditScreen {
     @Override
     public OpenBehaviour openBehaviour() {
 
-{% if features.editor_overlay_push %}
+{% if features.dev_core %}
         return pushed ? OpenBehaviour.Push : OpenBehaviour.Replace;
 {% else %}
         return OpenBehaviour.Replace;

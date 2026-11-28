@@ -1,8 +1,8 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_program_signing %}
+{% project_file_if features.dev_119 %}
 package ca.teamdman.sfm.client.screen;
 
-{% if features.single_line_input %}
+{% if features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.input.SFMSingleLineEditBox;
 {% else %}
 import net.minecraft.client.gui.components.EditBox;
@@ -36,7 +36,7 @@ public final class ClientSigningKeysScreen extends Screen {
     private List<Selection> keys = List.of();
     private int selected;
     private Operation operation = Operation.CREATE;
-{% if features.single_line_input %}
+{% if features.dev_explorer_editor %}
     private SFMSingleLineEditBox name;
     private SFMSingleLineEditBox external;
 {% else %}
@@ -81,7 +81,7 @@ public final class ClientSigningKeysScreen extends Screen {
             clearSecrets();
             operationButton.setMessage(Component.literal(operation.name()));
         });
-{% if features.single_line_input %}
+{% if features.dev_explorer_editor %}
         name = addRenderableWidget(new SFMSingleLineEditBox(font, left + cell + gap, top + 96,
                 span - cell - gap, 20, Component.literal("New key file name"), false));
 {% else %}
@@ -91,7 +91,7 @@ public final class ClientSigningKeysScreen extends Screen {
         name.setMaxLength(64);
         name.setValue(oldName);
         controls.put("name", new ControlBounds(left + cell + gap, top + 96, span - cell - gap, 20));
-{% if features.single_line_input %}
+{% if features.dev_explorer_editor %}
         external = addRenderableWidget(new SFMSingleLineEditBox(font, left, top + 120, span, 20,
                 Component.literal("Absolute encrypted backup or restore path"), false));
 {% else %}
@@ -267,7 +267,7 @@ public final class ClientSigningKeysScreen extends Screen {
                 : selected().identity().fingerprint();
         int y = top + 27;
         for (var line : font.split(Component.literal(fingerprint), span())) {
-{% if features.font_formatted_text %}
+{% if features.dev_core %}
             SFMFontUtils.draw(pose, font, line, left, y, 0xFFCCCCCC, false);
 {% else %}
             font.draw(pose, line, left, y, 0xFFCCCCCC);
@@ -279,7 +279,7 @@ public final class ClientSigningKeysScreen extends Screen {
         SFMFontUtils.draw(pose, font, font.plainSubstrByWidth(help, span()), left, top + 168, 0xFFAAAAAA, false);
         int messageY = top + 178;
         for (var line : font.split(Component.literal(message), span()).stream().limit(2).toList()) {
-{% if features.font_formatted_text %}
+{% if features.dev_core %}
             SFMFontUtils.draw(pose, font, line, left, messageY, 0xFFFFFF99, false);
 {% else %}
             font.draw(pose, line, left, messageY, 0xFFFFFF99);

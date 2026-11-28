@@ -1,5 +1,5 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.canvas_text_editor and features.editor_document_panels and features.trajectory_panels %}
+{% project_file_if features.dev_core and features.dev_explorer_editor and features.dev_119 %}
 package ca.teamdman.sfm.client.screen.history.chamber;
 
 import ca.teamdman.sfm.client.context.SFMContextCaptureRequest;
@@ -7,7 +7,7 @@ import ca.teamdman.sfm.client.context.SFMContextContribution;
 import ca.teamdman.sfm.client.context.SFMContextContributor;
 import ca.teamdman.sfm.client.context.SFMContextOriginId;
 import ca.teamdman.sfm.client.context.SFMContextTextCoordinates;
-{% if features.document_history %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.history.SFMDocumentHistoryTarget;
 {% endif %}
 import ca.teamdman.sfm.client.history.SFMEpisodeContext;
@@ -15,21 +15,21 @@ import ca.teamdman.sfm.client.history.SFMHistoryGraphRuntime;
 import ca.teamdman.sfm.client.history.chamber.SFMChamberAmbientCheckoutProbe;
 import ca.teamdman.sfm.client.history.chamber.SFMChamberDocumentState;
 import ca.teamdman.sfm.client.history.chamber.SFMDecimalNumberingTrajectoryController;
-{% if features.document_history %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.history.document.runtime.SFMDocumentHistoryRuntime;
 {% endif %}
 import ca.teamdman.sfm.client.screen.text_editor.SFMTextDocumentPanelState;
 import ca.teamdman.sfm.client.screen.text_editor.SFMTextEditorPanel;
-{% if features.workspace_widget_hosts %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.screen.workspace.SFMPanelWidgetHost;
 {% endif %}
-{% if features.workspace_lifecycle %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.screen.workspace.SFMPanelCloseState;
 {% endif %}
 import ca.teamdman.sfm.client.screen.workspace.SFMScreenPanel;
 import ca.teamdman.sfm.client.screen.workspace.SFMScreenPanelBounds;
 import ca.teamdman.sfm.client.screen.workspace.SFMWorkspacePanelContext;
-{% if features.java_symbols %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.symbol.SFMSymbolInspectionEvidenceSource;
 import ca.teamdman.sfm.client.symbol.SFMSymbolInspectionSnapshot;
 {% endif %}
@@ -49,8 +49,8 @@ import java.util.Optional;
 import java.util.concurrent.atomic.AtomicLong;
 
 /** Writable Text Editor V3 host for the bounded temporal-numbering chamber. */
-{% if features.document_history %}
-{% if features.java_symbols %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
 public final class SFMDecimalNumberingChamberPanel implements SFMScreenPanel, SFMEpisodeContext,
         SFMDocumentHistoryTarget, SFMTextDocumentPanelState, SFMContextContributor,
         SFMSymbolInspectionEvidenceSource {
@@ -59,7 +59,7 @@ public final class SFMDecimalNumberingChamberPanel implements SFMScreenPanel, SF
         SFMDocumentHistoryTarget, SFMTextDocumentPanelState, SFMContextContributor {
 {% endif %}
 {% else %}
-{% if features.java_symbols %}
+{% if features.dev_119 %}
 public final class SFMDecimalNumberingChamberPanel implements SFMScreenPanel, SFMEpisodeContext,
         SFMTextDocumentPanelState, SFMContextContributor,
         SFMSymbolInspectionEvidenceSource {
@@ -74,14 +74,14 @@ public final class SFMDecimalNumberingChamberPanel implements SFMScreenPanel, SF
     private final SFMDecimalNumberingTrajectoryController controller;
     private final SFMTextEditorPanel editor;
     private SFMHistoryGraphRuntime.Registration registration;
-{% if features.document_history %}
+{% if features.dev_119 %}
     private SFMDocumentHistoryRuntime.Registration documentHistoryRegistration;
 {% endif %}
     private long observedControllerRevision = -1L;
     private boolean focused;
     private String lastOperation = "Ready for supervised planning";
 
-{% if features.client_properties %}
+{% if features.dev_core %}
     public static SFMDecimalNumberingChamberPanel createForCurrentCheckout() {
         long session = NEXT_SESSION.incrementAndGet();
         String episodeId = "sfm:chamber/temporal-numbering/session-" + session;
@@ -121,7 +121,7 @@ public final class SFMDecimalNumberingChamberPanel implements SFMScreenPanel, SF
         return Component.literal("Temporal Numbering Chamber");
     }
 
-{% if features.keyboard_profiles %}
+{% if features.dev_core %}
     @Override
     public ResourceLocation keyboardUsageSituationId() {
         return ca.teamdman.sfm.client.registry.SFMKeyboardUsageSituations.TEMPORAL_DOCUMENT;
@@ -133,7 +133,7 @@ public final class SFMDecimalNumberingChamberPanel implements SFMScreenPanel, SF
         return title().copy().append(Component.literal(". " + lastOperation));
     }
 
-{% if features.workspace_widget_hosts %}
+{% if features.dev_119 %}
     @Override
     public Optional<SFMPanelWidgetHost> widgetHost() {
         return editor.widgetHost();
@@ -150,7 +150,7 @@ public final class SFMDecimalNumberingChamberPanel implements SFMScreenPanel, SF
         return false;
     }
 
-{% if features.workspace_lifecycle %}
+{% if features.dev_119 %}
     @Override
     public SFMPanelCloseState closeState() {
         return editor.closeState();
@@ -182,7 +182,7 @@ public final class SFMDecimalNumberingChamberPanel implements SFMScreenPanel, SF
         return editor.capture(request);
     }
 
-{% if features.java_symbols %}
+{% if features.dev_119 %}
     @Override
     public Optional<SFMSymbolInspectionSnapshot.SemanticEvidence> captureSymbolInspectionEvidence(
             ca.teamdman.sfm.client.context.SFMContextDocumentProjection document,
@@ -196,7 +196,7 @@ public final class SFMDecimalNumberingChamberPanel implements SFMScreenPanel, SF
     public void opened(Minecraft minecraft, SFMScreenPanelBounds bounds, SFMWorkspacePanelContext context) {
         editor.opened(minecraft, bounds, context);
         registration = SFMHistoryGraphRuntime.get().register(controller);
-{% if features.document_history %}
+{% if features.dev_119 %}
         documentHistoryRegistration = SFMDocumentHistoryRuntime.get()
                 .registerFocused(controller.documentHistorySession());
 {% endif %}
@@ -215,7 +215,7 @@ public final class SFMDecimalNumberingChamberPanel implements SFMScreenPanel, SF
             registration.close();
             registration = null;
         }
-{% if features.document_history %}
+{% if features.dev_119 %}
         if (documentHistoryRegistration != null) {
             documentHistoryRegistration.close();
             documentHistoryRegistration = null;
@@ -235,7 +235,7 @@ public final class SFMDecimalNumberingChamberPanel implements SFMScreenPanel, SF
                        int mouseX, int mouseY, float partialTick, boolean focused) {
         if (focused && !this.focused && registration != null) {
             SFMHistoryGraphRuntime.get().setActiveMachine(controller.machineId());
-{% if features.document_history %}
+{% if features.dev_119 %}
             if (documentHistoryRegistration != null) documentHistoryRegistration.focus();
 {% endif %}
         }
@@ -284,7 +284,7 @@ public final class SFMDecimalNumberingChamberPanel implements SFMScreenPanel, SF
         return editor.mouseScrolled(mouseX, mouseY, delta);
     }
 
-{% if features.document_history %}
+{% if features.dev_119 %}
     @Override
     public SFMHistoryGraphRuntime.OperationResult undoDocumentHistory() {
         SFMHistoryGraphRuntime.OperationResult result = controller.undo("text-editor-v3", "ctrl-z");

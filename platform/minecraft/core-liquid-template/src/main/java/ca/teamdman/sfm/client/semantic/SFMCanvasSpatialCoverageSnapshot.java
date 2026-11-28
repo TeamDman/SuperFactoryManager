@@ -1,8 +1,8 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.spatial_coverage %}
+{% project_file_if features.dev_119 %}
 package ca.teamdman.sfm.client.semantic;
 
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.screen.SFMDrawCanvasDocumentIndex;
 import ca.teamdman.sfm.client.screen.SFMDrawCanvasModel;
 {% endif %}
@@ -50,7 +50,7 @@ public final class SFMCanvasSpatialCoverageSnapshot {
     private SFMCanvasSpatialCoverageSnapshot() {
     }
 
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
     public static SFMSpatialCoverageService.Document capture(
             String address,
             String sourceSet,

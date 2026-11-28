@@ -1,6 +1,6 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.workspace_panels %}
-{% project_file_if features.review_sessions or features.route_comparison or features.trajectory_panels %}
+{% project_file_if features.dev_core %}
+{% project_file_if features.dev_119 %}
 package ca.teamdman.sfm.client.screen.history;
 
 import ca.teamdman.sfm.client.explorer.SFMEntitySelector;
@@ -9,7 +9,7 @@ import ca.teamdman.sfm.client.history.SFMEpisodeContext;
 import ca.teamdman.sfm.client.history.SFMHistoryGraphContract;
 import ca.teamdman.sfm.client.history.SFMHistoryGraphRuntime;
 import ca.teamdman.sfm.client.history.SFMTrajectoryContract;
-{% if features.review_sessions %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.review.session.SFMReviewSessionRuntime;
 import ca.teamdman.sfm.client.review.session.SFMReviewSessionV2;
 {% endif %}
@@ -76,7 +76,7 @@ public final class SFMCandidateHistoryPanel implements SFMSeekableTimelinePanel,
     private final Optional<String> requestedPlanRevisionId;
     private final Optional<String> requestedRouteId;
     private final Executor projectionExecutor;
-{% if features.review_sessions %}
+{% if features.dev_119 %}
     private final SFMReviewSessionRuntime reviewRuntime;
 {% endif %}
     private final AtomicReference<SFMHistoryGraphRuntime.CatalogEvent> pendingCatalogEvent =
@@ -109,7 +109,7 @@ public final class SFMCandidateHistoryPanel implements SFMSeekableTimelinePanel,
                 episodeSelector,
                 requestedPlanRevisionId,
                 requestedRouteId,
-{% if features.review_sessions %}
+{% if features.dev_119 %}
                 PROJECTION_EXECUTOR,
                 SFMReviewSessionRuntime.get()
 {% else %}
@@ -118,7 +118,7 @@ public final class SFMCandidateHistoryPanel implements SFMSeekableTimelinePanel,
         );
     }
 
-{% if features.review_sessions %}
+{% if features.dev_119 %}
     SFMCandidateHistoryPanel(
             SFMHistoryGraphRuntime runtime,
             SFMEntitySelector episodeSelector,
@@ -131,7 +131,7 @@ public final class SFMCandidateHistoryPanel implements SFMSeekableTimelinePanel,
                 episodeSelector,
                 requestedPlanRevisionId,
                 requestedRouteId,
-{% if features.review_sessions %}
+{% if features.dev_119 %}
                 projectionExecutor,
                 SFMReviewSessionRuntime.get()
 {% else %}
@@ -146,7 +146,7 @@ public final class SFMCandidateHistoryPanel implements SFMSeekableTimelinePanel,
             SFMEntitySelector episodeSelector,
             Optional<String> requestedPlanRevisionId,
             Optional<String> requestedRouteId,
-{% if features.review_sessions %}
+{% if features.dev_119 %}
             Executor projectionExecutor,
             SFMReviewSessionRuntime reviewRuntime
 {% else %}
@@ -167,7 +167,7 @@ public final class SFMCandidateHistoryPanel implements SFMSeekableTimelinePanel,
             throw new IllegalArgumentException("An explicit candidate route requires an explicit plan revision");
         }
         this.projectionExecutor = Objects.requireNonNull(projectionExecutor, "projectionExecutor");
-{% if features.review_sessions %}
+{% if features.dev_119 %}
         this.reviewRuntime = Objects.requireNonNull(reviewRuntime, "reviewRuntime");
 {% endif %}
     }
@@ -328,7 +328,7 @@ public final class SFMCandidateHistoryPanel implements SFMSeekableTimelinePanel,
             }
             y += line;
         }
-{% if features.review_sessions %}
+{% if features.dev_119 %}
         List<SFMReviewSessionV2.Comment> comments = currentComments();
         drawClipped(poseStack, minecraft, bounds, x, y,
                 "candidate comments " + comments.size(), comments.isEmpty() ? MUTED : UNAVAILABLE);
@@ -377,7 +377,7 @@ public final class SFMCandidateHistoryPanel implements SFMSeekableTimelinePanel,
         return Optional.ofNullable(pinnedMachineId);
     }
 
-{% if features.review_sessions %}
+{% if features.dev_119 %}
     public List<SFMReviewSessionV2.Comment> currentComments() {
         SFMCandidateHistoryContract.CandidateRouteProjection current = projection;
         if (current == null || pinnedMachineId == null || currentPosition > current.lastPosition()) return List.of();

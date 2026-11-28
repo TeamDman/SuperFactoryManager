@@ -1,5 +1,5 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_actions and features.trajectory_panels %}
+{% project_file_if features.dev_core and features.dev_119 %}
 package ca.teamdman.sfm.client.action;
 
 import ca.teamdman.sfm.client.history.SFMHistoryGraphRuntime;
@@ -20,7 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class SFMTrajectoryMachineActionTests {
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
     @Test
     void paletteSurfacePreservesDynamicMachineSelectorSuggestions() {
         SFMHistoryGraphRuntime runtime = new SFMHistoryGraphRuntime();
@@ -95,7 +95,7 @@ class SFMTrajectoryMachineActionTests {
         assertTrue(controller.replayArchive().replayReports().stream().anyMatch(report ->
                 report.mode() == ca.teamdman.sfm.client.history.replay.SFMTemporalReplayArchive.ReplayMode.EXACT_REPLAY));
 
-{% if features.command_palette or features.workspace_panel_actions or features.workspace_toast_actions or features.release_review %}
+{% if features.dev_core or features.dev_119 %}
         assertEquals(1, SFMTrajectoryMachineAction.replayChoices(
                 actionId,
                 runtime.snapshotEvent().machines(),
@@ -151,7 +151,7 @@ class SFMTrajectoryMachineActionTests {
         assertTrue(executable(tree.parse(prefix + "episode-a/route", source)));
     }
 
-{% if features.command_palette or features.workspace_panel_actions or features.workspace_toast_actions or features.release_review %}
+{% if features.dev_core or features.dev_119 %}
     @Test
     void routeChoicesNarrowBroadDiscoveryToTheSupplyingMachine() {
         SFMHistoryGraphRuntime runtime = new SFMHistoryGraphRuntime();

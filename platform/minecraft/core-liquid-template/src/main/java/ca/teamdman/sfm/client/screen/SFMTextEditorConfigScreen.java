@@ -43,7 +43,7 @@ public class SFMTextEditorConfigScreen extends Screen {
     @SFMLocalizationDatagen
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
     public static final LocalizationEntry PROGRAM_EDITOR_CONFIG_PREFERRED_EDITOR_V3 = new LocalizationEntry(
             "gui.sfm.program_editor_config.preferred_editor.v3",
             "Text Editor v3"
@@ -52,7 +52,7 @@ public class SFMTextEditorConfigScreen extends Screen {
     @SFMLocalizationDatagen
 {% endif %}
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1" %}
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
     public static final LocalizationEntry PROGRAM_EDITOR_CONFIG_PREFERRED_EDITOR_DRAW = new LocalizationEntry(
             "gui.sfm.program_editor_config.preferred_editor.draw",
             "Draw"
@@ -106,7 +106,7 @@ public class SFMTextEditorConfigScreen extends Screen {
 
     private final Runnable closeCallback;
 
-{% if features.dynamic_editor_picker %}
+{% if features.dev_119 %}
     private final boolean editorSelectorFeatureFlag = true;
 {% else %}
     private final boolean editorSelectorFeatureFlag = SFMEnvironmentUtils.isInIDE();
@@ -122,7 +122,7 @@ public class SFMTextEditorConfigScreen extends Screen {
 
     private Button intellisenseAdvancedButton;
 
-{% if features.dynamic_editor_picker %}
+{% if features.dev_119 %}
 {% else %}
     private Button preferredEditorV1Button;
 
@@ -130,12 +130,12 @@ public class SFMTextEditorConfigScreen extends Screen {
 
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
     private Button preferredEditorV3Button;
 
 {% endif %}
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1" %}
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
     private Button preferredEditorDrawButton;
 
 {% endif %}
@@ -197,7 +197,7 @@ public class SFMTextEditorConfigScreen extends Screen {
         int x = this.width / 2 - 150; // Shifted to the left for centering
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
         SFMFontUtils.draw(
 {% else %}
         drawString(
@@ -205,7 +205,7 @@ public class SFMTextEditorConfigScreen extends Screen {
                 pPoseStack,
                 font,
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1" %}
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
         SFMFontUtils.draw(
                 graphics,
 {% else %}
@@ -213,7 +213,7 @@ public class SFMTextEditorConfigScreen extends Screen {
 {% endif %}
                 font,
 {% else %}
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
         SFMFontUtils.draw(
                 graphics,
                 this.font,
@@ -227,14 +227,14 @@ public class SFMTextEditorConfigScreen extends Screen {
                 y,
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4", "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1" %}
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
                 0xFFFFFF,
                 true
 {% else %}
                 0xFFFFFF
 {% endif %}
 {% else %}
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
                 0xFFFFFFFF,
                 true
 {% else %}
@@ -244,7 +244,7 @@ public class SFMTextEditorConfigScreen extends Screen {
         );
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
         SFMFontUtils.draw(
 {% else %}
         drawString(
@@ -252,7 +252,7 @@ public class SFMTextEditorConfigScreen extends Screen {
                 pPoseStack,
                 font,
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1" %}
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
         SFMFontUtils.draw(
                 graphics,
 {% else %}
@@ -260,7 +260,7 @@ public class SFMTextEditorConfigScreen extends Screen {
 {% endif %}
                 font,
 {% else %}
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
         SFMFontUtils.draw(
                 graphics,
                 this.font,
@@ -274,14 +274,14 @@ public class SFMTextEditorConfigScreen extends Screen {
                 y + 50,
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4", "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1" %}
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
                 0xFFFFFF,
                 true
 {% else %}
                 0xFFFFFF
 {% endif %}
 {% else %}
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
                 0xFFFFFFFF,
                 true
 {% else %}
@@ -292,7 +292,7 @@ public class SFMTextEditorConfigScreen extends Screen {
         if (editorSelectorFeatureFlag) {
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
             SFMFontUtils.draw(
 {% else %}
             drawString(
@@ -300,7 +300,7 @@ public class SFMTextEditorConfigScreen extends Screen {
                     pPoseStack,
                     font,
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1" %}
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
             SFMFontUtils.draw(
                     graphics,
 {% else %}
@@ -308,7 +308,7 @@ public class SFMTextEditorConfigScreen extends Screen {
 {% endif %}
                     font,
 {% else %}
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
             SFMFontUtils.draw(
                     graphics,
                     this.font,
@@ -322,14 +322,14 @@ public class SFMTextEditorConfigScreen extends Screen {
                     y + 100,
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4", "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1" %}
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
                     0xFFFFFF,
                     true
 {% else %}
                     0xFFFFFF
 {% endif %}
 {% else %}
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
                     0xFFFFFFFF,
                     true
 {% else %}
@@ -340,7 +340,7 @@ public class SFMTextEditorConfigScreen extends Screen {
         }
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
         SFMFontUtils.draw(
 {% else %}
         drawCenteredString(
@@ -348,7 +348,7 @@ public class SFMTextEditorConfigScreen extends Screen {
                 pPoseStack,
                 font,
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1" %}
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
         SFMFontUtils.draw(
                 graphics,
 {% else %}
@@ -356,7 +356,7 @@ public class SFMTextEditorConfigScreen extends Screen {
 {% endif %}
                 font,
 {% else %}
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
         SFMFontUtils.draw(
                 graphics,
                 this.font,
@@ -368,13 +368,13 @@ public class SFMTextEditorConfigScreen extends Screen {
                 this.title,
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4", "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1" %}
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
                 this.width / 2 - font.width(this.title) / 2,
 {% else %}
                 this.width / 2,
 {% endif %}
 {% else %}
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
                 this.width / 2 - this.font.width(this.title) / 2,
 {% else %}
                 this.width / 2,
@@ -383,14 +383,14 @@ public class SFMTextEditorConfigScreen extends Screen {
                 15,
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4", "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1" %}
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
                 0xFFFFFF,
                 true
 {% else %}
                 0xFFFFFF
 {% endif %}
 {% else %}
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
                 0xFFFFFFFF,
                 true
 {% else %}
@@ -479,7 +479,7 @@ public class SFMTextEditorConfigScreen extends Screen {
         this.addRenderableWidget(intellisenseBasicButton);
         this.addRenderableWidget(intellisenseAdvancedButton);
 
-{% if features.dynamic_editor_picker %}
+{% if features.dev_119 %}
         this.addRenderableWidget(new SFMButtonBuilder()
                 .setPosition(x, y + 2 * spacing)
                 .setSize(3 * buttonWidth + 2 * buttonSpacing, buttonHeight)
@@ -523,7 +523,7 @@ public class SFMTextEditorConfigScreen extends Screen {
                         .build();
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
         preferredEditorV3Button =
                 new SFMButtonBuilder()
                         .setPosition(x + 2 * (buttonWidth + buttonSpacing), y + 2 * spacing)
@@ -537,7 +537,7 @@ public class SFMTextEditorConfigScreen extends Screen {
                         .build();
 {% endif %}
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1" %}
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
         preferredEditorDrawButton =
                 new SFMButtonBuilder()
                         .setPosition(x + 2 * (buttonWidth + buttonSpacing), y + 2 * spacing)
@@ -558,11 +558,11 @@ public class SFMTextEditorConfigScreen extends Screen {
             this.addRenderableWidget(preferredEditorV2Button);
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
             this.addRenderableWidget(preferredEditorV3Button);
 {% endif %}
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1" %}
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
             this.addRenderableWidget(preferredEditorDrawButton);
 {% endif %}
 {% else %}
@@ -595,7 +595,7 @@ public class SFMTextEditorConfigScreen extends Screen {
         intellisenseAdvancedButton.active =
                 config.intellisenseLevel.get() != SFMTextEditorIntellisenseLevel.ADVANCED;
 
-{% if features.dynamic_editor_picker %}
+{% if features.dev_119 %}
 {% else %}
         String currentEditor = config.preferredEditor.get();
         //noinspection OptionalGetWithoutIsPresent
@@ -609,13 +609,13 @@ public class SFMTextEditorConfigScreen extends Screen {
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
         preferredEditorV2Button.active = !currentEditor.equals(SFMTextEditors.V2.getId().get().location().toString());
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
         //noinspection OptionalGetWithoutIsPresent
         preferredEditorV3Button.active = !currentEditor.equals(SFMTextEditors.V3.getId().get().location().toString());
 {% endif %}
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1" %}
         preferredEditorV2Button.active = !currentEditor.equals(SFMTextEditors.V2.getId().get().location().toString());
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
         //noinspection OptionalGetWithoutIsPresent
         preferredEditorDrawButton.active = !currentEditor.equals(SFMTextEditors.DRAW.getId().get().location().toString());
 {% endif %}

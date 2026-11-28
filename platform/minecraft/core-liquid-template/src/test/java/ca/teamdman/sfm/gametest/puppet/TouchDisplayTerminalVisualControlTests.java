@@ -1,5 +1,5 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.touch_display_terminal_mount %}
+{% project_file_if features.dev_119 %}
 package ca.teamdman.sfm.gametest.puppet;
 
 import org.junit.jupiter.api.AfterAll;
@@ -96,8 +96,8 @@ class TouchDisplayTerminalVisualControlTests {
         assertEquals("ACKNOWLEDGED", stage(instance));
     }
 
-{% if features.game_puppet_runtime and features.touch_display and features.touch_display_terminal_mount and features.client_frame_render and features.client_manager and features.client_frame_language and features.client_program_actions and features.client_inbox and features.terminal_keyboard_input and features.terminal_frame_metadata and features.client_program_reads and features.gametest_sides %}
-{% if features.terminal_remote or features.terminal_vox_runtime or features.terminal_properties %}
+{% if features.dev_core and features.dev_119 %}
+{% if features.dev_core or features.dev_119 %}
     @Test void ambientAndVisualRenderPathsRemainDistinct() throws Exception {
         String fixture = Files.readString(sourceRoot.resolve("tests/general/TouchDisplayTerminalIntegrationGameTest.java"));
         assertTrue(fixture.contains("public TouchDisplayTerminalIntegrationGameTest() { visual = null; }"));

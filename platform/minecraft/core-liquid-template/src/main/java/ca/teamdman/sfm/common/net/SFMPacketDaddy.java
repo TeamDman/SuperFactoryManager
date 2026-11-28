@@ -75,7 +75,7 @@ public interface SFMPacketDaddy<T extends SFMPacket> {
 {% when "1.20.4", "1.21", "1.21.1", "26.1.2" %}
         SFMPacketHandlingContext context = new SFMPacketHandlingContext(outerContext);
 {% endcase %}
-{% if features.packet_direction_validation %}
+{% if features.dev_119 %}
         if (!context.hasExpectedDirection(getPacketDirection())) {
             SFM.LOGGER.warn(
                     "Rejected {} received in the wrong network direction",

@@ -1,14 +1,14 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_actions and features.packet_actions and features.packet_transport_private %}
+{% project_file_if features.dev_core and features.dev_119 %}
 package ca.teamdman.sfm.client.action;
 
 import ca.teamdman.sfm.client.net.SFMClientPacketTransport;
 import ca.teamdman.sfm.client.net.SFMPacketObservationLog;
 import ca.teamdman.sfm.client.net.SFMPacketObservationRuntime;
-{% if features.multiplayer_packets %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.net.SFMMultiplayerClientRuntime;
 {% endif %}
-{% if features.client_program_actions %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.program.ClientProgramIdentity;
 {% endif %}
 import ca.teamdman.sfm.common.net.SFMPacketInventoryAddress;
@@ -70,7 +70,7 @@ public final class SFMPacketSendAction implements SFMClientAction<SFMClientActio
 
     private final Supplier<Optional<SFMPacketObservationLog.SessionId>> sessionProvider;
     private final BiFunction<SFMPacketInventoryAddress, SFMValue, Boolean> sender;
-{% if features.client_program_actions %}
+{% if features.dev_119 %}
     @FunctionalInterface
     interface CallerSender {
         boolean send(SFMPacketInventoryAddress target, SFMValue value, Optional<ClientProgramIdentity> caller);
@@ -81,7 +81,7 @@ public final class SFMPacketSendAction implements SFMClientAction<SFMClientActio
     private final BooleanSupplier effectsAvailable;
 
     public SFMPacketSendAction() {
-{% if features.multiplayer_packets %}
+{% if features.dev_119 %}
         this(() -> SFMMultiplayerClientRuntime.session().map(SFMPacketObservationLog.SessionId::new)
                         .or(SFMPacketObservationRuntime.get()::currentSessionId),
 {% else %}
@@ -89,7 +89,7 @@ public final class SFMPacketSendAction implements SFMClientAction<SFMClientActio
 {% endif %}
                 SFMClientPacketTransport::sendInsertion,
                 SFMClientActionAuthorizationService.shared(),
-{% if features.client_program_actions %}
+{% if features.dev_119 %}
                 SFMClientPacketTransport::effectsAllowedNow, SFMClientPacketTransport::sendInsertion);
 {% else %}
                 SFMClientPacketTransport::effectsAllowedNow);
@@ -112,7 +112,7 @@ public final class SFMPacketSendAction implements SFMClientAction<SFMClientActio
             SFMClientActionAuthorizationService authorization,
             BooleanSupplier effectsAvailable
     ) {
-{% if features.client_program_actions %}
+{% if features.dev_119 %}
         this(sessionProvider, sender, authorization, effectsAvailable, (target, value, caller) -> sender.apply(target, value));
     }
 
@@ -125,7 +125,7 @@ public final class SFMPacketSendAction implements SFMClientAction<SFMClientActio
         this.sender = sender;
         this.authorization = authorization;
         this.effectsAvailable = effectsAvailable;
-{% if features.client_program_actions %}
+{% if features.dev_119 %}
         this.callerSender = callerSender;
 {% endif %}
     }
@@ -145,7 +145,7 @@ public final class SFMPacketSendAction implements SFMClientAction<SFMClientActio
         return SFMClientActionAvailability::available;
     }
 
-{% if features.client_program_actions %}
+{% if features.dev_119 %}
     @Override
     public Optional<SFMClientActionDescriptor> programmaticDescriptor() {
         return Optional.of(PROGRAMMATIC_DESCRIPTOR);
@@ -348,7 +348,7 @@ public final class SFMPacketSendAction implements SFMClientAction<SFMClientActio
         result.addProperty("side", target.side().map(side -> side.getName().toLowerCase(Locale.ROOT)).orElse(""));
         result.add("value", JsonParser.parseString(canonicalValue));
         result.addProperty("local_transport_accepted", locallyAccepted);
-{% if features.structured_action_results %}
+{% if features.dev_119 %}
         context.getSource().publishStructuredResult(SFMClientActionStructuredResult.of(RESULT_SCHEMA, result));
 {% endif %}
         context.getSource().sendFeedback(Component.literal(feedbackFor(status)));

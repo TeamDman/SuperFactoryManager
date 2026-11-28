@@ -1,7 +1,7 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_actions and features.client_theme and features.command_palette and features.explorer_search %}
-{% project_file_if features.file_explorer and features.game_puppet_runtime and features.registry_explorer %}
-{% project_file_if features.workspace_panel_actions and features.workspace_panels and features.workspace_widget_hosts %}
+{% project_file_if features.dev_core and features.dev_explorer_editor %}
+{% project_file_if features.dev_explorer_editor and features.dev_core and features.dev_119 %}
+{% project_file_if features.dev_119 and features.dev_core %}
 package ca.teamdman.sfm.gametest.puppet.definition;
 
 import ca.teamdman.sfm.client.explorer.SFMPath;

@@ -1,16 +1,16 @@
-{% project_file_if features.keyboard_profiles %}
+{% project_file_if features.dev_core %}
 package ca.teamdman.sfm.client.screen;
 
-{% if features.keybinding_settings %}
-{% if features.command_palette %}
+{% if features.dev_119 %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.action.SFMClientActionContext;
 {% endif %}
-{% if features.command_palette %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.action.SFMCommandPaletteActions;
 {% endif %}
 {% endif %}
 import ca.teamdman.sfm.client.registry.SFMClientActions;
-{% if features.keybinding_settings %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.keybinding.SFMKeyBindingListModel;
 import ca.teamdman.sfm.client.keybinding.SFMKeyBindingService;
 {% case minecraft_version %}
@@ -38,14 +38,14 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 {% endcase %}
 {% endif %}
 import net.minecraft.ChatFormatting;
-{% if features.keybinding_settings %}
+{% if features.dev_119 %}
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.Button;
 {% endif %}
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
-{% if features.keybinding_settings %}
+{% if features.dev_119 %}
 import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.Nullable;
 {% else %}
@@ -58,12 +58,12 @@ import net.minecraft.resources.Identifier;
 {% endif %}
 import org.lwjgl.glfw.GLFW;
 
-{% if features.keybinding_settings %}
+{% if features.dev_119 %}
 {% else %}
 import java.util.Comparator;
 {% endif %}
 import java.util.List;
-{% if features.keybinding_settings %}
+{% if features.dev_119 %}
 import java.util.Optional;
 import java.util.OptionalInt;
 {% case minecraft_version %}
@@ -75,7 +75,7 @@ import java.util.Locale;
 {% endif %}
 
 public final class SFMKeyBindingScreen extends Screen {
-{% if features.keybinding_settings %}
+{% if features.dev_119 %}
     @SFMLocalizationDatagen
     public static final LocalizationEntry TITLE = new LocalizationEntry(
             "gui.sfm.keybindings.title", "SFM Shortcuts");
@@ -161,7 +161,7 @@ public final class SFMKeyBindingScreen extends Screen {
     private static final int ROW_HEIGHT = 24;
 {% endif %}
     private EditBox search;
-{% if features.keybinding_settings %}
+{% if features.dev_119 %}
     private List<ResourceLocation> visibleActions = List.of();
     private final SFMVerticalListViewport viewport = new SFMVerticalListViewport();
     private final SFMKeyBindingListModel listModel = new SFMKeyBindingListModel(
@@ -176,7 +176,7 @@ public final class SFMKeyBindingScreen extends Screen {
 {% endcase %}
 {% endif %}
     private final boolean pushed;
-{% if features.keybinding_settings %}
+{% if features.dev_119 %}
     private Button nameSortButton;
     private Button bindingCountSortButton;
     private Button scopeButton;
@@ -184,7 +184,7 @@ public final class SFMKeyBindingScreen extends Screen {
     private IdentityMode identityMode = IdentityMode.DISPLAY_NAME;
 {% endif %}
 
-{% if features.keybinding_settings %}
+{% if features.dev_119 %}
     public enum IdentityMode {
         DISPLAY_NAME,
         ACTION_ID
@@ -192,7 +192,7 @@ public final class SFMKeyBindingScreen extends Screen {
 
 {% endif %}
     public SFMKeyBindingScreen() {
-{% if features.keybinding_settings %}
+{% if features.dev_119 %}
         super(TITLE.getComponent());
 {% else %}
         super(Component.literal("SFM Shortcuts"));
@@ -202,9 +202,9 @@ public final class SFMKeyBindingScreen extends Screen {
 
     @Override
     protected void init() {
-{% if features.keybinding_settings %}
+{% if features.dev_119 %}
         int searchWidth = Math.max(20, Math.min(300, width - 24));
-{% if features.single_line_input %}
+{% if features.dev_explorer_editor %}
         search = addRenderableWidget(new ca.teamdman.sfm.client.input.SFMSingleLineEditBox(font, (width - searchWidth) / 2, 34, searchWidth, 20,
 {% else %}
         search = addRenderableWidget(new EditBox(font, (width - searchWidth) / 2, 34, searchWidth, 20,
@@ -305,7 +305,7 @@ public final class SFMKeyBindingScreen extends Screen {
         refresh();
     }
 
-{% if features.keybinding_settings %}
+{% if features.dev_119 %}
 {% case minecraft_version %}
 {% when "1.19.4" %}
     @MCVersionDependentBehaviour
@@ -330,7 +330,7 @@ public final class SFMKeyBindingScreen extends Screen {
 {% endcase %}
 {% endif %}
     private void refresh() {
-{% if features.keybinding_settings %}
+{% if features.dev_119 %}
         ResourceLocation previousSelection = selectedAction();
         int previousFirstVisible = viewport.firstVisibleRow();
         listModel.setActions(SFMClientActions.registry().keys().stream().toList());
@@ -374,7 +374,7 @@ public final class SFMKeyBindingScreen extends Screen {
     }
 
     @Override
-{% if features.keybinding_settings %}
+{% if features.dev_119 %}
     public void render(PoseStack poseStack, int mouseX, int mouseY, float partialTick) {
         renderBackground(poseStack);
 {% else %}
@@ -394,7 +394,7 @@ public final class SFMKeyBindingScreen extends Screen {
 {% endcase %}
 {% endif %}
         Component heading = title.copy().withStyle(ChatFormatting.BOLD);
-{% if features.keybinding_settings %}
+{% if features.dev_119 %}
         SFMFontUtils.draw(poseStack, font, heading, width / 2 - font.width(heading) / 2, 14, 0xFFFFFFFF, true);
         if (!SFMKeyBindingService.INSTANCE.persistenceWritable()) {
             String warning = PERSISTENCE_WARNING.getComponent().getString();
@@ -422,7 +422,7 @@ public final class SFMKeyBindingScreen extends Screen {
 {% endcase %}
 {% endif %}
             if (action == null) continue;
-{% if features.keybinding_settings %}
+{% if features.dev_119 %}
             int rowTop = LIST_TOP + (index - viewport.firstVisibleRow()) * ROW_STRIDE;
             boolean hovered = hoveredRow.isPresent() && hoveredRow.getAsInt() == index;
             boolean selected = viewport.selectedRow() == index;
@@ -452,12 +452,12 @@ public final class SFMKeyBindingScreen extends Screen {
             SFMFontUtils.draw(graphics, font, count, left + rowWidth - 6 - font.width(count), y + 2,
 {% endif %}
                     0xFF80D8FF, false);
-{% if features.keybinding_settings %}
+{% if features.dev_119 %}
 {% else %}
             y += ROW_HEIGHT;
 {% endif %}
         }
-{% if features.keybinding_settings %}
+{% if features.dev_119 %}
         renderScrollbar(poseStack, mouseX, mouseY, scrollbar);
         super.render(poseStack, mouseX, mouseY, partialTick);
         SFMWidgetUtils.hideTooltipsWhenNotFocused(this, this.renderables);
@@ -483,13 +483,13 @@ public final class SFMKeyBindingScreen extends Screen {
     }
 
     @Override
-{% if features.keybinding_settings %}
+{% if features.dev_119 %}
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (super.mouseClicked(mouseX, mouseY, button)) return true;
         if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT
                 && scopeButton != null
                 && scopeButton.isMouseOver(mouseX, mouseY)) {
-{% if features.command_palette %}
+{% if features.dev_core %}
             openScopeChoices();
             return true;
 {% endif %}
@@ -518,7 +518,7 @@ public final class SFMKeyBindingScreen extends Screen {
 {% endif %}
             return true;
         }
-{% if features.keybinding_settings %}
+{% if features.dev_119 %}
         return false;
 {% else %}
 {% case minecraft_version %}
@@ -531,7 +531,7 @@ public final class SFMKeyBindingScreen extends Screen {
     }
 
     @Override
-{% if features.keybinding_settings %}
+{% if features.dev_119 %}
     public boolean mouseReleased(double mouseX, double mouseY, int button) {
         return viewport.mouseReleasedScrollbar(button) || super.mouseReleased(mouseX, mouseY, button);
     }
@@ -565,7 +565,7 @@ public final class SFMKeyBindingScreen extends Screen {
             onClose();
             return true;
         }
-{% if features.keybinding_settings %}
+{% if features.dev_119 %}
         if (viewport.itemCount() > 0) {
             if (keyCode == GLFW.GLFW_KEY_UP) {
                 viewport.moveSelection(-1);
@@ -608,7 +608,7 @@ public final class SFMKeyBindingScreen extends Screen {
 {% endif %}
     }
 
-{% if features.keybinding_settings %}
+{% if features.dev_119 %}
     private void openSelectedAction() {
         ResourceLocation selected = selectedAction();
         if (selected != null) {
@@ -738,7 +738,7 @@ public final class SFMKeyBindingScreen extends Screen {
         refresh();
     }
 
-{% if features.command_palette %}
+{% if features.dev_core %}
     private void openScopeChoices() {
         ResourceLocation actionId = SFMCommandPaletteActions.KEY_BINDINGS_SCOPE_SET
                 .getId().orElseThrow().location();

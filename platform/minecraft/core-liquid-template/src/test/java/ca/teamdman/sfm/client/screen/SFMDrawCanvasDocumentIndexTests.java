@@ -1,5 +1,5 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.canvas_text_editor %}
+{% project_file_if features.dev_core %}
 package ca.teamdman.sfm.client.screen;
 
 import org.junit.jupiter.api.Test;
@@ -12,7 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class SFMDrawCanvasDocumentIndexTests {
-{% if features.canvas_indexed_document %}
+{% if features.dev_explorer_editor %}
     @Test
     void linearReplacementPreservesUnicodeCrLfBlankLinesAndTabs() {
         String source = "class Café {\r\n\tString emoji = \"😀\";\r\n\r\n}\n";

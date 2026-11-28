@@ -1,32 +1,32 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 or targets.mc_1_21_1 %}
 {% project_file_if features.inspection_workspace or !targets.mc_1_21_1 %}
-{% project_file_if features.workspace_panel_actions or targets.mc_1_21_1 %}
+{% project_file_if features.dev_119 or targets.mc_1_21_1 %}
 package ca.teamdman.sfm.client.action;
 
 import ca.teamdman.sfm.client.registry.SFMClientScreenTypes;
-{% if features.command_palette %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.screen.SFMCommandPaletteScreen;
 {% endif %}
 import ca.teamdman.sfm.client.screen.workspace.SFMClientScreenType;
-{% if features.workspace_panel_reopening %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.screen.workspace.SFMPanelReopenRecipe;
 {% endif %}
 import ca.teamdman.sfm.client.screen.workspace.SFMScreenMultiplexer;
 import ca.teamdman.sfm.client.screen.workspace.SFMScreenPanel;
-{% if features.workspace_stack_controls %}
+{% if features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.screen.workspace.SFMWorkspacePanelMetadata;
 {% endif %}
-{% if features.workspace_stack_controls or features.workspace_directional_opening %}
+{% if features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.screen.workspace.SFMWorkspacePanelIntentResult;
 {% endif %}
-{% if features.workspace_directional_opening %}
+{% if features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.screen.workspace.SFMWorkspaceSide;
 {% endif %}
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.exceptions.SimpleCommandExceptionType;
-{% if features.command_palette %}
+{% if features.dev_core %}
 import net.minecraft.client.Minecraft;
 {% endif %}
 import net.minecraft.client.gui.screens.Screen;
@@ -103,13 +103,13 @@ public final class OpenPanelAction implements SFMClientAction<SFMClientActionCon
 
     private int open(
             CommandContext<SFMClientActionSource> commandContext,
-{% if features.workspace_panel_reopening %}
+{% if features.dev_119 %}
             SFMPanelReopenRecipe recipe
 {% else %}
             SFMScreenPanel panel
 {% endif %}
     ) {
-{% if features.workspace_stack_controls %}
+{% if features.dev_explorer_editor %}
 {% else %}
         if (direction == Direction.FOCUSED) {
             commandContext.getSource().sendFeedback(Component.literal(
@@ -117,7 +117,7 @@ public final class OpenPanelAction implements SFMClientAction<SFMClientActionCon
             return 0;
         }
 {% endif %}
-{% if features.workspace_directional_opening %}
+{% if features.dev_explorer_editor %}
 {% else %}
         if (direction != Direction.FOCUSED) {
             commandContext.getSource().sendFeedback(Component.literal(
@@ -126,7 +126,7 @@ public final class OpenPanelAction implements SFMClientAction<SFMClientActionCon
         }
 {% endif %}
         SFMClientActionContext actionContext = commandContext.getSource().context();
-{% if features.workspace_panel_reopening %}
+{% if features.dev_119 %}
         return openPanel(actionContext, recipe.reopen(), direction, recipe);
 {% else %}
         return openPanel(actionContext, panel, direction);
@@ -135,7 +135,7 @@ public final class OpenPanelAction implements SFMClientAction<SFMClientActionCon
 
     /** Shared registered-action panel-opening seam used by typed scene authorities. */
     public static int openPanel(SFMClientActionContext actionContext, SFMScreenPanel panel, Direction direction) {
-{% if features.workspace_panel_reopening %}
+{% if features.dev_119 %}
         return openPanel(actionContext, panel, direction, null);
     }
 
@@ -146,17 +146,17 @@ public final class OpenPanelAction implements SFMClientAction<SFMClientActionCon
             @Nullable SFMPanelReopenRecipe reopenRecipe
     ) {
 {% endif %}
-{% if features.workspace_stack_controls %}
+{% if features.dev_explorer_editor %}
 {% else %}
         if (direction == Direction.FOCUSED) return 0;
 {% endif %}
-{% if features.workspace_directional_opening %}
+{% if features.dev_explorer_editor %}
 {% else %}
         if (direction != Direction.FOCUSED) return 0;
 {% endif %}
-{% if features.workspace_stack_controls or features.workspace_directional_opening %}
+{% if features.dev_explorer_editor %}
         @Nullable Screen origin = actionContext.originatingHost() instanceof Screen screen ? screen : null;
-{% if features.command_palette %}
+{% if features.dev_core %}
         // Global shortcuts may be invoked while transient palettes are
         // pushed. A persistent workspace must retain the palette's real
         // origin, never a palette that is about to be removed.
@@ -179,9 +179,9 @@ public final class OpenPanelAction implements SFMClientAction<SFMClientActionCon
             var capturedPanel = actionContext.originatingPanelId();
             SFMWorkspacePanelIntentResult result;
             if (direction == Direction.FOCUSED) {
-{% if features.workspace_stack_controls %}
+{% if features.dev_explorer_editor %}
                 result = capturedPanel == null
-{% if features.workspace_panel_reopening %}
+{% if features.dev_119 %}
                         ? workspace.openFocused(panel, SFMWorkspacePanelMetadata.ordinary(), reopenRecipe)
 {% else %}
                         ? workspace.openFocused(panel, SFMWorkspacePanelMetadata.ordinary())
@@ -189,7 +189,7 @@ public final class OpenPanelAction implements SFMClientAction<SFMClientActionCon
                         : workspace.openIntoSlot(
                                 capturedPanel,
                                 panel,
-{% if features.workspace_panel_reopening %}
+{% if features.dev_119 %}
                                 SFMWorkspacePanelMetadata.ordinary(),
                                 reopenRecipe);
 {% else %}
@@ -199,7 +199,7 @@ public final class OpenPanelAction implements SFMClientAction<SFMClientActionCon
                 return 0;
 {% endif %}
             } else {
-{% if features.workspace_directional_opening %}
+{% if features.dev_explorer_editor %}
                 SFMWorkspaceSide side = switch (direction) {
                     case LEFT -> SFMWorkspaceSide.LEFT;
                     case RIGHT -> SFMWorkspaceSide.RIGHT;
@@ -208,7 +208,7 @@ public final class OpenPanelAction implements SFMClientAction<SFMClientActionCon
                     case FOCUSED -> throw new AssertionError("Focused panel opening was handled above");
                 };
                 result = capturedPanel == null
-{% if features.workspace_panel_reopening %}
+{% if features.dev_119 %}
                         ? workspace.openToSide(workspace.focusedPanelId(), side, panel, reopenRecipe)
                         : workspace.openToSide(capturedPanel, side, panel, reopenRecipe);
 {% else %}
@@ -220,21 +220,21 @@ public final class OpenPanelAction implements SFMClientAction<SFMClientActionCon
 {% endif %}
             }
             if (result != SFMWorkspacePanelIntentResult.APPLIED) return 0;
-{% if features.command_palette %}
+{% if features.dev_core %}
             if (paletteWasOpen) ((SFMCommandPaletteScreen) minecraft.screen).onClose();
 {% endif %}
             return 1;
         }
 
-{% if features.command_palette %}
+{% if features.dev_core %}
         if (paletteWasOpen) ((SFMCommandPaletteScreen) minecraft.screen).onClose();
 {% endif %}
         if (direction == Direction.FOCUSED) {
-{% if features.workspace_stack_controls %}
+{% if features.dev_explorer_editor %}
             SFMScreenMultiplexer.openFocused(
                     origin,
                     panel,
-{% if features.workspace_panel_reopening %}
+{% if features.dev_119 %}
                     SFMWorkspacePanelMetadata.ordinary(),
                     reopenRecipe);
 {% else %}
@@ -244,7 +244,7 @@ public final class OpenPanelAction implements SFMClientAction<SFMClientActionCon
             return 0;
 {% endif %}
         } else {
-{% if features.workspace_directional_opening %}
+{% if features.dev_explorer_editor %}
             SFMWorkspaceSide side = switch (direction) {
                 case LEFT -> SFMWorkspaceSide.LEFT;
                 case RIGHT -> SFMWorkspaceSide.RIGHT;
@@ -252,7 +252,7 @@ public final class OpenPanelAction implements SFMClientAction<SFMClientActionCon
                 case BELOW -> SFMWorkspaceSide.BELOW;
                 case FOCUSED -> throw new AssertionError("Focused panel opening was handled above");
             };
-{% if features.workspace_panel_reopening %}
+{% if features.dev_119 %}
             SFMScreenMultiplexer.openToSide(origin, side, panel, reopenRecipe);
 {% else %}
             SFMScreenMultiplexer.openToSide(origin, side, panel);

@@ -1,6 +1,6 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_actions and features.client_program_consent and features.confirmation_review_callbacks %}
-{% project_file_if features.workspace_panel_lookup and features.workspace_panels and features.workspace_widget_hosts %}
+{% project_file_if features.dev_core and features.dev_119 %}
+{% project_file_if features.dev_119 and features.dev_core %}
 package ca.teamdman.sfm.client.screen.workspace;
 
 import ca.teamdman.sfm.client.action.SFMClientActionSource;
@@ -11,13 +11,13 @@ import net.minecraft.resources.ResourceLocation;
 public final class SFMClientProgramConsentsScreenType implements SFMClientScreenType {
     @Override public LiteralArgumentBuilder<SFMClientActionSource> createCommandNode(ResourceLocation id, Opener opener) {
         return LiteralArgumentBuilder.<SFMClientActionSource>literal(id.toString())
-{% if features.workspace_panel_reopening %}
+{% if features.dev_119 %}
                 .executes(context -> opener.open(context, new Recipe(id)));
 {% else %}
                 .executes(context -> opener.open(context, new ClientProgramConsentsPanel()));
 {% endif %}
     }
-{% if features.workspace_panel_reopening %}
+{% if features.dev_119 %}
     public record Recipe(ResourceLocation sceneTypeId) implements SFMPanelReopenRecipe {
         @Override public SFMScreenPanel reopen() { return new ClientProgramConsentsPanel(); }
     }

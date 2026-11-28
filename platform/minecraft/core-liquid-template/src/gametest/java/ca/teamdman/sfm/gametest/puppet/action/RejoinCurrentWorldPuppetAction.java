@@ -1,4 +1,4 @@
-{% project_file_if targets.mc_1_19_2 and features.game_puppet_runtime %}
+{% project_file_if targets.mc_1_19_2 and features.dev_core %}
 package ca.teamdman.sfm.gametest.puppet.action;
 
 import ca.teamdman.sfm.SFM;
@@ -27,7 +27,7 @@ public final class RejoinCurrentWorldPuppetAction implements SFMPuppetAction {
         return "leave and rejoin disposable puppet world";
     }
 
-{% if targets.mc_1_19_2 and features.client_automation_pause_restore %}
+{% if targets.mc_1_19_2 and features.dev_core %}
     @Override
     public boolean permitsWorldTransition() { return true; }
 {% endif %}

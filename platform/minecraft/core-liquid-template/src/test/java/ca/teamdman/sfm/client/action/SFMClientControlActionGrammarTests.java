@@ -1,5 +1,5 @@
-{% project_file_if targets.mc_1_19_2 and features.client_actions %}
-{% project_file_if features.client_action_listing or features.client_log_read_actions %}
+{% project_file_if targets.mc_1_19_2 and features.dev_core %}
+{% project_file_if features.dev_1192_only %}
 package ca.teamdman.sfm.client.action;
 
 import org.junit.jupiter.api.Test;
@@ -7,7 +7,7 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 class SFMClientControlActionGrammarTests {
-{% if features.client_action_listing %}
+{% if features.dev_1192_only %}
     @Test
     void actionListRunsWithOrWithoutAnExplicitMode() {
         var root = new SFMClientControlActionListAction().createCommandNode("sfm:action/list").build();
@@ -17,7 +17,7 @@ class SFMClientControlActionGrammarTests {
     }
 
 {% endif %}
-{% if features.client_log_read_actions %}
+{% if features.dev_1192_only %}
     @Test
     void logsRunsWithOrWithoutExplicitArguments() {
         var root = new SFMClientControlLogsAction().createCommandNode("sfm:logs").build();

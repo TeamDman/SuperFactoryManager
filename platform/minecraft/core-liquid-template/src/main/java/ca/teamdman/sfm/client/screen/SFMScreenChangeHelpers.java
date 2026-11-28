@@ -8,11 +8,11 @@ import ca.teamdman.sfm.client.text_editor.ISFMTextEditScreenOpenContext;
 import ca.teamdman.sfm.client.text_editor.ISFMTextEditorRegistration;
 import ca.teamdman.sfm.client.text_editor.SFMTextEditScreenDiskOpenContext;
 import ca.teamdman.sfm.client.text_editor.SFMTextEditScreenExampleProgramOpenContext;
-{% if features.dynamic_editor_picker %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.text_editor.SFMTextEditorOpenAttempt;
 {% endif %}
 import ca.teamdman.sfm.common.config.SFMClientTextEditorConfig;
-{% if features.dynamic_editor_picker %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.common.config.SFMConfig;
 {% endif %}
 import ca.teamdman.sfm.common.containermenu.ManagerContainerMenu;
@@ -30,7 +30,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.multiplayer.ClientLevel;
 {% endcase %}
 import net.minecraft.nbt.CompoundTag;
-{% if features.dynamic_editor_picker %}
+{% if features.dev_119 %}
 import net.minecraft.network.chat.CommonComponents;
 {% endif %}
 import net.minecraft.network.chat.Component;
@@ -39,13 +39,13 @@ import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
-{% if features.dynamic_editor_picker %}
+{% if features.dev_119 %}
 import java.util.Objects;
 {% endif %}
 import java.util.function.Consumer;
 
 public class SFMScreenChangeHelpers {
-{% if features.dynamic_editor_picker %}
+{% if features.dev_119 %}
     @SFMLocalizationDatagen
     public static final LocalizationEntry EDITOR_OPEN_FAILED = new LocalizationEntry(
             "gui.sfm.editor_selection.open_failed", "Could not open editor");
@@ -109,7 +109,7 @@ public class SFMScreenChangeHelpers {
             ISFMTextEditScreenOpenContext context
     ) {
 
-{% if features.dynamic_editor_picker %}
+{% if features.dev_119 %}
         SFMTextEditorOpenAttempt.open(() -> {
             ISFMTextEditScreen editor = Objects.requireNonNull(createProgramEditScreen(context),
                     "Editor factory returned no screen");

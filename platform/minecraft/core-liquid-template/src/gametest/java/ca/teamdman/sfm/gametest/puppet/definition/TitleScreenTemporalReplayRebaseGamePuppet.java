@@ -1,9 +1,9 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.canvas_text_editor and features.client_properties and features.command_palette %}
-{% project_file_if features.document_history and features.editor_document_panels and features.game_puppet_runtime %}
-{% project_file_if features.keyboard_profiles and features.trajectory_panels and features.workspace_directional_opening %}
-{% project_file_if features.workspace_focus_tracking and features.workspace_panel_actions and features.workspace_panel_lookup %}
-{% project_file_if features.workspace_panel_reopening and features.workspace_panels %}
+{% project_file_if features.dev_core %}
+{% project_file_if features.dev_119 and features.dev_explorer_editor and features.dev_core %}
+{% project_file_if features.dev_core and features.dev_119 and features.dev_explorer_editor %}
+{% project_file_if features.dev_119 %}
+{% project_file_if features.dev_119 and features.dev_core %}
 package ca.teamdman.sfm.gametest.puppet.definition;
 
 import ca.teamdman.sfm.client.history.replay.SFMTemporalReplayArchive;

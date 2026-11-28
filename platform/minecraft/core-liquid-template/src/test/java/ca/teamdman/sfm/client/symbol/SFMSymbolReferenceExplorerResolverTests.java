@@ -1,24 +1,24 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.java_symbols %}
+{% project_file_if features.dev_119 %}
 package ca.teamdman.sfm.client.symbol;
 
 import ca.teamdman.sfm.client.explorer.SFMPath;
 import ca.teamdman.sfm.client.explorer.lazy.SFMExplorerCancellationToken;
 import ca.teamdman.sfm.client.explorer.lazy.SFMExplorerEntry;
-{% if features.workspace_panels and features.client_theme %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.explorer.lazy.SFMExplorerProjection;
 {% endif %}
 import ca.teamdman.sfm.client.explorer.lazy.SFMExplorerResolver;
-{% if features.workspace_panels and features.client_theme %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.presentation.SFMItemIcon;
 {% endif %}
-{% if features.workspace_panels and features.client_theme %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.screen.explorer.SFMExplorerPresentation;
 {% endif %}
-{% if features.workspace_panels and features.client_theme %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.screen.explorer.SFMExplorerPresentationRegistry;
 {% endif %}
-{% if features.workspace_panels and features.client_theme %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.screen.explorer.SFMSymbolReferenceExplorerPresenter;
 {% endif %}
 import net.minecraft.resources.ResourceLocation;
@@ -114,14 +114,14 @@ class SFMSymbolReferenceExplorerResolverTests {
         assertEquals(metadata(file), metadata(leaf));
         assertEquals("symbol-references:span", iconSortKey(leaf));
 
-{% if features.workspace_panels and features.client_theme %}
+{% if features.dev_core %}
         assertReferenceIcon(category, new ResourceLocation("minecraft", "chest"));
-{% if features.theme_file_icon_defaults %}
+{% if features.dev_119 %}
         assertReferenceIcon(file, new ResourceLocation("minecraft", "cocoa_beans"));
 {% else %}
         assertReferenceIcon(file, new ResourceLocation("minecraft", "book"));
 {% endif %}
-{% if features.theme_file_icon_defaults %}
+{% if features.dev_119 %}
         assertReferenceIcon(leaf, new ResourceLocation("minecraft", "cocoa_beans"));
 {% else %}
         assertReferenceIcon(leaf, new ResourceLocation("minecraft", "book"));
@@ -170,7 +170,7 @@ class SFMSymbolReferenceExplorerResolverTests {
                 metadata(file)
         );
         assertEquals(metadata(file), metadata(leaf));
-{% if features.workspace_panels and features.client_theme %}
+{% if features.dev_core %}
         assertReferenceIcon(analysis, new ResourceLocation("minecraft", "chest"));
         assertReferenceIcon(information, new ResourceLocation("minecraft", "paper"));
         assertReferenceIcon(file, new ResourceLocation("minecraft", "paper"));
@@ -338,7 +338,7 @@ class SFMSymbolReferenceExplorerResolverTests {
         return entry.sortKey(SFMExplorerEntry.SORT_ICON).value().orElseThrow();
     }
 
-{% if features.workspace_panels and features.client_theme %}
+{% if features.dev_core %}
     private static void assertReferenceIcon(SFMExplorerEntry entry, ResourceLocation expected) {
         SFMExplorerPresentationRegistry.Resolution resolution =
                 SFMExplorerPresentationRegistry.minecraftDefaults().resolve(new SFMExplorerProjection.Row(

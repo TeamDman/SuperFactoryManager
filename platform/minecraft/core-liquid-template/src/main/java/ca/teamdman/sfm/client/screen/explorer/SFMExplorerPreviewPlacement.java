@@ -1,10 +1,10 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 or targets.mc_1_21_1 %}
 {% project_file_if features.inspection_workspace or !targets.mc_1_21_1 %}
-{% project_file_if features.workspace_panels or targets.mc_1_21_1 %}
-{% project_file_if features.client_control_cli or features.explorer_compaction or features.explorer_navigation or features.explorer_search or features.file_explorer or features.java_symbols or features.registry_explorer or features.release_review or features.workspace_counterfactuals or targets.mc_1_21_1 %}
+{% project_file_if features.dev_core or targets.mc_1_21_1 %}
+{% project_file_if features.dev_119 or features.dev_explorer_editor or targets.mc_1_21_1 %}
 package ca.teamdman.sfm.client.screen.explorer;
 
-{% if features.inspection_workspace or features.editor_document_panels and features.workspace_directional_opening and features.workspace_panel_metadata and features.workspace_panel_reopening and features.workspace_stack_controls and features.workspace_panel_actions %}
+{% if features.inspection_workspace or features.dev_explorer_editor and features.dev_119 %}
 import ca.teamdman.sfm.client.screen.text_editor.SFMTextDocumentPanelState;
 import ca.teamdman.sfm.client.screen.workspace.SFMPanelReopenRecipe;
 import ca.teamdman.sfm.client.screen.workspace.SFMScreenMultiplexer;
@@ -35,7 +35,7 @@ public final class SFMExplorerPreviewPlacement {
         ADJACENT
     }
 
-{% if features.inspection_workspace or features.editor_document_panels and features.workspace_directional_opening and features.workspace_panel_metadata and features.workspace_panel_reopening and features.workspace_stack_controls and features.workspace_panel_actions %}
+{% if features.inspection_workspace or features.dev_explorer_editor and features.dev_119 %}
     public record Result(
             SFMWorkspacePanelIntentResult outcome,
             @Nullable SFMWorkspacePanelId openedPanelId,
@@ -254,7 +254,7 @@ public final class SFMExplorerPreviewPlacement {
                 SFMWorkspacePanelMetadata metadata,
                 @Nullable SFMPanelReopenRecipe reopenRecipe
         ) {
-{% if features.workspace_panel_reopening %}
+{% if features.dev_119 %}
             return delegate.openToSide(source, side, panel, metadata, reopenRecipe);
 {% else %}
             return delegate.openToSide(source, side, panel, metadata);
@@ -267,7 +267,7 @@ public final class SFMExplorerPreviewPlacement {
                 SFMWorkspacePanelMetadata metadata,
                 @Nullable SFMPanelReopenRecipe reopenRecipe
         ) {
-{% if features.workspace_panel_reopening %}
+{% if features.dev_119 %}
             return delegate.openIntoSlot(slot, panel, metadata, reopenRecipe);
 {% else %}
             return delegate.openIntoSlot(slot, panel, metadata);

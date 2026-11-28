@@ -1,7 +1,7 @@
-{% project_file_if features.client_theme and features.workspace_panels %}
+{% project_file_if features.dev_core %}
 package ca.teamdman.sfm.client.screen.color;
 
-{% if features.single_line_input %}
+{% if features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.input.SFMSingleLineInput;
 import ca.teamdman.sfm.client.input.SFMSingleLineInputView;
 {% endif %}
@@ -51,7 +51,7 @@ public final class SFMColorInputPanel implements SFMScreenPanel {
     private Focus focus = Focus.FIELD;
     private int recentIndex;
     private String hexText;
-{% if features.single_line_input %}
+{% if features.dev_explorer_editor %}
     private final SFMSingleLineInput hexInput;
     private final SFMSingleLineInputView hexView = new SFMSingleLineInputView();
 {% endif %}
@@ -72,7 +72,7 @@ public final class SFMColorInputPanel implements SFMScreenPanel {
         this.confirmCallback = Objects.requireNonNull(confirmCallback);
         this.cancelCallback = Objects.requireNonNull(cancelCallback);
         hexText = initial.toHex(model.hexOrder());
-{% if features.single_line_input %}
+{% if features.dev_explorer_editor %}
         hexInput = new SFMSingleLineInput(hexText, 9, true, value -> value.matches("#?[0-9A-Fa-f]*"));
 {% endif %}
     }
@@ -213,7 +213,7 @@ public final class SFMColorInputPanel implements SFMScreenPanel {
             updateValue(mouseX);
         } else if (layout.hex().contains(mouseX, mouseY)) {
             focus = Focus.HEX;
-{% if features.single_line_input %}
+{% if features.dev_explorer_editor %}
             drag = Drag.HEX;
             moveHexCaret(mouseX, minecraft != null && net.minecraft.client.gui.screens.Screen.hasShiftDown());
 {% endif %}
@@ -244,7 +244,7 @@ public final class SFMColorInputPanel implements SFMScreenPanel {
         if (button != GLFW.GLFW_MOUSE_BUTTON_LEFT || model.resolution() != SFMColorInputModel.Resolution.EDITING) return false;
         if (drag == Drag.FIELD) updateField(mouseX, mouseY);
         else if (drag == Drag.VALUE) updateValue(mouseX);
-{% if features.single_line_input %}
+{% if features.dev_explorer_editor %}
         else if (drag == Drag.HEX) moveHexCaret(mouseX, true);
 {% endif %}
         else return false;
@@ -265,7 +265,7 @@ public final class SFMColorInputPanel implements SFMScreenPanel {
             cycleFocus((modifiers & GLFW.GLFW_MOD_SHIFT) != 0 ? -1 : 1);
             return true;
         }
-{% if features.single_line_input %}
+{% if features.dev_explorer_editor %}
         if (focus == Focus.HEX && hexInput.keyPressed(keyCode, modifiers,
                 () -> minecraft == null ? "" : sanitizeHex(minecraft.keyboardHandler.getClipboard()),
                 value -> { if (minecraft != null) minecraft.keyboardHandler.setClipboard(value); })) {
@@ -303,7 +303,7 @@ public final class SFMColorInputPanel implements SFMScreenPanel {
     @Override
     public boolean charTyped(char character, int modifiers) {
         if (focus != Focus.HEX || model.resolution() != SFMColorInputModel.Resolution.EDITING) return false;
-{% if features.single_line_input %}
+{% if features.dev_explorer_editor %}
         if (character == '#' || Character.digit(character, 16) >= 0) {
             if (!hexInput.charTyped(Character.toUpperCase(character), modifiers)) return false;
             hexText = hexInput.text();
@@ -461,7 +461,7 @@ public final class SFMColorInputPanel implements SFMScreenPanel {
     private void renderHex(PoseStack poseStack, Minecraft minecraft) {
         fill(poseStack, layout.hex(), 0xFF101419);
         outline(poseStack, layout.hex(), focus == Focus.HEX ? FOCUSED : BORDER);
-{% if features.single_line_input %}
+{% if features.dev_explorer_editor %}
         hexView.render(poseStack, minecraft.font, hexInput, layout.hex().x() + 4, layout.hex().y() + 6,
                 layout.hex().width() - 8, focus == Focus.HEX
                         && model.resolution() == SFMColorInputModel.Resolution.EDITING, "", TEXT, MUTED);
@@ -480,7 +480,7 @@ public final class SFMColorInputPanel implements SFMScreenPanel {
 {% endcase %}
         fillRect(graphics, layout.hex(), 0xFF101419);
         outline(graphics, layout.hex(), focus == Focus.HEX ? FOCUSED : BORDER);
-{% if features.single_line_input %}
+{% if features.dev_explorer_editor %}
         hexView.render(graphics, minecraft.font, hexInput, layout.hex().x() + 4, layout.hex().y() + 6,
                 layout.hex().width() - 8, focus == Focus.HEX
                         && model.resolution() == SFMColorInputModel.Resolution.EDITING, "", TEXT, MUTED);
@@ -679,13 +679,13 @@ public final class SFMColorInputPanel implements SFMScreenPanel {
 
     private void syncHex() {
         hexText = model.current().toHex(model.hexOrder());
-{% if features.single_line_input %}
+{% if features.dev_explorer_editor %}
         hexInput.setText(hexText);
 {% endif %}
         diagnostic = null;
     }
 
-{% if features.single_line_input %}
+{% if features.dev_explorer_editor %}
     private void moveHexCaret(double x, boolean extend) {
         if (minecraft == null) return;
         int at = hexView.indexAt(hexInput, minecraft.font, layout.hex().width() - 8, x - layout.hex().x() - 4);
@@ -795,7 +795,7 @@ public final class SFMColorInputPanel implements SFMScreenPanel {
 {% endcase %}
     }
 
-{% if features.single_line_input %}
+{% if features.dev_explorer_editor %}
     private enum Drag { NONE, FIELD, VALUE, HEX }
 {% else %}
     private enum Drag { NONE, FIELD, VALUE }

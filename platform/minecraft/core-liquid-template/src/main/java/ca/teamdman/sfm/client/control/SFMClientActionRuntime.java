@@ -1,10 +1,10 @@
-{% project_file_if features.client_action_services %}
+{% project_file_if features.dev_119 %}
 package ca.teamdman.sfm.client.control;
 
 import ca.teamdman.sfm.SFM;
 import ca.teamdman.sfm.client.action.SFMClientActionContext;
 import ca.teamdman.sfm.client.action.SFMClientActionExecutor;
-{% if features.structured_action_results %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.action.SFMClientActionStructuredResult;
 {% endif %}
 import com.google.gson.JsonArray;
@@ -57,7 +57,7 @@ public final class SFMClientActionRuntime implements AutoCloseable {
     SFMClientActionRuntime(Minecraft minecraft) {
         this.minecraft = minecraft;
         gate = new SFMClientThreadGate(minecraft::execute, completions, 32);
-{% if features.client_log_read_actions %}
+{% if features.dev_1192_only %}
         SFMClientControlLogBuffer.install();
 {% endif %}
     }
@@ -180,7 +180,7 @@ public final class SFMClientActionRuntime implements AutoCloseable {
         if (!command.startsWith("sfm action invoke sfm:control/")) requireMutation();
         var origin = minecraft.screen;
         List<String> feedback = new ArrayList<>();
-{% if features.structured_action_results %}
+{% if features.dev_119 %}
         AtomicReference<SFMClientActionStructuredResult> structured = new AtomicReference<>();
 {% endif %}
         int code;
@@ -188,7 +188,7 @@ public final class SFMClientActionRuntime implements AutoCloseable {
             code = SFMClientActionExecutor.execute(command,
                     SFMClientActionContext.create(origin, () -> minecraft.screen == origin),
                     component -> { if (feedback.size() < 64) feedback.add(component.getString()); }
-{% if features.structured_action_results %}
+{% if features.dev_119 %}
                     , value -> {
                         if (!structured.compareAndSet(null, value)) throw new IllegalStateException("A client action may publish at most one structured result");
                     }
@@ -199,7 +199,7 @@ public final class SFMClientActionRuntime implements AutoCloseable {
         }
         var screen = minecraft.screen;
         return new ActionResult(code, List.copyOf(feedback),
-{% if features.structured_action_results %}
+{% if features.dev_119 %}
                 structured.get() == null ? "" : structured.get().schemaId(),
                 structured.get() == null ? "" : structured.get().json(),
 {% else %}

@@ -1,18 +1,18 @@
-{% project_file_if features.canvas_text_editor %}
+{% project_file_if features.dev_core %}
 package ca.teamdman.sfm.client.screen;
 
 import java.util.ArrayList;
-{% if features.canvas_indexed_document %}
+{% if features.dev_explorer_editor %}
 import java.util.Collection;
 {% endif %}
-{% if features.canvas_indexed_document or features.canvas_word_navigation %}
+{% if features.dev_explorer_editor or features.dev_119 %}
 import java.util.Comparator;
 {% endif %}
 import java.util.List;
-{% if features.canvas_indexed_document or features.canvas_cursor_projection %}
+{% if features.dev_explorer_editor or features.dev_119 %}
 import java.util.Objects;
 {% endif %}
-{% if features.canvas_indexed_document %}
+{% if features.dev_explorer_editor %}
 import java.util.function.Predicate;
 import java.util.function.UnaryOperator;
 {% endif %}
@@ -21,14 +21,14 @@ public class SFMDrawCanvasModel {
     public static final int PRIMARY_CURSOR_COLOR = 0xFFE6EDF3;
     public static final int SECONDARY_CURSOR_COLOR = 0xFF7DD3FC;
 
-{% if features.canvas_indexed_document %}
+{% if features.dev_explorer_editor %}
     private final GlyphList glyphs = new GlyphList();
 {% else %}
     private final List<CanvasGlyph> glyphs = new ArrayList<>();
 {% endif %}
     private List<CanvasCursor> cursors = new ArrayList<>();
     private int focusedCursorIndex;
-{% if features.canvas_indexed_document %}
+{% if features.dev_explorer_editor %}
     private long contentRevision;
     private CachedDocumentIndex cachedDocumentIndex;
     private long documentIndexBuildCount;
@@ -43,7 +43,7 @@ public class SFMDrawCanvasModel {
         return glyphs;
     }
 
-{% if features.canvas_indexed_document %}
+{% if features.dev_explorer_editor %}
     public long contentRevision() {
         return contentRevision;
     }
@@ -162,7 +162,7 @@ public class SFMDrawCanvasModel {
         collapseDuplicateCursors();
     }
 
-{% if features.canvas_cursor_projection %}
+{% if features.dev_119 %}
     /** Replaces the complete cursor/selection projection in one deterministic operation. */
     public void replaceCursors(List<CursorPosition> positions) {
         Objects.requireNonNull(positions, "positions");
@@ -302,7 +302,7 @@ public class SFMDrawCanvasModel {
             double insertionX = insertionXForCursor(cursor, lineHeight);
             cursor.set(insertionX, lineY);
             shiftLineContentAndCursorsAtOrAfter(lineY, insertionX, width, cursor);
-{% if features.canvas_explicit_spaces %}
+{% if features.dev_119 %}
             // Spatial gaps still project as inferred spaces, but an explicitly
             // entered space must remain an addressable document glyph. Without
             // it, trailing spaces disappear until a later visible glyph reveals
@@ -337,7 +337,7 @@ public class SFMDrawCanvasModel {
         }
     }
 
-{% if features.canvas_indexed_document %}
+{% if features.dev_explorer_editor %}
     /** Linear cold-load path used when replacing the complete document. */
     public void replaceText(
             String text,
@@ -413,7 +413,7 @@ public class SFMDrawCanvasModel {
             int spaceWidth,
             int lineHeight
     ) {
-{% if features.canvas_indexed_document %}
+{% if features.dev_explorer_editor %}
         return documentIndex(spaceWidth, lineHeight).projection().text();
 {% else %}
         return SFMDrawCanvasSyntaxHighlightingHelper
@@ -439,7 +439,7 @@ public class SFMDrawCanvasModel {
 
     public void deleteLeft(int lineHeight) {
         List<CanvasCursor> active = activeCursorsSnapshot();
-{% if features.canvas_directional_delete %}
+{% if features.dev_119 %}
         deleteDirectionalTransactionally(active, false, lineHeight);
 {% else %}
         if (active.size() <= 1) {
@@ -456,7 +456,7 @@ public class SFMDrawCanvasModel {
 
     public void deleteNearestAndMoveRight(int lineHeight) {
         List<CanvasCursor> active = activeCursorsSnapshot();
-{% if features.canvas_directional_delete %}
+{% if features.dev_119 %}
         deleteDirectionalTransactionally(active, true, lineHeight);
 {% else %}
         if (active.size() <= 1) {
@@ -468,7 +468,7 @@ public class SFMDrawCanvasModel {
     }
 
     public void deleteLeftWord(int lineHeight) {
-{% if features.canvas_word_navigation %}
+{% if features.dev_119 %}
         deleteNearestWordTransactionally(false, lineHeight);
 {% else %}
         deleteNearestWordTransactionally(false);
@@ -476,7 +476,7 @@ public class SFMDrawCanvasModel {
     }
 
     public void deleteRightWord(int lineHeight) {
-{% if features.canvas_word_navigation %}
+{% if features.dev_119 %}
         deleteNearestWordTransactionally(true, lineHeight);
 {% else %}
         deleteNearestWordTransactionally(true);
@@ -633,7 +633,7 @@ public class SFMDrawCanvasModel {
         collapseDuplicateCursors();
     }
 
-{% if features.canvas_directional_delete %}
+{% if features.dev_119 %}
 {% else %}
     private void deleteLeftFocused(int lineHeight) {
         if (glyphs.isEmpty()) {
@@ -771,7 +771,7 @@ public class SFMDrawCanvasModel {
         return removedWidth;
     }
 
-{% if features.canvas_directional_delete %}
+{% if features.dev_119 %}
 {% else %}
     private void deleteNearestAndMoveRightFocused(int lineHeight) {
         if (glyphs.isEmpty()) {
@@ -887,11 +887,11 @@ public class SFMDrawCanvasModel {
             int lineHeight,
             int spaceWidth
     ) {
-{% if features.canvas_word_navigation %}
+{% if features.dev_119 %}
         List<CanvasGlyph> line = glyphsOnLine(cursor.y());
 {% endif %}
         CanvasGlyph target = glyphAt(cursor, lineHeight);
-{% if features.canvas_word_navigation %}
+{% if features.dev_119 %}
         if (target != null && Double.compare(cursor.x(), target.x()) == 0) {
             target = previousGlyph(line, target);
 {% else %}
@@ -899,7 +899,7 @@ public class SFMDrawCanvasModel {
             target = rightMostGlyphBefore(glyphsOnLine(cursor.y()), cursor.x());
 {% endif %}
         }
-{% if features.canvas_word_navigation %}
+{% if features.dev_119 %}
         if (target == null) target = rightMostGlyphBefore(line, cursor.x());
         target = skipWhitespace(line, target, -1);
 {% endif %}
@@ -927,11 +927,11 @@ public class SFMDrawCanvasModel {
             int lineHeight,
             int spaceWidth
     ) {
-{% if features.canvas_word_navigation %}
+{% if features.dev_119 %}
         List<CanvasGlyph> line = glyphsOnLine(cursor.y());
 {% endif %}
         CanvasGlyph target = glyphAt(cursor, lineHeight);
-{% if features.canvas_word_navigation %}
+{% if features.dev_119 %}
         if (target == null) target = leftMostGlyphAtOrAfter(line, cursor.x());
         target = skipWhitespace(line, target, 1);
 {% else %}
@@ -1138,20 +1138,20 @@ public class SFMDrawCanvasModel {
         return lineStartX == null ? java.util.OptionalDouble.empty() : java.util.OptionalDouble.of(lineStartX);
     }
 
-{% if features.canvas_directional_delete %}
+{% if features.dev_119 %}
     private void deleteDirectionalTransactionally(
 {% else %}
     private void deleteNearestGlyphsTransactionally(
 {% endif %}
             List<CanvasCursor> active,
-{% if features.canvas_directional_delete %}
+{% if features.dev_119 %}
             boolean deleteForward,
             int lineHeight
 {% else %}
             boolean moveRight
 {% endif %}
     ) {
-{% if features.canvas_directional_delete %}
+{% if features.dev_119 %}
         int safeLineHeight = Math.max(1, lineHeight);
         // Ctrl+A and occurrence selection use one in-glyph cursor per selected glyph. Preserve
         // that established selection contract while treating ordinary cursors as insertion
@@ -1171,11 +1171,11 @@ public class SFMDrawCanvasModel {
 
 {% endif %}
         List<CursorTarget> cursorTargets = new ArrayList<>();
-{% if features.canvas_directional_delete %}
+{% if features.dev_119 %}
         List<Double> lineBreakRows = new ArrayList<>();
 {% endif %}
         for (CanvasCursor cursor : active) {
-{% if features.canvas_directional_delete %}
+{% if features.dev_119 %}
             List<CanvasGlyph> line = glyphsOnVisualLine(cursor.y(), safeLineHeight);
             double lineY = line.isEmpty() ? cursor.y() : line.get(0).y();
             CanvasGlyph containing = glyphContainingX(line, cursor.x());
@@ -1191,7 +1191,7 @@ public class SFMDrawCanvasModel {
 {% endif %}
                 continue;
             }
-{% if features.canvas_directional_delete %}
+{% if features.dev_119 %}
 
             Double lineBreakRow = deleteForward
                                   ? lineBreakAfter(lineY, safeLineHeight)
@@ -1273,7 +1273,7 @@ public class SFMDrawCanvasModel {
             cursorTargets.add(new CursorTarget(cursor, target));
 {% endif %}
         }
-{% if features.canvas_directional_delete %}
+{% if features.dev_119 %}
 {% else %}
         deleteTargetsTransactionally(cursorTargets, moveRight);
 {% endif %}
@@ -1297,7 +1297,7 @@ public class SFMDrawCanvasModel {
                     cursorTarget.cursor().set(right.x(), right.y());
                     continue;
                 }
-{% if features.canvas_directional_delete %}
+{% if features.dev_119 %}
 {% else %}
                 CanvasGlyph nextLineFirst = firstGlyphOnNextLine(target.y(), targets);
                 if (nextLineFirst != null) {
@@ -1314,7 +1314,7 @@ public class SFMDrawCanvasModel {
         collapseDuplicateCursors();
     }
 
-{% if features.canvas_word_navigation %}
+{% if features.dev_119 %}
     private void deleteNearestWordTransactionally(boolean moveRight, int lineHeight) {
 {% else %}
     private void deleteNearestWordTransactionally(boolean moveRight) {
@@ -1322,7 +1322,7 @@ public class SFMDrawCanvasModel {
         List<WordCursorTarget> wordTargets = new ArrayList<>();
         List<CanvasGlyph> targets = new ArrayList<>();
         for (CanvasCursor cursor : activeCursorsSnapshot()) {
-{% if features.canvas_word_navigation %}
+{% if features.dev_119 %}
             List<CanvasGlyph> run = directionalWordDeletionRun(cursor, moveRight, lineHeight);
 {% else %}
             CanvasGlyph nearest = nearestGlyph(cursor);
@@ -1865,14 +1865,14 @@ public class SFMDrawCanvasModel {
         if (targetIndex == -1) {
             return List.of();
         }
-{% if features.canvas_word_navigation %}
+{% if features.dev_119 %}
         GlyphClass glyphClass = glyphClass(target);
 {% else %}
         boolean word = isWordGlyph(target);
 {% endif %}
         int start = targetIndex;
         while (start > 0
-{% if features.canvas_word_navigation %}
+{% if features.dev_119 %}
                && belongsToSameContiguousRun(line.get(start - 1), line.get(start), glyphClass)
 {% else %}
                && isWordGlyph(line.get(start - 1)) == word
@@ -1882,7 +1882,7 @@ public class SFMDrawCanvasModel {
         }
         int end = targetIndex;
         while (end < line.size() - 1
-{% if features.canvas_word_navigation %}
+{% if features.dev_119 %}
                && belongsToSameContiguousRun(line.get(end), line.get(end + 1), glyphClass)
 {% else %}
                && isWordGlyph(line.get(end + 1)) == word
@@ -1893,7 +1893,7 @@ public class SFMDrawCanvasModel {
         return new ArrayList<>(line.subList(start, end + 1));
     }
 
-{% if features.canvas_word_navigation %}
+{% if features.dev_119 %}
     private boolean belongsToSameContiguousRun(
             CanvasGlyph left,
             CanvasGlyph right,
@@ -1978,20 +1978,20 @@ public class SFMDrawCanvasModel {
         return Double.compare(left.x() + left.width(), right.x()) == 0;
     }
 
-{% if features.canvas_word_navigation %}
+{% if features.dev_119 %}
     private GlyphClass glyphClass(CanvasGlyph glyph) {
 {% else %}
     private boolean isWordGlyph(CanvasGlyph glyph) {
 {% endif %}
         if (glyph.text().isEmpty()) {
-{% if features.canvas_word_navigation %}
+{% if features.dev_119 %}
             return GlyphClass.PUNCTUATION;
 {% else %}
             return false;
 {% endif %}
         }
         int codePoint = glyph.text().codePointAt(0);
-{% if features.canvas_word_navigation %}
+{% if features.dev_119 %}
         if (Character.isWhitespace(codePoint)) return GlyphClass.WHITESPACE;
         if (Character.isLetterOrDigit(codePoint) || codePoint == '_') return GlyphClass.WORD;
         if (codePoint == ':' || codePoint == '/' || codePoint == '-') return GlyphClass.NAVIGATION_SEPARATOR;
@@ -2130,7 +2130,7 @@ public class SFMDrawCanvasModel {
     ) {
     }
 
-{% if features.canvas_indexed_document %}
+{% if features.dev_explorer_editor %}
     private record CachedDocumentIndex(
             long contentRevision,
             int spaceWidth,
@@ -2237,7 +2237,7 @@ public class SFMDrawCanvasModel {
         }
     }
 
-{% if features.canvas_cursor_projection %}
+{% if features.dev_119 %}
     public record CursorPosition(double x, double y) {
         public CursorPosition {
             if (!Double.isFinite(x) || !Double.isFinite(y)) {
@@ -2254,7 +2254,7 @@ public class SFMDrawCanvasModel {
     public interface GlyphWidthReader {
         int width(String text);
     }
-{% if features.canvas_indexed_document %}
+{% if features.dev_explorer_editor %}
 
     /** ArrayList-compatible legacy surface that also invalidates derived state. */
     private final class GlyphList extends ArrayList<CanvasGlyph> {

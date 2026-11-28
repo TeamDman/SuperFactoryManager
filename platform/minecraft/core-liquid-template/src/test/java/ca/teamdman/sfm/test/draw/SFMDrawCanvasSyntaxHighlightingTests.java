@@ -1,4 +1,4 @@
-{% project_file_if features.canvas_text_editor %}
+{% project_file_if features.dev_core %}
 package ca.teamdman.sfm.test.draw;
 
 import ca.teamdman.sfm.client.screen.SFMDrawCanvasModel;

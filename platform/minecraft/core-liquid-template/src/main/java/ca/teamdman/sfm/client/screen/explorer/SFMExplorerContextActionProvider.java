@@ -1,6 +1,6 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 or targets.mc_1_21_1 %}
-{% project_file_if features.client_actions or targets.mc_1_21_1 %}
-{% project_file_if features.file_explorer or targets.mc_1_21_1 %}
+{% project_file_if features.dev_core or targets.mc_1_21_1 %}
+{% project_file_if features.dev_explorer_editor or targets.mc_1_21_1 %}
 {% project_file_if features.inspection_workspace or !targets.mc_1_21_1 %}
 package ca.teamdman.sfm.client.screen.explorer;
 
@@ -22,7 +22,7 @@ public interface SFMExplorerContextActionProvider {
             SFMPath path,
             SFMExplorerEntry entry,
             SFMExplorerRowInspection inspection,
-{% if features.theme_preview_rules and features.client_theme %}
+{% if features.dev_119 and features.dev_core %}
             Target target,
             java.util.Optional<ca.teamdman.sfm.client.theme.preview.SFMItemstackPreviewInspection> iconInspection
 {% else %}
@@ -35,7 +35,7 @@ public interface SFMExplorerContextActionProvider {
             Objects.requireNonNull(path, "path");
             Objects.requireNonNull(entry, "entry");
             Objects.requireNonNull(inspection, "inspection");
-{% if features.theme_preview_rules and features.client_theme %}
+{% if features.dev_119 and features.dev_core %}
             Objects.requireNonNull(target); Objects.requireNonNull(iconInspection);
             if(iconInspection.isPresent() && !iconInspection.orElseThrow().row().equals(inspection))
                 throw new IllegalArgumentException("Icon evidence must be the same captured row inspection");
@@ -51,7 +51,7 @@ public interface SFMExplorerContextActionProvider {
             }
         }
         public Request(SFMClientActionContext context,SFMExplorerId explorer,SFMPath path,SFMExplorerEntry entry,SFMExplorerRowInspection inspection) {
-{% if features.theme_preview_rules and features.client_theme %}
+{% if features.dev_119 and features.dev_core %}
             this(context,explorer,path,entry,inspection,Target.ROW,java.util.Optional.empty());
 {% else %}
             this(context,explorer,path,entry,inspection,Target.ROW);

@@ -1,20 +1,20 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.item_inspection %}
+{% project_file_if features.dev_119 %}
 package ca.teamdman.sfm.client.inspection;
 
-{% if features.item_details_jei %}
+{% if features.dev_1192_only %}
 import net.minecraft.SharedConstants;
 {% endif %}
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.StringTag;
-{% if features.item_details_jei %}
+{% if features.dev_1192_only %}
 import net.minecraft.server.Bootstrap;
 {% endif %}
-{% if features.item_details_jei %}
+{% if features.dev_1192_only %}
 import net.minecraft.world.item.ItemStack;
 {% endif %}
-{% if features.item_details_jei %}
+{% if features.dev_1192_only %}
 import net.minecraft.world.item.Items;
 {% endif %}
 import org.junit.jupiter.api.Test;
@@ -42,7 +42,7 @@ class SFMItemInspectionDocumentTests {
         assertTrue(document.contains("item-stack-data-snbt:\n{\n  \"tag\": {}\n}"));
     }
 
-{% if features.packet_values %}
+{% if features.dev_119 %}
     @Test
     void packetDocumentAddsPrettyValueWithoutReplacingGenericData() {
         String document = SFMItemInspectionDocument.render(
@@ -79,10 +79,10 @@ class SFMItemInspectionDocumentTests {
                 SFMItemInspectionDocument.prettyTag(root)
         );
     }
-{% if features.item_inspection_snbt_string_escaping or features.item_inspection_component_tooltips or features.item_details_jei %}
+{% if features.dev_1192_only %}
 
 {% endif %}
-{% if features.item_inspection_snbt_string_escaping %}
+{% if features.dev_1192_only %}
     @Test
     void stringTagControlNewlinesRemainEscapedInsideOneSnbtToken() {
         CompoundTag root = new CompoundTag();
@@ -97,7 +97,7 @@ class SFMItemInspectionDocumentTests {
     }
 
 {% endif %}
-{% if features.item_inspection_component_tooltips %}
+{% if features.dev_1192_only %}
     @Test
     void tooltipComponentEvidenceKeepsLocalizedAndRawSections() {
         String document = SFMItemInspectionDocument.renderWithTooltipComponents(
@@ -115,7 +115,7 @@ class SFMItemInspectionDocumentTests {
     }
 
 {% endif %}
-{% if features.item_details_jei %}
+{% if features.dev_1192_only %}
     @Test
     void optionalIngredientOverlayIsAbsentUntilRegistered() {
         SharedConstants.tryDetectVersion();

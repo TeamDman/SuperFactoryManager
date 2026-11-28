@@ -94,7 +94,7 @@ public class CableNetworkManager {
         return Optional.ofNullable(network);
     }
 
-{% if features.computercraft %}
+{% if features.dev_core %}
     /**
      * Finds the currently tracked cable network without constructing or modifying one.
      */

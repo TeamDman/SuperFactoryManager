@@ -1,13 +1,13 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_actions and features.editor_pointer_actions %}
+{% project_file_if features.dev_core and features.dev_119 %}
 package ca.teamdman.sfm.client.action;
 
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.screen.SFMDrawCanvasScreen;
 {% else %}
 import net.minecraft.client.gui.screens.Screen;
 {% endif %}
-{% if features.canvas_text_editor and features.canvas_pointer_defaults and features.editor_document_panels and features.workspace_panels %}
+{% if features.dev_core and features.dev_119 and features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.screen.text_editor.SFMTextEditorPanel;
 import ca.teamdman.sfm.client.screen.workspace.SFMScreenMultiplexer;
 {% endif %}
@@ -17,7 +17,7 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import net.minecraft.network.chat.Component;
 
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
 public final class SFMTextEditorPointerAction implements SFMClientAction<SFMDrawCanvasScreen> {
 {% else %}
 public final class SFMTextEditorPointerAction implements SFMClientAction<Screen> {
@@ -53,13 +53,13 @@ public final class SFMTextEditorPointerAction implements SFMClientAction<Screen>
         case WHEEL -> WHEEL; case BUTTONS -> BUTTONS; case SAVE_DEFAULTS -> SAVE;
     }).getComponent(); }
     @Override public Component description() { return DESCRIPTION.getComponent(); }
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
     @Override public SFMClientActionRequirement<SFMDrawCanvasScreen> requirement() {
 {% else %}
     @Override public SFMClientActionRequirement<Screen> requirement() {
 {% endif %}
         return context -> {
-{% if features.canvas_text_editor and features.canvas_pointer_defaults and features.editor_document_panels and features.workspace_panels %}
+{% if features.dev_core and features.dev_119 and features.dev_explorer_editor %}
             if (context.originatingHostIsCurrent().getAsBoolean()
                     && context.originatingHost() instanceof SFMScreenMultiplexer workspace
                     && context.originatingPanelId() != null) {
@@ -71,8 +71,8 @@ public final class SFMTextEditorPointerAction implements SFMClientAction<Screen>
                 if (canvas.isPresent()) return SFMClientActionAvailability.available(canvas.orElseThrow());
             }
 {% endif %}
-{% if features.canvas_text_editor and features.canvas_pointer_defaults and features.editor_document_panels and features.workspace_panels %}
-{% if features.editor_search %}
+{% if features.dev_core and features.dev_119 and features.dev_explorer_editor %}
+{% if features.dev_119 %}
             return SFMClientActionAvailability.unavailable(
                     ca.teamdman.sfm.client.search.SFMTextEditorSearchText.REQUIRED.getComponent());
 {% else %}
@@ -85,12 +85,12 @@ public final class SFMTextEditorPointerAction implements SFMClientAction<Screen>
         };
     }
     @Override public void configureCommandNode(LiteralArgumentBuilder<SFMClientActionSource> node) { node.executes(this::invoke); }
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
     @Override public int execute(SFMDrawCanvasScreen canvas, CommandContext<SFMClientActionSource> context) {
 {% else %}
     @Override public int execute(Screen canvas, CommandContext<SFMClientActionSource> context) {
 {% endif %}
-{% if features.canvas_text_editor and features.canvas_pointer_defaults %}
+{% if features.dev_core and features.dev_119 %}
         switch (kind) {
             case WHEEL -> canvas.setPointerSettings(canvas.pointerSettings().toggleWheel());
             case BUTTONS -> canvas.setPointerSettings(canvas.pointerSettings().toggleButtons());

@@ -1,7 +1,7 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 or targets.mc_1_21_1 %}
 {% project_file_if features.inspection_workspace or !targets.mc_1_21_1 %}
-{% project_file_if features.workspace_panels or targets.mc_1_21_1 %}
-{% project_file_if features.client_control_cli or features.explorer_compaction or features.explorer_navigation or features.explorer_search or features.file_explorer or features.java_symbols or features.registry_explorer or features.release_review or features.workspace_counterfactuals or targets.mc_1_21_1 %}
+{% project_file_if features.dev_core or targets.mc_1_21_1 %}
+{% project_file_if features.dev_119 or features.dev_explorer_editor or targets.mc_1_21_1 %}
 package ca.teamdman.sfm.client.screen.explorer;
 
 import ca.teamdman.sfm.client.explorer.SFMChildRelationRepository;
@@ -34,7 +34,7 @@ public class SFMExplorerPanelInteractionTests {
     private static final SFMPath ROOT = SFMPath.parse("registry://minecraft/item/");
     private static final SFMScreenPanelBounds BOUNDS = new SFMScreenPanelBounds(0, 0, 320, 180);
 
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
     @Test void nucleoPendingAndSupersededProjectionPreserveRowsSelectionAndScroll() {
         var fixture = fixture(70);
         var jobs = new ArrayList<Runnable>();
@@ -119,7 +119,7 @@ public class SFMExplorerPanelInteractionTests {
     }
 {% endif %}
 
-{% if features.explorer_search and features.explorer_compaction %}
+{% if features.dev_explorer_editor and features.dev_119 %}
     @Test void nucleoCompactionAppliesAnchorAtPublicationAndUserScrollCancelsIt() {
         var nodes = new ArrayList<SFMInMemoryRegistryExplorerResolver.Node>();
         var parents = new ArrayList<SFMPath>();
@@ -162,7 +162,7 @@ public class SFMExplorerPanelInteractionTests {
     }
 {% endif %}
 
-{% if features.release_review and features.file_explorer and features.client_actions and features.workspace_panels and features.editor_documents %}
+{% if features.dev_119 and features.dev_explorer_editor and features.dev_core %}
     @Test
     public void inspectionRepresentationClickOpensOwnedPreviewWithoutReveal() {
         var root = new SFMPath(SFMPath.Kind.CONTRIBUTED, "inspection", "click", List.of(), Optional.empty(), false);
@@ -190,7 +190,7 @@ public class SFMExplorerPanelInteractionTests {
     }
 {% endif %}
 
-{% if features.explorer_search and features.single_line_input and features.keyboard_profiles %}
+{% if features.dev_explorer_editor and features.dev_core %}
     @Test
     public void pointerSelectionPreservesScrollWhileExternalSelectionReveals() {
         Fixture fixture = fixture(70);
@@ -388,7 +388,7 @@ public class SFMExplorerPanelInteractionTests {
         assertEquals(1, fixture.session().snapshot().scrollOffset());
     }
 
-{% if features.explorer_search and features.single_line_input %}
+{% if features.dev_explorer_editor %}
 {% if features.inspection_workspace %}
     @Test
     public void inspectionLocalSearchKeysEmitCanonicalActionsWithoutChangingScrollOrSelection() {
@@ -461,7 +461,7 @@ public class SFMExplorerPanelInteractionTests {
                 "the Down-key comparison control must not masquerade as wheel telemetry");
     }
 
-{% if features.explorer_search and features.single_line_input %}
+{% if features.dev_explorer_editor %}
     @Test public void filterWordEditingSelectionAndUndoEmitOneSemanticUpdatePerEdit() {
         Fixture fixture = fixture(4);
         SFMExplorerPanel panel = fixture.panel();
@@ -485,7 +485,7 @@ public class SFMExplorerPanelInteractionTests {
     }
 {% endif %}
 
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
     @Test
     public void filterMatchesAndContextAncestorsHaveDistinctVisualAndNarratedPresentations() {
         SFMPath matchPath = SFMPath.parse("registry://minecraft/item/minecraft/sfm_java");
@@ -550,7 +550,7 @@ public class SFMExplorerPanelInteractionTests {
     }
 {% endif %}
 
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
     @Test
     public void activeFilterNarrationReportsCountsAndTheSelectedRowsRole() {
         Fixture fixture = fixture(4);
@@ -599,7 +599,7 @@ public class SFMExplorerPanelInteractionTests {
                 "a cached final projection must not rebuild its input filter domain");
     }
 
-{% if features.pointer_modifier_ingress %}
+{% if features.dev_119 %}
     @Test
     public void virtualPointerModifiersDriveRangeToggleAndRightClickPreservesMembers() {
         Fixture fixture = fixture(4);
@@ -626,7 +626,7 @@ public class SFMExplorerPanelInteractionTests {
     }
 {% endif %}
 
-{% if features.client_actions %}
+{% if features.dev_core %}
     @Test
     public void keyboardRangeAndCursorNavigationKeepHiddenMembershipAndPrimaryDistinct() {
         Fixture fixture = fixture(6);
@@ -652,7 +652,7 @@ public class SFMExplorerPanelInteractionTests {
     }
 {% endif %}
 
-{% if features.explorer_search and features.single_line_input %}
+{% if features.dev_explorer_editor %}
     @Test
     public void additiveAndAllFindUseCompleteScopedMembershipAndEnterReplaces() throws Exception {
         Fixture fixture = fixture(6);
@@ -680,14 +680,14 @@ public class SFMExplorerPanelInteractionTests {
     }
 {% endif %}
 
-{% if features.pointer_modifier_ingress %}
+{% if features.dev_119 %}
     private static void click(SFMExplorerPanel panel, SFMExplorerPanelViewport.Cell cell, int button, int modifiers) {
         assertTrue(ca.teamdman.sfm.client.input.SFMPointerInputModifiers.during(modifiers,
                 () -> panel.mouseClicked(cell.bounds().x() + cell.bounds().width() - 20, cell.bounds().y() + 5, button)));
     }
 {% endif %}
 
-{% if features.explorer_search and features.single_line_input %}
+{% if features.dev_explorer_editor %}
     private static void awaitSearch(SFMExplorerPanel panel) throws Exception {
         long until = System.nanoTime() + 2_000_000_000L;
         while (System.nanoTime() < until) {
@@ -699,7 +699,7 @@ public class SFMExplorerPanelInteractionTests {
     }
 {% endif %}
 
-{% if features.explorer_search and features.single_line_input %}
+{% if features.dev_explorer_editor %}
     private static void awaitMembers(SFMExplorerPanel panel, SFMExplorerSession session, int count) throws Exception {
         long until = System.nanoTime() + 2_000_000_000L;
         while (System.nanoTime() < until && session.selectedPaths().size() != count) { panel.tick(); Thread.sleep(5); }

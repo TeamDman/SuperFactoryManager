@@ -1,8 +1,8 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.game_puppet_runtime %}
+{% project_file_if features.dev_core %}
 package ca.teamdman.sfm.gametest.puppet;
 
-{% if features.workspace_panels %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.screen.workspace.SFMScreenMultiplexer;
 {% endif %}
 import ca.teamdman.sfm.mixins.MouseHandlerInvoker;
@@ -36,7 +36,7 @@ public final class SFMGamePuppetPointer {
     }
 
     /** Routes one virtual move through Minecraft's real mouse callback. */
-{% if features.workspace_panels %}
+{% if features.dev_core %}
     public static void moveVirtual(SFMScreenMultiplexer workspace, double logicalX, double logicalY) {
         moveVirtual((Screen) workspace, logicalX, logicalY);
     }
@@ -62,7 +62,7 @@ public final class SFMGamePuppetPointer {
      * {@link #moveVirtual(SFMScreenMultiplexer, double, double)} unless a test
      * explicitly targets the workspace contract below Minecraft's callback.
      */
-{% if features.workspace_panels %}
+{% if features.dev_core %}
     public static void moveWorkspace(SFMScreenMultiplexer workspace, double logicalX, double logicalY) {
         requireTarget(workspace, logicalX, logicalY);
         workspace.mouseMoved(logicalX, logicalY);
@@ -81,7 +81,7 @@ public final class SFMGamePuppetPointer {
     }
 
     /** Moves, presses, and releases through Minecraft without moving the OS cursor. */
-{% if features.workspace_panels %}
+{% if features.dev_core %}
     public static void clickVirtual(
             SFMScreenMultiplexer workspace,
             double logicalX,
@@ -103,7 +103,7 @@ public final class SFMGamePuppetPointer {
     public static void scrollVirtual(double horizontal, double vertical, int modifiers) {
         Minecraft minecraft = Minecraft.getInstance();
         long window = minecraft.getWindow().getWindow();
-{% if features.pointer_modifier_ingress %}
+{% if features.dev_119 %}
         ca.teamdman.sfm.client.input.SFMPointerInputModifiers.during(modifiers, () -> {
             ((MouseHandlerInvoker) minecraft.mouseHandler)
                     .sfm$invokeOnScroll(window, horizontal, vertical);

@@ -1,10 +1,10 @@
-{% project_file_if features.client_actions and features.terminal_remote %}
+{% project_file_if features.dev_core %}
 package ca.teamdman.sfm.client.action;
 
 import ca.teamdman.sfm.client.terminal.SFMTerminalServiceFactory;
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.workspace_panels and features.workspace_widget_hosts and features.workspace_panel_lookup %}
+{% if features.dev_core and features.dev_119 %}
 import ca.teamdman.sfm.client.terminal.SFMTerminalPanel;
 import ca.teamdman.sfm.client.screen.workspace.SFMScreenMultiplexer;
 {% endif %}
@@ -56,7 +56,7 @@ public final class StartRustServerAction implements SFMClientAction<SFMClientAct
         String raw = ConnectRustServerAction.optionalAddress(context);
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.workspace_panels and features.workspace_widget_hosts and features.workspace_panel_lookup %}
+{% if features.dev_core and features.dev_119 %}
         SFMClientActionContext actionContext = context.getSource().context();
         if (raw == null
                 && actionContext.originatingHost() instanceof SFMScreenMultiplexer workspace
@@ -87,7 +87,7 @@ public final class StartRustServerAction implements SFMClientAction<SFMClientAct
                     "Rust terminal server started and is reachable at " + endpoint));
             return 1;
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1", "26.1.2" %}
-{% if features.terminal_legacy_open_actions and features.workspace_panels %}
+{% if features.dev_legacy_review and features.dev_core %}
             return OpenTerminalAction.open(target, SFMTerminalServiceFactory.createRust(endpoint));
 {% else %}
             context.getSource().sendFeedback(Component.literal(

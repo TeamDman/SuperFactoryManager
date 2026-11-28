@@ -1,21 +1,21 @@
-{% project_file_if features.terminal_properties or features.terminal_remote or features.terminal_vox_runtime %}
+{% project_file_if features.dev_119 or features.dev_core %}
 package ca.teamdman.sfm.client.terminal;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-{% if features.runtime_resource_cleanup %}
+{% if features.dev_119 %}
 import static org.junit.jupiter.api.Assertions.assertFalse;
 {% endif %}
 import static org.junit.jupiter.api.Assertions.assertThrows;
-{% if features.runtime_resource_cleanup %}
+{% if features.dev_119 %}
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
 {% endif %}
 
-{% if features.runtime_resource_cleanup %}
+{% if features.dev_119 %}
 import java.net.InetAddress;
 {% endif %}
 import java.net.InetSocketAddress;
-{% if features.runtime_resource_cleanup %}
+{% if features.dev_119 %}
 
 import java.net.ServerSocket;
 import java.time.Duration;
@@ -41,7 +41,7 @@ class SFMTerminalServiceFactoryTests {
         assertThrows(IllegalArgumentException.class,
                 () -> SFMTerminalServiceFactory.parseEndpoint("localhost:0", "test"));
     }
-{% if features.runtime_resource_cleanup %}
+{% if features.dev_119 %}
 
     @Test
     void observesEndpointListenerTeardown() throws Exception {

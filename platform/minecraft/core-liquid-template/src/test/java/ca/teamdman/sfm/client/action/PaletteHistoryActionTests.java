@@ -1,17 +1,17 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.command_history %}
+{% project_file_if features.dev_119 %}
 package ca.teamdman.sfm.client.action;
 
 import ca.teamdman.sfm.client.command.SFMCommandHistoryService;
-{% if features.client_actions %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.command.SFMCommandHistory;
 {% endif %}
-{% if features.client_actions %}
+{% if features.dev_core %}
 import net.minecraft.resources.ResourceLocation;
 {% endif %}
 import org.junit.jupiter.api.Test;
 
-{% if features.client_actions %}
+{% if features.dev_core %}
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -21,7 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class PaletteHistoryActionTests {
-{% if features.client_actions %}
+{% if features.dev_core %}
     @Test
     void historyOpenHasOptionalEditorIdForEveryPlacement() {
         for (PaletteHistoryOpenAction.Direction direction : PaletteHistoryOpenAction.Direction.values()) {
@@ -53,7 +53,7 @@ class PaletteHistoryActionTests {
                 "sfm action invoke sfm:echo hello"));
     }
 
-{% if features.client_actions %}
+{% if features.dev_core %}
     @Test
     void persistenceActionsUseHierarchicalIdsAndAreNeverRecorded() {
         for (PaletteHistoryPersistenceAction.Operation operation : PaletteHistoryPersistenceAction.Operation.values()) {

@@ -1,7 +1,7 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_actions and features.release_review and features.workspace_panel_reopening %}
-{% project_file_if features.workspace_panels %}
-{% project_file_if features.workspace_lifecycle or features.workspace_notifications or features.workspace_panel_actions %}
+{% project_file_if features.dev_core and features.dev_119 %}
+{% project_file_if features.dev_core %}
+{% project_file_if features.dev_119 %}
 package ca.teamdman.sfm.client.action;
 
 import ca.teamdman.sfm.client.explorer.SFMPath;
@@ -37,7 +37,7 @@ class SFMReleaseReviewNavigationGuardTests {
                     SFMClientActionContinuation.capture(new SFMClientActionContext(workspace, () -> true, ids.get(1))),
                     file, original.openEpoch(), original.generation(), roots);
             assertTrue(guard.matches(workspace, original, roots));
-{% if features.workspace_stack_controls and features.workspace_panel_metadata %}
+{% if features.dev_explorer_editor %}
             layout.pushToStack(ids.get(1), new SFMTestScreenPanel("another tab"), SFMWorkspacePanelMetadata.ordinary());
             assertTrue(guard.matches(workspace, original, roots), "a still-attached hidden tab retains identity");
 {% endif %}

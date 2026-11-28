@@ -1,9 +1,9 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_actions and features.clipboard_action_commands %}
+{% project_file_if features.dev_core and features.dev_119 %}
 package ca.teamdman.sfm.client.action;
 
 import ca.teamdman.sfm.SFM;
-{% if features.command_palette or features.workspace_panel_actions or features.workspace_toast_actions %}
+{% if features.dev_core or features.dev_119 %}
 import ca.teamdman.sfm.client.screen.SFMActionChoice;
 {% endif %}
 import ca.teamdman.sfm.client.screen.explorer.SFMExplorerRowInspection;
@@ -49,14 +49,14 @@ public final class SFMExplorerRowCopyDetailsAction implements SFMClientAction<SF
         this.clipboardWriter = Objects.requireNonNull(clipboardWriter, "clipboardWriter");
     }
 
-{% if features.command_palette or features.workspace_panel_actions or features.workspace_toast_actions %}
+{% if features.dev_core or features.dev_119 %}
     public static SFMActionChoice captureChoice(SFMExplorerRowInspection inspection) {
         long captureId = retain(Objects.requireNonNull(inspection, "inspection"), enrich(inspection,
                 inspection.detailsPayload()));
         return SFMActionChoice.invoke(ID, Long.toString(captureId), "Copy row details");
     }
 
-{% if features.theme_preview_rules %}
+{% if features.dev_119 %}
     public static SFMActionChoice captureChoice(ca.teamdman.sfm.client.theme.preview.SFMItemstackPreviewInspection inspection) {
         long captureId=retain(inspection.row(),enrich(inspection.row(), inspection.detailsPayload()));
         return SFMActionChoice.invoke(ID,Long.toString(captureId),ENTRY_DETAILS.getComponent().getString());
@@ -133,7 +133,7 @@ public final class SFMExplorerRowCopyDetailsAction implements SFMClientAction<SF
     }
 
     private static String enrich(SFMExplorerRowInspection row, String payload) {
-{% if features.release_review %}
+{% if features.dev_119 %}
         return ca.teamdman.sfm.client.review.release_review.SFMReleaseReviewExplorerRuntime.get()
                 .rowIdentity(row.rowAddress())
                 .map(identity -> payload + System.lineSeparator() + identity.detailsPayload())

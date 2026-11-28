@@ -1,6 +1,6 @@
-{% project_file_if features.file_explorer or targets.mc_1_20 or targets.mc_1_20_1 or targets.mc_1_20_2 or targets.mc_1_20_3 or targets.mc_1_20_4 or targets.mc_1_21_0 or targets.mc_1_21_1 or targets.mc_26_1_2 %}
-{% project_file_if features.legacy_file_explorer or targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.workspace_panels %}
+{% project_file_if features.dev_explorer_editor or targets.mc_1_20 or targets.mc_1_20_1 or targets.mc_1_20_2 or targets.mc_1_20_3 or targets.mc_1_20_4 or targets.mc_1_21_0 or targets.mc_1_21_1 or targets.mc_26_1_2 %}
+{% project_file_if features.dev_legacy_review or targets.mc_1_19_2 or targets.mc_1_19_4 %}
+{% project_file_if features.dev_core %}
 package ca.teamdman.sfm.client.screen.file_explorer;
 
 import ca.teamdman.sfm.client.screen.workspace.SFMScreenMultiplexer;
@@ -9,10 +9,10 @@ import ca.teamdman.sfm.client.screen.workspace.SFMWorkspacePanelIntent;
 import ca.teamdman.sfm.client.screen.workspace.SFMWorkspacePanelIntentResult;
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.workspace_stack_controls and features.workspace_panel_actions and features.workspace_panel_metadata and features.workspace_panel_lookup %}
+{% if features.dev_explorer_editor and features.dev_119 %}
 import ca.teamdman.sfm.client.screen.workspace.SFMWorkspacePanelMetadata;
 {% endif %}
-{% if features.workspace_stack_controls and features.workspace_panel_actions and features.workspace_panel_metadata and features.workspace_panel_lookup %}
+{% if features.dev_explorer_editor and features.dev_119 %}
 import ca.teamdman.sfm.client.screen.workspace.SFMWorkspacePanelId;
 {% endif %}
 {% else %}
@@ -34,7 +34,7 @@ public final class SFMFileExplorerWorkspace {
     public static SFMScreenMultiplexer create(@Nullable Screen previousScreen, SFMFileExplorerSource source) {
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.workspace_panel_reopening %}
+{% if features.dev_119 %}
         SFMFileExplorerPanel explorer = createPanel(source, true);
         return SFMFileExplorerPanelRecipe.from(source)
                 .map(recipe -> SFMScreenMultiplexer.create(previousScreen, explorer, recipe))
@@ -96,7 +96,7 @@ public final class SFMFileExplorerWorkspace {
         private @Nullable SFMReadOnlyTextPanel viewer;
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.workspace_stack_controls and features.workspace_panel_actions and features.workspace_panel_metadata and features.workspace_panel_lookup %}
+{% if features.dev_explorer_editor and features.dev_119 %}
         private @Nullable SFMWorkspacePanelId previewSlot;
 {% endif %}
 {% else %}
@@ -112,7 +112,7 @@ public final class SFMFileExplorerWorkspace {
             }
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.workspace_stack_controls and features.workspace_panel_actions and features.workspace_panel_metadata and features.workspace_panel_lookup %}
+{% if features.dev_explorer_editor and features.dev_119 %}
 {% else %}
             if (viewer != null) {
                 viewer.show(intent.sourceName(), intent.entry(), read.text());
@@ -139,7 +139,7 @@ public final class SFMFileExplorerWorkspace {
             candidate.show(intent.sourceName(), intent.entry(), read.text());
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.workspace_stack_controls and features.workspace_panel_actions and features.workspace_panel_metadata and features.workspace_panel_lookup %}
+{% if features.dev_explorer_editor and features.dev_119 %}
             SFMWorkspacePanelIntentResult result;
             @Nullable SFMWorkspacePanelId openedEntry = null;
             SFMWorkspacePanelMetadata metadata = SFMWorkspacePanelMetadata.explorerPreview(
@@ -179,7 +179,7 @@ public final class SFMFileExplorerWorkspace {
                 viewer = candidate;
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.workspace_stack_controls and features.workspace_panel_actions and features.workspace_panel_metadata and features.workspace_panel_lookup %}
+{% if features.dev_explorer_editor and features.dev_119 %}
                 if (context.host() instanceof SFMScreenMultiplexer workspace) {
                     if (intent.focusPreview() && openedEntry != null) workspace.focusPanel(openedEntry);
                     else workspace.focusPanel(context.panelId());

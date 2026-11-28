@@ -1,6 +1,6 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.canvas_text_editor and features.client_actions and features.context_actions %}
-{% project_file_if features.editor_document_panels and features.java_symbols %}
+{% project_file_if features.dev_core and features.dev_119 %}
+{% project_file_if features.dev_explorer_editor and features.dev_119 %}
 package ca.teamdman.sfm.client.symbol;
 
 import ca.teamdman.sfm.client.action.SFMClientActionContext;
@@ -17,19 +17,19 @@ import ca.teamdman.sfm.client.context.SFMContextSelectionProjection;
 import ca.teamdman.sfm.client.context.SFMContextSnapshot;
 import ca.teamdman.sfm.client.explorer.SFMPath;
 import ca.teamdman.sfm.client.explorer.lazy.SFMResolverTextResult;
-{% if features.keyboard_profiles %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.keybinding.SFMKeyBinding;
 {% endif %}
-{% if features.keyboard_profiles %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.keybinding.SFMKeyBindingDefaults;
 {% endif %}
-{% if features.keyboard_profiles %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.keybinding.SFMKeyModifier;
 {% endif %}
-{% if features.keyboard_profiles %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.keybinding.SFMKeyboardUsageSituationCatalog;
 {% endif %}
-{% if features.keyboard_profiles %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.registry.SFMKeyboardUsageSituations;
 {% endif %}
 import ca.teamdman.sfm.client.screen.workspace.SFMScreenMultiplexer;
@@ -95,7 +95,7 @@ class SFMJumpToDefinitionActionTests {
         );
     }
 
-{% if features.keyboard_profiles %}
+{% if features.dev_core %}
     @Test
     void f12AndAltEnterAreTextEditorScopedDirectAndContextualRoutes() {
         List<SFMKeyBinding> definitionBindings = SFMKeyBindingDefaults.definitions().stream()

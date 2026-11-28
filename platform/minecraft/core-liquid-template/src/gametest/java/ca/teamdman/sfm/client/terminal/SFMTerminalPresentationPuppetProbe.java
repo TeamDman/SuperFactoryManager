@@ -1,5 +1,5 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.game_puppet_runtime and features.terminal_vox_runtime and features.workspace_panels %}
+{% project_file_if features.dev_core %}
 package ca.teamdman.sfm.client.terminal;
 
 import ca.teamdman.sfm.client.screen.workspace.SFMScreenMultiplexer;

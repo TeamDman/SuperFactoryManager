@@ -1,9 +1,9 @@
-{% project_file_if features.canvas_text_editor %}
+{% project_file_if features.dev_core %}
 package ca.teamdman.sfm.client.screen;
 
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.context.SFMContextTextCoordinates;
 import ca.teamdman.sfm.client.text_editor.SFMTextDocumentRange;
 import ca.teamdman.sfm.client.text_editor.SFMTextDocumentSelection;
@@ -18,7 +18,7 @@ import java.util.Set;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 {% endif %}
@@ -27,7 +27,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 public class SFMDrawCanvasScreenTests {
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
     @Test
     public void keyboardExtensionKeepsExactAnchorAcrossDirectionChangesAndCollapsesWithoutShift() {
         String text = "α💡\r\nsecond\r\n";

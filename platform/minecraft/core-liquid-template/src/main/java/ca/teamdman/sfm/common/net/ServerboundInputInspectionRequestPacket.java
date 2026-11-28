@@ -2,7 +2,7 @@ package ca.teamdman.sfm.common.net;
 
 import ca.teamdman.sfm.common.program.ProgramContext;
 import ca.teamdman.sfm.common.program.SimulateExploreAllPathsProgramBehaviour;
-{% if features.packet_computation %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.common.program.WorldProgramInputSource;
 {% endif %}
 import ca.teamdman.sfm.common.registry.registration.SFMPackets;
@@ -82,7 +82,7 @@ public record ServerboundInputInspectionRequestPacket(
                                                 new SimulateExploreAllPathsProgramBehaviour()
                                         );
                                         int preLen = payload.length();
-{% if features.packet_computation %}
+{% if features.dev_119 %}
                                         WorldProgramInputSource inputSource = new WorldProgramInputSource(inputStatement);
                                         try {
                                             inputSource.gatherSlots(

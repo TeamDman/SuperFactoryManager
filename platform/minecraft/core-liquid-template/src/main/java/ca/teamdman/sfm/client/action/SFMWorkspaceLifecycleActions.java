@@ -1,6 +1,6 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_actions %}
-{% project_file_if features.workspace_lifecycle or features.workspace_panel_entry_controls %}
+{% project_file_if features.dev_core %}
+{% project_file_if features.dev_119 %}
 package ca.teamdman.sfm.client.action;
 
 import ca.teamdman.sfm.SFM;
@@ -14,8 +14,8 @@ public final class SFMWorkspaceLifecycleActions {
     private static final SFMDeferredRegister<SFMClientAction<?>> REGISTERER =
             SFMClientActions.createContributor(SFM.MOD_ID);
 
-{% if features.workspace_stack_controls %}
-{% if features.workspace_panel_actions %}
+{% if features.dev_explorer_editor %}
+{% if features.dev_119 %}
     public static final SFMRegistryObject<SFMClientAction<?>, SFMPanelEntryAction> PANEL_ENTRY_FOCUS =
             REGISTERER.register("panel/entry/focus",
                     () -> new SFMPanelEntryAction(SFMPanelEntryAction.Operation.FOCUS));
@@ -38,10 +38,10 @@ public final class SFMWorkspaceLifecycleActions {
             REGISTERER.register("panel/entry/move/to", SFMPanelEntryMoveToAction::new);
 {% endif %}
 {% endif %}
-{% if features.workspace_lifecycle %}
-{% if features.workspace_stack_controls %}
-{% if features.workspace_panel_actions %}
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
+{% if features.dev_explorer_editor %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
     public static final SFMRegistryObject<SFMClientAction<?>, SFMClosePaneAction> PANE_CLOSE =
             REGISTERER.register("pane/close",
                     () -> new SFMClosePaneAction(SFMClosePaneAction.Phase.PREFLIGHT));

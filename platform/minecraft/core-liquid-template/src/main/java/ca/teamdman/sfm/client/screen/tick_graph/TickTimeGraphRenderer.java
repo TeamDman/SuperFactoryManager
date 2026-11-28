@@ -33,7 +33,7 @@ public class TickTimeGraphRenderer extends PictureInPictureRenderer<TickTimeGrap
         VertexConsumer consumer = this.bufferSource.getBuffer(RenderTypes.lines());
 
         for (int i = 0; i < state.tickTimes().length; i++) {
-{% if features.tick_graph_null_samples %}
+{% if features.dev_2612_only %}
             var tickTime = state.tickTimes()[i];
             if (tickTime == null) {
                 continue;

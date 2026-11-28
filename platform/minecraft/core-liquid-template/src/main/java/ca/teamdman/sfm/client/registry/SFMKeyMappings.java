@@ -75,7 +75,7 @@ public class SFMKeyMappings {
     ));
 
     @SFMLocalizationDatagen
-{% if features.command_palette %}
+{% if features.dev_core %}
     public static final LocalizationEntry COMMAND_PALETTE_KEY_NAME = new LocalizationEntry(
             "key.sfm.command_palette",
             "Open Command Palette"
@@ -420,7 +420,7 @@ public class SFMKeyMappings {
 
         return new KeyMapping[]{
                 MORE_INFO_TOOLTIP_KEY.get(),
-{% if features.command_palette %}
+{% if features.dev_core %}
                 COMMAND_PALETTE_KEY.get(),
 {% endif %}
                 CONTAINER_INSPECTOR_KEY.get(),

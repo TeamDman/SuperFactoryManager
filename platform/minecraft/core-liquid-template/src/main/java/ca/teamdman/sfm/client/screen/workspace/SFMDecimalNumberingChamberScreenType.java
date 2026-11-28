@@ -1,6 +1,6 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.canvas_text_editor and features.client_actions and features.client_properties %}
-{% project_file_if features.editor_document_panels and features.trajectory_panels and features.workspace_panel_reopening %}
+{% project_file_if features.dev_core %}
+{% project_file_if features.dev_explorer_editor and features.dev_119 %}
 package ca.teamdman.sfm.client.screen.workspace;
 
 import ca.teamdman.sfm.client.action.SFMClientActionSource;

@@ -1,9 +1,9 @@
-{% project_file_if features.keyboard_profiles %}
+{% project_file_if features.dev_core %}
 package ca.teamdman.sfm.client.handler;
 
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.single_line_input or features.document_history %}
+{% if features.dev_explorer_editor or features.dev_119 %}
 import ca.teamdman.sfm.client.history.SFMDocumentHistoryInputRouting;
 import ca.teamdman.sfm.client.history.document.SFMDocumentHistoryContract;
 {% endif %}
@@ -66,7 +66,7 @@ import java.util.HashSet;
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.single_line_input or features.document_history %}
+{% if features.dev_explorer_editor or features.dev_119 %}
 import java.util.Optional;
 {% endif %}
 {% endcase %}
@@ -140,7 +140,7 @@ public final class SFMDynamicKeyBindingHandler {
         markScreenEvent(event.getKeyCode(), event.getScanCode(), true, event.getModifiers());
         synchronizeScreen(event.getScreen());
         boolean consumed = CONSUMED_KEYS.contains(event.getKeyCode());
-{% if features.single_line_input or features.document_history %}
+{% if features.dev_explorer_editor or features.dev_119 %}
         recordDocumentInput(
                 event.getScreen(),
                 SFMDocumentHistoryContract.RawEventKind.KEY_UP,
@@ -162,10 +162,10 @@ public final class SFMDynamicKeyBindingHandler {
     public static void onScreenCharacterTyped(ScreenEvent.CharacterTyped.Pre event) {
         synchronizeScreen(event.getScreen());
         boolean consumed = !CHARACTER_SUPPRESSION_KEYS.isEmpty();
-{% if features.single_line_input or features.document_history %}
+{% if features.dev_explorer_editor or features.dev_119 %}
         String text = Character.toString(event.getCodePoint());
 {% endif %}
-{% if features.single_line_input or features.document_history %}
+{% if features.dev_explorer_editor or features.dev_119 %}
         recordDocumentInput(
                 event.getScreen(),
                 SFMDocumentHistoryContract.RawEventKind.CHARACTER,
@@ -263,7 +263,7 @@ public final class SFMDynamicKeyBindingHandler {
         boolean focused = GLFW.glfwGetWindowAttrib(window, GLFW.GLFW_FOCUSED) == GLFW.GLFW_TRUE;
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.single_line_input or features.document_history %}
+{% if features.dev_explorer_editor or features.dev_119 %}
         if (windowFocused != focused) {
             recordDocumentInput(
                     Minecraft.getInstance().screen,
@@ -313,7 +313,7 @@ public final class SFMDynamicKeyBindingHandler {
         synchronizeScreen(screen);
         boolean firstPress = PRESSED_KEYS.add(keyCode);
         if (CONSUMED_KEYS.contains(keyCode)) {
-{% if features.single_line_input or features.document_history %}
+{% if features.dev_explorer_editor or features.dev_119 %}
             recordDocumentInput(
                     screen,
                     SFMDocumentHistoryContract.RawEventKind.KEY_REPEAT,
@@ -328,7 +328,7 @@ public final class SFMDynamicKeyBindingHandler {
             return true;
         }
         if (!firstPress) {
-{% if features.single_line_input or features.document_history %}
+{% if features.dev_explorer_editor or features.dev_119 %}
             recordDocumentInput(
                     screen,
                     SFMDocumentHistoryContract.RawEventKind.KEY_REPEAT,
@@ -342,7 +342,7 @@ public final class SFMDynamicKeyBindingHandler {
 {% endif %}
             return false;
         }
-{% if features.single_line_input or features.document_history %}
+{% if features.dev_explorer_editor or features.dev_119 %}
         final SFMKeyBindingMatchResult[] observed = new SFMKeyBindingMatchResult[1];
         SFMKeyBindingMatchResult match = SFMKeyBindingService.INSTANCE.acceptKey(
                 keyCode,
@@ -421,7 +421,7 @@ public final class SFMDynamicKeyBindingHandler {
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
 
-{% if features.single_line_input or features.document_history %}
+{% if features.dev_explorer_editor or features.dev_119 %}
     private static void recordDocumentInput(
             @Nullable Screen screen,
             SFMDocumentHistoryContract.RawEventKind kind,

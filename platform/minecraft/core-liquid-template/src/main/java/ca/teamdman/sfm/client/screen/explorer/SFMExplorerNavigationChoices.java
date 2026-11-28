@@ -1,9 +1,9 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 or targets.mc_1_21_1 %}
-{% project_file_if features.explorer_navigation or targets.mc_1_21_1 %}
+{% project_file_if features.dev_explorer_editor or targets.mc_1_21_1 %}
 {% project_file_if features.inspection_workspace or !targets.mc_1_21_1 %}
 package ca.teamdman.sfm.client.screen.explorer;
 
-{% if features.client_actions and features.workspace_panel_actions %}
+{% if features.dev_core and features.dev_119 %}
 import ca.teamdman.sfm.client.action.SFMExplorerRefreshAction;
 {% endif %}
 import ca.teamdman.sfm.client.explorer.*;
@@ -19,7 +19,7 @@ public final class SFMExplorerNavigationChoices {
     private SFMExplorerNavigationChoices() {}
     public static List<SFMActionChoice> roots(SFMExplorerSession.Snapshot snapshot) {
         var choices = new ArrayList<SFMActionChoice>();
-{% if features.client_actions and features.workspace_panel_actions %}
+{% if features.dev_core and features.dev_119 %}
         choices.add(SFMActionChoice.invoke(SFMExplorerRefreshAction.ID, "", value(SFMExplorerNavigationText.REFRESH)));
 {% endif %}
         String selector = selector(snapshot);

@@ -1,10 +1,10 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_actions and features.developer_tools %}
+{% project_file_if features.dev_core %}
 package ca.teamdman.sfm.client.action;
 
-{% if features.workspace_panel_actions %}
-{% if features.developer_world_actions or features.input_diagnostics_panel or features.editor_document_panels %}
-{% if features.developer_world_actions or features.input_diagnostics_panel or features.workspace_panel_reopening %}
+{% if features.dev_119 %}
+{% if features.dev_core or features.dev_119 or features.dev_explorer_editor %}
+{% if features.dev_core or features.dev_119 %}
 import ca.teamdman.sfm.client.screen.SFMTitleScreenDevScreen;
 {% endif %}
 {% endif %}
@@ -34,9 +34,9 @@ class SFMDeveloperActionRemovalTests {
             "ITEM_ICON_PICKER"
     );
 
-{% if features.workspace_panel_actions %}
-{% if features.developer_world_actions or features.input_diagnostics_panel or features.editor_document_panels %}
-{% if features.developer_world_actions or features.input_diagnostics_panel or features.workspace_panel_reopening %}
+{% if features.dev_119 %}
+{% if features.dev_core or features.dev_119 or features.dev_explorer_editor %}
+{% if features.dev_core or features.dev_119 %}
     @Test
     void developerScreenAndActionDeclarationsContainOnlyRetainedSurfaces() {
         List<String> screenCases = Arrays.stream(SFMTitleScreenDevScreen.values()).map(Enum::name).toList();

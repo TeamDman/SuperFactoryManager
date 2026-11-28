@@ -1,5 +1,5 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 or targets.mc_1_21_1 %}
-{% project_file_if features.editor_document_panels or targets.mc_1_21_1 %}
+{% project_file_if features.dev_explorer_editor or targets.mc_1_21_1 %}
 {% project_file_if features.inspection_workspace or !targets.mc_1_21_1 %}
 package ca.teamdman.sfm.client.screen.text_editor;
 
@@ -9,13 +9,13 @@ import ca.teamdman.sfm.client.context.SFMContextContributor;
 import ca.teamdman.sfm.client.context.SFMContextOriginId;
 import ca.teamdman.sfm.client.explorer.lazy.SFMExplorerCancellationToken;
 import ca.teamdman.sfm.client.screen.SFMFontUtils;
-{% if features.workspace_keyboard_context %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.registry.SFMKeyboardUsageSituations;
 {% endif %}
-{% if features.workspace_panel_reopening %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.screen.workspace.SFMScreenMultiplexer;
 {% endif %}
-{% if features.workspace_lifecycle %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.screen.workspace.SFMPanelCloseState;
 {% endif %}
 import ca.teamdman.sfm.client.screen.workspace.SFMScreenPanel;
@@ -35,7 +35,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiComponent;
 {% endif %}
 import net.minecraft.network.chat.Component;
-{% if features.workspace_keyboard_context %}
+{% if features.dev_119 %}
 import net.minecraft.resources.ResourceLocation;
 {% endif %}
 
@@ -65,7 +65,7 @@ public final class SFMDeferredTextEditorPanel
         return Component.literal(recipe.title());
     }
 
-{% if features.workspace_keyboard_context %}
+{% if features.dev_119 %}
     @Override
     public ResourceLocation keyboardUsageSituationId() {
         return delegate == null
@@ -84,7 +84,7 @@ public final class SFMDeferredTextEditorPanel
         return true;
     }
 
-{% if features.workspace_lifecycle %}
+{% if features.dev_119 %}
     @Override
     public SFMPanelCloseState closeState() {
         return delegate == null ? SFMPanelCloseState.cleanReadOnly() : delegate.closeState();
@@ -161,7 +161,7 @@ public final class SFMDeferredTextEditorPanel
                 && pathSource.expectedSha256().isEmpty()
                 && loaded.sha256().isPresent()) {
             resolvedRecipe = recipe.withDocumentSource(pathSource.withExpectedSha256(loaded.sha256().orElseThrow()));
-{% if features.workspace_panel_reopening %}
+{% if features.dev_119 %}
             if (panelContext.host() instanceof SFMScreenMultiplexer workspace) {
                 workspace.setPanelReopenRecipe(panelContext.panelId(), resolvedRecipe);
             }

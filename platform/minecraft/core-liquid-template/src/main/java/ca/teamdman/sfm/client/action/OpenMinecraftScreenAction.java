@@ -1,8 +1,8 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_actions and features.client_screen_actions %}
+{% project_file_if features.dev_core and features.dev_119 %}
 package ca.teamdman.sfm.client.action;
 
-{% if features.command_palette %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.screen.SFMCommandPaletteScreen;
 {% endif %}
 import ca.teamdman.sfm.client.screen.SFMScreenChangeHelpers;
@@ -77,7 +77,7 @@ public final class OpenMinecraftScreenAction implements SFMClientAction<SFMClien
 
     private static @Nullable Screen persistentOrigin(SFMClientActionContext context) {
         @Nullable Screen origin = context.originatingHost() instanceof Screen screen ? screen : null;
-{% if features.command_palette %}
+{% if features.dev_core %}
         for (int depth = 0; depth < 16 && origin instanceof SFMCommandPaletteScreen palette; depth++) {
             Object parent = palette.originatingActionContext().originatingHost();
             if (!(parent instanceof Screen parentScreen) || parentScreen == origin) return null;

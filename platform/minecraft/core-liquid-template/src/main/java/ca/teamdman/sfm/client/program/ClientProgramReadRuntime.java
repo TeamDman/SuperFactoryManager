@@ -1,5 +1,5 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_frame_language and features.client_program_actions and features.client_program_reads %}
+{% project_file_if features.dev_119 %}
 package ca.teamdman.sfm.client.program;
 
 import ca.teamdman.sfm.client.action.SFMClientProgramReadAction;
@@ -13,7 +13,7 @@ import ca.teamdman.sfml.program_builder.ProgramBuilder;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
-{% if features.client_inbox %}
+{% if features.dev_119 %}
 import net.minecraft.resources.ResourceLocation;
 {% endif %}
 import net.minecraft.world.level.block.state.BlockState;
@@ -32,7 +32,7 @@ public final class ClientProgramReadRuntime {
     public static SFMValue block(ClientProgramIdentity identity, BlockPos position, boolean loadedScope) {
         return service().block(identity, position, loadedScope, renderEpoch);
     }
-{% if features.client_inbox %}
+{% if features.dev_119 %}
     public static SFMValue latest(ClientProgramIdentity identity, ResourceLocation channel) {
         return service().latest(identity, channel);
     }
@@ -83,21 +83,21 @@ public final class ClientProgramReadRuntime {
             var manifest = ClientProgramActionManifest.compile(built.program(), SFMClientActions::programmaticBinding);
             Set<BlockPos> bound = new HashSet<>();
             Set<BlockPos> loaded = new HashSet<>();
-{% if features.client_inbox %}
+{% if features.dev_119 %}
             Set<ResourceLocation> channels = new HashSet<>();
 {% endif %}
             for (var scope : manifest.scopes().getOrDefault(SFMClientProgramReadAction.BLOCK, Set.of())) {
                 if (scope.permission().equals(ClientProgramBlockReadSurface.READ_BOUND)) bound.add(SFMClientProgramReadAction.position(scope.subject()));
                 else if (scope.permission().equals(ClientProgramBlockReadSurface.READ_LOADED)) loaded.add(SFMClientProgramReadAction.position(scope.subject()));
             }
-{% if features.client_inbox %}
+{% if features.dev_119 %}
             for (var scope : manifest.scopes().getOrDefault(SFMClientProgramReadAction.INBOX, Set.of())) {
                 if (scope.permission().equals(ClientProgramInboxReadSurface.READ)) {
                     channels.add(new ResourceLocation(((SFMValue.StringValue) scope.subject()).value()));
                 }
             }
 {% endif %}
-{% if features.client_inbox %}
+{% if features.dev_119 %}
             return Optional.of(new ClientProgramReadService.Context<>(new MinecraftClientBlockStateSource(minecraft.level),
                     minecraft.player.getUUID(), bound, loaded, channels, ClientProgramInboxReadSurface.minecraftInbox(identity)));
 {% else %}

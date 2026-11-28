@@ -1,9 +1,9 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.workspace_panels %}
-{% project_file_if features.client_control_cli or features.explorer_compaction or features.explorer_navigation or features.explorer_search or features.file_explorer or features.java_symbols or features.registry_explorer or features.release_review or features.workspace_counterfactuals %}
+{% project_file_if features.dev_core %}
+{% project_file_if features.dev_119 or features.dev_explorer_editor %}
 package ca.teamdman.sfm.client.screen.explorer;
 
-{% if features.context_actions or features.editor_documents or features.java_symbols %}
+{% if features.dev_119 or features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.context.SFMContextCaptureRequest;
 import ca.teamdman.sfm.client.context.SFMContextPathProjection;
 {% endif %}
@@ -72,7 +72,7 @@ public class SFMExplorerPanelActionEmissionTests {
                 "emission must not mutate explorer state before the registered action executes");
     }
 
-{% if features.client_actions and features.typed_command_palette %}
+{% if features.dev_core and features.dev_119 %}
     @Test
     public void altEnterIsConsumedAsTheSameContextGestureAsTheMenuKey() {
         Fixture fixture = fileFixture();
@@ -269,7 +269,7 @@ public class SFMExplorerPanelActionEmissionTests {
         assertTrue(fixture.panel().narration().getString().contains("Location control focused"));
     }
 
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
     @Test
     public void pathDisplayAndFilterControlsEmitExactSelectorTargetedActions() {
         Fixture fixture = fixture();
@@ -285,7 +285,7 @@ public class SFMExplorerPanelActionEmissionTests {
     }
 
 {% endif %}
-{% if features.context_actions or features.editor_documents or features.java_symbols %}
+{% if features.dev_119 or features.dev_explorer_editor %}
     @Test
     public void contextCaptureKeepsRootAndSelectionAsIndependentAddressedOrigins() {
         Fixture fixture = fileFixture();

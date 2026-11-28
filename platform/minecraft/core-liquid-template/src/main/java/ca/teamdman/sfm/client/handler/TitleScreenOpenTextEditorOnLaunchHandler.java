@@ -1,6 +1,6 @@
 package ca.teamdman.sfm.client.handler;
 
-{% if features.client_launch_screen %}
+{% if features.dev_core %}
 {% else %}
 import ca.teamdman.sfm.client.screen.SFMScreenChangeHelpers;
 import ca.teamdman.sfm.client.screen.text_editor.ISFMTextEditScreen;
@@ -8,12 +8,12 @@ import ca.teamdman.sfm.client.text_editor.ISFMTextEditScreenOpenContext;
 import ca.teamdman.sfm.client.text_editor.SFMTextEditScreenTitleScreenOpenContext;
 {% endif %}
 import ca.teamdman.sfm.common.event_bus.SFMSubscribeEvent;
-{% if features.client_launch_screen %}
+{% if features.dev_core %}
 {% else %}
 import ca.teamdman.sfm.common.label.LabelPositionHolder;
 {% endif %}
 import ca.teamdman.sfm.common.util.SFMDist;
-{% if features.client_launch_screen %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.properties.SFMProperties;
 {% endif %}
 import net.minecraft.client.gui.screens.TitleScreen;
@@ -25,7 +25,7 @@ import net.neoforged.neoforge.client.event.ScreenEvent;
 {% endcase %}
 
 public class TitleScreenOpenTextEditorOnLaunchHandler {
-{% if features.client_launch_screen %}
+{% if features.dev_core %}
     public static boolean firstTime = true;
 
 {% else %}
@@ -34,7 +34,7 @@ public class TitleScreenOpenTextEditorOnLaunchHandler {
 {% endif %}
     @SFMSubscribeEvent(value = SFMDist.CLIENT)
     public static void onTitleScreenOpen(ScreenEvent.Opening event) {
-{% if features.release_review and features.file_explorer and features.client_actions and features.workspace_panels and features.editor_documents and features.client_launch_screen %}
+{% if features.dev_119 and features.dev_explorer_editor and features.dev_core %}
         String inspection = System.getProperty("sfm.inspection.workspace", "");
         if (firstTime && !inspection.isBlank() && event.getNewScreen() instanceof TitleScreen title) {
             firstTime = false;
@@ -51,14 +51,14 @@ public class TitleScreenOpenTextEditorOnLaunchHandler {
             return;
         }
 {% endif %}
-{% if features.client_launch_screen %}
+{% if features.dev_core %}
         var launchScreen = SFMProperties.clientRunTitleScreen();
         if (launchScreen.isEmpty()) return;
 {% endif %}
         if (!firstTime) return;
         if (event.getNewScreen() instanceof TitleScreen titleScreen) {
             firstTime = false;
-{% if features.client_launch_screen %}
+{% if features.dev_core %}
             event.setNewScreen(launchScreen.get().create(titleScreen));
 {% else %}
 

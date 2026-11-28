@@ -1,5 +1,5 @@
 {
-{% if features.dynamic_editor_picker %}
+{% if features.dev_119 %}
   "gui.sfm.editor_selection.open_failed": "Could not open editor",
   "gui.sfm.editor_selection.open_failed_message": "Editor %s could not be created: %s. Choose another editor and try again.",
   "gui.sfm.preferred_editor.sfm.v1": "V1 (Default)",
@@ -21,7 +21,7 @@
   "block.sfm.cable_facade": "Inventory Cable Facade",
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.client_manager %}
+{% if features.dev_119 %}
   "block.sfm.client_manager": "Client Manager",
 {% endif %}
 {% endcase %}
@@ -34,7 +34,7 @@
   "block.sfm.test_barrel_tank": "Test Barrel Tank",
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.touch_display %}
+{% if features.dev_119 %}
   "block.sfm.touch_display": "Touch Display",
 {% endif %}
 {% endcase %}
@@ -79,395 +79,395 @@
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.tooltip_mode_override %}
+{% if features.dev_119 %}
   "gui.sfm.advanced.tooltip.compact_hint": "Compact mode. Expand or reset via the palette.",
 {% endif %}
 {% endcase %}
   "gui.sfm.advanced.tooltip.hint": "Hold %s to know more.",
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.clipboard_action_commands %}
+{% if features.dev_119 %}
   "gui.sfm.client_action.clipboard.copy_action.copied": "Copied action command: %s",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.clipboard_action_commands %}
+{% if features.dev_119 %}
   "gui.sfm.client_action.clipboard.copy_action.description": "Copy a canonical SFM action invocation to the clipboard",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.clipboard_action_commands %}
+{% if features.dev_119 %}
   "gui.sfm.client_action.clipboard.copy_action.title": "Copy action command",
 {% endif %}
 {% endcase %}
-{% if features.client_actions %}
+{% if features.dev_core %}
   "gui.sfm.client_action.context.originating_host_changed": "The originating client context is no longer active",
 {% endif %}
 {% case minecraft_version %}
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1", "26.1.2" %}
-{% if features.client_actions %}
-{% if features.developer_tools %}
+{% if features.dev_core %}
+{% if features.dev_core %}
   "gui.sfm.client_action.developer.comment_review.description": "Review before/after source with overlapping comments, derived hashtags, styles, and migration diagnostics",
 {% endif %}
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1", "26.1.2" %}
-{% if features.client_actions %}
-{% if features.developer_tools %}
+{% if features.dev_core %}
+{% if features.dev_core %}
   "gui.sfm.client_action.developer.comment_review.title": "Review Comments",
 {% endif %}
 {% endif %}
 {% endcase %}
-{% if features.client_actions %}
-{% if features.developer_tools %}
+{% if features.dev_core %}
+{% if features.dev_core %}
   "gui.sfm.client_action.developer.create_world.description": "Create and open a configured SFM developer world",
 {% endif %}
 {% endif %}
-{% if features.client_actions %}
-{% if features.developer_tools %}
+{% if features.dev_core %}
+{% if features.dev_core %}
   "gui.sfm.client_action.developer.create_world.title": "Create Dev World",
 {% endif %}
 {% endif %}
-{% if features.client_actions %}
-{% if features.developer_tools %}
+{% if features.dev_core %}
+{% if features.dev_core %}
   "gui.sfm.client_action.developer.create_world_and_run_game_tests.description": "Create an SFM developer world and run all discovered GameTests",
 {% endif %}
 {% endif %}
-{% if features.client_actions %}
-{% if features.developer_tools %}
+{% if features.dev_core %}
+{% if features.dev_core %}
   "gui.sfm.client_action.developer.create_world_and_run_game_tests.title": "Create Dev World + Run GameTests",
 {% endif %}
 {% endif %}
 {% case minecraft_version %}
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1", "26.1.2" %}
-{% if features.client_actions %}
-{% if features.developer_tools %}
+{% if features.dev_core %}
+{% if features.dev_core %}
   "gui.sfm.client_action.developer.draw_canvas.description": "Open an empty SFM Draw canvas",
 {% endif %}
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1", "26.1.2" %}
-{% if features.client_actions %}
-{% if features.developer_tools %}
+{% if features.dev_core %}
+{% if features.dev_core %}
   "gui.sfm.client_action.developer.draw_canvas.title": "Draw Canvas",
 {% endif %}
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1", "26.1.2" %}
-{% if features.client_actions %}
-{% if features.developer_tools %}
+{% if features.dev_core %}
+{% if features.dev_core %}
   "gui.sfm.client_action.developer.file_explorer.description": "Open the read-only SFM file explorer experiment",
 {% endif %}
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1", "26.1.2" %}
-{% if features.client_actions %}
-{% if features.developer_tools %}
+{% if features.dev_core %}
+{% if features.dev_core %}
   "gui.sfm.client_action.developer.file_explorer.title": "File Explorer",
 {% endif %}
 {% endif %}
 {% endcase %}
-{% if features.client_actions %}
-{% if features.developer_tools %}
+{% if features.dev_core %}
+{% if features.dev_core %}
   "gui.sfm.client_action.developer.ide_only": "This developer action is only available from an IDE client",
 {% endif %}
 {% endif %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.client_actions %}
-{% if features.developer_tools %}
+{% if features.dev_core %}
+{% if features.dev_core %}
   "gui.sfm.client_action.developer.input_diagnostics.description": "Open the SFM input diagnostics panel",
 {% endif %}
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1", "26.1.2" %}
-{% if features.client_actions %}
-{% if features.developer_tools %}
+{% if features.dev_core %}
+{% if features.dev_core %}
   "gui.sfm.client_action.developer.input_diagnostics.description": "Open the SFM input diagnostics screen",
 {% endif %}
 {% endif %}
 {% endcase %}
-{% if features.client_actions %}
-{% if features.developer_tools %}
+{% if features.dev_core %}
+{% if features.dev_core %}
   "gui.sfm.client_action.developer.input_diagnostics.title": "Input Diagnostics",
 {% endif %}
 {% endif %}
 {% case minecraft_version %}
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1", "26.1.2" %}
-{% if features.client_actions %}
-{% if features.developer_tools %}
+{% if features.dev_core %}
+{% if features.dev_core %}
   "gui.sfm.client_action.developer.instance_file_explorer.description": "Browse the isolated Minecraft instance read-only",
 {% endif %}
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1", "26.1.2" %}
-{% if features.client_actions %}
-{% if features.developer_tools %}
+{% if features.dev_core %}
+{% if features.dev_core %}
   "gui.sfm.client_action.developer.instance_file_explorer.title": "Instance File Explorer",
 {% endif %}
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1", "26.1.2" %}
-{% if features.client_actions %}
-{% if features.developer_tools %}
+{% if features.dev_core %}
+{% if features.dev_core %}
   "gui.sfm.client_action.developer.item_icon_picker.description": "Search the Minecraft item registry and choose a typed icon",
 {% endif %}
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1", "26.1.2" %}
-{% if features.client_actions %}
-{% if features.developer_tools %}
+{% if features.dev_core %}
+{% if features.dev_core %}
   "gui.sfm.client_action.developer.item_icon_picker.title": "Item Icon Picker",
 {% endif %}
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1", "26.1.2" %}
-{% if features.client_actions %}
-{% if features.developer_tools %}
+{% if features.dev_core %}
+{% if features.dev_core %}
   "gui.sfm.client_action.developer.source_review.description": "Review fixture-driven source changes with persistent decisions and audit status",
 {% endif %}
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1", "26.1.2" %}
-{% if features.client_actions %}
-{% if features.developer_tools %}
+{% if features.dev_core %}
+{% if features.dev_core %}
   "gui.sfm.client_action.developer.source_review.title": "Source Review Ledger",
 {% endif %}
 {% endif %}
 {% endcase %}
-{% if features.client_actions %}
-{% if features.developer_tools %}
+{% if features.dev_core %}
+{% if features.dev_core %}
   "gui.sfm.client_action.developer.text_editor.description": "Open an empty program in the preferred SFM text editor",
 {% endif %}
 {% endif %}
-{% if features.client_actions %}
-{% if features.developer_tools %}
+{% if features.dev_core %}
+{% if features.dev_core %}
   "gui.sfm.client_action.developer.text_editor.title": "Text Editor",
 {% endif %}
 {% endif %}
-{% if features.client_actions %}
-{% if features.developer_tools %}
+{% if features.dev_core %}
+{% if features.dev_core %}
   "gui.sfm.client_action.developer.title_screen_only": "This developer action is only available from the title screen",
 {% endif %}
 {% endif %}
-{% if features.client_actions %}
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
+{% if features.dev_core %}
   "gui.sfm.client_action.document.close_without_saving.description": "Close the editor and discard its changes",
 {% endif %}
 {% endif %}
-{% if features.client_actions %}
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
+{% if features.dev_core %}
   "gui.sfm.client_action.document.close_without_saving.title": "Close without saving",
 {% endif %}
 {% endif %}
-{% if features.client_actions %}
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
+{% if features.dev_core %}
   "gui.sfm.client_action.document.requires_editor": "This action requires an active SFM document editor",
 {% endif %}
 {% endif %}
-{% if features.client_actions %}
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
+{% if features.dev_core %}
   "gui.sfm.client_action.document.requires_writable": "The active document cannot be saved",
 {% endif %}
 {% endif %}
-{% if features.client_actions %}
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
+{% if features.dev_core %}
   "gui.sfm.client_action.document.save.description": "Save the current document and keep editing",
 {% endif %}
 {% endif %}
-{% if features.client_actions %}
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
+{% if features.dev_core %}
   "gui.sfm.client_action.document.save.title": "Save",
 {% endif %}
 {% endif %}
-{% if features.client_actions %}
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
+{% if features.dev_core %}
   "gui.sfm.client_action.document.save_and_close.description": "Save the current document and close its editor",
 {% endif %}
 {% endif %}
-{% if features.client_actions %}
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
+{% if features.dev_core %}
   "gui.sfm.client_action.document.save_and_close.title": "Save and close",
 {% endif %}
 {% endif %}
-{% if features.client_actions %}
-{% if features.developer_tools %}
+{% if features.dev_core %}
+{% if features.dev_core %}
   "gui.sfm.client_action.dump_registries.description": "Write known registry ids and summaries into the SFM instance directory",
 {% endif %}
 {% endif %}
-{% if features.client_actions %}
-{% if features.developer_tools %}
+{% if features.dev_core %}
+{% if features.dev_core %}
   "gui.sfm.client_action.dump_registries.title": "Dump registries",
 {% endif %}
 {% endif %}
-{% if features.echo_action %}
+{% if features.dev_core %}
   "gui.sfm.client_action.echo.description": "Write a message to the SFM console",
 {% endif %}
-{% if features.echo_action %}
+{% if features.dev_core %}
   "gui.sfm.client_action.echo.title": "Echo",
 {% endif %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.file_explorer %}
+{% if features.dev_explorer_editor %}
   "gui.sfm.client_action.explorer.location.copy.copied": "Copied %s explorer location(s)",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.file_explorer %}
+{% if features.dev_explorer_editor %}
   "gui.sfm.client_action.explorer.location.copy.description": "Copy the exact canonical location of one or more Explorer panels",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.file_explorer %}
+{% if features.dev_explorer_editor %}
   "gui.sfm.client_action.explorer.location.copy.title": "Copy explorer location",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.focus_target_actions %}
+{% if features.dev_119 %}
   "gui.sfm.client_action.focus.description": "Move keyboard focus to a stable element without changing its content",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.focus_target_actions %}
+{% if features.dev_119 %}
   "gui.sfm.client_action.focus.title": "Focus UI element",
 {% endif %}
 {% endcase %}
-{% if features.client_action_help %}
+{% if features.dev_core %}
   "gui.sfm.client_action.help.description": "Open a short command palette help document",
 {% endif %}
-{% if features.client_action_help %}
+{% if features.dev_core %}
   "gui.sfm.client_action.help.title": "Command palette help",
 {% endif %}
-{% if features.command_palette %}
+{% if features.dev_core %}
   "gui.sfm.client_action.palette.accept_suggestion": "Press %s to accept the suggestion",
 {% endif %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.command_palette %}
+{% if features.dev_core %}
   "gui.sfm.client_action.palette.cancel": "Cancel",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.command_palette %}
+{% if features.dev_core %}
   "gui.sfm.client_action.palette.canonical.copied": "Copied canonical command",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.command_palette %}
+{% if features.dev_core %}
   "gui.sfm.client_action.palette.canonical_command": "Canonical: %s",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.command_palette %}
+{% if features.dev_core %}
   "gui.sfm.client_action.palette.canonical_command_pending": "Canonical: select a complete action",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.command_palette %}
+{% if features.dev_core %}
   "gui.sfm.client_action.palette.control_actions": "%s actions",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.command_palette %}
+{% if features.dev_core %}
   "gui.sfm.client_action.palette.copy_focus_action": "Copy focus action for %s",
 {% endif %}
 {% endcase %}
-{% if features.command_palette %}
+{% if features.dev_core %}
   "gui.sfm.client_action.palette.empty": "No available sub-actions",
 {% endif %}
-{% if features.command_palette %}
+{% if features.dev_core %}
   "gui.sfm.client_action.palette.execute": "Execute",
 {% endif %}
-{% if features.command_palette %}
+{% if features.dev_core %}
   "gui.sfm.client_action.palette.execution_failed": "Command could not be executed: %s",
 {% endif %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.command_palette %}
+{% if features.dev_core %}
   "gui.sfm.client_action.palette.focus_control": "Focus %s",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.command_palette %}
+{% if features.dev_core %}
   "gui.sfm.client_action.palette.focus_control_tooltip": "Focus with %s. Right-click for actions.",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.command_palette %}
+{% if features.dev_core %}
   "gui.sfm.client_action.palette.focus_control_tooltip_unbound": "No focus shortcut is assigned. Right-click for actions.",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.command_palette %}
+{% if features.dev_core %}
   "gui.sfm.client_action.palette.more_details": "Right-click this row for full details or to copy its complete value.",
 {% endif %}
 {% endcase %}
-{% if features.command_palette %}
+{% if features.dev_core %}
   "gui.sfm.client_action.palette.placeholder": "Type a local SFM action...",
 {% endif %}
-{% if features.command_palette %}
+{% if features.dev_core %}
   "gui.sfm.client_action.palette.required_argument": "Separator inserted; provide the required argument",
 {% endif %}
-{% if features.command_palette %}
+{% if features.dev_core %}
   "gui.sfm.client_action.palette.title": "Command Palette",
 {% endif %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.screen_diagnostics %}
+{% if features.dev_core %}
   "gui.sfm.client_action.screen.diagnostics.description": "Open a read-only text snapshot of the current screen, focus, viewport, and overlays",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.screen_diagnostics %}
+{% if features.dev_core %}
   "gui.sfm.client_action.screen.diagnostics.title": "Open screen diagnostics",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1", "26.1.2" %}
-{% if features.workspace_legacy_open_action %}
+{% if features.dev_legacy_review %}
   "gui.sfm.client_action.workspace.open_to_side.description": "Open registered SFM content in a side-by-side workspace",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1", "26.1.2" %}
-{% if features.workspace_legacy_open_action %}
+{% if features.dev_legacy_review %}
   "gui.sfm.client_action.workspace.open_to_side.title": "Open screen to the side",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2" %}
-{% if features.client_manager_gui %}
+{% if features.dev_1192_only %}
   "gui.sfm.client_manager.program_empty": "No client program installed",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2" %}
-{% if features.client_manager_gui %}
+{% if features.dev_1192_only %}
   "gui.sfm.client_manager.program_synchronized": "Client program synchronized",
 {% endif %}
 {% endcase %}
@@ -491,7 +491,7 @@
 {% endcase %}
 {% case minecraft_version %}
 {% when "26.1.2" %}
-{% if features.mekanism_sidedness_messages %}
+{% if features.dev_2612_only %}
   "gui.sfm.container_inspector.mekanism_machine_inputs": "The following are based on the MACHINE'S input config",
 {% endif %}
 {% endcase %}
@@ -501,7 +501,7 @@
 {% endcase %}
 {% case minecraft_version %}
 {% when "26.1.2" %}
-{% if features.mekanism_sidedness_messages %}
+{% if features.dev_2612_only %}
   "gui.sfm.container_inspector.mekanism_machine_outputs": "The following are based on the MACHINE'S output config",
 {% endif %}
 {% endcase %}
@@ -512,145 +512,145 @@
   "gui.sfm.disk.tooltip.edit_in_hand": "You can right-click a disk in your hand to edit outside of a manager.",
 {% case minecraft_version %}
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1", "26.1.2" %}
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
   "gui.sfm.draw_canvas.done_button.tooltip.prefix": "Press ",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1", "26.1.2" %}
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
   "gui.sfm.draw_canvas.done_button.tooltip.suffix": " to save",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1", "26.1.2" %}
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
   "gui.sfm.draw_canvas.read_only": "Read-only document",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1", "26.1.2" %}
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
   "gui.sfm.draw_canvas.sfml_button.tooltip.prefix": "Drag onto the canvas to insert ",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.editor_pointer_actions %}
+{% if features.dev_119 %}
   "gui.sfm.editor.pointer.buttons": "Swap middle/right buttons: pan or actions",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.editor_pointer_actions %}
+{% if features.dev_119 %}
   "gui.sfm.editor.pointer.description": "Changes only this editor. Save defaults explicitly to affect newly opened editors. Shift+wheel scrolls horizontally in scroll mode.",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.editor_pointer_actions %}
+{% if features.dev_119 %}
   "gui.sfm.editor.pointer.middle_state": "Middle drag pans; right-click opens actions. Click to swap. Alt+middle remains panel movement. Right-click for settings and saving defaults.",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.editor_pointer_actions %}
+{% if features.dev_119 %}
   "gui.sfm.editor.pointer.right_state": "Right drag pans; middle-click opens actions. Click to swap. Alt+middle remains panel movement. Right-click for settings and saving defaults.",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.editor_pointer_actions %}
+{% if features.dev_119 %}
   "gui.sfm.editor.pointer.save": "Use these mouse settings for new editors",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.editor_pointer_actions %}
+{% if features.dev_119 %}
   "gui.sfm.editor.pointer.scroll_state": "Mouse wheel scrolls; Shift+wheel scrolls horizontally. Click to switch to zooming. Right-click for settings and saving defaults.",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.editor_pointer_actions %}
+{% if features.dev_119 %}
   "gui.sfm.editor.pointer.wheel": "Toggle mouse wheel: zoom or scroll",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.editor_pointer_actions %}
+{% if features.dev_119 %}
   "gui.sfm.editor.pointer.zoom_state": "Mouse wheel zooms. Click to switch to scrolling. Right-click for settings and saving defaults.",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.editor_search %}
+{% if features.dev_119 %}
   "gui.sfm.editor.search.add_next": "Add next occurrence to selection",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.editor_search %}
+{% if features.dev_119 %}
   "gui.sfm.editor.search.all": "Select all occurrences",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.editor_search %}
+{% if features.dev_119 %}
   "gui.sfm.editor.search.applied": "%s ranges selected; %s matches in this document",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.editor_search %}
+{% if features.dev_119 %}
   "gui.sfm.editor.search.description": "Find exact glyph surfaces in this document. Empty query uses the primary selected text literally.",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.editor_search %}
+{% if features.dev_119 %}
   "gui.sfm.editor.search.edit_failed": "Selected ranges unchanged: %s",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.editor_search %}
+{% if features.dev_119 %}
   "gui.sfm.editor.search.failed": "Find selection unchanged: %s",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.editor_search %}
+{% if features.dev_119 %}
   "gui.sfm.editor.search.pending": "Finding document matches…",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.editor_search %}
+{% if features.dev_119 %}
   "gui.sfm.editor.search.query": "Set editor Find query",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.editor_search or features.editor_pointer_actions %}
+{% if features.dev_119 %}
   "gui.sfm.editor.search.required": "Focus a Text Editor V3 panel",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.editor_search %}
+{% if features.dev_119 %}
   "gui.sfm.editor.search.select": "Select editor Find matches",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.editor_search %}
+{% if features.dev_119 %}
   "gui.sfm.editor.search.stale": "Find selection ignored: the document or selection changed",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.editor_search %}
+{% if features.dev_119 %}
   "gui.sfm.editor.search.toggle": "Toggle editor Find option",
 {% endif %}
 {% endcase %}
@@ -660,553 +660,553 @@
   "gui.sfm.exit_without_saving_confirm.yes_button": "Exit without saving",
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_compaction %}
+{% if features.dev_119 %}
   "gui.sfm.explorer.compact.applied": "Compact-path preferences applied to this Explorer",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_compaction %}
+{% if features.dev_119 %}
   "gui.sfm.explorer.compact.apply": "Apply compact-path preset JSON to this Explorer",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_compaction %}
+{% if features.dev_119 %}
   "gui.sfm.explorer.compact.copied": "Compact-path preset copied. Save the JSON to reuse it after restart.",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_compaction %}
+{% if features.dev_119 %}
   "gui.sfm.explorer.compact.copy": "Copy compact-path preset as JSON",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_compaction %}
+{% if features.dev_119 %}
   "gui.sfm.explorer.compact.description": "Panel-local presentation only; exact paths, selections and review contents are preserved",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_compaction %}
+{% if features.dev_119 %}
   "gui.sfm.explorer.compact.disable": "Disable default path merging in this Explorer",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_compaction %}
+{% if features.dev_119 %}
   "gui.sfm.explorer.compact.enable": "Merge complete single-child paths in this Explorer",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_compaction %}
+{% if features.dev_119 %}
   "gui.sfm.explorer.compact.reset": "Reset compact-path overrides at and below this path",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_compaction %}
+{% if features.dev_119 %}
   "gui.sfm.explorer.compact.set": "Set compact paths for this Explorer",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_compaction %}
+{% if features.dev_119 %}
   "gui.sfm.explorer.compact.unmerge": "Unmerge this path chain only",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_navigation %}
+{% if features.dev_explorer_editor %}
   "gui.sfm.explorer.navigation.add_root": "Add entry as root",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_navigation %}
+{% if features.dev_explorer_editor %}
   "gui.sfm.explorer.navigation.description": "Reload the current roots asynchronously without changing source files or selection",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_navigation %}
+{% if features.dev_explorer_editor %}
   "gui.sfm.explorer.navigation.parent_add": "Add parent of root as root · %s",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_navigation %}
+{% if features.dev_explorer_editor %}
   "gui.sfm.explorer.navigation.parent_description": "Replace one named root with its parent, retaining other roots",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_navigation %}
+{% if features.dev_explorer_editor %}
   "gui.sfm.explorer.navigation.parent_set": "Change location to parent of root · %s",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_navigation %}
+{% if features.dev_explorer_editor %}
   "gui.sfm.explorer.navigation.parent_title": "Change location to parent of root",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_navigation %}
+{% if features.dev_explorer_editor %}
   "gui.sfm.explorer.navigation.refresh": "Refresh this Explorer",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_navigation %}
+{% if features.dev_explorer_editor %}
   "gui.sfm.explorer.navigation.refresh_node": "Refresh these children",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_navigation %}
+{% if features.dev_explorer_editor %}
   "gui.sfm.explorer.navigation.set_root": "Use this entry as the only root",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
   "gui.sfm.explorer.search.action_clear": "Clear Explorer search input",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
   "gui.sfm.explorer.search.action_description": "Control Find and Filter in this exact Explorer panel",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
   "gui.sfm.explorer.search.action_focus": "Focus Explorer search",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
   "gui.sfm.explorer.search.action_move": "Select Explorer find match",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
   "gui.sfm.explorer.search.action_row": "Select an Explorer row",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
   "gui.sfm.explorer.search.action_scope": "Set Explorer find scope",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
   "gui.sfm.explorer.search.action_select": "Select Explorer matches",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
   "gui.sfm.explorer.search.action_toggle": "Toggle Explorer search option",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
   "gui.sfm.explorer.search.actions_filter": "Search actions: options and clear input",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
   "gui.sfm.explorer.search.actions_find": "Search actions: options, clear input, next/previous and scope",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
   "gui.sfm.explorer.search.add_next": "Add next unselected match (Alt+J)",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
   "gui.sfm.explorer.search.added": "Added match; %s paths selected",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
   "gui.sfm.explorer.search.already_selected": "All matching paths are already selected",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
   "gui.sfm.explorer.search.capture_baseline": "Create working-tree review from this baseline… · %s · choose source scope",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
   "gui.sfm.explorer.search.capture_create": "Create working-tree review",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
   "gui.sfm.explorer.search.capture_description": "Capture scoped disk bytes, including allowed untracked files, into a new portable review without committing",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
   "gui.sfm.explorer.search.capture_label": "working tree %s · captured %s",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
   "gui.sfm.explorer.search.case": "Match case",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
   "gui.sfm.explorer.search.check_age": "checked %ss ago",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
   "gui.sfm.explorer.search.clear": "Clear input",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
   "gui.sfm.explorer.search.complete": "complete domain",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
   "gui.sfm.explorer.search.disable": "on → off",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
   "gui.sfm.explorer.search.domain_unavailable": "Complete-domain Find unavailable",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
   "gui.sfm.explorer.search.dot_all": "Dot-all (dot includes line breaks)",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
   "gui.sfm.explorer.search.enable": "off → on",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
   "gui.sfm.explorer.search.enter_query": "Enter a Find query before selecting matches",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
   "gui.sfm.explorer.search.filter_hint": "Filter · %s. Right-click for options and Clear input",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
   "gui.sfm.explorer.search.filter_placeholder": "filter entries",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
   "gui.sfm.explorer.search.filter_prefix": "Filter: ",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
   "gui.sfm.explorer.search.find_cleared": "Find cleared; selection unchanged",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
   "gui.sfm.explorer.search.find_default": "Complete domain; Enter selects, Shift+Enter selects previous",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
   "gui.sfm.explorer.search.find_placeholder": "find without hiding",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
   "gui.sfm.explorer.search.find_prefix": "Find: ",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
   "gui.sfm.explorer.search.focus_required": "Focus an Explorer panel first",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
   "gui.sfm.explorer.search.fresh_checking": "Checking for changes outside this review…",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
   "gui.sfm.explorer.search.fresh_current": "No newer source found at last check",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
   "gui.sfm.explorer.search.fresh_outdated": "This pinned review excludes newer source changes",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
   "gui.sfm.explorer.search.fresh_unknown": "Review freshness unavailable — inspect details",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
   "gui.sfm.explorer.search.fuzzy": "Fuzzy matching (Alt+F)",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
   "gui.sfm.explorer.search.highlight": "Highlight matched glyphs (Alt+H)",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
   "gui.sfm.explorer.search.incomplete": " · INCOMPLETE",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
   "gui.sfm.explorer.search.literal": "literal",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
   "gui.sfm.explorer.search.match_count": "%s matches · %s",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
   "gui.sfm.explorer.search.materialized": "materialized only",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
   "gui.sfm.explorer.search.mode_fuzzy": "fuzzy",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
   "gui.sfm.explorer.search.mode_regex": "regex",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
   "gui.sfm.explorer.search.next": "Next match",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
   "gui.sfm.explorer.search.next_wrapping": "Next match (wrapping)",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
   "gui.sfm.explorer.search.no_further": "No further match; selection unchanged",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
   "gui.sfm.explorer.search.no_further_known": "Search incomplete; no further known match",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
   "gui.sfm.explorer.search.no_matches": "No matches; selection unchanged",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
   "gui.sfm.explorer.search.not_checked": "not checked",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
   "gui.sfm.explorer.search.off": "off",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
   "gui.sfm.explorer.search.on": "on",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
   "gui.sfm.explorer.search.paused": " · navigation paused; focus Find to resume",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
   "gui.sfm.explorer.search.pending": "Search pending",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
   "gui.sfm.explorer.search.previous": "Previous match",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
   "gui.sfm.explorer.search.previous_wrapping": "Previous match (wrapping)",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
   "gui.sfm.explorer.search.regex": "Regular expression",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
   "gui.sfm.explorer.search.regex_only": "Available only in Regex mode",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
   "gui.sfm.explorer.search.reveal_unavailable": "Find reveal unavailable: %s",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
   "gui.sfm.explorer.search.scope_complete": "Find scope: complete domain",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
   "gui.sfm.explorer.search.scope_materialized": "Find scope: loaded entries only",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
   "gui.sfm.explorer.search.searching": "Searching %s…",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
   "gui.sfm.explorer.search.select_all": "Select all matches in this scope (Ctrl+Shift+Alt+J)",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
   "gui.sfm.explorer.search.selected_all": "Selected all %s matches · %s",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
   "gui.sfm.explorer.search.selection_incomplete": "Selection unchanged: search is incomplete or unavailable",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
   "gui.sfm.explorer.search.source_changed": "Find source changed; focus Find again to search the new roots",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
   "gui.sfm.explorer.search.target_outside": "Find target is outside the current roots",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
   "gui.sfm.explorer.search.try_materialized": "; right-click Find to search materialized entries",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
   "gui.sfm.explorer.search.wait_complete": "Waiting for complete search before changing selection",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
   "gui.sfm.explorer.search.whole_word": "Match whole word",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
   "gui.sfm.explorer.search.within_filter": " · within Filter",
 {% endif %}
 {% endcase %}
@@ -1219,133 +1219,133 @@
   "gui.sfm.item_inspector.copied_to_clipboard": "Copied {} characters to clipboard!",
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.keybinding_settings %}
+{% if features.dev_119 %}
   "gui.sfm.keybindings.display.ids": "Showing IDs",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.keybinding_settings %}
+{% if features.dev_119 %}
   "gui.sfm.keybindings.display.ids.tooltip": "Rows show raw action IDs; hover reveals display names",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.keybinding_settings %}
+{% if features.dev_119 %}
   "gui.sfm.keybindings.display.names": "Showing names",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.keybinding_settings %}
+{% if features.dev_119 %}
   "gui.sfm.keybindings.display.names.tooltip": "Rows show display names; hover reveals raw action IDs",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.keybinding_settings %}
+{% if features.dev_119 %}
   "gui.sfm.keybindings.persistence_warning": "Binding file needs recovery; edits are session-only",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.keybinding_settings %}
+{% if features.dev_119 %}
   "gui.sfm.keybindings.row.binding_count": "%1$s/%2$s bindings   [?]",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.keybinding_settings %}
+{% if features.dev_119 %}
   "gui.sfm.keybindings.scope.all": "Scope: all situations",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.keybinding_settings %}
+{% if features.dev_119 %}
   "gui.sfm.keybindings.scope.choice.all": "All situations",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.keybinding_settings %}
+{% if features.dev_119 %}
   "gui.sfm.keybindings.scope.choice.title": "Choose key-binding scope",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.keybinding_settings %}
+{% if features.dev_119 %}
   "gui.sfm.keybindings.scope.selected": "Scope: %s",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.keybinding_settings %}
+{% if features.dev_119 %}
   "gui.sfm.keybindings.scope.tooltip": "Left click cycles scopes. Right click lists every scope.",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.keybinding_settings %}
+{% if features.dev_119 %}
   "gui.sfm.keybindings.search": "Search actions",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.keybinding_settings %}
+{% if features.dev_119 %}
   "gui.sfm.keybindings.sort.binding_count": "Binding count",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.keybinding_settings %}
+{% if features.dev_119 %}
   "gui.sfm.keybindings.sort.binding_count.asc": ">Binding count (Asc)<",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.keybinding_settings %}
+{% if features.dev_119 %}
   "gui.sfm.keybindings.sort.binding_count.desc": ">Binding count (Desc)<",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.keybinding_settings %}
+{% if features.dev_119 %}
   "gui.sfm.keybindings.sort.name": "Name",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.keybinding_settings %}
+{% if features.dev_119 %}
   "gui.sfm.keybindings.sort.name.asc": ">Name (Asc)<",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.keybinding_settings %}
+{% if features.dev_119 %}
   "gui.sfm.keybindings.sort.name.desc": ">Name (Desc)<",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.keybinding_settings %}
+{% if features.dev_119 %}
   "gui.sfm.keybindings.sort.tooltip.ascending": "Sort by %s. Ascending. Click to sort descending.",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.keybinding_settings %}
+{% if features.dev_119 %}
   "gui.sfm.keybindings.sort.tooltip.descending": "Sort by %s. Descending. Click to sort ascending.",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.keybinding_settings %}
+{% if features.dev_119 %}
   "gui.sfm.keybindings.sort.tooltip.inactive": "Sort by %s. Ascending when selected.",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.keybinding_settings %}
+{% if features.dev_119 %}
   "gui.sfm.keybindings.title": "SFM Shortcuts",
 {% endif %}
 {% endcase %}
@@ -1400,145 +1400,145 @@
   "gui.sfm.manager.tooltip.reset": "Wipes ALL disk data.",
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.icon_rules %}
+{% if features.dev_119 %}
   "gui.sfm.preview_rule.add": "Add ItemStack preview rule",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.icon_rules %}
+{% if features.dev_119 %}
   "gui.sfm.preview_rule.add.description": "Construct a typed predicate and save an icon rule to an explicit theme revision",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.icon_rules %}
+{% if features.dev_119 %}
   "gui.sfm.preview_rule.bounds": "Inspect icon geometry",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.icon_rules %}
+{% if features.dev_119 %}
   "gui.sfm.preview_rule.cache": "Inspect icon cache provenance",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.icon_rules %}
+{% if features.dev_119 %}
   "gui.sfm.preview_rule.command.copy": "Copy complete ItemStack rule command",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.icon_rules %}
+{% if features.dev_119 %}
   "gui.sfm.preview_rule.draft.apply": "Save rule",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.icon_rules %}
+{% if features.dev_119 %}
   "gui.sfm.preview_rule.draft.cancel": "Cancel",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.icon_rules %}
+{% if features.dev_119 %}
   "gui.sfm.preview_rule.draft.copy": "Copy command",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.icon_rules %}
+{% if features.dev_119 %}
   "gui.sfm.preview_rule.draft.pick": "Choose icon",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.icon_rules %}
+{% if features.dev_119 %}
   "gui.sfm.preview_rule.draft.title": "ItemStack rule preview",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.icon_rules %}
+{% if features.dev_119 %}
   "gui.sfm.preview_rule.entry.copy": "Copy entry details to clipboard",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.icon_rules %}
+{% if features.dev_119 %}
   "gui.sfm.preview_rule.explain": "Explain matching icon rules",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.icon_rules %}
+{% if features.dev_119 %}
   "gui.sfm.preview_rule.generic": "Add ItemStack preview rule…",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.icon_rules %}
+{% if features.dev_119 %}
   "gui.sfm.preview_rule.ids": "Copy icon, rule and provider IDs",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.icon_rules %}
+{% if features.dev_119 %}
   "gui.sfm.preview_rule.pick": "Choose ItemStack for preview rule",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.icon_rules %}
+{% if features.dev_119 %}
   "gui.sfm.preview_rule.preview": "Preview ItemStack rule without saving",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.icon_rules %}
+{% if features.dev_119 %}
   "gui.sfm.preview_rule.prompt.copied": "Copied rule-authoring prompt; add your desired icon and scope before sharing",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.icon_rules %}
+{% if features.dev_119 %}
   "gui.sfm.preview_rule.prompt.copy": "Copy prompt for soliciting a new ItemStack preview rule",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.icon_rules %}
+{% if features.dev_119 %}
   "gui.sfm.preview_rule.prompt.description": "Copy captured entry paths/metadata and the available rule grammar; no source contents or item catalogue",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.icon_rules %}
+{% if features.dev_119 %}
   "gui.sfm.preview_rule.rendering": "Explain title-screen ItemStack rendering",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.icon_rules %}
+{% if features.dev_119 %}
   "gui.sfm.preview_rule.reset": "Reset this authored ItemStack rule",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.icon_rules %}
+{% if features.dev_119 %}
   "gui.sfm.preview_rule.saved": "Saved ItemStack preview rule",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.icon_rules %}
+{% if features.dev_119 %}
   "gui.sfm.preview_rule.saving": "Saving ItemStack preview rule…",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.icon_rules %}
+{% if features.dev_119 %}
   "gui.sfm.preview_rule.scope": "Add icon rule · %s",
 {% endif %}
 {% endcase %}
@@ -1550,7 +1550,7 @@
   "gui.sfm.program_editor_config.preferred_editor": "Preferred Editor",
 {% case minecraft_version %}
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1" %}
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
   "gui.sfm.program_editor_config.preferred_editor.draw": "Draw",
 {% endif %}
 {% endcase %}
@@ -1558,7 +1558,7 @@
   "gui.sfm.program_editor_config.preferred_editor.v2": "V2",
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
   "gui.sfm.program_editor_config.preferred_editor.v3": "Text Editor v3",
 {% endif %}
 {% endcase %}
@@ -1567,55 +1567,55 @@
   "gui.sfm.program_template_picker.warning2": "Hit <esc> to cancel instead.",
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.release_review %}
+{% if features.dev_119 %}
   "gui.sfm.release_review.comment.failed": "Comment not saved; draft retained. Right-click for details or retry.",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.release_review %}
+{% if features.dev_119 %}
   "gui.sfm.release_review.comment.remove": "Remove comment…",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.release_review %}
+{% if features.dev_119 %}
   "gui.sfm.release_review.comment.remove.cancel": "Cancel — keep this comment",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.release_review %}
+{% if features.dev_119 %}
   "gui.sfm.release_review.comment.remove.confirm": "Remove this comment permanently",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.release_review %}
+{% if features.dev_119 %}
   "gui.sfm.release_review.comment.removed": "Removed review comment %s",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.release_review %}
+{% if features.dev_119 %}
   "gui.sfm.release_review.comment.removing": "Removing review comment…",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.release_review %}
+{% if features.dev_119 %}
   "gui.sfm.release_review.comment.saved": "Saved review comment",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.release_review %}
+{% if features.dev_119 %}
   "gui.sfm.release_review.comment.saved_with_id": "Saved review comment %s",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.release_review %}
+{% if features.dev_119 %}
   "gui.sfm.release_review.comment.saving": "Saving review comment…",
 {% endif %}
 {% endcase %}
@@ -1627,23 +1627,23 @@
   "gui.sfm.save_changes_confirm.no_button": "Continue editing",
   "gui.sfm.save_changes_confirm.title": "Save changes",
   "gui.sfm.save_changes_confirm.yes_button": "Overwrite disk",
-{% if features.terminal_focus_gestures %}
+{% if features.dev_core %}
   "gui.sfm.terminal.escape_focus_hint": "Press Esc %s more times within %s seconds to close terminal",
 {% endif %}
-{% if features.terminal_focus_gestures %}
+{% if features.dev_core %}
   "gui.sfm.terminal.tab_focus_hint": "Press Tab %s more times within %s seconds to return focus to Minecraft",
 {% endif %}
   "gui.sfm.text_editor.config_button.tooltip": "Open editor config",
   "gui.sfm.text_editor.done_button.tooltip": "Shift+Enter to submit",
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.editor_async_save %}
+{% if features.dev_119 %}
   "gui.sfm.text_editor.saved_newer_edits": "Saved the submitted version. Newer edits remain unsaved.",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.editor_async_save %}
+{% if features.dev_119 %}
   "gui.sfm.text_editor.saving": "Saving… You can keep editing; Done closes only the saved version.",
 {% endif %}
 {% endcase %}
@@ -1651,25 +1651,25 @@
   "gui.sfm.text_editor.v2.title": "Text Editor",
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
   "gui.sfm.text_editor_v3.copied_selection": "Copied selection to clipboard",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
   "gui.sfm.text_editor_v3.done_button.tooltip.prefix": "Press ",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
   "gui.sfm.text_editor_v3.done_button.tooltip.suffix": " to save",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
   "gui.sfm.text_editor_v3.read_only": "Read-only",
 {% endif %}
 {% endcase %}
@@ -1678,7 +1678,7 @@
   "gui.sfm.title.program_template_picker": "Program Template Picker",
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.workspace_panels %}
+{% if features.dev_core %}
   "gui.sfm.workspace.diagnostics.toggle_fps_overlay": "Toggle FPS overlay",
 {% endif %}
 {% endcase %}
@@ -1714,19 +1714,19 @@
   "item.sfm.network_tool.tooltip.8": "Hold %s and right-click a block to attune the tool to that position.",
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.packet_values %}
+{% if features.dev_119 %}
   "item.sfm.packet": "Data Packet",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.packet_values %}
+{% if features.dev_119 %}
   "item.sfm.packet.contains_data": "Contains packet data",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.packet_values %}
+{% if features.dev_119 %}
   "item.sfm.packet.invalid_data": "Packet data is missing or invalid",
 {% endif %}
 {% endcase %}
@@ -1741,7 +1741,7 @@
 {% when "26.1.2" %}
   "key.category.sfm.keybinds": "Super Factory Manager",
 {% endcase %}
-{% if features.command_palette %}
+{% if features.dev_core %}
   "key.sfm.command_palette": "Open Command Palette",
 {% endif %}
   "key.sfm.container_inspector.activation_key": "Toggle Container Inspector",
@@ -1783,19 +1783,19 @@
   "log.sfm.resource_type.get_capabilities.present": "Capability %s %s direction=%s present",
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.packet_computation %}
+{% if features.dev_119 %}
   "log.sfm.statement.tick.broadcast.delivery_stopped": "Packet broadcast to %s stopped: %s",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.packet_computation %}
+{% if features.dev_119 %}
   "log.sfm.statement.tick.broadcast.effects_disabled": "Packet broadcast to %s was skipped because packet effects are unavailable",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.packet_computation %}
+{% if features.dev_119 %}
   "log.sfm.statement.tick.broadcast.player_not_connected": "Packet broadcast target player %s is not connected",
 {% endif %}
 {% endcase %}
@@ -1852,7 +1852,7 @@
   "program.sfm.warnings.each_without_pattern": "EACH used without a pattern, statement %s",
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.sfml_worded_intervals %}
+{% if features.dev_119 %}
   "program.sfm.warnings.legacy_interval_offset": "The legacy + interval offset is ambiguous; use OFFSET BY with an explicit unit: %s",
 {% endif %}
 {% endcase %}
@@ -1862,7 +1862,7 @@
 {% endcase %}
 {% case minecraft_version %}
 {% when "26.1.2" %}
-{% if features.mekanism_sidedness_messages %}
+{% if features.dev_2612_only %}
   "program.sfm.warnings.mekanism_bad_side_config": "Mekanism block side config at %s doesn't agree with statement, check label \"%s\" used in \"%s\"",
 {% endif %}
 {% endcase %}
@@ -1872,7 +1872,7 @@
 {% endcase %}
 {% case minecraft_version %}
 {% when "26.1.2" %}
-{% if features.mekanism_sidedness_messages %}
+{% if features.dev_2612_only %}
   "program.sfm.warnings.mekanism_used_without_direction": "Mekanism blocks are read-only from the null direction, check label \"%s\" used in \"%s\"",
 {% endif %}
 {% endcase %}
@@ -1889,13 +1889,13 @@
   "program.sfm.warnings.unused_label": "Label \"%s\" is used in code but not assigned in the world.",
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.client_program_consent %}
+{% if features.dev_119 %}
   "sfm.client_manager.consent_required": "Client Manager paused: approve its program before it can render",
 {% endif %}
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.4" %}
-{% if features.client_manager %}
+{% if features.dev_119 %}
   "sfm.client_manager.program_too_large": "This program is too large for a Client Manager",
 {% endif %}
 {% endcase %}
@@ -1903,22 +1903,22 @@
   "sfm.command.bust_water_network_cache.success": "Successfully busted water network cache.",
   "sfm.label_gun.view_mode.show_only_active_and_targeted": "Showing blocks with active label. Cycle mode in gui or with %s",
   "sfm.label_gun.view_mode.show_only_targeted": "Showing only targeted block labels. Cycle mode in gui or with %s",
-{% if features.touch_display or features.computercraft %}
+{% if features.dev_119 or features.dev_core %}
   "sfm.network_tool.reminder_overlay": "Toggle network tool overlay with %s",
 {% else %}
   "sfm.network_tool.reminder_overlay": "Toggle network tool overlay with %s"
 {% endif %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.touch_display %}
-{% if features.computercraft %}
+{% if features.dev_119 %}
+{% if features.dev_core %}
   "sfm.touch_display.output_unavailable": "Touch Display could not deliver a packet to its rear inventory",
 {% else %}
   "sfm.touch_display.output_unavailable": "Touch Display could not deliver a packet to its rear inventory"
 {% endif %}
 {% endif %}
 {% endcase %}
-{% if features.computercraft %}
+{% if features.dev_core %}
   "upgrade.sfm.labeler.adjective": "Labeler"
 {% endif %}
 }

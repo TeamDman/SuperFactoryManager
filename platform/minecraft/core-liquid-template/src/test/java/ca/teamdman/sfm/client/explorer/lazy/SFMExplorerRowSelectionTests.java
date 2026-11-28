@@ -1,5 +1,5 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_control_cli or features.explorer_compaction or features.explorer_navigation or features.explorer_search or features.file_explorer or features.java_symbols or features.registry_explorer or features.release_review or features.workspace_counterfactuals %}
+{% project_file_if features.dev_119 or features.dev_explorer_editor %}
 package ca.teamdman.sfm.client.explorer.lazy;
 
 import ca.teamdman.sfm.client.explorer.*;
@@ -77,7 +77,7 @@ class SFMExplorerRowSelectionTests {
         assertTrue(repository.replace(id, Set.of(c,b), "test", "replace").replayed());
         assertFalse(repository.replace(id, Set.of(c,b), "test", "same").changed());
         assertThrows(IllegalArgumentException.class, () -> repository.replace(id, Set.of(d), "test", "replace"));
-{% if features.selection_history %}
+{% if features.dev_119 %}
         var restored = new SFMSelectionRepository();
         restored.restoreArchive(SFMSelectionArchiveJsonCodec.read(SFMSelectionArchiveJsonCodec.write(repository.exportArchive())));
         assertEquals(repository.exportArchive(), restored.exportArchive());

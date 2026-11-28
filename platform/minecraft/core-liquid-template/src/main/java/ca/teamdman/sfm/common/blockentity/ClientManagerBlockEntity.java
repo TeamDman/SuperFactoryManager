@@ -1,14 +1,14 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_manager %}
+{% project_file_if features.dev_119 %}
 package ca.teamdman.sfm.common.blockentity;
 
-{% if features.client_manager_gui %}
+{% if features.dev_1192_only %}
 import ca.teamdman.sfm.common.block.ClientManagerBlock;
 import ca.teamdman.sfm.common.containermenu.ClientManagerContainerMenu;
 {% endif %}
 import ca.teamdman.sfm.common.item.DiskItem;
 import ca.teamdman.sfm.common.label.LabelPositionHolder;
-{% if features.client_program_signing %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.common.net.SFMServerClientManagerSigningTransport;
 {% endif %}
 import ca.teamdman.sfm.common.program.signature.*;
@@ -22,11 +22,11 @@ import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
-{% if features.client_manager_gui %}
+{% if features.dev_1192_only %}
 import net.minecraft.network.chat.Component;
 {% endif %}
 import net.minecraft.server.level.ServerLevel;
-{% if features.client_manager_gui %}
+{% if features.dev_1192_only %}
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -40,7 +40,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.*;
 
 /** Holds a client visual program; it never creates a server ProgramContext or server ticker. */
-{% if features.client_manager_gui %}
+{% if features.dev_1192_only %}
 public final class ClientManagerBlockEntity extends BlockEntity implements MenuProvider {
 {% else %}
 public final class ClientManagerBlockEntity extends BlockEntity {
@@ -57,7 +57,7 @@ public final class ClientManagerBlockEntity extends BlockEntity {
         super(SFMBlockEntities.CLIENT_MANAGER.get(), pos, state);
     }
 
-{% if features.client_manager_gui %}
+{% if features.dev_1192_only %}
     @Override
     public Component getDisplayName() {
         return ClientManagerBlock.NAME.getComponent();
@@ -73,7 +73,7 @@ public final class ClientManagerBlockEntity extends BlockEntity {
         return disk.copy();
     }
 
-{% if features.client_manager_gui %}
+{% if features.dev_1192_only %}
     /** Returns whether this disk can be admitted to the bounded client projection. */
     public boolean acceptsDisk(ItemStack value) {
         return value.isEmpty() || sourceFitsSyncBudget(value);
@@ -104,7 +104,7 @@ public final class ClientManagerBlockEntity extends BlockEntity {
     }
 
     public LabelPositionHolder labels() {
-{% if features.label_readonly_access %}
+{% if features.dev_core %}
         return disk.isEmpty() ? LabelPositionHolder.empty() : LabelPositionHolder.fromReadOnly(disk);
 {% else %}
         return disk.isEmpty() || disk.getTag() == null ? LabelPositionHolder.empty() : LabelPositionHolder.deserialize(disk.getTag().getCompound("sfm:labels"));
@@ -192,7 +192,7 @@ public final class ClientManagerBlockEntity extends BlockEntity {
     }
 
     private boolean serverSigningAvailable() {
-{% if features.client_program_signing %}
+{% if features.dev_119 %}
         return level != null && !level.isClientSide() && !isRemoved() && !disk.isEmpty() && signingState != null;
 {% else %}
         return false;
@@ -208,7 +208,7 @@ public final class ClientManagerBlockEntity extends BlockEntity {
     }
 
     private void invalidateSigningChallenges() {
-{% if features.client_program_signing %}
+{% if features.dev_119 %}
         if (level instanceof ServerLevel server && signingState != null) {
             SFMServerClientManagerSigningTransport.invalidate(server.getServer(), signingState.snapshot().incarnation());
         }

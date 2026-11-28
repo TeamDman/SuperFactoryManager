@@ -919,7 +919,7 @@ fn export_supported_catalog_cache(
             puppet_features_present: entry
                 .features
                 .iter()
-                .any(|feature| feature == "game_puppet_runtime"),
+                .any(|feature| feature == "dev_core"),
             cache_ready: gaps.is_empty(),
             runtime_validated: false,
             missing: gaps,

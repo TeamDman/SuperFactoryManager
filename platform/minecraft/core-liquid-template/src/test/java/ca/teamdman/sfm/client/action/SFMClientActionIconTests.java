@@ -1,16 +1,16 @@
-{% project_file_if features.client_actions and features.developer_tools %}
-{% project_file_if features.workspace_panel_actions or targets.mc_1_20 or targets.mc_1_20_1 or targets.mc_1_20_2 or targets.mc_1_20_3 or targets.mc_1_20_4 or targets.mc_1_21_0 or targets.mc_1_21_1 or targets.mc_26_1_2 %}
+{% project_file_if features.dev_core %}
+{% project_file_if features.dev_119 or targets.mc_1_20 or targets.mc_1_20_1 or targets.mc_1_20_2 or targets.mc_1_20_3 or targets.mc_1_20_4 or targets.mc_1_21_0 or targets.mc_1_21_1 or targets.mc_26_1_2 %}
 package ca.teamdman.sfm.client.action;
 
-{% if features.workspace_panel_actions %}
+{% if features.dev_119 %}
 {% else %}
 import ca.teamdman.sfm.client.screen.SFMTitleScreenDevScreen;
 {% endif %}
 import org.junit.jupiter.api.Test;
 
-{% if features.workspace_panel_actions %}
+{% if features.dev_119 %}
 {% else %}
-{% if features.legacy_file_explorer %}
+{% if features.dev_legacy_review %}
 import static org.junit.jupiter.api.Assertions.assertEquals;
 {% endif %}
 {% endif %}
@@ -18,9 +18,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class SFMClientActionIconTests {
     private static final SFMClientActionContext CONTEXT = SFMClientActionContext.create(null, () -> true);
-{% if features.workspace_panel_actions %}
+{% if features.dev_119 %}
 {% else %}
-{% if features.legacy_file_explorer %}
+{% if features.dev_legacy_review %}
 
     @Test
     public void fileExplorerActionReusesDirectoryPresentationIcon() {
@@ -39,7 +39,7 @@ public class SFMClientActionIconTests {
 
     @Test
     public void unrelatedDeveloperActionRetainsTextOnlyFallback() {
-{% if features.workspace_panel_actions %}
+{% if features.dev_119 %}
         OpenDeveloperPanelAction action = new OpenDeveloperPanelAction(
                 OpenDeveloperPanelAction.Scene.TEXT_EDITOR
         );

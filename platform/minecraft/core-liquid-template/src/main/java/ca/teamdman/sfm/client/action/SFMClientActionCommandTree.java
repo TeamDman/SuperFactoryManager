@@ -1,24 +1,24 @@
-{% project_file_if features.client_actions %}
+{% project_file_if features.dev_core %}
 package ca.teamdman.sfm.client.action;
 
-{% if features.client_action_completion_diagnostics %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.SFM;
 {% endif %}
-{% if features.command_history %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.command.SFMCommandHistoryService;
 {% endif %}
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.search.SFMFuzzyScorer;
 {% endif %}
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.ParseResults;
-{% if features.command_palette %}
+{% if features.dev_core %}
 import com.mojang.brigadier.context.StringRange;
 {% endif %}
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.suggestion.Suggestion;
 import com.mojang.brigadier.suggestion.Suggestions;
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
 import com.mojang.brigadier.tree.CommandNode;
 import com.mojang.brigadier.tree.LiteralCommandNode;
 import net.minecraft.network.chat.Component;
@@ -32,8 +32,8 @@ import net.minecraft.resources.Identifier;
 {% else %}
 import net.minecraft.resources.ResourceLocation;
 {% endcase %}
-{% if features.command_palette %}
-{% if features.typed_command_palette %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
 {% else %}
 
 import org.simmetrics.StringDistance;
@@ -41,48 +41,48 @@ import org.simmetrics.metrics.StringDistances;
 {% endif %}
 {% endif %}
 
-{% if features.command_palette %}
+{% if features.dev_core %}
 import java.util.ArrayList;
 {% endif %}
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
 import java.util.Collections;
 {% endif %}
-{% if features.command_palette %}
+{% if features.dev_core %}
 import java.util.Comparator;
 {% endif %}
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 {% endif %}
 import java.util.List;
-{% if features.command_palette %}
+{% if features.dev_core %}
 import java.util.Locale;
 {% endif %}
 import java.util.Map;
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
 import java.util.Set;
 {% endif %}
 import java.util.concurrent.CompletableFuture;
-{% if features.command_history %}
+{% if features.dev_119 %}
 import java.util.function.Supplier;
 {% endif %}
 
 public final class SFMClientActionCommandTree {
-{% if features.command_palette %}
+{% if features.dev_core %}
     private static final String PALETTE_ACTION_PREFIX = "sfm action invoke ";
 {% endif %}
-{% if features.client_action_completion_diagnostics %}
+{% if features.dev_119 %}
     private static final long SLOW_COMPLETION_NANOS = 100_000_000L;
 {% endif %}
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
     private static final int MAX_LITERAL_CONTINUATION_DEPTH = 8;
     private static final int MAX_LITERAL_CONTINUATION_CANDIDATES = 256;
 {% endif %}
-{% if features.command_history %}
+{% if features.dev_119 %}
     private static final float HISTORY_ACTION_BOOST = 0.02f;
 {% endif %}
-{% if features.command_palette %}
-{% if features.typed_command_palette %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
 {% else %}
     private static final StringDistance ACTION_DISTANCE = StringDistances.damerauLevenshtein();
 {% endif %}
@@ -95,7 +95,7 @@ public final class SFMClientActionCommandTree {
 {% else %}
     private final Map<ResourceLocation, SFMClientAction<?>> actions;
 {% endcase %}
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
 {% case minecraft_version %}
 {% when "26.1.2" %}
     private final Map<Identifier, ActionSearchMetadata> searchMetadata;
@@ -104,7 +104,7 @@ public final class SFMClientActionCommandTree {
 {% endcase %}
     private final List<String> paletteActionPrefixes;
 {% endif %}
-{% if features.context_actions or features.typed_command_palette %}
+{% if features.dev_119 %}
 {% case minecraft_version %}
 {% when "26.1.2" %}
     private final Map<String, Identifier> paletteChoiceActions;
@@ -113,7 +113,7 @@ public final class SFMClientActionCommandTree {
 {% endcase %}
     private final Map<String, String> paletteChoiceDisplayTexts;
 {% endif %}
-{% if features.command_history %}
+{% if features.dev_119 %}
     private final Supplier<List<String>> historySuggestions;
 {% endif %}
 
@@ -126,16 +126,16 @@ public final class SFMClientActionCommandTree {
             Map<ResourceLocation, SFMClientAction<?>> actions
 {% endcase %}
     ) {
-{% if features.typed_command_palette %}
-{% if features.context_actions or features.typed_command_palette %}
-{% if features.command_history %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
         this(dispatcher, actions, List.of(PALETTE_ACTION_PREFIX), Map.of(), Map.of(),
                 SFMCommandHistoryService::suggestionsNewestFirst);
 {% else %}
         this(dispatcher, actions, List.of(PALETTE_ACTION_PREFIX), Map.of(), Map.of());
 {% endif %}
 {% else %}
-{% if features.command_history %}
+{% if features.dev_119 %}
         this(dispatcher, actions, List.of(PALETTE_ACTION_PREFIX),
                 SFMCommandHistoryService::suggestionsNewestFirst);
 {% else %}
@@ -148,8 +148,8 @@ public final class SFMClientActionCommandTree {
 {% endif %}
     }
 
-{% if features.typed_command_palette %}
-{% if features.context_actions or features.typed_command_palette %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
     private SFMClientActionCommandTree(
             CommandDispatcher<SFMClientActionSource> dispatcher,
 {% case minecraft_version %}
@@ -160,7 +160,7 @@ public final class SFMClientActionCommandTree {
 {% endcase %}
             List<String> paletteActionPrefixes
     ) {
-{% if features.command_history %}
+{% if features.dev_119 %}
         this(dispatcher, actions, paletteActionPrefixes, Map.of(), Map.of(),
                 SFMCommandHistoryService::suggestionsNewestFirst);
 {% else %}
@@ -184,7 +184,7 @@ public final class SFMClientActionCommandTree {
             Map<String, ResourceLocation> paletteChoiceActions
 {% endcase %}
     ) {
-{% if features.command_history %}
+{% if features.dev_119 %}
         this(dispatcher, actions, paletteActionPrefixes, paletteChoiceActions, Map.of(),
                 SFMCommandHistoryService::suggestionsNewestFirst);
 {% else %}
@@ -192,7 +192,7 @@ public final class SFMClientActionCommandTree {
 {% endif %}
     }
 
-{% if features.command_history %}
+{% if features.dev_119 %}
     SFMClientActionCommandTree(
             CommandDispatcher<SFMClientActionSource> dispatcher,
 {% case minecraft_version %}
@@ -223,7 +223,7 @@ public final class SFMClientActionCommandTree {
 {% else %}
             Map<ResourceLocation, SFMClientAction<?>> actions,
 {% endcase %}
-{% if features.context_actions or features.typed_command_palette %}
+{% if features.dev_119 %}
             List<String> paletteActionPrefixes,
 {% case minecraft_version %}
 {% when "26.1.2" %}
@@ -231,14 +231,14 @@ public final class SFMClientActionCommandTree {
 {% else %}
             Map<String, ResourceLocation> paletteChoiceActions,
 {% endcase %}
-{% if features.command_history %}
+{% if features.dev_119 %}
             Map<String, String> paletteChoiceDisplayTexts,
             Supplier<List<String>> historySuggestions
 {% else %}
             Map<String, String> paletteChoiceDisplayTexts
 {% endif %}
 {% else %}
-{% if features.command_history %}
+{% if features.dev_119 %}
             List<String> paletteActionPrefixes,
             Supplier<List<String>> historySuggestions
 {% else %}
@@ -249,11 +249,11 @@ public final class SFMClientActionCommandTree {
         this.dispatcher = dispatcher;
         this.actions = Map.copyOf(actions);
         this.paletteActionPrefixes = List.copyOf(paletteActionPrefixes);
-{% if features.context_actions or features.typed_command_palette %}
+{% if features.dev_119 %}
         this.paletteChoiceActions = Collections.unmodifiableMap(new LinkedHashMap<>(paletteChoiceActions));
         this.paletteChoiceDisplayTexts = Collections.unmodifiableMap(new LinkedHashMap<>(paletteChoiceDisplayTexts));
 {% endif %}
-{% if features.command_history %}
+{% if features.dev_119 %}
         this.historySuggestions = historySuggestions;
 {% endif %}
         this.searchMetadata = this.actions.entrySet().stream().collect(java.util.stream.Collectors.toUnmodifiableMap(
@@ -268,7 +268,7 @@ public final class SFMClientActionCommandTree {
     }
 
 {% endif %}
-{% if features.context_actions or features.typed_command_palette %}
+{% if features.dev_119 %}
     /**
      * Creates an isolated palette command surface without adding ephemeral
      * nodes to the process-wide client-action dispatcher.
@@ -315,7 +315,7 @@ public final class SFMClientActionCommandTree {
                 actions,
                 List.of(paletteActionPrefix),
                 paletteChoiceActions,
-{% if features.command_history %}
+{% if features.dev_119 %}
                 paletteChoiceDisplayTexts,
                 SFMCommandHistoryService::suggestionsNewestFirst
 {% else %}
@@ -364,11 +364,11 @@ public final class SFMClientActionCommandTree {
         if (parsedUnavailableAction) {
             return Suggestions.empty();
         }
-{% if features.client_action_completion_diagnostics %}
+{% if features.dev_119 %}
         long completionStarted = System.nanoTime();
 {% endif %}
         return dispatcher.getCompletionSuggestions(parsed).thenApply(suggestions -> {
-{% if features.client_action_completion_diagnostics %}
+{% if features.dev_119 %}
             long elapsed = System.nanoTime() - completionStarted;
             if (elapsed > SLOW_COMPLETION_NANOS) {
                 SFM.LOGGER.warn("Client-action completion took {} ms; inspect suggestion providers for synchronous work",
@@ -385,7 +385,7 @@ public final class SFMClientActionCommandTree {
 {% else %}
                         ResourceLocation id = ResourceLocation.tryParse(suggestion.getText());
 {% endcase %}
-{% if features.client_action_nullable_suggestions %}
+{% if features.dev_119 %}
                         return id == null || !actions.containsKey(id) || isAvailable(id, source);
 {% else %}
                         return !actions.containsKey(id) || isAvailable(id, source);
@@ -396,8 +396,8 @@ public final class SFMClientActionCommandTree {
         });
     }
 
-{% if features.command_palette %}
-{% if features.typed_command_palette %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
     public SFMCommandFrontierAnalysis analyzeFrontier(
             String command,
             ParseResults<SFMClientActionSource> parsed
@@ -473,7 +473,7 @@ public final class SFMClientActionCommandTree {
                 }
             }
         }
-{% if features.context_actions or features.typed_command_palette %}
+{% if features.dev_119 %}
         StringRange choiceRange = paletteChoiceRange(command);
         if (choiceRange != null) {
             String query = command.substring(choiceRange.getStart(), choiceRange.getEnd())
@@ -527,7 +527,7 @@ public final class SFMClientActionCommandTree {
                     .toLowerCase(Locale.ROOT);
             SFMClientActionSource source = parsed.getContext().getSource();
             List<RankedPaletteCandidate> ranked = new ArrayList<>();
-{% if features.command_history %}
+{% if features.dev_119 %}
             List<String> recentHistory = availableHistory(source);
 {% case minecraft_version %}
 {% when "26.1.2" %}
@@ -546,7 +546,7 @@ public final class SFMClientActionCommandTree {
             }
 {% endif %}
             String frontierId = "action-id@" + actionRange.getStart();
-{% if features.command_history %}
+{% if features.dev_119 %}
             if (query.isBlank()) {
                 for (int index = 0; index < recentHistory.size(); index++) {
                     String historyCommand = recentHistory.get(index);
@@ -611,7 +611,7 @@ public final class SFMClientActionCommandTree {
                         ? -1.0f
                         : actionScore(query, searchMetadata.get(action.getKey()));
                 if (query.isBlank() || score <= 0.65f) {
-{% if features.command_history %}
+{% if features.dev_119 %}
                     Integer recency = actionHistoryRecency.get(action.getKey());
                     float historyBoost = query.isBlank() || recency == null
                             ? 0.0f
@@ -624,14 +624,14 @@ public final class SFMClientActionCommandTree {
                                     SFMPaletteCandidate.Origin.ACTION_REGISTRY,
                                     action.getKey(),
                                     frontierId,
-{% if features.command_history %}
+{% if features.dev_119 %}
                                     recency == null ? SFMPaletteCandidate.NO_HISTORY : recency,
 {% else %}
                                     SFMPaletteCandidate.NO_HISTORY,
 {% endif %}
                                     null
                             ),
-{% if features.command_history %}
+{% if features.dev_119 %}
                             score - historyBoost,
 {% else %}
                             score,
@@ -679,7 +679,7 @@ public final class SFMClientActionCommandTree {
 {% else %}
         ResourceLocation actionId = parsedActionId(parsed);
 {% endcase %}
-{% if features.command_history %}
+{% if features.dev_119 %}
         List<String> history = availableHistory(parsed.getContext().getSource());
         List<SFMClientActionArgumentHistory.HistoricalArgument> historical =
                 SFMClientActionArgumentHistory.suggestions(
@@ -695,7 +695,7 @@ public final class SFMClientActionCommandTree {
         }
 {% endif %}
         ArrayList<SFMPaletteCandidate> result = new ArrayList<>();
-{% if features.command_history %}
+{% if features.dev_119 %}
         for (SFMClientActionArgumentHistory.HistoricalArgument argument : historical) {
             Suggestion registered = brigadierByText.get(argument.value());
             Suggestion suggestion = registered == null
@@ -983,8 +983,8 @@ public final class SFMClientActionCommandTree {
 
 {% endif %}
 {% endif %}
-{% if features.command_palette %}
-{% if features.typed_command_palette %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
     private StringRange actionIdRange(String command) {
         for (String prefix : paletteActionPrefixes) {
             if (!command.startsWith(prefix)) continue;
@@ -1009,7 +1009,7 @@ public final class SFMClientActionCommandTree {
 
 {% endif %}
 {% endif %}
-{% if features.context_actions or features.typed_command_palette %}
+{% if features.dev_119 %}
     private StringRange paletteChoiceRange(String command) {
         if (paletteChoiceActions.isEmpty()) return null;
         for (String prefix : paletteActionPrefixes) {
@@ -1021,8 +1021,8 @@ public final class SFMClientActionCommandTree {
     }
 
 {% endif %}
-{% if features.command_palette %}
-{% if features.typed_command_palette %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
     private static float actionScore(
             String query,
             ActionSearchMetadata action
@@ -1072,14 +1072,14 @@ public final class SFMClientActionCommandTree {
 
 {% endif %}
 {% endif %}
-{% if features.context_actions or features.typed_command_palette %}
+{% if features.dev_119 %}
     private static float choiceScore(String query, String choice, ActionSearchMetadata action) {
         float score = actionScore(query, action);
         return Math.min(score, SFMFuzzyScorer.score(query, choice));
     }
 
 {% endif %}
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
     private static float literalScore(String query, String candidate) {
         return SFMFuzzyScorer.score(query, candidate);
     }
@@ -1136,7 +1136,7 @@ public final class SFMClientActionCommandTree {
     private record RankedLiteral(Suggestion suggestion, float score, String literal) {
     }
 
-{% if features.context_actions or features.typed_command_palette %}
+{% if features.dev_119 %}
     private record RankedChoice(Suggestion suggestion, float score, String command) {
     }
 
@@ -1145,7 +1145,7 @@ public final class SFMClientActionCommandTree {
     }
 
 {% else %}
-{% if features.command_palette %}
+{% if features.dev_core %}
     private record RankedAction(Suggestion suggestion, float score, String id) {
     }
 
@@ -1163,10 +1163,10 @@ public final class SFMClientActionCommandTree {
         SFMClientAction<?> action = actions.get(id);
         return action != null && action.requirement().resolve(source.context()).isAvailable();
     }
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
 
 {% endif %}
-{% if features.command_history %}
+{% if features.dev_119 %}
     private List<String> availableHistory(SFMClientActionSource source) {
         List<String> result = new ArrayList<>();
         Set<String> seen = new java.util.LinkedHashSet<>();

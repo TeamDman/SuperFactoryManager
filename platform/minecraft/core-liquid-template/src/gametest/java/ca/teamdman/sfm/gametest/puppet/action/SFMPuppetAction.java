@@ -1,4 +1,4 @@
-{% project_file_if features.game_puppet_runtime %}
+{% project_file_if features.dev_core %}
 package ca.teamdman.sfm.gametest.puppet.action;
 
 import ca.teamdman.sfm.gametest.puppet.ISFMGamePuppetRuntime;
@@ -7,7 +7,7 @@ public interface SFMPuppetAction {
     String description();
 
     boolean tick(ISFMGamePuppetRuntime runtime);
-{% if features.client_action_services %}
+{% if features.dev_119 %}
 
     /**
      * Explicit cooperative handoff: no owned render/server/worker mutation may
@@ -21,7 +21,7 @@ public interface SFMPuppetAction {
 {% when "1.19.2", "1.19.4" %}
     /** Best-effort cleanup before a failed or timed-out puppet leaves its world. */
     default void abort() { }
-{% if targets.mc_1_19_2 and features.client_automation_pause_restore %}
+{% if targets.mc_1_19_2 and features.dev_core %}
 
     /** Opt in only for an action that intentionally disconnects and rejoins its owned world. */
     default boolean permitsWorldTransition() { return false; }

@@ -1,9 +1,9 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_control_cli or features.explorer_compaction or features.explorer_navigation or features.explorer_search or features.file_explorer or features.java_symbols or features.registry_explorer or features.release_review or features.workspace_counterfactuals %}
+{% project_file_if features.dev_119 or features.dev_explorer_editor %}
 package ca.teamdman.sfm.client.explorer.lazy;
 
 import ca.teamdman.sfm.client.explorer.SFMPath;
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.text_editor.SFMTextDocumentSnapshot;
 import ca.teamdman.sfm.client.text_editor.SFMTextDocumentSource;
 {% endif %}
@@ -267,7 +267,7 @@ public class SFMPathTextDocumentSourceTests {
         assertEquals(SFMResolverTextResult.Status.UNSUPPORTED_RESOLVER, resolver.readText(request).join().status());
     }
 
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
     @Test
     public void pinnedSnapshotRetainsAddressAndFailsClosedOnHashMismatch() {
         String text = "class Café {}\n";

@@ -6,7 +6,7 @@ public class ExecuteProgramBehaviour implements ProgramBehaviour {
         return this; // this is stateless so this should be fine
     }
 
-{% if features.packet_computation %}
+{% if features.dev_119 %}
     @Override
     public boolean allowsRuntimeMaterialization() {
         return true;

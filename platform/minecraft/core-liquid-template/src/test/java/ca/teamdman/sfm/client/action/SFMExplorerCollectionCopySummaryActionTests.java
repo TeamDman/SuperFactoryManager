@@ -1,14 +1,14 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_actions and features.clipboard_action_commands and features.theme_preview_rules %}
+{% project_file_if features.dev_core and features.dev_119 %}
 package ca.teamdman.sfm.client.action;
 
-{% if features.file_explorer %}
-{% if features.command_palette or features.workspace_panel_actions or features.workspace_toast_actions %}
+{% if features.dev_explorer_editor %}
+{% if features.dev_core or features.dev_119 %}
 import ca.teamdman.sfm.client.screen.SFMActionChoice;
 {% endif %}
 {% endif %}
-{% if features.file_explorer %}
-{% if features.command_palette or features.workspace_panel_actions or features.workspace_toast_actions %}
+{% if features.dev_explorer_editor %}
+{% if features.dev_core or features.dev_119 %}
 import ca.teamdman.sfm.client.theme.preview.SFMItemstackPreviewFixtures;
 {% endif %}
 {% endif %}
@@ -24,8 +24,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class SFMExplorerCollectionCopySummaryActionTests {
-{% if features.file_explorer %}
-{% if features.command_palette or features.workspace_panel_actions or features.workspace_toast_actions %}
+{% if features.dev_explorer_editor %}
+{% if features.dev_core or features.dev_119 %}
     @Test
     void childrenSummaryCapturesImmediatePublishedRowsAndCompletenessEvidence() throws Exception {
         var anchor = SFMItemstackPreviewFixtures.inspection("parent").row();
@@ -97,8 +97,8 @@ class SFMExplorerCollectionCopySummaryActionTests {
         assertTrue(clipboard.isEmpty());
     }
 
-{% if features.file_explorer %}
-{% if features.command_palette or features.workspace_panel_actions or features.workspace_toast_actions %}
+{% if features.dev_explorer_editor %}
+{% if features.dev_core or features.dev_119 %}
     private static long captureId(SFMActionChoice choice) {
         return Long.parseLong(choice.command().substring(choice.command().lastIndexOf(' ') + 1));
     }

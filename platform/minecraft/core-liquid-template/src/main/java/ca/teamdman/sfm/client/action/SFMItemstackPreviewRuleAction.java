@@ -1,5 +1,5 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_actions and features.theme_preview_rules %}
+{% project_file_if features.dev_core and features.dev_119 %}
 package ca.teamdman.sfm.client.action;
 
 import ca.teamdman.sfm.client.theme.SFMClientThemeService;
@@ -13,7 +13,7 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.*;
 import com.mojang.brigadier.context.*;
 import com.mojang.brigadier.exceptions.*;
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
 import com.mojang.brigadier.suggestion.Suggestion;
 {% endif %}
 import net.minecraft.client.Minecraft;
@@ -24,7 +24,7 @@ import java.util.*;
 import java.util.concurrent.*;
 
 /** Typed semantic command; completion is pure, and only explicit Execute schedules a guarded write. */
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
 public final class SFMItemstackPreviewRuleAction implements SFMClientAction<SFMClientActionContext>,SFMClientActionCompletion {
 {% else %}
 public final class SFMItemstackPreviewRuleAction implements SFMClientAction<SFMClientActionContext> {
@@ -133,7 +133,7 @@ public final class SFMItemstackPreviewRuleAction implements SFMClientAction<SFMC
         if(request.predicate().validate(SFMItemstackPreviewRegistry.snapshot().operators())!=SFMItemstackPreviewOperators.Type.BOOLEAN)
             throw new IllegalArgumentException("Rule predicate must be Boolean");
     }
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
     @Override public List<Continuation> contextualContinuations(SFMClientActionContext context) {
         var capture=SFMItemstackPreviewCaptures.forContext(context);
         var theme=capture.isPresent() ? capture.orElseThrow().inspection().theme() : SFMClientThemeService.activeAuthority();

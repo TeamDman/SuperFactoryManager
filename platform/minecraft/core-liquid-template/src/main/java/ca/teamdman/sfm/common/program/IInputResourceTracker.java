@@ -6,7 +6,7 @@ import ca.teamdman.sfml.ast.ResourceLimit;
 import net.minecraft.core.BlockPos;
 
 public interface IInputResourceTracker {
-{% if features.packet_computation %}
+{% if features.dev_119 %}
     /**
      * Create a transactional view for read-only resource observation.
      *

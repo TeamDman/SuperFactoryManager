@@ -1,11 +1,11 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_actions and features.theme_preview_rules %}
+{% project_file_if features.dev_core and features.dev_119 %}
 package ca.teamdman.sfm.client.theme.preview;
 
 import ca.teamdman.sfm.client.presentation.SFMItemIcon;
 import ca.teamdman.sfm.client.screen.explorer.SFMExplorerRowInspection;
-{% if features.workspace_panels %}
-{% if features.client_control_cli or features.explorer_compaction or features.explorer_navigation or features.explorer_search or features.file_explorer or features.java_symbols or features.registry_explorer or features.release_review or features.workspace_counterfactuals %}
+{% if features.dev_core %}
+{% if features.dev_119 or features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.screen.explorer.SFMExplorerPanelViewport;
 {% endif %}
 {% endif %}
@@ -17,8 +17,8 @@ import static ca.teamdman.sfm.client.theme.preview.SFMItemstackPreviewExpression
 public record SFMItemstackPreviewInspection(SFMExplorerRowInspection row,SFMItemstackPreviewSubject subject,
         Optional<SFMItemstackPreviewThemeTarget> theme,SFMItemstackPreviewRules.Decision decision,
         String provider,Optional<SFMItemIcon> requested,Optional<Rendered> rendered,
-{% if features.workspace_panels %}
-{% if features.client_control_cli or features.explorer_compaction or features.explorer_navigation or features.explorer_search or features.file_explorer or features.java_symbols or features.registry_explorer or features.release_review or features.workspace_counterfactuals %}
+{% if features.dev_core %}
+{% if features.dev_119 or features.dev_explorer_editor %}
         Optional<SFMExplorerPanelViewport.Rect> bounds) {
 {% else %}
         Optional<Rect> bounds) {
@@ -26,8 +26,8 @@ public record SFMItemstackPreviewInspection(SFMExplorerRowInspection row,SFMItem
 {% else %}
         Optional<Rect> bounds) {
 {% endif %}
-{% if features.workspace_panels %}
-{% if features.client_control_cli or features.explorer_compaction or features.explorer_navigation or features.explorer_search or features.file_explorer or features.java_symbols or features.registry_explorer or features.release_review or features.workspace_counterfactuals %}
+{% if features.dev_core %}
+{% if features.dev_119 or features.dev_explorer_editor %}
 {% else %}
     public record Rect(int x,int y,int width,int height) {
         public Rect { if(width<0 || height<0) throw new IllegalArgumentException("Rectangle dimensions must not be negative"); }

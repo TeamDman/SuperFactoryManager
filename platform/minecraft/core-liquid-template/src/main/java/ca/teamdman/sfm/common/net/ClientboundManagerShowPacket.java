@@ -1,4 +1,4 @@
-{% project_file_if targets.mc_1_19_2 and features.manager_operator_queries %}
+{% project_file_if targets.mc_1_19_2 and features.dev_1192_only %}
 package ca.teamdman.sfm.common.net;
 
 import ca.teamdman.sfm.common.blockentity.ClientManagerProgramProjection;

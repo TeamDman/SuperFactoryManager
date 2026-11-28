@@ -14,20 +14,20 @@
 {% when "26.1.2" %}
     "HopperIgnoreTunnelledManagerMixin",
 {% endcase %}
-{% if features.game_puppet_runtime %}
+{% if features.dev_core %}
 {% case minecraft_version %}
 {% when "1.21", "1.21.1", "26.1.2" %}
     "SFMGameTestEnclosureMixin",
 {% endcase %}
 {% endif %}
-{% if features.gametest_infrastructure_invariants %}
+{% if features.dev_core %}
     "SFMGameTestIntegrityMixin",
 {% endif %}
     "StructureTemplateManagerMixin"
   ],
   "client": [
 {% if features.inspection_workspace and targets.mc_1_21_1 %}
-{% if features.single_line_input or features.game_puppet_runtime %}
+{% if features.dev_explorer_editor or features.dev_core %}
     "MinecraftProjectionTitleMixin",
 {% else %}
     "MinecraftProjectionTitleMixin"
@@ -35,42 +35,42 @@
 {% endif %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.single_line_input or features.typed_command_palette or features.document_history %}
-{% if features.game_puppet_runtime or features.client_overlay_input or features.pointer_modifier_ingress or features.keyboard_profiles %}
+{% if features.dev_explorer_editor or features.dev_119 %}
+{% if features.dev_core or features.dev_119 %}
     "EditBoxAccessor",
 {% else %}
     "EditBoxAccessor"
 {% endif %}
 {% endif %}
-{% if features.game_puppet_runtime or features.client_overlay_input or features.pointer_modifier_ingress %}
-{% if features.game_puppet_runtime or features.client_overlay_input or features.keyboard_profiles %}
+{% if features.dev_core or features.dev_119 %}
+{% if features.dev_core or features.dev_119 %}
     "MouseHandlerMixin",
 {% else %}
     "MouseHandlerMixin"
 {% endif %}
 {% endif %}
-{% if features.game_puppet_runtime %}
+{% if features.dev_core %}
     "MouseHandlerInvoker",
 {% endif %}
-{% if features.keyboard_profiles or features.client_overlay_input %}
-{% if features.game_puppet_runtime %}
+{% if features.dev_core or features.dev_119 %}
+{% if features.dev_core %}
     "KeyboardHandlerMixin",
 {% else %}
     "KeyboardHandlerMixin"
 {% endif %}
 {% endif %}
-{% if features.game_puppet_runtime %}
+{% if features.dev_core %}
     "KeyboardHandlerInvoker"
 {% endif %}
 {% else %}
-{% if features.single_line_input %}
-{% if features.game_puppet_runtime %}
+{% if features.dev_explorer_editor %}
+{% if features.dev_core %}
     "EditBoxAccessor",
 {% else %}
     "EditBoxAccessor"
 {% endif %}
 {% endif %}
-{% if features.game_puppet_runtime %}
+{% if features.dev_core %}
      "MouseHandlerMixin"
 {% endif %}
 {% endcase %}

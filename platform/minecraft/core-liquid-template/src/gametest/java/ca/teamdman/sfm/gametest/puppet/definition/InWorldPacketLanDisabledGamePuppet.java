@@ -1,10 +1,7 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_actions and features.command_palette and features.game_puppet_runtime %}
-{% project_file_if features.multiplayer_packets and features.packet_terminal_worker_tests and features.packet_transport_private %}
-{% project_file_if features.packet_values and features.terminal_repl_actions and features.terminal_server_lifecycle %}
-{% project_file_if features.workspace_panel_actions and features.workspace_panel_measurement and features.workspace_panels %}
-{% project_file_if features.workspace_widget_hosts %}
-{% project_file_if features.terminal_remote or features.terminal_vox_runtime %}
+{% project_file_if features.dev_core %}
+{% project_file_if features.dev_119 %}
+{% project_file_if features.dev_119 and features.dev_core %}
 package ca.teamdman.sfm.gametest.puppet.definition;
 
 import ca.teamdman.sfm.gametest.puppet.SFMGamePuppet;

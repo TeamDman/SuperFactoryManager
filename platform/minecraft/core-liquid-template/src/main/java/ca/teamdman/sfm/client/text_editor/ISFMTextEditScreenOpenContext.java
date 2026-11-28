@@ -6,7 +6,7 @@ import ca.teamdman.sfm.common.localization.LocalizationEntry;
 import ca.teamdman.sfm.common.localization.SFMLocalizationDatagen;
 import net.minecraft.client.gui.screens.ConfirmScreen;
 
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
 import java.util.Optional;
 {% endif %}
 import java.util.function.Consumer;
@@ -38,7 +38,7 @@ public interface ISFMTextEditScreenOpenContext {
 
     String initialValue();
 
-{% if features.editor_overlay_push or features.inspection_workspace %}
+{% if features.dev_core or features.inspection_workspace %}
     /**
      * Whether the preferred editor should be layered over the current screen
      * instead of replacing it. This is useful for read-only/help documents
@@ -49,7 +49,7 @@ public interface ISFMTextEditScreenOpenContext {
     }
 
 {% endif %}
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
     /** Whether the editor must present the document without allowing edits. */
     default boolean readOnly() {
         return false;
@@ -91,7 +91,7 @@ public interface ISFMTextEditScreenOpenContext {
         }
     }
 
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
     default void onSaveAndClose(String latestContent) {
         if (saveDocument(latestContent).saved()) SFMScreenChangeHelpers.popScreen();
     }
@@ -120,7 +120,7 @@ public interface ISFMTextEditScreenOpenContext {
         }
     }
 
-{% if features.editor_async_save %}
+{% if features.dev_119 %}
     default boolean asynchronousSave() {
         return false;
     }

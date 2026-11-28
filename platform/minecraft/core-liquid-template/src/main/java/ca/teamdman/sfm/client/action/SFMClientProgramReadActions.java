@@ -1,5 +1,5 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_program_actions and features.client_program_reads %}
+{% project_file_if features.dev_119 %}
 package ca.teamdman.sfm.client.action;
 
 import ca.teamdman.sfm.client.registry.SFMClientActions;
@@ -9,10 +9,10 @@ import net.minecraftforge.eventbus.api.IEventBus;
 public final class SFMClientProgramReadActions {
     private static final SFMDeferredRegister<SFMClientAction<?>> REGISTERER = SFMClientActions.createContributor("sfm");
     static {
-{% if features.client_frame_language %}
+{% if features.dev_119 %}
         REGISTERER.register("world/block_state/get", () -> new SFMClientProgramReadAction(false));
 {% endif %}
-{% if features.client_frame_language and features.client_inbox %}
+{% if features.dev_119 %}
         REGISTERER.register("client_inbox/read", () -> new SFMClientProgramReadAction(true));
 {% endif %}
     }

@@ -1,17 +1,17 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_actions and features.workspace_lifecycle and features.workspace_panel_actions %}
-{% project_file_if features.workspace_panel_reopening and features.workspace_panels and features.workspace_stack_controls %}
-{% project_file_if features.typed_command_palette or features.workspace_panel_entry_controls %}
+{% project_file_if features.dev_core and features.dev_119 %}
+{% project_file_if features.dev_119 and features.dev_core and features.dev_explorer_editor %}
+{% project_file_if features.dev_119 %}
 package ca.teamdman.sfm.client.action;
 
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.screen.SFMActionChoice;
 {% endif %}
 import ca.teamdman.sfm.client.screen.workspace.SFMPanelCloseState;
-{% if features.workspace_panel_entry_controls %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.screen.workspace.SFMPanelEntryAffordanceLayout;
 {% endif %}
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.screen.workspace.SFMPanelReopenRecipe;
 {% endif %}
 import ca.teamdman.sfm.client.screen.workspace.SFMScreenMultiplexer;
@@ -31,7 +31,7 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
 import java.util.concurrent.atomic.AtomicReference;
 {% endif %}
 
@@ -48,7 +48,7 @@ class SFMWorkspaceLifecycleActionTests {
         SFMWorkspacePaneCloseSessionService.clearForTests();
     }
 
-{% if features.workspace_panel_entry_controls %}
+{% if features.dev_119 %}
     @Test
     void exactEntrySessionFocusesCapturedHiddenEntryAndIsOneShot() throws Exception {
         LifecyclePanel first = panel("first");
@@ -108,7 +108,7 @@ class SFMWorkspaceLifecycleActionTests {
     }
 
 {% endif %}
-{% if features.workspace_panel_entry_controls and features.typed_command_palette %}
+{% if features.dev_119 %}
     @Test
     void rightClickChoiceSurfaceContainsExactEntryActionsAndItsPaneCloseAction() {
         LifecyclePanel first = panel("first");
@@ -142,7 +142,7 @@ class SFMWorkspaceLifecycleActionTests {
     }
 
 {% endif %}
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
     @Test
     void panePreflightReportsExactCountsAndCancellationIsNoOp() throws Exception {
         LifecyclePanel dirty = new LifecyclePanel("dirty", new SFMPanelCloseState(true, false));
@@ -256,7 +256,7 @@ class SFMWorkspaceLifecycleActionTests {
                 .id();
     }
 
-{% if features.workspace_panel_entry_controls %}
+{% if features.dev_119 %}
     private static SFMPanelEntryAffordanceLayout.HitRegion hitFor(
             SFMScreenMultiplexer workspace,
             SFMWorkspacePanelId paneEntry,
@@ -285,7 +285,7 @@ class SFMWorkspaceLifecycleActionTests {
         ));
     }
 
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
     private static SFMPanelReopenRecipe recipeFor(LifecyclePanel panel) {
         return new SFMPanelReopenRecipe() {
             @Override

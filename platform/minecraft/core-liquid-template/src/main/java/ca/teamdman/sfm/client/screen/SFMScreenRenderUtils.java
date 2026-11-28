@@ -48,7 +48,7 @@ public class SFMScreenRenderUtils {
 {% case minecraft_version %}
 {% when "1.19.2" %}
             PoseStack poseStack,
-{% if features.screen_fractional_highlights %}
+{% if features.dev_1192_only %}
             double startX,
             double startY,
             double endX,

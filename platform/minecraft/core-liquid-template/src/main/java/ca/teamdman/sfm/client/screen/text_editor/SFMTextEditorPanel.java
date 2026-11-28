@@ -1,19 +1,19 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 or targets.mc_1_21_1 %}
-{% project_file_if features.editor_document_panels or targets.mc_1_21_1 %}
+{% project_file_if features.dev_explorer_editor or targets.mc_1_21_1 %}
 {% project_file_if features.inspection_workspace or !targets.mc_1_21_1 %}
 package ca.teamdman.sfm.client.screen.text_editor;
 
 import ca.teamdman.sfm.SFM;
-{% if features.canvas_text_editor and features.context_actions and features.client_actions %}
+{% if features.dev_core and features.dev_119 %}
 import ca.teamdman.sfm.client.action.SFMContextActionsOpenAction;
 {% endif %}
-{% if features.canvas_text_editor and features.java_symbols and features.client_actions %}
+{% if features.dev_core and features.dev_119 %}
 import ca.teamdman.sfm.client.action.SFMJumpToDefinitionAction;
 {% endif %}
-{% if features.client_actions %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.action.SFMClientActionContext;
 {% endif %}
-{% if features.canvas_text_editor and features.release_review and features.command_palette %}
+{% if features.dev_core and features.dev_119 %}
 import ca.teamdman.sfm.client.action.SFMReleaseReviewCommentDetailsAction;
 {% endif %}
 import ca.teamdman.sfm.client.context.SFMContextCaptureRequest;
@@ -23,19 +23,19 @@ import ca.teamdman.sfm.client.context.SFMContextDocumentProjection;
 import ca.teamdman.sfm.client.context.SFMContextGenerationEvidence;
 import ca.teamdman.sfm.client.context.SFMContextOriginId;
 import ca.teamdman.sfm.client.context.SFMContextTextCoordinates;
-{% if features.canvas_text_editor and features.release_review %}
+{% if features.dev_core and features.dev_119 %}
 import ca.teamdman.sfm.client.review.release_review.SFMReleaseReviewCommentDecorations;
 import ca.teamdman.sfm.client.review.release_review.SFMReleaseReviewRuntime;
 import ca.teamdman.sfm.client.review.release_review.SFMReleaseReviewSurfaceRuntime;
 import ca.teamdman.sfm.client.review.release_review.SFMReleaseReviewSurfacePresentation;
 {% endif %}
-{% if features.inspection_workspace or features.canvas_text_editor and features.syntax_languages and features.release_review %}
+{% if features.inspection_workspace or features.dev_core and features.dev_explorer_editor and features.dev_119 %}
 import ca.teamdman.sfm.client.review.release_review.SFMReleaseReviewSurfaceSyntaxSession;
 import ca.teamdman.sfm.client.syntax.SFMSyntaxHighlightRuntime;
 {% endif %}
 import ca.teamdman.sfm.client.context.SFMContextCursorProjection;
 import ca.teamdman.sfm.client.context.SFMContextPosition;
-{% if features.canvas_text_editor and features.document_history and features.keyboard_profiles %}
+{% if features.dev_core and features.dev_119 %}
 import ca.teamdman.sfm.client.history.SFMDocumentHistoryHost;
 import ca.teamdman.sfm.client.history.SFMDocumentHistoryHostController;
 import ca.teamdman.sfm.client.history.SFMDocumentHistoryInputTarget;
@@ -44,32 +44,32 @@ import ca.teamdman.sfm.client.history.document.SFMDocumentHistorySession;
 import ca.teamdman.sfm.client.history.document.runtime.SFMDocumentHistoryRuntime;
 import ca.teamdman.sfm.client.keybinding.SFMKeyBindingService;
 {% endif %}
-{% if features.canvas_text_editor and features.java_symbols %}
+{% if features.dev_core and features.dev_119 %}
 import ca.teamdman.sfm.client.screen.SFMDrawCanvasModel;
 {% endif %}
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.screen.SFMDrawCanvasScreen;
 {% endif %}
-{% if features.command_palette %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.screen.SFMActionChoice;
 import ca.teamdman.sfm.client.screen.SFMCommandPaletteScreen;
 {% endif %}
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.screen.SFMTextEditorV3Screen;
 {% endif %}
-{% if features.keyboard_profiles %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.registry.SFMKeyboardUsageSituations;
 {% endif %}
-{% if features.client_actions %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.screen.workspace.SFMPanelActionExecution;
 {% endif %}
-{% if features.workspace_lifecycle %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.screen.workspace.SFMPanelCloseState;
 {% endif %}
-{% if features.workspace_panel_tooltips %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.screen.workspace.SFMPanelTooltip;
 {% endif %}
-{% if features.canvas_text_editor and features.java_symbols %}
+{% if features.dev_core and features.dev_119 %}
 import ca.teamdman.sfm.client.screen.workspace.SFMScreenMultiplexer;
 {% endif %}
 import ca.teamdman.sfm.client.screen.workspace.SFMScreenPanel;
@@ -81,13 +81,13 @@ import ca.teamdman.sfm.client.text_editor.SFMTextDocumentRange;
 import ca.teamdman.sfm.client.text_editor.SFMTextDocumentDecoration;
 import ca.teamdman.sfm.client.text_editor.SFMTextDocumentSelection;
 import ca.teamdman.sfm.client.text_editor.SFMTextDocumentSnapshot;
-{% if features.canvas_text_editor and features.java_symbols and features.spatial_coverage %}
+{% if features.dev_core and features.dev_119 %}
 import ca.teamdman.sfm.client.semantic.SFMCanvasSpatialCoverageSnapshot;
 import ca.teamdman.sfm.client.semantic.SFMJavaInteractionMapSpatialAdapter;
 import ca.teamdman.sfm.client.semantic.SFMSpatialCoverageService;
 import ca.teamdman.sfm.client.semantic.SFMSpatialSemanticContract;
 {% endif %}
-{% if features.canvas_text_editor and features.java_symbols %}
+{% if features.dev_core and features.dev_119 %}
 import ca.teamdman.sfm.client.symbol.SFMDefinitionLookupService;
 import ca.teamdman.sfm.client.symbol.SFMDefinitionRequest;
 import ca.teamdman.sfm.client.symbol.SFMDefinitionResult;
@@ -128,8 +128,8 @@ import org.lwjgl.glfw.GLFW;
  * callback-aware screen below; legacy registrations still get a useful
  * lifecycle adapter while they are being migrated.
  */
-{% if features.canvas_text_editor and features.document_history and features.keyboard_profiles %}
-{% if features.canvas_text_editor and features.java_symbols %}
+{% if features.dev_core and features.dev_119 %}
+{% if features.dev_core and features.dev_119 %}
 public final class SFMTextEditorPanel implements SFMScreenPanel, SFMTextDocumentPanelState, SFMContextContributor,
         SFMSymbolInspectionEvidenceSource, SFMDocumentHistoryHost, SFMDocumentHistoryInputTarget {
 {% else %}
@@ -137,7 +137,7 @@ public final class SFMTextEditorPanel implements SFMScreenPanel, SFMTextDocument
         SFMDocumentHistoryHost, SFMDocumentHistoryInputTarget {
 {% endif %}
 {% else %}
-{% if features.canvas_text_editor and features.java_symbols %}
+{% if features.dev_core and features.dev_119 %}
 public final class SFMTextEditorPanel implements SFMScreenPanel, SFMTextDocumentPanelState, SFMContextContributor,
         SFMSymbolInspectionEvidenceSource {
 {% else %}
@@ -145,7 +145,7 @@ public final class SFMTextEditorPanel implements SFMScreenPanel, SFMTextDocument
 {% endif %}
 {% endif %}
     private static final String CONTEXT_CONTRIBUTOR_ID = "sfm:text-editor";
-{% if features.canvas_text_editor and features.java_symbols %}
+{% if features.dev_core and features.dev_119 %}
     private static final double DEFINITION_DRAG_THRESHOLD_PIXELS = 3.0D;
 {% endif %}
     private static final AtomicLong NEXT_HISTORY_SESSION = new AtomicLong();
@@ -153,18 +153,18 @@ public final class SFMTextEditorPanel implements SFMScreenPanel, SFMTextDocument
     private final Screen screen;
     private final boolean independentDocumentHistory;
     private SFMTextDocumentSnapshot presentedDocument;
-{% if features.canvas_text_editor and features.java_symbols %}
+{% if features.dev_core and features.dev_119 %}
     private final SFMTextEditorHoverCaptureCache<Optional<HoverCapture>> hoverCaptureCache =
             new SFMTextEditorHoverCaptureCache<>();
 {% endif %}
     private SFMWorkspacePanelContext panelContext;
-{% if features.canvas_text_editor and features.java_symbols %}
+{% if features.dev_core and features.dev_119 %}
     private SFMSymbolHoverStateMachine symbolHover;
     private SFMEditorLinkCursorHost linkCursor;
     private SFMContextContribution hoverContribution;
 {% endif %}
     private SFMContextDocumentProjection contextualProjectionOverride;
-{% if features.canvas_text_editor and features.java_symbols %}
+{% if features.dev_core and features.dev_119 %}
     private SFMDrawCanvasScreen.SymbolHit hoverHit;
     private SFMDrawCanvasScreen.SymbolHit capturedHoverHit;
     private boolean capturedHoverClick;
@@ -172,12 +172,12 @@ public final class SFMTextEditorPanel implements SFMScreenPanel, SFMTextDocument
     private double capturedPressX;
     private double capturedPressY;
     private double lastMouseX;
-{% if features.canvas_text_editor and features.java_symbols %}
+{% if features.dev_core and features.dev_119 %}
     private double lastMouseY;
 {% endif %}
     private boolean pointerInside;
     private boolean hoverFocused;
-{% if features.canvas_text_editor and features.java_symbols %}
+{% if features.dev_core and features.dev_119 %}
     private long observedDocumentGeneration = -1L;
     private String observedDocumentContentHash = "";
     private String observedSemanticFingerprint = "";
@@ -185,29 +185,29 @@ public final class SFMTextEditorPanel implements SFMScreenPanel, SFMTextDocument
     private SFMSymbolHoverIdentity.Modifiers hoverModifiers = SFMSymbolHoverIdentity.Modifiers.NONE;
 {% endif %}
     private final String historySessionId;
-{% if features.canvas_text_editor and features.document_history and features.keyboard_profiles %}
+{% if features.dev_core and features.dev_119 %}
     private SFMDocumentHistoryHostController historyController;
     private SFMDocumentHistoryRuntime.Registration historyRegistration;
     private boolean historyFocused;
 {% endif %}
-{% if features.canvas_text_editor and features.release_review %}
+{% if features.dev_core and features.dev_119 %}
     private long observedReviewGeneration = -1L;
     private long observedReviewOpenEpoch = -1L;
 {% endif %}
-{% if features.inspection_workspace or features.release_review and features.canvas_text_editor and features.file_explorer and features.client_actions and features.workspace_panels and features.editor_documents %}
+{% if features.inspection_workspace or features.dev_119 and features.dev_core and features.dev_explorer_editor %}
     private ca.teamdman.sfm.client.inspection.SFMInspectionTree.Surface observedInspectionSurface;
 {% endif %}
-{% if features.inspection_workspace or features.canvas_text_editor and features.syntax_languages and features.release_review %}
+{% if features.inspection_workspace or features.dev_core and features.dev_explorer_editor and features.dev_119 %}
     private SFMReleaseReviewSurfaceSyntaxSession surfaceSyntaxSession;
 {% endif %}
-{% if features.canvas_text_editor and features.editor_search %}
+{% if features.dev_core and features.dev_119 %}
     private String matchQuery = "";
     private ca.teamdman.sfm.client.search.SFMTextMatchOptions matchOptions =
             ca.teamdman.sfm.client.search.SFMTextMatchOptions.defaults();
     private volatile long matchGeneration;
 {% endif %}
 
-{% if features.canvas_text_editor and features.editor_search %}
+{% if features.dev_core and features.dev_119 %}
     public boolean supportsMatchSelection() { return screen instanceof SFMDrawCanvasScreen; }
     public void setMatchQuery(String query) {
         ca.teamdman.sfm.client.search.SFMTextMatcher.compile(query, matchOptions);
@@ -252,7 +252,7 @@ public final class SFMTextEditorPanel implements SFMScreenPanel, SFMTextDocument
                         "Fuzzy result is approximate; use literal or regex for exact editing selections"));
                 return;
             }
-{% if features.canvas_text_editor and features.document_history and features.keyboard_profiles %}
+{% if features.dev_core and features.dev_119 %}
             var before = beforeHistoryMutation();
 {% endif %}
             try {
@@ -265,7 +265,7 @@ public final class SFMTextEditorPanel implements SFMScreenPanel, SFMTextDocument
                 return;
             }
             // A seed is not an explicit query. A later pointer selection may seed another word.
-{% if features.canvas_text_editor and features.document_history and features.keyboard_profiles %}
+{% if features.dev_core and features.dev_119 %}
             before.ifPresent(value -> observeHistoryMutation(value, SFMDocumentHistoryContract.MutationKind.SELECTION_CHANGE,
                     SFMDocumentHistoryContract.EditDirection.NONE, Optional.empty(),
                     "sfm:document/search/select " + (all ? "all" : "add-next")));
@@ -282,7 +282,7 @@ public final class SFMTextEditorPanel implements SFMScreenPanel, SFMTextDocument
             boolean independentDocumentHistory
     ) {
         this.openContext = openContext;
-{% if features.canvas_text_editor and features.client_actions %}
+{% if features.dev_core %}
         this.screen = screen;
         if (screen instanceof SFMDrawCanvasScreen canvas)
 {% endif %}
@@ -292,7 +292,7 @@ public final class SFMTextEditorPanel implements SFMScreenPanel, SFMTextDocument
         this.historySessionId = "sfm:document/text-editor/session-" + NEXT_HISTORY_SESSION.incrementAndGet();
     }
 
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
     public static SFMTextEditorPanel textEditorV3(SFMTextEditorPanelOpenContext context) {
         SFMTextEditorPanel[] holder = new SFMTextEditorPanel[1];
         ISFMTextEditScreenOpenContext screenContext = screenContext(
@@ -365,7 +365,7 @@ public final class SFMTextEditorPanel implements SFMScreenPanel, SFMTextDocument
         return openContext.readOnly();
     }
 
-{% if features.workspace_lifecycle %}
+{% if features.dev_119 %}
     @Override
     public SFMPanelCloseState closeState() {
         return new SFMPanelCloseState(
@@ -375,7 +375,7 @@ public final class SFMTextEditorPanel implements SFMScreenPanel, SFMTextDocument
     }
 {% endif %}
 
-{% if features.canvas_text_editor and features.document_history and features.keyboard_profiles %}
+{% if features.dev_core and features.dev_119 %}
     @Override
     public String documentHistorySessionId() {
         return historySessionId;
@@ -443,7 +443,7 @@ public final class SFMTextEditorPanel implements SFMScreenPanel, SFMTextDocument
     }
 {% endif %}
 
-{% if features.canvas_text_editor and features.syntax_languages %}
+{% if features.dev_core and features.dev_explorer_editor %}
     public Optional<SFMDrawCanvasScreen.SyntaxPresentationEvidence> syntaxPresentationEvidence() {
         if (!(screen instanceof SFMDrawCanvasScreen drawCanvas)) return Optional.empty();
         return drawCanvas.syntaxPresentationEvidence();
@@ -451,7 +451,7 @@ public final class SFMTextEditorPanel implements SFMScreenPanel, SFMTextDocument
 
 {% endif %}
     /** Exact current projection used by controller-backed editable overlays. */
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
     public String currentText() {
         if (!(screen instanceof SFMDrawCanvasScreen drawCanvas)) {
             return presentedDocument.displayText();
@@ -465,7 +465,7 @@ public final class SFMTextEditorPanel implements SFMScreenPanel, SFMTextDocument
     }
 {% endif %}
     /** Programmatic revision checkout; callers must suppress their own feedback loop. */
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
     public void checkoutDocument(
             String text,
             List<SFMTextDocumentRange> selectionRanges
@@ -480,7 +480,7 @@ public final class SFMTextEditorPanel implements SFMScreenPanel, SFMTextDocument
     }
 {% endif %}
 
-{% if features.canvas_text_editor and features.document_history and features.keyboard_profiles %}
+{% if features.dev_core and features.dev_119 %}
     void checkoutDocumentHistoryState(SFMDocumentHistoryContract.DocumentState state) {
         if (!(screen instanceof SFMDrawCanvasScreen drawCanvas)) {
             throw new UnsupportedOperationException("This editor does not expose a document checkout surface");
@@ -603,7 +603,7 @@ public final class SFMTextEditorPanel implements SFMScreenPanel, SFMTextDocument
     }
 
     @Override
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
     public boolean navigateToRange(SFMTextDocumentRange range) {
         if (!(screen instanceof SFMDrawCanvasScreen drawCanvas)) return false;
         range.validateAgainst(drawCanvas.captureContextProjection(
@@ -618,7 +618,7 @@ public final class SFMTextEditorPanel implements SFMScreenPanel, SFMTextDocument
     }
 {% endif %}
 
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
     private static SFMTextDocumentSnapshot withTargetRange(
             SFMTextDocumentSnapshot document,
             SFMTextDocumentRange range
@@ -656,7 +656,7 @@ public final class SFMTextEditorPanel implements SFMScreenPanel, SFMTextDocument
         if (panelContext == null) return java.util.List.of();
         SFMContextDocumentProjection projection;
         long generation;
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
         if (contextualProjectionOverride != null) {
             projection = contextualProjectionOverride;
             generation = screen instanceof SFMDrawCanvasScreen drawCanvas ? drawCanvas.contextGeneration() : 0;
@@ -711,8 +711,8 @@ public final class SFMTextEditorPanel implements SFMScreenPanel, SFMTextDocument
         return Component.literal(openContext.title());
     }
 
-{% if features.keyboard_profiles %}
-{% if features.workspace_keyboard_context %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
     @Override
 {% endif %}
     public ResourceLocation keyboardUsageSituationId() {
@@ -728,7 +728,7 @@ public final class SFMTextEditorPanel implements SFMScreenPanel, SFMTextDocument
     }
 
     /** Captures one exact, generation-consistent canvas plus Rust semantic map. */
-{% if features.canvas_text_editor and features.java_symbols and features.spatial_coverage %}
+{% if features.dev_core and features.dev_119 %}
     public Optional<SpatialCoverageCapture> captureSpatialCoverage() {
         if (!(screen instanceof SFMDrawCanvasScreen drawCanvas)) return Optional.empty();
         SFMJavaInteractionMap.Result map = currentInteractionMap(drawCanvas).orElse(null);
@@ -768,14 +768,14 @@ public final class SFMTextEditorPanel implements SFMScreenPanel, SFMTextDocument
 
 {% endif %}
     /** Current exact Rust semantic publication for context-aware review selector proposals. */
-{% if features.canvas_text_editor and features.java_symbols %}
+{% if features.dev_core and features.dev_119 %}
     public Optional<SFMJavaInteractionMap.Result> currentJavaInteractionMap() {
         if (!(screen instanceof SFMDrawCanvasScreen drawCanvas)) return Optional.empty();
         return currentInteractionMap(drawCanvas);
     }
 {% endif %}
 
-{% if features.canvas_text_editor and features.java_symbols %}
+{% if features.dev_core and features.dev_119 %}
     @Override
     public Optional<SFMSymbolInspectionSnapshot.SemanticEvidence> captureSymbolInspectionEvidence(
             SFMContextDocumentProjection document,
@@ -1035,7 +1035,7 @@ public final class SFMTextEditorPanel implements SFMScreenPanel, SFMTextDocument
         }
         ArrayList<SFMSymbolInspectionSnapshot.Rectangle> globalScreen = new ArrayList<>();
         ArrayList<SFMSymbolInspectionSnapshot.Rectangle> physicalPixels = new ArrayList<>();
-{% if features.workspace_panel_measurement %}
+{% if features.dev_119 %}
         if (panelContext != null) {
             for (SFMSymbolInspectionSnapshot.Rectangle rectangle : screen) {
                 SFMScreenPanelBounds logical = new SFMScreenPanelBounds(
@@ -1120,7 +1120,7 @@ public final class SFMTextEditorPanel implements SFMScreenPanel, SFMTextDocument
     @Override
     public void opened(Minecraft minecraft, SFMScreenPanelBounds bounds, SFMWorkspacePanelContext context) {
         this.panelContext = context;
-{% if features.canvas_text_editor and features.java_symbols %}
+{% if features.dev_core and features.dev_119 %}
         if (screen instanceof SFMDrawCanvasScreen) {
             this.symbolHover = new SFMSymbolHoverStateMachine(
                     this::submitHoverLookup,
@@ -1131,9 +1131,9 @@ public final class SFMTextEditorPanel implements SFMScreenPanel, SFMTextDocument
         }
 {% endif %}
         init(minecraft, bounds);
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
         if (screen instanceof SFMDrawCanvasScreen drawCanvas) {
-{% if features.canvas_text_editor and features.document_history and features.keyboard_profiles %}
+{% if features.dev_core and features.dev_119 %}
             if (independentDocumentHistory && !isReadOnly() && historyController == null) {
                 SFMDocumentHistoryContract.DocumentState initialState = captureDocumentHistoryState(drawCanvas);
                 Optional<String> sourceAddress = openContext.document().path().map(path -> path.canonical());
@@ -1155,15 +1155,15 @@ public final class SFMTextEditorPanel implements SFMScreenPanel, SFMTextDocument
                 updateDocumentHistoryFocus(true);
             }
 {% endif %}
-{% if features.canvas_text_editor and features.java_symbols %}
+{% if features.dev_core and features.dev_119 %}
             observedDocumentGeneration = drawCanvas.documentGeneration();
 {% endif %}
-{% if features.canvas_text_editor and features.release_review %}
+{% if features.dev_core and features.dev_119 %}
             refreshReviewCommentDecorations(drawCanvas);
 {% elsif features.inspection_workspace %}
             refreshInspectionDecorations(drawCanvas);
 {% endif %}
-{% if features.canvas_text_editor and features.java_symbols %}
+{% if features.dev_core and features.dev_119 %}
             refreshInteractionMap(drawCanvas);
 {% endif %}
         }
@@ -1176,7 +1176,7 @@ public final class SFMTextEditorPanel implements SFMScreenPanel, SFMTextDocument
     }
 
     private void init(Minecraft minecraft, SFMScreenPanelBounds bounds) {
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
         if (screen instanceof SFMDrawCanvasScreen drawCanvas) {
             drawCanvas.init(minecraft, Math.max(1, bounds.width()), Math.max(1, bounds.height()));
             presentedDocument.targetRange().ifPresent(drawCanvas::openAtTextRange);
@@ -1190,16 +1190,16 @@ public final class SFMTextEditorPanel implements SFMScreenPanel, SFMTextDocument
 
     @Override
     public void closed() {
-{% if features.canvas_text_editor and features.editor_search %}
+{% if features.dev_core and features.dev_119 %}
         matchGeneration++;
 {% endif %}
-{% if features.inspection_workspace or features.canvas_text_editor and features.syntax_languages and features.release_review %}
+{% if features.inspection_workspace or features.dev_core and features.dev_explorer_editor and features.dev_119 %}
         if (surfaceSyntaxSession != null) {
             surfaceSyntaxSession.close();
             surfaceSyntaxSession = null;
         }
 {% endif %}
-{% if features.canvas_text_editor and features.java_symbols %}
+{% if features.dev_core and features.dev_119 %}
         if (symbolHover != null) {
             symbolHover.close();
             symbolHover = null;
@@ -1218,7 +1218,7 @@ public final class SFMTextEditorPanel implements SFMScreenPanel, SFMTextDocument
         capturedHoverClick = false;
 {% endif %}
         pointerInside = false;
-{% if features.canvas_text_editor and features.java_symbols %}
+{% if features.dev_core and features.dev_119 %}
         hoverFocused = false;
         observedDocumentGeneration = -1L;
         observedDocumentContentHash = "";
@@ -1226,7 +1226,7 @@ public final class SFMTextEditorPanel implements SFMScreenPanel, SFMTextDocument
         hoverModifiers = SFMSymbolHoverIdentity.Modifiers.NONE;
         hoverCaptureCache.clear();
 {% endif %}
-{% if features.canvas_text_editor and features.document_history and features.keyboard_profiles %}
+{% if features.dev_core and features.dev_119 %}
         if (historyController != null) {
             updateDocumentHistoryFocus(false);
             if (historyRegistration != null) {
@@ -1239,7 +1239,7 @@ public final class SFMTextEditorPanel implements SFMScreenPanel, SFMTextDocument
         historyFocused = false;
 {% endif %}
         screen.removed();
-{% if features.editor_async_save %}
+{% if features.dev_119 %}
         if (!openContext.saveHandler().detachSaveAndCloseAfterSubmission()) {
             openContext.saveHandler().cancelPendingSave();
         }
@@ -1255,10 +1255,10 @@ public final class SFMTextEditorPanel implements SFMScreenPanel, SFMTextDocument
     public void render(PoseStack poseStack, Minecraft minecraft, SFMScreenPanelBounds bounds,
 {% endif %}
                        int mouseX, int mouseY, float partialTick, boolean focused) {
-{% if features.canvas_text_editor and features.document_history and features.keyboard_profiles %}
+{% if features.dev_core and features.dev_119 %}
         updateDocumentHistoryFocus(focused);
 {% endif %}
-{% if features.canvas_text_editor and features.java_symbols %}
+{% if features.dev_core and features.dev_119 %}
         if (symbolHover != null && screen instanceof SFMDrawCanvasScreen drawCanvas) {
             boolean inside = bounds.contains(mouseX, mouseY);
             if (focused != hoverFocused) {
@@ -1308,7 +1308,7 @@ public final class SFMTextEditorPanel implements SFMScreenPanel, SFMTextDocument
         screen.render(poseStack, mouseX, mouseY, partialTick);
     }
 
-{% if features.canvas_text_editor and features.release_review and features.workspace_panel_tooltips %}
+{% if features.dev_core and features.dev_119 %}
     @Override
     public Optional<SFMPanelTooltip> tooltipAt(double mouseX, double mouseY) {
         if (!pointerInside || !(screen instanceof SFMDrawCanvasScreen drawCanvas)) return Optional.empty();
@@ -1336,7 +1336,7 @@ public final class SFMTextEditorPanel implements SFMScreenPanel, SFMTextDocument
     }
 {% endif %}
 
-{% if features.canvas_text_editor and features.java_symbols %}
+{% if features.dev_core and features.dev_119 %}
     static void reconcileHoverFocusTransition(
             boolean focused,
             boolean pointerInside,
@@ -1356,7 +1356,7 @@ public final class SFMTextEditorPanel implements SFMScreenPanel, SFMTextDocument
     @Override
     public void tick() {
         screen.tick();
-{% if features.canvas_text_editor and features.release_review %}
+{% if features.dev_core and features.dev_119 %}
         if (screen instanceof SFMDrawCanvasScreen drawCanvas) {
             refreshReviewCommentDecorations(drawCanvas);
         }
@@ -1365,24 +1365,24 @@ public final class SFMTextEditorPanel implements SFMScreenPanel, SFMTextDocument
             refreshInspectionDecorations(drawCanvas);
         }
 {% endif %}
-{% if features.canvas_text_editor and features.java_symbols %}
+{% if features.dev_core and features.dev_119 %}
         observeDocumentMutation();
 {% endif %}
     }
 
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
     public List<SFMTextDocumentDecoration> documentDecorations() {
         return screen instanceof SFMDrawCanvasScreen drawCanvas ? drawCanvas.documentDecorations() : List.of();
     }
 {% endif %}
 
-{% if features.canvas_text_editor and features.syntax_languages %}
+{% if features.dev_core and features.dev_explorer_editor %}
     public int remoteStyledGlyphCount() {
         return screen instanceof SFMDrawCanvasScreen drawCanvas ? drawCanvas.remoteStyledGlyphCount() : 0;
     }
 {% endif %}
 
-{% if features.inspection_workspace or features.release_review and features.canvas_text_editor and features.file_explorer and features.client_actions and features.workspace_panels and features.editor_documents %}
+{% if features.inspection_workspace or features.dev_119 and features.dev_core and features.dev_explorer_editor %}
     private boolean refreshInspectionDecorations(SFMDrawCanvasScreen drawCanvas) {
         var inspection = ca.teamdman.sfm.client.inspection.SFMInspectionRuntime.surface(presentedDocument);
         if (inspection.isPresent()) {
@@ -1390,7 +1390,7 @@ public final class SFMTextEditorPanel implements SFMScreenPanel, SFMTextDocument
             if (observedInspectionSurface == captured) return true;
             observedInspectionSurface = captured;
             drawCanvas.setDocumentDecorations(captured.decorations());
-{% if features.syntax_languages %}
+{% if features.dev_explorer_editor %}
             if (surfaceSyntaxSession != null) surfaceSyntaxSession.close();
             surfaceSyntaxSession = new SFMReleaseReviewSurfaceSyntaxSession(
                     historySessionId, ca.teamdman.sfm.client.inspection.SFMInspectionRuntime.sources(captured),
@@ -1404,10 +1404,10 @@ public final class SFMTextEditorPanel implements SFMScreenPanel, SFMTextDocument
     }
 {% endif %}
 
-{% if features.canvas_text_editor and features.release_review %}
+{% if features.dev_core and features.dev_119 %}
     private void refreshReviewCommentDecorations(SFMDrawCanvasScreen drawCanvas) {
         SFMReleaseReviewSurfaceRuntime.get().splitDocument(presentedDocument).ifPresent(drawCanvas::setSplitDocument);
-{% if features.file_explorer and features.client_actions and features.workspace_panels and features.editor_documents %}
+{% if features.dev_explorer_editor and features.dev_core %}
         if (refreshInspectionDecorations(drawCanvas)) return;
 {% endif %}
         SFMReleaseReviewRuntime.Snapshot review = SFMReleaseReviewRuntime.get().snapshot();
@@ -1420,7 +1420,7 @@ public final class SFMTextEditorPanel implements SFMScreenPanel, SFMTextDocument
             var surface = generated.orElseThrow();
             var document = review.document().orElseThrow();
             drawCanvas.setDocumentDecorations(SFMReleaseReviewSurfacePresentation.decorations(document, surface));
-{% if features.syntax_languages %}
+{% if features.dev_explorer_editor %}
             if (surfaceSyntaxSession == null) {
                 surfaceSyntaxSession = new SFMReleaseReviewSurfaceSyntaxSession(historySessionId,
                         document, surface, SFMSyntaxHighlightRuntime.get(), Minecraft.getInstance()::execute,
@@ -1439,14 +1439,14 @@ public final class SFMTextEditorPanel implements SFMScreenPanel, SFMTextDocument
 
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-{% if features.canvas_text_editor and features.document_history and features.keyboard_profiles %}
+{% if features.dev_core and features.dev_119 %}
         Optional<SFMDocumentHistoryContract.DocumentState> before = beforeHistoryMutation();
 {% endif %}
-{% if features.canvas_text_editor and features.java_symbols %}
+{% if features.dev_core and features.dev_119 %}
         updateHoverModifiers(keyCode, modifiers, true);
 {% endif %}
         boolean handled = screen.keyPressed(keyCode, scanCode, modifiers);
-{% if features.canvas_text_editor and features.document_history and features.keyboard_profiles %}
+{% if features.dev_core and features.dev_119 %}
         before.ifPresent(state -> observeHistoryMutation(
                 state,
                 mutationKindForKey(keyCode, modifiers),
@@ -1455,7 +1455,7 @@ public final class SFMTextEditorPanel implements SFMScreenPanel, SFMTextDocument
                 "key-" + keyCode
         ));
 {% endif %}
-{% if features.canvas_text_editor and features.java_symbols %}
+{% if features.dev_core and features.dev_119 %}
         observeDocumentMutation();
 {% endif %}
         return handled;
@@ -1463,11 +1463,11 @@ public final class SFMTextEditorPanel implements SFMScreenPanel, SFMTextDocument
 
     @Override
     public boolean keyReleased(int keyCode, int scanCode, int modifiers) {
-{% if features.canvas_text_editor and features.java_symbols %}
+{% if features.dev_core and features.dev_119 %}
         updateHoverModifiers(keyCode, modifiers, false);
 {% endif %}
         boolean handled = screen.keyReleased(keyCode, scanCode, modifiers);
-{% if features.canvas_text_editor and features.java_symbols %}
+{% if features.dev_core and features.dev_119 %}
         observeDocumentMutation();
 {% endif %}
         return handled;
@@ -1475,11 +1475,11 @@ public final class SFMTextEditorPanel implements SFMScreenPanel, SFMTextDocument
 
     @Override
     public boolean charTyped(char character, int modifiers) {
-{% if features.canvas_text_editor and features.document_history and features.keyboard_profiles %}
+{% if features.dev_core and features.dev_119 %}
         Optional<SFMDocumentHistoryContract.DocumentState> before = beforeHistoryMutation();
 {% endif %}
         boolean handled = screen.charTyped(character, modifiers);
-{% if features.canvas_text_editor and features.document_history and features.keyboard_profiles %}
+{% if features.dev_core and features.dev_119 %}
         before.ifPresent(state -> observeHistoryMutation(
                 state,
                 SFMDocumentHistoryContract.MutationKind.TYPE,
@@ -1488,13 +1488,13 @@ public final class SFMTextEditorPanel implements SFMScreenPanel, SFMTextDocument
                 "character"
         ));
 {% endif %}
-{% if features.canvas_text_editor and features.java_symbols %}
+{% if features.dev_core and features.dev_119 %}
         observeDocumentMutation();
 {% endif %}
         return handled;
     }
 
-{% if features.canvas_text_editor and features.document_history and features.keyboard_profiles %}
+{% if features.dev_core and features.dev_119 %}
     private static SFMDocumentHistoryContract.MutationKind mutationKindForKey(
             int keyCode,
             int modifiers
@@ -1533,7 +1533,7 @@ public final class SFMTextEditorPanel implements SFMScreenPanel, SFMTextDocument
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-{% if features.canvas_text_editor and features.document_history and features.keyboard_profiles %}
+{% if features.dev_core and features.dev_119 %}
         return observePointerMutation(
                 "pointer-press-" + button,
                 () -> mouseClickedWithoutHistory(mouseX, mouseY, button));
@@ -1544,9 +1544,9 @@ public final class SFMTextEditorPanel implements SFMScreenPanel, SFMTextDocument
 
     private boolean mouseClickedWithoutHistory(double mouseX, double mouseY, int button) {
         rememberPointer(mouseX, mouseY);
-{% if features.canvas_text_editor and features.editor_pointer_actions %}
+{% if features.dev_core and features.dev_119 %}
         if (screen instanceof SFMDrawCanvasScreen canvas && canvas.pointerControlAt(mouseX, mouseY)) {
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
             if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT && panelContext != null) {
                 var captured = panelContext;
                 SFMCommandPaletteScreen.openChoices(new SFMClientActionContext(captured.host(),
@@ -1559,7 +1559,7 @@ public final class SFMTextEditorPanel implements SFMScreenPanel, SFMTextDocument
             return screen.mouseClicked(mouseX, mouseY, button);
         }
 {% endif %}
-{% if features.canvas_text_editor and features.release_review and features.typed_command_palette %}
+{% if features.dev_core and features.dev_119 %}
         if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT
                 && screen instanceof SFMDrawCanvasScreen drawCanvas) {
             List<SFMTextDocumentDecoration.InteractiveObject> reviewObjects = reviewObjectsAt(
@@ -1567,17 +1567,17 @@ public final class SFMTextEditorPanel implements SFMScreenPanel, SFMTextDocument
             if (!reviewObjects.isEmpty() && openReviewDecorationDetails(reviewObjects)) return true;
         }
 {% endif %}
-{% if features.canvas_text_editor and features.context_actions and features.client_actions %}
+{% if features.dev_core and features.dev_119 %}
         if (screen instanceof SFMDrawCanvasScreen drawCanvas
                 && button == drawCanvas.pointerSettings().actionButton()) {
-{% if features.release_review and features.command_palette %}
+{% if features.dev_119 and features.dev_core %}
             var metadata = drawCanvas.reviewSurfaceMetadataAtScreen(mouseX, mouseY);
             if (metadata.isPresent() && openReviewSurfaceDetails(metadata.orElseThrow())) return true;
             List<SFMTextDocumentDecoration.InteractiveObject> reviewObjects = reviewObjectsAt(
                     drawCanvas, mouseX, mouseY, false);
             if (!reviewObjects.isEmpty() && openReviewDecorationDetails(reviewObjects)) return true;
 {% endif %}
-{% if features.canvas_text_editor and features.java_symbols %}
+{% if features.dev_core and features.dev_119 %}
             Optional<SFMDrawCanvasScreen.SymbolHit> hit = drawCanvas.symbolHitAtScreen(
                     mouseX, mouseY, currentInteractionMap(drawCanvas));
             boolean preserveSelection = drawCanvas.hasNonEmptyExactSelectionAtScreen(mouseX, mouseY);
@@ -1600,7 +1600,7 @@ public final class SFMTextEditorPanel implements SFMScreenPanel, SFMTextDocument
             contextualProjectionOverride = drawCanvas.captureContextProjection(
                     openContext.editorId(), openContext.document(), isReadOnly());
 {% endif %}
-{% if features.canvas_text_editor and features.java_symbols %}
+{% if features.dev_core and features.dev_119 %}
             if (hoverModifiers.requestsDefinitionNavigation()) refreshHoverTarget(mouseX, mouseY);
 {% endif %}
             try {
@@ -1610,7 +1610,7 @@ public final class SFMTextEditorPanel implements SFMScreenPanel, SFMTextDocument
             }
         }
 {% endif %}
-{% if features.canvas_text_editor and features.java_symbols %}
+{% if features.dev_core and features.dev_119 %}
         if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT
                 && hoverModifiers.requestsDefinitionNavigation()
                 && symbolHover != null) {
@@ -1634,7 +1634,7 @@ public final class SFMTextEditorPanel implements SFMScreenPanel, SFMTextDocument
         return screen.mouseClicked(mouseX, mouseY, button);
     }
 
-{% if features.canvas_text_editor and features.release_review and features.typed_command_palette %}
+{% if features.dev_core and features.dev_119 %}
     private boolean openReviewSurfaceDetails(SFMReviewSplitCanvas.MetadataObject metadata) {
         if (panelContext == null) return false;
         var captured = panelContext;
@@ -1649,7 +1649,7 @@ public final class SFMTextEditorPanel implements SFMScreenPanel, SFMTextDocument
     }
 {% endif %}
 
-{% if features.canvas_text_editor and features.release_review %}
+{% if features.dev_core and features.dev_119 %}
     private List<SFMTextDocumentDecoration.InteractiveObject> reviewObjectsAt(
             SFMDrawCanvasScreen drawCanvas,
             double mouseX,
@@ -1669,7 +1669,7 @@ public final class SFMTextEditorPanel implements SFMScreenPanel, SFMTextDocument
     }
 {% endif %}
 
-{% if features.canvas_text_editor and features.release_review and features.typed_command_palette %}
+{% if features.dev_core and features.dev_119 %}
     private boolean openReviewDecorationDetails(
             List<SFMTextDocumentDecoration.InteractiveObject> objects
     ) {
@@ -1685,7 +1685,7 @@ public final class SFMTextEditorPanel implements SFMScreenPanel, SFMTextDocument
                     : SFMReleaseReviewCommentDetailsAction.commentChoices(
                             objects.stream().map(SFMTextDocumentDecoration.InteractiveObject::id).toList());
             List<SFMActionChoice> choices = new java.util.ArrayList<>(objectChoices);
-{% if features.context_actions %}
+{% if features.dev_119 %}
             choices.add(SFMActionChoice.invoke(SFMContextActionsOpenAction.ID, "",
                     "Actions for current text selection…"));
 {% endif %}
@@ -1708,14 +1708,14 @@ public final class SFMTextEditorPanel implements SFMScreenPanel, SFMTextDocument
     public void mouseMoved(double mouseX, double mouseY) {
         rememberPointer(mouseX, mouseY);
         screen.mouseMoved(mouseX, mouseY);
-{% if features.canvas_text_editor and features.java_symbols %}
+{% if features.dev_core and features.dev_119 %}
         if (hoverModifiers.requestsDefinitionNavigation()) refreshHoverTarget(mouseX, mouseY);
 {% endif %}
     }
 
     @Override
     public boolean mouseReleased(double mouseX, double mouseY, int button) {
-{% if features.canvas_text_editor and features.document_history and features.keyboard_profiles %}
+{% if features.dev_core and features.dev_119 %}
         return observePointerMutation(
                 "pointer-release-" + button,
                 () -> mouseReleasedWithoutHistory(mouseX, mouseY, button));
@@ -1726,7 +1726,7 @@ public final class SFMTextEditorPanel implements SFMScreenPanel, SFMTextDocument
 
     private boolean mouseReleasedWithoutHistory(double mouseX, double mouseY, int button) {
         rememberPointer(mouseX, mouseY);
-{% if features.canvas_text_editor and features.java_symbols %}
+{% if features.dev_core and features.dev_119 %}
         if (capturedHoverClick && button == GLFW.GLFW_MOUSE_BUTTON_LEFT && symbolHover != null) {
             SFMSymbolHoverStateMachine.GestureDecision decision = symbolHover.primaryReleased(mouseX, mouseY);
             SFMDrawCanvasScreen.SymbolHit capturedHit = capturedHoverHit;
@@ -1734,7 +1734,7 @@ public final class SFMTextEditorPanel implements SFMScreenPanel, SFMTextDocument
             double pressY = capturedPressY;
             capturedHoverClick = false;
             capturedHoverHit = null;
-{% if features.client_actions %}
+{% if features.dev_core %}
             if (decision.kind() == SFMSymbolHoverStateMachine.GestureKind.ACTIVATE_DEFINITION
                     && capturedHit != null
                     && screen instanceof SFMDrawCanvasScreen drawCanvas) {
@@ -1753,7 +1753,7 @@ public final class SFMTextEditorPanel implements SFMScreenPanel, SFMTextDocument
 
     @Override
     public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
-{% if features.canvas_text_editor and features.document_history and features.keyboard_profiles %}
+{% if features.dev_core and features.dev_119 %}
         return observePointerMutation(
                 "pointer-drag-" + button,
                 () -> mouseDraggedWithoutHistory(mouseX, mouseY, button, dragX, dragY));
@@ -1770,7 +1770,7 @@ public final class SFMTextEditorPanel implements SFMScreenPanel, SFMTextDocument
             double dragY
     ) {
         rememberPointer(mouseX, mouseY);
-{% if features.canvas_text_editor and features.java_symbols %}
+{% if features.dev_core and features.dev_119 %}
         if (capturedHoverClick && button == GLFW.GLFW_MOUSE_BUTTON_LEFT && symbolHover != null) {
             double dx = mouseX - capturedPressX;
             double dy = mouseY - capturedPressY;
@@ -1791,7 +1791,7 @@ public final class SFMTextEditorPanel implements SFMScreenPanel, SFMTextDocument
         return screen.mouseDragged(mouseX, mouseY, button, dragX, dragY);
     }
 
-{% if features.canvas_text_editor and features.document_history and features.keyboard_profiles %}
+{% if features.dev_core and features.dev_119 %}
     private boolean observePointerMutation(String code, BooleanSupplier dispatch) {
         Optional<SFMDocumentHistoryContract.DocumentState> before = beforeHistoryMutation();
         if (historyController != null) {
@@ -1814,7 +1814,7 @@ public final class SFMTextEditorPanel implements SFMScreenPanel, SFMTextDocument
                 Optional.empty(),
                 code
         ));
-{% if features.canvas_text_editor and features.java_symbols %}
+{% if features.dev_core and features.dev_119 %}
         observeDocumentMutation();
 {% endif %}
         return handled;
@@ -1836,7 +1836,7 @@ public final class SFMTextEditorPanel implements SFMScreenPanel, SFMTextDocument
         }
     }
 
-{% if features.canvas_text_editor and features.java_symbols %}
+{% if features.dev_core and features.dev_119 %}
     private SFMSymbolHoverLookup.Query submitHoverLookup(SFMSymbolHoverIdentity identity) {
         SFMContextContribution contribution = hoverContribution;
         if (contribution == null
@@ -1970,12 +1970,12 @@ public final class SFMTextEditorPanel implements SFMScreenPanel, SFMTextDocument
         String stackId = "panel-" + panelId;
         long focusGeneration = 0;
         if (panelContext.host() instanceof SFMScreenMultiplexer multiplexer) {
-{% if features.workspace_stack_controls or features.workspace_dividers %}
+{% if features.dev_explorer_editor or features.dev_119 %}
             stackId = multiplexer.panelStackId(panelContext.panelId())
                     .map(Object::toString)
                     .orElse(stackId);
 {% endif %}
-{% if features.workspace_focus_tracking or features.workspace_keyboard_context or features.context_actions %}
+{% if features.dev_119 %}
             focusGeneration = multiplexer.keyboardFocusGeneration();
 {% endif %}
         }
@@ -2056,13 +2056,13 @@ public final class SFMTextEditorPanel implements SFMScreenPanel, SFMTextDocument
 
     private void rememberPointer(double mouseX, double mouseY) {
         lastMouseX = mouseX;
-{% if features.canvas_text_editor and features.java_symbols %}
+{% if features.dev_core and features.dev_119 %}
         lastMouseY = mouseY;
 {% endif %}
         pointerInside = true;
     }
 
-{% if features.canvas_text_editor and features.java_symbols %}
+{% if features.dev_core and features.dev_119 %}
     private void clearHoverTarget() {
         hoverCaptureCache.clear();
         clearHoverPresentation();
@@ -2078,13 +2078,13 @@ public final class SFMTextEditorPanel implements SFMScreenPanel, SFMTextDocument
     }
 {% endif %}
 
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
     public Optional<SFMDrawCanvasScreen> pointerCanvas() {
         return screen instanceof SFMDrawCanvasScreen canvas ? Optional.of(canvas) : Optional.empty();
     }
 {% endif %}
 
-{% if features.client_actions %}
+{% if features.dev_core %}
     private boolean executeEditorAction(ResourceLocation actionId) {
         if (panelContext == null) return false;
         return SFMPanelActionExecution.executeAction(
@@ -2096,7 +2096,7 @@ public final class SFMTextEditorPanel implements SFMScreenPanel, SFMTextDocument
     }
 {% endif %}
 
-{% if features.canvas_text_editor and features.java_symbols %}
+{% if features.dev_core and features.dev_119 %}
     private void replaySuppressedPointerGesture(
             double pressX,
             double pressY,
@@ -2118,7 +2118,7 @@ public final class SFMTextEditorPanel implements SFMScreenPanel, SFMTextDocument
     }
 {% endif %}
 
-{% if features.canvas_text_editor and features.java_symbols and features.spatial_coverage %}
+{% if features.dev_core and features.dev_119 %}
     public record SpatialCoverageCapture(
             SFMSpatialSemanticContract.SnapshotIdentity snapshot,
             SFMSpatialCoverageService.Document document,
@@ -2162,7 +2162,7 @@ public final class SFMTextEditorPanel implements SFMScreenPanel, SFMTextDocument
                 if (result.saved()) documentSaved(value);
                 return result;
             }
-{% if features.editor_async_save %}
+{% if features.dev_119 %}
             @Override public boolean asynchronousSave() { return context.saveHandler().asynchronous(); }
             @Override public CompletableFuture<ca.teamdman.sfm.client.text_editor.SFMTextDocumentSaveResult>
             saveDocumentAsync(String value) { return context.saveHandler().saveAsync(value); }
@@ -2170,7 +2170,7 @@ public final class SFMTextEditorPanel implements SFMScreenPanel, SFMTextDocument
                 return context.saveHandler().detachSaveAndCloseAfterSubmission();
             }
 {% endif %}
-{% if features.editor_async_save %}
+{% if features.dev_119 %}
             @Override public void documentSaved(String value) {
 {% else %}
             public void documentSaved(String value) {
@@ -2178,7 +2178,7 @@ public final class SFMTextEditorPanel implements SFMScreenPanel, SFMTextDocument
                 savedValue = value;
                 savedDocument.accept(value);
             }
-{% if features.editor_async_save %}
+{% if features.dev_119 %}
             @Override public void finishAsyncSaveClose() { closePanel.run(); }
             @Override public boolean cancelPendingSave() { return context.saveHandler().cancelPendingSave(); }
 {% endif %}
@@ -2199,7 +2199,7 @@ public final class SFMTextEditorPanel implements SFMScreenPanel, SFMTextDocument
         };
     }
 
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
     private static final class PanelTextEditorScreen extends SFMTextEditorV3Screen {
         private final Runnable close;
 

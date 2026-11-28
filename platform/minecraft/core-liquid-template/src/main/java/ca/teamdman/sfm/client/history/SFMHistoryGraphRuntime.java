@@ -1,9 +1,9 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 or targets.mc_1_21_1 %}
 {% project_file_if features.inspection_workspace or !targets.mc_1_21_1 %}
-{% project_file_if features.document_history or features.review_sessions or features.route_comparison or features.single_line_input or features.trajectory_panels or features.workspace_counterfactuals or targets.mc_1_21_1 %}
+{% project_file_if features.dev_119 or features.dev_explorer_editor or targets.mc_1_21_1 %}
 package ca.teamdman.sfm.client.history;
 
-{% if features.trajectory_panels or features.workspace_counterfactuals or features.review_sessions or features.route_comparison %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.explorer.SFMEntitySelector;
 import ca.teamdman.sfm.client.history.presentation.SFMHistoryGraphPresentationModel;
 import ca.teamdman.sfm.client.history.presentation.SFMHistoryGraphPresentationProjection;
@@ -44,7 +44,7 @@ import java.util.function.Supplier;
  * recording began replays the latest state without polling.</p>
  */
 public final class SFMHistoryGraphRuntime {
-{% if features.trajectory_panels or features.workspace_counterfactuals or features.review_sessions or features.route_comparison %}
+{% if features.dev_119 %}
     private static final SFMHistoryGraphRuntime INSTANCE = new SFMHistoryGraphRuntime();
     private static final Logger LOGGER = LogManager.getLogger(SFMHistoryGraphRuntime.class);
     private static final Executor PRESENTATION_EXECUTOR = new LatestProjectionExecutor(
@@ -156,7 +156,7 @@ public final class SFMHistoryGraphRuntime {
         }
     }
 
-{% if features.trajectory_panels or features.workspace_counterfactuals or features.review_sessions or features.route_comparison %}
+{% if features.dev_119 %}
     public record TargetResult(String machineId, OperationResult result) {
         public TargetResult {
             machineId = requireText(machineId, "machineId");
@@ -399,7 +399,7 @@ public final class SFMHistoryGraphRuntime {
         OperationResult apply(Operation operation);
     }
 
-{% if features.trajectory_panels or features.review_sessions or features.route_comparison %}
+{% if features.dev_119 %}
     /** Optional read-only extension for controllers that can materialize projected route frames. */
     public interface CandidateFrameController extends Controller {
         SFMCandidateHistoryContract.CandidateRouteProjection projectCandidateRoute(
@@ -617,7 +617,7 @@ public final class SFMHistoryGraphRuntime {
         return List.copyOf(controllers.keySet());
     }
 
-{% if features.trajectory_panels or features.review_sessions or features.route_comparison %}
+{% if features.dev_119 %}
     /**
      * Captures one immutable candidate route without holding the runtime catalog lock while
      * domain projection runs. Callers are expected to invoke this from a bounded worker.

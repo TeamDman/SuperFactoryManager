@@ -40,7 +40,7 @@ public abstract class SFMGameTestDefinition {
     }
 
     public String testName() {
-{% if features.gametest_static_names %}
+{% if features.dev_core %}
         return testNameFor(getClass());
     }
 
@@ -64,7 +64,7 @@ public abstract class SFMGameTestDefinition {
         return true;
     }
 
-{% if features.gametest_infrastructure_invariants %}
+{% if features.dev_core %}
     /** Explosive tests must opt in explicitly; Minecraft's run blocks are always protected. */
     public boolean mayDamagePlatform() {
         return false;
@@ -92,7 +92,7 @@ public abstract class SFMGameTestDefinition {
 {% when "26.1.2" %}
 {% endcase %}
             try {
-{% if features.gametest_infrastructure_invariants %}
+{% if features.dev_core %}
                 SFMGameTestHelper sfmHelper = new SFMGameTestHelper(helper);
                 SFMGameTestInfrastructure infrastructure = new SFMGameTestInfrastructure(sfmHelper, this);
                 sfmHelper.sfm$installInfrastructure(infrastructure);
@@ -108,7 +108,7 @@ public abstract class SFMGameTestDefinition {
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4", "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1" %}
         };
-{% if features.game_puppet_runtime %}
+{% if features.dev_core %}
 {% case minecraft_version %}
 {% when "1.21", "1.21.1" %}
         TestFunction function = new TestFunction(
@@ -145,7 +145,7 @@ public abstract class SFMGameTestDefinition {
                 )
 {% endcase %}
         );
-{% if features.game_puppet_runtime %}
+{% if features.dev_core %}
 {% case minecraft_version %}
 {% when "1.21", "1.21.1" %}
         return SFMGameTestFunctionOwnership.mark(function);
@@ -153,7 +153,7 @@ public abstract class SFMGameTestDefinition {
 {% endif %}
     }
 
-{% if features.gametest_static_names %}
+{% if features.dev_core %}
     private static String toSnakeCase(String input) {
 {% else %}
     private String toSnakeCase(String input) {

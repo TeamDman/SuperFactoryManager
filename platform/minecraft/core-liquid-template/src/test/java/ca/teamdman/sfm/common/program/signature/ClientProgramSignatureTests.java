@@ -1,15 +1,14 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_program_consent %}
-{% project_file_if features.client_manager or features.client_program_signing %}
+{% project_file_if features.dev_119 %}
 package ca.teamdman.sfm.common.program.signature;
 
 import ca.teamdman.sfm.client.program.ClientProgramConsentGate;
 import ca.teamdman.sfm.client.program.ClientProgramIdentity;
-{% if features.client_program_signing and features.sfml_execution_side %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.program.ClientProgramSignerTrustGrant;
 {% endif %}
 import ca.teamdman.sfm.client.program.ClientProgramWorldIdentity;
-{% if features.client_program_signing and features.sfml_execution_side %}
+{% if features.dev_119 %}
 import ca.teamdman.sfml.ast.ProgramExecutionSide;
 {% endif %}
 import net.minecraft.core.BlockPos;
@@ -45,7 +44,7 @@ class ClientProgramSignatureTests {
         return ProgramSignatureDescriptor.fromSource(source, RUNTIME, CAPS);
     }
 
-{% if features.client_program_signing and features.sfml_execution_side %}
+{% if features.dev_119 %}
     private static ClientProgramIdentity identity(String source, String bindings, Set<ResourceLocation> capabilities) {
         return ClientProgramIdentity.fromStoredSourceAndBindings(source, bindings, ProgramExecutionSide.CLIENT,
                 WORLD, DIMENSION, new BlockPos(1, 64, 2), RUNTIME, capabilities);
@@ -142,7 +141,7 @@ class ClientProgramSignatureTests {
         assertFalse(history.append(first), "Re-adding existing evidence needs no new storage slot");
     }
 
-{% if features.client_program_signing and features.sfml_execution_side %}
+{% if features.dev_119 %}
     @Test
     void scopedSignerTrustMatchesAliceSubsetButCannotBorrowBobOrChangedScope() throws Exception {
         KeyPair alice = key();

@@ -1,14 +1,14 @@
-{% project_file_if features.client_program_signing or features.client_properties %}
+{% project_file_if features.dev_119 or features.dev_core %}
 package ca.teamdman.sfm.properties;
 
-{% if features.client_launch_screen %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.screen.SFMTitleScreenDevScreen;
 
 {% endif %}
-{% if features.client_properties %}
+{% if features.dev_core %}
 import java.nio.file.Path;
 {% endif %}
-{% if features.client_launch_screen %}
+{% if features.dev_core %}
 import java.util.Optional;
 {% endif %}
 
@@ -17,15 +17,15 @@ import java.util.Optional;
  */
 public final class SFMProperties {
     private static final String CLIENT_RUN_MODE_PROPERTY = "sfm.clientRun.mode";
-{% if features.client_properties %}
+{% if features.dev_core %}
     private static final String CLIENT_RUN_KEEP_OPEN_SECONDS_PROPERTY = "sfm.clientRun.keepOpenSeconds";
     private static final String CLIENT_RUN_TITLE_EXIT_SECONDS_PROPERTY = "sfm.clientRun.titleExitSeconds";
 {% endif %}
-{% if features.client_launch_screen %}
+{% if features.dev_core %}
     private static final String CLIENT_RUN_TITLE_SCREEN_PROPERTY = "sfm.clientRun.titleScreen";
     private static final String CLIENT_RUN_OPEN_TEXT_EDITOR_ON_TITLE_SCREEN_PROPERTY = "sfm.clientRun.openTextEditorOnTitleScreen";
 {% endif %}
-{% if features.client_properties %}
+{% if features.dev_core %}
     private static final String GAME_TEST_SELECTION_PROPERTY = "sfm.gametestSelection";
     private static final String GAME_TEST_MAX_PROGRAM_RUN_MILLIS_PROPERTY = "sfm.gametest.maxProgramRunMillis";
     private static final String GAME_PUPPET_SELECTION_PROPERTY = "sfm.gamePuppetSelection";
@@ -41,7 +41,7 @@ public final class SFMProperties {
         return ClientRunMode.fromPropertyValue(property(CLIENT_RUN_MODE_PROPERTY));
     }
 
-{% if features.client_properties %}
+{% if features.dev_core %}
     public static int clientRunKeepOpenSeconds(int defaultValue) {
         return integerProperty(CLIENT_RUN_KEEP_OPEN_SECONDS_PROPERTY, defaultValue);
     }
@@ -51,7 +51,7 @@ public final class SFMProperties {
     }
 
 {% endif %}
-{% if features.client_launch_screen %}
+{% if features.dev_core %}
     public static Optional<SFMTitleScreenDevScreen> clientRunTitleScreen() {
         String screenId = property(CLIENT_RUN_TITLE_SCREEN_PROPERTY);
         if (screenId.isEmpty() && booleanProperty(CLIENT_RUN_OPEN_TEXT_EDITOR_ON_TITLE_SCREEN_PROPERTY)) {
@@ -67,7 +67,7 @@ public final class SFMProperties {
     }
 
 {% endif %}
-{% if features.client_properties %}
+{% if features.dev_core %}
     public static String gameTestSelection() {
         return property(GAME_TEST_SELECTION_PROPERTY);
     }
@@ -96,13 +96,13 @@ public final class SFMProperties {
     }
 
 {% endif %}
-{% if features.client_launch_screen %}
+{% if features.dev_core %}
     private static boolean booleanProperty(String name) {
         return Boolean.parseBoolean(property(name));
     }
 
 {% endif %}
-{% if features.client_properties %}
+{% if features.dev_core %}
     private static int integerProperty(String name, int defaultValue) {
         String value = property(name);
         return value.isEmpty() ? defaultValue : Integer.parseInt(value);
@@ -151,7 +151,7 @@ public final class SFMProperties {
             return this == PUPPET || this == GAME_PUPPET;
         }
     }
-{% if features.client_properties %}
+{% if features.dev_core %}
 
     /**
      * Canonical, unqualified identifier for an SFM GameTest.

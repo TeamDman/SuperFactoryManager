@@ -1,5 +1,5 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_overlay_scenes %}
+{% project_file_if features.dev_119 %}
 package ca.teamdman.sfm.client.overlay.scene;
 
 import ca.teamdman.sfm.client.overlay.scene.SFMOverlaySceneContract.Bounds;
@@ -29,7 +29,7 @@ public class SFMOverlaySceneContractTests {
         assertEquals(SFMOverlaySceneContract.InputMode.PASSIVE, fps.inputMode());
     }
 
-{% if features.workspace_panels and features.document_history and features.trajectory_panels or features.workspace_panels and features.document_history and features.workspace_counterfactuals or features.workspace_panels and features.document_history and features.review_sessions or features.workspace_panels and features.document_history and features.route_comparison %}
+{% if features.dev_core and features.dev_119 %}
     @Test
     public void genericOverlayHostRegistersBothMachineAndOrdinaryDocumentHistoryContent() {
         SFMClientOverlayRuntime runtime = new SFMClientOverlayRuntime();

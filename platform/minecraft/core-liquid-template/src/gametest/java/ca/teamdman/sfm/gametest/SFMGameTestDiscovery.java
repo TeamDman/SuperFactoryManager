@@ -8,10 +8,10 @@ import ca.teamdman.sfm.common.event_bus.SFMEventBus;
 {% endcase %}
 import ca.teamdman.sfm.common.event_bus.SFMSubscribeEvent;
 import ca.teamdman.sfm.common.util.SFMAnnotationUtils;
-{% if features.gametest_sides %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.common.util.SFMDist;
 {% endif %}
-{% if features.client_properties %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.properties.SFMProperties;
 {% endif %}
 {% case minecraft_version %}
@@ -36,7 +36,7 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 {% endcase %}
 import java.util.ArrayList;
 import java.util.Collection;
-{% if features.gametest_sides %}
+{% if features.dev_119 %}
 import java.util.EnumSet;
 {% endif %}
 import java.util.List;
@@ -49,7 +49,7 @@ import java.util.function.Consumer;
 import java.util.stream.Stream;
 
 public class SFMGameTestDiscovery {
-{% if features.client_properties %}
+{% if features.dev_core %}
 {% else %}
     private static final String GAME_TEST_SELECTION_PROPERTY = "sfm.gametestSelection";
 
@@ -124,7 +124,7 @@ public class SFMGameTestDiscovery {
     public static Stream<SFMGameTestDefinition> gatherTests() {
 
         Stream<SFMGameTestDefinition> annotatedTests = SFMAnnotationUtils.discoverAnnotations(SFMGameTest.class)
-{% if features.gametest_sides %}
+{% if features.dev_119 %}
                 .filter(SFMGameTestDiscovery::isCompatibleWithCurrentDist)
 {% endif %}
                 .map(SFMAnnotationUtils.SFMAnnotationData::tryLoadClass)
@@ -139,7 +139,7 @@ public class SFMGameTestDiscovery {
         return Stream.concat(annotatedTests, generatedTests);
     }
 
-{% if features.gametest_sides %}
+{% if features.dev_119 %}
     private static boolean isCompatibleWithCurrentDist(
             SFMAnnotationUtils.SFMAnnotationData annotationData
     ) {
@@ -183,7 +183,7 @@ public class SFMGameTestDiscovery {
 
     private static Collection<SFMGameTestDefinition> filterSelectedTests(Collection<SFMGameTestDefinition> tests) {
 
-{% if features.client_properties %}
+{% if features.dev_core %}
         String rawSelection = SFMProperties.gameTestSelection();
 {% else %}
         String rawSelection = System.getProperty(GAME_TEST_SELECTION_PROPERTY, "").trim();

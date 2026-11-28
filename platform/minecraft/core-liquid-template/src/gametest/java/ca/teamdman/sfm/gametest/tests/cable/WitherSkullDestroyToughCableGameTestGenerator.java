@@ -87,7 +87,7 @@ public class WitherSkullDestroyToughCableGameTestGenerator extends SFMGameTestGe
 
     private static class WitherSkullDestroyScenarioGameTest extends SFMGameTestDefinition {
         private final Scenario scenario;
-{% if features.gametest_infrastructure_invariants %}
+{% if features.dev_core %}
 
         @Override
         public boolean mayDamagePlatform() {

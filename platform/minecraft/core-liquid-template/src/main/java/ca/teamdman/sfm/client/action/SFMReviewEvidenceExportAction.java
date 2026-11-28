@@ -1,19 +1,19 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_actions and features.release_review %}
+{% project_file_if features.dev_core and features.dev_119 %}
 package ca.teamdman.sfm.client.action;
 
 import ca.teamdman.sfm.client.review.release_review.*;
-{% if features.workspace_panel_actions and features.workspace_panel_reopening and features.workspace_stack_controls and features.editor_document_panels and features.canvas_text_editor %}
+{% if features.dev_119 and features.dev_explorer_editor and features.dev_core %}
 import ca.teamdman.sfm.client.registry.SFMTextEditors;
 {% endif %}
 import ca.teamdman.sfm.client.screen.SFMActionChoice;
-{% if features.command_palette %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.screen.SFMCommandPaletteScreen;
 {% endif %}
-{% if features.workspace_panels %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.screen.workspace.SFMScreenMultiplexer;
 {% endif %}
-{% if features.workspace_panel_actions and features.workspace_panel_reopening and features.workspace_stack_controls and features.editor_document_panels and features.canvas_text_editor %}
+{% if features.dev_119 and features.dev_explorer_editor and features.dev_core %}
 import ca.teamdman.sfm.client.text_editor.*;
 {% endif %}
 import com.mojang.brigadier.arguments.StringArgumentType;
@@ -54,12 +54,12 @@ public final class SFMReviewEvidenceExportAction implements SFMClientAction<SFMC
     @Override public Component title() { return Component.literal(kind.label); }
     @Override public Component description() { return Component.literal("Preview a new v3 evidence file; original comments, approvals and active review stay unchanged"); }
     @Override public SFMClientActionRequirement<SFMClientActionContext> requirement() {
-{% if features.workspace_panel_actions and features.workspace_panel_reopening and features.workspace_stack_controls and features.editor_document_panels and features.canvas_text_editor %}
+{% if features.dev_119 and features.dev_explorer_editor and features.dev_core %}
 {% else %}
         if (kind == Kind.REPORT) return context -> SFMClientActionAvailability.unavailable(Component.literal(
                 "The V3 review report requires editor panels, Canvas, panel actions, reopening and stack controls"));
 {% endif %}
-{% if features.workspace_panels %}
+{% if features.dev_core %}
         return context -> context.originatingHostIsCurrent().getAsBoolean()
                 && context.originatingHost() instanceof SFMScreenMultiplexer
                 && SFMReleaseReviewRuntime.get().path().isPresent()
@@ -92,7 +92,7 @@ public final class SFMReviewEvidenceExportAction implements SFMClientAction<SFMC
                 SFMActionChoice.invoke(Kind.PREVIEW.id, output + " git-references", "Preview Git-dependent evidence copy…"));
     }
     @Override public int execute(SFMClientActionContext target, CommandContext<SFMClientActionSource> command) {
-{% if features.workspace_panels %}
+{% if features.dev_core %}
         try {
             if (kind == Kind.PREVIEW) return preview(target, command);
             Draft captured = draft;
@@ -105,7 +105,7 @@ public final class SFMReviewEvidenceExportAction implements SFMClientAction<SFMC
                 return 1;
             }
             if (kind == Kind.REPORT) {
-{% if features.workspace_panel_actions and features.workspace_panel_reopening and features.workspace_stack_controls and features.editor_document_panels and features.canvas_text_editor %}
+{% if features.dev_119 and features.dev_explorer_editor and features.dev_core %}
                 var recipe = new SFMTextEditorPanelRecipe(new ResourceLocation("sfm", "text_editor"), SFMTextEditors.V3.getId().orElseThrow().location(),
                         new SFMTextDocumentSource.Literal(report(captured.preview), SFMTextDocumentLanguage.plainText()), true, "Review export preview");
                 return OpenPanelAction.openPanel(target, recipe.reopen(), OpenPanelAction.Direction.FOCUSED, recipe);
@@ -114,7 +114,7 @@ public final class SFMReviewEvidenceExportAction implements SFMClientAction<SFMC
 {% endif %}
             }
             if (!BUSY.compareAndSet(false, true)) throw new IllegalStateException("An export operation is already running");
-{% if features.workspace_panel_actions %}
+{% if features.dev_119 %}
             var continuation = SFMClientActionContinuation.capture(target);
 {% else %}
             var continuationIsCurrent = target.originatingHostIsCurrent();
@@ -129,8 +129,8 @@ public final class SFMReviewEvidenceExportAction implements SFMClientAction<SFMC
                     if (draft == captured) draft = null;
                     command.getSource().sendFeedback(Component.literal("Evidence copy saved · " + saved.bytes() + " bytes · original review unchanged"));
                     for (String diagnostic : saved.diagnostics()) command.getSource().sendFeedback(Component.literal(diagnostic));
-{% if features.command_palette %}
-{% if features.workspace_panel_actions %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
                     if (continuation.isCurrent()) {
                         if (Minecraft.getInstance().screen instanceof SFMCommandPaletteScreen palette) palette.onClose();
                         SFMCommandPaletteScreen.openChoices(continuation.context(), Component.literal("Evidence copy saved"), List.of(
@@ -167,7 +167,7 @@ public final class SFMReviewEvidenceExportAction implements SFMClientAction<SFMC
         Path destination = Path.of(StringArgumentType.getString(command, "new_file"));
         if (!BUSY.compareAndSet(false, true)) throw new IllegalStateException("An export operation is already running");
         draft = null;
-{% if features.workspace_panel_actions %}
+{% if features.dev_119 %}
         var continuation = SFMClientActionContinuation.capture(target);
 {% else %}
         var continuationIsCurrent = target.originatingHostIsCurrent();
@@ -178,15 +178,15 @@ public final class SFMReviewEvidenceExportAction implements SFMClientAction<SFMC
             catch (Exception failure) { throw new CompletionException(failure); }
         }, WORKER).whenComplete((result, failure) -> Minecraft.getInstance().execute(() -> {
             try {
-{% if features.workspace_panel_actions %}
+{% if features.dev_119 %}
                 if (!continuation.isCurrent() || !current(authority)) { command.getSource().sendFeedback(Component.literal("Review context changed; export preview discarded")); return; }
 {% else %}
                 if (!continuationIsCurrent.getAsBoolean() || !current(authority)) { command.getSource().sendFeedback(Component.literal("Review context changed; export preview discarded")); return; }
 {% endif %}
                 if (failure != null) { command.getSource().sendFeedback(Component.literal("Export preview failed: " + message(failure))); return; }
                 draft = new Draft("export-" + UUID.randomUUID(), authority, result);
-{% if features.command_palette %}
-{% if features.workspace_panel_actions %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
                 if (Minecraft.getInstance().screen instanceof SFMCommandPaletteScreen palette) palette.onClose();
                 SFMCommandPaletteScreen.openChoices(continuation.context(), Component.literal("Export preview · " + result.prepared().outputBytes() + " bytes · "
                         + (result.prepared().commentEvidencePortable() ? "self-contained evidence" : "requires Git")), List.of(
@@ -230,7 +230,7 @@ public final class SFMReviewEvidenceExportAction implements SFMClientAction<SFMC
                 + "\nMoving a copy does not make those sources portable.\nOriginal comments, approval identities and active review are unchanged."
                 + "\nNo file exists until explicit confirmation.\nExisting destinations and changed source authority are rejected.\n";
     }
-{% if features.context_actions and features.editor_documents %}
+{% if features.dev_119 and features.dev_explorer_editor %}
     /** Existing generic text context menu, bound to the exact report and saved authority. */
     public static List<ca.teamdman.sfm.client.context.SFMContextActionProvider.Offer> contextOffers(
             ca.teamdman.sfm.client.context.SFMContextActionProvider.Request request) {

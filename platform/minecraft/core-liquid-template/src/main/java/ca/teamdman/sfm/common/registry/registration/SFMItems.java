@@ -46,7 +46,7 @@ public class SFMItems {
 
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.client_manager %}
+{% if features.dev_119 %}
     public static final SFMRegistryObject<Item, BlockItem> CLIENT_MANAGER
             = register("client_manager", SFMBlocks.CLIENT_MANAGER);
 
@@ -109,7 +109,7 @@ public class SFMItems {
 
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.touch_display %}
+{% if features.dev_119 %}
     public static final SFMRegistryObject<Item, BlockItem> TOUCH_DISPLAY
             = register("touch_display", SFMBlocks.TOUCH_DISPLAY);
 
@@ -208,13 +208,13 @@ public class SFMItems {
 
 {% case minecraft_version %}
 {% when "1.19.2" %}
-{% if features.packet_values %}
+{% if features.dev_119 %}
     public static final SFMRegistryObject<Item, PacketItem> PACKET
             = REGISTRY.register("packet", PacketItem::new);
 
 {% endif %}
 {% when "1.19.4" %}
-{% if features.packet_values %}
+{% if features.dev_119 %}
     public static final SFMRegistryObject<Item, PacketItem> PACKET
             = REGISTERER.register("packet", PacketItem::new);
 

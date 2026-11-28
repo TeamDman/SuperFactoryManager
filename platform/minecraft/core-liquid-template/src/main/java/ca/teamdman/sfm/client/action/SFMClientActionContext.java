@@ -1,9 +1,9 @@
-{% project_file_if features.client_actions or features.workspace_panels %}
+{% project_file_if features.dev_core %}
 package ca.teamdman.sfm.client.action;
 
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4", "1.21.1" %}
-{% if features.inspection_workspace or features.workspace_panels and targets.mc_1_19_2 or features.workspace_panels and targets.mc_1_19_4 %}
+{% if features.inspection_workspace or features.dev_core and targets.mc_1_19_2 or features.dev_core and targets.mc_1_19_4 %}
 import ca.teamdman.sfm.client.screen.workspace.SFMScreenMultiplexer;
 import ca.teamdman.sfm.client.screen.workspace.SFMWorkspacePanelId;
 {% endif %}
@@ -21,7 +21,7 @@ public record SFMClientActionContext(
         @Nullable Object originatingHost,
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4", "1.21.1" %}
-{% if features.inspection_workspace or features.workspace_panels and targets.mc_1_19_2 or features.workspace_panels and targets.mc_1_19_4 %}
+{% if features.inspection_workspace or features.dev_core and targets.mc_1_19_2 or features.dev_core and targets.mc_1_19_4 %}
         BooleanSupplier originatingHostIsCurrent,
         @Nullable SFMWorkspacePanelId originatingPanelId
 {% else %}
@@ -47,7 +47,7 @@ public record SFMClientActionContext(
     ) {
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4", "1.21.1" %}
-{% if features.inspection_workspace or features.workspace_panels and targets.mc_1_19_2 or features.workspace_panels and targets.mc_1_19_4 %}
+{% if features.inspection_workspace or features.dev_core and targets.mc_1_19_2 or features.dev_core and targets.mc_1_19_4 %}
         SFMWorkspacePanelId panelId = originatingHost instanceof SFMScreenMultiplexer workspace
                 ? workspace.focusedPanelId()
                 : null;

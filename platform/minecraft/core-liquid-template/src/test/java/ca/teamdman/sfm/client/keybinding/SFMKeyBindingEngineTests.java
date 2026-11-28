@@ -1,4 +1,4 @@
-{% project_file_if features.keyboard_profiles %}
+{% project_file_if features.dev_core %}
 package ca.teamdman.sfm.client.keybinding;
 
 {% case minecraft_version %}
@@ -296,7 +296,7 @@ class SFMKeyBindingEngineTests {
         SFMKeyboardUsageContextSnapshot context = new SFMKeyboardUsageContextSnapshot(
                 null,
                 () -> true,
-{% if features.workspace_panels %}
+{% if features.dev_core %}
                 null,
 {% endif %}
                 null,
@@ -438,7 +438,7 @@ class SFMKeyBindingEngineTests {
         return new SFMKeyboardUsageContextSnapshot(
                 host,
                 () -> true,
-{% if features.workspace_panels %}
+{% if features.dev_core %}
                 null,
 {% endif %}
                 null,

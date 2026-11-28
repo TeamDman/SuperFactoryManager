@@ -1,12 +1,12 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.packet_transport_private %}
+{% project_file_if features.dev_119 %}
 package ca.teamdman.sfml.ast;
 
 import ca.teamdman.sfm.common.item.PacketItem;
 import ca.teamdman.sfm.common.localization.LocalizationEntry;
 import ca.teamdman.sfm.common.localization.SFMLocalizationDatagen;
 import ca.teamdman.sfm.common.net.SFMPacketEffectGate;
-{% if features.client_inbox %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.common.net.SFMClientInboxAddress;
 import ca.teamdman.sfm.common.net.SFMServerClientInboxTransport;
 {% endif %}
@@ -17,7 +17,7 @@ import ca.teamdman.sfm.common.registry.registration.SFMResourceTypes;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
-{% if features.client_inbox %}
+{% if features.dev_119 %}
 import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.Nullable;
 {% endif %}
@@ -25,7 +25,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.Objects;
 
 /** Non-consuming, best-effort observation of selected packet inputs by one player. */
-{% if features.client_inbox %}
+{% if features.dev_119 %}
 public record BroadcastStatement(String playerAlias, @Nullable ResourceLocation channel) implements Statement {
 {% else %}
 public record BroadcastStatement(String playerAlias) implements Statement {
@@ -52,7 +52,7 @@ public record BroadcastStatement(String playerAlias) implements Statement {
         Objects.requireNonNull(playerAlias);
     }
 
-{% if features.client_inbox %}
+{% if features.dev_119 %}
     public BroadcastStatement(String playerAlias) {
         this(playerAlias, null);
     }
@@ -73,7 +73,7 @@ public record BroadcastStatement(String playerAlias) implements Statement {
             context.getLogger().debug(LOG_PROGRAM_TICK_BROADCAST_PLAYER_NOT_CONNECTED.get(playerName));
             return;
         }
-{% if features.multiplayer_packets %}
+{% if features.dev_119 %}
         if (!SFMPacketEffectGate.allowsServerEffects(player)
             && (channel == null || !ca.teamdman.sfm.common.net.multiplayer.SFMMultiplayerServerRuntime.negotiatedPathAvailable(player))) {
 {% else %}
@@ -91,7 +91,7 @@ public record BroadcastStatement(String playerAlias) implements Statement {
             ItemStack stack = (ItemStack) observation.stack();
             PacketItem.getValue(stack).ifPresent(value -> {
                 for (long occurrence = 0; occurrence < observation.amount(); occurrence++) {
-{% if features.client_inbox %}
+{% if features.dev_119 %}
                     if (channel == null) {
                         SFMPackets.sendPacketObservation(player, value);
                     } else {
@@ -120,7 +120,7 @@ public record BroadcastStatement(String playerAlias) implements Statement {
 
     @Override
     public String toString() {
-{% if features.client_inbox %}
+{% if features.dev_119 %}
         return "BROADCAST TO " + playerAlias + (channel == null ? "" : " CHANNEL " + channel);
 {% else %}
         return "BROADCAST TO " + playerAlias;

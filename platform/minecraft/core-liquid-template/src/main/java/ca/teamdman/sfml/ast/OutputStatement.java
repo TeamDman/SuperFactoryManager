@@ -449,7 +449,7 @@ public class OutputStatement implements IOStatement {
     }
 
     /**
-{% if features.packet_computation %}
+{% if features.dev_119 %}
      * Input slots are freed when their source falls out of scope, see: {@link ProgramInputSource#free()}
 {% else %}
      * Input slots are freed when the input statement falls out of scope, see: {@link InputStatement#freeSlots()}
@@ -475,14 +475,14 @@ public class OutputStatement implements IOStatement {
              INPUT SLOTS
            ################ */
 
-{% if features.packet_computation %}
+{% if features.dev_119 %}
         // gather the input slots from all active input sources, +27 to hopefully avoid resizing
 {% else %}
         // gather the input slots from all the input statements, +27 to hopefully avoid resizing
 {% endif %}
         //noinspection rawtypes
         ArrayDeque<LimitedInputSlot> inputSlots = new ArrayDeque<>(lastInputCapacity + 27);
-{% if features.packet_computation %}
+{% if features.dev_119 %}
         for (var inputSource : context.getInputs()) {
             inputSource.gatherSlots(context, inputSlots::add);
 {% else %}
@@ -744,7 +744,7 @@ public class OutputStatement implements IOStatement {
     ) {
 
         report.append("Slot: ").append(slot.getSlot()).append("\n");
-{% if features.packet_computation %}
+{% if features.dev_119 %}
         if (slot instanceof LimitedInputSlot<?, ?, ?> inputSlot && inputSlot.isGeneratedSource()) {
             report.append("Source: ").append(inputSlot.getGeneratedSourceDescription()).append("\n");
             report

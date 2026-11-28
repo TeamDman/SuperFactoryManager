@@ -1,138 +1,138 @@
-{% project_file_if features.workspace_panels %}
+{% project_file_if features.dev_core %}
 package ca.teamdman.sfm.client.screen.workspace;
 
-{% if features.workspace_panel_actions or features.workspace_toast_actions or features.workspace_notifications %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.SFM;
 {% endif %}
-{% if features.context_actions %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.context.SFMContextCaptureRequest;
 {% endif %}
-{% if features.context_actions %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.context.SFMContextCaptureService;
 {% endif %}
-{% if features.context_actions %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.context.SFMContextContributor;
 {% endif %}
-{% if features.context_actions %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.context.SFMContextOriginId;
 {% endif %}
-{% if features.context_actions %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.context.SFMContextSnapshot;
 {% endif %}
-{% if features.workspace_panel_actions %}
-{% if features.client_overlay_scenes %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.explorer.SFMEntitySelector;
 {% endif %}
 {% endif %}
-{% if features.workspace_keyboard_context %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.keybinding.SFMKeyBindingEngine;
 {% endif %}
-{% if features.workspace_keyboard_context %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.keybinding.SFMKeyBindingService;
 {% endif %}
-{% if features.workspace_keyboard_context %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.keybinding.SFMKeyboardUsageContextSnapshot;
 {% endif %}
-{% if features.workspace_keyboard_context %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.keybinding.SFMKeyboardUsageContextProvider;
 {% endif %}
-{% if features.workspace_keyboard_context %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.keybinding.SFMKeyboardUsageSituationCatalog;
 {% endif %}
-{% if features.workspace_keyboard_context %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.registry.SFMKeyboardUsageSituations;
 {% endif %}
-{% if features.workspace_panel_actions %}
-{% if features.client_overlay_scenes %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.overlay.scene.SFMOverlaySceneContract;
 {% endif %}
 {% endif %}
-{% if features.workspace_panel_actions or features.workspace_toast_actions %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.action.SFMClientActionContext;
 {% endif %}
-{% if features.workspace_panel_actions or features.workspace_toast_actions %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.action.SFMClientActionExecutor;
 {% endif %}
-{% if features.workspace_notifications %}
-{% if features.workspace_toast_path_actions %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.action.SFMToastPathAction;
 {% endif %}
 {% endif %}
-{% if features.workspace_notifications %}
-{% if features.workspace_toast_path_actions %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.explorer.SFMPath;
 {% endif %}
 {% endif %}
-{% if features.workspace_panel_entry_controls %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.action.SFMPanelEntryInteractionSessionService;
 {% endif %}
-{% if features.workspace_panel_entry_controls %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.action.SFMWorkspaceLifecycleActionIds;
 {% endif %}
-{% if features.workspace_panel_actions or features.workspace_toast_actions %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.screen.SFMActionChoice;
 {% endif %}
-{% if features.workspace_panel_actions %}
-{% if features.command_palette %}
+{% if features.dev_119 %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.screen.SFMCommandPaletteScreen;
 {% else %}
-{% if features.workspace_toast_actions %}
-{% if features.command_palette %}
+{% if features.dev_119 %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.screen.SFMCommandPaletteScreen;
 {% endif %}
 {% endif %}
 {% endif %}
 {% else %}
-{% if features.workspace_toast_actions %}
-{% if features.command_palette %}
+{% if features.dev_119 %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.screen.SFMCommandPaletteScreen;
 {% endif %}
 {% endif %}
 {% endif %}
 import ca.teamdman.sfm.client.screen.SFMScreenChangeHelpers;
 import ca.teamdman.sfm.client.screen.SFMFontUtils;
-{% if features.workspace_panel_metadata or features.workspace_widget_hosts %}
+{% if features.dev_explorer_editor or features.dev_119 %}
 import ca.teamdman.sfm.client.screen.SFMScissorStack;
 {% endif %}
-{% if features.workspace_screen_diagnostics %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.screen.SFMScreenDiagnosticsContributor;
 {% endif %}
-{% if features.workspace_panel_actions %}
-{% if features.input_diagnostics_panel %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.screen.workspace.diagnostic.SFMInputDiagnosticsPanel;
 {% endif %}
 {% endif %}
-{% if features.workspace_notifications %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.screen.workspace.toast.SFMWorkspaceToastLayout;
 {% endif %}
-{% if features.workspace_notifications or features.workspace_toast_actions %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.screen.workspace.toast.SFMWorkspaceToastQueue;
 {% endif %}
-{% if features.workspace_notifications %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.screen.workspace.toast.SFMWorkspaceToastContent;
 {% endif %}
-{% if features.workspace_panel_actions %}
-{% if features.terminal_properties %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.terminal.SFMTerminalPanel;
 {% endif %}
 {% endif %}
-{% if features.workspace_panel_actions %}
-{% if features.terminal_properties %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.terminal.SFMTerminalPropertiesPanel;
 {% endif %}
 {% endif %}
-{% if features.workspace_panel_actions %}
-{% if features.client_overlay_scenes %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.common.localization.LocalizationEntry;
 {% endif %}
 {% endif %}
-{% if features.workspace_panel_actions %}
-{% if features.client_overlay_scenes %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.common.localization.SFMLocalizationDatagen;
 {% endif %}
 {% endif %}
 import ca.teamdman.sfm.common.util.MCVersionDependentBehaviour;
-{% if features.workspace_panel_metadata or features.workspace_widget_hosts %}
+{% if features.dev_explorer_editor or features.dev_119 %}
 {% else %}
 import com.mojang.blaze3d.systems.RenderSystem;
 {% endif %}
@@ -146,66 +146,66 @@ import net.minecraft.client.gui.GuiGraphics;
 {% endcase %}
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
-{% if features.workspace_widget_hosts %}
+{% if features.dev_119 %}
 import net.minecraft.client.gui.narration.NarratedElementType;
 {% endif %}
-{% if features.workspace_widget_hosts %}
+{% if features.dev_119 %}
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 {% endif %}
 import net.minecraft.network.chat.Component;
-{% if features.workspace_notifications %}
+{% if features.dev_119 %}
 import net.minecraft.network.chat.Style;
 {% endif %}
-{% if features.workspace_keyboard_context or features.workspace_panel_actions or features.workspace_toast_actions or features.workspace_notifications %}
+{% if features.dev_119 %}
 import net.minecraft.resources.ResourceLocation;
 {% endif %}
-{% if features.workspace_notifications %}
+{% if features.dev_119 %}
 import net.minecraft.util.FormattedCharSequence;
 {% endif %}
-{% if features.workspace_panel_actions or features.workspace_toast_actions %}
+{% if features.dev_119 %}
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 {% endif %}
 import org.jetbrains.annotations.Nullable;
 import org.lwjgl.glfw.GLFW;
 
 import java.nio.file.Path;
-{% if features.workspace_focus_tracking %}
+{% if features.dev_119 %}
 import java.util.ArrayDeque;
 {% endif %}
-{% if features.workspace_notifications or features.context_actions or features.workspace_screen_diagnostics or features.workspace_panel_entry_controls or features.workspace_panel_actions %}
+{% if features.dev_119 %}
 import java.util.ArrayList;
 {% endif %}
 import java.util.HashSet;
-{% if features.workspace_focus_tracking %}
+{% if features.dev_119 %}
 import java.util.Iterator;
 {% endif %}
 import java.util.List;
 import java.util.Map;
-{% if features.workspace_directional_opening or features.workspace_focus_tracking or features.workspace_panel_entry_controls or features.workspace_panel_move_gestures or features.workspace_notifications or features.workspace_panel_metadata or features.workspace_stack_controls or features.workspace_panel_reopening or features.workspace_lifecycle or features.workspace_dividers or features.workspace_directional_resize or features.workspace_widget_hosts or features.workspace_keyboard_context or features.workspace_panel_measurement or features.workspace_panel_lookup or features.workspace_panel_actions or features.context_actions or features.workspace_screen_diagnostics %}
+{% if features.dev_explorer_editor or features.dev_119 %}
 import java.util.Objects;
 {% endif %}
-{% if features.workspace_focus_tracking or features.workspace_panel_entry_controls or features.workspace_notifications or features.workspace_panel_reopening or features.workspace_stack_controls or features.workspace_keyboard_context or features.workspace_panel_measurement or features.workspace_panel_lookup or features.context_actions or features.workspace_screen_diagnostics or features.workspace_panel_tooltips or features.workspace_dividers %}
+{% if features.dev_119 or features.dev_explorer_editor %}
 import java.util.Optional;
 {% endif %}
 import java.util.Set;
-{% if features.workspace_notifications %}
+{% if features.dev_119 %}
 import java.util.function.Consumer;
 {% endif %}
-{% if features.workspace_focus_tracking %}
+{% if features.dev_119 %}
 import java.util.function.Predicate;
 {% endif %}
 
 /** Owns Minecraft's Screen lifecycle while hosting a normalized tree of SFM panels. */
-{% if features.workspace_keyboard_context %}
-{% if features.workspace_screen_diagnostics %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
 public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePanelHost,
         SFMKeyboardUsageContextProvider, SFMScreenDiagnosticsContributor {
 {% else %}
-{% if features.workspace_keyboard_context %}
+{% if features.dev_119 %}
 public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePanelHost,
         SFMKeyboardUsageContextProvider {
 {% else %}
-{% if features.workspace_screen_diagnostics %}
+{% if features.dev_119 %}
 public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePanelHost,
         SFMScreenDiagnosticsContributor {
 {% else %}
@@ -214,11 +214,11 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
 {% endif %}
 {% endif %}
 {% else %}
-{% if features.workspace_keyboard_context %}
+{% if features.dev_119 %}
 public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePanelHost,
         SFMKeyboardUsageContextProvider {
 {% else %}
-{% if features.workspace_screen_diagnostics %}
+{% if features.dev_119 %}
 public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePanelHost,
         SFMScreenDiagnosticsContributor {
 {% else %}
@@ -226,8 +226,8 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
 {% endif %}
 {% endif %}
 {% endif %}
-{% if features.workspace_panel_actions %}
-{% if features.client_overlay_scenes %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
     @SFMLocalizationDatagen
     public static final LocalizationEntry TOGGLE_FPS_OVERLAY = new LocalizationEntry(
             "gui.sfm.workspace.diagnostics.toggle_fps_overlay",
@@ -236,139 +236,139 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
 {% endif %}
 {% endif %}
     private static final int DIVIDER_WIDTH = 2;
-{% if features.workspace_dividers %}
+{% if features.dev_119 %}
     private static final int DIVIDER_HIT_SLOP = 3;
 {% endif %}
-{% if features.workspace_dividers or features.workspace_directional_resize %}
+{% if features.dev_119 %}
     private static final int MINIMUM_PANEL_PIXELS = 48;
 {% endif %}
     private static final int PANEL_BACKGROUND = 0xE0202020;
     private static final int FOCUSED_BORDER = 0xFF55FFFF;
     private static final int UNFOCUSED_BORDER = 0xFF606060;
-{% if features.workspace_panel_actions %}
+{% if features.dev_119 %}
     private static final ResourceLocation OPEN_PANEL = new ResourceLocation(SFM.MOD_ID, "panel/open");
 {% endif %}
-{% if features.workspace_panel_actions %}
+{% if features.dev_119 %}
     private static final ResourceLocation OPEN_PANEL_LEFT = new ResourceLocation(SFM.MOD_ID, "panel/open/left");
 {% endif %}
-{% if features.workspace_panel_actions %}
+{% if features.dev_119 %}
     private static final ResourceLocation OPEN_PANEL_RIGHT = new ResourceLocation(SFM.MOD_ID, "panel/open/right");
 {% endif %}
-{% if features.workspace_panel_actions %}
+{% if features.dev_119 %}
     private static final ResourceLocation OPEN_PANEL_ABOVE = new ResourceLocation(SFM.MOD_ID, "panel/open/above");
 {% endif %}
-{% if features.workspace_panel_actions %}
+{% if features.dev_119 %}
     private static final ResourceLocation OPEN_PANEL_BELOW = new ResourceLocation(SFM.MOD_ID, "panel/open/below");
 {% endif %}
-{% if features.workspace_panel_actions %}
+{% if features.dev_119 %}
     private static final ResourceLocation CLOSE_PANEL = new ResourceLocation(SFM.MOD_ID, "panel/close");
 {% endif %}
-{% if features.workspace_panel_actions %}
+{% if features.dev_119 %}
     private static final ResourceLocation CLOSE_SCREEN = new ResourceLocation(SFM.MOD_ID, "screen/close");
 {% endif %}
-{% if features.workspace_panel_actions %}
+{% if features.dev_119 %}
     private static final ResourceLocation CLOSE_PALETTE = new ResourceLocation(SFM.MOD_ID, "palette/close");
 {% endif %}
-{% if features.workspace_panel_actions %}
-{% if features.client_overlay_scenes %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
     private static final ResourceLocation TOGGLE_OVERLAY_VISIBILITY =
             new ResourceLocation(SFM.MOD_ID, "overlay/visibility/toggle");
 {% endif %}
 {% endif %}
-{% if features.workspace_panel_actions %}
-{% if features.client_overlay_scenes %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
     private static final String FPS_OVERLAY_SELECTOR = SFMEntitySelector.exact(
             SFMEntitySelector.Domain.OVERLAY,
             SFMOverlaySceneContract.FPS_OVERLAY_ID
     ).canonical();
 {% endif %}
 {% endif %}
-{% if features.workspace_notifications or features.workspace_toast_actions %}
+{% if features.dev_119 %}
     private static final ResourceLocation COPY_TOAST = new ResourceLocation(SFM.MOD_ID, "toast/copy");
 {% endif %}
-{% if features.workspace_notifications or features.workspace_toast_actions %}
+{% if features.dev_119 %}
     private static final ResourceLocation STOP_TOAST_TIMER = new ResourceLocation(SFM.MOD_ID, "toast/timer/stop");
 {% endif %}
-{% if features.workspace_notifications or features.workspace_toast_actions %}
+{% if features.dev_119 %}
     private static final ResourceLocation RESUME_TOAST_TIMER = new ResourceLocation(SFM.MOD_ID, "toast/timer/resume");
 {% endif %}
-{% if features.workspace_notifications or features.workspace_toast_actions %}
+{% if features.dev_119 %}
     private static final ResourceLocation DISMISS_TOAST = new ResourceLocation(SFM.MOD_ID, "toast/dismiss");
 {% endif %}
-{% if features.workspace_notifications %}
-{% if features.workspace_panel_metadata %}
+{% if features.dev_119 %}
+{% if features.dev_explorer_editor %}
     private static final String SCALE_TOAST_KEY = "sfm:panel-scale";
 {% endif %}
 {% endif %}
-{% if features.workspace_notifications %}
+{% if features.dev_119 %}
     private static final String COPY_CONFIRMATION_TOAST_KEY = "sfm:clipboard-copy-confirmation";
 {% endif %}
-{% if features.workspace_notifications %}
+{% if features.dev_119 %}
     private static final String COPY_CONFIRMATION_ALTERNATE_TOAST_KEY =
             "sfm:clipboard-copy-confirmation-alternate";
 {% endif %}
-{% if features.workspace_notifications %}
+{% if features.dev_119 %}
     private static final int TOAST_MAX_LINES = 6;
 {% endif %}
-{% if features.workspace_focus_tracking %}
+{% if features.dev_119 %}
     private static final int MAX_FOCUS_HISTORY_ENTRIES = 32;
 {% endif %}
     private final @Nullable Screen previousScreen;
     private final SFMWorkspaceLayout layout;
     private final @Nullable SFMWorkspacePanelGroup panelGroup;
     private final Set<SFMWorkspacePanelId> openedPanels = new HashSet<>();
-{% if features.workspace_lifecycle %}
+{% if features.dev_119 %}
     private final Map<SFMWorkspacePanelId, SFMScreenPanel> openedPanelInstances = new java.util.HashMap<>();
 {% endif %}
-{% if features.workspace_panel_reopening %}
+{% if features.dev_119 %}
     private final SFMPanelReopenCatalog reopenRecipes = new SFMPanelReopenCatalog();
 {% endif %}
     private Map<SFMWorkspacePanelId, SFMScreenPanelBounds> panelBounds = Map.of();
     private boolean closing;
     private @Nullable Component dropFeedback;
-{% if features.workspace_notifications or features.workspace_toast_actions %}
+{% if features.dev_119 %}
     private @Nullable SFMWorkspaceToastQueue workspaceToasts = new SFMWorkspaceToastQueue();
 {% endif %}
-{% if features.workspace_notifications %}
+{% if features.dev_119 %}
     private @Nullable SFMWorkspaceToastLayout workspaceToastLayout = new SFMWorkspaceToastLayout();
 {% endif %}
-{% if features.workspace_notifications %}
+{% if features.dev_119 %}
     private List<ToastHitRegion> workspaceToastHitRegions = List.of();
 {% endif %}
-{% if features.workspace_notifications %}
+{% if features.dev_119 %}
     private Map<SFMWorkspaceToastQueue.ToastId, SFMWorkspaceToastContent> workspaceToastContents;
 {% endif %}
-{% if features.workspace_notifications %}
-{% if features.workspace_toast_actions %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
     private Map<SFMWorkspaceToastQueue.ToastId, List<SFMActionChoice>> workspaceToastAdditionalActions;
 {% endif %}
 {% endif %}
-{% if features.workspace_panel_entry_controls %}
+{% if features.dev_119 %}
     private List<SFMPanelEntryAffordanceLayout.HitRegion> panelEntryHitRegions = List.of();
 {% endif %}
-{% if features.workspace_notifications %}
+{% if features.dev_119 %}
     private @Nullable SFMWorkspaceToastQueue.ToastId capturedWorkspaceToastPointer;
 {% endif %}
     private long panelGroupRevision = Long.MIN_VALUE;
-{% if features.workspace_focus_tracking or features.workspace_keyboard_context or features.context_actions %}
+{% if features.dev_119 %}
     private @Nullable SFMWorkspacePanelId observedFocusedPanel;
 {% endif %}
-{% if features.workspace_focus_tracking %}
+{% if features.dev_119 %}
     private @Nullable ArrayDeque<FocusedPanelWitness> focusHistory;
 {% endif %}
-{% if features.workspace_focus_tracking or features.workspace_keyboard_context or features.context_actions or features.workspace_screen_diagnostics %}
+{% if features.dev_119 %}
     private long keyboardFocusRevision;
 {% endif %}
-{% if features.context_actions %}
+{% if features.dev_119 %}
     private long contextWorkspaceRevision;
 {% endif %}
-{% if features.context_actions %}
+{% if features.dev_119 %}
     private long contextCaptureGeneration;
 {% endif %}
-{% if features.workspace_dividers %}
+{% if features.dev_119 %}
     private @Nullable SFMWorkspaceDividerInteraction dividerInteraction;
 {% endif %}
-{% if features.workspace_panel_move_gestures %}
+{% if features.dev_119 %}
     private @Nullable SFMWorkspacePanelMoveInteraction panelMoveInteraction;
 {% endif %}
 
@@ -404,7 +404,7 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
     ) {
         return new SFMScreenMultiplexer(previousScreen, SFMWorkspaceLayout.single(initialPanel));
     }
-{% if features.workspace_panel_reopening %}
+{% if features.dev_119 %}
 
     public static SFMScreenMultiplexer create(
             @Nullable Screen previousScreen,
@@ -432,7 +432,7 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
         SFMScreenPanelBounds initialBounds = new SFMScreenPanelBounds(0, 0, 1, 1);
         return new SFMScreenMultiplexer(previousScreen, SFMWorkspaceLayout.group(group.layout(initialBounds)), group);
     }
-{% if features.workspace_directional_opening %}
+{% if features.dev_explorer_editor %}
 
     public static void openToSide(@Nullable Screen origin, SFMScreenPanel panel) {
         openToSide(origin, SFMWorkspaceSide.RIGHT, panel);
@@ -454,14 +454,14 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
         ));
     }
 {% endif %}
-{% if features.workspace_directional_opening %}
+{% if features.dev_explorer_editor %}
 
     public static void openToSide(
             @Nullable Screen origin,
             SFMWorkspaceSide side,
             SFMScreenPanel panel
     ) {
-{% if features.workspace_panel_reopening %}
+{% if features.dev_119 %}
         openToSide(origin, side, panel, null);
 {% else %}
         SFMScreenPanel previous = new SFMPreviousScreenPanel(origin);
@@ -479,8 +479,8 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
 {% endif %}
     }
 {% endif %}
-{% if features.workspace_directional_opening %}
-{% if features.workspace_panel_reopening %}
+{% if features.dev_explorer_editor %}
+{% if features.dev_119 %}
 
     public static void openToSide(
             @Nullable Screen origin,
@@ -515,14 +515,14 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
     }
 {% endif %}
 {% endif %}
-{% if features.workspace_stack_controls %}
+{% if features.dev_explorer_editor %}
 
     public static void openFocused(
             @Nullable Screen origin,
             SFMScreenPanel panel,
             SFMWorkspacePanelMetadata metadata
     ) {
-{% if features.workspace_panel_reopening %}
+{% if features.dev_119 %}
         openFocused(origin, panel, metadata, null);
 {% else %}
         if (origin instanceof SFMScreenMultiplexer multiplexer) {
@@ -533,8 +533,8 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
 {% endif %}
     }
 {% endif %}
-{% if features.workspace_stack_controls %}
-{% if features.workspace_panel_reopening %}
+{% if features.dev_explorer_editor %}
+{% if features.dev_119 %}
 
     public static void openFocused(
             @Nullable Screen origin,
@@ -556,10 +556,10 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
     public void openToSide(SFMScreenPanel panel) {
         submit(layout.focusedPanel(), new SFMWorkspacePanelIntent.OpenToSide(SFMWorkspaceSide.RIGHT, panel));
     }
-{% if features.workspace_directional_opening %}
+{% if features.dev_explorer_editor %}
 
 {% if features.inspection_workspace %}
-{% if features.workspace_panel_reopening %}
+{% if features.dev_119 %}
 {% else %}
     public SFMWorkspacePanelIntentResult openToSide(
             SFMWorkspacePanelId source, SFMWorkspaceSide side,
@@ -576,10 +576,10 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
             SFMWorkspaceSide side,
             SFMScreenPanel panel
     ) {
-{% if features.workspace_panel_reopening %}
+{% if features.dev_119 %}
         return openToSide(source, side, panel, null);
 {% else %}
-{% if features.workspace_panel_metadata %}
+{% if features.dev_explorer_editor %}
         return submit(source, new SFMWorkspacePanelIntent.OpenToSide(side, panel, SFMWorkspacePanelMetadata.ordinary()));
 {% else %}
         return submit(source, new SFMWorkspacePanelIntent.OpenToSide(side, panel));
@@ -587,8 +587,8 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
 {% endif %}
     }
 {% endif %}
-{% if features.workspace_directional_opening %}
-{% if features.workspace_panel_reopening %}
+{% if features.dev_explorer_editor %}
+{% if features.dev_119 %}
 
     public SFMWorkspacePanelIntentResult openToSide(
             SFMWorkspacePanelId source,
@@ -596,7 +596,7 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
             SFMScreenPanel panel,
             @Nullable SFMPanelReopenRecipe reopenRecipe
     ) {
-{% if features.workspace_panel_metadata %}
+{% if features.dev_explorer_editor %}
         return openToSide(
                 source,
                 side,
@@ -611,9 +611,9 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
     }
 {% endif %}
 {% endif %}
-{% if features.workspace_directional_opening %}
-{% if features.workspace_panel_metadata %}
-{% if features.workspace_panel_reopening %}
+{% if features.dev_explorer_editor %}
+{% if features.dev_explorer_editor %}
+{% if features.dev_119 %}
 
     public SFMWorkspacePanelIntentResult openToSide(
             SFMWorkspacePanelId source,
@@ -632,21 +632,21 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
 {% endif %}
 {% endif %}
 {% endif %}
-{% if features.workspace_stack_controls %}
+{% if features.dev_explorer_editor %}
 
     public SFMWorkspacePanelIntentResult openFocused(
             SFMScreenPanel panel,
             SFMWorkspacePanelMetadata metadata
     ) {
-{% if features.workspace_panel_reopening %}
+{% if features.dev_119 %}
         return openFocused(panel, metadata, null);
 {% else %}
         return submit(layout.focusedPanel(), new SFMWorkspacePanelIntent.OpenAsTab(panel, metadata));
 {% endif %}
     }
 {% endif %}
-{% if features.workspace_stack_controls %}
-{% if features.workspace_panel_reopening %}
+{% if features.dev_explorer_editor %}
+{% if features.dev_119 %}
 
     public SFMWorkspacePanelIntentResult openFocused(
             SFMScreenPanel panel,
@@ -660,14 +660,14 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
     }
 {% endif %}
 {% endif %}
-{% if features.workspace_stack_controls %}
+{% if features.dev_explorer_editor %}
 
     public SFMWorkspacePanelIntentResult openIntoSlot(
             SFMWorkspacePanelId slot,
             SFMScreenPanel panel,
             SFMWorkspacePanelMetadata metadata
     ) {
-{% if features.workspace_panel_reopening %}
+{% if features.dev_119 %}
         return openIntoSlot(slot, panel, metadata, null);
 {% else %}
         if (layout.panel(slot) == null) return SFMWorkspacePanelIntentResult.UNAVAILABLE;
@@ -675,8 +675,8 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
 {% endif %}
     }
 {% endif %}
-{% if features.workspace_stack_controls %}
-{% if features.workspace_panel_reopening %}
+{% if features.dev_explorer_editor %}
+{% if features.dev_119 %}
 
     public SFMWorkspacePanelIntentResult openIntoSlot(
             SFMWorkspacePanelId slot,
@@ -689,11 +689,11 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
     }
 {% endif %}
 {% endif %}
-{% if features.inspection_workspace or features.workspace_focus_tracking or features.workspace_panel_actions or features.workspace_stack_controls %}
+{% if features.inspection_workspace or features.dev_119 or features.dev_explorer_editor %}
 
     public boolean focusPanel(SFMWorkspacePanelId panelId) {
         Objects.requireNonNull(panelId, "panelId");
-{% if features.workspace_focus_tracking or features.workspace_keyboard_context or features.context_actions %}
+{% if features.dev_119 %}
         observeWorkspaceFocus();
 {% endif %}
         if (panelId.equals(layout.focusedPanel())) {
@@ -701,7 +701,7 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
         }
         boolean focused = layout.focus(panelId);
         if (focused) {
-{% if features.workspace_focus_tracking or features.workspace_keyboard_context or features.context_actions %}
+{% if features.dev_119 %}
             observeWorkspaceFocus();
 {% endif %}
             refreshLayout(true);
@@ -709,11 +709,11 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
         return focused;
     }
 {% endif %}
-{% if features.workspace_panel_actions %}
+{% if features.dev_119 %}
 
     /** Focuses a visible panel using the one-based index exposed to users. */
     public boolean focusVisiblePanel(int oneBasedIndex) {
-{% if features.workspace_panel_metadata or features.workspace_stack_controls or features.workspace_dividers or features.workspace_directional_resize or features.workspace_layout_focus_fix %}
+{% if features.dev_explorer_editor or features.dev_119 %}
         List<SFMWorkspaceLayout.PanelEntry> panels = layout.visiblePanels();
 {% else %}
         List<SFMWorkspaceLayout.PanelEntry> panels = layout.panels();
@@ -723,14 +723,14 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
         return focusPanel(panels.get(index).id());
     }
 {% endif %}
-{% if features.workspace_panel_actions %}
+{% if features.dev_119 %}
 
     /** Applies the same traversal used by the Ctrl+Tab workspace shortcut. */
     public boolean traversePanelFocus(int direction) {
-{% if features.workspace_focus_tracking or features.workspace_keyboard_context or features.context_actions %}
+{% if features.dev_119 %}
         observeWorkspaceFocus();
 {% endif %}
-{% if features.workspace_stack_controls %}
+{% if features.dev_explorer_editor %}
         boolean changed = layout.traverse(direction);
 {% else %}
         List<SFMWorkspaceLayout.PanelEntry> panels = layout.panels();
@@ -738,24 +738,24 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
         boolean changed = !panels.isEmpty() && layout.focus(panels.get(Math.floorMod(current + direction, panels.size())).id());
 {% endif %}
         if (changed) {
-{% if features.workspace_focus_tracking or features.workspace_keyboard_context or features.context_actions %}
+{% if features.dev_119 %}
             observeWorkspaceFocus();
 {% endif %}
             refreshLayout(true);
-{% if features.workspace_widget_hosts %}
+{% if features.dev_119 %}
             synchronizeWidgetHostActivation();
 {% endif %}
         }
         return changed;
     }
 {% endif %}
-{% if features.workspace_panel_actions %}
+{% if features.dev_119 %}
 
     public boolean canToggleMaximize() {
         return panelGroup != null && focusedPanelInstance() != null;
     }
 {% endif %}
-{% if features.workspace_panel_actions %}
+{% if features.dev_119 %}
 
     /** Applies the same maximize behavior used by the Ctrl+M workspace shortcut. */
     public boolean toggleMaximizeFocusedPanel() {
@@ -766,32 +766,32 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
         return true;
     }
 {% endif %}
-{% if features.inspection_workspace or features.workspace_panel_actions %}
+{% if features.inspection_workspace or features.dev_119 %}
 
     public boolean containsPanel(SFMWorkspacePanelId panelId) {
         return layout.panel(panelId) != null;
     }
 {% endif %}
-{% if features.workspace_panel_actions %}
+{% if features.dev_119 %}
 
     public SFMWorkspacePanelIntentResult closeFocused() {
         return submit(layout.focusedPanel(), new SFMWorkspacePanelIntent.Close());
     }
 {% endif %}
-{% if features.inspection_workspace or features.workspace_panel_actions %}
+{% if features.inspection_workspace or features.dev_119 %}
 
     public SFMWorkspacePanelIntentResult closePanel(SFMWorkspacePanelId panelId) {
         if (layout.panel(panelId) == null) return SFMWorkspacePanelIntentResult.UNAVAILABLE;
         return submit(panelId, new SFMWorkspacePanelIntent.Close());
     }
 {% endif %}
-{% if features.workspace_stack_controls %}
+{% if features.dev_explorer_editor %}
 
     public SFMWorkspacePanelIntentResult moveFocused(SFMWorkspaceSide side) {
         return submit(layout.focusedPanel(), new SFMWorkspacePanelIntent.Move(side));
     }
 {% endif %}
-{% if features.workspace_stack_controls %}
+{% if features.dev_explorer_editor %}
 
     /** Focuses and moves one exact entry; callers must perform any stronger capture validation first. */
     public SFMWorkspacePanelIntentResult movePanel(
@@ -800,7 +800,7 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
     ) {
         Objects.requireNonNull(panelId, "panelId");
         Objects.requireNonNull(side, "side");
-{% if features.workspace_focus_tracking or features.workspace_keyboard_context or features.context_actions %}
+{% if features.dev_119 %}
         if (!focusPanel(panelId)) return SFMWorkspacePanelIntentResult.UNAVAILABLE;
 {% else %}
         if (!layout.focus(panelId)) return SFMWorkspacePanelIntentResult.UNAVAILABLE;
@@ -808,7 +808,7 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
         return submit(panelId, new SFMWorkspacePanelIntent.Move(side));
     }
 {% endif %}
-{% if features.workspace_stack_controls %}
+{% if features.dev_explorer_editor %}
 
     /** Moves one exact entry into the pane containing another exact entry. */
     public SFMWorkspacePanelIntentResult movePanelToStack(
@@ -820,13 +820,13 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
         return submit(panelId, new SFMWorkspacePanelIntent.MoveToStack(destination));
     }
 {% endif %}
-{% if features.workspace_panel_reopening %}
+{% if features.dev_119 %}
 
     public boolean canDuplicate(SFMWorkspacePanelId panelId) {
         return duplicateUnavailableReason(panelId).isEmpty();
     }
 {% endif %}
-{% if features.workspace_panel_reopening %}
+{% if features.dev_119 %}
 
     public Optional<Component> duplicateUnavailableReason(SFMWorkspacePanelId panelId) {
         if (panelGroup != null) {
@@ -843,7 +843,7 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
         return recipe.orElseThrow().unavailableReason(new SFMPanelReopenContext(this, panelId));
     }
 {% endif %}
-{% if features.workspace_panel_reopening %}
+{% if features.dev_119 %}
 
     public SFMWorkspacePanelIntentResult duplicatePanel(
             SFMWorkspacePanelId panelId,
@@ -858,19 +858,19 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
         if (reopened.isEmpty()) return SFMWorkspacePanelIntentResult.UNSUPPORTED;
         SFMScreenPanel duplicate = reopened.orElseThrow().panel();
         SFMPanelReopenRecipe recipe = reopened.orElseThrow().recipe();
-{% if features.workspace_panel_metadata %}
+{% if features.dev_explorer_editor %}
         SFMWorkspacePanelMetadata metadata = layout.metadata(panelId);
 {% endif %}
         return submit(panelId, new SFMWorkspacePanelIntent.OpenToSide(
                 side,
                 duplicate,
-{% if features.workspace_panel_metadata %}
+{% if features.dev_explorer_editor %}
                 metadata == null ? SFMWorkspacePanelMetadata.ordinary() : metadata,
 {% endif %}
                 recipe));
     }
 {% endif %}
-{% if features.workspace_directional_resize %}
+{% if features.dev_119 %}
 
     public boolean canResizePanel(SFMWorkspacePanelId panelId, SFMWorkspaceSide side) {
         if (this.width <= 0 || this.height <= 0) return false;
@@ -882,7 +882,7 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
                 MINIMUM_PANEL_PIXELS);
     }
 {% endif %}
-{% if features.workspace_directional_resize %}
+{% if features.dev_119 %}
 
     public SFMWorkspacePanelIntentResult resizePanel(
             SFMWorkspacePanelId panelId,
@@ -900,14 +900,14 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
         return SFMWorkspacePanelIntentResult.APPLIED;
     }
 {% endif %}
-{% if features.workspace_panel_reopening %}
+{% if features.dev_119 %}
 
     public Optional<SFMPanelReopenRecipe> reopenRecipe(SFMWorkspacePanelId panelId) {
         SFMScreenPanel panel = layout.panel(panelId);
         return panel == null ? Optional.empty() : reopenRecipes.recipeFor(panel);
     }
 {% endif %}
-{% if features.workspace_panel_reopening %}
+{% if features.dev_119 %}
 
     /** Replaces reconstruction metadata after a panel changes its typed source address. */
     public boolean setPanelReopenRecipe(
@@ -921,7 +921,7 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
         return true;
     }
 {% endif %}
-{% if features.workspace_panel_metadata %}
+{% if features.dev_explorer_editor %}
 
     public boolean setFocusedGuiScale(@Nullable Integer scale) {
         boolean changed = layout.setFocusedGuiScale(scale);
@@ -929,7 +929,7 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
         return changed;
     }
 {% endif %}
-{% if features.workspace_panel_metadata %}
+{% if features.dev_explorer_editor %}
 
     public boolean setPanelGuiScale(SFMWorkspacePanelId panelId, @Nullable Integer scale) {
         boolean changed = layout.setGuiScale(panelId, scale);
@@ -937,14 +937,14 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
         return changed;
     }
 {% endif %}
-{% if features.workspace_stack_controls %}
+{% if features.dev_explorer_editor %}
 
     public List<SFMWorkspaceLayout.PanelEntry> panelSlotEntries(SFMWorkspacePanelId panelId) {
         return layout.slotEntries(panelId);
     }
 {% endif %}
-{% if features.workspace_lifecycle %}
-{% if features.workspace_stack_controls %}
+{% if features.dev_119 %}
+{% if features.dev_explorer_editor %}
 
     /** Captures one pane, including exact panel object identities and close-risk counts. */
     public Optional<SFMWorkspacePaneCloseCapture> capturePaneClose(SFMWorkspacePanelId panelId) {
@@ -963,8 +963,8 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
     }
 {% endif %}
 {% endif %}
-{% if features.workspace_lifecycle %}
-{% if features.workspace_stack_controls %}
+{% if features.dev_119 %}
+{% if features.dev_explorer_editor %}
 
     /** True only while every captured id still denotes the exact same pane member and state. */
     public boolean matchesPaneCloseCapture(SFMWorkspacePaneCloseCapture capture) {
@@ -983,8 +983,8 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
     }
 {% endif %}
 {% endif %}
-{% if features.workspace_lifecycle %}
-{% if features.workspace_stack_controls %}
+{% if features.dev_119 %}
+{% if features.dev_explorer_editor %}
 
     /** Atomically validates and removes every entry in one captured pane. */
     public SFMWorkspacePanelIntentResult closePane(SFMWorkspacePaneCloseCapture capture) {
@@ -994,15 +994,15 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
             if (!layout.remove(entry.id())) return SFMWorkspacePanelIntentResult.UNAVAILABLE;
         }
         for (SFMWorkspacePaneCloseCapture.EntryWitness entry : entries) {
-{% if features.workspace_widget_hosts %}
+{% if features.dev_119 %}
             entry.panel().widgetHost().ifPresent(SFMPanelWidgetHost::closed);
 {% endif %}
             entry.panel().closed();
             openedPanels.remove(entry.id());
-{% if features.workspace_lifecycle %}
+{% if features.dev_119 %}
             openedPanelInstances.remove(entry.id());
 {% endif %}
-{% if features.workspace_panel_reopening %}
+{% if features.dev_119 %}
             reopenRecipes.remove(entry.panel());
 {% endif %}
         }
@@ -1012,8 +1012,8 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
     }
 {% endif %}
 {% endif %}
-{% if features.workspace_lifecycle %}
-{% if features.workspace_stack_controls %}
+{% if features.dev_119 %}
+{% if features.dev_explorer_editor %}
 
     private SFMWorkspacePaneCloseSummary paneCloseSummary(
             List<SFMWorkspaceLayout.PanelEntry> entries
@@ -1025,7 +1025,7 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
             SFMPanelCloseState state = entry.panel().closeState();
             if (state.dirty()) dirty++;
             if (state.readOnly()) readOnly++;
-{% if features.workspace_panel_reopening %}
+{% if features.dev_119 %}
             if (reopenRecipes.contains(entry.panel())) recoverable++;
 {% endif %}
         }
@@ -1039,7 +1039,7 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
     }
 {% endif %}
 {% endif %}
-{% if features.workspace_stack_controls %}
+{% if features.dev_explorer_editor %}
 
     public boolean rotateVisibleContent(int direction) {
         boolean changed = layout.rotateVisibleContent(direction);
@@ -1047,7 +1047,7 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
         return changed;
     }
 {% endif %}
-{% if features.workspace_stack_controls %}
+{% if features.dev_explorer_editor %}
 
     public boolean rotateVisibleScale(int direction) {
         boolean changed = layout.rotateVisibleScale(direction);
@@ -1055,23 +1055,23 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
         return changed;
     }
 {% endif %}
-{% if features.inspection_workspace or features.workspace_focus_tracking or features.workspace_panel_actions or features.workspace_stack_controls %}
+{% if features.inspection_workspace or features.dev_119 or features.dev_explorer_editor %}
 
     public List<SFMWorkspaceLayout.PanelEntry> visiblePanelEntries() {
-{% if features.workspace_panel_metadata or features.workspace_stack_controls or features.workspace_dividers or features.workspace_directional_resize or features.workspace_layout_focus_fix %}
+{% if features.dev_explorer_editor or features.dev_119 %}
         return layout.visiblePanels();
 {% else %}
         return layout.panels();
 {% endif %}
     }
 {% endif %}
-{% if features.workspace_stack_controls %}
+{% if features.dev_explorer_editor %}
 
     public List<SFMWorkspaceLayout.PanelEntry> focusedSlotEntries() {
         return layout.focusedSlotEntries();
     }
 {% endif %}
-{% if features.workspace_focus_tracking %}
+{% if features.dev_119 %}
 
     /**
      * Returns the newest still-current panel identity matching {@code predicate}.
@@ -1092,7 +1092,7 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
                 continue;
             }
             if (witness.id().equals(excluded) || !predicate.test(current)) continue;
-{% if features.workspace_panel_metadata %}
+{% if features.dev_explorer_editor %}
             SFMWorkspaceLayout.PanelEntry entry = layout.entry(witness.id());
 {% else %}
             SFMWorkspaceLayout.PanelEntry entry = layout.panels().stream()
@@ -1103,7 +1103,7 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
         return Optional.empty();
     }
 {% endif %}
-{% if features.workspace_panel_entry_controls %}
+{% if features.dev_119 %}
 
     /** Last painted numbered-entry geometry in unscaled workspace GUI coordinates. */
     public List<SFMPanelEntryAffordanceLayout.HitRegion> panelEntryHitRegions() {
@@ -1123,7 +1123,7 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
     public SFMWorkspacePanelId focusedPanelId() {
         return layout.focusedPanel();
     }
-{% if features.workspace_focus_tracking or features.workspace_keyboard_context or features.context_actions %}
+{% if features.dev_119 %}
 
     /** Current keyboard-focus revision without forcing a full context capture. */
     public long keyboardFocusGeneration() {
@@ -1131,22 +1131,22 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
         return keyboardFocusRevision;
     }
 {% endif %}
-{% if features.inspection_workspace or features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% if features.inspection_workspace or features.dev_119 %}
 
     /** Exact visible panel targeted by focused-panel actions. */
     public @Nullable SFMScreenPanel focusedPanelInstance() {
         return layout.panel(layout.focusedPanel());
     }
 {% endif %}
-{% if features.inspection_workspace or features.workspace_focus_tracking or features.workspace_panel_actions or features.workspace_panel_reopening or features.workspace_toast_path_actions %}
-{% if features.inspection_workspace or features.workspace_focus_tracking or features.workspace_panel_actions or features.workspace_panel_reopening or features.workspace_notifications %}
+{% if features.inspection_workspace or features.dev_119 %}
+{% if features.inspection_workspace or features.dev_119 %}
 
     public @Nullable SFMScreenPanel panelInstance(SFMWorkspacePanelId panelId) {
         return layout.panel(panelId);
     }
 {% endif %}
 {% endif %}
-{% if features.workspace_panel_metadata %}
+{% if features.dev_explorer_editor %}
 
     /** Host-owned metadata for an exact panel entry, including preview ownership. */
     public @Nullable SFMWorkspacePanelMetadata panelMetadata(SFMWorkspacePanelId panelId) {
@@ -1157,14 +1157,14 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
     public List<SFMScreenPanel> panels() {
         return layout.panels().stream().map(SFMWorkspaceLayout.PanelEntry::panel).toList();
     }
-{% if features.context_actions %}
+{% if features.dev_119 %}
 
     /** Captures every relevant visible panel independently; hidden tab entries are not guessed into context. */
     public SFMContextSnapshot contextSnapshot() {
         observeWorkspaceFocus();
         contextCaptureGeneration = incrementContextGeneration(contextCaptureGeneration);
         return captureVisibleContext(
-{% if features.workspace_panel_metadata or features.workspace_stack_controls or features.workspace_dividers or features.workspace_directional_resize or features.workspace_layout_focus_fix %}
+{% if features.dev_explorer_editor or features.dev_119 %}
                 layout.visiblePanels(),
 {% else %}
                 layout.panels(),
@@ -1176,7 +1176,7 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
         );
     }
 {% endif %}
-{% if features.context_actions %}
+{% if features.dev_119 %}
 
     /** Pure snapshot assembly seam shared by the live screen and headless contract tests. */
     static SFMContextSnapshot captureVisibleContext(
@@ -1207,7 +1207,7 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
     public List<SFMWorkspacePanelId> panelIds() {
         return layout.panels().stream().map(SFMWorkspaceLayout.PanelEntry::id).toList();
     }
-{% if features.workspace_stack_controls or features.workspace_dividers %}
+{% if features.dev_explorer_editor or features.dev_119 %}
 
     public Optional<SFMWorkspaceStackId> panelStackId(SFMWorkspacePanelId panelId) {
         return layout.stackId(panelId);
@@ -1217,7 +1217,7 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
     public @Nullable SFMScreenPanelBounds panelBounds(SFMWorkspacePanelId panelId) {
         return panelBounds.get(panelId);
     }
-{% if features.workspace_screen_diagnostics %}
+{% if features.dev_119 %}
 
     @Override
     public List<String> screenDiagnostics() {
@@ -1235,7 +1235,7 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
             diagnostics.add(prefix + "title=" + entry.panel().title().getString());
             diagnostics.add(prefix + "bounds=" + panelBounds(entry.id()));
             diagnostics.add(prefix + "content-bounds=" + panelContentBounds(entry.id()));
-{% if features.workspace_stack_controls or features.workspace_dividers %}
+{% if features.dev_explorer_editor or features.dev_119 %}
             diagnostics.add(prefix + "stack=" + panelStackId(entry.id()).map(Object::toString).orElse("none"));
 {% endif %}
             diagnostics.add(prefix + "focused=" + entry.id().equals(focusedPanelId()));
@@ -1243,24 +1243,24 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
         return List.copyOf(diagnostics);
     }
 {% endif %}
-{% if features.workspace_panel_metadata or features.workspace_widget_hosts or features.workspace_panel_measurement or features.workspace_screen_diagnostics %}
+{% if features.dev_explorer_editor or features.dev_119 %}
 
     /** Returns the logical content allocation after applying the entry's render scale. */
     public @Nullable SFMScreenPanelBounds panelContentBounds(SFMWorkspacePanelId panelId) {
-{% if features.workspace_panel_metadata %}
+{% if features.dev_explorer_editor %}
         SFMWorkspaceLayout.PanelEntry entry = layout.entry(panelId);
 {% else %}
         SFMWorkspaceLayout.PanelEntry entry = layout.panels().stream()
                 .filter(candidate -> candidate.id().equals(panelId)).findFirst().orElse(null);
 {% endif %}
-{% if features.workspace_panel_metadata or features.workspace_widget_hosts or features.workspace_panel_measurement %}
+{% if features.dev_explorer_editor or features.dev_119 %}
         return entry == null ? null : contentBounds(entry);
 {% else %}
         return entry == null ? null : contentBounds(panelId);
 {% endif %}
     }
 {% endif %}
-{% if features.workspace_dividers %}
+{% if features.dev_119 %}
 
     public List<SFMWorkspaceDivider> dividerDescriptions() {
         if (this.width <= 0 || this.height <= 0) return List.of();
@@ -1271,7 +1271,7 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
                 MINIMUM_PANEL_PIXELS);
     }
 {% endif %}
-{% if features.workspace_dividers %}
+{% if features.dev_119 %}
 
     /** Logical and physical rectangles are exposed together for automation evidence. */
     public List<SFMWorkspaceDividerView> dividerViews() {
@@ -1287,7 +1287,7 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
                 .toList();
     }
 {% endif %}
-{% if features.workspace_dividers %}
+{% if features.dev_119 %}
 
     public SFMWorkspaceDividerInteraction.Snapshot dividerInteractionSnapshot() {
         SFMWorkspaceDividerInteraction interaction = dividerInteraction;
@@ -1306,7 +1306,7 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
                 : interaction.snapshot();
     }
 {% endif %}
-{% if features.workspace_dividers %}
+{% if features.dev_119 %}
 
     public SFMWorkspaceDividerResizeResult resizeDividers(SFMWorkspaceResizeDividersIntent intent) {
         if (this.width <= 0 || this.height <= 0) {
@@ -1338,11 +1338,11 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
             SFMWorkspacePanelId source,
             SFMWorkspacePanelIntent intent
     ) {
-{% if features.workspace_panel_reopening %}
+{% if features.dev_119 %}
         @Nullable SFMPanelReopenRecipe insertedRecipe = null;
         if (intent instanceof SFMWorkspacePanelIntent.OpenToSide open) {
             insertedRecipe = open.reopenRecipe();
-{% if features.workspace_stack_controls %}
+{% if features.dev_explorer_editor %}
         } else if (intent instanceof SFMWorkspacePanelIntent.OpenAsTab open) {
             insertedRecipe = open.reopenRecipe();
 {% endif %}
@@ -1351,28 +1351,28 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
         SFMWorkspacePanelIntentDispatcher.Outcome outcome =
                 SFMWorkspacePanelIntentDispatcher.apply(layout, source, intent);
         if (outcome.result() != SFMWorkspacePanelIntentResult.APPLIED) return outcome.result();
-{% if features.workspace_stack_controls %}
+{% if features.dev_explorer_editor %}
         if (outcome.moved()) {
             refreshLayout(true);
             return SFMWorkspacePanelIntentResult.APPLIED;
         }
 {% endif %}
         if (outcome.inserted() != null) {
-{% if features.workspace_panel_reopening %}
+{% if features.dev_119 %}
             registerReopenRecipe(layout.panel(outcome.inserted()), insertedRecipe);
 {% endif %}
             refreshLayout(true);
             return SFMWorkspacePanelIntentResult.APPLIED;
         }
-{% if features.workspace_widget_hosts %}
+{% if features.dev_119 %}
         outcome.removedPanel().widgetHost().ifPresent(SFMPanelWidgetHost::closed);
 {% endif %}
         outcome.removedPanel().closed();
         openedPanels.remove(outcome.removed());
-{% if features.workspace_lifecycle %}
+{% if features.dev_119 %}
         openedPanelInstances.remove(outcome.removed());
 {% endif %}
-{% if features.workspace_panel_reopening %}
+{% if features.dev_119 %}
         reopenRecipes.remove(outcome.removedPanel());
 {% endif %}
         if (layout.panels().isEmpty()) {
@@ -1382,14 +1382,14 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
         }
         return SFMWorkspacePanelIntentResult.APPLIED;
     }
-{% if features.workspace_panel_measurement %}
+{% if features.dev_119 %}
 
     @Override
     public Optional<SFMWorkspacePanelMetrics> measure(
             SFMWorkspacePanelId source,
             SFMScreenPanelBounds logicalBounds
     ) {
-{% if features.workspace_panel_metadata %}
+{% if features.dev_explorer_editor %}
         SFMWorkspaceLayout.PanelEntry entry = layout.entry(source);
 {% else %}
         SFMWorkspaceLayout.PanelEntry entry = layout.panels().stream()
@@ -1407,7 +1407,7 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
                 guiContent.x(),
                 guiContent.y(),
                 panelScale,
-{% if features.workspace_panel_metadata %}
+{% if features.dev_explorer_editor %}
                 entry.metadata().guiScaleOverride() == null ? 0 : entry.metadata().guiScaleOverride(),
 {% else %}
                 0,
@@ -1419,7 +1419,7 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
         ));
     }
 {% endif %}
-{% if features.workspace_panel_lookup %}
+{% if features.dev_119 %}
 
     @Override
     public Optional<SFMScreenPanel> panel(SFMWorkspacePanelId panelId) {
@@ -1429,24 +1429,24 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
 
     @Override
     protected void init() {
-{% if features.workspace_dividers %}
+{% if features.dev_119 %}
         disposeDividerInteraction();
 {% endif %}
-{% if features.workspace_panel_move_gestures %}
+{% if features.dev_119 %}
         disposePanelMoveInteraction();
 {% endif %}
-{% if features.workspace_notifications %}
+{% if features.dev_119 %}
         workspaceToastHitRegions = List.of();
 {% endif %}
-{% if features.workspace_panel_entry_controls %}
+{% if features.dev_119 %}
         panelEntryHitRegions = List.of();
 {% endif %}
-{% if features.workspace_notifications %}
+{% if features.dev_119 %}
         capturedWorkspaceToastPointer = null;
 {% endif %}
         super.init();
         refreshLayout(true);
-{% if features.workspace_dividers %}
+{% if features.dev_119 %}
         if (this.minecraft != null) {
             dividerInteraction = new SFMWorkspaceDividerInteraction(
                     new SFMWorkspaceDividerInteraction.Host() {
@@ -1483,11 +1483,11 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
                     SFMWorkspaceGlfwCursorHost.live(this.minecraft.getWindow().getWindow()));
         }
 {% endif %}
-{% if features.workspace_panel_move_gestures %}
+{% if features.dev_119 %}
         panelMoveInteraction = createPanelMoveInteraction();
 {% endif %}
     }
-{% if features.workspace_lifecycle or features.workspace_stack_controls or features.workspace_dividers or features.workspace_directional_resize or features.workspace_widget_hosts or features.workspace_panel_metadata or features.context_actions or features.workspace_focus_tracking or features.workspace_keyboard_context or features.workspace_panel_entry_controls or features.workspace_panel_measurement %}
+{% if features.dev_119 or features.dev_explorer_editor %}
 
     private void refreshLayout(boolean notifyPanels) {
         refreshLayout(notifyPanels, true);
@@ -1510,61 +1510,61 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
         }
     }
 {% endif %}
-{% if features.workspace_lifecycle or features.workspace_stack_controls or features.workspace_dividers or features.workspace_directional_resize or features.workspace_widget_hosts or features.workspace_panel_metadata or features.context_actions or features.workspace_focus_tracking or features.workspace_keyboard_context or features.workspace_panel_entry_controls or features.workspace_panel_measurement %}
+{% if features.dev_119 or features.dev_explorer_editor %}
 
     private void refreshLayout(boolean notifyPanels, boolean recomposePanelGroup) {
-{% if features.context_actions %}
+{% if features.dev_119 %}
         contextWorkspaceRevision = incrementContextGeneration(contextWorkspaceRevision);
 {% endif %}
-{% if features.workspace_panel_entry_controls %}
+{% if features.dev_119 %}
         panelEntryHitRegions = List.of();
 {% endif %}
         if (panelGroup != null && recomposePanelGroup) {
             layout.recompose(panelGroup.layout(new SFMScreenPanelBounds(0, 0, this.width, this.height)));
             panelGroupRevision = panelGroup.revision();
         }
-{% if features.workspace_dividers %}
+{% if features.dev_119 %}
         if (dividerInteraction != null) dividerInteraction.synchronizeLayoutRevision();
 {% endif %}
         panelBounds = layout.bounds(new SFMScreenPanelBounds(0, 0, this.width, this.height), DIVIDER_WIDTH);
-{% if features.workspace_widget_hosts %}
+{% if features.dev_119 %}
         synchronizeWidgetHostActivation();
 {% endif %}
-{% if features.workspace_focus_tracking or features.workspace_keyboard_context or features.context_actions %}
+{% if features.dev_119 %}
         observeWorkspaceFocus();
 {% endif %}
         if (!notifyPanels || this.minecraft == null) return;
-{% if features.workspace_stack_controls %}
+{% if features.dev_explorer_editor %}
         // A hidden stack entry remains a live panel. Closing it here destroys
         // panel-local state (notably its PTY and selected transport) merely
         // because another entry became visible in the same slot. Panels close
         // only when removed from the layout or when the workspace itself closes.
 {% endif %}
-{% if features.workspace_panel_metadata or features.workspace_stack_controls or features.workspace_dividers or features.workspace_directional_resize or features.workspace_layout_focus_fix %}
+{% if features.dev_explorer_editor or features.dev_119 %}
         for (SFMWorkspaceLayout.PanelEntry entry : layout.visiblePanels()) {
 {% else %}
         for (SFMWorkspaceLayout.PanelEntry entry : layout.panels()) {
 {% endif %}
             if (openedPanels.contains(entry.id())) {
-{% if features.workspace_lifecycle %}
+{% if features.dev_119 %}
                 SFMScreenPanel opened = openedPanelInstances.get(entry.id());
                 if (opened != entry.panel()) {
                     if (opened != null) {
-{% if features.workspace_widget_hosts %}
+{% if features.dev_119 %}
                         opened.widgetHost().ifPresent(SFMPanelWidgetHost::closed);
 {% endif %}
                         opened.closed();
                     }
                     openPanel(entry.id(), entry.panel());
                 } else {
-{% if features.workspace_panel_metadata or features.workspace_widget_hosts or features.workspace_panel_measurement %}
+{% if features.dev_explorer_editor or features.dev_119 %}
                     entry.panel().resized(this.minecraft, contentBounds(entry));
 {% else %}
                     entry.panel().resized(this.minecraft, contentBounds(entry.id()));
 {% endif %}
                 }
 {% else %}
-{% if features.workspace_panel_metadata or features.workspace_widget_hosts or features.workspace_panel_measurement %}
+{% if features.dev_explorer_editor or features.dev_119 %}
                 entry.panel().resized(this.minecraft, contentBounds(entry));
 {% else %}
                 entry.panel().resized(this.minecraft, contentBounds(entry.id()));
@@ -1576,13 +1576,13 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
         }
     }
 {% endif %}
-{% if features.workspace_dividers or features.workspace_directional_resize %}
+{% if features.dev_119 %}
 
     private SFMScreenPanelBounds workspaceViewport() {
         return new SFMScreenPanelBounds(0, 0, Math.max(0, this.width), Math.max(0, this.height));
     }
 {% endif %}
-{% if features.workspace_dividers %}
+{% if features.dev_119 %}
 
     private void disposeDividerInteraction() {
         SFMWorkspaceDividerInteraction interaction = dividerInteraction;
@@ -1590,7 +1590,7 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
         if (interaction != null) interaction.close();
     }
 {% endif %}
-{% if features.workspace_panel_move_gestures %}
+{% if features.dev_119 %}
 
     private void disposePanelMoveInteraction() {
         SFMWorkspacePanelMoveInteraction interaction = panelMoveInteraction;
@@ -1598,7 +1598,7 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
         if (interaction != null) interaction.cancel();
     }
 {% endif %}
-{% if features.context_actions %}
+{% if features.dev_119 %}
 
     private static long incrementContextGeneration(long value) {
         return value == Long.MAX_VALUE ? value : value + 1;
@@ -1606,22 +1606,22 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
 {% endif %}
 
     private void openPanel(SFMWorkspacePanelId id, SFMScreenPanel panel) {
-{% if features.workspace_panel_metadata or features.workspace_widget_hosts or features.workspace_panel_measurement %}
+{% if features.dev_explorer_editor or features.dev_119 %}
         SFMWorkspaceLayout.PanelEntry entry = layout.panels().stream()
                 .filter(candidate -> candidate.id().equals(id))
                 .findFirst().orElseThrow();
 {% endif %}
-{% if features.workspace_panel_metadata or features.workspace_widget_hosts or features.workspace_panel_measurement %}
+{% if features.dev_explorer_editor or features.dev_119 %}
         panel.opened(this.minecraft, contentBounds(entry), new SFMWorkspacePanelContext(id, this));
 {% else %}
         panel.opened(this.minecraft, contentBounds(id), new SFMWorkspacePanelContext(id, this));
 {% endif %}
         openedPanels.add(id);
-{% if features.workspace_lifecycle %}
+{% if features.dev_119 %}
         openedPanelInstances.put(id, panel);
 {% endif %}
     }
-{% if features.workspace_panel_reopening %}
+{% if features.dev_119 %}
 
     private void registerReopenRecipe(
             @Nullable SFMScreenPanel panel,
@@ -1634,30 +1634,30 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
     @Override
     public void tick() {
         if (panelGroup != null && panelGroupRevision != panelGroup.revision()) refreshLayout(true);
-{% if features.workspace_dividers %}
+{% if features.dev_119 %}
         if (dividerInteraction != null && this.minecraft != null
                 && GLFW.glfwGetWindowAttrib(
                 this.minecraft.getWindow().getWindow(), GLFW.GLFW_FOCUSED) != GLFW.GLFW_TRUE) {
             dividerInteraction.focusLost();
-{% if features.workspace_panel_move_gestures %}
+{% if features.dev_119 %}
             if (panelMoveInteraction != null) panelMoveInteraction.cancel();
 {% endif %}
         }
 {% endif %}
-{% if features.workspace_panel_metadata or features.workspace_stack_controls or features.workspace_dividers or features.workspace_directional_resize or features.workspace_layout_focus_fix %}
+{% if features.dev_explorer_editor or features.dev_119 %}
         for (SFMWorkspaceLayout.PanelEntry entry : layout.visiblePanels()) entry.panel().tick();
 {% else %}
         for (SFMWorkspaceLayout.PanelEntry entry : layout.panels()) entry.panel().tick();
 {% endif %}
-{% if features.java_symbols %}
+{% if features.dev_119 %}
         ca.teamdman.sfm.client.symbol.SFMFindReferencesController.tickProduction(this);
 {% endif %}
-{% if features.workspace_notifications or features.workspace_toast_actions %}
+{% if features.dev_119 %}
         toastQueue().tick();
 {% endif %}
     }
-{% if features.workspace_notifications %}
-{% if features.workspace_panel_metadata %}
+{% if features.dev_119 %}
+{% if features.dev_explorer_editor %}
 
     /** Shows the current panel scale without permanently occupying panel space. */
     public void showGuiScaleToast(@Nullable Integer override, int inheritedScale, boolean shake) {
@@ -1672,21 +1672,21 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
     }
 {% endif %}
 {% endif %}
-{% if features.workspace_notifications %}
+{% if features.dev_119 %}
 
     /** Shared status surface for producers that intentionally replace the generic status lane. */
     public SFMWorkspaceToastQueue.ToastId showWorkspaceToast(Component message, boolean shake) {
         return showWorkspaceToast("sfm:workspace-status", message, shake);
     }
 {% endif %}
-{% if features.inspection_workspace or features.workspace_lifecycle or features.workspace_notifications or features.workspace_panel_actions %}
+{% if features.inspection_workspace or features.dev_119 %}
 
     public boolean isClosing() {
         return closing;
     }
 {% endif %}
-{% if features.workspace_notifications %}
-{% if features.workspace_toast_actions %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
 
     /** Explicit producer-supplied canonical actions, never commands parsed from notification text. */
     public SFMWorkspaceToastQueue.ToastId showWorkspaceToast(
@@ -1701,7 +1701,7 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
     }
 {% endif %}
 {% endif %}
-{% if features.workspace_notifications %}
+{% if features.dev_119 %}
 
     /** Publishes or replaces one producer-owned status lane while retaining other queued messages. */
     public SFMWorkspaceToastQueue.ToastId showWorkspaceToast(
@@ -1720,7 +1720,7 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
         return id;
     }
 {% endif %}
-{% if features.workspace_notifications %}
+{% if features.dev_119 %}
 
     private Map<SFMWorkspaceToastQueue.ToastId, SFMWorkspaceToastContent> toastContents() {
         if (workspaceToastContents == null) workspaceToastContents = new java.util.HashMap<>();
@@ -1728,8 +1728,8 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
         return workspaceToastContents;
     }
 {% endif %}
-{% if features.workspace_notifications %}
-{% if features.workspace_toast_path_actions %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
 
     public List<SFMPath> workspaceToastPaths(SFMWorkspaceToastQueue.ToastId id) {
         SFMWorkspaceToastContent content = toastContents().get(id);
@@ -1737,7 +1737,7 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
     }
 {% endif %}
 {% endif %}
-{% if features.workspace_notifications %}
+{% if features.dev_119 %}
 
     /** Extra information belongs to the exact toast, never its replacement lane. */
     public void attachWorkspaceToastDetails(SFMWorkspaceToastQueue.ToastId id, String details) {
@@ -1745,13 +1745,13 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
         if (content != null) toastContents().put(id, content.withDetails(details));
     }
 {% endif %}
-{% if features.workspace_notifications %}
+{% if features.dev_119 %}
 
     public boolean copyWorkspaceToastDetails(SFMWorkspaceToastQueue.ToastId id) {
         return minecraft != null && copyWorkspaceToastDetails(id, this::writeVerifiedClipboard);
     }
 {% endif %}
-{% if features.workspace_notifications %}
+{% if features.dev_119 %}
 
     boolean copyWorkspaceToastDetails(SFMWorkspaceToastQueue.ToastId id, Consumer<String> clipboard) {
         var content = toastContents().get(id);
@@ -1762,16 +1762,16 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
         return true;
     }
 {% endif %}
-{% if features.workspace_notifications %}
-{% if features.workspace_toast_path_actions %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
 
     public boolean copyWorkspaceToastPath(SFMWorkspaceToastQueue.ToastId id, int index) {
         return minecraft != null && copyWorkspaceToastPath(id, index, this::writeVerifiedClipboard);
     }
 {% endif %}
 {% endif %}
-{% if features.workspace_notifications %}
-{% if features.workspace_toast_path_actions %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
 
     boolean copyWorkspaceToastPath(SFMWorkspaceToastQueue.ToastId id, int index, Consumer<String> clipboard) {
         List<SFMPath> paths = workspaceToastPaths(id);
@@ -1783,20 +1783,20 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
     }
 {% endif %}
 {% endif %}
-{% if features.workspace_notifications %}
+{% if features.dev_119 %}
 
     /** Publishes into the bounded clipboard-confirmation lane without replacing workspace status. */
     public SFMWorkspaceToastQueue.ToastId showClipboardCopyConfirmation(Component message) {
         return showWorkspaceToast(COPY_CONFIRMATION_TOAST_KEY, message, false);
     }
 {% endif %}
-{% if features.workspace_notifications or features.workspace_toast_actions %}
+{% if features.dev_119 %}
 
     public List<SFMWorkspaceToastQueue.ToastId> activeWorkspaceToastIds() {
         return toastQueue().activeIds();
     }
 {% endif %}
-{% if features.workspace_notifications %}
+{% if features.dev_119 %}
 
     public Optional<SFMWorkspaceToastQueue.Snapshot> workspaceToastSnapshot(
             SFMWorkspaceToastQueue.ToastId id
@@ -1804,13 +1804,13 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
         return toastQueue().snapshot(id);
     }
 {% endif %}
-{% if features.workspace_notifications %}
+{% if features.dev_119 %}
 
     public Optional<SFMWorkspaceToastQueue.Snapshot> latestWorkspaceToast() {
         return toastQueue().latestSnapshot();
     }
 {% endif %}
-{% if features.workspace_notifications %}
+{% if features.dev_119 %}
 
     /**
      * Returns the last painted hit target for one live toast. The surface is
@@ -1829,21 +1829,21 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
                 .findFirst();
     }
 {% endif %}
-{% if features.workspace_notifications %}
+{% if features.dev_119 %}
 
     public boolean copyWorkspaceToast(SFMWorkspaceToastQueue.ToastId id) {
         if (this.minecraft == null) return false;
         return copyWorkspaceToast(id, this::writeVerifiedClipboard);
     }
 {% endif %}
-{% if features.workspace_notifications %}
+{% if features.dev_119 %}
 
     private void writeVerifiedClipboard(String text) {
         verifyClipboardWrite(text, minecraft.keyboardHandler::setClipboard,
                 minecraft.keyboardHandler::getClipboard);
     }
 {% endif %}
-{% if features.workspace_notifications %}
+{% if features.dev_119 %}
 
     static void verifyClipboardWrite(String text, Consumer<String> writer,
                                      java.util.function.Supplier<String> reader) {
@@ -1854,7 +1854,7 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
                 "The system clipboard could not be verified");
     }
 {% endif %}
-{% if features.workspace_notifications %}
+{% if features.dev_119 %}
 
     private boolean tryClipboardWrite(SFMWorkspaceToastQueue.ToastId id, String text,
                                       Consumer<String> writer) {
@@ -1869,7 +1869,7 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
         }
     }
 {% endif %}
-{% if features.workspace_notifications %}
+{% if features.dev_119 %}
 
     boolean copyWorkspaceToast(
             SFMWorkspaceToastQueue.ToastId id,
@@ -1893,7 +1893,7 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
         return true;
     }
 {% endif %}
-{% if features.workspace_notifications or features.workspace_toast_actions %}
+{% if features.dev_119 %}
 
     public SFMWorkspaceToastQueue.MutationResult stopWorkspaceToastTimer(
             SFMWorkspaceToastQueue.ToastId id
@@ -1901,7 +1901,7 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
         return toastQueue().pin(id);
     }
 {% endif %}
-{% if features.workspace_notifications or features.workspace_toast_actions %}
+{% if features.dev_119 %}
 
     public SFMWorkspaceToastQueue.MutationResult resumeWorkspaceToastTimer(
             SFMWorkspaceToastQueue.ToastId id
@@ -1909,7 +1909,7 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
         return toastQueue().resume(id);
     }
 {% endif %}
-{% if features.workspace_notifications or features.workspace_toast_actions %}
+{% if features.dev_119 %}
 
     public SFMWorkspaceToastQueue.MutationResult dismissWorkspaceToast(
             SFMWorkspaceToastQueue.ToastId id
@@ -1922,7 +1922,7 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
     public boolean isPauseScreen() {
         return true;
     }
-{% if features.workspace_panel_entry_controls or features.workspace_notifications %}
+{% if features.dev_119 %}
 
     @Override
     public Component getNarrationMessage() {
@@ -1930,7 +1930,7 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
         Component narration = focused == null
                 ? Component.literal("Empty SFM workspace")
                 : Component.literal("SFM workspace. Focused panel: ").append(focused.narration());
-{% if features.workspace_panel_entry_controls %}
+{% if features.dev_119 %}
         List<SFMWorkspaceLayout.PanelEntry> focusedPane = layout.focusedSlotEntries();
         if (focusedPane.size() > 1) {
             int focusedIndex = 0;
@@ -1944,7 +1944,7 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
         }
 {% endif %}
         if (dropFeedback != null) narration = narration.copy().append(Component.literal(". ")).append(dropFeedback);
-{% if features.workspace_notifications %}
+{% if features.dev_119 %}
         Optional<SFMWorkspaceToastQueue.Snapshot> toast = latestWorkspaceToast();
         if (toast.isPresent()) {
             SFMWorkspaceToastQueue.Snapshot snapshot = toast.orElseThrow();
@@ -1967,7 +1967,7 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
         return dropFeedback == null ? narration : narration.copy().append(Component.literal(". ")).append(dropFeedback);
     }
 {% endif %}
-{% if features.workspace_widget_hosts %}
+{% if features.dev_119 %}
 
     @Override
     @MCVersionDependentBehaviour
@@ -1984,13 +1984,13 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
     public void onClose() {
         if (closing) return;
         closing = true;
-{% if features.workspace_dividers %}
+{% if features.dev_119 %}
         disposeDividerInteraction();
 {% endif %}
-{% if features.workspace_panel_move_gestures %}
+{% if features.dev_119 %}
         disposePanelMoveInteraction();
 {% endif %}
-{% if features.workspace_widget_hosts %}
+{% if features.dev_119 %}
         for (SFMWorkspaceLayout.PanelEntry entry : layout.allPanels()) {
             entry.panel().widgetHost().ifPresent(SFMPanelWidgetHost::closed);
             entry.panel().closed();
@@ -1999,43 +1999,43 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
         for (SFMWorkspaceLayout.PanelEntry entry : layout.allPanels()) entry.panel().closed();
 {% endif %}
         openedPanels.clear();
-{% if features.workspace_lifecycle %}
+{% if features.dev_119 %}
         openedPanelInstances.clear();
 {% endif %}
-{% if features.workspace_panel_reopening %}
+{% if features.dev_119 %}
         reopenRecipes.clear();
 {% endif %}
-{% if features.workspace_notifications or features.workspace_toast_actions %}
+{% if features.dev_119 %}
         toastQueue().close();
 {% endif %}
-{% if features.workspace_notifications %}
+{% if features.dev_119 %}
         workspaceToastHitRegions = List.of();
 {% endif %}
-{% if features.workspace_panel_entry_controls %}
+{% if features.dev_119 %}
         panelEntryHitRegions = List.of();
 {% endif %}
-{% if features.workspace_notifications %}
+{% if features.dev_119 %}
         capturedWorkspaceToastPointer = null;
 {% endif %}
         SFMScreenChangeHelpers.setScreen(previousScreen);
     }
-{% if features.workspace_dividers or features.workspace_panel_move_gestures or features.java_symbols %}
+{% if features.dev_119 %}
 
     @Override
     public void removed() {
-{% if features.workspace_dividers %}
+{% if features.dev_119 %}
         disposeDividerInteraction();
 {% endif %}
-{% if features.workspace_panel_move_gestures %}
+{% if features.dev_119 %}
         disposePanelMoveInteraction();
 {% endif %}
-{% if features.java_symbols %}
+{% if features.dev_119 %}
         ca.teamdman.sfm.client.symbol.SFMFindReferencesController.workspaceRemovedProduction(this);
 {% endif %}
         super.removed();
     }
 {% endif %}
-{% if features.workspace_panel_metadata or features.workspace_widget_hosts or features.workspace_panel_entry_controls or features.workspace_panel_move_gestures or features.workspace_dividers or features.client_overlay_scenes or features.workspace_notifications or features.workspace_panel_tooltips or features.workspace_stack_controls %}
+{% if features.dev_explorer_editor or features.dev_119 %}
 
     @Override
 {% if targets.mc_1_21_1 %}
@@ -2043,7 +2043,7 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
 {% else %}
     public void render(PoseStack poseStack, int mouseX, int mouseY, float partialTick) {
 {% endif %}
-{% if features.workspace_widget_hosts %}
+{% if features.dev_119 %}
         synchronizeWidgetHostActivation();
 {% endif %}
 {% if targets.mc_1_21_1 %}
@@ -2051,10 +2051,10 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
 {% else %}
         this.renderBackground(poseStack);
 {% endif %}
-{% if features.workspace_panel_entry_controls %}
+{% if features.dev_119 %}
         ArrayList<SFMPanelEntryAffordanceLayout.HitRegion> entryHitRegions = new ArrayList<>();
 {% endif %}
-{% if features.workspace_panel_metadata or features.workspace_stack_controls or features.workspace_dividers or features.workspace_directional_resize or features.workspace_layout_focus_fix %}
+{% if features.dev_explorer_editor or features.dev_119 %}
         for (SFMWorkspaceLayout.PanelEntry entry : layout.visiblePanels()) {
 {% else %}
         for (SFMWorkspaceLayout.PanelEntry entry : layout.panels()) {
@@ -2067,7 +2067,7 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
             fill(poseStack, bounds.x(), bounds.y() + bounds.height() - 1, bounds.x() + bounds.width(), bounds.y() + bounds.height(), border);
             fill(poseStack, bounds.x(), bounds.y(), bounds.x() + 1, bounds.y() + bounds.height(), border);
             fill(poseStack, bounds.x() + bounds.width() - 1, bounds.y(), bounds.x() + bounds.width(), bounds.y() + bounds.height(), border);
-{% if features.workspace_panel_metadata or features.workspace_widget_hosts %}
+{% if features.dev_explorer_editor or features.dev_119 %}
             SFMScreenPanelBounds contentBounds = bounds.inset(1);
             pushWorkspaceScissor(poseStack,
                     contentBounds.x(),
@@ -2093,17 +2093,17 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
             );
             RenderSystem.disableScissor();
 {% endif %}
-{% if features.workspace_panel_entry_controls %}
+{% if features.dev_119 %}
             entryHitRegions.addAll(renderEntryAffordances(poseStack, entry, bounds));
 {% endif %}
         }
-{% if features.workspace_panel_entry_controls %}
+{% if features.dev_119 %}
         panelEntryHitRegions = List.copyOf(entryHitRegions);
 {% endif %}
-{% if features.workspace_panel_move_gestures %}
+{% if features.dev_119 %}
         renderPanelMoveAffordance(poseStack);
 {% endif %}
-{% if features.workspace_dividers %}
+{% if features.dev_119 %}
         renderDividerAffordances(poseStack);
 {% endif %}
         if (dropFeedback != null) {
@@ -2116,7 +2116,7 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
 {% else %}
         super.render(poseStack, mouseX, mouseY, partialTick);
 {% endif %}
-{% if features.client_overlay_scenes %}
+{% if features.dev_119 %}
         // Forge HUD overlays are painted before Screen content. Repaint the
         // declarative passive scene here so a visible FPS overlay is not
         // hidden behind this full-screen workspace.
@@ -2125,20 +2125,20 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
                     poseStack, this.minecraft, this.width, this.height, mouseX, mouseY, partialTick);
         }
 {% endif %}
-{% if features.workspace_notifications %}
+{% if features.dev_119 %}
         renderWorkspaceToasts(poseStack, mouseX, mouseY);
 {% endif %}
-{% if features.workspace_panel_tooltips %}
+{% if features.dev_119 %}
         renderPanelTooltip(poseStack, mouseX, mouseY);
 {% endif %}
-{% if features.workspace_panel_entry_controls %}
+{% if features.dev_119 %}
         renderPanelEntryTooltip(poseStack, mouseX, mouseY);
 {% endif %}
-{% if features.workspace_notifications %}
+{% if features.dev_119 %}
         Style toastStyle = workspaceToastStyleAt(mouseX, mouseY);
         if (toastStyle != null) renderComponentHoverEffect(poseStack, toastStyle, mouseX, mouseY);
 {% endif %}
-{% if features.workspace_dividers %}
+{% if features.dev_119 %}
         if (dividerInteraction != null) dividerInteraction.reassertCursor();
 {% endif %}
     }
@@ -2257,11 +2257,11 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
     }
 {% endcase %}
 {% endif %}
-{% if features.workspace_panel_actions or features.workspace_panel_move_gestures or features.workspace_dividers or features.workspace_widget_hosts %}
+{% if features.dev_119 %}
 
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-{% if features.workspace_panel_move_gestures %}
+{% if features.dev_119 %}
         if (keyCode == GLFW.GLFW_KEY_ESCAPE
                 && panelMoveInteraction != null
                 && panelMoveInteraction.isCaptured()) {
@@ -2269,7 +2269,7 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
             return true;
         }
 {% endif %}
-{% if features.workspace_dividers %}
+{% if features.dev_119 %}
         if (keyCode == GLFW.GLFW_KEY_ESCAPE
                 && dividerInteraction != null
                 && dividerInteraction.isCaptured()) {
@@ -2277,7 +2277,7 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
             return true;
         }
 {% endif %}
-{% if features.workspace_panel_actions %}
+{% if features.dev_119 %}
         boolean control = (modifiers & GLFW.GLFW_MOD_CONTROL) != 0 || Screen.hasControlDown();
         boolean shift = (modifiers & GLFW.GLFW_MOD_SHIFT) != 0 || Screen.hasShiftDown();
         if (panelGroup != null && control && keyCode == GLFW.GLFW_KEY_M) {
@@ -2310,7 +2310,7 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
         }
 {% endif %}
         SFMScreenPanel focused = layout.panel(layout.focusedPanel());
-{% if features.workspace_widget_hosts %}
+{% if features.dev_119 %}
         if (focused != null && focused.widgetHost()
                 .map(host -> host.keyPressed(keyCode, scanCode, modifiers)).orElse(false)) return true;
         if (focused != null && !focused.widgetHostOwnsInput()
@@ -2319,8 +2319,8 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
         if (focused != null && focused.keyPressed(keyCode, scanCode, modifiers)) return true;
 {% endif %}
         if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
-{% if features.workspace_panel_actions %}
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
             SFMCommandPaletteScreen.openChoices(Component.literal("Close SFM workspace"), escapeChoices());
 {% else %}
             onClose();
@@ -2378,7 +2378,7 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
 {% endcase %}
     }
 {% endif %}
-{% if features.workspace_panel_actions %}
+{% if features.dev_119 %}
 
     static boolean isTabIndexShortcut(int keyCode, boolean control, boolean shift, boolean otherModifier) {
         // Modified digit chords belong to panel content (for example editor Fit Width).
@@ -2386,7 +2386,7 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
                 && keyCode >= GLFW.GLFW_KEY_1 && keyCode <= GLFW.GLFW_KEY_9;
     }
 {% endif %}
-{% if features.workspace_panel_actions or features.workspace_toast_actions %}
+{% if features.dev_119 %}
 
     private boolean invokeWorkspaceAction(String actionDraft) {
         String command = "sfm action invoke " + actionDraft;
@@ -2401,25 +2401,25 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
         }
     }
 {% endif %}
-{% if features.workspace_panel_actions %}
+{% if features.dev_119 %}
 
     static List<SFMActionChoice> diagnosticChoices() {
         return diagnosticChoices(null);
     }
 {% endif %}
-{% if features.workspace_panel_actions %}
+{% if features.dev_119 %}
 
     public static List<SFMActionChoice> diagnosticChoices(@Nullable SFMScreenPanel focused) {
         String scene = "sfm:size_display";
         List<SFMActionChoice> choices = new ArrayList<>();
-{% if features.terminal_properties %}
+{% if features.dev_119 %}
         if (focused instanceof SFMTerminalPanel terminal && terminal.isRustBacked()) {
             choices.add(SFMActionChoice.invoke(OPEN_PANEL_RIGHT, "sfm:terminal_properties"));
         } else if (focused instanceof SFMTerminalPropertiesPanel) {
             choices.add(SFMActionChoice.invoke(CLOSE_PANEL, ""));
         }
 {% endif %}
-{% if features.input_diagnostics_panel %}
+{% if features.dev_119 %}
         if (focused instanceof SFMInputDiagnosticsPanel) {
             choices.add(SFMActionChoice.invoke(CLOSE_PANEL, ""));
         } else {
@@ -2430,7 +2430,7 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
             choices.add(SFMActionChoice.invoke(OPEN_PANEL_BELOW, "sfm:input_diagnostics"));
         }
 {% endif %}
-{% if features.client_overlay_scenes %}
+{% if features.dev_119 %}
         choices.add(SFMActionChoice.invoke(
                 TOGGLE_OVERLAY_VISIBILITY,
                 FPS_OVERLAY_SELECTOR,
@@ -2445,8 +2445,8 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
         return List.copyOf(choices);
     }
 {% endif %}
-{% if features.workspace_panel_actions %}
-{% if features.client_overlay_scenes %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
 
     private static String fpsOverlayToggleLabel() {
         return Minecraft.getInstance() == null
@@ -2455,8 +2455,8 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
     }
 {% endif %}
 {% endif %}
-{% if features.workspace_panel_actions %}
-{% if features.command_palette %}
+{% if features.dev_119 %}
+{% if features.dev_core %}
 
     static List<SFMActionChoice> escapeChoices() {
         return List.of(
@@ -2467,7 +2467,7 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
     }
 {% endif %}
 {% endif %}
-{% if features.workspace_widget_hosts %}
+{% if features.dev_119 %}
 
     @Override
     public boolean keyReleased(int keyCode, int scanCode, int modifiers) {
@@ -2499,7 +2499,7 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
 {% endcase %}
     }
 {% endif %}
-{% if features.workspace_widget_hosts %}
+{% if features.dev_119 %}
 
     @Override
     public boolean charTyped(char character, int modifiers) {
@@ -2530,31 +2530,31 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
 {% endcase %}
     }
 {% endif %}
-{% if features.workspace_notifications or features.workspace_panel_entry_controls or features.workspace_dividers or features.workspace_panel_move_gestures or features.workspace_focus_tracking or features.workspace_keyboard_context or features.context_actions or features.workspace_panel_metadata or features.workspace_widget_hosts %}
+{% if features.dev_119 or features.dev_explorer_editor %}
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-{% if features.workspace_notifications %}
+{% if features.dev_119 %}
         Optional<SFMWorkspaceToastQueue.ToastId> toast = workspaceToastAt(mouseX, mouseY);
         if (toast.isPresent()) {
             SFMWorkspaceToastQueue.ToastId id = toast.orElseThrow();
             capturedWorkspaceToastPointer = button == GLFW.GLFW_MOUSE_BUTTON_RIGHT ? null : id;
             if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
-{% if features.workspace_toast_path_actions %}
+{% if features.dev_119 %}
                 Optional<SFMPath> path = SFMWorkspaceToastContent.pathInStyle(workspaceToastStyleAt(mouseX, mouseY));
                 int index = path.map(workspaceToastPaths(id)::indexOf).orElse(-1);
                 invokeWorkspaceAction(index < 0 ? workspaceToastActionDraft(COPY_TOAST, id)
                         : SFMToastPathAction.Operation.COPY.id() + " " + id.commandArgument() + " " + index);
 {% else %}
-{% if features.workspace_toast_actions %}
+{% if features.dev_119 %}
                 invokeWorkspaceAction(workspaceToastActionDraft(COPY_TOAST, id));
 {% else %}
                 copyWorkspaceToast(id);
 {% endif %}
 {% endif %}
             }
-{% if features.workspace_toast_actions %}
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
             else if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT) openWorkspaceToastActions(id);
 {% else %}
             else if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT) capturedWorkspaceToastPointer = id;
@@ -2565,14 +2565,14 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
             return true;
         }
 {% endif %}
-{% if features.workspace_panel_entry_controls %}
+{% if features.dev_119 %}
         Optional<SFMPanelEntryAffordanceLayout.HitRegion> panelEntry = panelEntryAt(mouseX, mouseY);
         if (panelEntry.isPresent()) {
             SFMPanelEntryAffordanceLayout.HitRegion hit = panelEntry.orElseThrow();
             if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
                 invokePanelEntryAction(hit, SFMWorkspaceLifecycleActionIds.PANEL_ENTRY_FOCUS);
             } else if (button == GLFW.GLFW_MOUSE_BUTTON_MIDDLE) {
-{% if features.workspace_panel_move_gestures %}
+{% if features.dev_119 %}
                 SFMWorkspacePanelMoveInteraction.Target target = panelMoveTarget(hit);
                 boolean captured = target != null
                         && panelMoveInteraction != null
@@ -2592,11 +2592,11 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
             return true;
         }
 {% endif %}
-{% if features.workspace_dividers %}
+{% if features.dev_119 %}
         if (dividerInteraction != null
                 && dividerInteraction.pointerPressed(mouseX, mouseY, button)) return true;
 {% endif %}
-{% if features.workspace_panel_move_gestures %}
+{% if features.dev_119 %}
         if (button == SFMWorkspacePanelMoveInteraction.BUTTON
                 && panelMoveInteraction != null
                 && panelMoveInteraction.pointerPressedFromContent(
@@ -2606,19 +2606,19 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
 {% endif %}
         SFMWorkspaceLayout.PanelEntry entry = panelAt(mouseX, mouseY);
         if (entry != null) {
-{% if features.workspace_focus_tracking or features.workspace_keyboard_context or features.context_actions %}
+{% if features.dev_119 %}
             observeWorkspaceFocus();
 {% endif %}
             layout.focus(entry.id());
-{% if features.workspace_focus_tracking or features.workspace_keyboard_context or features.context_actions %}
+{% if features.dev_119 %}
             observeWorkspaceFocus();
 {% endif %}
-{% if features.workspace_widget_hosts %}
+{% if features.dev_119 %}
             synchronizeWidgetHostActivation();
 {% endif %}
-{% if features.workspace_panel_metadata or features.workspace_widget_hosts %}
+{% if features.dev_explorer_editor or features.dev_119 %}
             int[] local = localMouse(entry, mouseX, mouseY);
-{% if features.workspace_widget_hosts %}
+{% if features.dev_119 %}
             boolean childHandled = entry.panel().widgetHost()
                     .map(host -> host.mouseClicked(local[0], local[1], button)).orElse(false);
             if (!childHandled && !entry.panel().widgetHostOwnsInput()) {
@@ -2660,11 +2660,11 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
 {% endcase %}
     }
 {% endif %}
-{% if features.workspace_notifications or features.workspace_dividers or features.workspace_panel_metadata or features.workspace_widget_hosts %}
+{% if features.dev_119 or features.dev_explorer_editor %}
 
     @Override
     public void mouseMoved(double mouseX, double mouseY) {
-{% if features.workspace_notifications %}
+{% if features.dev_119 %}
         Optional<SFMWorkspaceToastQueue.ToastId> toast = workspaceToastAt(mouseX, mouseY);
         toastQueue().setHovered(toast.orElse(null));
         if (toast.isPresent()) {
@@ -2672,7 +2672,7 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
             return;
         }
 {% endif %}
-{% if features.workspace_dividers %}
+{% if features.dev_119 %}
         if (dividerInteraction != null) {
             dividerInteraction.pointerMoved(mouseX, mouseY);
             if (dividerInteraction.isHoveringDivider() || dividerInteraction.isCaptured()) {
@@ -2682,10 +2682,10 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
         }
 {% endif %}
         SFMWorkspaceLayout.PanelEntry entry = panelAt(mouseX, mouseY);
-{% if features.workspace_panel_metadata or features.workspace_widget_hosts %}
+{% if features.dev_explorer_editor or features.dev_119 %}
         if (entry != null) {
             int[] local = localMouse(entry, mouseX, mouseY);
-{% if features.workspace_widget_hosts %}
+{% if features.dev_119 %}
             entry.panel().widgetHost().ifPresent(host -> host.mouseMoved(local[0], local[1]));
             if (!entry.panel().widgetHostOwnsInput()) entry.panel().mouseMoved(local[0], local[1]);
 {% else %}
@@ -2706,40 +2706,40 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
         super.mouseMoved(mouseX, mouseY);
     }
 {% endif %}
-{% if features.workspace_panel_move_gestures or features.workspace_notifications or features.workspace_dividers or features.workspace_panel_metadata or features.workspace_widget_hosts %}
+{% if features.dev_119 or features.dev_explorer_editor %}
 
     @Override
     public boolean mouseReleased(double mouseX, double mouseY, int button) {
-{% if features.workspace_panel_move_gestures %}
+{% if features.dev_119 %}
         if (panelMoveInteraction != null
                 && panelMoveInteraction.isCaptured()
                 && panelMoveInteraction.pointerReleased(mouseX, mouseY, button)) return true;
 {% endif %}
-{% if features.workspace_notifications %}
+{% if features.dev_119 %}
         if (capturedWorkspaceToastPointer != null) {
             capturedWorkspaceToastPointer = null;
             return true;
         }
         if (workspaceToastAt(mouseX, mouseY).isPresent()) return true;
 {% endif %}
-{% if features.workspace_dividers %}
+{% if features.dev_119 %}
         if (dividerInteraction != null
                 && dividerInteraction.pointerReleased(mouseX, mouseY, button)) return true;
 {% endif %}
-{% if features.workspace_panel_move_gestures %}
+{% if features.dev_119 %}
         if (panelMoveInteraction != null
                 && panelMoveInteraction.pointerReleased(mouseX, mouseY, button)) return true;
 {% endif %}
         SFMScreenPanel focused = layout.panel(layout.focusedPanel());
-{% if features.workspace_panel_metadata or features.workspace_widget_hosts %}
-{% if features.workspace_panel_metadata %}
+{% if features.dev_explorer_editor or features.dev_119 %}
+{% if features.dev_explorer_editor %}
         SFMWorkspaceLayout.PanelEntry entry = focused == null ? null : layout.entry(layout.focusedPanel());
 {% else %}
         SFMWorkspaceLayout.PanelEntry entry = focused == null ? null : layout.panels().stream()
                 .filter(candidate -> candidate.id().equals(layout.focusedPanel())).findFirst().orElse(null);
 {% endif %}
         int[] local = entry == null ? new int[]{0, 0} : localMouse(entry, mouseX, mouseY);
-{% if features.workspace_widget_hosts %}
+{% if features.dev_119 %}
         return focused != null && (focused.widgetHost()
                 .map(host -> host.mouseReleased(local[0], local[1], button)).orElse(false)
                 || !focused.widgetHostOwnsInput() && focused.mouseReleased(local[0], local[1], button)
@@ -2775,30 +2775,30 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
 {% endcase %}
     }
 {% endif %}
-{% if features.workspace_panel_move_gestures or features.workspace_notifications or features.workspace_dividers or features.workspace_panel_metadata or features.workspace_widget_hosts %}
+{% if features.dev_119 or features.dev_explorer_editor %}
 
     @Override
     public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
-{% if features.workspace_panel_move_gestures %}
+{% if features.dev_119 %}
         if (panelMoveInteraction != null
                 && panelMoveInteraction.isCaptured()
                 && panelMoveInteraction.pointerDragged(mouseX, mouseY, button)) return true;
 {% endif %}
-{% if features.workspace_notifications %}
+{% if features.dev_119 %}
         if (capturedWorkspaceToastPointer != null) return true;
         if (workspaceToastAt(mouseX, mouseY).isPresent()) return true;
 {% endif %}
-{% if features.workspace_dividers %}
+{% if features.dev_119 %}
         if (dividerInteraction != null
                 && dividerInteraction.pointerDragged(mouseX, mouseY, button)) return true;
 {% endif %}
-{% if features.workspace_panel_move_gestures %}
+{% if features.dev_119 %}
         if (panelMoveInteraction != null
                 && panelMoveInteraction.pointerDragged(mouseX, mouseY, button)) return true;
 {% endif %}
         SFMScreenPanel focused = layout.panel(layout.focusedPanel());
-{% if features.workspace_panel_metadata or features.workspace_widget_hosts %}
-{% if features.workspace_panel_metadata %}
+{% if features.dev_explorer_editor or features.dev_119 %}
+{% if features.dev_explorer_editor %}
         SFMWorkspaceLayout.PanelEntry entry = focused == null ? null : layout.entry(layout.focusedPanel());
 {% else %}
         SFMWorkspaceLayout.PanelEntry entry = focused == null ? null : layout.panels().stream()
@@ -2808,7 +2808,7 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
         double scale = entry == null ? 1.0D : panelRenderScale(entry);
         double localDragX = dragX / scale;
         double localDragY = dragY / scale;
-{% if features.workspace_widget_hosts %}
+{% if features.dev_119 %}
         return focused != null && (focused.widgetHost()
                 .map(host -> host.mouseDragged(local[0], local[1], button, localDragX, localDragY)).orElse(false)
                 || !focused.widgetHostOwnsInput()
@@ -2845,7 +2845,7 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
 {% endcase %}
     }
 {% endif %}
-{% if features.workspace_notifications or features.workspace_focus_tracking or features.workspace_keyboard_context or features.context_actions or features.workspace_panel_metadata or features.workspace_widget_hosts %}
+{% if features.dev_119 or features.dev_explorer_editor %}
 
     @Override
 {% if targets.mc_1_21_1 %}
@@ -2853,32 +2853,32 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
 {% else %}
     public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
 {% endif %}
-{% if features.workspace_notifications %}
+{% if features.dev_119 %}
         if (workspaceToastAt(mouseX, mouseY).isPresent()) return true;
 {% endif %}
         SFMWorkspaceLayout.PanelEntry entry = panelAt(mouseX, mouseY);
         if (entry != null) {
-{% if features.workspace_focus_tracking or features.workspace_keyboard_context or features.context_actions %}
+{% if features.dev_119 %}
             observeWorkspaceFocus();
 {% endif %}
             layout.focus(entry.id());
-{% if features.workspace_focus_tracking or features.workspace_keyboard_context or features.context_actions %}
+{% if features.dev_119 %}
             observeWorkspaceFocus();
 {% endif %}
-{% if features.workspace_widget_hosts %}
+{% if features.dev_119 %}
             synchronizeWidgetHostActivation();
 {% endif %}
         }
         SFMScreenPanel focused = layout.panel(layout.focusedPanel());
-{% if features.workspace_panel_metadata or features.workspace_widget_hosts %}
-{% if features.workspace_panel_metadata %}
+{% if features.dev_explorer_editor or features.dev_119 %}
+{% if features.dev_explorer_editor %}
         SFMWorkspaceLayout.PanelEntry focusedEntry = focused == null ? null : layout.entry(layout.focusedPanel());
 {% else %}
         SFMWorkspaceLayout.PanelEntry focusedEntry = focused == null ? null : layout.panels().stream()
                 .filter(candidate -> candidate.id().equals(layout.focusedPanel())).findFirst().orElse(null);
 {% endif %}
         int[] local = focusedEntry == null ? new int[]{0, 0} : localMouse(focusedEntry, mouseX, mouseY);
-{% if features.workspace_widget_hosts %}
+{% if features.dev_119 %}
         return focused != null && (focused.widgetHost()
                 .map(host -> host.mouseScrolled(local[0], local[1], delta)).orElse(false)
                 || !focused.widgetHostOwnsInput() && focused.mouseScrolled(local[0], local[1], delta)
@@ -2937,7 +2937,7 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
             dropFeedback = Component.literal("Drop rejected: focused panel does not accept directories");
         }
     }
-{% if features.workspace_panel_metadata or features.workspace_stack_controls or features.workspace_dividers or features.workspace_directional_resize or features.workspace_layout_focus_fix %}
+{% if features.dev_explorer_editor or features.dev_119 %}
 
     private @Nullable SFMWorkspaceLayout.PanelEntry panelAt(double mouseX, double mouseY) {
         for (SFMWorkspaceLayout.PanelEntry entry : layout.visiblePanels()) {
@@ -2956,7 +2956,7 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
         return null;
     }
 {% endif %}
-{% if features.workspace_panel_move_gestures %}
+{% if features.dev_119 %}
 
     private SFMWorkspacePanelMoveInteraction createPanelMoveInteraction() {
         return new SFMWorkspacePanelMoveInteraction(new SFMWorkspacePanelMoveInteraction.Host() {
@@ -2987,7 +2987,7 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
         });
     }
 {% endif %}
-{% if features.workspace_panel_move_gestures %}
+{% if features.dev_119 %}
 
     private @Nullable SFMWorkspacePanelMoveInteraction.Target panelMoveTarget(
             SFMPanelEntryAffordanceLayout.HitRegion hit
@@ -2998,7 +2998,7 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
                 hit.entryId(), hit.capturedPanel(), bounds);
     }
 {% endif %}
-{% if features.workspace_panel_move_gestures %}
+{% if features.dev_119 %}
 
     private Optional<SFMPanelEntryAffordanceLayout.HitRegion> exactPanelEntryHit(
             SFMWorkspacePanelMoveInteraction.Target target
@@ -3023,7 +3023,7 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
         return Optional.empty();
     }
 {% endif %}
-{% if features.workspace_panel_move_gestures %}
+{% if features.dev_119 %}
 
     private boolean invokePanelEntryMoveTo(
             SFMWorkspacePanelMoveInteraction.Target source,
@@ -3054,7 +3054,7 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
         }
     }
 {% endif %}
-{% if features.workspace_panel_move_gestures %}
+{% if features.dev_119 %}
 
 {% if targets.mc_1_21_1 %}
     private void renderPanelMoveAffordance(GuiGraphics poseStack) {
@@ -3078,13 +3078,13 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
         });
     }
 {% endif %}
-{% if features.workspace_panel_metadata or features.workspace_widget_hosts or features.workspace_panel_measurement %}
+{% if features.dev_explorer_editor or features.dev_119 %}
 
     private SFMScreenPanelBounds contentBounds(SFMWorkspaceLayout.PanelEntry entry) {
         SFMScreenPanelBounds bounds = panelBounds.get(entry.id());
         if (bounds == null) return new SFMScreenPanelBounds(0, 0, 0, 0);
         SFMScreenPanelBounds physical = bounds.inset(1);
-{% if features.workspace_panel_metadata %}
+{% if features.dev_explorer_editor %}
         double scale = panelRenderScale(entry);
 {% else %}
         double scale = 1.0D;
@@ -3097,7 +3097,7 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
         );
     }
 {% endif %}
-{% if features.workspace_panel_metadata or features.workspace_widget_hosts %}
+{% if features.dev_explorer_editor or features.dev_119 %}
 
     private void renderPanelEntry(
 {% if targets.mc_1_21_1 %}
@@ -3138,7 +3138,7 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
                 partialTick,
                 entry.id().equals(layout.focusedPanel())
         );
-{% if features.workspace_widget_hosts %}
+{% if features.dev_119 %}
         entry.panel().widgetHost().ifPresent(host -> host.render(poseStack, local[0], local[1], partialTick));
 {% endif %}
 {% if targets.mc_1_21_1 %}
@@ -3148,10 +3148,10 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
 {% endif %}
     }
 {% endif %}
-{% if features.workspace_panel_metadata or features.workspace_widget_hosts or features.workspace_panel_measurement %}
+{% if features.dev_explorer_editor or features.dev_119 %}
 
     private double panelRenderScale(SFMWorkspaceLayout.PanelEntry entry) {
-{% if features.workspace_panel_metadata %}
+{% if features.dev_explorer_editor %}
         Integer override = entry.metadata().guiScaleOverride();
         if (override == null || this.minecraft == null) return 1.0D;
         return override / Math.max(1.0D, this.minecraft.getWindow().getGuiScale());
@@ -3160,14 +3160,14 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
 {% endif %}
     }
 {% endif %}
-{% if features.workspace_panel_metadata or features.workspace_widget_hosts %}
+{% if features.dev_explorer_editor or features.dev_119 %}
 
     private int[] localMouse(SFMWorkspaceLayout.PanelEntry entry, double mouseX, double mouseY) {
         SFMScreenPanelBounds physical = panelBounds.get(entry.id());
         if (physical == null) return new int[]{0, 0};
         SFMScreenPanelBounds content = physical.inset(1);
         double scale = panelRenderScale(entry);
-{% if features.workspace_widget_hosts %}
+{% if features.dev_119 %}
         return SFMPanelWidgetHost.panelCoordinates(content, scale, mouseX, mouseY);
 {% else %}
         return new int[]{(int) Math.floor((mouseX - content.x()) / scale),
@@ -3175,7 +3175,7 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
 {% endif %}
     }
 {% endif %}
-{% if features.workspace_widget_hosts %}
+{% if features.dev_119 %}
 
     private void synchronizeWidgetHostActivation() {
         SFMWorkspacePanelId focusedPanel = layout.focusedPanel();
@@ -3184,14 +3184,14 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
         }
     }
 {% endif %}
-{% if features.workspace_keyboard_context %}
+{% if features.dev_119 %}
 
     /** Captures the exact panel/widget context targeted by one key event. */
     public SFMKeyboardUsageContextSnapshot keyboardUsageContextSnapshot() {
         observeWorkspaceFocus();
         SFMWorkspacePanelId panelId = layout.focusedPanel();
         SFMScreenPanel panel = layout.panel(panelId);
-{% if features.workspace_widget_hosts %}
+{% if features.dev_119 %}
         @Nullable SFMPanelWidgetHost host = panel == null
                 ? null
                 : panel.widgetHost().orElse(null);
@@ -3199,7 +3199,7 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
                 ? null
                 : host.focusedChild().orElse(null);
 {% endif %}
-{% if features.workspace_widget_hosts %}
+{% if features.dev_119 %}
         ResourceLocation deepest = child == null
                 ? (panel == null ? SFMKeyboardUsageSituations.DEFAULT : panel.keyboardUsageSituationId())
                 : child.keyboardUsageSituationId();
@@ -3209,13 +3209,13 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
         SFMKeyboardUsageSituationCatalog.ActiveAncestry ancestry =
                 SFMKeyboardUsageSituations.catalog().resolve(deepest);
         List<ResourceLocation> situations = ancestry.situations();
-{% if features.workspace_widget_hosts %}
+{% if features.dev_119 %}
         @Nullable ResourceLocation elementId = child == null ? null : child.elementId();
 {% else %}
         @Nullable ResourceLocation elementId = null;
 {% endif %}
         long capturedWorkspaceRevision = keyboardFocusRevision;
-{% if features.workspace_widget_hosts %}
+{% if features.dev_119 %}
         long capturedElementRevision = host == null ? 0 : host.focusRevision();
 {% else %}
         long capturedElementRevision = 0;
@@ -3236,7 +3236,7 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
         );
     }
 {% endif %}
-{% if features.workspace_keyboard_context %}
+{% if features.dev_119 %}
 
     private boolean isKeyboardUsageContextCurrent(
             SFMWorkspacePanelId panelId,
@@ -3249,7 +3249,7 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
                 || !layout.focusedPanel().equals(panelId)) return false;
         SFMScreenPanel panel = layout.panel(panelId);
         if (panel == null) return false;
-{% if features.workspace_widget_hosts %}
+{% if features.dev_119 %}
         @Nullable SFMPanelWidgetHost host = panel.widgetHost().orElse(null);
         if (host == null) return elementId == null && elementRevision == 0;
         return host.focusRevision() == elementRevision
@@ -3259,13 +3259,13 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
 {% endif %}
     }
 {% endif %}
-{% if features.workspace_focus_tracking or features.workspace_keyboard_context or features.context_actions %}
+{% if features.dev_119 %}
 
     private void observeWorkspaceFocus() {
         SFMWorkspacePanelId focused = layout.focusedPanel();
         if (java.util.Objects.equals(observedFocusedPanel, focused)) return;
         observedFocusedPanel = focused;
-{% if features.workspace_focus_tracking %}
+{% if features.dev_119 %}
         SFMScreenPanel focusedPanel = focused == null ? null : layout.panel(focused);
         if (focusedPanel != null) {
             ArrayDeque<FocusedPanelWitness> history = focusHistory();
@@ -3275,7 +3275,7 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
         }
 {% endif %}
         keyboardFocusRevision++;
-{% if features.workspace_keyboard_context %}
+{% if features.dev_119 %}
         // Pure layout/action tests construct a workspace without bootstrapping
         // Minecraft. Revision identity still updates there; only the live
         // input engine needs an eager reset.
@@ -3285,19 +3285,19 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
 {% endif %}
     }
 {% endif %}
-{% if features.workspace_focus_tracking %}
+{% if features.dev_119 %}
 
     private ArrayDeque<FocusedPanelWitness> focusHistory() {
         if (focusHistory == null) focusHistory = new ArrayDeque<>();
         return focusHistory;
     }
 {% endif %}
-{% if features.workspace_focus_tracking %}
+{% if features.dev_119 %}
 
     private record FocusedPanelWitness(SFMWorkspacePanelId id, SFMScreenPanel panel) {
     }
 {% endif %}
-{% if features.workspace_panel_entry_controls %}
+{% if features.dev_119 %}
 
 
     private List<SFMPanelEntryAffordanceLayout.HitRegion> renderEntryAffordances(
@@ -3334,7 +3334,7 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
         return regions;
     }
 {% endif %}
-{% if features.workspace_panel_entry_controls %}
+{% if features.dev_119 %}
 
     private Optional<SFMPanelEntryAffordanceLayout.HitRegion> panelEntryAt(
             double mouseX,
@@ -3350,7 +3350,7 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
                 .filter(hit -> layout.stackId(hit.entryId()).filter(hit.paneId()::equals).isPresent());
     }
 {% endif %}
-{% if features.workspace_panel_entry_controls %}
+{% if features.dev_119 %}
 
     private boolean invokePanelEntryAction(
             SFMPanelEntryAffordanceLayout.HitRegion hit,
@@ -3367,10 +3367,10 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
         }
     }
 {% endif %}
-{% if features.workspace_panel_entry_controls %}
+{% if features.dev_119 %}
 
     private boolean openPanelEntryActions(SFMPanelEntryAffordanceLayout.HitRegion hit) {
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
         Optional<SFMPanelEntryInteractionSessionService.Session> captured =
                 SFMPanelEntryInteractionSessionService.create(this, hit);
         if (captured.isEmpty()) return false;
@@ -3398,14 +3398,14 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
 {% endif %}
     }
 {% endif %}
-{% if features.workspace_panel_entry_controls %}
+{% if features.dev_119 %}
 
 {% if targets.mc_1_21_1 %}
     private void renderPanelEntryTooltip(GuiGraphics poseStack, int mouseX, int mouseY) {
 {% else %}
     private void renderPanelEntryTooltip(PoseStack poseStack, int mouseX, int mouseY) {
 {% endif %}
-{% if features.workspace_notifications %}
+{% if features.dev_119 %}
         if (workspaceToastAt(mouseX, mouseY).isPresent()) return;
 {% endif %}
         panelEntryAt(mouseX, mouseY).ifPresent(hit -> renderComponentTooltip(
@@ -3422,34 +3422,34 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
         ));
     }
 {% endif %}
-{% if features.workspace_panel_tooltips %}
+{% if features.dev_119 %}
 
 {% if targets.mc_1_21_1 %}
     private void renderPanelTooltip(GuiGraphics poseStack, int mouseX, int mouseY) {
 {% else %}
     private void renderPanelTooltip(PoseStack poseStack, int mouseX, int mouseY) {
 {% endif %}
-{% if features.workspace_notifications %}
-{% if features.workspace_panel_entry_controls %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
         if (workspaceToastAt(mouseX, mouseY).isPresent()
                 || panelEntryAt(mouseX, mouseY).isPresent()) return;
 {% else %}
-{% if features.workspace_notifications %}
+{% if features.dev_119 %}
         if (workspaceToastAt(mouseX, mouseY).isPresent()) return;
 {% endif %}
-{% if features.workspace_panel_entry_controls %}
+{% if features.dev_119 %}
         if (panelEntryAt(mouseX, mouseY).isPresent()) return;
 {% endif %}
 {% endif %}
 {% else %}
-{% if features.workspace_notifications %}
+{% if features.dev_119 %}
         if (workspaceToastAt(mouseX, mouseY).isPresent()) return;
 {% endif %}
-{% if features.workspace_panel_entry_controls %}
+{% if features.dev_119 %}
         if (panelEntryAt(mouseX, mouseY).isPresent()) return;
 {% endif %}
 {% endif %}
-{% if features.workspace_panel_metadata or features.workspace_stack_controls or features.workspace_dividers or features.workspace_directional_resize or features.workspace_layout_focus_fix %}
+{% if features.dev_explorer_editor or features.dev_119 %}
         List<SFMWorkspaceLayout.PanelEntry> visible = layout.visiblePanels();
 {% else %}
         List<SFMWorkspaceLayout.PanelEntry> visible = layout.panels();
@@ -3466,14 +3466,14 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
         }
     }
 {% endif %}
-{% if features.workspace_panel_tooltips %}
+{% if features.dev_119 %}
 
     private static boolean contains(SFMScreenPanelBounds bounds, double x, double y) {
         return x >= bounds.x() && x < bounds.x() + bounds.width()
                 && y >= bounds.y() && y < bounds.y() + bounds.height();
     }
 {% endif %}
-{% if features.workspace_dividers %}
+{% if features.dev_119 %}
 
 {% if targets.mc_1_21_1 %}
     private void renderDividerAffordances(GuiGraphics poseStack) {
@@ -3492,7 +3492,7 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
         }
     }
 {% endif %}
-{% if features.workspace_notifications %}
+{% if features.dev_119 %}
 
 {% if targets.mc_1_21_1 %}
     private void renderWorkspaceToasts(GuiGraphics poseStack, int mouseX, int mouseY) {
@@ -3558,7 +3558,7 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
         workspaceToastHitRegions = List.copyOf(hitRegions);
     }
 {% endif %}
-{% if features.workspace_notifications %}
+{% if features.dev_119 %}
 
     private @Nullable Style workspaceToastStyleAt(double mouseX, double mouseY) {
         if (font == null || workspaceToastHitRegions == null) return null;
@@ -3574,7 +3574,7 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
         return null;
     }
 {% endif %}
-{% if features.workspace_notifications %}
+{% if features.dev_119 %}
 
     private void renderWorkspaceToast(
 {% if targets.mc_1_21_1 %}
@@ -3611,7 +3611,7 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
         }
     }
 {% endif %}
-{% if features.workspace_notifications %}
+{% if features.dev_119 %}
 
     private Optional<SFMWorkspaceToastQueue.ToastId> workspaceToastAt(double mouseX, double mouseY) {
         List<ToastHitRegion> hitRegions = workspaceToastHitRegions;
@@ -3624,9 +3624,9 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
         return Optional.empty();
     }
 {% endif %}
-{% if features.workspace_notifications %}
-{% if features.workspace_toast_actions %}
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
 
     private boolean openWorkspaceToastActions(SFMWorkspaceToastQueue.ToastId id) {
         Optional<SFMWorkspaceToastQueue.Snapshot> snapshot = toastQueue().snapshot(id);
@@ -3656,8 +3656,8 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
 {% endif %}
 {% endif %}
 {% endif %}
-{% if features.workspace_notifications %}
-{% if features.workspace_toast_actions %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
 
     static List<SFMActionChoice> workspaceToastChoices(SFMWorkspaceToastQueue.Snapshot snapshot) {
         String id = snapshot.id().commandArgument();
@@ -3671,8 +3671,8 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
     }
 {% endif %}
 {% endif %}
-{% if features.workspace_notifications %}
-{% if features.workspace_toast_actions %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
 
     List<SFMActionChoice> workspaceToastChoicesWithPaths(SFMWorkspaceToastQueue.Snapshot snapshot) {
         ArrayList<SFMActionChoice> choices = new ArrayList<>();
@@ -3684,7 +3684,7 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
             workspaceToastAdditionalActions.keySet().retainAll(toastQueue().activeIds());
             choices.addAll(workspaceToastAdditionalActions.getOrDefault(snapshot.id(), List.of()));
         }
-{% if features.workspace_toast_path_actions %}
+{% if features.dev_119 %}
         choices.addAll(SFMToastPathAction.choices(snapshot.id(), workspaceToastPaths(snapshot.id())));
 {% endif %}
         choices.addAll(workspaceToastChoices(snapshot));
@@ -3692,7 +3692,7 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
     }
 {% endif %}
 {% endif %}
-{% if features.workspace_notifications or features.workspace_toast_actions %}
+{% if features.dev_119 %}
 
     static String workspaceToastActionDraft(
             ResourceLocation actionId,
@@ -3701,27 +3701,27 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
         return actionId + " " + toastId.commandArgument();
     }
 {% endif %}
-{% if features.workspace_notifications or features.workspace_toast_actions %}
+{% if features.dev_119 %}
 
     private SFMWorkspaceToastQueue toastQueue() {
         if (workspaceToasts == null) workspaceToasts = new SFMWorkspaceToastQueue();
         return workspaceToasts;
     }
 {% endif %}
-{% if features.workspace_notifications %}
+{% if features.dev_119 %}
 
     private SFMWorkspaceToastLayout toastLayout() {
         if (workspaceToastLayout == null) workspaceToastLayout = new SFMWorkspaceToastLayout();
         return workspaceToastLayout;
     }
 {% endif %}
-{% if features.workspace_notifications %}
+{% if features.dev_119 %}
 
     private static int withAlpha(int rgb, int alpha) {
         return (alpha << 24) | (rgb & 0x00FFFFFF);
     }
 {% endif %}
-{% if features.workspace_notifications %}
+{% if features.dev_119 %}
 
     private record ToastRenderData(
             SFMWorkspaceToastQueue.Snapshot snapshot,
@@ -3731,7 +3731,7 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
     ) {
     }
 {% endif %}
-{% if features.workspace_notifications %}
+{% if features.dev_119 %}
 
     private record ToastHitRegion(
             SFMWorkspaceToastQueue.ToastId id,
@@ -3740,7 +3740,7 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
     ) {
     }
 {% endif %}
-{% if features.workspace_panel_metadata or features.workspace_widget_hosts or features.workspace_panel_measurement %}
+{% if features.dev_explorer_editor or features.dev_119 %}
 {% else %}
 
     private SFMScreenPanelBounds contentBounds(SFMWorkspacePanelId panelId) {
@@ -3748,7 +3748,7 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
         return bounds == null ? new SFMScreenPanelBounds(0, 0, 0, 0) : bounds.inset(1);
     }
 {% endif %}
-{% if features.workspace_panel_metadata or features.workspace_widget_hosts %}
+{% if features.dev_explorer_editor or features.dev_119 %}
 {% else %}
 
     @MCVersionDependentBehaviour
@@ -3774,7 +3774,7 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
 {% endcase %}
     }
 {% endif %}
-{% if features.workspace_panel_metadata or features.workspace_widget_hosts %}
+{% if features.dev_explorer_editor or features.dev_119 %}
 
 {% endif %}
 {% if targets.mc_1_21_1 and features.inspection_workspace %}

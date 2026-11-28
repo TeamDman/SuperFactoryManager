@@ -1,29 +1,29 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 or targets.mc_1_21_1 %}
 {% project_file_if features.inspection_workspace or !targets.mc_1_21_1 %}
-{% project_file_if features.workspace_panels or targets.mc_1_21_1 %}
-{% project_file_if features.client_control_cli or features.explorer_compaction or features.explorer_navigation or features.explorer_search or features.file_explorer or features.java_symbols or features.registry_explorer or features.release_review or features.workspace_counterfactuals or targets.mc_1_21_1 %}
+{% project_file_if features.dev_core or targets.mc_1_21_1 %}
+{% project_file_if features.dev_119 or features.dev_explorer_editor or targets.mc_1_21_1 %}
 package ca.teamdman.sfm.client.screen.explorer;
 
 import ca.teamdman.sfm.client.explorer.lazy.SFMExplorerProjection;
-{% if features.theme_preview_rules and features.client_theme %}
+{% if features.dev_119 and features.dev_core %}
 import ca.teamdman.sfm.client.explorer.SFMPath;
 {% endif %}
-{% if features.client_theme %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.theme.SFMClientThemeService;
 {% endif %}
-{% if features.command_palette or features.client_theme %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.presentation.SFMItemIcon;
 {% endif %}
-{% if features.theme_preview_rules and features.client_theme %}
+{% if features.dev_119 and features.dev_core %}
 import ca.teamdman.sfm.client.theme.preview.SFMItemstackPreviewCache;
 {% endif %}
-{% if features.theme_preview_rules and features.client_theme %}
+{% if features.dev_119 and features.dev_core %}
 import ca.teamdman.sfm.client.theme.preview.SFMItemstackPreviewRegistry;
 {% endif %}
-{% if features.theme_preview_rules and features.client_theme %}
+{% if features.dev_119 and features.dev_core %}
 import ca.teamdman.sfm.client.theme.preview.SFMItemstackPreviewSubject;
 {% endif %}
-{% if features.theme_preview_rules and features.client_theme %}
+{% if features.dev_119 and features.dev_core %}
 import ca.teamdman.sfm.client.theme.preview.SFMItemstackPreviewRules;
 {% endif %}
 
@@ -83,35 +83,35 @@ public final class SFMExplorerPresentationRegistry {
             .comparingInt(Registration::order)
             .thenComparing(Registration::id);
     private static final SFMExplorerPresentationRegistry MINECRAFT_DEFAULTS = builder()
-{% if features.client_theme or features.command_palette %}
+{% if features.dev_core %}
             .register(
                     SFMMinecraftItemExplorerPresenter.ID,
                     SFMMinecraftItemExplorerPresenter.ORDER,
                     new SFMMinecraftItemExplorerPresenter()
             )
 {% endif %}
-{% if features.java_symbols and features.client_theme %}
+{% if features.dev_119 and features.dev_core %}
             .register(
                     SFMSymbolReferenceExplorerPresenter.ID,
                     SFMSymbolReferenceExplorerPresenter.ORDER,
                     new SFMSymbolReferenceExplorerPresenter()
             )
 {% endif %}
-{% if features.release_review and features.client_theme or features.release_review and features.command_palette %}
+{% if features.dev_119 and features.dev_core %}
             .register(
                     SFMReleaseReviewExplorerPresenter.ID,
                     SFMReleaseReviewExplorerPresenter.ORDER,
                     new SFMReleaseReviewExplorerPresenter()
             )
 {% endif %}
-{% if features.client_theme and features.theme_file_icon_matching %}
+{% if features.dev_core and features.dev_119 %}
             .register(
                     SFMFileExtensionExplorerPresenter.ID,
                     SFMFileExtensionExplorerPresenter.ORDER,
                     new SFMFileExtensionExplorerPresenter()
             )
 {% endif %}
-{% if features.client_theme %}
+{% if features.dev_core %}
             .register(
                     SFMFilePathExplorerPresenter.ID,
                     SFMFilePathExplorerPresenter.ORDER,
@@ -121,7 +121,7 @@ public final class SFMExplorerPresentationRegistry {
             .build();
 
     private final List<Registration> registrations;
-{% if features.theme_preview_rules and features.client_theme %}
+{% if features.dev_119 and features.dev_core %}
     private final SFMItemstackPreviewCache previewCache = new SFMItemstackPreviewCache();
 {% endif %}
 
@@ -141,7 +141,7 @@ public final class SFMExplorerPresentationRegistry {
 
     public Resolution resolve(SFMExplorerProjection.Row row) {
         Resolution baseline=resolveBaseline(row);
-{% if features.theme_preview_rules and features.client_theme %}
+{% if features.dev_119 and features.dev_core %}
         if (this!=MINECRAFT_DEFAULTS) return baseline;
         var decision=previewDecision(row);
         if (decision.winner().isPresent()) {
@@ -158,7 +158,7 @@ public final class SFMExplorerPresentationRegistry {
         return baseline;
     }
 
-{% if features.theme_preview_rules and features.client_theme %}
+{% if features.dev_119 and features.dev_core %}
     public SFMItemstackPreviewRules.Decision previewDecision(SFMExplorerProjection.Row row) {
         return previewCache.resolve(SFMClientThemeService.active(),SFMItemstackPreviewRegistry.snapshot(),SFMItemstackPreviewSubject.from(row.entry()));
     }
@@ -179,10 +179,10 @@ public final class SFMExplorerPresentationRegistry {
                 GENERIC_FALLBACK_ID,
                 new SFMExplorerPresentation(
                         row.entry().label(),
-{% if features.client_theme %}
+{% if features.dev_core %}
                         new SFMExplorerPresentation.ItemIcon(SFMClientThemeService.active().fileIcon(
                                 row.entry().expandable() ? "directory" : "unknown"))
-{% elsif features.command_palette %}
+{% elsif features.dev_core %}
                         new SFMExplorerPresentation.ItemIcon(SFMItemIcon.vanilla(
                                 row.entry().expandable() ? "chest" : "paper",
                                 row.entry().expandable() ? "directory" : "file"))

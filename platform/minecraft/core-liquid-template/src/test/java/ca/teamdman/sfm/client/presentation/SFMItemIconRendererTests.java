@@ -1,6 +1,6 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.item_icon_context_safety %}
-{% project_file_if features.client_theme or features.command_palette %}
+{% project_file_if features.dev_119 %}
+{% project_file_if features.dev_core %}
 package ca.teamdman.sfm.client.presentation;
 
 import org.junit.jupiter.api.Test;

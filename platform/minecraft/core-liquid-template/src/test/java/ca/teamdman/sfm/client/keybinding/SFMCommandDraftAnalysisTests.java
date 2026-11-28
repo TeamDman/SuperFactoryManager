@@ -1,4 +1,4 @@
-{% project_file_if features.echo_action and features.keyboard_profiles %}
+{% project_file_if features.dev_core %}
 package ca.teamdman.sfm.client.keybinding;
 
 {% case minecraft_version %}

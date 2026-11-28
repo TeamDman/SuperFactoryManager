@@ -1,5 +1,5 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.canvas_text_editor and features.editor_document_panels and features.java_symbols %}
+{% project_file_if features.dev_core and features.dev_explorer_editor and features.dev_119 %}
 package ca.teamdman.sfm.client.symbol;
 
 import ca.teamdman.sfm.SFM;
@@ -7,14 +7,14 @@ import ca.teamdman.sfm.client.explorer.SFMExplorerRuntime;
 import ca.teamdman.sfm.client.explorer.SFMPath;
 import ca.teamdman.sfm.client.registry.SFMTextEditors;
 import ca.teamdman.sfm.client.screen.text_editor.SFMTextDocumentPanelState;
-{% if features.workspace_panel_reopening %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.screen.workspace.SFMPanelReopenRecipe;
 {% endif %}
 import ca.teamdman.sfm.client.screen.workspace.SFMScreenMultiplexer;
 import ca.teamdman.sfm.client.screen.workspace.SFMScreenPanel;
 import ca.teamdman.sfm.client.screen.workspace.SFMWorkspacePanelId;
 import ca.teamdman.sfm.client.screen.workspace.SFMWorkspacePanelIntentResult;
-{% if features.workspace_stack_controls and features.workspace_panel_metadata %}
+{% if features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.screen.workspace.SFMWorkspacePanelMetadata;
 {% else %}
 import ca.teamdman.sfm.client.screen.workspace.SFMWorkspacePanelIntent;
@@ -60,7 +60,7 @@ public final class SFMDefinitionNavigation {
         SFMWorkspacePanelIntentResult openInSourceStack(
                 SFMWorkspacePanelId sourcePanelId,
                 SFMScreenPanel panel,
-{% if features.workspace_panel_reopening %}
+{% if features.dev_119 %}
                 SFMPanelReopenRecipe recipe
 {% else %}
                 SFMTextEditorPanelRecipe recipe
@@ -510,7 +510,7 @@ public final class SFMDefinitionNavigation {
         @Override public @Nullable SFMScreenPanel panel(SFMWorkspacePanelId panelId) {
             return delegate.panelInstance(panelId);
         }
-{% if features.workspace_focus_tracking or features.workspace_panel_actions or features.workspace_stack_controls %}
+{% if features.dev_119 or features.dev_explorer_editor %}
         @Override public boolean focus(SFMWorkspacePanelId panelId) { return delegate.focusPanel(panelId); }
 {% else %}
         @Override public boolean focus(SFMWorkspacePanelId panelId) {
@@ -520,14 +520,14 @@ public final class SFMDefinitionNavigation {
         @Override public SFMWorkspacePanelIntentResult openInSourceStack(
                 SFMWorkspacePanelId sourcePanelId,
                 SFMScreenPanel panel,
-{% if features.workspace_panel_reopening %}
+{% if features.dev_119 %}
                 SFMPanelReopenRecipe recipe
 {% else %}
                 SFMTextEditorPanelRecipe recipe
 {% endif %}
         ) {
-{% if features.workspace_stack_controls and features.workspace_panel_metadata %}
-{% if features.workspace_panel_reopening %}
+{% if features.dev_explorer_editor %}
+{% if features.dev_119 %}
             return delegate.openIntoSlot(
                     sourcePanelId,
                     panel,

@@ -1,4 +1,4 @@
-{% project_file_if targets.mc_1_19_2 and features.ae2_inscriber_bank_tests %}
+{% project_file_if targets.mc_1_19_2 and features.dev_1192_only %}
 package ca.teamdman.sfm.gametest.tests.compat.ae2;
 
 import appeng.api.config.Actionable;

@@ -1,10 +1,10 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 or targets.mc_1_21_1 %}
 {% project_file_if features.inspection_workspace or !targets.mc_1_21_1 %}
-{% project_file_if features.client_control_cli or features.explorer_compaction or features.explorer_navigation or features.explorer_search or features.file_explorer or features.java_symbols or features.registry_explorer or features.release_review or features.workspace_counterfactuals or targets.mc_1_21_1 %}
+{% project_file_if features.dev_119 or features.dev_explorer_editor or targets.mc_1_21_1 %}
 package ca.teamdman.sfm.client.explorer;
 
-{% if features.workspace_panels %}
-{% if features.client_actions %}
+{% if features.dev_core %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.SFM;
 import ca.teamdman.sfm.client.action.OpenPanelAction;
 import ca.teamdman.sfm.client.action.SFMClientActionContext;
@@ -22,38 +22,38 @@ import ca.teamdman.sfm.client.explorer.lazy.SFMExplorerResolverRegistry;
 import ca.teamdman.sfm.client.explorer.lazy.SFMExplorerSession;
 import ca.teamdman.sfm.client.explorer.lazy.SFMFilesystemExplorerResolver;
 import ca.teamdman.sfm.client.explorer.lazy.SFMGatedExplorerResolver;
-{% if features.registry_explorer %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.explorer.lazy.SFMItemRegistryExplorerResolver;
 {% endif %}
 import ca.teamdman.sfm.client.explorer.lazy.SFMLazyExplorerLoader;
 import ca.teamdman.sfm.client.explorer.lazy.SFMMountingExplorerResolver;
 import ca.teamdman.sfm.client.explorer.lazy.SFMResolverTextRequest;
 import ca.teamdman.sfm.client.explorer.lazy.SFMResolverTextResult;
-{% if features.release_review %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.review.release_review.SFMReleaseReviewExplorerRuntime;
 import ca.teamdman.sfm.client.review.release_review.SFMReleaseReviewFileMountProvider;
 import ca.teamdman.sfm.client.review.release_review.SFMReleaseReviewRuntime;
 {% endif %}
-{% if features.workspace_panels %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.screen.explorer.SFMExplorerPanel;
 import ca.teamdman.sfm.client.screen.workspace.SFMScreenMultiplexer;
 import ca.teamdman.sfm.client.screen.workspace.SFMScreenPanel;
 import ca.teamdman.sfm.client.screen.workspace.SFMWorkspacePanelId;
 {% endif %}
-{% if features.java_symbols %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.symbol.SFMSymbolReferenceExplorerResolver;
 import ca.teamdman.sfm.client.symbol.SFMSymbolReferenceResultRepository;
 import ca.teamdman.sfm.client.symbol.SFMSymbolServerProtocol;
 import ca.teamdman.sfm.client.symbol.SFMUsageAtPositionResult;
 {% endif %}
-{% if features.workspace_panels %}
-{% if features.client_actions %}
+{% if features.dev_core %}
+{% if features.dev_core %}
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 {% endif %}
 {% endif %}
 import net.minecraft.client.Minecraft;
-{% if features.workspace_panels %}
-{% if features.client_actions %}
+{% if features.dev_core %}
+{% if features.dev_core %}
 import net.minecraft.client.gui.screens.Screen;
 {% endif %}
 {% endif %}
@@ -112,8 +112,8 @@ public final class SFMExplorerRuntime implements AutoCloseable {
         }
     }
 
-{% if features.workspace_panels %}
-{% if features.java_symbols %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
     public record ReferenceExplorer(
             SFMSymbolReferenceResultRepository.StoredResult storedResult,
             SFMExplorerPanel panel
@@ -154,16 +154,16 @@ public final class SFMExplorerRuntime implements AutoCloseable {
     private final SFMLazyExplorerLoader loader;
     private final SFMExplorerRepository explorers;
     private final SFMExplorerActionEngine actions;
-{% if features.java_symbols %}
+{% if features.dev_119 %}
     private final SFMSymbolReferenceResultRepository symbolReferenceResults;
     private final SFMSymbolReferenceExplorerResolver symbolReferenceResolver;
-{% if features.workspace_panels %}
+{% if features.dev_core %}
     private final Map<SFMSymbolReferenceResultRepository.ResultId, ReferenceOrigin> referenceOrigins =
             new TreeMap<>(java.util.Comparator.comparing(SFMSymbolReferenceResultRepository.ResultId::value));
 {% endif %}
 {% endif %}
     private final AtomicLong nextExplorerId = new AtomicLong(1);
-{% if features.workspace_panels %}
+{% if features.dev_core %}
     private final Map<SFMExplorerId, SFMExplorerPanel> panels = new TreeMap<>(
             java.util.Comparator.comparing(SFMExplorerId::value)
     );
@@ -185,7 +185,7 @@ public final class SFMExplorerRuntime implements AutoCloseable {
                 filesystemIo,
                 DEFAULT_PAGE_SIZE
         );
-{% if features.release_review %}
+{% if features.dev_119 %}
         SFMReleaseReviewExplorerRuntime releaseReviewExplorer = SFMReleaseReviewExplorerRuntime.get();
         mountedFilesystem = new SFMMountingExplorerResolver(
                 filesystem,
@@ -199,16 +199,16 @@ public final class SFMExplorerRuntime implements AutoCloseable {
 {% endif %}
         gatedFilesystem = new SFMGatedExplorerResolver(mountedFilesystem);
         resolvers.register(gatedFilesystem);
-{% if features.release_review %}
+{% if features.dev_119 %}
         resolvers.register(releaseReviewExplorer);
 {% endif %}
-{% if features.registry_explorer %}
+{% if features.dev_119 %}
         resolvers.register(SFMItemRegistryExplorerResolver.minecraft(
                 resolverExecutor,
                 DEFAULT_PAGE_SIZE
         ));
 {% endif %}
-{% if features.java_symbols %}
+{% if features.dev_119 %}
         symbolReferenceResults = new SFMSymbolReferenceResultRepository();
         symbolReferenceResolver = new SFMSymbolReferenceExplorerResolver(
                 symbolReferenceResults,
@@ -284,7 +284,7 @@ public final class SFMExplorerRuntime implements AutoCloseable {
         return actions.prepare(Objects.requireNonNull(request, "request"));
     }
 
-{% if features.workspace_panels %}
+{% if features.dev_core %}
 {% else %}
     /** Publishes an already-bounded backend transaction without creating a UI scene. */
     public SFMExplorerActionResult publishPrepared(SFMExplorerActionEngine.PreparedAction prepared) {
@@ -297,8 +297,8 @@ public final class SFMExplorerRuntime implements AutoCloseable {
     }
 
 {% endif %}
-{% if features.workspace_panels %}
-{% if features.client_actions %}
+{% if features.dev_core %}
+{% if features.dev_core %}
     /** Executes one semantic transaction, then hosts any created session normally. */
     public SFMExplorerActionResult executeAndOpen(
             SFMExplorerActionRequest request,
@@ -412,7 +412,7 @@ public final class SFMExplorerRuntime implements AutoCloseable {
         ));
     }
 
-{% if features.java_symbols %}
+{% if features.dev_119 %}
     /** Publishes one immutable references result and opens its stable contributed root. */
     public synchronized ReferenceExplorer publishReferenceResult(
             SFMUsageAtPositionResult result,
@@ -586,7 +586,7 @@ public final class SFMExplorerRuntime implements AutoCloseable {
 
     private void closeAllExplorersLocked() {
         for (SFMExplorerRepository.Explorer explorer : explorers.explorersInStableOrder()) {
-{% if features.workspace_panels %}
+{% if features.dev_core %}
             SFMExplorerPanel panel = panels.remove(explorer.id());
             if (panel != null) panel.closed();
 {% endif %}
@@ -594,7 +594,7 @@ public final class SFMExplorerRuntime implements AutoCloseable {
             explorers.unregister(explorer.id());
             disposeProjection(explorer.id());
         }
-{% if features.workspace_panels %}
+{% if features.dev_core %}
         panels.clear();
 {% endif %}
     }
@@ -621,7 +621,7 @@ public final class SFMExplorerRuntime implements AutoCloseable {
         if (resolvers.find(path.scheme()).isEmpty()) {
             return Optional.of("No explorer resolver is registered for scheme `" + path.scheme() + "`");
         }
-{% if features.registry_explorer %}
+{% if features.dev_119 %}
         if (path.scheme().equals("registry") && !isItemRegistryPath(path)) {
             return Optional.of("The current registry resolver accepts only `registry://minecraft/item/` entries");
         }
@@ -629,7 +629,7 @@ public final class SFMExplorerRuntime implements AutoCloseable {
         return Optional.empty();
     }
 
-{% if features.registry_explorer %}
+{% if features.dev_119 %}
     private static boolean isItemRegistryPath(SFMPath path) {
         if (path.equals(SFMItemRegistryExplorerResolver.ROOT)) return true;
         return path.kind() == SFMPath.Kind.REGISTRY
@@ -660,9 +660,9 @@ public final class SFMExplorerRuntime implements AutoCloseable {
                 : Optional.empty();
     }
 
-{% if features.workspace_panels %}
+{% if features.dev_core %}
     private void submitPanelAction(String canonicalCommand) {
-{% if features.client_actions %}
+{% if features.dev_core %}
         Minecraft minecraft = Minecraft.getInstance();
         Screen origin = minecraft.screen;
         try {
@@ -686,7 +686,7 @@ public final class SFMExplorerRuntime implements AutoCloseable {
     }
 
     private synchronized void closeExplorer(SFMExplorerId id) {
-{% if features.workspace_panels %}
+{% if features.dev_core %}
         panels.remove(id);
 {% endif %}
         explorers.unregister(id).ifPresent(explorer -> explorer.session().close());

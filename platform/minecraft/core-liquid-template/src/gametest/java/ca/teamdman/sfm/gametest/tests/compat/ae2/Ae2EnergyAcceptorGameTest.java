@@ -37,7 +37,7 @@ public class Ae2EnergyAcceptorGameTest extends SFMGameTestDefinition {
         var dense2Pos = new BlockPos(0, 2, 0);
 
         // Place blocks
-{% if features.developer_tools %}
+{% if features.dev_core %}
 {% if targets.mc_26_1_2 %}
         helper.setBlock(cubePos, MekanismBlocks.ULTIMATE_ENERGY_CUBE.get());
 {% else %}

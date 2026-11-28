@@ -1,5 +1,5 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.game_puppet_runtime %}
+{% project_file_if features.dev_core %}
 package ca.teamdman.sfm.gametest.puppet;
 
 import ca.teamdman.sfm.common.event_bus.SFMSubscribeEvent;
@@ -47,7 +47,7 @@ public final class SFMGamePuppetRenderHarness {
         return completedFrames;
     }
 
-{% if features.client_action_services %}
+{% if features.dev_119 %}
     public static synchronized boolean isIdle() {
         return pending == null && completion == null;
     }

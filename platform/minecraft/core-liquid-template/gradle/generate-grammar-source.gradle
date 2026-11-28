@@ -1,4 +1,4 @@
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
 import java.util.Locale
 
 {% endif %}
@@ -19,7 +19,7 @@ generateGrammarSource {
     ]
     outputDirectory = file("${project.buildDir}/generated-src/antlr/main/ca/teamdman/langs")
 
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
     include 'sfml/SFML.g4'
     include 'toml/TomlLexer.g4'
     include 'toml/TomlParser.g4'
@@ -36,7 +36,7 @@ generateGrammarSource {
 compileJava {
     dependsOn generateGrammarSource
 }
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
 
 processResources {
     from("src/main/antlr") {

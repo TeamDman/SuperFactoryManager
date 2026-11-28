@@ -1,9 +1,9 @@
-{% project_file_if features.game_puppet_runtime %}
+{% project_file_if features.dev_core %}
 package ca.teamdman.sfm.gametest.puppet.action;
 
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4", "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1", "26.1.2" %}
-{% if features.game_puppet_runtime %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.SFM;
 import ca.teamdman.sfm.gametest.puppet.ISFMGamePuppetRuntime;
 import com.google.gson.JsonObject;
@@ -30,7 +30,7 @@ public final class ManagedSessionPuppetAction implements SFMPuppetAction {
         this.defaultTest = defaultTest;
     }
 
-{% if features.client_action_services %}
+{% if features.dev_119 %}
     @Override public boolean canSuspendForExternalControl() {
         // A request is cleared only after every nested action reports completion.
         // While suspended this action neither reads files nor dispatches new work.

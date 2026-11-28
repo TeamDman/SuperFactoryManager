@@ -1,5 +1,5 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_program_actions and features.client_program_reads %}
+{% project_file_if features.dev_119 %}
 package ca.teamdman.sfm.client.action;
 
 import ca.teamdman.sfm.client.program.*;
@@ -48,9 +48,9 @@ public final class SFMClientProgramReadAction implements SFMClientAction<SFMClie
     private final Query query;
     private final SFMClientActionDescriptor descriptor;
 
-{% if features.client_frame_language %}
+{% if features.dev_119 %}
     public SFMClientProgramReadAction(boolean inbox) {
-{% if features.client_inbox %}
+{% if features.dev_119 %}
         this(inbox, inbox ? (identity, input) -> ClientProgramReadRuntime.latest(identity, channel(input))
                 : (identity, input) -> ClientProgramReadRuntime.block(identity, position(input), loaded(input)));
 {% else %}
@@ -59,7 +59,7 @@ public final class SFMClientProgramReadAction implements SFMClientAction<SFMClie
     }
 {% endif %}
     public SFMClientProgramReadAction(boolean inbox, Query query) {
-{% if features.client_inbox %}
+{% if features.dev_119 %}
 {% else %}
         if (inbox) throw new IllegalArgumentException("Client inbox reads are not enabled");
 {% endif %}
@@ -77,7 +77,7 @@ public final class SFMClientProgramReadAction implements SFMClientAction<SFMClie
                 SFMClientActionDescriptor.Acknowledgement.LOCAL_RESULT_ONLY, statuses);
     }
     private SFMClientActionDescriptor.InputCheck scopes(SFMValue input) {
-{% if features.client_inbox %}
+{% if features.dev_119 %}
         if (inbox) {
             ResourceLocation channel = channel(input);
             return new SFMClientActionDescriptor.InputCheck.Accepted(List.of(new SFMClientActionDescriptor.DataScope(

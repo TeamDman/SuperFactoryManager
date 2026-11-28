@@ -1,8 +1,8 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 or targets.mc_1_21_1 %}
-{% project_file_if features.client_actions or targets.mc_1_21_1 %}
+{% project_file_if features.dev_core or targets.mc_1_21_1 %}
 {% project_file_if features.inspection_workspace or !targets.mc_1_21_1 %}
-{% project_file_if features.workspace_panel_actions or targets.mc_1_21_1 %}
-{% project_file_if features.explorer_compaction or features.explorer_navigation or features.explorer_search or targets.mc_1_21_1 %}
+{% project_file_if features.dev_119 or targets.mc_1_21_1 %}
+{% project_file_if features.dev_119 or features.dev_explorer_editor or targets.mc_1_21_1 %}
 package ca.teamdman.sfm.client.action;
 
 import ca.teamdman.sfm.client.screen.explorer.SFMExplorerPanel;
@@ -19,14 +19,14 @@ import net.minecraft.resources.ResourceLocation;
 import java.util.List;
 
 /** Public named search controls shared by pointer controls, key bindings and the palette. */
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
 public final class SFMExplorerSearchAction implements SFMClientAction<SFMExplorerSearchAction.Target> {
 {% else %}
 public final class SFMExplorerSearchAction {
 {% endif %}
     public enum Kind {
-{% if features.explorer_search %}
-{% if features.single_line_input %}
+{% if features.dev_explorer_editor %}
+{% if features.dev_explorer_editor %}
         FOCUS("focus", "Focus Explorer search"), TOGGLE("toggle", "Toggle Explorer search option"),
         CLEAR("clear", "Clear Explorer search input"), MOVE("move", "Select Explorer find match"),
         SCOPE("scope", "Set Explorer find scope"), SELECT("select", "Select Explorer matches"),
@@ -44,7 +44,7 @@ public final class SFMExplorerSearchAction {
         Kind(String suffix, String title) { path = suffix.equals("row") ? "explorer/selection/row" : "explorer/search/" + suffix; this.title = title; }
         public ResourceLocation id() { return ca.teamdman.sfm.common.util.SFMResourceLocation.fromNamespaceAndPath("sfm", path); }
     }
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
     public static final List<String> FIELDS = List.of("find", "filter", "focused");
     public static final List<String> OPTIONS = List.of("case", "whole-word", "regex", "fuzzy", "nucleo", "dot-all", "highlight");
     public static final List<String> MOVES = List.of("next", "previous", "next-wrapping", "previous-wrapping");
@@ -57,9 +57,9 @@ public final class SFMExplorerSearchAction {
     }
     private final Kind kind;
     public SFMExplorerSearchAction(Kind kind) { this.kind = kind; }
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
     @Override public Component title() { return (switch (kind) {
-{% if features.single_line_input %}
+{% if features.dev_explorer_editor %}
         case FOCUS -> ACTION_FOCUS; case TOGGLE -> ACTION_TOGGLE; case CLEAR -> ACTION_CLEAR;
 {% else %}
         case FOCUS -> ACTION_FOCUS;
@@ -68,7 +68,7 @@ public final class SFMExplorerSearchAction {
     }).getComponent(); }
     @Override public Component description() { return ACTION_DESCRIPTION.getComponent(); }
 {% endif %}
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
     @Override public SFMClientActionRequirement<Target> requirement() {
 {% else %}
     public SFMClientActionRequirement<Target> requirement() {
@@ -82,15 +82,15 @@ public final class SFMExplorerSearchAction {
             return SFMClientActionAvailability.available(new Target(context, workspace, context.originatingPanelId(), panel));
         };
     }
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
     @Override public void configureCommandNode(LiteralArgumentBuilder<SFMClientActionSource> node) {
         List<String> first = switch (kind) {
-{% if features.single_line_input %}
+{% if features.dev_explorer_editor %}
             case FOCUS -> List.of("find", "filter", "body");
 {% else %}
             case FOCUS -> List.of();
 {% endif %}
-{% if features.single_line_input %}
+{% if features.dev_explorer_editor %}
             case TOGGLE, CLEAR -> FIELDS;
 {% endif %}
             case MOVE -> MOVES;
@@ -100,7 +100,7 @@ public final class SFMExplorerSearchAction {
         };
         for (String value : first) {
             var child = LiteralArgumentBuilder.<SFMClientActionSource>literal(value);
-{% if features.single_line_input %}
+{% if features.dev_explorer_editor %}
             if (kind == Kind.TOGGLE) for (String option : OPTIONS)
                 child.then(LiteralArgumentBuilder.<SFMClientActionSource>literal(option)
                         .executes(this::invoke));
@@ -120,12 +120,12 @@ public final class SFMExplorerSearchAction {
     @Override public int execute(Target target, CommandContext<SFMClientActionSource> context)
             throws CommandSyntaxException {
         var nodes = context.getNodes();
-{% if features.single_line_input %}
+{% if features.dev_explorer_editor %}
         String value = nodes.get(nodes.size() - (kind == Kind.TOGGLE || kind == Kind.ROW ? 2 : 1)).getNode().getName();
 {% else %}
         String value = nodes.get(nodes.size() - (kind == Kind.ROW ? 2 : 1)).getNode().getName();
 {% endif %}
-{% if features.single_line_input %}
+{% if features.dev_explorer_editor %}
         String option = kind == Kind.TOGGLE ? nodes.get(nodes.size() - 1).getNode().getName() : "";
 {% else %}
         String option = "";
@@ -133,12 +133,12 @@ public final class SFMExplorerSearchAction {
         if (!target.current()) throw new SimpleCommandExceptionType(Component.literal("Explorer panel changed")).create();
         try {
             switch (kind) {
-{% if features.single_line_input %}
+{% if features.dev_explorer_editor %}
                 case FOCUS -> target.panel().focusSearch(value);
 {% else %}
                 case FOCUS -> throw new IllegalArgumentException("Explorer search inputs are not enabled");
 {% endif %}
-{% if features.single_line_input %}
+{% if features.dev_explorer_editor %}
                 case TOGGLE -> target.panel().toggleSearchOption(value, option);
                 case CLEAR -> target.panel().clearSearch(value);
 {% endif %}

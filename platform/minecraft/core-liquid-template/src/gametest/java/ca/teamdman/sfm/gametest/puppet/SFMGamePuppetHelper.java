@@ -1,42 +1,42 @@
-{% project_file_if features.game_puppet_runtime %}
+{% project_file_if features.dev_core %}
 package ca.teamdman.sfm.gametest.puppet;
 
 import ca.teamdman.sfm.client.screen.ManagerScreen;
 {% case minecraft_version %}
 {% when "1.19.2" %}
-{% if features.client_manager_gui %}
+{% if features.dev_1192_only %}
 import ca.teamdman.sfm.client.screen.ClientManagerScreen;
 {% endif %}
-{% if features.file_explorer %}
+{% if features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.screen.file_explorer.SFMFileExplorerSnapshot;
 {% endif %}
 {% when "1.19.4" %}
-{% if features.file_explorer %}
+{% if features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.screen.file_explorer.SFMFileExplorerSnapshot;
 {% endif %}
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1", "26.1.2" %}
-{% if features.legacy_file_explorer %}
+{% if features.dev_legacy_review %}
 import ca.teamdman.sfm.client.screen.file_explorer.SFMFileExplorerSnapshot;
 {% endif %}
-{% if features.legacy_file_explorer %}
+{% if features.dev_legacy_review %}
 import ca.teamdman.sfm.client.screen.file_explorer.SFMFileExplorerSource;
 {% endif %}
 {% endcase %}
 import ca.teamdman.sfm.client.screen.text_editor.ISFMTextEditScreen;
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.workspace_panels or features.workspace_dividers %}
+{% if features.dev_core or features.dev_119 %}
 import ca.teamdman.sfm.client.screen.workspace.SFMWorkspaceAxis;
 {% endif %}
-{% if features.screen_diagnostics and features.workspace_panels %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.screen.workspace.diagnostic.SFMSizeDisplayWorkspace;
 {% endif %}
-{% if features.touch_display %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.common.block.TouchDisplaySurface;
 {% endif %}
 import ca.teamdman.sfm.gametest.SFMGameTestDefinition;
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1", "26.1.2" %}
-{% if features.workspace_panels %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.screen.workspace.diagnostic.SFMSizeDisplayWorkspace;
 {% endif %}
 {% endcase %}
@@ -53,7 +53,7 @@ import java.util.Objects;
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
 import java.util.concurrent.atomic.AtomicReference;
-{% if features.file_explorer or features.registry_explorer or features.java_symbols or features.release_review or features.spatial_coverage or features.context_actions %}
+{% if features.dev_explorer_editor or features.dev_119 %}
 import ca.teamdman.sfm.client.explorer.SFMPath;
 {% endif %}
 import java.nio.file.Path;
@@ -143,17 +143,17 @@ public final class SFMGamePuppetHelper {
     }
 
     /** Waits until a fixture request has traversed the production server-to-client packet path. */
-{% if features.packet_values and features.packet_transport_private %}
+{% if features.dev_119 %}
     public void waitForPacketObservation(String fixtureId) {
         add(new WaitForPacketFixtureObservationPuppetAction(fixtureId));
     }
 {% endif %}
 
     /** Runs the Slice D deterministic ACK and duplicate-response worker in the real terminal. */
-{% if features.packet_terminal_worker_tests and features.packet_computation and features.packet_transport_private and features.workspace_panels and features.workspace_widget_hosts and features.client_actions and features.terminal_repl_actions %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% if features.dev_119 and features.dev_core %}
+{% if features.dev_core %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
     public void invokePacketLanguageWorkerThroughTerminal() {
         add(new InvokePacketLanguageWorkerThroughTerminalPuppetAction());
     }
@@ -186,17 +186,17 @@ public final class SFMGamePuppetHelper {
     }
 
     /** Waits until a fixture request has traversed the production server-to-client packet path. */
-{% if features.packet_values and features.packet_transport_private %}
+{% if features.dev_119 %}
     public void waitForPacketObservation(String fixtureId) {
         add(new WaitForPacketFixtureObservationPuppetAction(fixtureId));
     }
 {% endif %}
 
     /** Runs the Slice D deterministic ACK and duplicate-response worker in the real terminal. */
-{% if features.packet_terminal_worker_tests and features.packet_computation and features.packet_transport_private and features.workspace_panels and features.workspace_widget_hosts and features.client_actions and features.terminal_repl_actions %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% if features.dev_119 and features.dev_core %}
+{% if features.dev_core %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
     public void invokePacketLanguageWorkerThroughTerminal() {
         add(new InvokePacketLanguageWorkerThroughTerminalPuppetAction());
     }
@@ -274,7 +274,7 @@ public final class SFMGamePuppetHelper {
 {% case minecraft_version %}
 {% when "1.19.2" %}
     /** Opens and captures the dedicated Client Manager screen through the file puppet path. */
-{% if features.client_manager_gui %}
+{% if features.dev_1192_only %}
     public void captureClientManagerAt(String captureName, BlockPos localTarget, Component caption) {
         captureBlockScreen(captureName, localTarget, ClientManagerScreen.class, true, caption);
     }
@@ -318,7 +318,7 @@ public final class SFMGamePuppetHelper {
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
     /** Launches {@code sfm.exe invoke} and observes its size-display panel result. */
-{% if features.screen_diagnostics and features.workspace_panels and features.client_control_cli and features.workspace_panel_actions %}
+{% if features.dev_core and features.dev_119 %}
     public void invokeExternalCliSizeDisplay() {
         add(new InvokeExternalCliSizeDisplayPuppetAction());
     }
@@ -332,9 +332,9 @@ public final class SFMGamePuppetHelper {
      * Runs the complete real-process lazy-explorer control journey without
      * requiring an operator or a visible companion terminal.
      */
-{% if features.file_explorer and features.workspace_panels and features.explorer_compaction %}
-{% if features.file_explorer and features.workspace_panels and features.explorer_compaction and features.registry_explorer and features.client_control_cli %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions or features.workspace_stack_controls %}
+{% if features.dev_explorer_editor and features.dev_core and features.dev_119 %}
+{% if features.dev_explorer_editor and features.dev_core and features.dev_119 %}
+{% if features.dev_119 or features.dev_explorer_editor %}
     public void invokeExternalCliLazyExplorer() {
         add(new InvokeExternalCliLazyExplorerPuppetAction());
     }
@@ -343,12 +343,12 @@ public final class SFMGamePuppetHelper {
 {% endif %}
 
     /** Waits until one resolver row is materialized and optionally selects/focuses it. */
-{% if features.file_explorer and features.workspace_panels %}
-{% if features.file_explorer and features.workspace_panels %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions or features.workspace_stack_controls %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions or features.workspace_panel_reopening or features.workspace_toast_path_actions %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions or features.workspace_panel_reopening or features.workspace_notifications %}
-{% if features.workspace_panel_metadata or features.workspace_widget_hosts or features.workspace_panel_measurement or features.screen_diagnostics %}
+{% if features.dev_explorer_editor and features.dev_core %}
+{% if features.dev_explorer_editor and features.dev_core %}
+{% if features.dev_119 or features.dev_explorer_editor %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
+{% if features.dev_explorer_editor or features.dev_119 or features.dev_core %}
     public void waitForExplorerPath(SFMPath path, boolean select) {
         add(new WaitForExplorerPathPuppetAction(Objects.requireNonNull(path, "path"), select));
     }
@@ -360,11 +360,11 @@ public final class SFMGamePuppetHelper {
 {% endif %}
 
     /** Runs and records the self-contained X-8b focus/filter/wheel interaction journey. */
-{% if features.file_explorer and features.workspace_panels %}
-{% if features.file_explorer and features.workspace_panels and features.registry_explorer and features.client_theme and features.explorer_search and features.client_actions and features.workspace_widget_hosts %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions or features.workspace_stack_controls %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions or features.workspace_panel_reopening or features.workspace_toast_path_actions %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions or features.workspace_panel_reopening or features.workspace_notifications %}
+{% if features.dev_explorer_editor and features.dev_core %}
+{% if features.dev_explorer_editor and features.dev_core and features.dev_119 %}
+{% if features.dev_119 or features.dev_explorer_editor %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
     public void exerciseExplorerInteractionFidelity(SFMPath javaPath) {
         add(new ExerciseExplorerInteractionFidelityPuppetAction(
                 Objects.requireNonNull(javaPath, "javaPath")
@@ -377,8 +377,8 @@ public final class SFMGamePuppetHelper {
 {% endif %}
 
     /** Runs the mouse-only RCS-UX1..4 release-review Explorer journey. */
-{% if features.command_palette and features.release_review and features.workspace_panels and features.file_explorer %}
-{% if features.command_palette and features.release_review and features.workspace_panels and features.file_explorer and features.context_actions and features.editor_documents and features.editor_document_panels and features.canvas_text_editor and features.canvas_pointer_defaults and features.workspace_panel_entry_controls and features.workspace_stack_controls and features.workspace_panel_actions and features.workspace_lifecycle and features.typed_command_palette and features.workspace_panel_metadata and features.workspace_dividers %}
+{% if features.dev_core and features.dev_119 and features.dev_explorer_editor %}
+{% if features.dev_core and features.dev_119 and features.dev_explorer_editor %}
     public void exerciseReleaseReviewExplorerUx(Path reviewFile) {
         add(new ExerciseReleaseReviewExplorerUxPuppetAction(
                 Objects.requireNonNull(reviewFile, "reviewFile")
@@ -389,10 +389,10 @@ public final class SFMGamePuppetHelper {
 {% endif %}
 
     /** Records the final real-source identity, layout, focus, and no-write witness. */
-{% if features.editor_documents and features.editor_document_panels and features.file_explorer and features.workspace_panels %}
-{% if features.editor_documents and features.editor_document_panels and features.file_explorer and features.workspace_panels and features.workspace_panel_reopening %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions or features.workspace_stack_controls %}
-{% if features.workspace_panel_metadata or features.workspace_widget_hosts or features.workspace_panel_measurement or features.screen_diagnostics %}
+{% if features.dev_explorer_editor and features.dev_core %}
+{% if features.dev_explorer_editor and features.dev_core and features.dev_119 %}
+{% if features.dev_119 or features.dev_explorer_editor %}
+{% if features.dev_explorer_editor or features.dev_119 or features.dev_core %}
     public void assertAddressedSfmJava(Path root, Path file) {
         add(new AssertAddressedSfmJavaPuppetAction(
                 Objects.requireNonNull(root, "root"),
@@ -405,12 +405,12 @@ public final class SFMGamePuppetHelper {
 {% endif %}
 
     /** Waits for styled Java publication and records source-free explorer/editor evidence. */
-{% if features.syntax_languages and features.editor_documents and features.canvas_text_editor and features.workspace_panels %}
-{% if features.syntax_languages and features.editor_documents and features.canvas_text_editor and features.workspace_panels and features.file_explorer and features.editor_document_panels %}
-{% if features.client_actions or features.client_theme %}
-{% if features.workspace_panel_metadata or features.workspace_widget_hosts or features.workspace_panel_measurement or features.screen_diagnostics %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions or features.workspace_panel_reopening or features.workspace_toast_path_actions %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions or features.workspace_panel_reopening or features.workspace_notifications %}
+{% if features.dev_explorer_editor and features.dev_core %}
+{% if features.dev_explorer_editor and features.dev_core %}
+{% if features.dev_core %}
+{% if features.dev_explorer_editor or features.dev_119 or features.dev_core %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
     public void assertSfmJavaSyntaxPresentation(Path root, Path file, String artifactName) {
         add(new AssertSfmJavaSyntaxPresentationPuppetAction(
                 Objects.requireNonNull(root, "root"),
@@ -426,8 +426,8 @@ public final class SFMGamePuppetHelper {
 {% endif %}
 
     /** Repeats the exact immutable Java document and requires cache/session reuse. */
-{% if features.syntax_languages and features.editor_documents and features.canvas_text_editor and features.workspace_panels %}
-{% if features.syntax_languages and features.editor_documents and features.canvas_text_editor and features.workspace_panels and features.editor_document_panels and features.workspace_panel_metadata and features.workspace_stack_controls and features.workspace_panel_reopening and features.workspace_panel_actions %}
+{% if features.dev_explorer_editor and features.dev_core %}
+{% if features.dev_explorer_editor and features.dev_core and features.dev_119 %}
     public void assertWarmSfmJavaSyntaxPresentation(
             Path file,
             String artifactName,
@@ -443,12 +443,12 @@ public final class SFMGamePuppetHelper {
 {% endif %}
 
     /** Positions an exact source occurrence, drives F12, and requires one exact SFM-owned target. */
-{% if features.java_symbols and features.editor_documents and features.workspace_panels %}
-{% if features.java_symbols and features.editor_documents and features.workspace_panels and features.editor_document_panels %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions or features.workspace_stack_controls %}
-{% if features.workspace_notifications %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions or features.workspace_panel_reopening or features.workspace_toast_path_actions %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions or features.workspace_panel_reopening or features.workspace_notifications %}
+{% if features.dev_119 and features.dev_explorer_editor and features.dev_core %}
+{% if features.dev_119 and features.dev_explorer_editor and features.dev_core %}
+{% if features.dev_119 or features.dev_explorer_editor %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
     public void assertJumpToDefinition(
             Path sourceFile,
             String symbol,
@@ -472,12 +472,12 @@ public final class SFMGamePuppetHelper {
 {% endif %}
 
     /** Proves that a naturally submitted F12 result cannot navigate after its editor bytes change. */
-{% if features.java_symbols and features.editor_documents and features.workspace_panels %}
-{% if features.java_symbols and features.editor_documents and features.workspace_panels and features.editor_document_panels %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions or features.workspace_stack_controls %}
-{% if features.workspace_notifications and features.canvas_text_editor %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions or features.workspace_panel_reopening or features.workspace_toast_path_actions %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions or features.workspace_panel_reopening or features.workspace_notifications %}
+{% if features.dev_119 and features.dev_explorer_editor and features.dev_core %}
+{% if features.dev_119 and features.dev_explorer_editor and features.dev_core %}
+{% if features.dev_119 or features.dev_explorer_editor %}
+{% if features.dev_119 and features.dev_core %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
     public void assertStaleDocumentJumpRejection(
             Path sourceFile,
             String symbol,
@@ -499,11 +499,11 @@ public final class SFMGamePuppetHelper {
 {% endif %}
 
     /** Copies one immutable contextual symbol report and artifacts its exact clipboard bytes. */
-{% if features.command_palette and features.java_symbols and features.editor_documents and features.workspace_panels %}
-{% if features.command_palette and features.java_symbols and features.editor_documents and features.workspace_panels and features.editor_document_panels and features.workspace_notifications %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions or features.workspace_stack_controls %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions or features.workspace_panel_reopening or features.workspace_toast_path_actions %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions or features.workspace_panel_reopening or features.workspace_notifications %}
+{% if features.dev_core and features.dev_119 and features.dev_explorer_editor %}
+{% if features.dev_core and features.dev_119 and features.dev_explorer_editor %}
+{% if features.dev_119 or features.dev_explorer_editor %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
     public void assertSymbolInspectionCopy(
             Path sourceFile,
             String symbol,
@@ -526,11 +526,11 @@ public final class SFMGamePuppetHelper {
 {% endif %}
 
     /** Repeats one exact symbol lookup and requires reuse of its existing addressed target panel. */
-{% if features.java_symbols and features.editor_documents and features.workspace_panels %}
-{% if features.java_symbols and features.editor_documents and features.workspace_panels and features.editor_document_panels %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions or features.workspace_stack_controls %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions or features.workspace_panel_reopening or features.workspace_toast_path_actions %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions or features.workspace_panel_reopening or features.workspace_notifications %}
+{% if features.dev_119 and features.dev_explorer_editor and features.dev_core %}
+{% if features.dev_119 and features.dev_explorer_editor and features.dev_core %}
+{% if features.dev_119 or features.dev_explorer_editor %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
     public void assertWarmJumpToDefinition(
             Path sourceFile,
             String symbol,
@@ -555,9 +555,9 @@ public final class SFMGamePuppetHelper {
 {% endif %}
 
     /** Drives a real two-candidate definition choice and records the selected exact target. */
-{% if features.java_symbols and features.editor_documents and features.workspace_panels %}
-{% if features.java_symbols and features.editor_documents and features.workspace_panels and features.editor_document_panels and features.workspace_panel_metadata and features.workspace_stack_controls and features.workspace_panel_reopening and features.workspace_panel_actions %}
-{% if features.canvas_text_editor %}
+{% if features.dev_119 and features.dev_explorer_editor and features.dev_core %}
+{% if features.dev_119 and features.dev_explorer_editor and features.dev_core %}
+{% if features.dev_core %}
     public void assertAmbiguousJumpToDefinition(
             Path sourceFile,
             Path authorizedRoot,
@@ -586,12 +586,12 @@ public final class SFMGamePuppetHelper {
 {% endif %}
 
     /** Runs a dependency jump only when the pinned index uniquely resolves its preflight selector. */
-{% if features.java_symbols and features.editor_documents and features.workspace_panels %}
-{% if features.java_symbols and features.editor_documents and features.workspace_panels and features.editor_document_panels %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions or features.workspace_stack_controls %}
-{% if features.workspace_notifications %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions or features.workspace_panel_reopening or features.workspace_toast_path_actions %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions or features.workspace_panel_reopening or features.workspace_notifications %}
+{% if features.dev_119 and features.dev_explorer_editor and features.dev_core %}
+{% if features.dev_119 and features.dev_explorer_editor and features.dev_core %}
+{% if features.dev_119 or features.dev_explorer_editor %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
     public void assertDependencyJumpToDefinitionIfIndexed(
             Path sourceFile,
             String symbol,
@@ -619,11 +619,11 @@ public final class SFMGamePuppetHelper {
 {% endif %}
 
     /** Enqueues the integrated C-11 source-navigation journey as one stateful live proof. */
-{% if features.java_symbols and features.editor_documents and features.workspace_panels and features.spatial_coverage and features.context_actions and features.command_palette and features.file_explorer %}
-{% if features.java_symbols and features.editor_documents and features.workspace_panels and features.spatial_coverage and features.context_actions and features.command_palette and features.file_explorer and features.explorer_navigation and features.canvas_text_editor and features.editor_document_panels and features.client_actions and features.workspace_panel_actions %}
-{% if features.workspace_stack_controls or features.workspace_dividers %}
-{% if features.workspace_panel_metadata or features.workspace_widget_hosts or features.workspace_panel_measurement or features.screen_diagnostics %}
-{% if features.workspace_panel_measurement and features.workspace_notifications %}
+{% if features.dev_119 and features.dev_explorer_editor and features.dev_core %}
+{% if features.dev_119 and features.dev_explorer_editor and features.dev_core %}
+{% if features.dev_explorer_editor or features.dev_119 %}
+{% if features.dev_explorer_editor or features.dev_119 or features.dev_core %}
+{% if features.dev_119 %}
     public void assertSourceNavigationJourney(
             Path sourceRoot,
             Path sourceFile,
@@ -642,16 +642,16 @@ public final class SFMGamePuppetHelper {
 {% endif %}
 
     /** Exercises copy, pin/resume, exact dismiss, and later-message survival through the live toast UI. */
-{% if features.workspace_toast_actions and features.workspace_panels and features.command_palette %}
-{% if features.workspace_toast_actions and features.workspace_panels and features.command_palette and features.workspace_notifications %}
+{% if features.dev_119 and features.dev_core %}
+{% if features.dev_119 and features.dev_core %}
     public void exerciseActionableToast(String artifactName) {
         add(new ExerciseActionableToastPuppetAction(Objects.requireNonNull(artifactName, "artifactName")));
     }
 {% endif %}
 {% endif %}
-{% if features.client_theme and features.theme_preview_rules and features.item_picker and features.file_explorer and features.command_palette and features.workspace_panels %}
-{% if features.client_theme and features.theme_preview_rules and features.item_picker and features.file_explorer and features.command_palette and features.workspace_panels and features.icon_rules and features.workspace_panel_actions %}
-{% if features.workspace_panel_metadata or features.workspace_widget_hosts or features.workspace_panel_measurement or features.screen_diagnostics %}
+{% if features.dev_core and features.dev_119 and features.dev_explorer_editor %}
+{% if features.dev_core and features.dev_119 and features.dev_explorer_editor %}
+{% if features.dev_explorer_editor or features.dev_119 or features.dev_core %}
     public void exerciseItemstackPreviewRules(boolean resume) {
         add(new ItemstackPreviewRulesPuppetAction(resume));
     }
@@ -660,9 +660,9 @@ public final class SFMGamePuppetHelper {
 {% endif %}
 
     /** Runs spatial coverage through the real short-lived external {@code sfm.exe} remoting client. */
-{% if features.spatial_coverage and features.workspace_panels %}
-{% if features.spatial_coverage and features.workspace_panels and features.client_control_cli and features.editor_documents and features.editor_document_panels and features.java_symbols %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions or features.workspace_stack_controls %}
+{% if features.dev_119 and features.dev_core %}
+{% if features.dev_119 and features.dev_core and features.dev_explorer_editor %}
+{% if features.dev_119 or features.dev_explorer_editor %}
     public void invokeExternalCliSpatialCoverage(Path sourceFile, Path artifactDirectory, String artifactName) {
         add(new InvokeExternalCliSpatialCoveragePuppetAction(
                 Objects.requireNonNull(sourceFile, "sourceFile"),
@@ -679,14 +679,14 @@ public final class SFMGamePuppetHelper {
 {% endcase %}
      * Opens the contextual client command palette from the current screen.
      */
-{% if features.command_palette %}
+{% if features.dev_core %}
     public void openCommandPalette() {
         add(new OpenCommandPalettePuppetAction());
     }
 {% endif %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.keybinding_settings and features.keyboard_profiles and features.command_palette %}
+{% if features.dev_119 and features.dev_core %}
 
     public void showDynamicKeyBindings(ShowDynamicKeyBindingPuppetAction.View view) {
         add(new ShowDynamicKeyBindingPuppetAction(view));
@@ -694,7 +694,7 @@ public final class SFMGamePuppetHelper {
     }
 {% endif %}
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1", "26.1.2" %}
-{% if features.keyboard_profiles and features.command_palette %}
+{% if features.dev_core %}
 
     public void showDynamicKeyBindings(ShowDynamicKeyBindingPuppetAction.View view) {
         add(new ShowDynamicKeyBindingPuppetAction(view));
@@ -702,7 +702,7 @@ public final class SFMGamePuppetHelper {
     }
 {% endif %}
 {% endcase %}
-{% if features.command_palette and features.client_theme %}
+{% if features.dev_core %}
 
     public void showRuntimeTheme(ShowRuntimeThemePuppetAction.View view) {
         add(new ShowRuntimeThemePuppetAction(view));
@@ -711,15 +711,15 @@ public final class SFMGamePuppetHelper {
 {% endif %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.client_theme and features.theme_preview_rules and features.item_picker and features.workspace_panels %}
+{% if features.dev_core and features.dev_119 %}
     public void showThemeSettings(ShowThemeSettingsPuppetAction.View view) {
         add(new ShowThemeSettingsPuppetAction(view));
         add(new WaitTicksPuppetAction(RENDER_SETTLE_TICKS));
     }
 {% endif %}
-{% if features.release_review and features.workspace_panels and features.file_explorer %}
+{% if features.dev_119 and features.dev_core and features.dev_explorer_editor %}
 
-{% if features.release_review and features.workspace_panels and features.file_explorer %}
+{% if features.dev_119 and features.dev_core and features.dev_explorer_editor %}
     public void assertReviewExplorer(
             AssertReviewExplorerPuppetAction.Projection projection
     ) {
@@ -730,10 +730,10 @@ public final class SFMGamePuppetHelper {
 {% endif %}
 
     /** Exercises one natural checkpoint in the portable release-review journey. */
-{% if features.command_palette and features.release_review and features.workspace_panels and features.file_explorer %}
-{% if features.command_palette and features.release_review and features.workspace_panels and features.file_explorer and features.context_actions and features.editor_documents and features.editor_document_panels %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
-{% if features.workspace_panel_metadata or features.workspace_widget_hosts or features.workspace_panel_measurement or features.screen_diagnostics %}
+{% if features.dev_core and features.dev_119 and features.dev_explorer_editor %}
+{% if features.dev_core and features.dev_119 and features.dev_explorer_editor %}
+{% if features.dev_119 %}
+{% if features.dev_explorer_editor or features.dev_119 or features.dev_core %}
     public void releaseReviewJourney(ReleaseReviewJourneyPuppetAction.Operation operation) {
         add(new ReleaseReviewJourneyPuppetAction(Objects.requireNonNull(operation, "operation")));
         add(new WaitTicksPuppetAction(RENDER_SETTLE_TICKS));
@@ -744,9 +744,9 @@ public final class SFMGamePuppetHelper {
 {% endif %}
 
     /** Exercises one checkpoint in the two-process real release-review journey. */
-{% if features.command_palette and features.release_review and features.workspace_panels and features.file_explorer %}
-{% if features.command_palette and features.release_review and features.workspace_panels and features.file_explorer and features.java_symbols and features.editor_documents and features.editor_document_panels and features.context_actions %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% if features.dev_core and features.dev_119 and features.dev_explorer_editor %}
+{% if features.dev_core and features.dev_119 and features.dev_explorer_editor %}
+{% if features.dev_119 %}
     public void realReleaseReviewJourney(RealReleaseReviewJourneyPuppetAction.Operation operation) {
         add(new RealReleaseReviewJourneyPuppetAction(Objects.requireNonNull(operation, "operation")));
         add(new WaitTicksPuppetAction(RENDER_SETTLE_TICKS));
@@ -754,10 +754,10 @@ public final class SFMGamePuppetHelper {
 {% endif %}
 {% endif %}
 {% endif %}
-{% if features.command_palette and features.release_review and features.workspace_panels and features.file_explorer %}
+{% if features.dev_core and features.dev_119 and features.dev_explorer_editor %}
 
-{% if features.command_palette and features.release_review and features.workspace_panels and features.file_explorer and features.workspace_notifications and features.screen_diagnostics %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions or features.workspace_stack_controls %}
+{% if features.dev_core and features.dev_119 and features.dev_explorer_editor %}
+{% if features.dev_119 or features.dev_explorer_editor %}
     public void exploreReviewInteractively() {
         add(new ca.teamdman.sfm.gametest.puppet.action.ExploreReviewInteractivelyPuppetAction());
     }
@@ -766,8 +766,8 @@ public final class SFMGamePuppetHelper {
 {% endif %}
 
     /** Wait for bounded file requests to inspect and press a real in-world Touch Display fixture. */
-{% if features.command_palette and features.touch_display and features.client_manager %}
-{% if features.command_palette and features.touch_display and features.client_manager and features.client_frame_render and features.workspace_panel_actions and features.client_screen_actions and features.workspace_panels and features.client_frame_language and features.client_program_consent and features.client_actions and features.confirmation_review_callbacks and features.workspace_panel_lookup and features.workspace_widget_hosts and features.workspace_panel_measurement %}
+{% if features.dev_core and features.dev_119 %}
+{% if features.dev_core and features.dev_119 %}
     public void exploreTouchDisplayInteractively(AtomicReference<TouchDisplaySurface.UV> requestedTouch) {
         add(new ExploreTouchDisplayInteractivelyPuppetAction(requestedTouch));
     }
@@ -775,15 +775,15 @@ public final class SFMGamePuppetHelper {
 {% endif %}
 
     /** Separate opt-in consent UI journey; never part of the ambient GameTest suite. */
-{% if features.command_palette and features.touch_display and features.client_manager and features.client_program_consent %}
-{% if features.command_palette and features.touch_display and features.client_manager and features.client_frame_render and features.workspace_panel_actions and features.client_screen_actions and features.workspace_panels and features.client_frame_language and features.client_program_consent and features.client_actions and features.confirmation_review_callbacks and features.workspace_panel_lookup and features.workspace_widget_hosts and features.workspace_panel_measurement %}
+{% if features.dev_core and features.dev_119 %}
+{% if features.dev_core and features.dev_119 %}
     public void exploreClientProgramConsentInteractively(AtomicReference<TouchDisplaySurface.UV> requestedTouch) {
         add(new ExploreTouchDisplayInteractivelyPuppetAction(requestedTouch, true));
     }
 {% endif %}
 {% endif %}
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1", "26.1.2" %}
-{% if features.client_theme and features.item_picker and features.workspace_panels %}
+{% if features.dev_core %}
     public void showThemeSettings(ShowThemeSettingsPuppetAction.View view) {
         add(new ShowThemeSettingsPuppetAction(view));
         add(new WaitTicksPuppetAction(RENDER_SETTLE_TICKS));
@@ -794,17 +794,17 @@ public final class SFMGamePuppetHelper {
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
     /** Real authoring controls and transport, with synthetic keys confined to this puppet's run directory. */
-{% if features.client_program_signing and features.touch_display and features.client_manager and features.command_palette %}
-{% if features.client_program_signing and features.touch_display and features.client_manager and features.command_palette and features.client_frame_render and features.workspace_panel_actions and features.client_screen_actions and features.workspace_panels and features.client_frame_language and features.client_program_consent and features.client_actions and features.confirmation_review_callbacks and features.workspace_panel_lookup and features.workspace_widget_hosts and features.workspace_panel_measurement %}
+{% if features.dev_119 and features.dev_core %}
+{% if features.dev_119 and features.dev_core %}
     public void exploreClientProgramSigningInteractively(java.util.concurrent.atomic.AtomicBoolean proofComplete) {
         add(new ExploreClientProgramSigningPuppetAction(proofComplete));
     }
 {% endif %}
 {% endif %}
-{% if features.command_palette and features.release_review and features.workspace_panels and features.file_explorer %}
+{% if features.dev_core and features.dev_119 and features.dev_explorer_editor %}
 
-{% if features.command_palette and features.release_review and features.workspace_panels and features.file_explorer and features.editor_documents and features.editor_document_panels and features.typed_command_palette and features.workspace_panel_actions and features.context_actions and features.workspace_dividers %}
-{% if features.workspace_panel_metadata or features.workspace_widget_hosts or features.workspace_panel_measurement or features.screen_diagnostics %}
+{% if features.dev_core and features.dev_119 and features.dev_explorer_editor %}
+{% if features.dev_explorer_editor or features.dev_119 or features.dev_core %}
     public void exactReleaseReviewJourney(boolean resume) {
         add(new ca.teamdman.sfm.gametest.puppet.action.ExactReleaseReviewJourneyPuppetAction(resume));
         add(new WaitTicksPuppetAction(RENDER_SETTLE_TICKS));
@@ -813,13 +813,13 @@ public final class SFMGamePuppetHelper {
 {% endif %}
 {% endif %}
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1", "26.1.2" %}
-{% if features.legacy_source_review_ui and features.command_palette %}
+{% if features.dev_legacy_review and features.dev_core %}
     public void applySourceReviewFixtureCommand(String command) {
         add(new ApplySourceReviewFixturePuppetAction(command));
         add(new WaitTicksPuppetAction(RENDER_SETTLE_TICKS));
     }
 {% endif %}
-{% if features.legacy_comment_review_ui and features.command_palette %}
+{% if features.dev_legacy_review and features.dev_core %}
 
     public void applyReviewCommentFixtureCommand(String command) {
         add(new ApplyReviewCommentFixturePuppetAction(command));
@@ -832,7 +832,7 @@ public final class SFMGamePuppetHelper {
      * Executes a command through the visible palette input and waits for its
      * rendered output to settle.
      */
-{% if features.command_palette %}
+{% if features.dev_core %}
     public void executeCommandPalette(String command) {
         add(new ExecuteCommandPalettePuppetAction(command));
     }
@@ -854,8 +854,8 @@ public final class SFMGamePuppetHelper {
     }
 
     /** Captures one verified live progressive-completion frontier. */
-{% if features.typed_command_palette %}
-{% if features.typed_command_palette and features.command_history and features.single_line_input and features.workspace_panel_actions and features.editor_document_panels and features.canvas_text_editor and features.trajectory_panels and features.client_overlay_scenes and features.echo_action %}
+{% if features.dev_119 %}
+{% if features.dev_119 and features.dev_explorer_editor and features.dev_core %}
     public void assertProgressivePaletteCompletion(
             AssertProgressivePaletteCompletionPuppetAction.Stage stage,
             String artifactName
@@ -866,9 +866,9 @@ public final class SFMGamePuppetHelper {
 {% endif %}
 
     /** Captures one verified ordinary-document history/canvas milestone. */
-{% if features.document_history and features.editor_documents %}
-{% if features.document_history and features.editor_documents and features.workspace_panels %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% if features.dev_119 and features.dev_explorer_editor %}
+{% if features.dev_119 and features.dev_explorer_editor and features.dev_core %}
+{% if features.dev_119 %}
     public void assertOrdinaryDocumentHistory(
             AssertOrdinaryDocumentHistoryPuppetAction.Stage stage,
             String artifactName
@@ -881,8 +881,8 @@ public final class SFMGamePuppetHelper {
 {% endif %}
 
     /** Chooses a dynamic retained redo branch by its eventual exact document bytes. */
-{% if features.document_history and features.editor_documents %}
-{% if features.document_history and features.editor_documents and features.workspace_panels %}
+{% if features.dev_119 and features.dev_explorer_editor %}
+{% if features.dev_119 and features.dev_explorer_editor and features.dev_core %}
     public void chooseOrdinaryDocumentHistoryBranch(String expectedDescendantText) {
         add(new ChooseOrdinaryDocumentHistoryBranchPuppetAction(expectedDescendantText));
         add(new WaitTicksPuppetAction(RENDER_SETTLE_TICKS));
@@ -891,9 +891,9 @@ public final class SFMGamePuppetHelper {
 {% endif %}
 
     /** Uses the real workspace pointer router to pan and zoom the focused history canvas. */
-{% if features.document_history and features.editor_documents and features.canvas_text_editor and features.workspace_panels %}
-{% if features.document_history and features.editor_documents and features.canvas_text_editor and features.workspace_panels and features.workspace_panel_measurement %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% if features.dev_119 and features.dev_explorer_editor and features.dev_core %}
+{% if features.dev_119 and features.dev_explorer_editor and features.dev_core %}
+{% if features.dev_119 %}
     public void exerciseOrdinaryDocumentHistoryCanvas(String artifactName) {
         add(new ExerciseOrdinaryDocumentHistoryCanvasPuppetAction(artifactName));
         add(new WaitTicksPuppetAction(RENDER_SETTLE_TICKS));
@@ -903,8 +903,8 @@ public final class SFMGamePuppetHelper {
 {% endif %}
 
     /** Validates and artifacts one natural temporal-numbering journey checkpoint. */
-{% if features.trajectory_panels and features.workspace_panels %}
-{% if features.trajectory_panels and features.workspace_panels %}
+{% if features.dev_119 and features.dev_core %}
+{% if features.dev_119 and features.dev_core %}
     public void assertTemporalTrajectoryMachine(
             AssertTemporalTrajectoryMachinePuppetAction.Stage stage,
             String artifactName
@@ -919,8 +919,8 @@ public final class SFMGamePuppetHelper {
 {% endif %}
 
     /** Validates and artifacts one natural exact-replay/semantic-rebase checkpoint. */
-{% if features.trajectory_panels %}
-{% if features.trajectory_panels and features.editor_document_panels and features.workspace_panel_lookup %}
+{% if features.dev_119 %}
+{% if features.dev_119 and features.dev_explorer_editor %}
     public void assertTemporalReplayRebase(
             AssertTemporalReplayRebasePuppetAction.Stage stage,
             String artifactName,
@@ -937,8 +937,8 @@ public final class SFMGamePuppetHelper {
 {% endif %}
 
     /** Validates and artifacts one natural whole-workspace counterfactual checkpoint. */
-{% if features.workspace_counterfactuals %}
-{% if features.workspace_counterfactuals %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
     public void assertWorkspaceCounterfactual(
             AssertWorkspaceCounterfactualPuppetAction.Stage stage,
             String artifactName,
@@ -955,8 +955,8 @@ public final class SFMGamePuppetHelper {
 {% endif %}
 
     /** Runs X6's complete in-world History Graph overlay journey and writes its durable evidence. */
-{% if features.trajectory_panels and features.workspace_counterfactuals and features.client_overlay_scenes and features.client_actions %}
-{% if features.trajectory_panels and features.workspace_counterfactuals and features.client_overlay_scenes and features.client_actions and features.client_control_cli %}
+{% if features.dev_119 and features.dev_core %}
+{% if features.dev_119 and features.dev_core %}
     public void exerciseHistoryGraphOverlay() {
         add(new ExerciseHistoryOverlayPuppetAction());
     }
@@ -964,8 +964,8 @@ public final class SFMGamePuppetHelper {
 {% endif %}
 
     /** Chooses exact source/source replay from its visible constrained action palette. */
-{% if features.trajectory_panels and features.command_palette %}
-{% if features.trajectory_panels and features.command_palette and features.editor_document_panels and features.workspace_panel_lookup %}
+{% if features.dev_119 and features.dev_core %}
+{% if features.dev_119 and features.dev_core and features.dev_explorer_editor %}
     public void clickTemporalExactReplayChoice() {
         add(new ClickTemporalExactReplayChoicePuppetAction());
         add(new WaitTicksPuppetAction(RENDER_SETTLE_TICKS));
@@ -974,8 +974,8 @@ public final class SFMGamePuppetHelper {
 {% endif %}
 
     /** Resolves retained state ids and types an ordinary selector-explicit replay action. */
-{% if features.trajectory_panels and features.command_palette %}
-{% if features.trajectory_panels and features.command_palette and features.editor_document_panels and features.workspace_panel_lookup %}
+{% if features.dev_119 and features.dev_core %}
+{% if features.dev_119 and features.dev_core and features.dev_explorer_editor %}
     public void invokeTemporalReplay(
             ca.teamdman.sfm.client.history.replay.SFMTemporalReplayArchive.ReplayMode mode,
             InvokeTemporalReplayPuppetAction.Target target
@@ -988,7 +988,7 @@ public final class SFMGamePuppetHelper {
     }
 {% endif %}
 {% endif %}
-{% if features.command_palette %}
+{% if features.dev_core %}
 
     public void exerciseCommandPaletteViewport() {
         add(new ExerciseCommandPaletteViewportPuppetAction());
@@ -997,7 +997,7 @@ public final class SFMGamePuppetHelper {
 {% endif %}
 
     /** Focuses the real narrated Cancel widget without activating it. */
-{% if features.command_palette %}
+{% if features.dev_core %}
     public void focusCommandPaletteCancel() {
         add(new FocusCommandPaletteCancelPuppetAction());
         add(new WaitTicksPuppetAction(RENDER_SETTLE_TICKS));
@@ -1005,9 +1005,9 @@ public final class SFMGamePuppetHelper {
 {% endif %}
 
     /** Proves the B-5a right-click, pointer-Cancel, reopen, and real-action journey. */
-{% if features.context_actions and features.command_palette and features.editor_documents and features.workspace_panels %}
-{% if features.context_actions and features.command_palette and features.editor_documents and features.workspace_panels and features.java_symbols and features.editor_document_panels %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions or features.workspace_stack_controls %}
+{% if features.dev_119 and features.dev_core and features.dev_explorer_editor %}
+{% if features.dev_119 and features.dev_core and features.dev_explorer_editor %}
+{% if features.dev_119 or features.dev_explorer_editor %}
     public void exerciseContextualPaletteCancel(
             Path sourceFile,
             String symbol,
@@ -1026,9 +1026,9 @@ public final class SFMGamePuppetHelper {
 {% endif %}
 
     /** Validates and artifacts one read-only candidate-history scrub checkpoint. */
-{% if features.trajectory_panels and features.timeline_panels and features.workspace_panels %}
-{% if features.trajectory_panels and features.timeline_panels and features.workspace_panels and features.timeline_wrapper_transparency %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% if features.dev_119 and features.dev_core %}
+{% if features.dev_119 and features.dev_core %}
+{% if features.dev_119 %}
     public void assertCandidateHistory(
             AssertCandidateHistoryPuppetAction.Stage stage,
             String artifactName
@@ -1043,19 +1043,19 @@ public final class SFMGamePuppetHelper {
 {% endif %}
 
     /** Installs the deterministic non-materialized candidate-status route used by X1's visual proof. */
-{% if features.trajectory_panels and features.timeline_panels and features.workspace_panels %}
-{% if features.trajectory_panels and features.timeline_panels and features.workspace_panels and features.timeline_wrapper_transparency %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% if features.dev_119 and features.dev_core %}
+{% if features.dev_119 and features.dev_core %}
+{% if features.dev_119 %}
     public void registerCandidateHistoryStatusFixture() {
         add(CandidateHistoryStatusFixturePuppetAction.register());
     }
 {% endif %}
 {% endif %}
 {% endif %}
-{% if features.trajectory_panels and features.timeline_panels and features.workspace_panels %}
+{% if features.dev_119 and features.dev_core %}
 
-{% if features.trajectory_panels and features.timeline_panels and features.workspace_panels and features.timeline_wrapper_transparency %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% if features.dev_119 and features.dev_core %}
+{% if features.dev_119 %}
     public void assertCandidateHistoryStatus(
             CandidateHistoryStatusFixturePuppetAction.Stage stage,
             String artifactName
@@ -1065,10 +1065,10 @@ public final class SFMGamePuppetHelper {
 {% endif %}
 {% endif %}
 {% endif %}
-{% if features.trajectory_panels and features.timeline_panels and features.workspace_panels %}
+{% if features.dev_119 and features.dev_core %}
 
-{% if features.trajectory_panels and features.timeline_panels and features.workspace_panels and features.timeline_wrapper_transparency %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% if features.dev_119 and features.dev_core %}
+{% if features.dev_119 %}
     public void unregisterCandidateHistoryStatusFixture() {
         add(CandidateHistoryStatusFixturePuppetAction.unregister());
     }
@@ -1077,9 +1077,9 @@ public final class SFMGamePuppetHelper {
 {% endif %}
 
     /** Resets one persisted candidate-comment session before a deterministic puppet journey. */
-{% if features.review_sessions and features.trajectory_panels and features.timeline_panels and features.workspace_panels %}
-{% if features.review_sessions and features.trajectory_panels and features.timeline_panels and features.workspace_panels and features.timeline_wrapper_transparency %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% if features.dev_119 and features.dev_core %}
+{% if features.dev_119 and features.dev_core %}
+{% if features.dev_119 %}
     public void resetCandidateCommentSession(CandidateCommentSessionPuppetAction.SessionRole role) {
         add(new CandidateCommentSessionPuppetAction(
                 CandidateCommentSessionPuppetAction.Operation.RESET,
@@ -1091,9 +1091,9 @@ public final class SFMGamePuppetHelper {
 {% endif %}
 
     /** Reloads one candidate-comment session from its production V2 store. */
-{% if features.review_sessions and features.trajectory_panels and features.timeline_panels and features.workspace_panels %}
-{% if features.review_sessions and features.trajectory_panels and features.timeline_panels and features.workspace_panels and features.timeline_wrapper_transparency %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% if features.dev_119 and features.dev_core %}
+{% if features.dev_119 and features.dev_core %}
+{% if features.dev_119 %}
     public void reloadCandidateCommentSession(CandidateCommentSessionPuppetAction.SessionRole role) {
         add(new CandidateCommentSessionPuppetAction(
                 CandidateCommentSessionPuppetAction.Operation.RELOAD,
@@ -1105,9 +1105,9 @@ public final class SFMGamePuppetHelper {
 {% endif %}
 
     /** Validates and artifacts one natural candidate-comment journey checkpoint. */
-{% if features.review_sessions and features.trajectory_panels and features.timeline_panels and features.workspace_panels %}
-{% if features.review_sessions and features.trajectory_panels and features.timeline_panels and features.workspace_panels and features.timeline_wrapper_transparency %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% if features.dev_119 and features.dev_core %}
+{% if features.dev_119 and features.dev_core %}
+{% if features.dev_119 %}
     public void assertCandidateCommentReview(
             AssertCandidateCommentReviewPuppetAction.Stage stage,
             String artifactName
@@ -1123,8 +1123,8 @@ public final class SFMGamePuppetHelper {
 {% endif %}
 
     /** Selects a retained trajectory through the visible constrained command palette. */
-{% if features.review_sessions and features.client_actions and features.command_palette %}
-{% if features.review_sessions and features.client_actions and features.command_palette and features.trajectory_panels %}
+{% if features.dev_119 and features.dev_core %}
+{% if features.dev_119 and features.dev_core %}
     public void clickCandidateCommentRouteChoice(String commentId) {
         add(new ClickCandidateCommentRouteChoicePuppetAction(Objects.requireNonNull(commentId, "commentId")));
         add(new WaitTicksPuppetAction(RENDER_SETTLE_TICKS));
@@ -1133,9 +1133,9 @@ public final class SFMGamePuppetHelper {
 {% endif %}
 
     /** Proves one persisted candidate target reopened its exact immutable route frame. */
-{% if features.review_sessions and features.trajectory_panels and features.timeline_panels and features.workspace_panels %}
-{% if features.review_sessions and features.trajectory_panels and features.timeline_panels and features.workspace_panels and features.timeline_wrapper_transparency %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% if features.dev_119 and features.dev_core %}
+{% if features.dev_119 and features.dev_core %}
+{% if features.dev_119 %}
     public void assertCandidateCommentNavigation(
             CandidateCommentSessionPuppetAction.SessionRole role,
             String commentId,
@@ -1153,9 +1153,9 @@ public final class SFMGamePuppetHelper {
 {% endif %}
 
     /** Restores default cursors/mode/dispositions for the focused persisted comparison. */
-{% if features.route_comparison and features.workspace_panels %}
-{% if features.route_comparison and features.workspace_panels %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% if features.dev_119 and features.dev_core %}
+{% if features.dev_119 and features.dev_core %}
+{% if features.dev_119 %}
     public void resetRouteComparisonSession() {
         add(new RouteComparisonSessionPuppetAction(RouteComparisonSessionPuppetAction.Operation.RESET));
         add(new WaitTicksPuppetAction(RENDER_SETTLE_TICKS));
@@ -1165,9 +1165,9 @@ public final class SFMGamePuppetHelper {
 {% endif %}
 
     /** Evicts and reloads the focused comparison from its production store. */
-{% if features.route_comparison and features.workspace_panels %}
-{% if features.route_comparison and features.workspace_panels %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% if features.dev_119 and features.dev_core %}
+{% if features.dev_119 and features.dev_core %}
+{% if features.dev_119 %}
     public void reloadRouteComparisonSession() {
         add(new RouteComparisonSessionPuppetAction(RouteComparisonSessionPuppetAction.Operation.RELOAD));
         add(new WaitTicksPuppetAction(RENDER_SETTLE_TICKS));
@@ -1177,8 +1177,8 @@ public final class SFMGamePuppetHelper {
 {% endif %}
 
     /** Validates and artifacts one natural retained-route comparison checkpoint. */
-{% if features.route_comparison and features.review_sessions and features.trajectory_panels %}
-{% if features.route_comparison and features.review_sessions and features.trajectory_panels %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
     public void assertRouteComparison(
             AssertRouteComparisonPuppetAction.Stage stage,
             String artifactName
@@ -1191,10 +1191,10 @@ public final class SFMGamePuppetHelper {
     }
 {% endif %}
 {% endif %}
-{% if features.workspace_panels and features.workspace_widget_hosts and features.client_actions and features.terminal_server_lifecycle and features.workspace_panel_measurement %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% if features.dev_core and features.dev_119 %}
+{% if features.dev_core %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
 
     public void assertFormerTerminalStartButtonRoutesToTerminal() {
         add(new AssertFormerTerminalStartButtonPuppetAction());
@@ -1204,20 +1204,20 @@ public final class SFMGamePuppetHelper {
 {% endif %}
 {% endif %}
 {% endif %}
-{% if features.command_palette %}
+{% if features.dev_core %}
 
     public void assertActionChoice(List<String> expectedCommands) {
         add(new AssertActionChoicePuppetAction(expectedCommands));
     }
 {% endif %}
-{% if features.command_palette %}
+{% if features.dev_core %}
 
     public void clickActionChoice(String command) {
         add(new ClickActionChoicePuppetAction(Objects.requireNonNull(command, "command")));
         add(new WaitTicksPuppetAction(RENDER_SETTLE_TICKS));
     }
 {% endif %}
-{% if features.workspace_panels and features.workspace_stack_controls and features.workspace_panel_metadata and features.workspace_panel_measurement and features.workspace_focus_tracking %}
+{% if features.dev_core and features.dev_explorer_editor and features.dev_119 %}
 
     public void assertWorkspaceState(
             int totalEntries,
@@ -1235,7 +1235,7 @@ public final class SFMGamePuppetHelper {
         ));
     }
 {% endif %}
-{% if features.workspace_panels and features.workspace_panel_lookup and features.workspace_panel_measurement %}
+{% if features.dev_core and features.dev_119 %}
 
     public void assertWorkspacePanelExtentComparison(
             int firstPanelIndex,
@@ -1250,16 +1250,16 @@ public final class SFMGamePuppetHelper {
                 expectedComparison));
     }
 {% endif %}
-{% if features.workspace_panels and features.workspace_panel_lookup and features.workspace_panel_measurement %}
+{% if features.dev_core and features.dev_119 %}
 
     public void assertWorkspacePanelInstancesDistinct(int firstPanelIndex, int secondPanelIndex) {
         add(new AssertWorkspacePanelInstancesDistinctPuppetAction(firstPanelIndex, secondPanelIndex));
     }
 {% endif %}
-{% if features.workspace_panels and features.workspace_widget_hosts and features.client_actions %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% if features.dev_core and features.dev_119 %}
+{% if features.dev_core %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
 
     public void openTerminal() {
         add(new OpenTerminalPuppetAction());
@@ -1269,10 +1269,10 @@ public final class SFMGamePuppetHelper {
 {% endif %}
 {% endif %}
 {% endif %}
-{% if features.workspace_panels and features.workspace_widget_hosts and features.client_actions and features.terminal_repl_actions %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% if features.dev_core and features.dev_119 %}
+{% if features.dev_core %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
 
     public void executeTerminal(String command) {
         add(new ExecuteTerminalPuppetAction(command));
@@ -1284,10 +1284,10 @@ public final class SFMGamePuppetHelper {
 {% endif %}
 
     /** Runs the deterministic packet echo through the Rust-owned terminal PTY. */
-{% if features.multiplayer_packets and features.packet_terminal_worker_tests and features.packet_values and features.packet_transport_private and features.workspace_panels and features.workspace_widget_hosts and features.client_actions and features.terminal_repl_actions %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% if features.dev_119 and features.dev_core %}
+{% if features.dev_core %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
     public void invokePacketEchoThroughTerminal() {
         add(new InvokePacketEchoThroughTerminalPuppetAction());
         add(new WaitTicksPuppetAction(RENDER_SETTLE_TICKS));
@@ -1298,10 +1298,10 @@ public final class SFMGamePuppetHelper {
 {% endif %}
 
     /** Proves LAN publication disables the external CLI packet-send boundary. */
-{% if features.multiplayer_packets and features.packet_transport_private and features.workspace_panels and features.workspace_widget_hosts and features.client_actions and features.terminal_repl_actions %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% if features.dev_119 and features.dev_core %}
+{% if features.dev_core %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
     public void invokePacketLanDisabledThroughTerminal() {
         add(new InvokePacketLanDisabledThroughTerminalPuppetAction());
         add(new WaitTicksPuppetAction(RENDER_SETTLE_TICKS));
@@ -1312,10 +1312,10 @@ public final class SFMGamePuppetHelper {
 {% endif %}
 
     /** Proves locally accepted external CLI sends can still be dropped by world IO. */
-{% if features.multiplayer_packets and features.packet_terminal_worker_tests and features.packet_transport_private and features.workspace_panels and features.workspace_widget_hosts and features.client_actions and features.terminal_repl_actions %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% if features.dev_119 and features.dev_core %}
+{% if features.dev_core %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
     public void invokePacketLossThroughTerminal() {
         add(new InvokePacketLossThroughTerminalPuppetAction());
         add(new WaitTicksPuppetAction(RENDER_SETTLE_TICKS));
@@ -1326,17 +1326,17 @@ public final class SFMGamePuppetHelper {
 {% endif %}
 
     /** Releases the LAN-negative fixture only after the terminal result was observed. */
-{% if features.multiplayer_packets and features.packet_transport_private %}
+{% if features.dev_119 %}
     public void completePacketLanDisabledAttempt() {
         add(new CompletePacketLanDisabledAttemptPuppetAction());
     }
 {% endif %}
 
     /** Waits nonblockingly for one exact line produced by the Rust terminal PTY. */
-{% if features.workspace_panels and features.workspace_widget_hosts and features.client_actions %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% if features.dev_core and features.dev_119 %}
+{% if features.dev_core %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
     public void waitForTerminalLine(String line) {
         add(new WaitForTerminalLinePuppetAction(Objects.requireNonNull(line, "line")));
     }
@@ -1344,10 +1344,10 @@ public final class SFMGamePuppetHelper {
 {% endif %}
 {% endif %}
 {% endif %}
-{% if features.workspace_panels and features.workspace_widget_hosts and features.client_actions %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% if features.dev_core and features.dev_119 %}
+{% if features.dev_core %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
 
     public void cancelTerminal() {
         add(new CancelTerminalPuppetAction());
@@ -1358,9 +1358,9 @@ public final class SFMGamePuppetHelper {
 {% endif %}
 {% endif %}
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1", "26.1.2" %}
-{% if features.workspace_panels %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
+{% if features.dev_core %}
+{% if features.dev_core %}
 
     public void openTerminal() {
         add(new OpenTerminalPuppetAction());
@@ -1369,9 +1369,9 @@ public final class SFMGamePuppetHelper {
 {% endif %}
 {% endif %}
 {% endif %}
-{% if features.workspace_panels and features.terminal_repl_actions %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
+{% if features.dev_core %}
+{% if features.dev_core %}
 
     public void executeTerminal(String command) {
         add(new ExecuteTerminalPuppetAction(command));
@@ -1380,9 +1380,9 @@ public final class SFMGamePuppetHelper {
 {% endif %}
 {% endif %}
 {% endif %}
-{% if features.workspace_panels %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
+{% if features.dev_core %}
+{% if features.dev_core %}
 
     public void cancelTerminal() {
         add(new CancelTerminalPuppetAction());
@@ -1396,10 +1396,10 @@ public final class SFMGamePuppetHelper {
     /** Exercises an owned Rust server stop/restart and fresh Vox session. */
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.workspace_panels and features.workspace_widget_hosts and features.client_actions and features.terminal_server_lifecycle and features.workspace_panel_measurement %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% if features.dev_core and features.dev_119 %}
+{% if features.dev_core %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
     public void restartRustTerminalServer() {
         add(new RestartRustTerminalServerPuppetAction());
         add(new WaitTicksPuppetAction(RENDER_SETTLE_TICKS));
@@ -1408,10 +1408,10 @@ public final class SFMGamePuppetHelper {
 {% endif %}
 {% endif %}
 {% endif %}
-{% if features.workspace_panels and features.workspace_widget_hosts and features.client_actions and features.terminal_server_lifecycle and features.workspace_panel_measurement %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% if features.dev_core and features.dev_119 %}
+{% if features.dev_core %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
 
     public void startRustTerminalThroughUi() {
         add(new StartRustTerminalThroughUiPuppetAction());
@@ -1421,9 +1421,9 @@ public final class SFMGamePuppetHelper {
 {% endif %}
 {% endif %}
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1", "26.1.2" %}
-{% if features.workspace_panels %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
+{% if features.dev_core %}
+{% if features.dev_core %}
     public void restartRustTerminalServer() {
         add(new RestartRustTerminalServerPuppetAction());
         add(new WaitTicksPuppetAction(RENDER_SETTLE_TICKS));
@@ -1436,10 +1436,10 @@ public final class SFMGamePuppetHelper {
     /** Delivers printable characters through the real terminal charTyped callback. */
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.workspace_panels and features.workspace_widget_hosts and features.client_actions and features.terminal_keyboard_input %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% if features.dev_core and features.dev_119 %}
+{% if features.dev_core %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
     public void typeTerminalText(String text) {
         add(new TypeTerminalTextPuppetAction(Objects.requireNonNull(text, "text")));
         add(new WaitTicksPuppetAction(RENDER_SETTLE_TICKS));
@@ -1449,9 +1449,9 @@ public final class SFMGamePuppetHelper {
 {% endif %}
 {% endif %}
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1", "26.1.2" %}
-{% if features.workspace_panels %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
+{% if features.dev_core %}
+{% if features.dev_core %}
     public void typeTerminalText(String text) {
         add(new TypeTerminalTextPuppetAction(Objects.requireNonNull(text, "text")));
         add(new WaitTicksPuppetAction(RENDER_SETTLE_TICKS));
@@ -1464,10 +1464,10 @@ public final class SFMGamePuppetHelper {
     /** Exercises Ctrl+V through the terminal's real clipboard callback. */
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.workspace_panels and features.workspace_widget_hosts and features.client_actions and features.terminal_clipboard %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% if features.dev_core and features.dev_119 %}
+{% if features.dev_core %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
     public void pasteTerminalText(String text) {
         add(new PasteTerminalTextPuppetAction(Objects.requireNonNull(text, "text")));
         add(new WaitTicksPuppetAction(RENDER_SETTLE_TICKS));
@@ -1478,13 +1478,13 @@ public final class SFMGamePuppetHelper {
 {% endif %}
 
     /** Selects one exact visible line and retains zero-raster-work evidence. */
-{% if features.workspace_panels and features.workspace_widget_hosts and features.client_actions and features.terminal_clipboard %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% if features.dev_core and features.dev_119 %}
+{% if features.dev_core %}
+{% if features.dev_core %}
+{% if features.dev_core %}
+{% if features.dev_core %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
     public void selectTerminalText(
             String artifactName,
             String rendererId,
@@ -1509,13 +1509,13 @@ public final class SFMGamePuppetHelper {
 {% endif %}
 
     /** Copies and clears the current selection through Ctrl+C or secondary click. */
-{% if features.workspace_panels and features.workspace_widget_hosts and features.client_actions and features.terminal_clipboard %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% if features.dev_core and features.dev_119 %}
+{% if features.dev_core %}
+{% if features.dev_core %}
+{% if features.dev_core %}
+{% if features.dev_core %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
     public void copyTerminalSelection(
             String artifactName,
             String rendererId,
@@ -1538,10 +1538,10 @@ public final class SFMGamePuppetHelper {
 {% endif %}
 {% endif %}
 {% endif %}
-{% if features.workspace_panels and features.workspace_widget_hosts and features.client_actions and features.terminal_clipboard and features.terminal_paste_confirmation %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% if features.dev_core and features.dev_119 %}
+{% if features.dev_core %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
 
     public void pasteTerminalTextByRightClick(String text) {
         add(new RightClickPasteTerminalTextPuppetAction(Objects.requireNonNull(text, "text")));
@@ -1551,10 +1551,10 @@ public final class SFMGamePuppetHelper {
 {% endif %}
 {% endif %}
 {% endif %}
-{% if features.workspace_panels and features.workspace_widget_hosts and features.client_actions and features.terminal_clipboard and features.terminal_paste_confirmation %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% if features.dev_core and features.dev_119 %}
+{% if features.dev_core %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
 
     public void assertTerminalPasteWarning(String artifactName, String canonicalPreview) {
         add(new AssertTerminalPasteWarningPuppetAction(
@@ -1566,10 +1566,10 @@ public final class SFMGamePuppetHelper {
 {% endif %}
 {% endif %}
 {% endif %}
-{% if features.workspace_panels and features.workspace_widget_hosts and features.client_actions and features.terminal_clipboard %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% if features.dev_core and features.dev_119 %}
+{% if features.dev_core %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
 
     public void assertTerminalPrivateContent(
             String artifactName,
@@ -1586,11 +1586,11 @@ public final class SFMGamePuppetHelper {
 {% endif %}
 {% endif %}
 {% endif %}
-{% if features.workspace_panels and features.workspace_widget_hosts and features.client_actions and features.terminal_clipboard %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% if features.dev_core and features.dev_119 %}
+{% if features.dev_core %}
+{% if features.dev_core %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
 
     public void assertTerminalSelectionAbsent(
             String artifactName,
@@ -1611,9 +1611,9 @@ public final class SFMGamePuppetHelper {
 {% endif %}
 {% endif %}
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1", "26.1.2" %}
-{% if features.workspace_panels %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
+{% if features.dev_core %}
+{% if features.dev_core %}
     public void pasteTerminalText(String text) {
         add(new PasteTerminalTextPuppetAction(Objects.requireNonNull(text, "text")));
         add(new WaitTicksPuppetAction(RENDER_SETTLE_TICKS));
@@ -1626,10 +1626,10 @@ public final class SFMGamePuppetHelper {
     /** Writes the Rust-owned visible terminal text and checks optional witnesses. */
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.workspace_panels and features.workspace_widget_hosts and features.client_actions %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% if features.dev_core and features.dev_119 %}
+{% if features.dev_core %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
     public void writeTerminalContent(String artifactName, String requiredText, String forbiddenText) {
         add(new WriteTerminalContentPuppetAction(
                 Objects.requireNonNull(artifactName, "artifactName"),
@@ -1644,10 +1644,10 @@ public final class SFMGamePuppetHelper {
 {% endif %}
 
     /** Asserts the push transport's zero-polling and bounded-queue evidence. */
-{% if features.workspace_panels and features.workspace_widget_hosts and features.client_actions %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% if features.dev_core and features.dev_119 %}
+{% if features.dev_core %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
     public void assertTerminalPushEvidence(String artifactName, boolean reconnectExpected) {
         add(new AssertTerminalPushEvidencePuppetAction(
                 Objects.requireNonNull(artifactName, "artifactName"),
@@ -1659,10 +1659,10 @@ public final class SFMGamePuppetHelper {
 {% endif %}
 {% endif %}
 {% endif %}
-{% if features.workspace_panels and features.workspace_widget_hosts and features.client_actions and features.terminal_properties and features.workspace_panel_lookup %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% if features.dev_core and features.dev_119 %}
+{% if features.dev_core %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
 
     public void assertTerminalPropertiesEvidence(
             String artifactName,
@@ -1693,10 +1693,10 @@ public final class SFMGamePuppetHelper {
 {% endif %}
 {% endif %}
 {% endif %}
-{% if features.workspace_panels and features.workspace_widget_hosts and features.client_actions and features.terminal_properties %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% if features.dev_core and features.dev_119 %}
+{% if features.dev_core %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
 
     public void clickTerminalPropertiesControl(String operation) {
         add(new ClickTerminalPropertiesControlPuppetAction(
@@ -1709,9 +1709,9 @@ public final class SFMGamePuppetHelper {
 {% endif %}
 
     /** Samples one pushed frame/content state and records its complete presentation identity. */
-{% if features.workspace_panels and features.workspace_widget_hosts and features.client_actions and features.terminal_presentation_actions and features.workspace_panel_measurement %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% if features.dev_core and features.dev_119 %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
     public void assertTerminalPresentationEvidence(
             String artifactName,
             String rendererId,
@@ -1726,10 +1726,10 @@ public final class SFMGamePuppetHelper {
 {% endif %}
 {% endif %}
 {% endif %}
-{% if features.workspace_panels and features.workspace_widget_hosts and features.client_actions and features.terminal_presentation_actions and features.workspace_panel_measurement %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% if features.dev_core and features.dev_119 %}
+{% if features.dev_core %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
 
     public void assertTerminalPresentationEvidence(
             String artifactName,
@@ -1755,10 +1755,10 @@ public final class SFMGamePuppetHelper {
 {% endif %}
 {% endif %}
 {% endif %}
-{% if features.workspace_panels and features.workspace_widget_hosts and features.client_actions and features.terminal_presentation_actions %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% if features.dev_core and features.dev_119 %}
+{% if features.dev_core %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
 
     public void selectTerminalRendererThroughUi(String rendererId) {
         add(new SelectTerminalPresentationUiPuppetAction(true,
@@ -1769,10 +1769,10 @@ public final class SFMGamePuppetHelper {
 {% endif %}
 {% endif %}
 {% endif %}
-{% if features.workspace_panels and features.workspace_widget_hosts and features.client_actions and features.terminal_presentation_actions %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% if features.dev_core and features.dev_119 %}
+{% if features.dev_core %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
 
     public void selectTerminalTransportThroughUi(String transportId) {
         add(new SelectTerminalPresentationUiPuppetAction(false,
@@ -1784,9 +1784,9 @@ public final class SFMGamePuppetHelper {
 {% endif %}
 {% endif %}
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1", "26.1.2" %}
-{% if features.workspace_panels %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
+{% if features.dev_core %}
+{% if features.dev_core %}
     public void writeTerminalContent(String artifactName, String requiredText, String forbiddenText) {
         add(new WriteTerminalContentPuppetAction(
                 Objects.requireNonNull(artifactName, "artifactName"),
@@ -1803,10 +1803,10 @@ public final class SFMGamePuppetHelper {
     /** Sends a real mouse click into the visible Rust terminal panel. */
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.workspace_panels and features.workspace_widget_hosts and features.client_actions and features.terminal_focus_gestures and features.workspace_panel_measurement %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% if features.dev_core and features.dev_119 %}
+{% if features.dev_core %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
     public void clickTerminal() {
         add(new ClickTerminalPuppetAction());
         add(new WaitTicksPuppetAction(RENDER_SETTLE_TICKS));
@@ -1816,9 +1816,9 @@ public final class SFMGamePuppetHelper {
 {% endif %}
 {% endif %}
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1", "26.1.2" %}
-{% if features.workspace_panels and features.terminal_focus_gestures %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
+{% if features.dev_core %}
+{% if features.dev_core %}
     public void clickTerminal() {
         add(new ClickTerminalPuppetAction());
         add(new WaitTicksPuppetAction(RENDER_SETTLE_TICKS));
@@ -1831,10 +1831,10 @@ public final class SFMGamePuppetHelper {
     /** Sends a real mouse drag into the visible Rust terminal panel. */
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.workspace_panels and features.workspace_widget_hosts and features.client_actions and features.terminal_focus_gestures and features.workspace_panel_measurement %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% if features.dev_core and features.dev_119 %}
+{% if features.dev_core %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
     public void dragTerminal() {
         add(new DragTerminalPuppetAction());
         add(new WaitTicksPuppetAction(RENDER_SETTLE_TICKS));
@@ -1844,9 +1844,9 @@ public final class SFMGamePuppetHelper {
 {% endif %}
 {% endif %}
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1", "26.1.2" %}
-{% if features.workspace_panels and features.terminal_focus_gestures %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
+{% if features.dev_core %}
+{% if features.dev_core %}
     public void dragTerminal() {
         add(new DragTerminalPuppetAction());
         add(new WaitTicksPuppetAction(RENDER_SETTLE_TICKS));
@@ -1859,10 +1859,10 @@ public final class SFMGamePuppetHelper {
     /** Requests a deterministic logical resize of the Rust terminal. */
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.workspace_panels and features.workspace_widget_hosts and features.client_actions %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% if features.dev_core and features.dev_119 %}
+{% if features.dev_core %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
     public void resizeTerminal(int columns, int rows) {
         if (columns < 1 || rows < 1) throw new IllegalArgumentException("Terminal dimensions must be positive");
         add(new ResizeTerminalPuppetAction(columns, rows));
@@ -1872,10 +1872,10 @@ public final class SFMGamePuppetHelper {
 {% endif %}
 {% endif %}
 {% endif %}
-{% if features.workspace_panels and features.workspace_widget_hosts and features.client_actions and features.terminal_focus_gestures and features.workspace_panel_measurement %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% if features.dev_core and features.dev_119 %}
+{% if features.dev_core %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
 
     public void scrollTerminal(double delta) {
         add(new ScrollTerminalPuppetAction(delta));
@@ -1885,10 +1885,10 @@ public final class SFMGamePuppetHelper {
 {% endif %}
 {% endif %}
 {% endif %}
-{% if features.workspace_panels and features.workspace_widget_hosts and features.client_actions and features.terminal_keyboard_input %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% if features.dev_core and features.dev_119 %}
+{% if features.dev_core %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
 
     public void pressTerminalKey(int keyCode) {
         add(new PressTerminalKeyPuppetAction(keyCode));
@@ -1899,9 +1899,9 @@ public final class SFMGamePuppetHelper {
 {% endif %}
 {% endif %}
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1", "26.1.2" %}
-{% if features.workspace_panels %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
+{% if features.dev_core %}
+{% if features.dev_core %}
     public void resizeTerminal(int columns, int rows) {
         if (columns < 1 || rows < 1) throw new IllegalArgumentException("Terminal dimensions must be positive");
         add(new ResizeTerminalPuppetAction(columns, rows));
@@ -1910,9 +1910,9 @@ public final class SFMGamePuppetHelper {
 {% endif %}
 {% endif %}
 {% endif %}
-{% if features.workspace_panels and features.terminal_focus_gestures %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
+{% if features.dev_core %}
+{% if features.dev_core %}
 
     public void scrollTerminal(double delta) {
         add(new ScrollTerminalPuppetAction(delta));
@@ -1921,9 +1921,9 @@ public final class SFMGamePuppetHelper {
 {% endif %}
 {% endif %}
 {% endif %}
-{% if features.workspace_panels %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
+{% if features.dev_core %}
+{% if features.dev_core %}
 
     public void pressTerminalKey(int keyCode) {
         add(new PressTerminalKeyPuppetAction(keyCode));
@@ -1937,10 +1937,10 @@ public final class SFMGamePuppetHelper {
     /** Sends a terminal key with a GLFW modifier mask through the panel callbacks. */
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.workspace_panels and features.workspace_widget_hosts and features.client_actions and features.terminal_keyboard_input %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% if features.dev_core and features.dev_119 %}
+{% if features.dev_core %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
     public void pressTerminalKey(int keyCode, int modifiers) {
         add(new PressTerminalKeyPuppetAction(keyCode, modifiers));
         add(new WaitTicksPuppetAction(RENDER_SETTLE_TICKS));
@@ -1950,9 +1950,9 @@ public final class SFMGamePuppetHelper {
 {% endif %}
 {% endif %}
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1", "26.1.2" %}
-{% if features.workspace_panels %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
+{% if features.dev_core %}
+{% if features.dev_core %}
     public void pressTerminalKey(int keyCode, int modifiers) {
         add(new PressTerminalKeyPuppetAction(keyCode, modifiers));
         add(new WaitTicksPuppetAction(RENDER_SETTLE_TICKS));
@@ -1965,10 +1965,10 @@ public final class SFMGamePuppetHelper {
     /** Sends a terminal key directly to Rust without invoking SFM focus gestures. */
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.workspace_panels and features.workspace_widget_hosts and features.client_actions and features.terminal_keyboard_input %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% if features.dev_core and features.dev_119 %}
+{% if features.dev_core %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
     public void pressTerminalKeyDirect(int keyCode, int modifiers) {
         add(new PressTerminalKeyDirectPuppetAction(keyCode, modifiers));
         add(new WaitTicksPuppetAction(RENDER_SETTLE_TICKS));
@@ -1978,9 +1978,9 @@ public final class SFMGamePuppetHelper {
 {% endif %}
 {% endif %}
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1", "26.1.2" %}
-{% if features.workspace_panels %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
-{% if features.terminal_remote or features.terminal_vox_runtime %}
+{% if features.dev_core %}
+{% if features.dev_core %}
+{% if features.dev_core %}
     public void pressTerminalKeyDirect(int keyCode, int modifiers) {
         add(new PressTerminalKeyDirectPuppetAction(keyCode, modifiers));
         add(new WaitTicksPuppetAction(RENDER_SETTLE_TICKS));
@@ -1989,7 +1989,7 @@ public final class SFMGamePuppetHelper {
 {% endif %}
 {% endif %}
 {% endcase %}
-{% if features.command_palette %}
+{% if features.dev_core %}
 
     public void setCommandPaletteInput(String command) {
         add(new SetCommandPaletteInputPuppetAction(command, null));
@@ -1998,7 +1998,7 @@ public final class SFMGamePuppetHelper {
 {% endif %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.command_palette %}
+{% if features.dev_core %}
 
     public void waitForCommandPaletteSuggestions(String input, List<String> expectedSuggestions) {
         add(new WaitForCommandPaletteSuggestionsPuppetAction(input, expectedSuggestions));
@@ -2006,7 +2006,7 @@ public final class SFMGamePuppetHelper {
 {% endif %}
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1", "26.1.2" %}
 {% endcase %}
-{% if features.command_palette %}
+{% if features.dev_core %}
 
     public void prepareIncompleteCommandPaletteInput(String command, String expected) {
         add(new SetCommandPaletteInputPuppetAction(command, expected));
@@ -2019,28 +2019,28 @@ public final class SFMGamePuppetHelper {
     }
 
     /** Sends a real mouse-click callback to the center of one workspace panel. */
-{% if features.workspace_panels %}
+{% if features.dev_core %}
     public void clickWorkspacePanel(int panelIndex) {
         add(new ClickWorkspacePanelPuppetAction(panelIndex));
     }
 {% endif %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.workspace_panels and features.workspace_dividers %}
+{% if features.dev_core and features.dev_119 %}
 
     public void openWorkspaceDividerFixture(int paneCount) {
         add(new OpenWorkspaceDividerFixturePuppetAction(paneCount));
         add(new WaitTicksPuppetAction(RENDER_SETTLE_TICKS));
     }
 {% endif %}
-{% if features.workspace_panels and features.workspace_dividers and features.pointer_modifier_ingress %}
+{% if features.dev_core and features.dev_119 %}
 
     public void hoverWorkspaceDividerIntersection() {
         add(new MoveWorkspaceDividerPointerPuppetAction(
                 MoveWorkspaceDividerPointerPuppetAction.Operation.HOVER, 0, 0));
     }
 {% endif %}
-{% if features.workspace_panels and features.workspace_dividers and features.pointer_modifier_ingress %}
+{% if features.dev_core and features.dev_119 %}
 
     public void dragWorkspaceDividerIntersection(int deltaX, int deltaY) {
         add(new MoveWorkspaceDividerPointerPuppetAction(
@@ -2049,16 +2049,16 @@ public final class SFMGamePuppetHelper {
                 deltaY));
     }
 {% endif %}
-{% if features.workspace_panels and features.workspace_dividers and features.pointer_modifier_ingress %}
+{% if features.dev_core and features.dev_119 %}
 
     public void releaseWorkspaceDividerIntersection() {
         add(new MoveWorkspaceDividerPointerPuppetAction(
                 MoveWorkspaceDividerPointerPuppetAction.Operation.RELEASE, 0, 0));
     }
 {% endif %}
-{% if features.workspace_panels and features.workspace_dividers and features.workspace_panel_lookup %}
+{% if features.dev_core and features.dev_119 %}
 
-{% if features.workspace_panels and features.workspace_dividers and features.workspace_panel_lookup %}
+{% if features.dev_core and features.dev_119 %}
     public void writeWorkspaceDividerEvidence(
             String artifactName,
             String stage,
@@ -2068,7 +2068,7 @@ public final class SFMGamePuppetHelper {
     }
 {% endif %}
 {% endif %}
-{% if features.screen_diagnostics and features.workspace_panels %}
+{% if features.dev_core %}
 
     public void openSizeDisplay(SFMSizeDisplayWorkspace.Allocation allocation) {
         add(new OpenSizeDisplayPuppetAction(Objects.requireNonNull(allocation)));
@@ -2076,7 +2076,7 @@ public final class SFMGamePuppetHelper {
     }
 {% endif %}
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1", "26.1.2" %}
-{% if features.workspace_panels %}
+{% if features.dev_core %}
 
     public void openSizeDisplay(SFMSizeDisplayWorkspace.Allocation allocation) {
         add(new OpenSizeDisplayPuppetAction(Objects.requireNonNull(allocation)));
@@ -2084,78 +2084,78 @@ public final class SFMGamePuppetHelper {
     }
 {% endif %}
 {% endcase %}
-{% if features.timeline_panels %}
+{% if features.dev_core %}
 
     public void openFalsifiedInventoryTimeline() {
         add(new OpenFalsifiedInventoryTimelinePuppetAction());
     }
 {% endif %}
-{% if features.timeline_panels %}
+{% if features.dev_core %}
 
     public void seekFalsifiedInventoryTimeline(int timestep) {
         add(new SeekFalsifiedInventoryTimelinePuppetAction(timestep));
     }
 {% endif %}
-{% if features.timeline_panels %}
+{% if features.dev_core %}
 
     public void seekFalsifiedInventoryKeyframePosition(double position) {
         add(new SeekFalsifiedInventoryKeyframePositionPuppetAction(position));
     }
 {% endif %}
-{% if features.timeline_panels %}
+{% if features.dev_core %}
 
     public void seekFalsifiedInventoryElapsedTicks(double ticks) {
         add(new SeekFalsifiedInventoryElapsedTicksPuppetAction(ticks));
     }
 {% endif %}
-{% if features.timeline_panels %}
+{% if features.dev_core %}
 
     public void jumpFalsifiedInventoryKeyframe(int direction) {
         add(new JumpFalsifiedInventoryKeyframePuppetAction(direction));
     }
 {% endif %}
-{% if features.timeline_panels %}
+{% if features.dev_core %}
 
     public void dragFalsifiedInventoryTimeline(int fromTimestep, int toTimestep) {
         add(new DragFalsifiedInventoryTimelinePuppetAction(fromTimestep, toTimestep));
     }
 {% endif %}
-{% if features.workspace_panels %}
+{% if features.dev_core %}
 
     public void openColorInput(boolean toSide) { add(new OpenColorInputPuppetAction(toSide)); }
 {% endif %}
-{% if features.workspace_panels %}
+{% if features.dev_core %}
     public void setColorInputHueSaturation(double hue, double saturation) {
         add(new SetColorInputHueSaturationPuppetAction(hue, saturation));
     }
 {% endif %}
-{% if features.workspace_panels %}
+{% if features.dev_core %}
     public void setColorInputValue(double value) { add(new SetColorInputValuePuppetAction(value)); }
 {% endif %}
-{% if features.workspace_panels %}
+{% if features.dev_core %}
     public void adjustColorInputChannel(int channel, int direction, int clicks) {
         add(new AdjustColorInputChannelPuppetAction(channel, direction, clicks));
     }
 {% endif %}
-{% if features.workspace_panels %}
+{% if features.dev_core %}
     public void selectColorInputRecent(int index) { add(new SelectColorInputRecentPuppetAction(index)); }
 {% endif %}
-{% if features.workspace_panels %}
+{% if features.dev_core %}
     public void resetColorInput() { add(new ResetColorInputPuppetAction()); }
 {% endif %}
-{% if features.workspace_panels %}
+{% if features.dev_core %}
     public void setColorInputHex(String hex, boolean rgbaOrder) { add(new SetColorInputHexPuppetAction(hex, rgbaOrder)); }
 {% endif %}
-{% if features.workspace_panels %}
+{% if features.dev_core %}
     public void confirmColorInput() { add(new ConfirmColorInputPuppetAction()); }
 {% endif %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1", "26.1.2" %}
-{% if features.legacy_repository_review and features.command_palette %}
+{% if features.dev_legacy_review and features.dev_core %}
     public void applyRepositoryReviewCommand(String command) { add(new ApplyRepositoryReviewPuppetAction(command)); }
 {% endif %}
-{% if features.legacy_repository_review %}
+{% if features.dev_legacy_review %}
     public void prepareRepositoryReviewFixture() { add(new PrepareRepositoryReviewFixturePuppetAction()); }
 {% endif %}
 
@@ -2166,7 +2166,7 @@ public final class SFMGamePuppetHelper {
     }
 
     /** Executes a palette action whose success replaces the palette with a screen. */
-{% if features.command_palette %}
+{% if features.dev_core %}
     public void executeCommandPaletteAndWaitForScreen(
             String command,
             Class<?> expectedScreen
@@ -2176,19 +2176,19 @@ public final class SFMGamePuppetHelper {
 {% endif %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.workspace_panels and features.file_explorer %}
+{% if features.dev_core and features.dev_explorer_editor %}
 
     public void pressFileExplorerKey(int keyCode) {
         add(new PressFileExplorerKeyPuppetAction(keyCode));
     }
 {% endif %}
-{% if features.workspace_panels and features.file_explorer %}
+{% if features.dev_core and features.dev_explorer_editor %}
 
     public void setFileExplorerSnapshot(SFMFileExplorerSnapshot snapshot) {
         add(new SetFileExplorerSnapshotPuppetAction(snapshot));
     }
 {% endif %}
-{% if features.file_explorer and features.workspace_panels and features.icon_rules %}
+{% if features.dev_explorer_editor and features.dev_core and features.dev_119 %}
 
     public void openItemIconGallery() {
         add(new OpenItemIconGalleryPuppetAction());
@@ -2196,25 +2196,25 @@ public final class SFMGamePuppetHelper {
     }
 {% endif %}
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1", "26.1.2" %}
-{% if features.legacy_file_explorer and features.workspace_panels %}
+{% if features.dev_legacy_review and features.dev_core %}
 
     public void pressFileExplorerKey(int keyCode) {
         add(new PressFileExplorerKeyPuppetAction(keyCode));
     }
 {% endif %}
-{% if features.legacy_file_explorer and features.workspace_panels %}
+{% if features.dev_legacy_review and features.dev_core %}
 
     public void setFileExplorerSnapshot(SFMFileExplorerSnapshot snapshot) {
         add(new SetFileExplorerSnapshotPuppetAction(snapshot));
     }
 {% endif %}
-{% if features.legacy_file_explorer and features.workspace_panels %}
+{% if features.dev_legacy_review and features.dev_core %}
 
     public void openFileExplorer(SFMFileExplorerSource source) {
         add(new OpenFileExplorerPuppetAction(source));
     }
 {% endif %}
-{% if features.workspace_panels and features.legacy_file_explorer %}
+{% if features.dev_core and features.dev_legacy_review %}
 
     public void openItemIconGallery() {
         add(new OpenItemIconGalleryPuppetAction());
@@ -2222,21 +2222,21 @@ public final class SFMGamePuppetHelper {
     }
 {% endif %}
 {% endcase %}
-{% if features.item_picker and features.workspace_panels %}
+{% if features.dev_core %}
 
     public void openItemPicker(boolean multiplexed) {
         add(new OpenItemPickerPuppetAction(multiplexed));
         add(new WaitTicksPuppetAction(RENDER_SETTLE_TICKS));
     }
 {% endif %}
-{% if features.item_picker and features.workspace_panels %}
+{% if features.dev_core %}
 
     public void configureItemPicker(ConfigureItemPickerPuppetAction.View view) {
         add(new ConfigureItemPickerPuppetAction(view));
         add(new WaitTicksPuppetAction(RENDER_SETTLE_TICKS));
     }
 {% endif %}
-{% if features.sfml_literal_globs %}
+{% if features.dev_core %}
 
     public void showLiteralGlobDiagnostic() {
         add(new ShowLiteralGlobDiagnosticPuppetAction());
@@ -2245,19 +2245,19 @@ public final class SFMGamePuppetHelper {
 {% endif %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.workspace_panels and features.file_explorer %}
+{% if features.dev_core and features.dev_explorer_editor %}
 
     public void deliverFileExplorerDropFixture() {
         add(new DeliverFileExplorerDropFixturePuppetAction());
     }
 {% endif %}
-{% if features.workspace_panels and features.file_explorer and features.workspace_panel_lookup and features.workspace_panel_measurement and features.workspace_focus_tracking %}
+{% if features.dev_core and features.dev_explorer_editor and features.dev_119 %}
 
     public void clickFileExplorerRow(int visibleRowIndex) {
         add(new ClickFileExplorerRowPuppetAction(visibleRowIndex));
     }
 {% endif %}
-{% if features.file_explorer and features.workspace_panels and features.workspace_panel_lookup and features.workspace_panel_measurement and features.workspace_focus_tracking %}
+{% if features.dev_explorer_editor and features.dev_core and features.dev_119 %}
 
     public void assertFileExplorerWorkspace(
             int panelCount,
@@ -2275,26 +2275,26 @@ public final class SFMGamePuppetHelper {
         ));
     }
 {% endif %}
-{% if features.file_explorer and features.workspace_panels and features.workspace_panel_lookup and features.workspace_focus_tracking and features.workspace_panel_measurement %}
+{% if features.dev_explorer_editor and features.dev_core and features.dev_119 %}
 
     public void assertFileExplorerPreviewFocus(boolean previewFocused) {
         add(new AssertFileExplorerPreviewFocusPuppetAction(previewFocused));
     }
 {% endif %}
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1", "26.1.2" %}
-{% if features.legacy_file_explorer and features.workspace_panels %}
+{% if features.dev_legacy_review and features.dev_core %}
 
     public void deliverFileExplorerDropFixture() {
         add(new DeliverFileExplorerDropFixturePuppetAction());
     }
 {% endif %}
-{% if features.legacy_file_explorer and features.workspace_panels %}
+{% if features.dev_legacy_review and features.dev_core %}
 
     public void clickFileExplorerRow(int visibleRowIndex) {
         add(new ClickFileExplorerRowPuppetAction(visibleRowIndex));
     }
 {% endif %}
-{% if features.workspace_panels and features.legacy_file_explorer %}
+{% if features.dev_core and features.dev_legacy_review %}
 
     public void assertFileExplorerWorkspace(
             int panelCount,
@@ -2368,7 +2368,7 @@ public final class SFMGamePuppetHelper {
     public void abortCurrentAction() {
         if (!isComplete()) actions.get(currentAction).abort();
     }
-{% if targets.mc_1_19_2 and features.client_automation_pause_restore %}
+{% if targets.mc_1_19_2 and features.dev_core %}
 
     /** A declared relog is distinct from the user cancelling a ready capture world. */
     public boolean permitsWorldTransition() {
@@ -2384,7 +2384,7 @@ public final class SFMGamePuppetHelper {
         }
     }
 
-{% if features.client_action_services %}
+{% if features.dev_119 %}
     public boolean canSuspendForExternalControl() {
         return !isComplete() && actions.get(currentAction).canSuspendForExternalControl();
     }
@@ -2418,15 +2418,15 @@ public final class SFMGamePuppetHelper {
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
     /** Opt-in normal remote connection controlled by bounded request files. */
-{% if features.multiplayer_packets and features.packet_values and features.packet_transport_private %}
+{% if features.dev_119 %}
     public void remoteMultiplayerPacketBoundary() {
         add(new RemoteMultiplayerPacketBoundaryPuppetAction());
     }
 {% endif %}
 
     /** Opt-in real terminal pixels and gameplay press, sharing the ambient fixture's owned worker. */
-{% if features.touch_display and features.touch_display_terminal_mount and features.client_frame_render and features.client_frame_language and features.client_manager %}
-{% if features.touch_display and features.touch_display_terminal_mount and features.client_frame_render and features.client_manager and features.client_frame_language %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
     public void exploreTouchDisplayTerminalInteractively(
             ca.teamdman.sfm.gametest.tests.general.TouchDisplayTerminalVisualControl control) {
         add(new ExploreTouchDisplayTerminalPuppetAction(Objects.requireNonNull(control)));
@@ -2435,8 +2435,8 @@ public final class SFMGamePuppetHelper {
 {% endif %}
 
     /** Opt-in file-driven vanilla item rendering and actual hovered Alt+D acceptance. */
-{% if features.packet_values and features.item_inspection and features.editor_documents and features.editor_document_panels and features.command_palette and features.workspace_panels %}
-{% if features.packet_values and features.item_inspection and features.editor_documents and features.editor_document_panels and features.command_palette and features.workspace_panels and features.tooltip_mode_override %}
+{% if features.dev_119 and features.dev_explorer_editor and features.dev_core %}
+{% if features.dev_119 and features.dev_explorer_editor and features.dev_core %}
     public void explorePacketInspectionInteractively() {
         add(new ExplorePacketInspectionPuppetAction());
     }

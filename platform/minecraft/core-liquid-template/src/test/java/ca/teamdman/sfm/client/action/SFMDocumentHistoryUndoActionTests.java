@@ -1,5 +1,5 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_actions and features.document_history %}
+{% project_file_if features.dev_core and features.dev_119 %}
 package ca.teamdman.sfm.client.action;
 
 import ca.teamdman.sfm.client.history.SFMDocumentHistoryTarget;
@@ -10,8 +10,8 @@ import ca.teamdman.sfm.client.history.document.SFMDocumentHistoryContract;
 import ca.teamdman.sfm.client.history.document.SFMDocumentHistorySession;
 import ca.teamdman.sfm.client.history.document.runtime.SFMDocumentHistoryRuntime;
 import ca.teamdman.sfm.client.history.document.runtime.SFMDocumentHistorySelector;
-{% if features.workspace_panels %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.screen.workspace.SFMScreenMultiplexer;
 import ca.teamdman.sfm.client.screen.workspace.SFMScreenPanel;
 import ca.teamdman.sfm.client.screen.workspace.SFMWorkspaceLayout;
@@ -22,8 +22,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.Test;
-{% if features.workspace_panels %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
 import sun.misc.Unsafe;
 
 import java.lang.reflect.Field;
@@ -37,9 +37,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class SFMDocumentHistoryUndoActionTests {
-{% if features.workspace_panels %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
-{% if features.workspace_panel_actions or features.client_screen_actions or features.workspace_lifecycle %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
     @Test
     void canonicalActionTargetsTheCapturedTemporalDocumentPanel() throws Exception {
         RecordingPanel panel = new RecordingPanel();
@@ -80,8 +80,8 @@ class SFMDocumentHistoryUndoActionTests {
         }
     }
 
-{% if features.workspace_panels %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
     @Test
     void focusedReadOnlyWorkspacePanelAlsoRefusesRuntimeFallback() throws Exception {
         SFMDocumentHistoryRuntime runtime = new SFMDocumentHistoryRuntime();
@@ -101,8 +101,8 @@ class SFMDocumentHistoryUndoActionTests {
 
 {% endif %}
 {% endif %}
-{% if features.workspace_panels %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
     private static SFMScreenMultiplexer headlessWorkspace(SFMWorkspaceLayout layout) throws Exception {
         SFMScreenMultiplexer workspace = allocateWithoutConstructor(SFMScreenMultiplexer.class);
         Field layoutField = SFMScreenMultiplexer.class.getDeclaredField("layout");
@@ -119,9 +119,9 @@ class SFMDocumentHistoryUndoActionTests {
 
 {% endif %}
 {% endif %}
-{% if features.workspace_panels %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
-{% if features.workspace_panel_actions or features.client_screen_actions or features.workspace_lifecycle %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
     private static final class RecordingPanel implements SFMScreenPanel, SFMDocumentHistoryTarget {
         private int undoCalls;
 
@@ -203,8 +203,8 @@ class SFMDocumentHistoryUndoActionTests {
         }
     }
 
-{% if features.workspace_panels %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
     private static final class HistoryPanel extends HistoryFixture implements SFMScreenPanel {
         private HistoryPanel(String sessionId, boolean available) {
             super(sessionId, available);

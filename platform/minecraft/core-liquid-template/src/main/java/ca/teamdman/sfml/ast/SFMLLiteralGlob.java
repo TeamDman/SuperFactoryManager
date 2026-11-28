@@ -1,4 +1,4 @@
-{% project_file_if features.sfml_literal_globs %}
+{% project_file_if features.dev_core %}
 package ca.teamdman.sfml.ast;
 
 import java.util.regex.Pattern;

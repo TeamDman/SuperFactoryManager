@@ -1,7 +1,7 @@
-{% project_file_if features.terminal_local or features.terminal_properties or features.terminal_remote or features.terminal_vox_runtime %}
+{% project_file_if features.dev_core or features.dev_119 %}
 package ca.teamdman.sfm.client.terminal;
 
-{% if features.runtime_resource_cleanup %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.SFM;
 {% endif %}
 import ca.teamdman.sfm.common.config.SFMConfig;
@@ -15,17 +15,17 @@ import java.util.concurrent.TimeUnit;
 
 /** Builds explicit Java-local or Rust-backed terminal services. */
 public final class SFMTerminalServiceFactory {
-{% if features.terminal_remote or features.terminal_vox_runtime or features.terminal_properties %}
+{% if features.dev_core or features.dev_119 %}
     public static final String VOX_ENDPOINT_PROPERTY = "sfm.terminal.voxEndpoint";
     public static final String VOX_SERVER_EXECUTABLE_PROPERTY = "sfm.terminal.rustServerExecutable";
     public static final String DEFAULT_ENDPOINT = "127.0.0.1:63946";
     private static final Duration SERVER_READY_TIMEOUT = Duration.ofSeconds(10);
     private static final Duration SERVER_READY_RETRY = Duration.ofMillis(50);
-{% if features.runtime_resource_cleanup %}
+{% if features.dev_119 %}
     private static final Duration SERVER_STOP_TIMEOUT = Duration.ofSeconds(2);
 {% endif %}
     private static Process ownedRustServer;
-{% if features.runtime_resource_cleanup %}
+{% if features.dev_119 %}
     private static InetSocketAddress ownedRustServerEndpoint;
 {% endif %}
 
@@ -33,22 +33,22 @@ public final class SFMTerminalServiceFactory {
     private SFMTerminalServiceFactory() {
     }
 
-{% if features.terminal_local %}
+{% if features.dev_core %}
     /** Creates the Java-only terminal; it never probes or depends on Rust. */
     public static SFMTerminalService createRepl() {
         return new SFMJavaLocalTerminalService();
     }
 {% endif %}
 
-{% if features.terminal_remote or features.terminal_vox_runtime or features.terminal_properties %}
-{% if features.terminal_properties %}
+{% if features.dev_core or features.dev_119 %}
+{% if features.dev_119 %}
     /** Creates the Rust scene; unavailable Vox is represented as a disconnected placeholder. */
 {% else %}
     /** Creates a Rust-preferred terminal with Java-local fallback. */
 {% endif %}
     public static SFMTerminalService createRust() {
         InetSocketAddress endpoint = configuredEndpoint().orElseThrow();
-{% if features.terminal_properties %}
+{% if features.dev_119 %}
         return createRustOrUnavailable(endpoint);
     }
 
@@ -66,7 +66,7 @@ public final class SFMTerminalServiceFactory {
                 "Rust/Vox terminal support is not present in this Java-only artifact"));
     }
 
-{% if features.terminal_properties %}
+{% if features.dev_119 %}
 {% else %}
     private static SFMTerminalService createRustOrFallback(InetSocketAddress endpoint) {
         return instantiateRust(endpoint).orElseGet(SFMJavaLocalTerminalService::new);
@@ -108,7 +108,7 @@ public final class SFMTerminalServiceFactory {
                 }
                 ProcessBuilder processBuilder = new ProcessBuilder(
                         executable.trim(), "serve", endpoint.getHostString() + ":" + endpoint.getPort());
-{% if features.runtime_resource_cleanup %}
+{% if features.dev_119 %}
                 // Keep the owned helper in the launcher's existing console/log
                 // stream.  Discarding these handles hid bind/runtime failures
                 // from both users and headless puppet evidence.
@@ -119,12 +119,12 @@ public final class SFMTerminalServiceFactory {
                 processBuilder.redirectError(ProcessBuilder.Redirect.DISCARD);
 {% endif %}
                 ownedRustServer = processBuilder.start();
-{% if features.runtime_resource_cleanup %}
+{% if features.dev_119 %}
                 ownedRustServerEndpoint = endpoint;
 {% endif %}
                 ownedRustServer.getOutputStream().close();
                 Process server = ownedRustServer;
-{% if features.runtime_resource_cleanup %}
+{% if features.dev_119 %}
                 SFM.LOGGER.info("Started owned Teamy Terminal server pid={} endpoint={} executable={}",
                         server.pid(), endpoint, executable.trim());
 {% endif %}
@@ -140,7 +140,7 @@ public final class SFMTerminalServiceFactory {
                 }
                 throw new IOException("Rust terminal server did not become ready at " + endpoint);
             }
-{% if features.runtime_resource_cleanup %}
+{% if features.dev_119 %}
             SFM.LOGGER.info("Owned Teamy Terminal server is ready pid={} endpoint={}",
                     ownedRustServer == null ? -1L : ownedRustServer.pid(), endpoint);
 {% endif %}
@@ -151,20 +151,20 @@ public final class SFMTerminalServiceFactory {
     /** Stops only a Rust server process started by this factory. */
     public static synchronized void stopOwnedRustServer() {
         Process server = ownedRustServer;
-{% if features.runtime_resource_cleanup %}
+{% if features.dev_119 %}
         InetSocketAddress endpoint = ownedRustServerEndpoint;
 {% endif %}
         ownedRustServer = null;
-{% if features.runtime_resource_cleanup %}
+{% if features.dev_119 %}
         ownedRustServerEndpoint = null;
 {% endif %}
         if (server == null || !server.isAlive()) return;
-{% if features.runtime_resource_cleanup %}
+{% if features.dev_119 %}
         SFM.LOGGER.info("Stopping owned Teamy Terminal server pid={}", server.pid());
 {% endif %}
         server.destroy();
         try {
-{% if features.runtime_resource_cleanup %}
+{% if features.dev_119 %}
             if (!server.waitFor(SERVER_STOP_TIMEOUT.toMillis(), TimeUnit.MILLISECONDS)) {
                 server.destroyForcibly();
                 if (!server.waitFor(SERVER_STOP_TIMEOUT.toMillis(), TimeUnit.MILLISECONDS)) {
@@ -205,7 +205,7 @@ public final class SFMTerminalServiceFactory {
         return false;
     }
 
-{% if features.runtime_resource_cleanup %}
+{% if features.dev_119 %}
     /** Waits until a TCP endpoint refuses connections, including the zero-time probe form. */
     static boolean awaitEndpointUnavailable(InetSocketAddress endpoint, Duration timeout)
             throws InterruptedException {

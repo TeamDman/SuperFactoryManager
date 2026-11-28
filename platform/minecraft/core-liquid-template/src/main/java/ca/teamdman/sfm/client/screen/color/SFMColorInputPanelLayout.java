@@ -1,4 +1,4 @@
-{% project_file_if features.client_theme and features.workspace_panels %}
+{% project_file_if features.dev_core %}
 package ca.teamdman.sfm.client.screen.color;
 
 import ca.teamdman.sfm.client.screen.workspace.SFMScreenPanelBounds;

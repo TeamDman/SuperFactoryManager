@@ -1,12 +1,12 @@
-{% project_file_if features.game_puppet_runtime %}
+{% project_file_if features.dev_core %}
 package ca.teamdman.sfm.gametest.puppet;
 
 import ca.teamdman.sfm.SFM;
-{% if targets.mc_1_19_2 and features.client_automation_pause_restore %}
+{% if targets.mc_1_19_2 and features.dev_core %}
 {% else %}
 import ca.teamdman.sfm.gametest.puppet.SFMGamePuppetMouseOwnership;
 {% endif %}
-{% if targets.mc_1_19_2 and features.client_automation_pause_restore %}
+{% if targets.mc_1_19_2 and features.dev_core %}
 import ca.teamdman.sfm.common.event_bus.SFMSubscribeEvent;
 import ca.teamdman.sfm.common.util.SFMDist;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
@@ -126,20 +126,20 @@ public final class SFMGamePuppetHarness {
     private static SFMGamePuppetViewportSelection viewportSelection;
     private static ActivePuppet activePuppet;
     private static boolean userHandoffCompletionReported;
-{% if features.release_review or features.inspection_workspace %}
-{% if features.file_explorer and features.client_actions and features.workspace_panels and features.editor_documents and features.workspace_stack_controls %}
+{% if features.dev_119 or features.inspection_workspace %}
+{% if features.dev_explorer_editor and features.dev_core %}
     private record PendingInspection(String puppet, String path, Object world) {}
     private static PendingInspection pendingInspection;
 {% endif %}
 {% endif %}
-{% if targets.mc_1_19_2 and features.client_automation_pause_restore %}
+{% if targets.mc_1_19_2 and features.dev_core %}
     private static SFMGamePuppetInputOwnership.Lease runtimeInputLease;
     private static boolean viewportRestoreFailed;
 {% endif %}
 
     private static void setActivePuppet(ActivePuppet value) {
         activePuppet = value;
-{% if features.client_action_services %}
+{% if features.dev_119 %}
 {% if targets.mc_1_19_2 or targets.mc_1_19_4 %}
         if (value == null) SFMGamePuppetRenderHarness.clear();
 {% endif %}
@@ -200,11 +200,11 @@ public final class SFMGamePuppetHarness {
 
     public static void onClientTick() {
         Minecraft minecraft = Minecraft.getInstance();
-{% if features.client_action_services %}
+{% if features.dev_119 %}
         // A lease suspends the runner and its timeout, not the client's action services.
         if (activePuppet != null && !ca.teamdman.sfm.client.control.SFMClientControlLifecycle.runtime().mayTickPuppet()) return;
 {% endif %}
-{% if targets.mc_1_19_2 and features.client_automation_pause_restore %}
+{% if targets.mc_1_19_2 and features.dev_core %}
         if (!completed && finalWorldHoldTicksRemaining < 0 && !awaitingTitleScreen
                 && activePuppet != null && !activePuppet.failureRecorded && !activePuppet.success) {
             try {
@@ -285,11 +285,11 @@ public final class SFMGamePuppetHarness {
     private static void finishUserHandoff(Minecraft minecraft, ActivePuppet active) {
         if (completed || activePuppet != active) return;
         boolean restored = true;
-{% if targets.mc_1_19_2 and features.client_automation_pause_restore %}
+{% if targets.mc_1_19_2 and features.dev_core %}
         SFMGamePuppetRenderHarness.clear();
 {% endif %}
         try {
-{% if targets.mc_1_19_2 and features.client_automation_pause_restore %}
+{% if targets.mc_1_19_2 and features.dev_core %}
             restoreRuntimeOptions(minecraft, SFMGamePuppetInputOwnership.End.HANDOFF);
 {% else %}
             restoreRuntimeOptions(minecraft);
@@ -307,7 +307,7 @@ public final class SFMGamePuppetHarness {
             SFM.LOGGER.error("SFM_GAME_PUPPET_HANDOFF_VIEWPORT_FAILED", failure);
         }
         active.success = restored;
-{% if targets.mc_1_19_2 and features.client_automation_pause_restore %}
+{% if targets.mc_1_19_2 and features.dev_core %}
 {% else %}
         SFMGamePuppetMouseOwnership.end();
 {% endif %}
@@ -315,8 +315,8 @@ public final class SFMGamePuppetHarness {
         completed = true;
         finalWorldHoldTicksRemaining = -1;
         exitTicksRemaining = -1;
-{% if features.release_review or features.inspection_workspace %}
-{% if features.file_explorer and features.client_actions and features.workspace_panels and features.editor_documents and features.workspace_stack_controls %}
+{% if features.dev_119 or features.inspection_workspace %}
+{% if features.dev_explorer_editor and features.dev_core %}
         String inspectionPath = System.getProperty("sfm.inspection.puppetYieldWorkspace", "");
         if (!inspectionPath.isBlank()) {
             pendingInspection = new PendingInspection(active.definition.puppetName(), inspectionPath, minecraft.level);
@@ -342,8 +342,8 @@ public final class SFMGamePuppetHarness {
 {% endcase %}
     }
 
-{% if features.release_review or features.inspection_workspace %}
-{% if features.file_explorer and features.client_actions and features.workspace_panels and features.editor_documents and features.workspace_stack_controls %}
+{% if features.dev_119 or features.inspection_workspace %}
+{% if features.dev_explorer_editor and features.dev_core %}
     /** Open prepared evidence after viewport restoration without reclaiming input or replacing a user-opened screen. */
     private static void openInspectionAtHandoff(Minecraft minecraft, PendingInspection request) {
         if (minecraft.level != request.world() || minecraft.player == null || minecraft.screen != null) {
@@ -405,7 +405,7 @@ public final class SFMGamePuppetHarness {
             return;
         }
 
-{% if targets.mc_1_19_2 and features.client_automation_pause_restore %}
+{% if targets.mc_1_19_2 and features.dev_core %}
 {% else %}
         SFMGamePuppetMouseOwnership.begin();
 {% endif %}
@@ -420,7 +420,7 @@ public final class SFMGamePuppetHarness {
         if (awaitingTitleScreen) {
             return;
         }
-{% if targets.mc_1_19_2 and features.client_automation_pause_restore %}
+{% if targets.mc_1_19_2 and features.dev_core %}
         // A failing restoration must not latch the harness before a title transition starts.
         restoreRuntimeOptions(minecraft);
 {% endif %}
@@ -451,11 +451,11 @@ public final class SFMGamePuppetHarness {
         }
 
         int keepOpenSeconds = SFMProperties.clientRunKeepOpenSeconds(0);
-{% if targets.mc_1_19_2 and features.client_automation_pause_restore %}
+{% if targets.mc_1_19_2 and features.dev_core %}
 {% else %}
         SFMGamePuppetMouseOwnership.end();
 {% endif %}
-{% if targets.mc_1_19_2 and features.client_automation_pause_restore %}
+{% if targets.mc_1_19_2 and features.dev_core %}
         restoreRuntimeOptions(minecraft, keepOpenSeconds == 0
                 ? SFMGamePuppetInputOwnership.End.FINISHED : SFMGamePuppetInputOwnership.End.HANDOFF);
 {% endif %}
@@ -464,7 +464,7 @@ public final class SFMGamePuppetHarness {
         // Completion describes assertions, not how long the user inspects the final scene.
         // Report it exactly once, before either kind of hold; ordinary shutdown while
         // holding must not turn a finished run into a missing-completion failure.
-{% if targets.mc_1_19_2 and features.client_automation_pause_restore %}
+{% if targets.mc_1_19_2 and features.dev_core %}
         if (keepOpenSeconds != 0) reportCompletion();
 {% else %}
         reportCompletion();
@@ -542,7 +542,7 @@ public final class SFMGamePuppetHarness {
         SFMGamePuppetRenderHarness.clear();
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1", "26.1.2" %}
 {% endcase %}
-{% if targets.mc_1_19_2 and features.client_automation_pause_restore %}
+{% if targets.mc_1_19_2 and features.dev_core %}
         // Cleanup errors must not prevent bounded finalization or leave the grab policy owned.
         boolean cleanupFailed = false;
         try {
@@ -597,7 +597,7 @@ public final class SFMGamePuppetHarness {
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1", "26.1.2" %}
 {% endcase %}
     private static void tickAutoExit() {
-{% if targets.mc_1_19_2 and features.client_automation_pause_restore %}
+{% if targets.mc_1_19_2 and features.dev_core %}
         // A partially initialized request or a failed asynchronous wait must not strand process exit.
         if (!viewportRestoreFailed) {
             try {
@@ -613,8 +613,8 @@ public final class SFMGamePuppetHarness {
             return;
         }
 {% endif %}
-{% if features.release_review or features.inspection_workspace %}
-{% if features.file_explorer and features.client_actions and features.workspace_panels and features.editor_documents and features.workspace_stack_controls %}
+{% if features.dev_119 or features.inspection_workspace %}
+{% if features.dev_explorer_editor and features.dev_core %}
         if (pendingInspection != null) {
             PendingInspection request = pendingInspection;
             pendingInspection = null;
@@ -663,7 +663,7 @@ public final class SFMGamePuppetHarness {
         } catch (Throwable cleanupFailure) {
             if (cleanupFailure != throwable) throwable.addSuppressed(cleanupFailure);
         }
-{% if targets.mc_1_19_2 and features.client_automation_pause_restore %}
+{% if targets.mc_1_19_2 and features.dev_core %}
         try {
             restoreRuntimeOptions(Minecraft.getInstance(), SFMGamePuppetInputOwnership.End.FAILED);
         } catch (Throwable cleanupFailure) {
@@ -682,7 +682,7 @@ public final class SFMGamePuppetHarness {
     }
 
     private static void keepRuntimeUnpaused(Minecraft minecraft) {
-{% if targets.mc_1_19_2 and features.client_automation_pause_restore %}
+{% if targets.mc_1_19_2 and features.dev_core %}
         if (runtimeInputLease == null) {
             runtimeInputLease = SFMGamePuppetInputOwnership.INSTANCE.acquire(new SFMGamePuppetInputOwnership.Host() {
                 public boolean pauseOnLostFocus() { return minecraft.options.pauseOnLostFocus; }
@@ -742,7 +742,7 @@ public final class SFMGamePuppetHarness {
     }
 
     private static void restoreRuntimeOptions(Minecraft minecraft) {
-{% if targets.mc_1_19_2 and features.client_automation_pause_restore %}
+{% if targets.mc_1_19_2 and features.dev_core %}
         restoreRuntimeOptions(minecraft, SFMGamePuppetInputOwnership.End.FINISHED);
 {% else %}
 {% case minecraft_version %}
@@ -765,7 +765,7 @@ public final class SFMGamePuppetHarness {
 {% endif %}
     }
 
-{% if targets.mc_1_19_2 and features.client_automation_pause_restore %}
+{% if targets.mc_1_19_2 and features.dev_core %}
     private static void restoreRuntimeOptions(Minecraft minecraft, SFMGamePuppetInputOwnership.End reason) {
         var lease = runtimeInputLease;
         if (lease == null) return;
@@ -823,7 +823,7 @@ public final class SFMGamePuppetHarness {
 {% endif %}
 
     public static boolean isAutomationActive() {
-{% if targets.mc_1_19_2 and features.client_automation_pause_restore %}
+{% if targets.mc_1_19_2 and features.dev_core %}
         return SFMGamePuppetInputOwnership.INSTANCE.suppressMouseGrab();
 {% else %}
         return initialized && !completed;

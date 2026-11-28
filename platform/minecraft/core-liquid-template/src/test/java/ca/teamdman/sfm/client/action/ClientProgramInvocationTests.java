@@ -1,56 +1,56 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_frame_language and features.client_program_actions %}
+{% project_file_if features.dev_119 %}
 package ca.teamdman.sfm.client.action;
 
 import ca.teamdman.sfm.client.program.*;
-{% if features.packet_actions %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.common.net.SFMBoundedEffectBudget;
 {% endif %}
 import ca.teamdman.sfm.common.value.SFMValue;
 import ca.teamdman.sfm.common.value.SFMValueSchema;
 import ca.teamdman.sfml.ast.*;
 import ca.teamdman.sfml.program_builder.ProgramBuilder;
-{% if features.packet_actions %}
+{% if features.dev_119 %}
 import net.minecraft.core.BlockPos;
 {% endif %}
 import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.Test;
 
 import java.util.*;
-{% if features.packet_actions %}
+{% if features.dev_119 %}
 import java.util.concurrent.atomic.AtomicInteger;
 {% endif %}
-{% if features.packet_actions %}
+{% if features.dev_119 %}
 import java.util.concurrent.atomic.AtomicReference;
 {% endif %}
 
 import static ca.teamdman.sfm.client.program.ClientProgramConsentGate.EXECUTE;
-{% if features.packet_actions and features.client_frame_render %}
+{% if features.dev_119 %}
 import static ca.teamdman.sfm.client.program.ClientProgramConsentGate.RENDER;
 {% endif %}
 import static org.junit.jupiter.api.Assertions.*;
 
 class ClientProgramInvocationTests {
-{% if features.packet_actions %}
+{% if features.dev_119 %}
     private static final ResourceLocation SEND = new ResourceLocation("sfm", "packet/send");
 {% endif %}
-{% if features.packet_actions %}
+{% if features.dev_119 %}
     private static final ResourceLocation READ = new ResourceLocation("sfm", "fixture/read");
 {% endif %}
-{% if features.packet_actions and features.client_frame_render %}
+{% if features.dev_119 %}
     private static final ResourceLocation RED = new ResourceLocation("minecraft", "textures/block/red_concrete.png");
 {% endif %}
     private static final SFMValue INPUT = SFMValueSchema.decodeActionJson(
             "{\"dimension\":\"minecraft:overworld\",\"x\":12,\"y\":64,\"z\":-7,\"value\":{\"amount\":1}}");
-{% if features.packet_actions %}
+{% if features.dev_119 %}
     private static final SFMClientActionDescriptor SEND_DESCRIPTOR = new SFMPacketSendAction(
             Optional::empty, (target, value) -> true).programmaticDescriptor().orElseThrow();
 {% endif %}
-{% if features.packet_actions %}
+{% if features.dev_119 %}
     private static final SFMValue OK = SFMValue.object(Map.of("status", SFMValue.of("send_attempted"),
             "local_transport_accepted", SFMValue.of(true)));
 {% endif %}
-{% if features.packet_actions %}
+{% if features.dev_119 %}
     private static final ClientProgramConsentGate.Policy POLICY = (identity, permission) -> List.of();
 {% endif %}
 
@@ -91,11 +91,11 @@ class ClientProgramInvocationTests {
         }
     }
 
-{% if features.packet_actions %}
+{% if features.dev_119 %}
     @Test
     void manifestDerivesPermissionsAndExactScopeFromTypedInput() {
         Fixture fixture = new Fixture(body(), OK, SFMClientActionDescriptor.CostClass.SERVER_EFFECT);
-{% if features.client_frame_render %}
+{% if features.dev_119 %}
         assertEquals(Set.of(EXECUTE, SEND, RENDER), fixture.manifest.capabilities());
 {% else %}
         assertEquals(Set.of(EXECUTE, SEND), fixture.manifest.capabilities());
@@ -109,7 +109,7 @@ class ClientProgramInvocationTests {
     }
 
 {% endif %}
-{% if features.packet_actions %}
+{% if features.dev_119 %}
     @Test
     void linkerRejectsUnknownActionsIllTypedInputUnboundFieldsAndDynamicTargets() {
         Fixture fixture = new Fixture(body(), OK, SFMClientActionDescriptor.CostClass.SERVER_EFFECT);
@@ -126,7 +126,7 @@ class ClientProgramInvocationTests {
     }
 
 {% endif %}
-{% if features.packet_actions %}
+{% if features.dev_119 %}
     @Test
     void executionAndActionConsentWorkWithoutDrawingAndResultsAreTyped() {
         Fixture fixture = new Fixture(body(), OK, SFMClientActionDescriptor.CostClass.SERVER_EFFECT);
@@ -140,12 +140,12 @@ class ClientProgramInvocationTests {
         assertEquals(SFMValue.of("ok"), result.values().get("gateway"));
         assertEquals(SFMValue.of("send_attempted"), result.values().get("status"));
         assertEquals(1, fixture.calls.get());
-{% if features.client_frame_render %}
+{% if features.dev_119 %}
         assertEquals(RED, fixture.evaluate(true).image().orElseThrow());
 {% endif %}
         fixture.gate.revoke(fixture.identity, SEND);
         assertEquals(SFMValue.of("awaiting_consent"), fixture.evaluate(false).values().get("gateway"));
-{% if features.client_frame_render %}
+{% if features.dev_119 %}
         assertEquals(2, fixture.calls.get());
 {% else %}
         assertEquals(1, fixture.calls.get());
@@ -153,7 +153,7 @@ class ClientProgramInvocationTests {
     }
 
 {% endif %}
-{% if features.packet_actions %}
+{% if features.dev_119 %}
     @Test
     void dispatcherRejectsStaleCallerAndMalformedResultWithoutLeakingException() {
         Fixture stale = new Fixture(body(), OK, SFMClientActionDescriptor.CostClass.SERVER_EFFECT);
@@ -168,7 +168,7 @@ class ClientProgramInvocationTests {
     }
 
 {% endif %}
-{% if features.client_frame_render %}
+{% if features.dev_119 %}
     @Test
     void branchBindingsStayLocalAndExactNumbersDoNotCoerce() {
         Program program = parse("LET value BE JSON \"1\" IF value EQ JSON \"1.0\" THEN "
@@ -181,7 +181,7 @@ class ClientProgramInvocationTests {
     }
 
 {% endif %}
-{% if features.packet_actions %}
+{% if features.dev_119 %}
     @Test
     void localReadsHaveSeparateBoundedQuotaAndCannotConsumeServerEffectQuota() {
         SFMClientActionDescriptor read = descriptor(READ, SFMClientActionDescriptor.CostClass.LOCAL_READ);
@@ -211,7 +211,7 @@ class ClientProgramInvocationTests {
         assertThrows(IllegalArgumentException.class, () -> ClientProgramActionManifest.compile(parse(body.toString()), id -> Optional.empty()));
     }
 
-{% if features.packet_actions %}
+{% if features.dev_119 %}
     @Test
     void actionManifestCannotExceedTheConsentStoreCapabilityCeiling() {
         Map<ResourceLocation, SFMClientProgramActionDispatcher.Binding> actions = new HashMap<>();
@@ -240,7 +240,7 @@ class ClientProgramInvocationTests {
         return "\"" + SFMValueSchema.canonicalActionJson(value).replace("\"", "\\\"") + "\"";
     }
 
-{% if features.client_program_reads and features.client_inbox %}
+{% if features.dev_119 %}
     @Test
     void arbitraryInboxPayloadFieldsAreNullSafeWithoutWideningLiteralActionTargets() {
         var action = new SFMClientProgramReadAction(true, (caller, input) -> SFMValue.nullValue());
@@ -275,7 +275,7 @@ class ClientProgramInvocationTests {
         return request() + "\nLET response BE INVOKE sfm:packet/send WITH request\n"
                + "LET gateway BE FIELD \"status\" OF response\nLET result BE FIELD \"result\" OF response\n"
                + "LET status BE FIELD \"status\" OF result\nIF status EQ JSON " + quoted(SFMValue.of("send_attempted"))
-{% if features.client_frame_render %}
+{% if features.dev_119 %}
                + " THEN RENDER IMAGE \"minecraft:textures/block/red_concrete.png\" TO display END";
 {% else %}
                + " THEN END";
@@ -287,7 +287,7 @@ class ClientProgramInvocationTests {
         assertTrue(result.isBuildSuccessful(), () -> result.metadata().errors().toString());
         return result.program();
     }
-{% if features.packet_actions %}
+{% if features.dev_119 %}
     private static ClientProgramIdentity identity(Set<ResourceLocation> permissions) {
         return ClientProgramIdentity.fromStoredSource("fixture", ProgramExecutionSide.CLIENT,
                 ClientProgramWorldIdentity.integrated(UUID.fromString("363fc8a1-a30f-452b-9575-5447e3cac479")),

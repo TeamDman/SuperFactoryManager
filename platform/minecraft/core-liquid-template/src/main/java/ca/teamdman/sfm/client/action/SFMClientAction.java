@@ -1,4 +1,4 @@
-{% project_file_if features.client_actions %}
+{% project_file_if features.dev_core %}
 package ca.teamdman.sfm.client.action;
 
 import ca.teamdman.sfm.client.presentation.SFMItemIcon;
@@ -28,7 +28,7 @@ public interface SFMClientAction<T> {
 
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.client_program_actions %}
+{% if features.dev_119 %}
     /**
      * Machine callers are denied by default. Human Brigadier/palette behavior
      * is independent of this opt-in contract.

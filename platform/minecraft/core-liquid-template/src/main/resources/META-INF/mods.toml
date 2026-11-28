@@ -87,7 +87,7 @@ side = "BOTH"
 {% when "1.19.2", "1.19.4" %}
 
 {% else %}
-{% if features.computercraft %}
+{% if features.dev_core %}
 {% else %}
 
 {% endif %}
@@ -105,7 +105,7 @@ mandatory = false
 {% endcase %}
 versionRange = "[10.3.2,)"
 {% endcase %}
-{% if features.computercraft %}
+{% if features.dev_core %}
 {% case minecraft_version %}
 {% when "1.20" %}
 {% else %}

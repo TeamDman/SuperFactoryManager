@@ -1,4 +1,4 @@
-{% project_file_if features.client_theme %}
+{% project_file_if features.dev_core %}
 package ca.teamdman.sfm.client.screen.theme_settings;
 
 import java.util.Objects;

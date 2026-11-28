@@ -27836,7 +27836,7 @@
                 },
                 "derived_checks": {
                   "fingerprint": "neogradle-21.0.143",
-{% if features.developer_tools %}
+{% if features.dev_core %}
                   "tree_cache_path": "$sfm-cache/sources/platform/neoforge-21.0.143/minecraft-1.21/gameSourcesWithNeoForge-34902813.filetree",
                   "catalog_projection": "sfm-dev/mc-1.21.0",
                   "source_payload_sha256": "sha256:3490281360e288cc3a643de769b7ea2107c87eefad74ca79efa41493101c664a"
@@ -27923,7 +27923,7 @@
                 },
                 "derived_checks": {
                   "fingerprint": "neogradle-21.0.143",
-{% if features.developer_tools %}
+{% if features.dev_core %}
                   "tree_cache_path": "$sfm-cache/sources/platform/neoforge-21.0.143/minecraft-1.21/gameSourcesWithNeoForge-34902813.filetree",
                   "catalog_projection": "sfm-dev/mc-1.21.0",
                   "source_payload_sha256": "sha256:3490281360e288cc3a643de769b7ea2107c87eefad74ca79efa41493101c664a"
@@ -31851,7 +31851,7 @@
                 },
                 "derived_checks": {
                   "fingerprint": "neogradle-21.1.206",
-{% if features.developer_tools %}
+{% if features.dev_core %}
                   "tree_cache_path": "$sfm-cache/sources/platform/neoforge-21.1.206/minecraft-1.21.1/gameSourcesWithNeoForge-2d0981f7.filetree",
                   "catalog_projection": "@@sfm.projection.projection_key@@",
                   "source_payload_sha256": "sha256:2d0981f79bd395d6a0e6dd37bde5377b12e984bdae7699d1ea4d6937b16172cb"
@@ -31938,7 +31938,7 @@
                 },
                 "derived_checks": {
                   "fingerprint": "neogradle-21.1.206",
-{% if features.developer_tools %}
+{% if features.dev_core %}
                   "tree_cache_path": "$sfm-cache/sources/platform/neoforge-21.1.206/minecraft-1.21.1/gameSourcesWithNeoForge-2d0981f7.filetree",
                   "catalog_projection": "@@sfm.projection.projection_key@@",
                   "source_payload_sha256": "sha256:2d0981f79bd395d6a0e6dd37bde5377b12e984bdae7699d1ea4d6937b16172cb"
@@ -35334,7 +35334,7 @@
               }
             },
             "scopes": [
-{% if features.developer_tools %}
+{% if features.dev_core %}
               "compile",
               "runtime"
 {% else %}
@@ -35881,7 +35881,7 @@
               }
             },
             "scopes": [
-{% if features.developer_tools %}
+{% if features.dev_core %}
               "compile",
               "runtime"
 {% else %}

@@ -1,4 +1,4 @@
-{% project_file_if features.client_theme %}
+{% project_file_if features.dev_core %}
 package ca.teamdman.sfm.client.screen.theme_settings;
 
 {% case minecraft_version %}
@@ -102,7 +102,7 @@ public final class SFMThemeSettingsModel {
             EnumMap<SFMColourRole, Integer> colours = new EnumMap<>(SFMColourRole.class);
             colours.putAll(draft.colours());
             colours.put(SFMColourRole.byId(property.id()).orElseThrow(), argb);
-{% if features.theme_preview_rules %}
+{% if features.dev_119 %}
             draft = new SFMClientTheme(colours, draft.sfmlSyntax(), draft.fileIcons(), draft.actionIcons(), draft.previewRules(), draft.explicitFileIcons());
 {% else %}
             draft = new SFMClientTheme(colours, draft.sfmlSyntax(), draft.fileIcons(), draft.actionIcons());
@@ -111,7 +111,7 @@ public final class SFMThemeSettingsModel {
             Map<String, SFMSyntaxStyle> syntax = new LinkedHashMap<>(draft.sfmlSyntax());
             SFMSyntaxStyle old = syntax.get(property.id());
             syntax.put(property.id(), new SFMSyntaxStyle(argb, old.bold(), old.italic(), old.underlined()));
-{% if features.theme_preview_rules %}
+{% if features.dev_119 %}
             draft = new SFMClientTheme(draft.colours(), syntax, draft.fileIcons(), draft.actionIcons(), draft.previewRules(), draft.explicitFileIcons());
 {% else %}
             draft = new SFMClientTheme(draft.colours(), syntax, draft.fileIcons(), draft.actionIcons());
@@ -127,7 +127,7 @@ public final class SFMThemeSettingsModel {
         if (property.kind() == SFMThemeProperty.Kind.FILE_ICON) {
             Map<String, SFMItemIcon> icons = new LinkedHashMap<>(draft.fileIcons());
             icons.put(property.id(), icon);
-{% if features.theme_preview_rules %}
+{% if features.dev_119 %}
             var explicit = new java.util.HashSet<>(draft.explicitFileIcons());
             explicit.add(property.id());
             draft = new SFMClientTheme(draft.colours(), draft.sfmlSyntax(), icons, draft.actionIcons(), draft.previewRules(), explicit);
@@ -149,7 +149,7 @@ public final class SFMThemeSettingsModel {
 {% else %}
             icons.put(new ResourceLocation(property.id()), icon);
 {% endcase %}
-{% if features.theme_preview_rules %}
+{% if features.dev_119 %}
             draft = new SFMClientTheme(draft.colours(), draft.sfmlSyntax(), draft.fileIcons(), icons, draft.previewRules(), draft.explicitFileIcons());
 {% else %}
             draft = new SFMClientTheme(draft.colours(), draft.sfmlSyntax(), draft.fileIcons(), icons);
@@ -172,7 +172,7 @@ public final class SFMThemeSettingsModel {
             SFMItemIcon value = selectedIcon();
             draft = oldDraft;
             setSelectedIcon(value);
-{% if features.theme_preview_rules %}
+{% if features.dev_119 %}
             if (property.kind() == SFMThemeProperty.Kind.FILE_ICON && !baseline.explicitFileIcons().contains(property.id())) {
                 var explicit = new java.util.HashSet<>(draft.explicitFileIcons());
                 explicit.remove(property.id());
@@ -221,7 +221,7 @@ public final class SFMThemeSettingsModel {
         Map<ResourceLocation, SFMItemIcon> actions = new LinkedHashMap<>(theme.actionIcons());
 {% endcase %}
         actions.putIfAbsent(PALETTE_ACTION, SFMItemIcon.vanilla("compass", "Open command palette"));
-{% if features.theme_preview_rules %}
+{% if features.dev_119 %}
         return new SFMClientTheme(theme.colours(), theme.sfmlSyntax(), theme.fileIcons(), actions, theme.previewRules(), theme.explicitFileIcons());
 {% else %}
         return new SFMClientTheme(theme.colours(), theme.sfmlSyntax(), theme.fileIcons(), actions);

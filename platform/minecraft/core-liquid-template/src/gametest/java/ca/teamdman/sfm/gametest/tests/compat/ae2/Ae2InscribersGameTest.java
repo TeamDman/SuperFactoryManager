@@ -62,7 +62,7 @@ public class Ae2InscribersGameTest extends SFMGameTestDefinition {
         var engineeringPos = new BlockPos(2, 2, 0);
         var calculationPos = new BlockPos(3, 2, 0);
 {% when '26.1.2' %}
-{% if features.gametest_infrastructure_invariants %}
+{% if features.dev_core %}
         var engineeringPos = new BlockPos(2, 2, 0);
         var calculationPos = new BlockPos(3, 2, 0);
 {% else %}
@@ -141,7 +141,7 @@ public class Ae2InscribersGameTest extends SFMGameTestDefinition {
 {% when '1.19.2', '1.19.4', '1.20', '1.20.1', '1.20.2', '1.20.3', '1.20.4', '1.21', '1.21.1' %}
         BlockPos inputSignPos = materialsPos.offset(0, 1, 0);
 {% when '26.1.2' %}
-{% if features.gametest_infrastructure_invariants %}
+{% if features.dev_core %}
         BlockPos inputSignPos = materialsPos.offset(0, 1, 0);
 {% else %}
         BlockPos inputSignPos = materialsPos.offset(0, 0, 0);
@@ -157,7 +157,7 @@ public class Ae2InscribersGameTest extends SFMGameTestDefinition {
 {% when '1.19.2', '1.19.4', '1.20', '1.20.1', '1.20.2', '1.20.3', '1.20.4', '1.21', '1.21.1' %}
         BlockPos outputSignPos = resultsPos.offset(0, 1, 0);
 {% when '26.1.2' %}
-{% if features.gametest_infrastructure_invariants %}
+{% if features.dev_core %}
         BlockPos outputSignPos = resultsPos.offset(0, 1, 0);
 {% else %}
         BlockPos outputSignPos = resultsPos.offset(0, 0, 0);

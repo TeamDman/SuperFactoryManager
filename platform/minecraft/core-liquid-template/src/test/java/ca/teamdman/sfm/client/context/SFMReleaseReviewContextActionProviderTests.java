@@ -1,15 +1,15 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.context_actions and features.release_review %}
+{% project_file_if features.dev_119 %}
 package ca.teamdman.sfm.client.context;
 
 import ca.teamdman.sfm.client.review.release_review.SFMReleaseReviewSelectionAdapter;
 import ca.teamdman.sfm.client.review.release_review.SFMReleaseReviewSelectorProposalAdapter;
 import ca.teamdman.sfm.client.review.release_review.SFMReleaseReviewV1;
 import ca.teamdman.sfm.client.review.session.SFMReviewSessionV1Kernel;
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.text_editor.SFMTextDocumentRange;
 {% endif %}
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.text_editor.SFMTextDocumentSelection;
 {% endif %}
 import org.junit.jupiter.api.Test;
@@ -40,7 +40,7 @@ class SFMReleaseReviewContextActionProviderTests {
                         revision, "a".repeat(64), start, end)));
     }
 
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
     @Test
     void semanticDestinationIsEvidenceAfterTheActualLocalCommentTarget() {
         String text = "@Override\nvoid run() {}\n";

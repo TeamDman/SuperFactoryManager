@@ -1,9 +1,8 @@
-{% project_file_if features.client_actions %}
-{% project_file_if features.developer_tools or targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.developer_tools or features.developer_world_actions or targets.mc_1_20 or targets.mc_1_20_1 or targets.mc_1_20_2 or targets.mc_1_20_3 or targets.mc_1_20_4 or targets.mc_1_21_0 or targets.mc_1_21_1 or targets.mc_26_1_2 %}
-{% project_file_if features.developer_world_actions or features.workspace_panel_actions or targets.mc_1_20 or targets.mc_1_20_1 or targets.mc_1_20_2 or targets.mc_1_20_3 or targets.mc_1_20_4 or targets.mc_1_21_0 or targets.mc_1_21_1 or targets.mc_26_1_2 %}
-{% project_file_if features.developer_world_actions or features.editor_document_panels or features.input_diagnostics_panel or targets.mc_1_20 or targets.mc_1_20_1 or targets.mc_1_20_2 or targets.mc_1_20_3 or targets.mc_1_20_4 or targets.mc_1_21_0 or targets.mc_1_21_1 or targets.mc_26_1_2 %}
-{% project_file_if features.developer_world_actions or features.input_diagnostics_panel or features.workspace_panel_reopening or targets.mc_1_20 or targets.mc_1_20_1 or targets.mc_1_20_2 or targets.mc_1_20_3 or targets.mc_1_20_4 or targets.mc_1_21_0 or targets.mc_1_21_1 or targets.mc_26_1_2 %}
+{% project_file_if features.dev_core %}
+{% project_file_if features.dev_core or targets.mc_1_19_2 or targets.mc_1_19_4 %}
+{% project_file_if features.dev_core or targets.mc_1_20 or targets.mc_1_20_1 or targets.mc_1_20_2 or targets.mc_1_20_3 or targets.mc_1_20_4 or targets.mc_1_21_0 or targets.mc_1_21_1 or targets.mc_26_1_2 %}
+{% project_file_if features.dev_core or features.dev_119 or targets.mc_1_20 or targets.mc_1_20_1 or targets.mc_1_20_2 or targets.mc_1_20_3 or targets.mc_1_20_4 or targets.mc_1_21_0 or targets.mc_1_21_1 or targets.mc_26_1_2 %}
+{% project_file_if features.dev_core or features.dev_explorer_editor or features.dev_119 or targets.mc_1_20 or targets.mc_1_20_1 or targets.mc_1_20_2 or targets.mc_1_20_3 or targets.mc_1_20_4 or targets.mc_1_21_0 or targets.mc_1_21_1 or targets.mc_26_1_2 %}
 package ca.teamdman.sfm.client.action;
 
 import ca.teamdman.sfm.SFM;
@@ -11,7 +10,7 @@ import ca.teamdman.sfm.client.registry.SFMClientActions;
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
 {% else %}
-{% if features.developer_tools %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.screen.SFMTitleScreenDevScreen;
 {% endif %}
 {% endcase %}
@@ -30,7 +29,7 @@ public final class SFMDeveloperActions {
 
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.developer_tools and features.workspace_panel_actions and features.editor_document_panels and features.workspace_panel_reopening %}
+{% if features.dev_core and features.dev_119 and features.dev_explorer_editor %}
     public static final SFMRegistryObject<SFMClientAction<?>, OpenDeveloperPanelAction> TEXT_EDITOR =
             REGISTERER.register(
                     "developer/open_text_editor",
@@ -39,7 +38,7 @@ public final class SFMDeveloperActions {
 
 {% endif %}
 {% else %}
-{% if features.developer_tools %}
+{% if features.dev_core %}
     public static final SFMRegistryObject<SFMClientAction<?>, OpenTitleScreenDevScreenAction> TEXT_EDITOR =
             REGISTERER.register(
                     "developer/open_text_editor",
@@ -50,7 +49,7 @@ public final class SFMDeveloperActions {
 {% endcase %}
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.developer_tools and features.workspace_panel_actions and features.input_diagnostics_panel %}
+{% if features.dev_core and features.dev_119 %}
     public static final SFMRegistryObject<SFMClientAction<?>, OpenDeveloperPanelAction> INPUT_DIAGNOSTICS =
             REGISTERER.register(
                     "developer/open_input_diagnostics",
@@ -59,7 +58,7 @@ public final class SFMDeveloperActions {
 
 {% endif %}
 {% else %}
-{% if features.developer_tools and features.input_diagnostics_screen %}
+{% if features.dev_core %}
     public static final SFMRegistryObject<SFMClientAction<?>, OpenTitleScreenDevScreenAction> INPUT_DIAGNOSTICS =
             REGISTERER.register(
                     "developer/open_input_diagnostics",
@@ -71,7 +70,7 @@ public final class SFMDeveloperActions {
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
 {% else %}
-{% if features.developer_tools and features.canvas_text_editor %}
+{% if features.dev_core %}
     public static final SFMRegistryObject<SFMClientAction<?>, OpenTitleScreenDevScreenAction> DRAW_CANVAS =
             REGISTERER.register(
                     "developer/open_draw_canvas",
@@ -79,7 +78,7 @@ public final class SFMDeveloperActions {
             );
 
 {% endif %}
-{% if features.developer_tools and features.legacy_file_explorer %}
+{% if features.dev_core and features.dev_legacy_review %}
     public static final SFMRegistryObject<SFMClientAction<?>, OpenTitleScreenDevScreenAction> FILE_EXPLORER =
             REGISTERER.register(
                     "developer/open_file_explorer",
@@ -87,7 +86,7 @@ public final class SFMDeveloperActions {
             );
 
 {% endif %}
-{% if features.developer_tools and features.legacy_file_explorer %}
+{% if features.dev_core and features.dev_legacy_review %}
     public static final SFMRegistryObject<SFMClientAction<?>, OpenTitleScreenDevScreenAction> INSTANCE_FILE_EXPLORER =
             REGISTERER.register(
                     "developer/open_instance_file_explorer",
@@ -95,7 +94,7 @@ public final class SFMDeveloperActions {
             );
 
 {% endif %}
-{% if features.developer_tools and features.item_picker %}
+{% if features.dev_core %}
     public static final SFMRegistryObject<SFMClientAction<?>, OpenTitleScreenDevScreenAction> ITEM_ICON_PICKER =
             REGISTERER.register(
                     "developer/open_item_icon_picker",
@@ -103,14 +102,14 @@ public final class SFMDeveloperActions {
             );
 
 {% endif %}
-{% if features.developer_tools and features.legacy_source_review_ui %}
+{% if features.dev_core and features.dev_legacy_review %}
     public static final SFMRegistryObject<SFMClientAction<?>, OpenTitleScreenDevScreenAction> SOURCE_REVIEW =
             REGISTERER.register(
                     "developer/open_source_review",
                     () -> new OpenTitleScreenDevScreenAction(SFMTitleScreenDevScreen.SOURCE_REVIEW)
             );
 {% endif %}
-{% if features.developer_tools and features.legacy_comment_review_ui %}
+{% if features.dev_core and features.dev_legacy_review %}
     public static final SFMRegistryObject<SFMClientAction<?>, OpenTitleScreenDevScreenAction> COMMENT_REVIEW =
             REGISTERER.register(
                     "developer/open_comment_review",
@@ -119,7 +118,7 @@ public final class SFMDeveloperActions {
 
 {% endif %}
 {% endcase %}
-{% if features.developer_world_actions %}
+{% if features.dev_core %}
     public static final SFMRegistryObject<SFMClientAction<?>, CreateDeveloperWorldAction> CREATE_WORLD =
             REGISTERER.register(
                     "developer/create_world",

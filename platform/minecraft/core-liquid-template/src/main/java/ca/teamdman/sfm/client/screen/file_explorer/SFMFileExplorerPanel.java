@@ -1,6 +1,6 @@
-{% project_file_if features.file_explorer or targets.mc_1_20 or targets.mc_1_20_1 or targets.mc_1_20_2 or targets.mc_1_20_3 or targets.mc_1_20_4 or targets.mc_1_21_0 or targets.mc_1_21_1 or targets.mc_26_1_2 %}
-{% project_file_if features.legacy_file_explorer or targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.workspace_panels %}
+{% project_file_if features.dev_explorer_editor or targets.mc_1_20 or targets.mc_1_20_1 or targets.mc_1_20_2 or targets.mc_1_20_3 or targets.mc_1_20_4 or targets.mc_1_21_0 or targets.mc_1_21_1 or targets.mc_26_1_2 %}
+{% project_file_if features.dev_legacy_review or targets.mc_1_19_2 or targets.mc_1_19_4 %}
+{% project_file_if features.dev_core %}
 package ca.teamdman.sfm.client.screen.file_explorer;
 
 import ca.teamdman.sfm.client.screen.SFMFontUtils;
@@ -11,7 +11,7 @@ import ca.teamdman.sfm.client.screen.workspace.SFMScreenPanel;
 import ca.teamdman.sfm.client.screen.workspace.SFMScreenPanelBounds;
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.workspace_panel_reopening %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.screen.workspace.SFMScreenMultiplexer;
 {% endif %}
 {% else %}
@@ -238,7 +238,7 @@ public final class SFMFileExplorerPanel implements SFMScreenPanel, SFMFileDropTa
         model.replaceSource(result.replacement());
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.workspace_panel_reopening %}
+{% if features.dev_119 %}
         updateReopenRecipe(result.replacement());
 {% endif %}
 {% else %}
@@ -250,7 +250,7 @@ public final class SFMFileExplorerPanel implements SFMScreenPanel, SFMFileDropTa
 
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.workspace_panel_reopening %}
+{% if features.dev_119 %}
     private void updateReopenRecipe(SFMFileExplorerSource replacement) {
         if (!recipeBacked || hostContext == null
                 || !(hostContext.host() instanceof SFMScreenMultiplexer workspace)) return;

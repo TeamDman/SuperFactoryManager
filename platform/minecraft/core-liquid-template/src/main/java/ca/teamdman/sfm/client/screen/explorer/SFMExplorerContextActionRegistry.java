@@ -1,28 +1,28 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 or targets.mc_1_21_1 %}
-{% project_file_if features.client_actions or targets.mc_1_21_1 %}
-{% project_file_if features.file_explorer or targets.mc_1_21_1 %}
+{% project_file_if features.dev_core or targets.mc_1_21_1 %}
+{% project_file_if features.dev_explorer_editor or targets.mc_1_21_1 %}
 {% project_file_if features.inspection_workspace or !targets.mc_1_21_1 %}
 package ca.teamdman.sfm.client.screen.explorer;
 
-{% if features.release_review %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.action.SFMReleaseReviewAction;
 {% endif %}
-{% if features.clipboard_action_commands %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.action.SFMExplorerRowCopyDetailsAction;
 {% endif %}
-{% if features.clipboard_action_commands and features.theme_preview_rules and features.client_theme %}
+{% if features.dev_119 and features.dev_core %}
 import ca.teamdman.sfm.client.action.SFMExplorerRowCopySummaryAction;
 {% endif %}
-{% if features.release_review %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.explorer.SFMPath;
 {% endif %}
-{% if features.release_review %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.review.release_review.SFMReleaseReviewExplorerRuntime;
 {% endif %}
 import ca.teamdman.sfm.client.screen.SFMActionChoice;
 import net.minecraft.resources.ResourceLocation;
 
-{% if features.release_review %}
+{% if features.dev_119 %}
 import java.nio.file.Path;
 {% endif %}
 import java.util.ArrayList;
@@ -33,7 +33,7 @@ import java.util.Objects;
 
 /** Deterministic one-to-many context-action registry for generic explorer rows. */
 public final class SFMExplorerContextActionRegistry {
-{% if features.release_review %}
+{% if features.dev_119 %}
     private static final ResourceLocation PATH_OPEN = new ResourceLocation("sfm", "path/open");
     private static final ResourceLocation REVIEW_OPEN = new ResourceLocation(
             "sfm", SFMReleaseReviewAction.Kind.OPEN.path());
@@ -42,14 +42,14 @@ public final class SFMExplorerContextActionRegistry {
 {% endif %}
     private static final SFMExplorerContextActionRegistry MINECRAFT_DEFAULTS =
             new SFMExplorerContextActionRegistry(List.of(
-{% if features.clipboard_action_commands %}
-{% if features.release_review %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
                     new ExplorerRowDetailsProvider(),
 {% else %}
                     new ExplorerRowDetailsProvider()
 {% endif %}
 {% endif %}
-{% if features.release_review %}
+{% if features.dev_119 %}
                     new ReleaseReviewProjectionProvider(),
                     new ReviewFileProvider()
 {% endif %}
@@ -78,11 +78,11 @@ public final class SFMExplorerContextActionRegistry {
     public List<SFMActionChoice> resolve(SFMExplorerContextActionProvider.Request request) {
         Objects.requireNonNull(request, "request");
         ArrayList<SFMActionChoice> answer = new ArrayList<>();
-{% if features.theme_preview_rules and features.client_theme %}
+{% if features.dev_119 and features.dev_core %}
         if(request.iconInspection().isPresent()) {
             var inspection=request.iconInspection().orElseThrow();
             var capture=ca.teamdman.sfm.client.theme.preview.SFMItemstackPreviewCaptures.retain(request.actionContext(),inspection);
-{% if features.clipboard_action_commands %}
+{% if features.dev_119 %}
             answer.add(SFMExplorerRowCopySummaryAction.captureChoice(inspection));
             answer.add(SFMExplorerRowCopyDetailsAction.captureChoice(inspection));
 {% endif %}
@@ -97,12 +97,12 @@ public final class SFMExplorerContextActionRegistry {
             if(request.target()==SFMExplorerContextActionProvider.Target.ICON) return List.copyOf(answer);
         }
 {% endif %}
-{% if features.inspection_workspace or features.release_review and features.file_explorer and features.client_actions and features.workspace_panels and features.editor_documents %}
+{% if features.inspection_workspace or features.dev_119 and features.dev_explorer_editor and features.dev_core %}
         if (request.target() != SFMExplorerContextActionProvider.Target.ICON)
             answer.addAll(ca.teamdman.sfm.client.action.SFMExplorerDiffAction.choices(request));
 {% endif %}
         for (SFMExplorerContextActionProvider provider : providers) {
-{% if features.theme_preview_rules and features.client_theme and features.clipboard_action_commands %}
+{% if features.dev_119 and features.dev_core %}
             if(request.iconInspection().isPresent() && provider instanceof ExplorerRowDetailsProvider) continue;
 {% endif %}
             answer.addAll(Objects.requireNonNull(provider.choices(request), "provider choices"));
@@ -110,7 +110,7 @@ public final class SFMExplorerContextActionRegistry {
         return List.copyOf(answer);
     }
 
-{% if features.clipboard_action_commands %}
+{% if features.dev_119 %}
     private static final class ExplorerRowDetailsProvider implements SFMExplorerContextActionProvider {
         @Override
         public String id() {
@@ -124,7 +124,7 @@ public final class SFMExplorerContextActionRegistry {
     }
 
 {% endif %}
-{% if features.release_review %}
+{% if features.dev_119 %}
     private static final class ReviewFileProvider implements SFMExplorerContextActionProvider {
         @Override
         public String id() {

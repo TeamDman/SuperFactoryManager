@@ -3,21 +3,21 @@ package ca.teamdman.sfml.ast;
 import ca.teamdman.sfm.common.localization.LocalizationEntry;
 import ca.teamdman.sfm.common.localization.SFMLocalizationDatagen;
 import ca.teamdman.sfm.common.program.*;
-{% if features.packet_computation %}
+{% if features.dev_119 %}
 {% else %}
 import ca.teamdman.sfm.common.resourcetype.ResourceType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import org.jetbrains.annotations.Nullable;
 {% endif %}
-{% if features.packet_computation %}
+{% if features.dev_119 %}
 {% else %}
 import java.util.ArrayDeque;
 import java.util.Iterator;
 import java.util.List;
 {% endif %}
 import java.util.Objects;
-{% if features.packet_computation %}
+{% if features.dev_119 %}
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -52,13 +52,13 @@ public final class InputStatement implements IOStatement {
 
     private final boolean each;
 
-{% if features.packet_computation %}
+{% if features.dev_119 %}
     private final ProgramInputSelection selection;
 {% else %}
     private @Nullable ArrayDeque<LimitedInputSlot<?, ?, ?>> limitedInputSlotsCache = null;
 {% endif %}
 
-{% if features.packet_computation %}
+{% if features.dev_119 %}
     private final String bindingName;
 
 {% else %}
@@ -69,7 +69,7 @@ public final class InputStatement implements IOStatement {
             boolean each
     ) {
 
-{% if features.packet_computation %}
+{% if features.dev_119 %}
         this(labelAccess, resourceLimits, each, ProgramInputSelection.ANY, null);
     }
 
@@ -86,7 +86,7 @@ public final class InputStatement implements IOStatement {
         this.labelAccess = labelAccess;
         this.resourceLimits = resourceLimits;
         this.each = each;
-{% if features.packet_computation %}
+{% if features.dev_119 %}
         this.selection = Objects.requireNonNull(selection);
         this.bindingName = bindingName;
 {% else %}
@@ -96,7 +96,7 @@ public final class InputStatement implements IOStatement {
     @Override
     public void tick(ProgramContext context) {
 
-{% if features.packet_computation %}
+{% if features.dev_119 %}
         ProgramInputSource inputSource = new WorldProgramInputSource(this);
         if (selection != ProgramInputSelection.ANY) {
             inputSource = new FilteringProgramInputSource(inputSource, selection);
@@ -109,7 +109,7 @@ public final class InputStatement implements IOStatement {
 
         // Track simulation
         if (context.getBehaviour() instanceof SimulateExploreAllPathsProgramBehaviour simulation) {
-{% if features.packet_computation %}
+{% if features.dev_119 %}
             if (bindingName != null) {
                 context.getVariableEnvironment().setRelation(bindingName, ProgramRelation.EMPTY);
 {% else %}
@@ -134,14 +134,14 @@ public final class InputStatement implements IOStatement {
                 slotConsumer.accept(slot);
 {% endif %}
             }
-{% if features.packet_computation %}
+{% if features.dev_119 %}
             simulation.onInputStatementExecution(context, this);
 {% else %}
 {% endif %}
             return;
         }
 
-{% if features.packet_computation %}
+{% if features.dev_119 %}
         if (bindingName != null) {
             List<ProgramRelationRow> rows = new ArrayList<>();
             for (ProgramResourceObservation observation : ProgramResourceObserver.observe(
@@ -229,7 +229,7 @@ public final class InputStatement implements IOStatement {
                 );
 {% endif %}
             }
-{% if features.packet_computation %}
+{% if features.dev_119 %}
             context.getVariableEnvironment().setRelation(bindingName, new ProgramRelation(rows));
 {% else %}
 {% endif %}
@@ -241,7 +241,7 @@ public final class InputStatement implements IOStatement {
 
         StringBuilder rtn = new StringBuilder();
         rtn.append("INPUT ");
-{% if features.packet_computation %}
+{% if features.dev_119 %}
         if (selection != ProgramInputSelection.ANY) rtn.append(selection.toSource()).append(" ");
 {% else %}
 {% endif %}
@@ -250,7 +250,7 @@ public final class InputStatement implements IOStatement {
         rtn.append("FROM ");
         if (each) rtn.append("EACH ");
         rtn.append(labelAccess);
-{% if features.packet_computation %}
+{% if features.dev_119 %}
         if (bindingName != null) rtn.append(" AS ").append(bindingName);
 {% else %}
 {% endif %}
@@ -262,7 +262,7 @@ public final class InputStatement implements IOStatement {
 
         StringBuilder sb = new StringBuilder();
         sb.append("INPUT");
-{% if features.packet_computation %}
+{% if features.dev_119 %}
         if (selection != ProgramInputSelection.ANY) sb.append(" ").append(selection.toSource());
 {% else %}
 {% endif %}
@@ -281,7 +281,7 @@ public final class InputStatement implements IOStatement {
         sb.append("FROM ");
         sb.append(each ? "EACH " : "");
         sb.append(labelAccess);
-{% if features.packet_computation %}
+{% if features.dev_119 %}
         if (bindingName != null) sb.append(" AS ").append(bindingName);
 {% else %}
 {% endif %}
@@ -306,7 +306,7 @@ public final class InputStatement implements IOStatement {
         return each;
     }
 
-{% if features.packet_computation %}
+{% if features.dev_119 %}
     public ProgramInputSelection selection() {
         return selection;
     }
@@ -326,7 +326,7 @@ public final class InputStatement implements IOStatement {
         return Objects.equals(this.labelAccess, that.labelAccess) && Objects.equals(
                 this.resourceLimits,
                 that.resourceLimits
-{% if features.packet_computation %}
+{% if features.dev_119 %}
         ) && this.each == that.each
           && Objects.equals(this.selection, that.selection)
           && Objects.equals(this.bindingName, that.bindingName);
@@ -338,7 +338,7 @@ public final class InputStatement implements IOStatement {
     @Override
     public int hashCode() {
 
-{% if features.packet_computation %}
+{% if features.dev_119 %}
         return Objects.hash(labelAccess, resourceLimits, each, selection, bindingName);
 {% else %}
         return Objects.hash(labelAccess, resourceLimits, each);

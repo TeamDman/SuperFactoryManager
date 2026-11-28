@@ -3,7 +3,7 @@ package ca.teamdman.sfm.client.registry;
 import ca.teamdman.sfm.client.screen.ManagerScreen;
 {% case minecraft_version %}
 {% when "1.19.2" %}
-{% if features.client_manager_gui %}
+{% if features.dev_1192_only %}
 import ca.teamdman.sfm.client.screen.ClientManagerScreen;
 {% endif %}
 {% endcase %}
@@ -32,7 +32,7 @@ public class SFMMenuScreens {
 {% when "1.19.2" %}
     public static void register() {
         MenuScreens.register(SFMMenus.MANAGER.get(), ManagerScreen::new);
-{% if features.client_manager_gui %}
+{% if features.dev_1192_only %}
         MenuScreens.register(SFMMenus.CLIENT_MANAGER.get(), ClientManagerScreen::new);
 {% endif %}
         MenuScreens.register(SFMMenus.TEST_BARREL_TANK.get(), TestBarrelTankScreen::new);

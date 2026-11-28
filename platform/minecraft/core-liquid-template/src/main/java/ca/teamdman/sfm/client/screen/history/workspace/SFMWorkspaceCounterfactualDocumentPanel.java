@@ -1,5 +1,5 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.canvas_text_editor and features.editor_document_panels and features.workspace_counterfactuals %}
+{% project_file_if features.dev_core and features.dev_explorer_editor and features.dev_119 %}
 package ca.teamdman.sfm.client.screen.history.workspace;
 
 import ca.teamdman.sfm.client.context.SFMContextCaptureRequest;
@@ -14,10 +14,10 @@ import ca.teamdman.sfm.client.history.workspace.SFMWorkspaceCounterfactualContro
 import ca.teamdman.sfm.client.history.workspace.SFMWorkspaceCounterfactualRuntime;
 import ca.teamdman.sfm.client.screen.text_editor.SFMTextDocumentPanelState;
 import ca.teamdman.sfm.client.screen.text_editor.SFMTextEditorPanel;
-{% if features.workspace_widget_hosts %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.screen.workspace.SFMPanelWidgetHost;
 {% endif %}
-{% if features.workspace_lifecycle %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.screen.workspace.SFMPanelCloseState;
 {% endif %}
 import ca.teamdman.sfm.client.screen.workspace.SFMScreenPanel;
@@ -87,15 +87,15 @@ public final class SFMWorkspaceCounterfactualDocumentPanel
 
     @Override public Component title() { return Component.literal(logicalPath); }
     @Override public Component narration() { return editor.narration(); }
-{% if features.keyboard_profiles %}
+{% if features.dev_core %}
     @Override public ResourceLocation keyboardUsageSituationId() { return editor.keyboardUsageSituationId(); }
 {% endif %}
-{% if features.workspace_widget_hosts %}
+{% if features.dev_119 %}
     @Override public Optional<SFMPanelWidgetHost> widgetHost() { return editor.widgetHost(); }
     @Override public boolean widgetHostOwnsInput() { return editor.widgetHostOwnsInput(); }
 {% endif %}
     @Override public boolean isReadOnly() { return false; }
-{% if features.workspace_lifecycle %}
+{% if features.dev_119 %}
     @Override public SFMPanelCloseState closeState() { return new SFMPanelCloseState(dirty, false); }
 {% endif %}
     @Override public Optional<SFMTextDocumentSnapshot> documentSnapshot() {

@@ -1,19 +1,19 @@
-{% project_file_if features.client_manager or features.computercraft %}
+{% project_file_if features.dev_119 or features.dev_core %}
 package ca.teamdman.sfm.common.label;
 
-{% if features.computercraft %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.common.blockentity.ManagerBlockEntity;
 {% endif %}
-{% if features.client_manager %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.common.blockentity.ClientManagerBlockEntity;
 {% endif %}
-{% if features.computercraft %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.common.item.LabelGunItem;
 import ca.teamdman.sfm.common.util.BlockPosSet;
 import net.minecraft.core.BlockPos;
 {% endif %}
 import net.minecraft.world.item.ItemStack;
-{% if features.computercraft %}
+{% if features.dev_core %}
 import net.minecraft.world.level.Level;
 
 import java.util.ArrayList;
@@ -34,7 +34,7 @@ public final class LabelGunActions {
 
     }
 
-{% if features.computercraft %}
+{% if features.dev_core %}
     public static LabelGunActionResult toggle(
             Level level,
             ItemStack gunStack,
@@ -148,7 +148,7 @@ public final class LabelGunActions {
     }
 
 {% endif %}
-{% if features.client_manager %}
+{% if features.dev_119 %}
     public static LabelGunActionResult push(ItemStack gunStack, ClientManagerBlockEntity manager) {
         ItemStack disk = manager.disk();
         if (disk.isEmpty()) return LabelGunActionResult.failure("no_disk");

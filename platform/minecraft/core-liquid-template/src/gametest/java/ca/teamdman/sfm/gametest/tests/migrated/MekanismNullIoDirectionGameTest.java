@@ -5,7 +5,7 @@ import ca.teamdman.sfm.gametest.SFMGameTestDefinition;
 import ca.teamdman.sfm.gametest.SFMGameTestHelper;
 {% case minecraft_version %}
 {% when "1.19.2" %}
-{% if features.mekanism_sidedness_linter %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.gametest.tests.compat.mekanism.MekanismSidednessLinterGameTestGenerator;
 {% endif %}
 {% when "1.19.4", "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1", "26.1.2" %}
@@ -33,7 +33,7 @@ public class MekanismNullIoDirectionGameTest extends SFMGameTestDefinition {
     public void run(SFMGameTestHelper helper) {
 {% case minecraft_version %}
 {% when "1.19.2" %}
-{% if features.mekanism_sidedness_linter %}
+{% if features.dev_119 %}
         MekanismSidednessLinterGameTestGenerator.check(
                 helper, "fe::", "", "", false, false, true, true
         );

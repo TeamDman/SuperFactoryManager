@@ -1,20 +1,20 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_manager %}
+{% project_file_if features.dev_119 %}
 {
   "parent": "minecraft:block/cube_bottom_top",
   "textures": {
-{% if features.client_manager_custom_textures %}
+{% if features.dev_1192_only %}
     "bottom": "sfm:block/client_manager_bottom",
 {% else %}
     "bottom": "sfm:block/manager_bot",
 {% endif %}
     "particle": "#top",
-{% if features.client_manager_custom_textures %}
+{% if features.dev_1192_only %}
     "side": "sfm:block/client_manager_side",
 {% else %}
     "side": "minecraft:block/cyan_concrete",
 {% endif %}
-{% if features.client_manager_custom_textures %}
+{% if features.dev_1192_only %}
     "top": "sfm:block/client_manager_top"
 {% else %}
     "top": "sfm:block/manager_top"

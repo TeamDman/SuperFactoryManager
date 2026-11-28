@@ -1,11 +1,11 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.item_inspection %}
+{% project_file_if features.dev_119 %}
 package ca.teamdman.sfm.client.inspection;
 
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.text_editor.SFMTextDocumentLanguage;
 {% endif %}
-{% if features.packet_values %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.common.item.PacketItem;
 import ca.teamdman.sfm.common.value.SFMValueJsonCodec;
 {% endif %}
@@ -14,7 +14,7 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
-{% if features.item_inspection_component_tooltips %}
+{% if features.dev_1192_only %}
 import net.minecraft.network.chat.Component;
 {% endif %}
 import net.minecraft.resources.ResourceLocation;
@@ -28,14 +28,14 @@ import org.jetbrains.annotations.Nullable;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
-{% if features.item_details_jei %}
+{% if features.dev_1192_only %}
 import java.util.function.Supplier;
 {% endif %}
 
 /** Creates a stable, read-only snapshot of the item under a container cursor. */
 public final class SFMItemInspectionDocument {
     private static final int MAX_PRETTY_NBT_DEPTH = 64;
-{% if features.item_details_jei %}
+{% if features.dev_1192_only %}
     @Nullable
     private static volatile Supplier<Optional<ItemStack>> hoveredIngredientSource;
 {% endif %}
@@ -43,7 +43,7 @@ public final class SFMItemInspectionDocument {
     private SFMItemInspectionDocument() {
     }
 
-{% if features.item_details_jei %}
+{% if features.dev_1192_only %}
     /** JEI registers this client-only source while its runtime is available. */
     public static void setHoveredIngredientSource(@Nullable Supplier<Optional<ItemStack>> source) {
         hoveredIngredientSource = source;
@@ -51,7 +51,7 @@ public final class SFMItemInspectionDocument {
 
 {% endif %}
     public static Optional<ItemStack> hoveredStack(@Nullable Object host) {
-{% if features.item_details_jei %}
+{% if features.dev_1192_only %}
         if (host instanceof AbstractContainerScreen<?> screen) {
             Slot slot = screen.hoveredSlot;
             if (slot != null && !slot.getItem().isEmpty()) return Optional.of(slot.getItem().copy());
@@ -67,14 +67,14 @@ public final class SFMItemInspectionDocument {
 {% endif %}
     }
 
-{% if features.item_details_jei %}
+{% if features.dev_1192_only %}
     static Optional<ItemStack> hoveredIngredient(@Nullable Supplier<Optional<ItemStack>> source) {
         if (source == null) return Optional.empty();
         return source.get().filter(stack -> !stack.isEmpty()).map(ItemStack::copy);
     }
 
 {% endif %}
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
     public static Optional<Captured> captureHovered(@Nullable Object host) {
         return hoveredStack(host).map(stack -> capture(stack, Minecraft.getInstance().player));
     }
@@ -83,7 +83,7 @@ public final class SFMItemInspectionDocument {
         ItemStack snapshot = stack.copy();
         ResourceLocation registeredId = ForgeRegistries.ITEMS.getKey(snapshot.getItem());
         String itemId = registeredId == null ? "unregistered" : registeredId.toString();
-{% if features.item_inspection_component_tooltips %}
+{% if features.dev_1192_only %}
         List<Component> tooltipComponents;
         try {
             tooltipComponents = snapshot.getTooltipLines(player, TooltipFlag.Default.NORMAL);
@@ -106,7 +106,7 @@ public final class SFMItemInspectionDocument {
 
 {% endif %}
         @Nullable String packetValue = null;
-{% if features.packet_values %}
+{% if features.dev_119 %}
         if (snapshot.getItem() instanceof PacketItem) {
             packetValue = PacketItem.getValue(snapshot)
                     .map(SFMValueJsonCodec::encodePretty)
@@ -116,7 +116,7 @@ public final class SFMItemInspectionDocument {
 
         String displayName = oneLine(snapshot.getHoverName().getString());
         String stackData = prettyTag(snapshot.save(new CompoundTag()));
-{% if features.item_inspection_component_tooltips %}
+{% if features.dev_1192_only %}
         List<String> localizedTooltip = tooltipComponents.stream()
                 .map(Component::getString)
                 .map(SFMItemInspectionDocument::oneLine)
@@ -128,7 +128,7 @@ public final class SFMItemInspectionDocument {
                 "Item: " + displayName,
                 renderWithTooltipComponents(displayName, itemId, snapshot.getCount(), localizedTooltip,
                         unlocalizedTooltip, stackData, packetValue),
-{% if features.item_inspection_language %}
+{% if features.dev_1192_only %}
                 SFMTextDocumentLanguage.itemInspection()
 {% else %}
                 SFMTextDocumentLanguage.plainText()
@@ -138,7 +138,7 @@ public final class SFMItemInspectionDocument {
         return new Captured(
                 "Item: " + displayName,
                 render(displayName, itemId, snapshot.getCount(), tooltip, stackData, packetValue),
-{% if features.item_inspection_language %}
+{% if features.dev_1192_only %}
                 SFMTextDocumentLanguage.itemInspection()
 {% else %}
                 SFMTextDocumentLanguage.plainText()
@@ -148,7 +148,7 @@ public final class SFMItemInspectionDocument {
     }
 
 {% endif %}
-{% if features.item_inspection_component_tooltips %}
+{% if features.dev_1192_only %}
     static String renderWithTooltipComponents(
             String displayName,
             String itemId,
@@ -195,7 +195,7 @@ public final class SFMItemInspectionDocument {
         } else {
             tooltip.forEach(line -> document.append("  - ").append(oneLine(line)).append('\n'));
         }
-{% if features.packet_values %}
+{% if features.dev_119 %}
         if (packetValue != null) {
             document.append("\npacket-value-json:\n").append(packetValue).append('\n');
         }
@@ -248,7 +248,7 @@ public final class SFMItemInspectionDocument {
             output.append(']');
             return;
         }
-{% if features.item_inspection_snbt_string_escaping %}
+{% if features.dev_1192_only %}
         if (tag instanceof net.minecraft.nbt.StringTag string) {
             // StringTag#toString delegates to Mojang's SNBT escaping, which
             // has differed across supported mappings for control newlines.
@@ -265,7 +265,7 @@ public final class SFMItemInspectionDocument {
         output.append("  ".repeat(Math.max(0, depth)));
     }
 
-{% if features.item_inspection_snbt_string_escaping %}
+{% if features.dev_1192_only %}
     private static String quote(String value) {
         StringBuilder quoted = new StringBuilder(value.length() + 2).append('"');
         for (int index = 0; index < value.length(); index++) {
@@ -307,7 +307,7 @@ public final class SFMItemInspectionDocument {
         return value == null ? "" : value.replace("\r", "\\r").replace("\n", "\\n");
     }
 
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
     public record Captured(String title, String content, SFMTextDocumentLanguage language) {
     }
 {% endif %}

@@ -1,5 +1,5 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_actions and features.file_explorer and features.theme_preview_rules and features.workspace_panels %}
+{% project_file_if features.dev_core and features.dev_explorer_editor and features.dev_119 %}
 package ca.teamdman.sfm.client.theme.preview;
 
 import ca.teamdman.sfm.client.action.*;
@@ -19,12 +19,12 @@ public class SFMItemstackPreviewDraftTests {
         assertEquals(request.rule(),draft.previewTheme().previewRules().get(draft.previewTheme().previewRules().size()-1));
         assertSame(baseline,SFMClientThemeService.active());assertEquals(request.rule(),draft.decision().orElseThrow().winner().orElseThrow());
         var panel=new SFMItemstackPreviewDraftPanel(draft);assertEquals(request.command(),panel.commandFor(0));
-{% if features.workspace_panel_actions and features.workspace_stack_controls and features.item_picker and features.command_palette %}
+{% if features.dev_119 and features.dev_explorer_editor and features.dev_core %}
         assertTrue(panel.commandFor(1).startsWith(SFMItemstackPreviewRuleToolsAction.Kind.PICK.prefix()));
 {% else %}
         assertEquals("Icon picking unavailable",panel.commandFor(1));
 {% endif %}
-{% if features.clipboard_action_commands %}
+{% if features.dev_119 %}
         assertTrue(panel.commandFor(2).endsWith("minecraft:bell"));assertFalse(panel.activate(0));panel.closed();assertFalse(panel.activate(0));
 {% else %}
         assertEquals("Clipboard copying unavailable",panel.commandFor(2));assertFalse(panel.activate(0));panel.closed();assertFalse(panel.activate(0));

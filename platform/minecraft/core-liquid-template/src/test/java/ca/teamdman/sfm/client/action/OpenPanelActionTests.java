@@ -1,35 +1,35 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.workspace_panel_actions %}
+{% project_file_if features.dev_119 %}
 package ca.teamdman.sfm.client.action;
 
-{% if features.workspace_panel_reopening and features.review_sessions %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.screen.review.explorer.SFMReviewExplorerPanel;
 {% endif %}
-{% if features.workspace_panel_reopening and features.file_explorer %}
+{% if features.dev_119 and features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.screen.workspace.SFMExplorerScreenType;
 {% endif %}
-{% if features.workspace_panel_reopening and features.typed_command_palette and features.editor_document_panels and features.client_properties and features.trajectory_panels and features.canvas_text_editor %}
+{% if features.dev_119 and features.dev_explorer_editor and features.dev_core %}
 import ca.teamdman.sfm.client.screen.workspace.SFMDecimalNumberingChamberScreenType;
 {% endif %}
-{% if features.workspace_panel_reopening and features.typed_command_palette %}
-{% if features.trajectory_panels or features.workspace_counterfactuals or features.review_sessions or features.route_comparison %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.screen.workspace.SFMHistoryGraphScreenType;
 {% endif %}
 {% endif %}
-{% if features.workspace_panel_reopening %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.screen.workspace.SFMPanelReopenRecipe;
 {% endif %}
-{% if features.workspace_panel_reopening and features.review_sessions %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.screen.workspace.SFMReviewExplorerScreenType;
 {% endif %}
-{% if features.workspace_panel_reopening and features.release_review %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.screen.workspace.SFMReleaseReviewExplorerScreenType;
 {% endif %}
 import ca.teamdman.sfm.client.screen.workspace.SFMTestScreenType;
-{% if features.workspace_panel_reopening and features.editor_document_panels %}
+{% if features.dev_119 and features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.screen.workspace.SFMTextEditorScreenType;
 {% endif %}
-{% if features.workspace_panel_reopening %}
+{% if features.dev_119 %}
 import com.mojang.brigadier.CommandDispatcher;
 {% endif %}
 import com.mojang.brigadier.ParseResults;
@@ -39,19 +39,19 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
-{% if features.workspace_panel_reopening %}
+{% if features.dev_119 %}
 import java.util.concurrent.atomic.AtomicReference;
 {% endif %}
 
-{% if features.workspace_panel_reopening %}
+{% if features.dev_119 %}
 import static org.junit.jupiter.api.Assertions.assertEquals;
 {% endif %}
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-{% if features.workspace_panel_reopening and features.review_sessions %}
+{% if features.dev_119 %}
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 {% endif %}
-{% if features.workspace_panel_reopening %}
+{% if features.dev_119 %}
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 {% endif %}
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -80,7 +80,7 @@ class OpenPanelActionTests {
 
         assertFalse(isExecutable(incomplete));
         assertTrue(isExecutable(complete));
-{% if features.keyboard_profiles %}
+{% if features.dev_core %}
         assertTrue(SFMClientCommandInsertion.hasAvailableLiteralChildren(parent));
 {% endif %}
     }
@@ -103,7 +103,7 @@ class OpenPanelActionTests {
                 .anyMatch(suggestion -> suggestion.getText().equals(SCREEN_ID.toString())));
     }
 
-{% if features.workspace_panel_reopening and features.file_explorer %}
+{% if features.dev_119 and features.dev_explorer_editor %}
     @Test
     void everyDirectionalPanelActionAcceptsTheGenericExplorerPathExpressionGrammar() {
         ResourceLocation explorer = new ResourceLocation("sfm", "explorer");
@@ -138,8 +138,8 @@ class OpenPanelActionTests {
     }
 
 {% endif %}
-{% if features.workspace_panel_reopening and features.typed_command_palette and features.workspace_widget_hosts %}
-{% if features.terminal_remote or features.terminal_vox_runtime or features.terminal_properties %}
+{% if features.dev_119 %}
+{% if features.dev_core or features.dev_119 %}
     @Test
     void paletteFuzzyFindsNestedSceneIdsWithoutChangingBrigadierExecution() throws Exception {
         ResourceLocation terminal = new ResourceLocation("sfm", "terminal");
@@ -167,8 +167,8 @@ class OpenPanelActionTests {
 
 {% endif %}
 {% endif %}
-{% if features.workspace_panel_reopening and features.typed_command_palette %}
-{% if features.trajectory_panels or features.workspace_counterfactuals or features.review_sessions or features.route_comparison %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
     @Test
     void historyGraphSceneIsFuzzyDiscoverableAndExecutableWithoutArguments() throws Exception {
         ResourceLocation history = new ResourceLocation("sfm", "episode/history");
@@ -196,7 +196,7 @@ class OpenPanelActionTests {
 
 {% endif %}
 {% endif %}
-{% if features.workspace_panel_reopening and features.typed_command_palette and features.editor_document_panels and features.client_properties and features.trajectory_panels and features.canvas_text_editor %}
+{% if features.dev_119 and features.dev_explorer_editor and features.dev_core %}
     @Test
     void temporalNumberingChamberIsFuzzyDiscoverableAndExecutableWithoutArguments() throws Exception {
         ResourceLocation chamber = new ResourceLocation("sfm", "chamber/temporal-decimal-numbering");
@@ -243,7 +243,7 @@ class OpenPanelActionTests {
         org.junit.jupiter.api.Assertions.assertEquals(callsAfterCompile, catalogCalls.get());
     }
 
-{% if features.workspace_panel_reopening and features.review_sessions %}
+{% if features.dev_119 %}
     @Test
     void reviewChangesSceneRequiresBothSelectors() {
         OpenPanelAction action = new OpenPanelAction(
@@ -265,7 +265,7 @@ class OpenPanelActionTests {
     }
 
 {% endif %}
-{% if features.workspace_panel_reopening and features.editor_document_panels %}
+{% if features.dev_119 and features.dev_explorer_editor %}
     @Test
     void textEditorSceneAcceptsNamespacedEditorId() {
         OpenPanelAction action = new OpenPanelAction(
@@ -285,7 +285,7 @@ class OpenPanelActionTests {
     }
 
 {% endif %}
-{% if features.workspace_panel_reopening %}
+{% if features.dev_119 %}
     @Test
     void typedTestSceneSuppliesAReusableFreshPanelRecipe() throws Exception {
         AtomicReference<SFMPanelReopenRecipe> captured = new AtomicReference<>();
@@ -310,7 +310,7 @@ class OpenPanelActionTests {
     }
 
 {% endif %}
-{% if features.workspace_panel_reopening and features.review_sessions %}
+{% if features.dev_119 %}
     @Test
     void reviewRecipeSharesSelectorsButCreatesIndependentNavigationModels() throws Exception {
         ResourceLocation sceneId = new ResourceLocation("sfm", "explorer/changes");
@@ -338,7 +338,7 @@ class OpenPanelActionTests {
     }
 
 {% endif %}
-{% if features.workspace_panel_reopening and features.release_review %}
+{% if features.dev_119 %}
     @Test
     void releaseReviewQueryPanelAcceptsActiveOrAdHocWorkQueueExpressions() throws Exception {
         ResourceLocation sceneId = new ResourceLocation("sfm", "explorer/release_review/query");
@@ -363,7 +363,7 @@ class OpenPanelActionTests {
     }
 
 {% endif %}
-{% if features.workspace_panel_reopening and features.release_review %}
+{% if features.dev_119 %}
     @Test
     void releaseReviewStatusWitnessPanelIsAnArgumentFreeOrdinaryPanel() throws Exception {
         ResourceLocation sceneId = new ResourceLocation("sfm", "explorer/release_review/status");

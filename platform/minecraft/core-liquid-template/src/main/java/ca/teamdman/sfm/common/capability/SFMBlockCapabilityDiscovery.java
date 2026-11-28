@@ -1,7 +1,7 @@
 package ca.teamdman.sfm.common.capability;
 
 import ca.teamdman.sfm.SFM;
-{% if features.redstone_buffer_storage %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.common.block.BufferBlock;
 {% endif %}
 import ca.teamdman.sfm.common.block_network.CableNetwork;
@@ -163,26 +163,26 @@ public class SFMBlockCapabilityDiscovery {
         }
 {% endcase %}
 
-{% if features.redstone_live_read %}
+{% if features.dev_119 %}
         // Redstone can be queried at any position, including air. Only actual
         // signal sources should gain cable connections and survive label cleanup.
         // isSignalSource remains true for sources such as switched-off levers.
 {% endif %}
-{% if features.redstone_live_read or features.redstone_buffer_storage %}
+{% if features.dev_119 %}
         BlockState state = level.getBlockState(pos);
 {% endif %}
-{% if features.redstone_buffer_storage %}
+{% if features.dev_119 %}
         // A buffer containing only redstone deliberately hides its other
         // resource capabilities, but must remain a valid cable endpoint.
 {% endif %}
-{% if features.redstone_live_read %}
-{% if features.redstone_buffer_storage %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
         if (state.isSignalSource() || state.getBlock() instanceof BufferBlock) return true;
 {% else %}
         if (state.isSignalSource()) return true;
 {% endif %}
 {% else %}
-{% if features.redstone_buffer_storage %}
+{% if features.dev_119 %}
         if (state.getBlock() instanceof BufferBlock) return true;
 {% endif %}
 {% endif %}

@@ -1,5 +1,5 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.selection_history %}
+{% project_file_if features.dev_119 %}
 package ca.teamdman.sfm.client.explorer;
 
 import org.junit.jupiter.api.Test;
@@ -198,7 +198,7 @@ public class SFMSelectionRepositoryTests {
         assertEquals(Set.of(A, B, C), restored.resolve(oldCPinned).members());
     }
 
-{% if features.client_control_cli or features.explorer_compaction or features.explorer_navigation or features.explorer_search or features.file_explorer or features.java_symbols or features.registry_explorer or features.release_review or features.workspace_counterfactuals %}
+{% if features.dev_119 or features.dev_explorer_editor %}
     @Test
     public void selectionNamePathsResolveThroughChildrenExpressions() {
         SFMSelectionRepository repository = new SFMSelectionRepository(CLOCK);

@@ -1,7 +1,7 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_actions and features.workspace_panel_reopening and features.workspace_panels %}
-{% project_file_if features.workspace_widget_hosts %}
-{% project_file_if features.terminal_properties or features.terminal_remote or features.terminal_vox_runtime %}
+{% project_file_if features.dev_core and features.dev_119 %}
+{% project_file_if features.dev_119 %}
+{% project_file_if features.dev_119 or features.dev_core %}
 package ca.teamdman.sfm.client.screen.workspace;
 
 import ca.teamdman.sfm.client.action.SFMClientActionSource;

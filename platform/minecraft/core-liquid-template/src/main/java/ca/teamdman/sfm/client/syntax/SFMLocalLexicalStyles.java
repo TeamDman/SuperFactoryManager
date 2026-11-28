@@ -1,7 +1,7 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 or targets.mc_1_21_1 %}
-{% project_file_if features.canvas_text_editor or targets.mc_1_21_1 %}
+{% project_file_if features.dev_core or targets.mc_1_21_1 %}
 {% project_file_if features.inspection_workspace or !targets.mc_1_21_1 %}
-{% project_file_if features.syntax_languages or targets.mc_1_21_1 %}
+{% project_file_if features.dev_explorer_editor or targets.mc_1_21_1 %}
 package ca.teamdman.sfm.client.syntax;
 
 import ca.teamdman.sfm.client.screen.SFMDrawCanvasRemoteSyntaxStyles.FormattingSpan;
@@ -11,7 +11,7 @@ import java.util.*;
 /** Bounded, dependency-free lexical colouring; deliberately not a semantic parser. */
 public final class SFMLocalLexicalStyles {
     public static final int MAX_CHARACTERS = 262144;
-{% if features.item_inspection_language %}
+{% if features.dev_1192_only %}
     private static final Set<String> LANGUAGES = Set.of("gradle", "groovy", "markdown", "json", "json5", "toml", "properties", "cfg", "ini", "sfm-item-inspection");
 {% else %}
     private static final Set<String> LANGUAGES = Set.of("gradle", "groovy", "markdown", "json", "json5", "toml", "properties", "cfg", "ini");
@@ -31,7 +31,7 @@ public final class SFMLocalLexicalStyles {
         }
         var spans=new ArrayList<FormattingSpan>();
         boolean markdown=language.equals("markdown");
-{% if features.item_inspection_language %}
+{% if features.dev_1192_only %}
         boolean itemInspection=language.equals("sfm-item-inspection");
 {% endif %}
         for (int i=0; i<text.length();) {
@@ -64,7 +64,7 @@ public final class SFMLocalLexicalStyles {
             } else if (c=='#' || c=='/' && i+1<text.length() && text.charAt(i+1)=='/') {
                 while (i<text.length() && text.charAt(i)!='\n') i++;
                 colour=ChatFormatting.DARK_GRAY;
-{% if features.item_inspection_language %}
+{% if features.dev_1192_only %}
             } else if (itemInspection && (Character.isJavaIdentifierStart(c) || c == '-')) {
                 i++;
                 while (i<text.length() && (Character.isJavaIdentifierPart(text.charAt(i)) || text.charAt(i) == '-' || text.charAt(i) == '(' || text.charAt(i) == ')' )) i++;

@@ -3,7 +3,7 @@ package ca.teamdman.sfm.client.jei;
 import ca.teamdman.sfm.SFM;
 {% case minecraft_version %}
 {% when "1.19.2" %}
-{% if features.item_details_jei %}
+{% if features.dev_1192_only %}
 import ca.teamdman.sfm.client.inspection.SFMItemInspectionDocument;
 {% endif %}
 {% endcase %}
@@ -22,7 +22,7 @@ import mezz.jei.api.registration.IRecipeCategoryRegistration;
 import mezz.jei.api.registration.IRecipeRegistration;
 {% case minecraft_version %}
 {% when "1.19.2" %}
-{% if features.item_details_jei %}
+{% if features.dev_1192_only %}
 import mezz.jei.api.runtime.IJeiRuntime;
 import mezz.jei.api.constants.VanillaTypes;
 {% endif %}
@@ -65,7 +65,7 @@ import java.util.Collection;
 import java.util.List;
 {% case minecraft_version %}
 {% when "1.19.2" %}
-{% if features.item_details_jei %}
+{% if features.dev_1192_only %}
 import java.util.Optional;
 {% endif %}
 {% endcase %}
@@ -74,7 +74,7 @@ import java.util.Optional;
 public class SFMJEIPlugin implements IModPlugin {
 {% case minecraft_version %}
 {% when "1.19.2" %}
-{% if features.item_details_jei %}
+{% if features.dev_1192_only %}
     private static volatile IJeiRuntime runtime;
 
     /** Returns the ingredient currently under JEI's mouse overlay, if JEI is ready. */
@@ -121,7 +121,7 @@ public class SFMJEIPlugin implements IModPlugin {
     @Override
 {% case minecraft_version %}
 {% when "1.19.2" %}
-{% if features.item_details_jei %}
+{% if features.dev_1192_only %}
     public void onRuntimeAvailable(IJeiRuntime runtime) {
         SFMJEIPlugin.runtime = runtime;
         SFMItemInspectionDocument.setHoveredIngredientSource(SFMJEIPlugin::hoveredItemStack);

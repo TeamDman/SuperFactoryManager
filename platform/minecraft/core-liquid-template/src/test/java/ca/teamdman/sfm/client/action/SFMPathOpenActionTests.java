@@ -1,9 +1,9 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_actions %}
-{% project_file_if features.file_explorer or features.java_symbols or features.release_review or features.workspace_counterfactuals %}
+{% project_file_if features.dev_core %}
+{% project_file_if features.dev_explorer_editor or features.dev_119 %}
 package ca.teamdman.sfm.client.action;
 
-{% if features.workspace_panels %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.screen.workspace.SFMWorkspacePanelId;
 {% endif %}
 import org.junit.jupiter.api.Test;
@@ -28,7 +28,7 @@ class SFMPathOpenActionTests {
         return new ca.teamdman.sfm.client.explorer.SFMPath(ca.teamdman.sfm.client.explorer.SFMPath.Kind.CONTRIBUTED,
                 "review-evidence", mount, segments, java.util.Optional.empty(), false);
     }
-{% if features.workspace_panels %}
+{% if features.dev_core %}
     private static final SFMWorkspacePanelId SOURCE = new SFMWorkspacePanelId(1);
     private static final SFMWorkspacePanelId RESULT_EXPLORER = new SFMWorkspacePanelId(2);
 

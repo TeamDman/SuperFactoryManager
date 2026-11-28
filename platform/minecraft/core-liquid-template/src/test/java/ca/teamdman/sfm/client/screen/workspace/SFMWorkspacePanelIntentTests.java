@@ -1,4 +1,4 @@
-{% project_file_if features.workspace_panels %}
+{% project_file_if features.dev_core %}
 package ca.teamdman.sfm.client.screen.workspace;
 
 import org.junit.jupiter.api.Test;
@@ -46,7 +46,7 @@ class SFMWorkspacePanelIntentTests {
         assertEquals(PANEL_ID, source.get());
         assertEquals(intent, submitted.get());
     }
-{% if features.workspace_stack_controls %}
+{% if features.dev_explorer_editor %}
 
     @Test
     void dispatcherAppliesStackOpenSideMoveAndClose() {
@@ -134,7 +134,7 @@ class SFMWorkspacePanelIntentTests {
                 ).result());
     }
 {% endif %}
-{% if features.workspace_stack_controls %}
+{% if features.dev_explorer_editor %}
 
     @Test
     void dispatcherMovesAnExactEntryIntoAnExactDestinationPane() {
@@ -160,7 +160,7 @@ class SFMWorkspacePanelIntentTests {
     }
 {% else %}
 {% endif %}
-{% if features.workspace_stack_controls %}
+{% if features.dev_explorer_editor %}
 
     @Test
     void movingBetweenEntriesAlreadyInOnePaneIsANonDestructiveNoOp() {

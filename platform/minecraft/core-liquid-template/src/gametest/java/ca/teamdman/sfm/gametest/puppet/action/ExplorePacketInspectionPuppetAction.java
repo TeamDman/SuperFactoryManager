@@ -1,7 +1,7 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.command_palette and features.editor_document_panels and features.editor_documents %}
-{% project_file_if features.game_puppet_runtime and features.item_inspection and features.packet_values %}
-{% project_file_if features.tooltip_mode_override and features.workspace_panels %}
+{% project_file_if features.dev_core and features.dev_explorer_editor %}
+{% project_file_if features.dev_core and features.dev_119 %}
+{% project_file_if features.dev_119 and features.dev_core %}
 package ca.teamdman.sfm.gametest.puppet.action;
 
 import ca.teamdman.sfm.client.screen.text_editor.SFMTextEditorPanel;

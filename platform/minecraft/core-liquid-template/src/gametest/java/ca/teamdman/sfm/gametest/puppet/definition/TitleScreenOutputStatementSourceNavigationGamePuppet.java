@@ -1,10 +1,10 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.canvas_text_editor and features.client_actions and features.command_palette and features.context_actions %}
-{% project_file_if features.editor_document_panels and features.editor_documents and features.explorer_navigation %}
-{% project_file_if features.file_explorer and features.game_puppet_runtime and features.java_symbols and features.spatial_coverage %}
-{% project_file_if features.workspace_notifications and features.workspace_panel_actions and features.workspace_panel_measurement %}
-{% project_file_if features.workspace_panel_reopening and features.workspace_panels %}
-{% project_file_if features.workspace_dividers or features.workspace_stack_controls %}
+{% project_file_if features.dev_core and features.dev_119 %}
+{% project_file_if features.dev_explorer_editor %}
+{% project_file_if features.dev_explorer_editor and features.dev_core and features.dev_119 %}
+{% project_file_if features.dev_119 %}
+{% project_file_if features.dev_119 and features.dev_core %}
+{% project_file_if features.dev_119 or features.dev_explorer_editor %}
 package ca.teamdman.sfm.gametest.puppet.definition;
 
 import ca.teamdman.sfm.client.explorer.SFMPath;
@@ -13,7 +13,7 @@ import ca.teamdman.sfm.client.symbol.SFMSymbolServerSupervisor;
 import ca.teamdman.sfm.gametest.puppet.SFMGamePuppet;
 import ca.teamdman.sfm.gametest.puppet.SFMGamePuppetHelper;
 import ca.teamdman.sfm.gametest.puppet.SFMGamePuppetViewportProfile;
-{% if features.client_control_cli %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.gametest.puppet.SFMExternalCliPuppetProcess;
 {% endif %}
 import net.minecraft.ChatFormatting;
@@ -51,7 +51,7 @@ public final class TitleScreenOutputStatementSourceNavigationGamePuppet {
         Path symbolWorker = symbolCliRoot.resolve("target/release/sfm-propagate-changes.exe");
         requireCurrentRustExecutable(symbolCliRoot, symbolWorker, "symbol worker");
         System.setProperty(SFMSymbolServerSupervisor.EXECUTABLE_PROPERTY, symbolWorker.toString());
-{% if features.client_control_cli %}
+{% if features.dev_119 %}
         boolean autoScale = Minecraft.getInstance().options.guiScale().get() == 0;
         if (autoScale) {
             configureControlCli(branchRoot);
@@ -85,7 +85,7 @@ public final class TitleScreenOutputStatementSourceNavigationGamePuppet {
                 outputStatement,
                 "output-statement-source-navigation"
         );
-{% if features.client_control_cli %}
+{% if features.dev_119 %}
         if (autoScale) {
             puppet.invokeExternalCliSpatialCoverage(
                     outputStatement,
@@ -97,7 +97,7 @@ public final class TitleScreenOutputStatementSourceNavigationGamePuppet {
             );
         }
 {% endif %}
-{% if features.workspace_toast_actions %}
+{% if features.dev_119 %}
         puppet.openCommandPalette();
         puppet.executeCommandPaletteAndWaitForScreen(
                 "sfm action invoke sfm:panel/open sfm:text_editor sfm:text_editor_v3",
@@ -117,7 +117,7 @@ public final class TitleScreenOutputStatementSourceNavigationGamePuppet {
         puppet.closeScreenNaturally();
     }
 
-{% if features.client_control_cli %}
+{% if features.dev_119 %}
     private static void configureControlCli(Path branchRoot) {
         String configuredRoot = System.getProperty("sfm.controlCliSourceRoot", "").trim();
         Path controlCliRoot = branchRoot.resolve("platform/cli/sfm");

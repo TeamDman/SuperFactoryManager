@@ -1,4 +1,4 @@
-{% project_file_if features.terminal_remote or features.terminal_vox_runtime %}
+{% project_file_if features.dev_core %}
 package ca.teamdman.sfm.client.terminal;
 
 {% case minecraft_version %}
@@ -143,7 +143,7 @@ final class SFMTerminalPngRenderer {
                             if (failed) telemetry.recordCoalescedFrame();
                             upload(minecraft, frame, payload);
                         } catch (IOException | RuntimeException error) {
-{% if features.terminal_frame_metadata %}
+{% if features.dev_119 %}
                             streamIdentity = frame.streamIdentity();
 {% endif %}
                             sequence = frame.sequence();
@@ -280,7 +280,7 @@ final class SFMTerminalPngRenderer {
                 }
                 imageWidth = width;
                 imageHeight = height;
-{% if features.terminal_frame_metadata %}
+{% if features.dev_119 %}
                 streamIdentity = frame.streamIdentity();
 {% endif %}
                 sequence = frame.sequence();
@@ -435,7 +435,7 @@ final class SFMTerminalPngRenderer {
             String currentStreamIdentity,
             long currentSequence,
             SFMTerminalFrame frame) {
-{% if features.terminal_frame_metadata %}
+{% if features.dev_119 %}
         if (!Objects.equals(currentStreamIdentity, frame.streamIdentity())) {
             return FrameOrder.STREAM_CHANGED;
         }

@@ -1,13 +1,13 @@
-{% project_file_if features.legacy_comment_review or features.legacy_repository_review or targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.release_review or features.review_sessions or targets.mc_1_20 or targets.mc_1_20_1 or targets.mc_1_20_2 or targets.mc_1_20_3 or targets.mc_1_20_4 or targets.mc_1_21_0 or targets.mc_1_21_1 or targets.mc_26_1_2 %}
+{% project_file_if features.dev_legacy_review or targets.mc_1_19_2 or targets.mc_1_19_4 %}
+{% project_file_if features.dev_119 or targets.mc_1_20 or targets.mc_1_20_1 or targets.mc_1_20_2 or targets.mc_1_20_3 or targets.mc_1_20_4 or targets.mc_1_21_0 or targets.mc_1_21_1 or targets.mc_26_1_2 %}
 package ca.teamdman.sfm.client.screen.review.comment;
 
 import ca.teamdman.sfm.client.review.session.SFMReviewSessionV1;
 import ca.teamdman.sfm.client.review.session.SFMReviewSessionV1Kernel;
-{% if features.legacy_comment_review or features.legacy_repository_review %}
+{% if features.dev_legacy_review %}
 import ca.teamdman.sfm.client.review.session.SFMReviewSessionV1Store;
 {% else %}
-{% if features.review_sessions %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.review.session.SFMReviewSessionStore;
 {% endif %}
 import ca.teamdman.sfm.client.review.session.SFMReviewSessionV2;
@@ -25,45 +25,45 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
-{% if features.legacy_comment_review or features.legacy_repository_review %}
+{% if features.dev_legacy_review %}
 /** Mutable UI adapter over the authoritative immutable v1 session model. */
 {% else %}
 /** Mutable UI adapter over the authoritative immutable v2 session model. */
 {% endif %}
 public final class SFMReviewCommentKernelDataSource implements SFMReviewCommentDataSource {
-{% if features.legacy_comment_review or features.legacy_repository_review %}
+{% if features.dev_legacy_review %}
     private final SFMReviewSessionV1Store store;
 {% else %}
-{% if features.review_sessions %}
+{% if features.dev_119 %}
     private final SFMReviewSessionStore store;
 {% endif %}
 {% endif %}
     private final List<LegacyRow> legacyRows;
-{% if features.legacy_comment_review or features.legacy_repository_review %}
+{% if features.dev_legacy_review %}
     private SFMReviewSessionV1 session;
 {% else %}
     private SFMReviewSessionV2 session;
 {% endif %}
 
-{% if features.review_sessions or features.release_review %}
+{% if features.dev_119 %}
     /** Convenience import for callers that still hold a frozen v1 session. */
 {% endif %}
     public SFMReviewCommentKernelDataSource(SFMReviewSessionV1 session) {
-{% if features.review_sessions or features.release_review %}
+{% if features.dev_119 %}
         this(SFMReviewSessionV2Codec.migrate(session));
     }
 
     public SFMReviewCommentKernelDataSource(SFMReviewSessionV2 session) {
 {% endif %}
-{% if features.review_sessions or features.legacy_comment_review or features.legacy_repository_review %}
+{% if features.dev_119 or features.dev_legacy_review %}
         this(session, null, List.of());
 {% else %}
         this(session, List.of());
 {% endif %}
     }
 
-{% if features.review_sessions or features.release_review %}
-{% if features.review_sessions %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
     public SFMReviewCommentKernelDataSource(SFMReviewSessionV2 session, SFMReviewSessionStore store) {
         this(session, store, List.of());
     }
@@ -71,23 +71,23 @@ public final class SFMReviewCommentKernelDataSource implements SFMReviewCommentD
 
 {% endif %}
     public SFMReviewCommentKernelDataSource(
-{% if features.legacy_comment_review or features.legacy_repository_review %}
+{% if features.dev_legacy_review %}
             SFMReviewSessionV1 session,
             SFMReviewSessionV1Store store,
 {% else %}
             SFMReviewSessionV2 session,
-{% if features.review_sessions %}
+{% if features.dev_119 %}
             SFMReviewSessionStore store,
 {% endif %}
 {% endif %}
             List<LegacyRow> legacyRows
     ) {
         this.session = Objects.requireNonNull(session, "session");
-{% if features.review_sessions or features.legacy_comment_review or features.legacy_repository_review %}
+{% if features.dev_119 or features.dev_legacy_review %}
         this.store = store;
 {% endif %}
         this.legacyRows = List.copyOf(legacyRows);
-{% if features.legacy_comment_review or features.legacy_repository_review %}
+{% if features.dev_legacy_review %}
         SFMReviewSessionV1Kernel.evaluateAll(session);
 {% else %}
         SFMReviewSessionV2Kernel.evaluateAll(session);
@@ -103,7 +103,7 @@ public final class SFMReviewCommentKernelDataSource implements SFMReviewCommentD
             appendDocuments(documents, documentIds, lane.after().documents(), Side.AFTER);
         }
 
-{% if features.legacy_comment_review or features.legacy_repository_review %}
+{% if features.dev_legacy_review %}
         List<SFMReviewSessionV1Kernel.Evaluation> evaluations = SFMReviewSessionV1Kernel.evaluateAll(session);
         Map<String, SFMReviewSessionV1Kernel.Evaluation> evaluationByComment = new LinkedHashMap<>();
 {% else %}
@@ -111,25 +111,25 @@ public final class SFMReviewCommentKernelDataSource implements SFMReviewCommentD
         Map<String, SFMReviewSessionV2Kernel.Evaluation> evaluationByComment = new LinkedHashMap<>();
 {% endif %}
         evaluations.forEach(evaluation -> evaluationByComment.put(evaluation.commentId(), evaluation));
-{% if features.legacy_comment_review or features.legacy_repository_review %}
+{% if features.dev_legacy_review %}
         List<CommentView> comments = session.comments().stream().map(comment -> {
             SFMReviewSessionV1Kernel.Evaluation evaluation = evaluationByComment.get(comment.id());
 {% else %}
         List<CommentView> comments = session.comments().stream()
-{% if features.release_review %}
+{% if features.dev_119 %}
                 .filter(comment -> !ca.teamdman.sfm.client.review.release_review.SFMReleaseReviewGeneratedMarkers.isChangeMarker(comment))
 {% endif %}
                 .map(comment -> {
             SFMReviewSessionV2Kernel.Evaluation evaluation = evaluationByComment.get(comment.id());
 {% endif %}
             Set<String> hashtags = Set.copyOf(SFMReviewSessionV1Kernel.derivedHashtags(comment.text()));
-{% if features.review_sessions or features.release_review %}
+{% if features.dev_119 %}
             boolean candidate = comment.target() instanceof SFMReviewSessionV2.CandidateTrajectoryTarget;
 {% endif %}
             return new CommentView(comment.id(), comment.text(),
                     comment.provenance().kind() + " · " + comment.provenance().producer(),
                     hashtags.contains("#archived"),
-{% if features.review_sessions or features.release_review %}
+{% if features.dev_119 %}
                     candidate,
                     targetLabel(comment.target()),
 {% endif %}
@@ -138,13 +138,13 @@ public final class SFMReviewCommentKernelDataSource implements SFMReviewCommentD
         }).toList();
         List<StyleRuleView> styles = session.styleRules().stream().map(style -> new StyleRuleView(
                 style.id(), style.requiredHashtags(), style.priority(), colour(style.foreground()),
-{% if features.legacy_comment_review or features.legacy_repository_review %}
+{% if features.dev_legacy_review %}
                 colour(style.background()), colour(style.underline()), colour(style.gutterMarker()), style.enabled()
 {% else %}
                 colour(style.background()), colour(style.underline()), style.gutterMarker(), style.enabled()
 {% endif %}
         )).toList();
-{% if features.legacy_comment_review or features.legacy_repository_review %}
+{% if features.dev_legacy_review %}
         List<MigrationView> migrations = evaluations.stream().map(evaluation -> new MigrationView(
 {% else %}
         Set<String> visibleIds = comments.stream().map(CommentView::id).collect(java.util.stream.Collectors.toSet());
@@ -168,7 +168,7 @@ public final class SFMReviewCommentKernelDataSource implements SFMReviewCommentD
         SFMReviewSessionV1.SelectionRule rule = rules.size() == 1
                 ? rules.get(0) : new SFMReviewSessionV1.Union(rules);
         String id = nextHumanId();
-{% if features.legacy_comment_review or features.legacy_repository_review %}
+{% if features.dev_legacy_review %}
         List<SFMReviewSessionV1.Comment> comments = new ArrayList<>(session.comments());
         comments.add(new SFMReviewSessionV1.Comment(id, text,
                 new SFMReviewSessionV1.Provenance("human", "in-game-reviewer", "1", List.of()), rule));
@@ -185,7 +185,7 @@ public final class SFMReviewCommentKernelDataSource implements SFMReviewCommentD
     @Override
     public void editComment(String id, String text) {
         if (text.isBlank()) throw new IllegalArgumentException("Comment text must not be blank");
-{% if features.legacy_comment_review or features.legacy_repository_review %}
+{% if features.dev_legacy_review %}
         replaceComment(id, comment -> new SFMReviewSessionV1.Comment(
                 comment.id(), text, comment.provenance(), comment.selectionRule()));
 {% else %}
@@ -198,7 +198,7 @@ public final class SFMReviewCommentKernelDataSource implements SFMReviewCommentD
     public void archiveComment(String id) {
         replaceComment(id, comment -> {
             if (SFMReviewSessionV1Kernel.derivedHashtags(comment.text()).contains("#archived")) return comment;
-{% if features.legacy_comment_review or features.legacy_repository_review %}
+{% if features.dev_legacy_review %}
             return new SFMReviewSessionV1.Comment(comment.id(), "#archived " + comment.text(),
                     comment.provenance(), comment.selectionRule());
 {% else %}
@@ -219,7 +219,7 @@ public final class SFMReviewCommentKernelDataSource implements SFMReviewCommentD
                     channel == StyleChannel.FOREGROUND ? value : style.foreground(),
                     channel == StyleChannel.BACKGROUND ? value : style.background(),
                     channel == StyleChannel.UNDERLINE ? value : style.underline(),
-{% if features.legacy_comment_review or features.legacy_repository_review %}
+{% if features.dev_legacy_review %}
                     channel == StyleChannel.GUTTER ? value : style.gutterMarker(), style.enabled()));
 {% else %}
                     style.gutterMarker(), style.enabled()));
@@ -230,7 +230,7 @@ public final class SFMReviewCommentKernelDataSource implements SFMReviewCommentD
         throw new IllegalArgumentException("Unknown style rule " + id);
     }
 
-{% if features.legacy_comment_review or features.legacy_repository_review %}
+{% if features.dev_legacy_review %}
     public SFMReviewSessionV1 session() {
 {% else %}
     public SFMReviewSessionV2 session() {
@@ -238,7 +238,7 @@ public final class SFMReviewCommentKernelDataSource implements SFMReviewCommentD
         return session;
     }
 
-{% if features.legacy_comment_review or features.legacy_repository_review %}
+{% if features.dev_legacy_review %}
     private void replaceComment(String id, java.util.function.UnaryOperator<SFMReviewSessionV1.Comment> update) {
         List<SFMReviewSessionV1.Comment> comments = new ArrayList<>(session.comments());
 {% else %}
@@ -254,7 +254,7 @@ public final class SFMReviewCommentKernelDataSource implements SFMReviewCommentD
         throw new IllegalArgumentException("Unknown comment " + id);
     }
 
-{% if features.legacy_comment_review or features.legacy_repository_review %}
+{% if features.dev_legacy_review %}
     private void replaceComments(List<SFMReviewSessionV1.Comment> comments) {
         session = new SFMReviewSessionV1(session.schema(), session.id(), session.title(), session.coordinateSystem(),
 {% else %}
@@ -266,7 +266,7 @@ public final class SFMReviewCommentKernelDataSource implements SFMReviewCommentD
     }
 
     private void replaceStyles(List<SFMReviewSessionV1.StyleRule> styles) {
-{% if features.legacy_comment_review or features.legacy_repository_review %}
+{% if features.dev_legacy_review %}
         session = new SFMReviewSessionV1(session.schema(), session.id(), session.title(), session.coordinateSystem(),
 {% else %}
         session = new SFMReviewSessionV2(session.schema(), session.id(), session.title(), session.coordinateSystem(),
@@ -276,12 +276,12 @@ public final class SFMReviewCommentKernelDataSource implements SFMReviewCommentD
     }
 
     private void persist() {
-{% if features.legacy_comment_review or features.legacy_repository_review %}
+{% if features.dev_legacy_review %}
         SFMReviewSessionV1Kernel.evaluateAll(session);
 {% else %}
         SFMReviewSessionV2Kernel.evaluateAll(session);
 {% endif %}
-{% if features.review_sessions or features.legacy_comment_review or features.legacy_repository_review %}
+{% if features.dev_119 or features.dev_legacy_review %}
         if (store == null) return;
         try {
             store.save(session);
@@ -309,7 +309,7 @@ public final class SFMReviewCommentKernelDataSource implements SFMReviewCommentD
     }
 
     private String nextHumanId() {
-{% if features.legacy_comment_review or features.legacy_repository_review %}
+{% if features.dev_legacy_review %}
         Set<String> ids = session.comments().stream().map(SFMReviewSessionV1.Comment::id)
 {% else %}
         Set<String> ids = session.comments().stream().map(SFMReviewSessionV2.Comment::id)
@@ -346,7 +346,7 @@ public final class SFMReviewCommentKernelDataSource implements SFMReviewCommentD
         return new RangeView(range.documentRevisionId(), range.startByte(), range.endByte());
     }
 
-{% if features.legacy_comment_review or features.legacy_repository_review %}
+{% if features.dev_legacy_review %}
     private static EvaluationStatus status(SFMReviewSessionV1Kernel.Status status) {
 {% else %}
     private static EvaluationStatus status(SFMReviewSessionV2Kernel.Status status) {
@@ -354,7 +354,7 @@ public final class SFMReviewCommentKernelDataSource implements SFMReviewCommentD
         return EvaluationStatus.valueOf(status.name());
     }
 
-{% if features.review_sessions or features.release_review %}
+{% if features.dev_119 %}
     private static String targetLabel(SFMReviewSessionV2.CommentTarget target) {
         if (target instanceof SFMReviewSessionV2.CommittedReviewTarget committed) {
             String label = "committed " + selectionRuleLabel(committed.selectionRule());

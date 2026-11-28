@@ -1,5 +1,5 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.packet_values %}
+{% project_file_if features.dev_119 %}
 package ca.teamdman.sfm.common.item;
 
 import ca.teamdman.sfm.common.localization.LocalizationEntry;
@@ -86,7 +86,7 @@ public class PacketItem extends Item {
             List<Component> lines,
             TooltipFlag detail
     ) {
-{% if features.tooltip_mode_override %}
+{% if features.dev_119 %}
         appendTooltipLines(stack, lines, SFMItemUtils.isClientAndMoreInfoRequested());
 {% else %}
         appendTooltipLines(stack, lines, SFMItemUtils.isClientAndMoreInfoKeyPressed());

@@ -1,5 +1,5 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_actions and features.explorer_compaction and features.workspace_panel_actions %}
+{% project_file_if features.dev_core and features.dev_119 %}
 package ca.teamdman.sfm.client.action;
 
 import ca.teamdman.sfm.client.search.SFMExplorerCompactText;
@@ -13,7 +13,7 @@ import net.minecraft.resources.ResourceLocation;
 import java.util.*;
 
 /** Discoverable semantic preferences, deliberately scoped to one originating Explorer. */
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
 public final class SFMExplorerCompactAction implements SFMClientAction<SFMExplorerSearchAction.Target>, SFMClientActionCompletion {
 {% else %}
 public final class SFMExplorerCompactAction implements SFMClientAction<SFMExplorerSearchAction.Target> {
@@ -50,13 +50,13 @@ public final class SFMExplorerCompactAction implements SFMClientAction<SFMExplor
         };
         try { target.panel().compactPaths(kind, argument); }
         catch (IllegalArgumentException failure) { throw new SimpleCommandExceptionType(Component.literal(failure.getMessage())).create(); }
-{% if features.workspace_notifications %}
+{% if features.dev_119 %}
         var feedback = (kind == Kind.COPY ? SFMExplorerCompactText.COPIED : SFMExplorerCompactText.APPLIED).getComponent();
         target.workspace().showWorkspaceToast("sfm:explorer-compact:" + target.id(), feedback, false);
 {% endif %}
         return 1;
     }
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
     @Override public Optional<List<SFMPaletteCandidate>> argumentCandidates(String command, int argumentStart, int cursor,
             SFMClientActionContext context) { return Optional.empty(); }
     @Override public boolean acceptsContinuation(String command, SFMClientActionContext context) {

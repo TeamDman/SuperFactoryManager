@@ -1,25 +1,25 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_actions and features.theme_preview_rules %}
+{% project_file_if features.dev_core and features.dev_119 %}
 package ca.teamdman.sfm.client.action;
 
 import ca.teamdman.sfm.client.theme.SFMClientThemeService;
 import ca.teamdman.sfm.client.theme.preview.*;
-{% if features.workspace_panel_actions and features.workspace_stack_controls and features.item_picker and features.command_palette %}
+{% if features.dev_119 and features.dev_explorer_editor and features.dev_core %}
 import ca.teamdman.sfm.client.presentation.SFMItemIcon;
 {% endif %}
-{% if features.workspace_panel_actions and features.workspace_stack_controls and features.item_picker and features.command_palette %}
+{% if features.dev_119 and features.dev_explorer_editor and features.dev_core %}
 import ca.teamdman.sfm.client.screen.SFMCommandPaletteScreen;
 {% endif %}
-{% if features.command_palette or features.workspace_panel_actions or features.workspace_toast_actions %}
+{% if features.dev_core or features.dev_119 %}
 import ca.teamdman.sfm.client.screen.SFMActionChoice;
 {% endif %}
-{% if features.workspace_panel_actions and features.workspace_stack_controls and features.item_picker and features.command_palette %}
+{% if features.dev_119 and features.dev_explorer_editor and features.dev_core %}
 import ca.teamdman.sfm.client.screen.item_picker.SFMItemPickerPanel;
 {% endif %}
-{% if features.workspace_panel_actions and features.workspace_stack_controls %}
+{% if features.dev_119 and features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.screen.theme_settings.SFMItemstackPreviewDraftPanel;
 {% endif %}
-{% if features.workspace_panel_actions and features.workspace_stack_controls and features.item_picker and features.command_palette %}
+{% if features.dev_119 and features.dev_explorer_editor and features.dev_core %}
 import ca.teamdman.sfm.client.screen.workspace.SFMScreenMultiplexer;
 {% endif %}
 import ca.teamdman.sfm.common.localization.*;
@@ -33,7 +33,7 @@ import net.minecraft.resources.ResourceLocation;
 import java.util.*;
 
 /** Optional draft/picker and reset routes over the very same typed add contract. */
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
 public final class SFMItemstackPreviewRuleToolsAction implements SFMClientAction<SFMClientActionContext>,SFMClientActionCompletion {
 {% else %}
 public final class SFMItemstackPreviewRuleToolsAction implements SFMClientAction<SFMClientActionContext> {
@@ -43,32 +43,32 @@ public final class SFMItemstackPreviewRuleToolsAction implements SFMClientAction
     @SFMLocalizationDatagen public static final LocalizationEntry RESET=new LocalizationEntry("gui.sfm.preview_rule.reset","Reset this authored ItemStack rule");
     @SFMLocalizationDatagen public static final LocalizationEntry COPY=new LocalizationEntry("gui.sfm.preview_rule.command.copy","Copy complete ItemStack rule command");
     public enum Kind {
-{% if features.workspace_panel_actions and features.workspace_stack_controls and features.item_picker and features.command_palette %}
-{% if features.clipboard_action_commands %}
+{% if features.dev_119 and features.dev_explorer_editor and features.dev_core %}
+{% if features.dev_119 %}
         PICK("pick",SFMItemstackPreviewRuleToolsAction.PICK),PREVIEW("preview",SFMItemstackPreviewRuleToolsAction.PREVIEW),
         RESET("reset",SFMItemstackPreviewRuleToolsAction.RESET),COPY("command/copy",SFMItemstackPreviewRuleToolsAction.COPY);
 {% else %}
-{% if features.workspace_panel_actions and features.workspace_stack_controls and features.item_picker and features.command_palette %}
+{% if features.dev_119 and features.dev_explorer_editor and features.dev_core %}
         PICK("pick",SFMItemstackPreviewRuleToolsAction.PICK),
 {% endif %}
-{% if features.workspace_panel_actions and features.workspace_stack_controls %}
+{% if features.dev_119 and features.dev_explorer_editor %}
         PREVIEW("preview",SFMItemstackPreviewRuleToolsAction.PREVIEW),
 {% endif %}
         RESET("reset",SFMItemstackPreviewRuleToolsAction.RESET),
-{% if features.clipboard_action_commands %}
+{% if features.dev_119 %}
         COPY("command/copy",SFMItemstackPreviewRuleToolsAction.COPY),
 {% endif %}
         ;
 {% endif %}
 {% else %}
-{% if features.workspace_panel_actions and features.workspace_stack_controls and features.item_picker and features.command_palette %}
+{% if features.dev_119 and features.dev_explorer_editor and features.dev_core %}
         PICK("pick",SFMItemstackPreviewRuleToolsAction.PICK),
 {% endif %}
-{% if features.workspace_panel_actions and features.workspace_stack_controls %}
+{% if features.dev_119 and features.dev_explorer_editor %}
         PREVIEW("preview",SFMItemstackPreviewRuleToolsAction.PREVIEW),
 {% endif %}
         RESET("reset",SFMItemstackPreviewRuleToolsAction.RESET),
-{% if features.clipboard_action_commands %}
+{% if features.dev_119 %}
         COPY("command/copy",SFMItemstackPreviewRuleToolsAction.COPY),
 {% endif %}
         ;
@@ -91,7 +91,7 @@ public final class SFMItemstackPreviewRuleToolsAction implements SFMClientAction
                     .executes(this::invoke));
         } else {
             var predicate=RequiredArgumentBuilder.<SFMClientActionSource,SFMItemstackPreviewExpression>argument(SFMItemstackPreviewRuleAction.PREDICATE,new SFMItemstackPreviewRuleAction.PredicateArgument());
-{% if features.workspace_panel_actions and features.workspace_stack_controls and features.item_picker and features.command_palette %}
+{% if features.dev_119 and features.dev_explorer_editor and features.dev_core %}
             if(kind==Kind.PICK) predicate.executes(this::invoke);
             else predicate.then(RequiredArgumentBuilder.<SFMClientActionSource,String>argument(SFMItemstackPreviewRuleAction.ITEM,SFMCanonicalTokenArgument.token()).executes(this::invoke));
 {% else %}
@@ -112,7 +112,7 @@ public final class SFMItemstackPreviewRuleToolsAction implements SFMClientAction
             }
             var predicate=command.getArgument(SFMItemstackPreviewRuleAction.PREDICATE,SFMItemstackPreviewExpression.class);
             var snapshot=SFMItemstackPreviewRegistry.snapshot();
-{% if features.workspace_panel_actions and features.workspace_stack_controls and features.item_picker and features.command_palette %}
+{% if features.dev_119 and features.dev_explorer_editor and features.dev_core %}
             if(kind==Kind.PICK) {
                 var captured=SFMItemstackPreviewCaptures.forContext(target).map(SFMItemstackPreviewCaptures.Capture::inspection);
                 var initial=captured.flatMap(SFMItemstackPreviewInspection::requested).orElse(SFMItemIcon.vanilla("paper","Draft icon"));
@@ -139,12 +139,12 @@ public final class SFMItemstackPreviewRuleToolsAction implements SFMClientAction
 {% endif %}
             var request=SFMItemstackPreviewRuleAction.request(command);
             if(!SFMItemstackPreviewRuleAction.itemAvailable(request.item())) throw new IllegalArgumentException("Unknown or empty item ID "+request.item());
-{% if features.clipboard_action_commands %}
+{% if features.dev_119 %}
             if(kind==Kind.COPY) {
                 Minecraft.getInstance().keyboardHandler.setClipboard(request.command());command.getSource().sendFeedback(Component.literal("Copied complete rule command; not executed"));return 1;
             }
 {% endif %}
-{% if features.workspace_panel_actions and features.workspace_stack_controls %}
+{% if features.dev_119 and features.dev_explorer_editor %}
             var subject=SFMItemstackPreviewCaptures.forContext(target).map(capture->capture.inspection().subject());
             return OpenPanelAction.openPanel(target,new SFMItemstackPreviewDraftPanel(new SFMItemstackPreviewDraft(request,SFMClientThemeService.active(),snapshot,subject)),OpenPanelAction.Direction.FOCUSED);
 {% else %}
@@ -160,7 +160,7 @@ public final class SFMItemstackPreviewRuleToolsAction implements SFMClientAction
     public static void requireAuthority(SFMItemstackPreviewThemeTarget theme) {
         if(SFMClientThemeService.activeAuthority().filter(theme::equals).isEmpty()) throw new IllegalArgumentException("Theme authority/revision changed; inspect the entry again");
     }
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
     @Override public List<Continuation> contextualContinuations(SFMClientActionContext context) {
         if(kind==Kind.RESET) return List.of();
         return new SFMItemstackPreviewRuleAction().contextualContinuations(context);
@@ -172,11 +172,11 @@ public final class SFMItemstackPreviewRuleToolsAction implements SFMClientAction
         return kind==Kind.RESET ? Optional.empty() : new SFMItemstackPreviewRuleAction().argumentCandidates(command,start,cursor,context);
     }
 {% endif %}
-{% if features.command_palette or features.workspace_panel_actions or features.workspace_toast_actions %}
+{% if features.dev_core or features.dev_119 %}
     public static List<SFMActionChoice> choices(SFMItemstackPreviewInspection inspection) {
         if(inspection.theme().isEmpty()) return List.of();
         var result=new ArrayList<SFMActionChoice>();String theme=inspection.theme().orElseThrow().argument();
-{% if features.workspace_panel_actions and features.workspace_stack_controls and features.item_picker and features.command_palette %}
+{% if features.dev_119 and features.dev_explorer_editor and features.dev_core %}
         SFMItemstackPreviewRuleAction.contextualPredicates(inspection.subject()).stream().limit(4).forEach(choice->result.add(
                 SFMActionChoice.invoke(Kind.PICK.id(),theme+" "+choice.predicate().print(),PICK.getComponent().getString()+" · "+choice.description())));
 {% endif %}

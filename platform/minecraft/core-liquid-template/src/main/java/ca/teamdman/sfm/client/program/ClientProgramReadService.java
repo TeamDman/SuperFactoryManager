@@ -1,8 +1,8 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_program_actions and features.client_program_reads %}
+{% project_file_if features.dev_119 %}
 package ca.teamdman.sfm.client.program;
 
-{% if features.client_inbox %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.net.SFMClientInbox;
 {% endif %}
 import ca.teamdman.sfm.common.value.SFMValue;
@@ -15,7 +15,7 @@ import java.util.*;
 public final class ClientProgramReadService<S> implements AutoCloseable {
     public static final int MAX_SESSIONS = 128;
 
-{% if features.client_inbox %}
+{% if features.dev_119 %}
     public record Context<S>(ClientProgramBlockReadSurface.Source<S> source, UUID recipient,
                              Set<BlockPos> boundPositions, Set<BlockPos> loadedPositions,
                              Set<ResourceLocation> channels, ClientProgramInboxReadSurface.InboxAccess inbox) {
@@ -24,17 +24,17 @@ public final class ClientProgramReadService<S> implements AutoCloseable {
                              Set<BlockPos> boundPositions, Set<BlockPos> loadedPositions) {
 {% endif %}
         public Context {
-{% if features.client_inbox %}
+{% if features.dev_119 %}
             Objects.requireNonNull(source); Objects.requireNonNull(recipient); Objects.requireNonNull(inbox);
 {% else %}
             Objects.requireNonNull(source); Objects.requireNonNull(recipient);
 {% endif %}
             boundPositions = immutablePositions(boundPositions);
             loadedPositions = immutablePositions(loadedPositions);
-{% if features.client_inbox %}
+{% if features.dev_119 %}
             channels = Set.copyOf(channels);
 {% endif %}
-{% if features.client_inbox %}
+{% if features.dev_119 %}
             if (boundPositions.size() + loadedPositions.size() > ClientProgramActionManifest.MAX_SCOPES
                     || channels.size() > SFMClientInbox.MAX_CHANNELS) {
 {% else %}
@@ -80,7 +80,7 @@ public final class ClientProgramReadService<S> implements AutoCloseable {
         return blockResult(result.status().name().toLowerCase(Locale.ROOT), result.value());
     }
 
-{% if features.client_inbox %}
+{% if features.dev_119 %}
     /** Latest observed value, not a queue drain or delivery acknowledgement. Loss remains explicit. */
     public SFMValue latest(ClientProgramIdentity identity, ResourceLocation channel) {
         Optional<Session> active = session(identity);
@@ -135,7 +135,7 @@ public final class ClientProgramReadService<S> implements AutoCloseable {
 
     public Optional<Observation> observation(ClientProgramIdentity identity) {
         Session state = sessions.get(identity);
-{% if features.client_inbox %}
+{% if features.dev_119 %}
         return state == null ? Optional.empty() : Optional.of(new Observation(state.blocks.cachedPositions(),
                 state.inbox == null ? 0 : state.inbox.activeSubscriptions(), state.blockProjections, state.inboxProjections));
 {% else %}
@@ -172,7 +172,7 @@ public final class ClientProgramReadService<S> implements AutoCloseable {
     }
 
     private void trimRevoked(ClientProgramIdentity identity, Session session) {
-{% if features.client_inbox %}
+{% if features.dev_119 %}
         if (!consent.evaluate(identity, ClientProgramInboxReadSurface.READ, policy).allowed()) session.closeInbox();
 {% endif %}
         for (ResourceLocation capability : List.of(ClientProgramBlockReadSurface.READ_BOUND, ClientProgramBlockReadSurface.READ_LOADED)) {
@@ -187,13 +187,13 @@ public final class ClientProgramReadService<S> implements AutoCloseable {
         final Context<S> context;
         final Object worldIdentity;
         final ClientProgramBlockReadSurface<S> blocks;
-{% if features.client_inbox %}
+{% if features.dev_119 %}
         final Map<ResourceLocation, Latest> latest = new HashMap<>();
         ClientProgramInboxReadSurface inbox;
 {% endif %}
         long frameEpoch = Long.MIN_VALUE;
         long blockProjections;
-{% if features.client_inbox %}
+{% if features.dev_119 %}
         long inboxProjections;
 {% endif %}
 
@@ -220,27 +220,27 @@ public final class ClientProgramReadService<S> implements AutoCloseable {
             blocks = new ClientProgramBlockReadSurface<>(identity, consent, policy, counted, inRadius,
                     ClientProgramBlockReadSurface.MAX_RADIUS);
         }
-{% if features.client_inbox %}
+{% if features.dev_119 %}
         ClientProgramInboxReadSurface newInbox() {
             return new ClientProgramInboxReadSurface(identity, consent, policy, context.recipient(), context.channels(), context.inbox());
         }
         void closeInbox() { if (inbox != null) inbox.close(); inbox = null; latest.clear(); }
 {% endif %}
-{% if features.client_inbox %}
+{% if features.dev_119 %}
         void close() { closeInbox(); blocks.clear(); }
 {% else %}
         void close() { blocks.clear(); }
 {% endif %}
     }
 
-{% if features.client_inbox %}
+{% if features.dev_119 %}
     private record Latest(SFMClientInbox.Cursor cursor, SFMValue value, long sequence, long oldest, long newest, SFMValue result) {}
 {% endif %}
 
     private static SFMValue blockResult(String status, Optional<SFMValue> value) {
         return SFMValue.object(Map.of("status", SFMValue.of(status), "value", value.orElse(SFMValue.nullValue())));
     }
-{% if features.client_inbox %}
+{% if features.dev_119 %}
     private static SFMValue inboxUnavailable(String status) {
         return SFMValue.object(Map.of("status", SFMValue.of(status), "value", SFMValue.nullValue(),
                 "sequence", SFMValue.of(0L), "cursor", SFMValue.nullValue(), "continuity", SFMValue.nullValue(),

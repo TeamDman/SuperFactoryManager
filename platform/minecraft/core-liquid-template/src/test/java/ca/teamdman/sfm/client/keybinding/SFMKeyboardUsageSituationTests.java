@@ -1,5 +1,5 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.keyboard_profiles %}
+{% project_file_if features.dev_core %}
 package ca.teamdman.sfm.client.keybinding;
 
 import ca.teamdman.sfm.client.registry.SFMKeyboardUsageSituations;
@@ -122,7 +122,7 @@ class SFMKeyboardUsageSituationTests {
         return new SFMKeyboardUsageContextSnapshot(
                 host,
                 () -> true,
-{% if features.workspace_panels %}
+{% if features.dev_core %}
                 null,
 {% endif %}
                 id("element"),

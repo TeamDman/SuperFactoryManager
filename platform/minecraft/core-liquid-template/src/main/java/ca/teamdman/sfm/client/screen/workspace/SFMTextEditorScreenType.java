@@ -1,9 +1,9 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_actions and features.editor_document_panels and features.workspace_panel_reopening %}
+{% project_file_if features.dev_core and features.dev_explorer_editor and features.dev_119 %}
 package ca.teamdman.sfm.client.screen.workspace;
 
 import ca.teamdman.sfm.client.action.SFMClientActionSource;
-{% if features.item_inspection %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.inspection.SFMItemInspectionDocument;
 {% endif %}
 import ca.teamdman.sfm.client.registry.SFMTextEditors;
@@ -61,7 +61,7 @@ public final class SFMTextEditorScreenType implements SFMClientScreenType {
         if (registration == null) {
             throw new SimpleCommandExceptionType(Component.literal("Unknown text editor: " + editorId)).create();
         }
-{% if features.item_inspection %}
+{% if features.dev_119 %}
         var actionContext = context.getSource().context();
         Optional<SFMItemInspectionDocument.Captured> inspection =
                 SFMItemInspectionDocument.captureHovered(actionContext.originatingHost());
@@ -77,7 +77,7 @@ public final class SFMTextEditorScreenType implements SFMClientScreenType {
 {% endif %}
     }
 
-{% if features.item_inspection %}
+{% if features.dev_119 %}
     static SFMTextEditorPanelRecipe recipeFor(
             ResourceLocation screenTypeId,
             ResourceLocation editorId,

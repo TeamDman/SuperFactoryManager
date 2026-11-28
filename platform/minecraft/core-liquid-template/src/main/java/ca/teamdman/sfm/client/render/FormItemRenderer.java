@@ -2,7 +2,7 @@ package ca.teamdman.sfm.client.render;
 
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.tooltip_mode_override %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.tooltip.SFMTooltipModeService;
 {% else %}
 import ca.teamdman.sfm.client.registry.SFMKeyMappings;
@@ -177,7 +177,7 @@ public class FormItemRenderer implements SpecialModelRenderer<FormItemRenderer.D
 
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.tooltip_mode_override %}
+{% if features.dev_119 %}
         if (SFMTooltipModeService.INSTANCE.isExpanded()) {
 {% else %}
         if (SFMKeyMappings.isKeyDown(SFMKeyMappings.MORE_INFO_TOOLTIP_KEY)) {

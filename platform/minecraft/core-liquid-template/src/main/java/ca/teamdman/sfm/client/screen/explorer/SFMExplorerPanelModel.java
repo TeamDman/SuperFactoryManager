@@ -1,7 +1,7 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 or targets.mc_1_21_1 %}
 {% project_file_if features.inspection_workspace or !targets.mc_1_21_1 %}
-{% project_file_if features.workspace_panels or targets.mc_1_21_1 %}
-{% project_file_if features.client_control_cli or features.explorer_compaction or features.explorer_navigation or features.explorer_search or features.file_explorer or features.java_symbols or features.registry_explorer or features.release_review or features.workspace_counterfactuals or targets.mc_1_21_1 %}
+{% project_file_if features.dev_core or targets.mc_1_21_1 %}
+{% project_file_if features.dev_119 or features.dev_explorer_editor or targets.mc_1_21_1 %}
 package ca.teamdman.sfm.client.screen.explorer;
 
 import ca.teamdman.sfm.client.explorer.SFMExplorerId;
@@ -142,7 +142,7 @@ public final class SFMExplorerPanelModel {
     private SFMChildRelationRepository.Snapshot cachedRelations;
     private final ca.teamdman.sfm.client.search.SFMLatestSearchTask<ProjectionCacheKey, BackgroundProjection> searchTask;
     private record BackgroundProjection(SFMExplorerProjection.Result result, SFMChildRelationRepository.Snapshot relations) { }
-{% if features.explorer_compaction %}
+{% if features.dev_119 %}
     private record PendingAnchor(ProjectionCacheKey key, SFMExplorerScrollAnchor anchor, int scroll) { }
     private PendingAnchor pendingAnchor;
 {% endif %}
@@ -309,7 +309,7 @@ public final class SFMExplorerPanelModel {
                 sessionSnapshot.scrollOffset(),
                 toolbarHeight.getAsInt(), findVisible, searchRowsVisible.getAsBoolean()
         );
-{% if features.explorer_compaction %}
+{% if features.dev_119 %}
         if (pendingAnchor != null) {
             if (!pendingAnchor.key().equals(projectionKey) || pendingAnchor.scroll() != sessionSnapshot.scrollOffset()) {
                 pendingAnchor = null;
@@ -356,7 +356,7 @@ public final class SFMExplorerPanelModel {
     }
 
     private void select(SFMPath path, SFMScreenPanelBounds bounds, SFMExplorerRowSelection.Gesture gesture, boolean reveal) {
-{% if features.explorer_compaction %}
+{% if features.dev_119 %}
         pendingAnchor = null;
 {% endif %}
         Objects.requireNonNull(path, "path");
@@ -413,7 +413,7 @@ public final class SFMExplorerPanelModel {
                 .flatMap(row -> row.paths().stream()).distinct().toList();
     }
 
-{% if features.explorer_compaction %}
+{% if features.dev_119 %}
     public void changeCompaction(ca.teamdman.sfm.client.explorer.lazy.SFMExplorerCompaction.Options options,
                                  Optional<SFMPath> local, SFMScreenPanelBounds bounds) {
         var before = state(bounds);
@@ -436,7 +436,7 @@ public final class SFMExplorerPanelModel {
 
 {% endif %}
     public synchronized ScrollTrace scrollRows(int delta, SFMScreenPanelBounds bounds) {
-{% if features.explorer_compaction %}
+{% if features.dev_119 %}
         pendingAnchor = null;
 {% endif %}
         long callbackNanoTime = System.nanoTime();
@@ -605,7 +605,7 @@ public final class SFMExplorerPanelModel {
         actionSink.submit(SFMExplorerPanelActions.pathDisplaySet(explorerId(), pathDisplay));
     }
 
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
     public void emitFilterSet(String query) {
         actionSink.submit(SFMExplorerPanelActions.matchQuery(explorerId(), false, query,
                 session.snapshot().settings().filterOptions()));

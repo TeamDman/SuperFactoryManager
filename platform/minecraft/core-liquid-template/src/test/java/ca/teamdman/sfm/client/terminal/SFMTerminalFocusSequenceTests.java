@@ -1,4 +1,4 @@
-{% project_file_if features.terminal_focus_gestures %}
+{% project_file_if features.dev_core %}
 package ca.teamdman.sfm.client.terminal;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -8,7 +8,7 @@ import org.junit.jupiter.api.Test;
 
 class SFMTerminalFocusSequenceTests {
     @Test
-{% if features.terminal_host_escape %}
+{% if features.dev_119 %}
     void singleAndDoubleEscapeForwardButTripleEscapeDelegatesToTheHost() {
 {% else %}
     void singleAndDoubleEscapeForwardButTripleEscapeExits() {
@@ -25,7 +25,7 @@ class SFMTerminalFocusSequenceTests {
                 new SFMTerminalFocusSequence.Hint(SFMTerminalFocusSequence.HintKind.ESCAPE, 1),
                 sequence.hint(200)
         );
-{% if features.terminal_host_escape %}
+{% if features.dev_119 %}
         assertEquals(SFMTerminalFocusSequence.Decision.HOST_ESCAPE, sequence.escape(300));
 {% else %}
         assertEquals(SFMTerminalFocusSequence.Decision.EXIT, sequence.escape(300));

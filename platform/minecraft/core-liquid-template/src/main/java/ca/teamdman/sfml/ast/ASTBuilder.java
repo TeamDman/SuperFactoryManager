@@ -3,16 +3,16 @@ package ca.teamdman.sfml.ast;
 import ca.teamdman.langs.SFMLBaseVisitor;
 import ca.teamdman.langs.SFMLParser;
 import ca.teamdman.sfm.common.config.SFMConfig;
-{% if features.packet_computation %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.common.value.SFMValue;
 import ca.teamdman.sfm.common.value.SFMValuePattern;
 {% endif %}
 import com.mojang.datafixers.util.Pair;
-{% if features.packet_computation %}
+{% if features.dev_119 %}
 import net.minecraft.resources.ResourceLocation;
-{% elsif features.client_frame_render %}
+{% elsif features.dev_119 %}
 import net.minecraft.resources.ResourceLocation;
-{% elsif features.client_program_actions %}
+{% elsif features.dev_119 %}
 import net.minecraft.resources.ResourceLocation;
 {% endif %}
 import org.antlr.v4.runtime.ParserRuleContext;
@@ -34,7 +34,7 @@ public class ASTBuilder extends SFMLBaseVisitor<ASTNode> {
     /// Used for program editor context actions; ctrl+space on a token
     private final List<Pair<WeakReference<ASTNode>, ParserRuleContext>> AST_NODE_CONTEXTS = new LinkedList<>();
 
-{% if features.packet_computation %}
+{% if features.dev_119 %}
     private final Map<String, SFMValuePattern> PATTERN_DEFINITIONS = new LinkedHashMap<>();
 
     private final Map<String, String> PLAYER_DEFINITIONS = new LinkedHashMap<>();
@@ -125,13 +125,13 @@ public class ASTBuilder extends SFMLBaseVisitor<ASTNode> {
                 .collect(Collectors.joining())
                 .replaceAll("::", ":*:")
                 .replaceAll(":$", ":*")
-{% if features.sfml_literal_globs %}
+{% if features.dev_core %}
 {% else %}
                 .replaceAll("\\*", ".*")
 {% endif %}
                 .toLowerCase(Locale.ROOT);
 
-{% if features.sfml_literal_globs %}
+{% if features.dev_core %}
         str = Arrays.stream(str.split(":", -1))
                 .map(SFMLLiteralGlob::toRegex)
                 .collect(Collectors.joining(":"));
@@ -202,13 +202,13 @@ public class ASTBuilder extends SFMLBaseVisitor<ASTNode> {
         if (SFMConfig.getOrDefault(SFMConfig.SERVER_CONFIG.disableProgramExecution)) {
             throw new AssertionError("Program execution is disabled via config");
         }
-{% if features.sfml_execution_side %}
+{% if features.dev_119 %}
         ProgramExecutionSideDeclaration executionSideDeclaration = ctx.executionSideDeclaration() == null
                                                                  ? null
                                                                  : visitExecutionSideDeclaration(ctx.executionSideDeclaration());
 {% endif %}
         var name = visitName(ctx.name());
-{% if features.packet_computation %}
+{% if features.dev_119 %}
         ctx.declaration().forEach(this::visit);
 {% endif %}
         var triggers = ctx
@@ -221,8 +221,8 @@ public class ASTBuilder extends SFMLBaseVisitor<ASTNode> {
                 .stream()
                 .map(Label::name)
                 .collect(Collectors.toSet());
-{% if features.packet_computation %}
-{% if features.sfml_execution_side %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
         Program program = new Program(
                 this,
                 name.value(),
@@ -243,7 +243,7 @@ public class ASTBuilder extends SFMLBaseVisitor<ASTNode> {
         );
 {% endif %}
 {% else %}
-{% if features.sfml_execution_side %}
+{% if features.dev_119 %}
         Program program = new Program(
                 this,
                 name.value(),
@@ -266,7 +266,7 @@ public class ASTBuilder extends SFMLBaseVisitor<ASTNode> {
         return program;
     }
 
-{% if features.sfml_execution_side %}
+{% if features.dev_119 %}
     @Override
     public ProgramExecutionSideDeclaration visitExecutionSideDeclaration(
             SFMLParser.ExecutionSideDeclarationContext ctx
@@ -279,7 +279,7 @@ public class ASTBuilder extends SFMLBaseVisitor<ASTNode> {
     }
 
 {% endif %}
-{% if features.packet_computation %}
+{% if features.dev_119 %}
     @Override
     public ASTNode visitPlayerDeclaration(SFMLParser.PlayerDeclarationContext ctx) {
         String alias = ctx.identifier(0).getText();
@@ -391,7 +391,7 @@ public class ASTBuilder extends SFMLBaseVisitor<ASTNode> {
         return timerTrigger;
     }
 
-{% if features.client_frame_language %}
+{% if features.dev_119 %}
     @Override
     public ASTNode visitFrameTrigger(SFMLParser.FrameTriggerContext ctx) {
         List<Label> labels = ctx.frameLabels().label().stream()
@@ -404,7 +404,7 @@ public class ASTBuilder extends SFMLBaseVisitor<ASTNode> {
     }
 
 {% endif %}
-{% if features.client_frame_render %}
+{% if features.dev_119 %}
     @Override
     public ASTNode visitRenderImageStatement(SFMLParser.RenderImageStatementContext ctx) {
         String image = visitString(ctx.string()).value();
@@ -416,7 +416,7 @@ public class ASTBuilder extends SFMLBaseVisitor<ASTNode> {
     }
 
 {% endif %}
-{% if features.client_frame_language %}
+{% if features.dev_119 %}
     @Override
     public BoolExpr visitBooleanFrameModulo(SFMLParser.BooleanFrameModuloContext ctx) {
         BoolExpr condition = new BoolFrameModulo(
@@ -463,7 +463,7 @@ public class ASTBuilder extends SFMLBaseVisitor<ASTNode> {
         return number;
     }
 
-{% if features.sfml_worded_intervals %}
+{% if features.dev_119 %}
     @Override
     public ASTNode visitIntervalSpace(SFMLParser.IntervalSpaceContext ctx) {
         Interval interval = buildInterval(
@@ -519,7 +519,7 @@ public class ASTBuilder extends SFMLBaseVisitor<ASTNode> {
         if (unit.SECOND() == null && unit.SECONDS() == null) {
             return value;
         }
-{% if features.sfml_interval_overflow_validation %}
+{% if features.dev_119 %}
         try {
             return Math.multiplyExact(value, 20);
         } catch (ArithmeticException overflow) {
@@ -542,7 +542,7 @@ public class ASTBuilder extends SFMLBaseVisitor<ASTNode> {
             ticks = Integer.parseInt(firstNumber.getText());
         }
         if (ctx.SECONDS() != null || ctx.SECOND() != null) {
-{% if features.sfml_interval_overflow_validation %}
+{% if features.dev_119 %}
             try {
                 ticks = Math.multiplyExact(ticks, 20);
             } catch (ArithmeticException overflow) {
@@ -563,7 +563,7 @@ public class ASTBuilder extends SFMLBaseVisitor<ASTNode> {
         if (secondNumber != null) {
             offset = Integer.parseInt(secondNumber.getText());
             if (ctx.SECONDS() != null || ctx.SECOND() != null) {
-{% if features.sfml_interval_overflow_validation %}
+{% if features.dev_119 %}
                 try {
                     offset = Math.multiplyExact(offset, 20);
                 } catch (ArithmeticException overflow) {
@@ -587,7 +587,7 @@ public class ASTBuilder extends SFMLBaseVisitor<ASTNode> {
         String front = firstNumber.substring(0, firstNumber.length() - 1);
         int ticks = Integer.parseInt(front);
         if (ctx.SECONDS() != null || ctx.SECOND() != null) {
-{% if features.sfml_interval_overflow_validation %}
+{% if features.dev_119 %}
             try {
                 ticks = Math.multiplyExact(ticks, 20);
             } catch (ArithmeticException overflow) {
@@ -605,7 +605,7 @@ public class ASTBuilder extends SFMLBaseVisitor<ASTNode> {
         if (secondNumber != null) {
             offset = Integer.parseInt(secondNumber.getText());
             if (ctx.SECONDS() != null || ctx.SECOND() != null) {
-{% if features.sfml_interval_overflow_validation %}
+{% if features.dev_119 %}
                 try {
                     offset = Math.multiplyExact(offset, 20);
                 } catch (ArithmeticException overflow) {
@@ -630,7 +630,7 @@ public class ASTBuilder extends SFMLBaseVisitor<ASTNode> {
         var matchers = visitInputResourceLimits(ctx.inputResourceLimits());
         var exclusions = visitResourceExclusion(ctx.resourceExclusion());
         var each = ctx.EACH() != null;
-{% if features.packet_computation %}
+{% if features.dev_119 %}
         ProgramInputSelection selection = ctx.inputSelection() == null
                                           ? ProgramInputSelection.ANY
                                           : (ProgramInputSelection) visit(ctx.inputSelection());
@@ -655,7 +655,7 @@ public class ASTBuilder extends SFMLBaseVisitor<ASTNode> {
         return inputStatement;
     }
 
-{% if features.packet_computation %}
+{% if features.dev_119 %}
     @Override
     public ASTNode visitCapabilityInputSelection(SFMLParser.CapabilityInputSelectionContext ctx) {
         ProgramInputSelection selection = new ProgramInputSelection.CapabilitySelection(ctx.qualifiedId().getText());
@@ -692,7 +692,7 @@ public class ASTBuilder extends SFMLBaseVisitor<ASTNode> {
     }
 
 {% endif %}
-{% if features.client_program_actions %}
+{% if features.dev_119 %}
     @Override
     public ASTNode visitClientJsonValueExpression(SFMLParser.ClientJsonValueExpressionContext ctx) {
         var expression = new ClientValueExpression.JsonLiteral(
@@ -710,7 +710,7 @@ public class ASTBuilder extends SFMLBaseVisitor<ASTNode> {
     }
 
 {% endif %}
-{% if features.packet_computation %}
+{% if features.dev_119 %}
     private String invokeActionId(SFMLParser.InvokeActionIdContext ctx) {
         if (ctx.qualifiedId() != null) return ctx.qualifiedId().getText();
         String literal = visitString(ctx.string()).value();
@@ -721,7 +721,7 @@ public class ASTBuilder extends SFMLBaseVisitor<ASTNode> {
         return new ResourceLocation(literal).toString();
     }
 
-{% elsif features.client_program_actions %}
+{% elsif features.dev_119 %}
     private String invokeActionId(SFMLParser.InvokeActionIdContext ctx) {
         if (ctx.qualifiedId() != null) return ctx.qualifiedId().getText();
         String literal = visitString(ctx.string()).value();
@@ -733,7 +733,7 @@ public class ASTBuilder extends SFMLBaseVisitor<ASTNode> {
     }
 
 {% endif %}
-{% if features.client_program_actions %}
+{% if features.dev_119 %}
     @Override
     public ASTNode visitClientFieldValueExpression(SFMLParser.ClientFieldValueExpressionContext ctx) {
         var expression = new ClientValueExpression.Field(visitString(ctx.string()).value(), ctx.identifier().getText());
@@ -750,7 +750,7 @@ public class ASTBuilder extends SFMLBaseVisitor<ASTNode> {
     }
 
 {% endif %}
-{% if features.packet_computation %}
+{% if features.dev_119 %}
     @Override
     public ASTNode visitObjectConstructionValueExpression(SFMLParser.ObjectConstructionValueExpressionContext ctx) {
         String alias = ctx.identifier().getText();
@@ -806,14 +806,14 @@ public class ASTBuilder extends SFMLBaseVisitor<ASTNode> {
     }
 
 {% endif %}
-{% if features.packet_transport_private %}
+{% if features.dev_119 %}
     @Override
     public ASTNode visitBroadcastStatement(SFMLParser.BroadcastStatementContext ctx) {
         String playerAlias = ctx.identifier().getText();
         if (!PLAYER_DEFINITIONS.containsKey(playerAlias.toLowerCase(Locale.ROOT))) {
             throw new IllegalArgumentException("Unknown player alias: " + playerAlias);
         }
-{% if features.client_inbox %}
+{% if features.dev_119 %}
         BroadcastStatement statement = new BroadcastStatement(
                 playerAlias,
                 ctx.qualifiedId() == null ? null : new net.minecraft.resources.ResourceLocation(ctx.qualifiedId().getText())
@@ -1207,7 +1207,7 @@ public class ASTBuilder extends SFMLBaseVisitor<ASTNode> {
                 .identifier()
                 .stream()
                 .map(ParseTree::getText)
-{% if features.sfml_literal_globs %}
+{% if features.dev_core %}
                 .map(SFMLLiteralGlob::toRegex)
 {% else %}
                 .map(s -> s.replaceAll("\\*", ".*")) // convert * to .*
@@ -1244,7 +1244,7 @@ public class ASTBuilder extends SFMLBaseVisitor<ASTNode> {
                 .map(this::visit)
                 .map(Label.class::cast)
                 .collect(Collectors.toSet());
-{% if features.packet_computation %}
+{% if features.dev_119 %}
         ForgetStatement rtn = labels.isEmpty()
                               ? ForgetStatement.allInputsStatement()
                               : new ForgetStatement(labels);
@@ -1380,7 +1380,7 @@ public class ASTBuilder extends SFMLBaseVisitor<ASTNode> {
         return block;
     }
 
-{% if features.packet_computation %}
+{% if features.dev_119 %}
     private SFMValuePattern resolvePattern(String name) {
         return new ProgramDefinitions(PATTERN_DEFINITIONS, PLAYER_DEFINITIONS)
                 .pattern(name)

@@ -1,7 +1,7 @@
-{% project_file_if features.client_theme or features.command_palette or features.file_explorer or features.legacy_file_explorer %}
+{% project_file_if features.dev_core or features.dev_explorer_editor or features.dev_legacy_review %}
 package ca.teamdman.sfm.client.presentation;
 
-{% if features.item_icon_context_safety %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.common.registry.SFMWellKnownRegistries;
 {% endif %}
 {% case minecraft_version %}
@@ -17,7 +17,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.item_icon_context_safety %}
+{% if features.dev_119 %}
 import net.minecraft.resources.ResourceLocation;
 import net.minecraftforge.client.extensions.common.IClientItemExtensions;
 {% endif %}
@@ -30,7 +30,7 @@ import net.minecraft.client.gui.GuiGraphics;
 /** Shared fixed-size renderer for file and action icons. */
 public final class SFMItemIconRenderer {
     public static final int SIZE = 16;
-{% if features.item_icon_context_safety %}
+{% if features.dev_119 %}
     public record Inspection(SFMResolvedItemIcon resolved, boolean levelAvailable, String reason) {}
 
     /** Same decision used by rendering and contextual evidence; does not draw or acquire source data. */
@@ -82,7 +82,7 @@ public final class SFMItemIconRenderer {
             int x,
             int y
     ) {
-{% if features.item_icon_context_safety %}
+{% if features.dev_119 %}
         SFMResolvedItemIcon resolved = inspect(minecraft, icon).resolved();
 {% else %}
         SFMResolvedItemIcon resolved = SFMItemIconResolver.resolve(icon);
@@ -99,7 +99,7 @@ public final class SFMItemIconRenderer {
             modelView.popPose();
             RenderSystem.applyModelViewMatrix();
         }
-{% if features.item_icon_fallback_indicator %}
+{% if features.dev_119 %}
         if (resolved.usedFallback() && poseStack!=null)
             ca.teamdman.sfm.client.screen.SFMFontUtils.draw(poseStack,minecraft.font,"!",x+11,y,0xFFFFFF55,true);
 {% endif %}
@@ -114,13 +114,13 @@ public final class SFMItemIconRenderer {
             int x,
             int y
     ) {
-{% if features.item_icon_context_safety %}
+{% if features.dev_119 %}
         SFMResolvedItemIcon resolved = inspect(minecraft, icon).resolved();
 {% else %}
         SFMResolvedItemIcon resolved = SFMItemIconResolver.resolve(icon);
 {% endif %}
         minecraft.getItemRenderer().renderAndDecorateItem(poseStack, resolved.stack(), x, y);
-{% if features.item_icon_fallback_indicator %}
+{% if features.dev_119 %}
         if (resolved.usedFallback()) {
             ca.teamdman.sfm.client.screen.SFMFontUtils.draw(
                     poseStack,
@@ -165,7 +165,7 @@ public final class SFMItemIconRenderer {
         return resolved;
     }
 {% endcase %}
-{% if features.item_icon_context_safety %}
+{% if features.dev_119 %}
 
     /**
      * A mod-supplied custom item renderer may require a loaded level or player.

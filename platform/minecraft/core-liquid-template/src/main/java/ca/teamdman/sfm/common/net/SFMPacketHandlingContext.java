@@ -4,14 +4,14 @@ import ca.teamdman.sfm.SFM;
 import ca.teamdman.sfm.common.blockentity.ManagerBlockEntity;
 import ca.teamdman.sfm.common.containermenu.ManagerContainerMenu;
 import ca.teamdman.sfm.common.registry.registration.SFMPackets;
-{% if features.multiplayer_packets %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.common.util.MCVersionDependentBehaviour;
-{% elsif features.packet_direction_validation %}
+{% elsif features.dev_119 %}
 import ca.teamdman.sfm.common.util.MCVersionDependentBehaviour;
 {% endif %}
 import ca.teamdman.sfm.common.util.SFMEntityUtils;
 import ca.teamdman.sfml.ast.Program;
-{% if features.sfml_execution_side %}
+{% if features.dev_119 %}
 import ca.teamdman.sfml.ast.ProgramExecutionSide;
 {% endif %}
 import ca.teamdman.sfml.program_builder.ProgramBuilder;
@@ -29,7 +29,7 @@ import net.neoforged.neoforge.network.handling.PlayPayloadContext;
 {% when "1.21", "1.21.1", "26.1.2" %}
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 {% endcase %}
-{% if features.packet_direction_validation %}
+{% if features.dev_119 %}
 import net.minecraftforge.network.NetworkDirection;
 {% endif %}
 import org.jetbrains.annotations.Nullable;
@@ -84,7 +84,7 @@ public class SFMPacketHandlingContext {
 {% endcase %}
     }
 
-{% if features.multiplayer_packets %}
+{% if features.dev_119 %}
     /** Local transport identity, never serialized or accepted from a peer. */
     @MCVersionDependentBehaviour
     public Object networkConnectionIdentity() {
@@ -92,7 +92,7 @@ public class SFMPacketHandlingContext {
     }
 
 {% endif %}
-{% if features.packet_direction_validation %}
+{% if features.dev_119 %}
     @MCVersionDependentBehaviour
     public boolean hasExpectedDirection(SFMPacketDaddy.PacketDirection expected) {
         NetworkDirection actual = inner.getDirection();
@@ -177,7 +177,7 @@ public class SFMPacketHandlingContext {
             return;
         }
 
-{% if features.manager_menu_request_validation %}
+{% if features.dev_1192_only %}
         if (!menu.stillValid(sender)) {
             SFM.LOGGER.warn(
                     "Invalid packet received from {}: menu is no longer valid",
@@ -246,7 +246,7 @@ public class SFMPacketHandlingContext {
         //todo: localize
 
         new ProgramBuilder(programString)
-{% if features.sfml_execution_side %}
+{% if features.dev_119 %}
                 .forExecutionSide(ProgramExecutionSide.SERVER)
 {% endif %}
                 .useCache(!willMutateProgram)

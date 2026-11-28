@@ -9,7 +9,7 @@ public class SFMTextEditScreenV2Registration implements ISFMTextEditorRegistrati
     public ISFMTextEditScreen createScreen(ISFMTextEditScreenOpenContext context) {
         return new SFMTextEditScreenV2(
                 context,
-{% if features.editor_overlay_push %}
+{% if features.dev_core %}
                 SFMScreenChangeHelpers.getCurrentScreen(),
                 context.preferPush()
 {% else %}

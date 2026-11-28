@@ -1,4 +1,4 @@
-{% project_file_if features.client_actions and features.client_theme %}
+{% project_file_if features.dev_core %}
 package ca.teamdman.sfm.client.action;
 
 import ca.teamdman.sfm.client.presentation.SFMItemIcon;

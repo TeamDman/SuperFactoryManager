@@ -1,9 +1,9 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.workspace_lifecycle or features.workspace_panel_entry_controls %}
+{% project_file_if features.dev_119 %}
 package ca.teamdman.sfm.client.action;
 
 import ca.teamdman.sfm.SFM;
-{% if features.workspace_panel_entry_controls %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.screen.SFMActionChoice;
 {% endif %}
 import net.minecraft.resources.ResourceLocation;
@@ -25,7 +25,7 @@ public final class SFMWorkspaceLifecycleActionIds {
     private SFMWorkspaceLifecycleActionIds() {
     }
 
-{% if features.workspace_panel_entry_controls %}
+{% if features.dev_119 %}
     public static List<SFMActionChoice> panelEntryChoices(
             SFMPanelEntryInteractionSessionService.Session session
     ) {
@@ -37,8 +37,8 @@ public final class SFMWorkspaceLifecycleActionIds {
                 SFMActionChoice.invoke(PANEL_ENTRY_MOVE_LEFT, argument, "Move " + target + " left"),
                 SFMActionChoice.invoke(PANEL_ENTRY_MOVE_RIGHT, argument, "Move " + target + " right"),
                 SFMActionChoice.invoke(PANEL_ENTRY_MOVE_ABOVE, argument, "Move " + target + " above"),
-{% if features.workspace_lifecycle %}
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
                 SFMActionChoice.invoke(PANEL_ENTRY_MOVE_BELOW, argument, "Move " + target + " below"),
                 SFMActionChoice.invoke(PANE_CLOSE, "", "Close pane containing " + target)
 {% else %}

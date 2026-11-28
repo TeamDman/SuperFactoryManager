@@ -1,6 +1,6 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.canvas_text_editor and features.client_actions and features.context_actions %}
-{% project_file_if features.editor_document_panels and features.java_symbols %}
+{% project_file_if features.dev_core and features.dev_119 %}
+{% project_file_if features.dev_explorer_editor and features.dev_119 %}
 package ca.teamdman.sfm.client.symbol;
 
 import ca.teamdman.sfm.client.action.SFMClientActionContext;
@@ -9,7 +9,7 @@ import ca.teamdman.sfm.client.explorer.SFMPath;
 import ca.teamdman.sfm.client.explorer.lazy.SFMResolverTextResult;
 import ca.teamdman.sfm.client.screen.text_editor.SFMDeferredTextEditorPanel;
 import ca.teamdman.sfm.client.screen.text_editor.SFMTextDocumentPanelState;
-{% if features.workspace_panel_reopening %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.screen.workspace.SFMPanelReopenRecipe;
 {% endif %}
 import ca.teamdman.sfm.client.screen.workspace.SFMScreenMultiplexer;
@@ -652,7 +652,7 @@ class SFMSymbolDefinitionPaletteTests {
         private final SFMScreenPanel targetPanel;
         private boolean openedInSourceStack;
         private SFMWorkspacePanelId openedIntoSourcePanelId;
-{% if features.workspace_panel_reopening %}
+{% if features.dev_119 %}
         private SFMPanelReopenRecipe openedRecipe;
 {% else %}
         private SFMTextEditorPanelRecipe openedRecipe;
@@ -683,7 +683,7 @@ class SFMSymbolDefinitionPaletteTests {
         @Override public SFMWorkspacePanelIntentResult openInSourceStack(
                 SFMWorkspacePanelId sourcePanelId,
                 SFMScreenPanel panel,
-{% if features.workspace_panel_reopening %}
+{% if features.dev_119 %}
                 SFMPanelReopenRecipe recipe
 {% else %}
                 SFMTextEditorPanelRecipe recipe

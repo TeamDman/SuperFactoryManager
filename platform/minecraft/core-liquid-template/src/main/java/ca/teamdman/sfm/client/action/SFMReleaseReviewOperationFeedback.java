@@ -1,10 +1,10 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_actions and features.release_review %}
+{% project_file_if features.dev_core and features.dev_119 %}
 package ca.teamdman.sfm.client.action;
 
 import ca.teamdman.sfm.SFM;
 import ca.teamdman.sfm.client.screen.SFMActionChoice;
-{% if features.workspace_panels and features.workspace_notifications %}
+{% if features.dev_core and features.dev_119 %}
 import ca.teamdman.sfm.client.screen.workspace.SFMScreenMultiplexer;
 {% endif %}
 import net.minecraft.network.chat.Component;
@@ -16,7 +16,7 @@ import java.util.function.Consumer;
 
 /** Client-thread feedback whose lifetime is the operation, not its transient choice palette. */
 final class SFMReleaseReviewOperationFeedback {
-{% if features.workspace_panels and features.workspace_notifications %}
+{% if features.dev_core and features.dev_119 %}
     private final SFMScreenMultiplexer workspace;
 {% endif %}
     private final Consumer<Component> console;
@@ -24,7 +24,7 @@ final class SFMReleaseReviewOperationFeedback {
     private final long operation;
 
     SFMReleaseReviewOperationFeedback(SFMClientActionContext context, long operation, Consumer<Component> console) {
-{% if features.workspace_panels and features.workspace_notifications %}
+{% if features.dev_core and features.dev_119 %}
         this.workspace = context.originatingHost() instanceof SFMScreenMultiplexer value ? value : null;
 {% endif %}
         this.console = Objects.requireNonNull(console, "console");
@@ -44,7 +44,7 @@ final class SFMReleaseReviewOperationFeedback {
         console.accept(Component.literal(summary));
         SFM.LOGGER.info("SFM_RELEASE_REVIEW_OPERATION_FEEDBACK operation={} pending=false message={} details={}",
                 operation, summary, details);
-{% if features.workspace_panels and features.workspace_notifications %}
+{% if features.dev_core and features.dev_119 %}
         if (workspace == null || workspace.isClosing()) return;
         var toast = workspace.showWorkspaceToast(lane, Component.literal(summary), false, recovery);
         workspace.attachWorkspaceToastDetails(toast, details);
@@ -55,7 +55,7 @@ final class SFMReleaseReviewOperationFeedback {
         console.accept(message);
         SFM.LOGGER.info("SFM_RELEASE_REVIEW_OPERATION_FEEDBACK operation={} pending={} message={}",
                 operation, pending, message.getString());
-{% if features.workspace_panels and features.workspace_notifications %}
+{% if features.dev_core and features.dev_119 %}
         // An old callback may report its outcome, but may never create a new workspace.
         if (workspace == null || workspace.isClosing()) return;
         List<SFMActionChoice> actions = pending && operation > 0

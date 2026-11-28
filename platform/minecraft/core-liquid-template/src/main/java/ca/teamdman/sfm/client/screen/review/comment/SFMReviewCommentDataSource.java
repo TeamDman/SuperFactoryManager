@@ -1,5 +1,5 @@
-{% project_file_if features.legacy_comment_review or features.legacy_repository_review or targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.release_review or features.review_sessions or targets.mc_1_20 or targets.mc_1_20_1 or targets.mc_1_20_2 or targets.mc_1_20_3 or targets.mc_1_20_4 or targets.mc_1_21_0 or targets.mc_1_21_1 or targets.mc_26_1_2 %}
+{% project_file_if features.dev_legacy_review or targets.mc_1_19_2 or targets.mc_1_19_4 %}
+{% project_file_if features.dev_119 or targets.mc_1_20 or targets.mc_1_20_1 or targets.mc_1_20_2 or targets.mc_1_20_3 or targets.mc_1_20_4 or targets.mc_1_21_0 or targets.mc_1_21_1 or targets.mc_26_1_2 %}
 package ca.teamdman.sfm.client.screen.review.comment;
 
 import java.util.List;
@@ -7,7 +7,7 @@ import java.util.List;
 /** UI boundary implemented by the frozen fixture now and the canonical kernel after integration. */
 public interface SFMReviewCommentDataSource {
     enum Side { BEFORE, AFTER }
-{% if features.legacy_comment_review or features.legacy_repository_review %}
+{% if features.dev_legacy_review %}
     enum EvaluationStatus {
         RESOLVED_EXACTLY,
         RESOLVED_WITH_RELOCATION,
@@ -35,7 +35,7 @@ public interface SFMReviewCommentDataSource {
     record DocumentView(String id, Side side, String path, String text) {}
     record RangeView(String documentRevisionId, int startByte, int endByte) {}
     record CommentView(String id, String text, String provenance, boolean archived,
-{% if features.legacy_comment_review or features.legacy_repository_review %}
+{% if features.dev_legacy_review %}
                        List<RangeView> ranges, EvaluationStatus evaluationStatus) {}
 {% else %}
                        boolean candidate, String targetLabel,
@@ -54,7 +54,7 @@ public interface SFMReviewCommentDataSource {
     }
 {% endif %}
     record StyleRuleView(String id, List<String> requiredHashtags, int priority,
-{% if features.legacy_comment_review or features.legacy_repository_review %}
+{% if features.dev_legacy_review %}
                          Integer foreground, Integer background, Integer underline, Integer gutter, boolean enabled) {}
 {% else %}
                          Integer foreground, Integer background, Integer underline,

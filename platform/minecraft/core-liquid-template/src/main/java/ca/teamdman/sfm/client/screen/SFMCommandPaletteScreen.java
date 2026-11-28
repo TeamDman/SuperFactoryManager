@@ -1,4 +1,4 @@
-{% project_file_if features.command_palette %}
+{% project_file_if features.dev_core %}
 package ca.teamdman.sfm.client.screen;
 
 {% case minecraft_version %}
@@ -7,24 +7,24 @@ package ca.teamdman.sfm.client.screen;
 import ca.teamdman.sfm.common.util.SFMResourceLocation;
 {% endcase %}
 import ca.teamdman.sfm.SFM;
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.action.SFMClientActionCommandTree;
 {% endif %}
 import ca.teamdman.sfm.client.action.SFMClientActionContext;
 import ca.teamdman.sfm.client.action.SFMClientActionExecutor;
 import ca.teamdman.sfm.client.action.SFMClientActionSource;
 import ca.teamdman.sfm.client.action.SFMClientCommandInsertion;
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.action.SFMCompletionApplication;
 import ca.teamdman.sfm.client.action.SFMFocusTargetHost;
 import ca.teamdman.sfm.client.action.SFMPaletteCandidate;
 import ca.teamdman.sfm.client.action.SFMPaletteCandidateCopyAction;
 import ca.teamdman.sfm.client.action.SFMPaletteCandidateSetCopyAction;
 import ca.teamdman.sfm.client.action.SFMPaletteCandidateInspection;
-{% if features.command_history %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.command.SFMCommandHistoryService;
 {% endif %}
-{% if features.document_history %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.history.SFMDocumentHistoryHost;
 import ca.teamdman.sfm.client.history.SFMDocumentHistoryHostController;
 import ca.teamdman.sfm.client.history.SFMDocumentHistoryInputTarget;
@@ -35,24 +35,24 @@ import ca.teamdman.sfm.client.history.document.runtime.SFMDocumentHistoryRuntime
 {% endif %}
 import ca.teamdman.sfm.client.presentation.SFMItemIconRenderer;
 import ca.teamdman.sfm.client.presentation.SFMItemIconResolver;
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.presentation.SFMTextSummary;
 {% endif %}
 import ca.teamdman.sfm.client.keybinding.SFMKeyBinding;
 import ca.teamdman.sfm.client.keybinding.SFMKeyBindingCycle;
 import ca.teamdman.sfm.client.keybinding.SFMKeyBindingDisplay;
 import ca.teamdman.sfm.client.keybinding.SFMKeyBindingService;
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.keybinding.SFMKeyboardUsageContextProvider;
 import ca.teamdman.sfm.client.keybinding.SFMKeyboardUsageContextSnapshot;
 {% endif %}
 import ca.teamdman.sfm.client.registry.SFMClientActions;
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.registry.SFMKeyboardUsageSituations;
 {% endif %}
 import ca.teamdman.sfm.client.screen.widget.SFMButtonBuilder;
 import ca.teamdman.sfm.client.screen.widget.SFMConsoleWidget;
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.screen.widget.SFMKeycapRenderer;
 import ca.teamdman.sfm.client.screen.widget.SFMVerticalListViewport;
 {% else %}
@@ -64,17 +64,17 @@ import ca.teamdman.sfm.client.theme.SFMColourRole;
 import ca.teamdman.sfm.client.text_styling.ProgramSyntaxHighlightingHelper;
 import ca.teamdman.sfm.common.localization.LocalizationEntry;
 import ca.teamdman.sfm.common.localization.SFMLocalizationDatagen;
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
 {% case minecraft_version %}
 {% when "1.19.2" %}
-{% if features.document_history %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.mixins.EditBoxAccessor;
 {% endif %}
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.systems.RenderSystem;
 {% when "1.19.4" %}
 import ca.teamdman.sfm.common.util.MCVersionDependentBehaviour;
-{% if features.document_history %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.mixins.EditBoxAccessor;
 {% endif %}
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -89,13 +89,13 @@ import com.mojang.blaze3d.systems.RenderSystem;
 {% endif %}
 import com.mojang.brigadier.ParseResults;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
 {% else %}
 import com.mojang.brigadier.suggestion.Suggestion;
 {% endif %}
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
 {% case minecraft_version %}
 {% when "1.19.2" %}
 {% when "1.19.4" %}
@@ -113,7 +113,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 {% endif %}
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
 {% case minecraft_version %}
 {% when "1.19.2" %}
 {% when "1.19.4" %}
@@ -140,16 +140,16 @@ import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
 import java.util.List;
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
 import java.util.Objects;
 {% endif %}
 import java.util.Optional;
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
 import java.util.OptionalInt;
-{% if features.document_history %}
+{% if features.dev_119 %}
 import java.util.concurrent.atomic.AtomicLong;
 {% endif %}
-{% if features.document_history %}
+{% if features.dev_119 %}
 import java.util.function.BooleanSupplier;
 {% endif %}
 import java.util.function.Consumer;
@@ -161,14 +161,14 @@ import java.util.function.Consumer;
  * otherwise replaces the in-world view, so closing it always restores the
  * view from which the palette was opened.
  */
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
 public final class SFMCommandPaletteScreen extends Screen implements SFMTransientActionScreen,
-{% if features.document_history %}
+{% if features.dev_119 %}
         SFMDocumentHistoryHost, SFMDocumentHistoryInputTarget, SFMKeyboardUsageContextProvider,
 {% else %}
         SFMKeyboardUsageContextProvider,
 {% endif %}
-{% if features.screen_diagnostics %}
+{% if features.dev_core %}
         SFMFocusTargetHost, SFMScreenDiagnosticsContributor, SFMPaletteCandidateCopyAction.Host,
 {% else %}
         SFMFocusTargetHost, SFMPaletteCandidateCopyAction.Host,
@@ -209,7 +209,7 @@ public final class SFMCommandPaletteScreen extends Screen {
             "Execute"
     );
 
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
     @SFMLocalizationDatagen
     public static final LocalizationEntry CANCEL = new LocalizationEntry(
             "gui.sfm.client_action.palette.cancel",
@@ -259,7 +259,7 @@ public final class SFMCommandPaletteScreen extends Screen {
             "Separator inserted; provide the required argument"
     );
 
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
     @SFMLocalizationDatagen
     public static final LocalizationEntry MORE_DETAILS = new LocalizationEntry(
             "gui.sfm.client_action.palette.more_details",
@@ -289,7 +289,7 @@ public final class SFMCommandPaletteScreen extends Screen {
     private static final int CONSOLE_HEIGHT = 72;
     private static final int EMPTY_CONSOLE_HEIGHT = 18;
     private static final int PANEL_MARGIN = 12;
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
     private static final int PANEL_BASE_HEIGHT = 116;
     private static final int HORIZONTAL_PADDING = 10;
     private static final int INPUT_TOP_OFFSET = 30;
@@ -302,7 +302,7 @@ public final class SFMCommandPaletteScreen extends Screen {
     private static final int PANEL_BASE_HEIGHT = 92;
 {% endif %}
     private static final int SUGGESTION_ROW_HEIGHT = 18;
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
     private static final int SUGGESTION_ROW_CONTENT_HEIGHT = 16;
     private static final int CANONICAL_PREVIEW_HEIGHT = 20;
     private static final int SCROLLBAR_WIDTH = 6;
@@ -316,15 +316,15 @@ public final class SFMCommandPaletteScreen extends Screen {
     private static final ResourceLocation COPY_ACTION_ID = new ResourceLocation(SFM.MOD_ID, "clipboard/copy/action");
 {% endif %}
     private static @Nullable SFMCommandPaletteScreen ACTIVE;
-{% if features.typed_command_palette %}
-{% if features.document_history %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
     private static final AtomicLong NEXT_HISTORY_SESSION = new AtomicLong();
 {% endif %}
 {% endif %}
     private final SFMClientActionContext actionContext;
     private final boolean pushed;
     private final String initialQuery;
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
     private final @Nullable SFMChoiceSession choiceSession;
     private final Runnable closeListener;
     private final @Nullable SFMCommandPaletteScreen previousActive;
@@ -337,18 +337,18 @@ public final class SFMCommandPaletteScreen extends Screen {
     @SuppressWarnings("NotNullFieldNotInitialized")
     private Button executeButton;
     @SuppressWarnings("NotNullFieldNotInitialized")
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
     private Button cancelButton;
     @SuppressWarnings("NotNullFieldNotInitialized")
 {% endif %}
     private SFMConsoleWidget consoleWidget;
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
     private List<SFMPaletteCandidate> suggestions = List.of();
 {% else %}
     private List<Suggestion> suggestions = List.of();
 {% endif %}
     private final List<Component> feedback = new ArrayList<>();
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
     private final SFMVerticalListViewport suggestionViewport = new SFMVerticalListViewport();
 {% else %}
     private int selectedSuggestion = -1;
@@ -356,20 +356,20 @@ public final class SFMCommandPaletteScreen extends Screen {
 {% endif %}
     private String error = "";
     private long suggestionRevision;
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
     private long appliedSuggestionRevision = -1L;
     private String appliedSuggestionCommand = "";
 {% endif %}
     private long bindingCycleTicks;
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
     private final CloseLifecycle closeLifecycle = new CloseLifecycle();
 {% else %}
     private boolean closing;
 {% endif %}
     private boolean insertedRequiredArgumentSeparator;
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
     private @Nullable SFMCompletionApplication lastCompletionApplication;
-{% if features.document_history %}
+{% if features.dev_119 %}
     private final String historySessionId =
             "sfm:document/command-palette/session-" + NEXT_HISTORY_SESSION.incrementAndGet();
     private @Nullable SFMDocumentHistoryHostController historyController;
@@ -500,7 +500,7 @@ public final class SFMCommandPaletteScreen extends Screen {
         this.actionContext = actionContext;
         this.initialQuery = initialQuery.isBlank() ? DEFAULT_QUERY : initialQuery;
         this.pushed = pushed;
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
         this.choiceSession = null;
         this.closeListener = () -> { };
         this.previousActive = ACTIVE;
@@ -544,13 +544,13 @@ public final class SFMCommandPaletteScreen extends Screen {
         this.pushed = pushed;
         this.actionContext = new SFMClientActionContext(
                 capturedContext.originatingHost(),
-{% if features.workspace_panels %}
+{% if features.dev_core %}
                 () -> ACTIVE == this && Minecraft.getInstance().screen == this,
                 capturedContext.originatingPanelId());
 {% else %}
                 () -> ACTIVE == this && Minecraft.getInstance().screen == this);
 {% endif %}
-{% if features.theme_preview_rules %}
+{% if features.dev_119 %}
         ca.teamdman.sfm.client.theme.preview.SFMItemstackPreviewCaptures.inherit(capturedContext,this.actionContext);
 {% endif %}
         this.choiceSession = SFMChoiceSessionService.create(choices, actionContext);
@@ -577,8 +577,8 @@ public final class SFMCommandPaletteScreen extends Screen {
     ) {
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.screen instanceof SFMCommandPaletteScreen palette) {
-{% if features.typed_command_palette %}
-{% if features.document_history %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
             palette.setInputValueWithHistory(
                     initialQuery,
                     SFMDocumentHistoryContract.MutationKind.ACTION,
@@ -604,7 +604,7 @@ public final class SFMCommandPaletteScreen extends Screen {
         SFMScreenChangeHelpers.setOrPushScreen(palette);
     }
 
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
     public static void openChoices(Component title, List<SFMActionChoice> choices) {
         Minecraft minecraft = Minecraft.getInstance();
         Screen origin = minecraft.screen;
@@ -676,8 +676,8 @@ public final class SFMCommandPaletteScreen extends Screen {
         return true;
     }
 
-{% if features.typed_command_palette %}
-{% if features.document_history %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
     @Override
     public String documentHistorySessionId() {
         return historySessionId;
@@ -720,7 +720,7 @@ public final class SFMCommandPaletteScreen extends Screen {
         return new SFMKeyboardUsageContextSnapshot(
                 this,
                 () -> ACTIVE == this && Minecraft.getInstance().screen == this,
-{% if features.workspace_panels %}
+{% if features.dev_core %}
                 null,
 {% endif %}
                 null,
@@ -734,7 +734,7 @@ public final class SFMCommandPaletteScreen extends Screen {
 {% endif %}
     @Override
     public Component getNarrationMessage() {
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
         int selectedSuggestion = suggestionViewport.selectedRow();
         if (selectedSuggestion < 0 || selectedSuggestion >= suggestions.size()) return title;
         SFMPaletteCandidate candidate = suggestions.get(selectedSuggestion);
@@ -766,7 +766,7 @@ public final class SFMCommandPaletteScreen extends Screen {
 {% endif %}
                 .append(action.description());
         action.itemIcon(actionContext).ifPresent(icon -> narration.append(". Icon: " + icon.accessibleLabel()));
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
         int bindingCount = bindingsForSuggestion(candidate).size();
 {% else %}
         int bindingCount = SFMKeyBindingService.INSTANCE.bindingsForAction(actionId.get()).size();
@@ -786,12 +786,12 @@ public final class SFMCommandPaletteScreen extends Screen {
     protected void init() {
         super.init();
         ACTIVE = this;
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
         if (choiceSession != null) commandTree = choiceSession.activate();
 {% endif %}
         SFMScreenRenderUtils.enableKeyRepeating();
-{% if features.typed_command_palette %}
-{% if features.document_history %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
         SFMDocumentHistoryContract.DocumentState restoredHistoryState = historyController == null
                 ? null
                 : historyController.session().currentState();
@@ -803,9 +803,9 @@ public final class SFMCommandPaletteScreen extends Screen {
         int left = (this.width - width) / 2;
 {% endif %}
         int top = panelTop();
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
         ControlsLayout controls = controlsLayoutForPalette(top);
-{% if features.single_line_input %}
+{% if features.dev_explorer_editor %}
         this.input = this.addRenderableWidget(new ca.teamdman.sfm.client.input.SFMSingleLineEditBox(
 {% else %}
         this.input = this.addRenderableWidget(new EditBox(
@@ -817,13 +817,13 @@ public final class SFMCommandPaletteScreen extends Screen {
         this.input = this.addRenderableWidget(new EditBox(
 {% endif %}
                 this.font,
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
                 controls.input().x(),
                 controls.input().y(),
                 controls.input().width(),
                 controls.input().height(),
-{% if features.single_line_input %}
-{% if features.document_history %}
+{% if features.dev_explorer_editor %}
+{% if features.dev_119 %}
                 INPUT_PLACEHOLDER.getComponent(),
                 false // This screen's document history already owns input mutations.
 {% else %}
@@ -842,8 +842,8 @@ public final class SFMCommandPaletteScreen extends Screen {
 {% endif %}
         ));
         this.input.setMaxLength(2048);
-{% if features.typed_command_palette %}
-{% if features.document_history %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
         this.input.setValue(restoredHistoryState == null
                 ? this.initialQuery
                 : restoredHistoryState.text());
@@ -856,7 +856,7 @@ public final class SFMCommandPaletteScreen extends Screen {
         this.input.setSuggestion("");
         this.input.setResponder(this::refreshSuggestions);
         this.executeButton = this.addRenderableWidget(new SFMButtonBuilder()
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
                 .setPosition(controls.execute().x(), controls.execute().y())
                 .setSize(controls.execute().width(), controls.execute().height())
 {% else %}
@@ -865,12 +865,12 @@ public final class SFMCommandPaletteScreen extends Screen {
 {% endif %}
                 .setText(EXECUTE)
                 .setOnPress(button -> executeInput())
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
                 .setTooltip(this, this.font, focusControlTooltip(EXECUTE_FOCUS_TARGET))
 {% endif %}
                 .build());
         this.executeButton.active = false;
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
         this.cancelButton = this.addRenderableWidget(createCancelButton(
                 controls.cancel(),
                 this::cancelThroughAction,
@@ -879,13 +879,13 @@ public final class SFMCommandPaletteScreen extends Screen {
 {% endif %}
         this.consoleWidget = new SFMConsoleWidget(
                 this.font,
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
                 left + HORIZONTAL_PADDING,
 {% else %}
                 left + horizontalPadding,
 {% endif %}
                 consoleTop(top),
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
                 Math.max(1, width - HORIZONTAL_PADDING * 2),
 {% else %}
                 width - horizontalPadding * 2,
@@ -896,8 +896,8 @@ public final class SFMCommandPaletteScreen extends Screen {
         this.setInitialFocus(this.input);
         this.setFocused(this.input);
         this.input.setFocused(true);
-{% if features.typed_command_palette %}
-{% if features.document_history %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
         if (historyController == null) {
             SFMDocumentHistorySession session = SFMDocumentHistorySession.create(
                     new SFMDocumentHistoryContract.SessionIdentity(
@@ -929,7 +929,7 @@ public final class SFMCommandPaletteScreen extends Screen {
 
     @Override
     public void onClose() {
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
         if (!closeLifecycle.beginClose()) return;
         cleanupActionSurface();
 {% else %}
@@ -944,7 +944,7 @@ public final class SFMCommandPaletteScreen extends Screen {
         }
     }
 
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
     @Override
     public void dismissActionSurface() {
         onClose();
@@ -953,7 +953,7 @@ public final class SFMCommandPaletteScreen extends Screen {
 {% endif %}
     @Override
     public void removed() {
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
         closeLifecycle.beginClose();
         cleanupActionSurface();
 {% else %}
@@ -962,11 +962,11 @@ public final class SFMCommandPaletteScreen extends Screen {
         super.removed();
     }
 
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
     private void cleanupActionSurface() {
         closeLifecycle.runCleanupOnce(() -> {
             try {
-{% if features.document_history %}
+{% if features.dev_119 %}
                 if (historyRegistration != null) {
                     historyRegistration.close();
                     historyRegistration = null;
@@ -990,7 +990,7 @@ public final class SFMCommandPaletteScreen extends Screen {
         });
     }
 
-{% if features.document_history %}
+{% if features.dev_119 %}
     private void updateDocumentHistoryFocus(boolean focused) {
         if (historyInputFocused == focused) return;
         if (historyController != null) {
@@ -1011,10 +1011,10 @@ public final class SFMCommandPaletteScreen extends Screen {
 
 {% endif %}
     @Override
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
     public boolean keyPressed(int key, int scanCode, int modifiers) {
         int previousCursor = input == null ? -1 : input.getCursorPosition();
-{% if features.document_history %}
+{% if features.dev_119 %}
         SFMDocumentHistoryContract.DocumentState before = historyController == null
                 ? null
                 : captureInputHistoryState();
@@ -1025,7 +1025,7 @@ public final class SFMCommandPaletteScreen extends Screen {
                 || key == GLFW.GLFW_KEY_HOME || key == GLFW.GLFW_KEY_END)) {
             refreshSuggestions(input.getValue());
         }
-{% if features.document_history %}
+{% if features.dev_119 %}
         if (before != null) {
             observeInputHistoryMutation(
                     before,
@@ -1051,21 +1051,21 @@ public final class SFMCommandPaletteScreen extends Screen {
 {% endcase %}
 {% endif %}
         if (key == GLFW.GLFW_KEY_ESCAPE) {
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
             cancelThroughAction();
 {% else %}
             onClose();
 {% endif %}
             return true;
         }
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
         if ((key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER || key == GLFW.GLFW_KEY_SPACE)
                 && this.getFocused() instanceof Button) {
             return super.keyPressed(key, scanCode, modifiers);
         }
 {% endif %}
         if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
             int selected = suggestionViewport.selectedRow();
             switch (enterKeyAction(currentInputIsExecutable(), suggestions, selected)) {
                 case EXECUTE -> executeInput();
@@ -1085,7 +1085,7 @@ public final class SFMCommandPaletteScreen extends Screen {
             return true;
         }
         if (key == GLFW.GLFW_KEY_TAB) {
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
             boolean forward = (modifiers & GLFW.GLFW_MOD_SHIFT) == 0 && !Screen.hasShiftDown();
             if (forward && this.input.isFocused()) {
                 applySelectedSuggestion();
@@ -1096,7 +1096,7 @@ public final class SFMCommandPaletteScreen extends Screen {
 {% endif %}
                 return true;
             }
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
 {% case minecraft_version %}
 {% when "1.19.2" %}
             if (!this.changeFocus(forward)) this.changeFocus(forward);
@@ -1116,7 +1116,7 @@ public final class SFMCommandPaletteScreen extends Screen {
         }
         if (key == GLFW.GLFW_KEY_UP || key == GLFW.GLFW_KEY_DOWN) {
             if (!suggestions.isEmpty()) {
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
                 suggestionViewport.moveSelection(key == GLFW.GLFW_KEY_UP ? -1 : 1);
 {% else %}
                 int delta = key == GLFW.GLFW_KEY_UP ? -1 : 1;
@@ -1127,7 +1127,7 @@ public final class SFMCommandPaletteScreen extends Screen {
                 return true;
             }
         }
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
         if (!suggestions.isEmpty() && key == GLFW.GLFW_KEY_PAGE_UP) {
             suggestionViewport.pageSelection(-1);
             return true;
@@ -1147,7 +1147,7 @@ public final class SFMCommandPaletteScreen extends Screen {
 {% endif %}
     }
 
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
 {% case minecraft_version %}
 {% when "1.19.2" %}
     static EnterKeyAction enterKeyAction(
@@ -1211,7 +1211,7 @@ public final class SFMCommandPaletteScreen extends Screen {
         return true;
     }
 
-{% if features.document_history %}
+{% if features.dev_119 %}
     @Override
     public boolean charTyped(char character, int modifiers) {
         SFMDocumentHistoryContract.DocumentState before = historyController == null
@@ -1303,7 +1303,7 @@ public final class SFMCommandPaletteScreen extends Screen {
         return true;
     }
 
-{% if features.document_history %}
+{% if features.dev_119 %}
     @Override
     public boolean charTyped(char character, int modifiers) {
         SFMDocumentHistoryContract.DocumentState before = historyController == null
@@ -1326,9 +1326,9 @@ public final class SFMCommandPaletteScreen extends Screen {
 {% endcase %}
 {% endif %}
     @Override
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-{% if features.document_history %}
+{% if features.dev_119 %}
         return observePointerMutation(
                 "pointer-press-" + button,
                 () -> mouseClickedWithoutHistory(mouseX, mouseY, button));
@@ -1353,7 +1353,7 @@ public final class SFMCommandPaletteScreen extends Screen {
         if (this.consoleWidget.mouseClicked(mouseX, mouseY, button)) {
             return true;
         }
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
         if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT
                 && canonicalPreviewBounds(panelTop()).filter(bounds -> bounds.contains(mouseX, mouseY)).isPresent()) {
             Optional<String> command = canonicalPreviewCommand();
@@ -1410,7 +1410,7 @@ public final class SFMCommandPaletteScreen extends Screen {
                 return true;
             }
         }
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
         if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT) {
             if (executeButton.isMouseOver(mouseX, mouseY)) {
                 openFocusControlActions(EXECUTE_FOCUS_TARGET, EXECUTE.getComponent());
@@ -1462,9 +1462,9 @@ public final class SFMCommandPaletteScreen extends Screen {
     }
 
     @Override
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
     public boolean mouseReleased(double mouseX, double mouseY, int button) {
-{% if features.document_history %}
+{% if features.dev_119 %}
         return observePointerMutation(
                 "pointer-release-" + button,
                 () -> mouseReleasedWithoutHistory(mouseX, mouseY, button));
@@ -1489,7 +1489,7 @@ public final class SFMCommandPaletteScreen extends Screen {
         if (this.consoleWidget.mouseReleased(mouseX, mouseY, button)) {
             return true;
         }
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
         return suggestionViewport.mouseReleasedScrollbar(button)
                 || super.mouseReleased(mouseX, mouseY, button);
 {% else %}
@@ -1519,9 +1519,9 @@ public final class SFMCommandPaletteScreen extends Screen {
 {% endcase %}
             double dragX,
             double dragY
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
     ) {
-{% if features.document_history %}
+{% if features.dev_119 %}
         return observePointerMutation(
                 "pointer-drag-" + button,
                 () -> mouseDraggedWithoutHistory(mouseX, mouseY, button, dragX, dragY));
@@ -1548,7 +1548,7 @@ public final class SFMCommandPaletteScreen extends Screen {
         if (this.consoleWidget.mouseDragged(mouseX, mouseY, button, dragX, dragY)) {
             return true;
         }
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
         return suggestionViewport.mouseDraggedScrollbar(mouseY, button, suggestionScrollbarGeometry())
                 || super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
 {% else %}
@@ -1562,7 +1562,7 @@ public final class SFMCommandPaletteScreen extends Screen {
     }
 
     @Override
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
     public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
         ScrollRegion region = scrollRegionAt(
                 mouseX, mouseY, suggestionListBounds(), consoleBounds());
@@ -1633,7 +1633,7 @@ public final class SFMCommandPaletteScreen extends Screen {
         graphics.fill(right - 1, top, right, bottom, border);
 {% endcase %}
 
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
         String heading = SFMTextSummary.fitLine(title.getString(), panelWidth() - 20,
                 value -> font.width(Component.literal(value).withStyle(ChatFormatting.BOLD)));
         SFMFontUtils.draw(poseStack, this.font, Component.literal(heading).withStyle(ChatFormatting.BOLD),
@@ -1661,7 +1661,7 @@ public final class SFMCommandPaletteScreen extends Screen {
                 this.font,
                 guidance,
                 left + 10,
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
                 top + shiftedOffset(GUIDANCE_TOP_OFFSET),
 {% else %}
                 top + 54,
@@ -1669,12 +1669,12 @@ public final class SFMCommandPaletteScreen extends Screen {
                 muted,
                 false
         );
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
 {% else %}
         int visibleSuggestions = visibleSuggestionCount();
 {% endif %}
         if (suggestions.isEmpty()) {
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
             SFMFontUtils.draw(
                     poseStack,
                     this.font,
@@ -1709,7 +1709,7 @@ public final class SFMCommandPaletteScreen extends Screen {
 {% endcase %}
 {% endif %}
         } else {
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
             SFMVerticalListViewport.ScrollbarGeometry scrollbar = suggestionScrollbarGeometry();
             SFMVerticalListViewport.Bounds rows = suggestionRowBounds(scrollbar.visible());
             for (int suggestionIndex = suggestionViewport.firstVisibleRow();
@@ -1743,7 +1743,7 @@ public final class SFMCommandPaletteScreen extends Screen {
 {% endcase %}
 {% endif %}
                 }
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
                 SFMPaletteCandidate suggestion = suggestions.get(suggestionIndex);
 {% else %}
                 Suggestion suggestion = suggestions.get(suggestionIndex);
@@ -1751,7 +1751,7 @@ public final class SFMCommandPaletteScreen extends Screen {
                 int textX = actionIcon(suggestion).isPresent()
                         ? left + 10 + SFMItemIconRenderer.SIZE + 4
                         : left + 12;
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
                 int rowText = suggestion.activatable() ? text : muted;
                 SuggestionTextPresentation textPresentation = suggestionTextPresentation(
                         suggestion, textX, rows, right, scrollbar.visible());
@@ -1771,11 +1771,11 @@ public final class SFMCommandPaletteScreen extends Screen {
 {% endcase %}
 {% endif %}
             }
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
             renderSuggestionScrollbar(poseStack, mouseX, mouseY, scrollbar);
 {% endif %}
         }
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
         renderCanonicalCommandPreview(poseStack, mouseX, mouseY, top, panel, border, muted);
 {% endif %}
         if (!this.error.isEmpty()) {
@@ -1795,7 +1795,7 @@ public final class SFMCommandPaletteScreen extends Screen {
             );
         }
         this.consoleWidget.replaceLines(this.feedback);
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
         this.consoleWidget.render(poseStack, mouseX, mouseY, partialTick);
         super.render(poseStack, mouseX, mouseY, partialTick);
         renderActionIconsOnTop(poseStack);
@@ -1832,7 +1832,7 @@ public final class SFMCommandPaletteScreen extends Screen {
 {% endif %}
     }
 
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
     private Optional<ca.teamdman.sfm.client.presentation.SFMItemIcon> actionIcon(SFMPaletteCandidate suggestion) {
         Optional<ResourceLocation> actionId = suggestionActionId(suggestion);
 {% else %}
@@ -1857,7 +1857,7 @@ public final class SFMCommandPaletteScreen extends Screen {
         return themed == null ? action.itemIcon(actionContext) : Optional.of(themed);
     }
 
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
 {% case minecraft_version %}
 {% when "1.19.2" %}
     private void renderActionIconsOnTop(PoseStack poseStack) {
@@ -1949,7 +1949,7 @@ public final class SFMCommandPaletteScreen extends Screen {
         }
     }
 
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
     private void renderSuggestionTooltip(
             PoseStack poseStack,
             int mouseX,
@@ -2001,7 +2001,7 @@ public final class SFMCommandPaletteScreen extends Screen {
 {% endcase %}
 {% endif %}
         int iconX = panelLeft() + 10;
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
         int iconY = rows.y() + visibleIndex * SUGGESTION_ROW_HEIGHT;
         boolean iconHovered = mouseX >= iconX && mouseX < iconX + SFMItemIconRenderer.SIZE
                 && mouseY >= iconY && mouseY < iconY + SFMItemIconRenderer.SIZE;
@@ -2133,7 +2133,7 @@ public final class SFMCommandPaletteScreen extends Screen {
         });
     }
 
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
     private void renderBindingSummary(
             PoseStack poseStack,
             SFMPaletteCandidate suggestion,
@@ -2173,7 +2173,7 @@ public final class SFMCommandPaletteScreen extends Screen {
 {% endcase %}
 {% endif %}
         if (actionId.isEmpty()) return;
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
         List<SFMKeyBinding> bindings = bindingsForSuggestion(suggestion);
         SFMKeyBinding binding = SFMKeyBindingCycle.displayedBinding(bindings, bindingCycleTicks);
         if (binding == null) return;
@@ -2185,7 +2185,7 @@ public final class SFMCommandPaletteScreen extends Screen {
         int bindingAreaLeft = right - 146;
 {% endif %}
         int bindingAreaWidth = 108;
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
         SFMKeycapRenderer.draw(
                 poseStack,
                 font,
@@ -2212,7 +2212,7 @@ public final class SFMCommandPaletteScreen extends Screen {
                 SFMClientThemeService.active().colour(SFMColourRole.TEXT_ACCENT), false);
     }
 
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
     private void renderActionDetailsTooltip(
             PoseStack poseStack,
             SFMPaletteCandidate suggestion,
@@ -2279,7 +2279,7 @@ public final class SFMCommandPaletteScreen extends Screen {
         action.itemIcon(actionContext).ifPresent(icon -> tooltip.add(
                 Component.literal("Icon: " + icon.accessibleLabel()).withStyle(ChatFormatting.GRAY)
         ));
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
         List<SFMKeyBinding> bindings = bindingsForSuggestion(suggestion);
 {% else %}
         List<SFMKeyBinding> bindings = SFMKeyBindingService.INSTANCE.bindingsForAction(actionId.get());
@@ -2298,7 +2298,7 @@ public final class SFMCommandPaletteScreen extends Screen {
 {% endcase %}
     }
 
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
     private SuggestionTextPresentation suggestionTextPresentation(
             SFMPaletteCandidate suggestion,
             int textX,
@@ -2326,7 +2326,7 @@ public final class SFMCommandPaletteScreen extends Screen {
 {% endif %}
     }
 
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
     static int suggestionTextAvailableWidth(
             int textX,
             int rowRight,
@@ -2358,7 +2358,7 @@ public final class SFMCommandPaletteScreen extends Screen {
 {% endcase %}
 {% endif %}
         try {
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
             String suggestionText = suggestion.replacementText().stripLeading();
             int separator = 0;
             while (separator < suggestionText.length()
@@ -2383,7 +2383,7 @@ public final class SFMCommandPaletteScreen extends Screen {
         }
     }
 
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
     private List<SFMKeyBinding> bindingsForSuggestion(SFMPaletteCandidate suggestion) {
         Optional<ResourceLocation> actionId = suggestionActionId(suggestion);
         Optional<String> command = canonicalCommandForSuggestion(suggestion);
@@ -2431,7 +2431,7 @@ public final class SFMCommandPaletteScreen extends Screen {
 
 {% endif %}
     private int panelWidth() {
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
         return panelWidth(this.width);
     }
 
@@ -2451,7 +2451,7 @@ public final class SFMCommandPaletteScreen extends Screen {
     }
 
     private int panelHeight() {
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
         return PANEL_BASE_HEIGHT + choicePreviewHeight()
                 + visibleSuggestionCount() * SUGGESTION_ROW_HEIGHT + consoleHeight();
 {% else %}
@@ -2460,7 +2460,7 @@ public final class SFMCommandPaletteScreen extends Screen {
     }
 
     private int consoleTop(int panelTop) {
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
         return panelTop + shiftedOffset(CONSOLE_TOP_OFFSET)
                 + visibleSuggestionCount() * SUGGESTION_ROW_HEIGHT;
 {% else %}
@@ -2471,7 +2471,7 @@ public final class SFMCommandPaletteScreen extends Screen {
     private int visibleSuggestionCount() {
         int availableRows = Math.max(
                 1,
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
                 (this.height - PANEL_MARGIN * 2 - PANEL_BASE_HEIGHT - choicePreviewHeight()
                         - desiredConsoleHeight())
 {% else %}
@@ -2487,7 +2487,7 @@ public final class SFMCommandPaletteScreen extends Screen {
         int availableHeight = this.height
                 - PANEL_MARGIN * 2
                 - PANEL_BASE_HEIGHT
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
                 - choicePreviewHeight()
 {% endif %}
                 - visibleSuggestionCount() * SUGGESTION_ROW_HEIGHT;
@@ -2504,7 +2504,7 @@ public final class SFMCommandPaletteScreen extends Screen {
     @MCVersionDependentBehaviour
 {% endcase %}
     private void layoutWidgets() {
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
         if (this.input == null || this.executeButton == null || this.cancelButton == null
                 || this.consoleWidget == null) {
 {% else %}
@@ -2512,12 +2512,12 @@ public final class SFMCommandPaletteScreen extends Screen {
 {% endif %}
             return;
         }
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
 {% else %}
         int left = panelLeft();
 {% endif %}
         int top = panelTop();
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
 {% case minecraft_version %}
 {% when "1.19.2" %}
         ControlsLayout controls = controlsLayoutForPalette(top);
@@ -2554,27 +2554,27 @@ public final class SFMCommandPaletteScreen extends Screen {
 {% endcase %}
 {% endif %}
         this.consoleWidget.setBounds(
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
                 panelLeft() + HORIZONTAL_PADDING,
 {% else %}
                 left + horizontalPadding,
 {% endif %}
                 consoleTop(top),
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
                 Math.max(1, panelWidth() - HORIZONTAL_PADDING * 2),
 {% else %}
                 width - horizontalPadding * 2,
 {% endif %}
                 consoleHeight()
         );
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
         suggestionViewport.configure(suggestions.size(), visibleSuggestionCount());
 {% else %}
         ensureSelectedSuggestionVisible();
 {% endif %}
     }
 
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
     static ControlsLayout controlsLayout(int viewportWidth, int panelTop) {
         int panelWidth = panelWidth(viewportWidth);
         int panelLeft = (viewportWidth - panelWidth) / 2;
@@ -2611,7 +2611,7 @@ public final class SFMCommandPaletteScreen extends Screen {
         );
     }
 
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
     private ControlsLayout controlsLayoutForPalette(int panelTop) {
         ControlsLayout base = controlsLayout(this.width, panelTop);
         int shift = choicePreviewHeight();
@@ -2814,7 +2814,7 @@ public final class SFMCommandPaletteScreen extends Screen {
         return true;
     }
 
-{% if features.screen_diagnostics %}
+{% if features.dev_core %}
     @Override
     public List<String> screenDiagnostics() {
         return List.of(
@@ -2924,8 +2924,8 @@ public final class SFMCommandPaletteScreen extends Screen {
         return value.startsWith("/") ? value.substring(1) : value;
     }
 
-{% if features.typed_command_palette %}
-{% if features.document_history %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
     private SFMDocumentHistoryContract.DocumentState captureInputHistoryState() {
         String value = this.input.getValue();
         int activeUtf16 = Math.max(0, Math.min(value.length(), this.input.getCursorPosition()));
@@ -3079,7 +3079,7 @@ public final class SFMCommandPaletteScreen extends Screen {
         this.error = "";
         this.input.setSuggestion(command.isEmpty() ? INPUT_PLACEHOLDER.getString() : "");
         long revision = ++this.suggestionRevision;
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
         // A previous query's candidates must never remain interactive while a
         // new asynchronous Brigadier/fuzzy result is in flight.
         this.suggestions = List.of();
@@ -3094,7 +3094,7 @@ public final class SFMCommandPaletteScreen extends Screen {
                 new SFMClientActionSource(this.actionContext)
         );
         this.executeButton.active = isExecutable(parsed);
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
         int cursor = Math.max(0, Math.min(command.length(), input.getCursorPosition()
                 - (input.getValue().startsWith("/") ? 1 : 0)));
         tree.getPaletteCandidates(command, parsed, cursor).thenAccept(result -> Minecraft.getInstance().execute(() -> {
@@ -3102,7 +3102,7 @@ public final class SFMCommandPaletteScreen extends Screen {
         tree.getPaletteSuggestions(command, parsed).thenAccept(result -> Minecraft.getInstance().execute(() -> {
 {% endif %}
             if (ACTIVE != this || revision != this.suggestionRevision) return;
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
             this.suggestions = result;
             this.appliedSuggestionRevision = revision;
             this.appliedSuggestionCommand = command;
@@ -3123,7 +3123,7 @@ public final class SFMCommandPaletteScreen extends Screen {
         return SFMClientActionExecutor.isExecutable(parsed);
     }
 
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
     private boolean currentInputIsExecutable() {
         return isExecutable(commandTree.parse(
                 commandInput().stripLeading(),
@@ -3138,7 +3138,7 @@ public final class SFMCommandPaletteScreen extends Screen {
         if (this.selectedSuggestion < 0 || this.selectedSuggestion >= this.suggestions.size()) return;
 {% endif %}
         String current = commandInput();
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
         OptionalInt suggestionToApply = selectedSuggestionToApply(
                 suggestions,
                 selectedSuggestion,
@@ -3151,7 +3151,7 @@ public final class SFMCommandPaletteScreen extends Screen {
                 new SFMClientActionSource(actionContext)
 {% endif %}
         );
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
         if (suggestionToApply.isEmpty()) return false;
         if (suggestionToApply.getAsInt() != selectedSuggestion) {
             selectedSuggestion = suggestionToApply.getAsInt();
@@ -3166,13 +3166,13 @@ public final class SFMCommandPaletteScreen extends Screen {
                 // No action has executed and no mutation is implied by selecting the incomplete candidate.
                 onClose();
                 var continuedContext = new SFMClientActionContext(actionContext.originatingHost(),
-{% if features.workspace_panels %}
+{% if features.dev_core %}
                         () -> isOriginStillActive(actionContext.originatingHost() instanceof Screen origin ? origin : null),
                         actionContext.originatingPanelId());
 {% else %}
                         () -> isOriginStillActive(actionContext.originatingHost() instanceof Screen origin ? origin : null));
 {% endif %}
-{% if features.theme_preview_rules %}
+{% if features.dev_119 %}
                 ca.teamdman.sfm.client.theme.preview.SFMItemstackPreviewCaptures.inherit(actionContext,continuedContext);
 {% endif %}
                 SFMCommandPaletteScreen.open(continuedContext, continuation.get() + " ");
@@ -3181,7 +3181,7 @@ public final class SFMCommandPaletteScreen extends Screen {
         }
         application = paletteCoordinateApplication(rawCurrent, application);
         this.lastCompletionApplication = application;
-{% if features.document_history %}
+{% if features.dev_119 %}
         setInputValueWithHistory(
                 application.afterValue(),
                 SFMDocumentHistoryContract.MutationKind.COMPLETION,
@@ -3269,13 +3269,13 @@ public final class SFMCommandPaletteScreen extends Screen {
 
     private void executeInput() {
         String rawCommand = commandInput().stripLeading();
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
         var source = new SFMClientActionSource(actionContext);
         var parsed = commandTree.parse(rawCommand, source);
 {% endif %}
         String prepared = SFMClientCommandInsertion.prepare(
                 rawCommand,
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
                 commandTree,
                 source
 {% else %}
@@ -3284,12 +3284,12 @@ public final class SFMCommandPaletteScreen extends Screen {
 {% endif %}
         );
         if (!prepared.equals(rawCommand)) {
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
             if (SFMClientCommandInsertion.hasAvailableLiteralChildren(parsed)) {
                 this.error = "Choose an available suggestion before providing the next argument";
                 return;
             }
-{% if features.document_history %}
+{% if features.dev_119 %}
             setInputValueWithHistory(
                     prepared,
                     SFMDocumentHistoryContract.MutationKind.COMPLETION,
@@ -3317,7 +3317,7 @@ public final class SFMCommandPaletteScreen extends Screen {
         }
         if (SFMClientCommandInsertion.isAwaitingRequiredArgument(
                 rawCommand,
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
                 commandTree,
 {% else %}
                 SFMClientActions.commandTree(),
@@ -3340,13 +3340,13 @@ public final class SFMCommandPaletteScreen extends Screen {
         }
     }
 
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
     private int executeCommand(String command) throws CommandSyntaxException {
 {% else %}
     private void executeCommand(String command) throws CommandSyntaxException {
 {% endif %}
         this.feedback.clear();
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
         int result = choiceSession == null
                 ? SFMClientActionExecutor.execute(
                         commandTree,
@@ -3364,8 +3364,8 @@ public final class SFMCommandPaletteScreen extends Screen {
         SFMClientActionExecutor.execute(command, this.actionContext, this.feedback::add);
 {% endif %}
         this.error = "";
-{% if features.typed_command_palette %}
-{% if features.command_history %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
         if (result > 0 && SFMCommandHistoryService.isRecordable(command)) {
             SFMCommandHistoryService.recordSuccessful(command);
         }
@@ -3390,8 +3390,8 @@ public final class SFMCommandPaletteScreen extends Screen {
      * palette; it does not invoke an action implementation directly.</p>
      */
     public void executeCommandForAutomation(String command) {
-{% if features.typed_command_palette %}
-{% if features.document_history %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
         setInputValueWithHistory(
                 command,
                 SFMDocumentHistoryContract.MutationKind.ACTION,
@@ -3434,7 +3434,7 @@ public final class SFMCommandPaletteScreen extends Screen {
         return actionContext;
     }
 
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
     /** Exact canonical actions exposed by an active constrained palette. */
     public List<String> choiceCommandsForAutomation() {
         if (choiceSession == null) {
@@ -3594,8 +3594,8 @@ public final class SFMCommandPaletteScreen extends Screen {
 {% endif %}
     /** Sets the real palette input for a visual puppet without bypassing its responder. */
     public void setInputForAutomation(String command) {
-{% if features.typed_command_palette %}
-{% if features.document_history %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
         setInputValueWithHistory(
                 command,
                 SFMDocumentHistoryContract.MutationKind.PASTE,
@@ -3706,7 +3706,7 @@ public final class SFMCommandPaletteScreen extends Screen {
     /** Exercises the same Enter path as a user and verifies its resulting draft. */
     public void prepareIncompleteInputForAutomation(String command, String expected) {
         setInputForAutomation(command);
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
         keyPressed(GLFW.GLFW_KEY_ENTER, 0, 0);
 {% else %}
         executeInput();
@@ -3721,8 +3721,8 @@ public final class SFMCommandPaletteScreen extends Screen {
     }
 
     private void resetToDefaultQuery() {
-{% if features.typed_command_palette %}
-{% if features.document_history %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
         setInputValueWithHistory(
                 DEFAULT_QUERY,
                 SFMDocumentHistoryContract.MutationKind.ACTION,

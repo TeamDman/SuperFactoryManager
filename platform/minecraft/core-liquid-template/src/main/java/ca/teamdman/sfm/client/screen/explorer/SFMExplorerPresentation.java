@@ -1,10 +1,10 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 or targets.mc_1_21_1 %}
 {% project_file_if features.inspection_workspace or !targets.mc_1_21_1 %}
-{% project_file_if features.workspace_panels or targets.mc_1_21_1 %}
-{% project_file_if features.client_control_cli or features.explorer_compaction or features.explorer_navigation or features.explorer_search or features.file_explorer or features.java_symbols or features.registry_explorer or features.release_review or features.workspace_counterfactuals or targets.mc_1_21_1 %}
+{% project_file_if features.dev_core or targets.mc_1_21_1 %}
+{% project_file_if features.dev_119 or features.dev_explorer_editor or targets.mc_1_21_1 %}
 package ca.teamdman.sfm.client.screen.explorer;
 
-{% if features.client_theme or features.command_palette %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.presentation.SFMItemIcon;
 import ca.teamdman.sfm.client.presentation.SFMItemIconRenderer;
 {% endif %}
@@ -27,7 +27,7 @@ public record SFMExplorerPresentation(String label, Icon icon) {
     }
 
     /** A presentation icon knows how to draw itself without path-specific logic in the panel. */
-{% if features.client_theme or features.command_palette %}
+{% if features.dev_core %}
     public sealed interface Icon permits MarkerIcon, ItemIcon, DegradedIcon {
 {% else %}
     public sealed interface Icon permits MarkerIcon, DegradedIcon {
@@ -77,7 +77,7 @@ public record SFMExplorerPresentation(String label, Icon icon) {
         }
     }
 
-{% if features.client_theme or features.command_palette %}
+{% if features.dev_core %}
     /** Minecraft ItemStack-backed icon contributed by the Minecraft presentation defaults. */
     public record ItemIcon(SFMItemIcon item) implements Icon {
         public ItemIcon {

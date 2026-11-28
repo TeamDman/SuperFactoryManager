@@ -1,7 +1,7 @@
-{% project_file_if features.item_picker and features.workspace_panels %}
+{% project_file_if features.dev_core %}
 package ca.teamdman.sfm.client.screen.item_picker;
 
-{% if features.single_line_input %}
+{% if features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.input.SFMSingleLineInput;
 import ca.teamdman.sfm.client.input.SFMSingleLineInputView;
 {% endif %}
@@ -56,7 +56,7 @@ public final class SFMItemPickerPanel implements SFMScreenPanel {
     private static final int SUCCESS = 0xFF72D572;
 
     private final SFMItemPickerModel model;
-{% if features.single_line_input %}
+{% if features.dev_explorer_editor %}
     private final SFMSingleLineInput searchInput = new SFMSingleLineInput("");
     private final SFMSingleLineInputView searchView = new SFMSingleLineInputView();
     private boolean searchFocused;
@@ -104,7 +104,7 @@ public final class SFMItemPickerPanel implements SFMScreenPanel {
 
     @Override
     public void opened(Minecraft minecraft, SFMScreenPanelBounds bounds, SFMWorkspacePanelContext context) {
-{% if features.single_line_input %}
+{% if features.dev_explorer_editor %}
         client = minecraft;
 {% endif %}
         hostContext = context;
@@ -115,7 +115,7 @@ public final class SFMItemPickerPanel implements SFMScreenPanel {
     public void resized(Minecraft minecraft, SFMScreenPanelBounds bounds) { resize(bounds); }
 
     @Override
-{% if features.single_line_input %}
+{% if features.dev_explorer_editor %}
     public void closed() { hostContext = null; completed = true; }
 {% else %}
     public void closed() { hostContext = null; }
@@ -123,7 +123,7 @@ public final class SFMItemPickerPanel implements SFMScreenPanel {
 
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-{% if features.single_line_input %}
+{% if features.dev_explorer_editor %}
         if (keyCode == GLFW.GLFW_KEY_F && (modifiers & GLFW.GLFW_MOD_CONTROL) != 0) {
             searchFocused = true;
             return true;
@@ -144,7 +144,7 @@ public final class SFMItemPickerPanel implements SFMScreenPanel {
             case GLFW.GLFW_KEY_DOWN -> model.move(0, 1, layout.columns());
             case GLFW.GLFW_KEY_HOME -> model.selectFirst();
             case GLFW.GLFW_KEY_END -> model.selectLast();
-{% if features.single_line_input %}
+{% if features.dev_explorer_editor %}
 {% else %}
             case GLFW.GLFW_KEY_BACKSPACE -> model.deleteQueryCharacter();
 {% endif %}
@@ -167,7 +167,7 @@ public final class SFMItemPickerPanel implements SFMScreenPanel {
 
     @Override
     public boolean charTyped(char character, int modifiers) {
-{% if features.single_line_input %}
+{% if features.dev_explorer_editor %}
         if (!searchInput.charTyped(character, modifiers)) return false;
         searchFocused = true;
         publishSearch();
@@ -182,7 +182,7 @@ public final class SFMItemPickerPanel implements SFMScreenPanel {
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (button != GLFW.GLFW_MOUSE_BUTTON_LEFT) return false;
-{% if features.single_line_input %}
+{% if features.dev_explorer_editor %}
         if (layout.search().contains(mouseX, mouseY)) {
             searchFocused = searchDragging = true;
             moveSearchCaret(mouseX, client != null && net.minecraft.client.gui.screens.Screen.hasShiftDown());
@@ -226,7 +226,7 @@ public final class SFMItemPickerPanel implements SFMScreenPanel {
         this.mouseY = (int) mouseY;
     }
 
-{% if features.single_line_input %}
+{% if features.dev_explorer_editor %}
     @Override
     public boolean mouseDragged(double x, double y, int button, double dx, double dy) {
         if (!searchDragging || button != GLFW.GLFW_MOUSE_BUTTON_LEFT) return false;
@@ -348,7 +348,7 @@ public final class SFMItemPickerPanel implements SFMScreenPanel {
 
     public void setQueryForAutomation(String query) {
         automationTooltipIndex = -1;
-{% if features.single_line_input %}
+{% if features.dev_explorer_editor %}
         searchInput.setText(query);
 {% endif %}
         model.setQuery(query);
@@ -393,7 +393,7 @@ public final class SFMItemPickerPanel implements SFMScreenPanel {
         fillRect(graphics, layout.search(), 0xFF101010);
         border(graphics, layout.search(), 0xFF8A8A8A);
 {% endcase %}
-{% if features.single_line_input %}
+{% if features.dev_explorer_editor %}
         searchInput.setText(model.query());
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}

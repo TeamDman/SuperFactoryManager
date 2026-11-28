@@ -1,5 +1,5 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.context_actions and features.editor_documents and features.java_symbols and features.workspace_panels %}
+{% project_file_if features.dev_119 and features.dev_explorer_editor and features.dev_core %}
 package ca.teamdman.sfm.client.symbol;
 
 import ca.teamdman.sfm.client.context.SFMContextContribution;
@@ -9,7 +9,7 @@ import ca.teamdman.sfm.client.context.SFMContextOriginId;
 import ca.teamdman.sfm.client.screen.workspace.SFMScreenMultiplexer;
 import ca.teamdman.sfm.client.screen.workspace.SFMWorkspacePanelId;
 import ca.teamdman.sfm.client.text_editor.SFMTextDocumentSnapshot;
-{% if features.client_properties %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.properties.SFMProperties;
 {% endif %}
 import org.junit.jupiter.api.Test;
@@ -29,7 +29,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class SFMNavigationPuppetCompletionGateTests {
-{% if features.client_properties %}
+{% if features.dev_core %}
     @Test
     void controllerHookCanAttachOnlyToAnIdeGamePuppetLaunch() {
         for (SFMProperties.ClientRunMode runMode : SFMProperties.ClientRunMode.values()) {

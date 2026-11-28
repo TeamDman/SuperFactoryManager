@@ -1,5 +1,5 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_actions and features.release_review %}
+{% project_file_if features.dev_core and features.dev_119 %}
 package ca.teamdman.sfm.client.action;
 
 import ca.teamdman.sfm.client.screen.SFMActionChoice;
@@ -41,7 +41,7 @@ class SFMReleaseReviewSurfaceDetailsActionTests {
         dispatcher.register(node);
         ParseResults<SFMClientActionSource> parsed = dispatcher.parse(
                 "surface " + choice.command().substring(prefix.length()),
-{% if features.workspace_panels %}
+{% if features.dev_core %}
                 new SFMClientActionSource(new SFMClientActionContext(null, () -> true, null))
 {% else %}
                 new SFMClientActionSource(new SFMClientActionContext(null, () -> true))

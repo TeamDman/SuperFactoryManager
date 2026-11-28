@@ -107,7 +107,7 @@ public record ServerboundOutputInspectionRequestPacket(
 
                         branchPayload.append("-- predicted inputs:\n");
                         List<Pair<LimitedInputSlot<?, ?, ?>, LabelAccess>> inputSlots = new ArrayList<>();
-{% if features.packet_computation %}
+{% if features.dev_119 %}
                         context
                                 .getInputs()
                                 .stream()

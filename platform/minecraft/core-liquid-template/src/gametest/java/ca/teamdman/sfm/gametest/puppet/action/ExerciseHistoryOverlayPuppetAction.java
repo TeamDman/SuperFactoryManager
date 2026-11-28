@@ -1,6 +1,5 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_actions and features.client_control_cli and features.client_overlay_scenes %}
-{% project_file_if features.game_puppet_runtime and features.trajectory_panels and features.workspace_counterfactuals %}
+{% project_file_if features.dev_core and features.dev_119 %}
 package ca.teamdman.sfm.gametest.puppet.action;
 
 import ca.teamdman.sfm.SFM;

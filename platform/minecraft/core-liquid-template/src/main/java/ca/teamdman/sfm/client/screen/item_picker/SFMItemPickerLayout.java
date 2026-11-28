@@ -1,4 +1,4 @@
-{% project_file_if features.item_picker %}
+{% project_file_if features.dev_core %}
 package ca.teamdman.sfm.client.screen.item_picker;
 
 /** Pure responsive geometry for full-screen and multiplexed item-picker panels. */

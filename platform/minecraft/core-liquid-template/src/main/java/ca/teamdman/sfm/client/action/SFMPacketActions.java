@@ -1,6 +1,6 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_actions and features.packet_actions %}
-{% project_file_if features.multiplayer_packets or features.packet_transport_private %}
+{% project_file_if features.dev_core and features.dev_119 %}
+{% project_file_if features.dev_119 %}
 package ca.teamdman.sfm.client.action;
 
 import ca.teamdman.sfm.SFM;
@@ -14,7 +14,7 @@ public final class SFMPacketActions {
     private static final SFMDeferredRegister<SFMClientAction<?>> REGISTERER =
             SFMClientActions.createContributor(SFM.MOD_ID);
 
-{% if features.packet_transport_private %}
+{% if features.dev_119 %}
     public static final SFMRegistryObject<SFMClientAction<?>, SFMPacketListAction> LIST =
             REGISTERER.register("packet/list", SFMPacketListAction::new);
 
@@ -22,7 +22,7 @@ public final class SFMPacketActions {
             REGISTERER.register("packet/send", SFMPacketSendAction::new);
 
 {% endif %}
-{% if features.multiplayer_packets %}
+{% if features.dev_119 %}
     public static final SFMRegistryObject<SFMClientAction<?>, SFMPacketRemoteStatusAction> REMOTE_STATUS =
             REGISTERER.register("packet/remote_status", SFMPacketRemoteStatusAction::new);
 {% endif %}

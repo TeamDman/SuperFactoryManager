@@ -128,7 +128,7 @@ public class FormItem extends Item implements TooltipProvider {
 
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4", "1.20", "1.20.1", "1.20.2" %}
-{% if features.form_readonly_access %}
+{% if features.dev_core %}
     /**
      * Reads the form reference without creating NBT on an otherwise blank form.
      */
@@ -141,7 +141,7 @@ public class FormItem extends Item implements TooltipProvider {
 
 {% endif %}
 {% when "1.20.3", "1.20.4" %}
-{% if features.form_readonly_access %}
+{% if features.dev_core %}
     /**
      * Reads the form reference without creating NBT on an otherwise blank form.
      */
@@ -154,7 +154,7 @@ public class FormItem extends Item implements TooltipProvider {
 
 {% endif %}
 {% when "1.21", "1.21.1" %}
-{% if features.form_readonly_access %}
+{% if features.dev_core %}
     /**
      * Reads the form reference without creating data on an otherwise blank form.
      */
@@ -170,7 +170,7 @@ public class FormItem extends Item implements TooltipProvider {
         return components.getOrDefault(SFMDataComponents.FORM_REFERENCE.get(), ItemStackBox.EMPTY).stack();
     }
 
-{% if features.form_readonly_access %}
+{% if features.dev_core %}
     /**
      * Reads the form reference without creating data on an otherwise blank form.
      */

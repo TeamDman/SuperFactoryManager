@@ -1,12 +1,12 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.editor_document_panels and features.trajectory_panels and features.workspace_panel_lookup %}
+{% project_file_if features.dev_explorer_editor and features.dev_119 %}
 package ca.teamdman.sfm.gametest.puppet.action;
 
 import ca.teamdman.sfm.client.explorer.SFMEntitySelector;
 import ca.teamdman.sfm.client.history.chamber.SFMDecimalNumberingChamber;
 import ca.teamdman.sfm.client.history.chamber.SFMDecimalNumberingTrajectoryController;
 import ca.teamdman.sfm.client.history.replay.SFMTemporalReplayArchive;
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.screen.SFMCommandPaletteScreen;
 {% endif %}
 import ca.teamdman.sfm.client.screen.history.chamber.SFMDecimalNumberingChamberPanel;
@@ -22,7 +22,7 @@ final class SFMTemporalReplayPuppetSupport {
 
     static SFMDecimalNumberingTrajectoryController requireController() {
         Object host = Minecraft.getInstance().screen;
-{% if features.typed_command_palette %}
+{% if features.dev_119 %}
         if (host instanceof SFMCommandPaletteScreen palette) {
             host = palette.actionContextForAutomation().originatingHost();
         }

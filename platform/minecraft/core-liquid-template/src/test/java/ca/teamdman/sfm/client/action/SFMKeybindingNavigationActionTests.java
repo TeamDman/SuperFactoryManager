@@ -1,5 +1,5 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_actions and features.client_screen_actions %}
+{% project_file_if features.dev_core and features.dev_119 %}
 package ca.teamdman.sfm.client.action;
 
 import org.junit.jupiter.api.Test;
@@ -9,16 +9,16 @@ import net.minecraft.resources.ResourceLocation;
 import java.util.List;
 import java.util.Map;
 
-{% if features.keyboard_profiles %}
+{% if features.dev_core %}
 import static org.junit.jupiter.api.Assertions.assertEquals;
 {% endif %}
-{% if features.keyboard_profiles %}
+{% if features.dev_core %}
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 {% endif %}
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class SFMKeybindingNavigationActionTests {
-{% if features.keyboard_profiles %}
+{% if features.dev_core %}
     @Test
     void paletteNamesDistinguishSfmKeyBindsFromMinecraftControls() {
         String sfmKeyBinds = new OpenKeyBindingScreenAction().title().getString();

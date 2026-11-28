@@ -1,4 +1,4 @@
-{% project_file_if features.client_theme %}
+{% project_file_if features.dev_core %}
 package ca.teamdman.sfm.client.theme;
 
 {% case minecraft_version %}
@@ -9,7 +9,7 @@ import ca.teamdman.sfm.common.util.SFMResourceLocation;
 import ca.teamdman.sfm.client.presentation.SFMItemIcon;
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.theme_preview_rules %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.theme.preview.SFMItemstackPreviewRuleCodec;
 import ca.teamdman.sfm.client.theme.preview.SFMItemstackPreviewRegistry;
 import ca.teamdman.sfm.client.theme.preview.SFMItemstackPreviewRules;
@@ -34,7 +34,7 @@ import java.util.Map;
 import java.util.Optional;
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.theme_preview_rules %}
+{% if features.dev_119 %}
 import java.util.HashSet;
 {% endif %}
 {% endcase %}
@@ -105,7 +105,7 @@ public final class SFMClientThemeLoader {
         Map<String, SFMItemIcon> fileIcons = new LinkedHashMap<>(defaults.fileIcons());
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.theme_preview_rules %}
+{% if features.dev_119 %}
         var explicitFileIcons = new HashSet<>(defaults.explicitFileIcons());
 {% endif %}
 {% endcase %}
@@ -125,7 +125,7 @@ public final class SFMClientThemeLoader {
                     );
                 }
                 parseIcon(entry.getValue(), "icons.files." + entry.getKey(), inherited, diagnostics)
-{% if features.theme_preview_rules %}
+{% if features.dev_119 %}
                         .ifPresent(icon -> { fileIcons.put(key, icon); explicitFileIcons.add(key); });
 {% else %}
                         .ifPresent(icon -> fileIcons.put(key, icon));
@@ -187,7 +187,7 @@ public final class SFMClientThemeLoader {
 
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.theme_preview_rules %}
+{% if features.dev_119 %}
         List<SFMItemstackPreviewRules.Rule> rules = List.of();
         try { rules = SFMItemstackPreviewRuleCodec.read(root, SFMItemstackPreviewRegistry.snapshot().operators()); }
         catch (RuntimeException failure) { diagnostics.add("Invalid preview rules: " + failure.getMessage()); }
@@ -196,7 +196,7 @@ public final class SFMClientThemeLoader {
         if (!diagnostics.isEmpty()) return new SFMThemeLoadResult(Optional.empty(), diagnostics);
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.theme_preview_rules %}
+{% if features.dev_119 %}
         return new SFMThemeLoadResult(Optional.of(new SFMClientTheme(colours, syntax, fileIcons, actionIcons, rules, explicitFileIcons)), List.of());
 {% else %}
         return new SFMThemeLoadResult(Optional.of(new SFMClientTheme(colours, syntax, fileIcons, actionIcons)), List.of());

@@ -1,6 +1,5 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_frame_render and features.client_program_actions and features.gametest_sides %}
-{% project_file_if features.packet_actions and features.packet_transport_private %}
+{% project_file_if features.dev_119 %}
 package ca.teamdman.sfm.gametest.tests.general;
 
 import ca.teamdman.sfm.client.program.*;

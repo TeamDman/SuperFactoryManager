@@ -1,6 +1,6 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_actions and features.editor_document_panels and features.workspace_panel_actions %}
-{% project_file_if features.file_explorer or features.java_symbols or features.release_review or features.workspace_counterfactuals %}
+{% project_file_if features.dev_core and features.dev_explorer_editor and features.dev_119 %}
+{% project_file_if features.dev_explorer_editor or features.dev_119 %}
 package ca.teamdman.sfm.client.action;
 
 import ca.teamdman.sfm.client.explorer.SFMExplorerDocumentRevealCoordinator;
@@ -60,7 +60,7 @@ class SFMRevealInExplorerActionTests {
         String fuzzyQuery = "sfm action invoke reveal";
 
         assertEquals("sfm:explorer/reveal", SFMRevealInExplorerAction.ID.toString());
-{% if features.command_palette %}
+{% if features.dev_core %}
         assertTrue(tree.getPaletteSuggestions(fuzzyQuery, tree.parse(fuzzyQuery, source)).join()
                 .getList().stream()
                 .anyMatch(suggestion -> suggestion.getText().equals(SFMRevealInExplorerAction.ID.toString())));

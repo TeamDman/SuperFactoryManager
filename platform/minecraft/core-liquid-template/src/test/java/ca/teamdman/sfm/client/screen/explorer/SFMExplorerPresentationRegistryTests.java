@@ -1,6 +1,6 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.workspace_panels %}
-{% project_file_if features.client_control_cli or features.explorer_compaction or features.explorer_navigation or features.explorer_search or features.file_explorer or features.java_symbols or features.registry_explorer or features.release_review or features.workspace_counterfactuals %}
+{% project_file_if features.dev_core %}
+{% project_file_if features.dev_119 or features.dev_explorer_editor %}
 package ca.teamdman.sfm.client.screen.explorer;
 
 import ca.teamdman.sfm.client.explorer.SFMPath;
@@ -17,7 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 
 public class SFMExplorerPresentationRegistryTests {
-{% if features.theme_preview_rules and features.client_theme %}
+{% if features.dev_119 and features.dev_core %}
     @Test
     public void authoredRuleReplacesOnlyTheIconAndReloadInvalidatesItsDecision() {
         var row=row(SFMPath.parse("file:///C:/work/abc.json"),"abc.json",false,Optional.empty());
@@ -34,7 +34,7 @@ public class SFMExplorerPresentationRegistryTests {
             assertEquals("abc.json",first.presentation().label());
             assertEquals(new ResourceLocation("minecraft:diamond"),assertInstanceOf(SFMExplorerPresentation.ItemIcon.class,first.presentation().icon()).item().requestedItem());
             ca.teamdman.sfm.client.theme.SFMClientThemeService.resetForTests();
-{% if features.theme_file_icon_defaults %}
+{% if features.dev_119 %}
             assertEquals(new ResourceLocation("minecraft:written_book"),assertInstanceOf(SFMExplorerPresentation.ItemIcon.class,registry.resolve(row).presentation().icon()).item().requestedItem());
 {% else %}
             assertEquals(new ResourceLocation("minecraft:map"),assertInstanceOf(SFMExplorerPresentation.ItemIcon.class,registry.resolve(row).presentation().icon()).item().requestedItem());
@@ -66,7 +66,7 @@ public class SFMExplorerPresentationRegistryTests {
         assertEquals("[C]", icon.marker());
     }
 
-{% if features.client_theme or features.command_palette %}
+{% if features.dev_core %}
     @Test
     public void minecraftDefaultsMapItemRegistryPathsToItemPresentation() {
         SFMExplorerPresentationRegistry.Resolution resolution =
@@ -86,7 +86,7 @@ public class SFMExplorerPresentationRegistryTests {
     }
 {% endif %}
 
-{% if features.client_theme and features.theme_file_icon_matching %}
+{% if features.dev_core and features.dev_119 %}
     @Test
     public void minecraftDefaultsMapOrdinaryFilesToThemeBackedItemPresentation() {
         SFMExplorerPresentationRegistry.Resolution resolution =
@@ -106,7 +106,7 @@ public class SFMExplorerPresentationRegistryTests {
     }
 {% endif %}
 
-{% if features.client_theme or features.command_palette %}
+{% if features.dev_core %}
     @Test
     public void itemRegistryRowsRemainActualItemStacksInListAndSmallIconProjections() {
         SFMExplorerProjection.Row item = row(

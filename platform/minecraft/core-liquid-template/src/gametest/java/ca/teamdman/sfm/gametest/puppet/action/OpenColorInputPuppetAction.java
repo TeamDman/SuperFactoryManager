@@ -1,4 +1,4 @@
-{% project_file_if features.game_puppet_runtime and features.workspace_panels %}
+{% project_file_if features.dev_core %}
 package ca.teamdman.sfm.gametest.puppet.action;
 import ca.teamdman.sfm.gametest.puppet.ISFMGamePuppetRuntime;
 public record OpenColorInputPuppetAction(boolean toSide) implements SFMPuppetAction {

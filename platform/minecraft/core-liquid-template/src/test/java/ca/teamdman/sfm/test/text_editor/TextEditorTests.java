@@ -1,5 +1,5 @@
 package ca.teamdman.sfm.test.text_editor;
-{% if features.editor_v2_cursor_advance %}
+{% if features.dev_core %}
 {% else %}
 //
 //import ca.teamdman.sfm.client.text_editor.TextEditContext;
@@ -13,7 +13,7 @@ package ca.teamdman.sfm.test.text_editor;
 //import static org.junit.jupiter.api.Assertions.assertEquals;
 {% endif %}
 
-{% if features.editor_v2_cursor_advance %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.text_editor.Cursor;
 import ca.teamdman.sfm.client.text_editor.TextEditContext;
 import org.junit.jupiter.api.Test;
@@ -22,7 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 {% endif %}
 public class TextEditorTests {
-{% if features.editor_v2_cursor_advance %}
+{% if features.dev_core %}
     @Test
     public void repeatedSingleCharacterInsertionAppendsAtCursor() {
         TextEditContext context = new TextEditContext();

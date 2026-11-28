@@ -74,7 +74,7 @@ public class SFMResourceTypes {
     public static final SFMRegistryObject<ResourceType<?, ?, ?>, RedstoneResourceType> REDSTONE
             = REGISTERER.register("redstone", RedstoneResourceType::new);
 
-{% if features.image_resources %}
+{% if features.dev_119 %}
     public static final SFMRegistryObject<ResourceType<?, ?, ?>, ImageResourceType> IMAGE
             = REGISTERER.register("image", ImageResourceType::new);
 

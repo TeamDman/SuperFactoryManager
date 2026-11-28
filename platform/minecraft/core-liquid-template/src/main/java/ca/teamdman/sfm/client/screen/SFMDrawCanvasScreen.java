@@ -1,4 +1,4 @@
-{% project_file_if features.canvas_text_editor %}
+{% project_file_if features.dev_core %}
 package ca.teamdman.sfm.client.screen;
 
 import ca.teamdman.sfm.SFM;
@@ -6,16 +6,16 @@ import ca.teamdman.sfm.SFM;
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "26.1.2" %}
 {% when "1.19.2", "1.19.4", "1.21.1" %}
 {% if features.inspection_workspace or targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.context.SFMContextCursorProjection;
 {% endif %}
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.context.SFMContextDocumentProjection;
 {% endif %}
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.context.SFMContextPosition;
 {% endif %}
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.context.SFMContextTextCoordinates;
 {% endif %}
 {% else %}
@@ -23,38 +23,38 @@ import ca.teamdman.sfm.client.context.SFMContextTextCoordinates;
 {% endcase %}
 import ca.teamdman.sfm.client.screen.widget.SFMButtonBuilder;
 import ca.teamdman.sfm.client.screen.text_editor.ISFMTextEditScreen;
-{% if features.client_actions %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.screen.text_editor.SFMDocumentActionTarget;
 {% endif %}
 {% case minecraft_version %}
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "26.1.2" %}
 {% when "1.19.2", "1.19.4", "1.21.1" %}
 {% if features.inspection_workspace or targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% if features.editor_documents and features.editor_pointer_actions and features.canvas_cursor_projection %}
+{% if features.dev_explorer_editor and features.dev_119 %}
 import ca.teamdman.sfm.client.screen.text_editor.SFMTextEditorPointerSelection;
 {% endif %}
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.semantic.SFMNavigationFramingPolicy;
 {% endif %}
-{% if features.java_symbols and features.editor_documents %}
+{% if features.dev_119 and features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.semantic.SFMJavaCanvasInteractionRegions;
 {% endif %}
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.semantic.SFMSpatialSemanticContract;
 {% endif %}
-{% if features.syntax_languages and features.editor_documents %}
+{% if features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.syntax.SFMSyntaxHighlightResult;
 {% endif %}
-{% if features.syntax_languages and features.editor_documents %}
+{% if features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.syntax.SFMSyntaxHighlightRuntime;
 {% endif %}
-{% if features.syntax_languages and features.editor_documents %}
+{% if features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.syntax.SFMTextEditorSyntaxSession;
 {% endif %}
-{% if features.java_symbols and features.editor_documents %}
+{% if features.dev_119 and features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.symbol.SFMSymbolHoverIdentity;
 {% endif %}
-{% if features.java_symbols and features.editor_documents %}
+{% if features.dev_119 and features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.symbol.SFMJavaInteractionMap;
 {% endif %}
 {% else %}
@@ -65,28 +65,28 @@ import ca.teamdman.sfm.client.text_editor.ISFMTextEditScreenOpenContext;
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "26.1.2" %}
 {% when "1.19.2", "1.19.4", "1.21.1" %}
 {% if features.inspection_workspace or targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.text_editor.SFMExactDocumentSelectionPublication;
 {% endif %}
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.text_editor.SFMTextDocumentSaveResult;
 {% endif %}
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.text_editor.SFMTextDocumentDecoration;
 {% endif %}
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.text_editor.SFMTextDocumentLanguage;
 {% endif %}
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.text_editor.SFMTextDocumentSnapshot;
 {% endif %}
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.text_editor.SFMTextDocumentPosition;
 {% endif %}
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.text_editor.SFMTextDocumentRange;
 {% endif %}
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.text_editor.SFMTextDocumentSelection;
 {% endif %}
 {% else %}
@@ -170,7 +170,7 @@ import java.util.concurrent.atomic.AtomicLong;
 {% endcase %}
 import java.util.stream.Collectors;
 
-{% if features.client_actions %}
+{% if features.dev_core %}
 public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen, SFMDocumentActionTarget {
 {% else %}
 public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
@@ -358,7 +358,7 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "26.1.2" %}
 {% when "1.19.2", "1.19.4", "1.21.1" %}
 {% if features.inspection_workspace or targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% if features.canvas_pointer_defaults %}
+{% if features.dev_119 %}
     private ca.teamdman.sfm.client.text_editor.SFMTextEditorPointerSettings pointerSettings =
             ca.teamdman.sfm.client.text_editor.SFMTextEditorPointerSettings.DEFAULT;
     private boolean pointerDefaultsLoaded;
@@ -376,13 +376,13 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
                 || (pointerButton != null && pointerButton.isMouseOver(x, y));
     }
 
-{% if features.canvas_pointer_defaults %}
+{% if features.dev_119 %}
     public ca.teamdman.sfm.client.text_editor.SFMTextEditorPointerSettings pointerSettings() {
         return pointerSettings;
     }
 {% endif %}
 
-{% if features.canvas_pointer_defaults %}
+{% if features.dev_119 %}
     public void setPointerSettings(ca.teamdman.sfm.client.text_editor.SFMTextEditorPointerSettings settings) {
         pointerSettings = java.util.Objects.requireNonNull(settings);
         pointerDefaultsLoaded = true;
@@ -392,7 +392,7 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
     }
 {% endif %}
 
-{% if features.canvas_pointer_defaults %}
+{% if features.dev_119 %}
     public void savePointerDefaults() {
         SFMConfig.CLIENT_TEXT_EDITOR_CONFIG.canvasWheelZooms.set(pointerSettings.wheelZooms());
         SFMConfig.CLIENT_TEXT_EDITOR_CONFIG.canvasMiddlePans.set(pointerSettings.middlePans());
@@ -408,7 +408,7 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "26.1.2" %}
 {% when "1.19.2", "1.19.4", "1.21.1" %}
 {% if features.inspection_workspace or targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
     private String initialCanvasProjectionText = "";
     private String baselineExactText = "";
     private String exactEditedText;
@@ -449,21 +449,21 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
 {% when "1.19.2", "1.19.4", "1.21.1" %}
 {% if features.inspection_workspace or targets.mc_1_19_2 or targets.mc_1_19_4 %}
     private Optional<Component> saveDiagnostic = Optional.empty();
-{% if features.editor_async_save %}
+{% if features.dev_119 %}
     private final ca.teamdman.sfm.client.text_editor.SFMTextDocumentSaveSession asyncSave =
             new ca.teamdman.sfm.client.text_editor.SFMTextDocumentSaveSession();
 {% endif %}
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
     private SFMExactDocumentSelectionPublication.State exactDocumentSelectionState =
             SFMExactDocumentSelectionPublication.State.empty();
 {% endif %}
-{% if features.editor_documents and features.editor_pointer_actions and features.canvas_cursor_projection %}
+{% if features.dev_explorer_editor and features.dev_119 %}
     private PointerSelectionGesture pointerSelectionGesture;
 {% endif %}
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
     private Optional<SFMSpatialSemanticContract.FramingObservation> navigationFramingObservation = Optional.empty();
 {% endif %}
-{% if features.java_symbols and features.editor_documents %}
+{% if features.dev_119 and features.dev_explorer_editor %}
     private long javaInteractionRegionRevision = -1L;
     private SFMJavaCanvasInteractionRegions.Index javaInteractionRegionIndex;
 {% endif %}
@@ -471,7 +471,7 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
     private Map<SFMDrawCanvasModel.CanvasGlyph, Component> remoteStyledGlyphs = Map.of();
     private long documentGeneration;
     private final String syntaxOriginId = "sfm:text-editor:" + NEXT_SYNTAX_ORIGIN.incrementAndGet();
-{% if features.syntax_languages and features.editor_documents %}
+{% if features.dev_explorer_editor %}
     private SFMTextEditorSyntaxSession syntaxSession;
     private long lastRequestedSyntaxGeneration;
     private long syntaxRequestStartedNanos;
@@ -494,10 +494,10 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
     private final SFMDrawCanvasPerformanceTracker performanceTracker = new SFMDrawCanvasPerformanceTracker();
     private ViewportGlyphCache viewportGlyphCache;
     private SelectionHighlightCache selectionHighlightCache;
-{% if features.java_symbols and features.editor_documents %}
+{% if features.dev_119 and features.dev_explorer_editor %}
     private Optional<SFMSymbolHoverIdentity.TextGlyphRange> symbolHoverUnderline = Optional.empty();
 {% endif %}
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
     private List<SFMTextDocumentDecoration> documentDecorations = List.of();
     private final TextHighlightCache textHighlightCache = new TextHighlightCache();
 {% endif %}
@@ -590,7 +590,7 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "26.1.2" %}
 {% when "1.19.2", "1.19.4", "1.21.1" %}
 {% if features.inspection_workspace or targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% if features.syntax_languages and features.editor_documents %}
+{% if features.dev_explorer_editor %}
         ensureRemoteSyntaxHighlighting();
 {% endif %}
 {% else %}
@@ -622,7 +622,7 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "26.1.2" %}
 {% when "1.19.2", "1.19.4", "1.21.1" %}
 {% if features.inspection_workspace or targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% if features.canvas_pointer_defaults %}
+{% if features.dev_119 %}
         if (!pointerDefaultsLoaded) {
             setPointerSettings(new ca.teamdman.sfm.client.text_editor.SFMTextEditorPointerSettings(
                     SFMConfig.CLIENT_TEXT_EDITOR_CONFIG.canvasWheelZooms.get(),
@@ -679,7 +679,7 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4", "1.21.1" %}
 {% if features.inspection_workspace or targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% if features.canvas_pointer_defaults and features.client_actions and features.editor_pointer_actions %}
+{% if features.dev_119 and features.dev_core %}
         if (openContext != null) {
             wheelButton = new SFMButtonBuilder().setPosition(22, this.height - 24).setSize(20, 20)
                     .setText(Component.literal(pointerSettings.wheelZooms() ? "Z" : "S"))
@@ -779,7 +779,7 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
 {% if features.inspection_workspace or targets.mc_1_19_2 or targets.mc_1_19_4 %}
         long frameStartedNanos = System.nanoTime();
         long frameAllocatedBefore = performanceTracker.allocationCheckpoint();
-{% if features.release_review and features.editor_documents %}
+{% if features.dev_119 and features.dev_explorer_editor %}
         if (splitCanvas != null) {
             fill(poseStack, 0, 0, this.width, this.height, BACKGROUND);
             pushCanvasScissor(poseStack, 0, 0, width, Math.max(0, height - 28));
@@ -814,17 +814,17 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
             if (showCursorTrail) {
                 renderCursorTrail(poseStack);
             }
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
             renderDocumentDecorationBackgrounds(poseStack);
 {% endif %}
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
             renderExactDocumentSelections(poseStack);
 {% endif %}
             renderGlyphs(poseStack, visibleGlyphs);
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
             renderDocumentDecorationUnderlines(poseStack);
 {% endif %}
-{% if features.java_symbols and features.editor_documents %}
+{% if features.dev_119 and features.dev_explorer_editor %}
             renderSymbolHoverUnderline(poseStack, visibleGlyphs);
 {% endif %}
             if (!hideSelection) {
@@ -1033,17 +1033,17 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
 {% if features.inspection_workspace or targets.mc_1_19_2 or targets.mc_1_19_4 %}
         performanceTracker.inputReceived(System.nanoTime());
         try {
-{% if features.editor_documents and features.editor_pointer_actions and features.canvas_cursor_projection %}
+{% if features.dev_explorer_editor and features.dev_119 %}
             if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT) pointerSelectionGesture = null;
 {% endif %}
             if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT && super.mouseClicked(mouseX, mouseY, button)) {
                 return true;
             }
-{% if features.release_review and features.editor_documents %}
+{% if features.dev_119 and features.dev_explorer_editor %}
             if (splitCanvas != null && button == GLFW.GLFW_MOUSE_BUTTON_LEFT)
                 return splitCanvas.press(screenToCanvasX(mouseX), screenToCanvasY(mouseY));
 {% endif %}
-{% if features.canvas_pointer_defaults %}
+{% if features.dev_119 %}
             if (button == pointerSettings.panButton()) {
 {% else %}
             if (button == GLFW.GLFW_MOUSE_BUTTON_MIDDLE) {
@@ -1082,7 +1082,7 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
                 } else if (hasControlDown()) {
                     model().setAllCursors(screenToCanvasX(mouseX), screenToCanvasY(mouseY));
                 } else {
-{% if features.editor_documents and features.editor_pointer_actions and features.canvas_cursor_projection %}
+{% if features.dev_explorer_editor and features.dev_119 %}
                     beginPointerSelection(mouseX, mouseY);
 {% else %}
                     model().setActiveCursors(screenToCanvasX(mouseX), screenToCanvasY(mouseY));
@@ -1251,11 +1251,11 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
 {% if features.inspection_workspace or targets.mc_1_19_2 or targets.mc_1_19_4 %}
         performanceTracker.inputReceived(System.nanoTime());
         try {
-{% if features.release_review and features.editor_documents %}
+{% if features.dev_119 and features.dev_explorer_editor %}
             if (splitCanvas != null && button == GLFW.GLFW_MOUSE_BUTTON_LEFT)
                 return splitCanvas.drag(screenToCanvasX(mouseX), screenToCanvasY(mouseY));
 {% endif %}
-{% if features.canvas_pointer_defaults %}
+{% if features.dev_119 %}
             if (panning && button == pointerSettings.panButton()) {
 {% else %}
             if (panning && button == GLFW.GLFW_MOUSE_BUTTON_MIDDLE) {
@@ -1297,7 +1297,7 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
 {% when "1.19.2", "1.19.4", "1.21.1" %}
 {% if features.inspection_workspace or targets.mc_1_19_2 or targets.mc_1_19_4 %}
             if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
-{% if features.editor_documents and features.editor_pointer_actions and features.canvas_cursor_projection %}
+{% if features.dev_explorer_editor and features.dev_119 %}
                 if (pointerSelectionGesture != null) {
                     return updatePointerSelection(mouseX, mouseY);
                 } else if (hasAltDown()) {
@@ -1411,11 +1411,11 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
 {% if features.inspection_workspace or targets.mc_1_19_2 or targets.mc_1_19_4 %}
         performanceTracker.inputReceived(System.nanoTime());
         try {
-{% if features.release_review and features.editor_documents %}
+{% if features.dev_119 and features.dev_explorer_editor %}
             if (splitCanvas != null && button == GLFW.GLFW_MOUSE_BUTTON_LEFT)
                 return splitCanvas.release(screenToCanvasX(mouseX), screenToCanvasY(mouseY));
 {% endif %}
-{% if features.canvas_pointer_defaults %}
+{% if features.dev_119 %}
             if (button == pointerSettings.panButton() && panning) {
 {% else %}
             if (button == GLFW.GLFW_MOUSE_BUTTON_MIDDLE && panning) {
@@ -1423,10 +1423,10 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
                 panning = false;
                 return true;
             }
-{% if features.editor_documents and features.editor_pointer_actions and features.canvas_cursor_projection %}
+{% if features.dev_explorer_editor and features.dev_119 %}
             if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT && pointerSelectionGesture != null) {
                 updatePointerSelection(mouseX, mouseY);
-{% if features.editor_documents and features.editor_pointer_actions and features.canvas_cursor_projection %}
+{% if features.dev_explorer_editor and features.dev_119 %}
                 pointerSelectionGesture = null;
 {% endif %}
                 return true;
@@ -1575,10 +1575,10 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
             }
             double focusX = screenToCanvasX(mouseX);
             double focusY = screenToCanvasY(mouseY);
-{% if features.canvas_pointer_defaults %}
+{% if features.dev_119 %}
             if (!pointerSettings.wheelZooms()) {
                 double distance = delta * 36.0D / zoom;
-{% if features.pointer_modifier_ingress %}
+{% if features.dev_119 %}
                 boolean shift = ca.teamdman.sfm.client.input.SFMPointerInputModifiers.isDown(
                         GLFW.GLFW_MOD_SHIFT, Screen::hasShiftDown);
 {% else %}
@@ -1719,7 +1719,7 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
 {% if features.inspection_workspace or targets.mc_1_19_2 or targets.mc_1_19_4 %}
         String text = Character.toString(codePoint);
         rememberInputEvent(String.format("charTyped '%s' U+%04X modifiers=%s", text, (int) codePoint, modifierText(modifiers)));
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
         if (replaceExactSelectionText(text, false)) return true;
 {% endif %}
 {% else %}
@@ -1787,7 +1787,7 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "26.1.2" %}
 {% when "1.19.2", "1.19.4", "1.21.1" %}
 {% if features.inspection_workspace or targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% if features.release_review and features.editor_documents %}
+{% if features.dev_119 and features.dev_explorer_editor %}
         if (splitCanvas != null) {
             if (handleCameraShortcut(keyCode, modifiers) || handleNumpadCameraPan(keyCode)) return true;
             if (Screen.isCopy(keyCode)) { copyCanvasTextToClipboard(); return true; }
@@ -1866,7 +1866,7 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "26.1.2" %}
 {% when "1.19.2", "1.19.4", "1.21.1" %}
 {% if features.inspection_workspace or targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% if features.editor_documents and features.editor_pointer_actions and features.canvas_cursor_projection %}
+{% if features.dev_explorer_editor and features.dev_119 %}
             if (openContext != null) {
                 // Read-only document selection is an exact source range, like a
                 // pointer drag, not one editing cursor per glyph. The latter's
@@ -1904,7 +1904,7 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "26.1.2" %}
 {% when "1.19.2", "1.19.4", "1.21.1" %}
 {% if features.inspection_workspace or targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% if features.editor_documents and features.editor_pointer_actions and features.canvas_cursor_projection %}
+{% if features.dev_explorer_editor and features.dev_119 %}
         boolean extendNavigation = (modifiers & GLFW.GLFW_MOD_SHIFT) != 0;
         Optional<SFMTextDocumentSelection> navigationSelection = Optional.empty();
         if (openContext != null && model().cursors().size() == 1
@@ -1940,7 +1940,7 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
             rememberCursorPosition();
 {% when "1.19.2", "1.19.4", "1.21.1" %}
 {% if features.inspection_workspace or targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% if features.editor_documents and features.editor_pointer_actions and features.canvas_cursor_projection %}
+{% if features.dev_explorer_editor and features.dev_119 %}
             rememberNavigationPosition(navigationSelection, extendNavigation);
 {% else %}
             rememberCursorPosition();
@@ -1962,7 +1962,7 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
             rememberCursorPosition();
 {% when "1.19.2", "1.19.4", "1.21.1" %}
 {% if features.inspection_workspace or targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% if features.editor_documents and features.editor_pointer_actions and features.canvas_cursor_projection %}
+{% if features.dev_explorer_editor and features.dev_119 %}
             rememberNavigationPosition(navigationSelection, extendNavigation);
 {% else %}
             rememberCursorPosition();
@@ -1984,7 +1984,7 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
             rememberCursorPosition();
 {% when "1.19.2", "1.19.4", "1.21.1" %}
 {% if features.inspection_workspace or targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% if features.editor_documents and features.editor_pointer_actions and features.canvas_cursor_projection %}
+{% if features.dev_explorer_editor and features.dev_119 %}
             rememberNavigationPosition(navigationSelection, extendNavigation);
 {% else %}
             rememberCursorPosition();
@@ -2006,7 +2006,7 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
             rememberCursorPosition();
 {% when "1.19.2", "1.19.4", "1.21.1" %}
 {% if features.inspection_workspace or targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% if features.editor_documents and features.editor_pointer_actions and features.canvas_cursor_projection %}
+{% if features.dev_explorer_editor and features.dev_119 %}
             rememberNavigationPosition(navigationSelection, extendNavigation);
 {% else %}
             rememberCursorPosition();
@@ -2028,7 +2028,7 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
             rememberCursorPosition();
 {% when "1.19.2", "1.19.4", "1.21.1" %}
 {% if features.inspection_workspace or targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% if features.editor_documents and features.editor_pointer_actions and features.canvas_cursor_projection %}
+{% if features.dev_explorer_editor and features.dev_119 %}
             rememberNavigationPosition(navigationSelection, extendNavigation);
 {% else %}
             rememberCursorPosition();
@@ -2050,7 +2050,7 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
             rememberCursorPosition();
 {% when "1.19.2", "1.19.4", "1.21.1" %}
 {% if features.inspection_workspace or targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% if features.editor_documents and features.editor_pointer_actions and features.canvas_cursor_projection %}
+{% if features.dev_explorer_editor and features.dev_119 %}
             rememberNavigationPosition(navigationSelection, extendNavigation);
 {% else %}
             rememberCursorPosition();
@@ -2067,7 +2067,7 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
 {% when "1.19.2", "1.19.4", "1.21.1" %}
 {% if features.inspection_workspace or targets.mc_1_19_2 or targets.mc_1_19_4 %}
             if (openContext != null && openContext.readOnly()) return true;
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
             if (replaceExactSelectionText("", true)) return true;
 {% endif %}
 {% else %}
@@ -2091,7 +2091,7 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
 {% when "1.19.2", "1.19.4", "1.21.1" %}
 {% if features.inspection_workspace or targets.mc_1_19_2 or targets.mc_1_19_4 %}
             if (openContext != null && openContext.readOnly()) return true;
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
             if (replaceExactSelectionText("", true)) return true;
 {% endif %}
 {% else %}
@@ -2115,7 +2115,7 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
 {% when "1.19.2", "1.19.4", "1.21.1" %}
 {% if features.inspection_workspace or targets.mc_1_19_2 or targets.mc_1_19_4 %}
             if (openContext != null && openContext.readOnly()) return true;
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
             if (replaceExactSelectionText("", true)) return true;
 {% endif %}
 {% else %}
@@ -2139,7 +2139,7 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
 {% when "1.19.2", "1.19.4", "1.21.1" %}
 {% if features.inspection_workspace or targets.mc_1_19_2 or targets.mc_1_19_4 %}
             if (openContext != null && openContext.readOnly()) return true;
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
             if (replaceExactSelectionText("", true)) return true;
 {% endif %}
 {% else %}
@@ -2905,13 +2905,13 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
         if (model().glyphs().isEmpty()) {
 {% when "1.19.2", "1.19.4", "1.21.1" %}
 {% if features.inspection_workspace or targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% if features.release_review and features.editor_documents %}
+{% if features.dev_119 and features.dev_explorer_editor %}
         if (splitCanvas != null) {
             fitSplitCanvas();
             return;
         }
 {% endif %}
-{% if features.canvas_indexed_document %}
+{% if features.dev_explorer_editor %}
         Optional<SFMDrawCanvasDocumentIndex.ContentBounds> indexedBounds = model()
                 .documentIndex(this.font.width(" "), this.font.lineHeight)
 {% else %}
@@ -3038,11 +3038,11 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
 {% if features.inspection_workspace or targets.mc_1_19_2 or targets.mc_1_19_4 %}
         long loadStartedNanos = System.nanoTime();
         model.replaceText(openContext.initialValue(), this.font::width, this.font.lineHeight);
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
         baselineExactText = openContext.initialValue();
 {% endif %}
         performanceTracker.coldLoad(System.nanoTime() - loadStartedNanos);
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
         initialCanvasProjectionText = model.projectedText(this.font.width(" "), this.font.lineHeight);
 {% endif %}
 {% else %}
@@ -3063,7 +3063,7 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
     }
 
     /** Positions and visibly marks an exact UTF-8 witnessed source range. */
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
     public void openAtTextRange(SFMTextDocumentRange range) {
         Objects.requireNonNull(range, "range");
         if (openContext == null) throw new IllegalStateException("A standalone canvas has no text document");
@@ -3095,15 +3095,15 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
 {% endif %}
 
     /** Latest machine-readable decision made while revealing a navigation destination. */
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
     public Optional<SFMSpatialSemanticContract.FramingObservation> navigationFramingObservation() {
         return navigationFramingObservation;
     }
 {% endif %}
 
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
     private SFMNavigationFramingPolicy.Result frameDestination(String text, SFMTextDocumentRange range) {
-{% if features.canvas_indexed_document %}
+{% if features.dev_explorer_editor %}
         SFMDrawCanvasDocumentIndex index = model().documentIndex(this.font.width(" "), this.font.lineHeight);
 {% else %}
         SFMDrawCanvasDocumentIndex index = SFMDrawCanvasDocumentIndex.build(model().glyphs(), this.font.width(" "), this.font.lineHeight);
@@ -3145,7 +3145,7 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
     }
 {% endif %}
 
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
     private SFMSpatialSemanticContract.Rectangle canvasBounds(String text, SFMTextDocumentRange range) {
         double left = Double.POSITIVE_INFINITY;
         double top = Double.POSITIVE_INFINITY;
@@ -3192,19 +3192,19 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
     }
 
     /** Captures exact current text plus immutable 2D cursor projections for one panel origin. */
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
     public SFMContextDocumentProjection captureContextProjection(
             String editorId,
             SFMTextDocumentSnapshot baseline,
             boolean readOnly
     ) {
         long captureStartedNanos = System.nanoTime();
-{% if features.release_review and features.editor_documents %}
+{% if features.dev_119 and features.dev_explorer_editor %}
         if (splitCanvas != null) return splitCanvas.projection(editorId);
 {% endif %}
         Objects.requireNonNull(baseline, "baseline");
         loadInitialContent();
-{% if features.canvas_indexed_document %}
+{% if features.dev_explorer_editor %}
         SFMDrawCanvasDocumentIndex documentIndex = model().documentIndex(this.font.width(" "), this.font.lineHeight);
 {% else %}
         SFMDrawCanvasDocumentIndex documentIndex = SFMDrawCanvasDocumentIndex.build(model().glyphs(), this.font.width(" "), this.font.lineHeight);
@@ -3266,7 +3266,7 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
      * line/Unicode-scalar coordinates. An incompatible position is omitted
      * instead of clipping an arbitrary byte offset or crashing input.</p>
      */
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
     static Optional<SFMTextDocumentSelection> rebaseSelection(
             String coordinateText,
             String contextualText,
@@ -3293,7 +3293,7 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
     }
 {% endif %}
 
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
     private static SFMTextDocumentPosition rebasePosition(
             String coordinateText,
             String contextualText,
@@ -3319,10 +3319,10 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
     }
 
     /** Immutable evidence for one exact painted canvas/layout generation. */
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
     public SpatialLayoutSnapshot captureSpatialLayout() {
         loadInitialContent();
-{% if features.canvas_indexed_document %}
+{% if features.dev_explorer_editor %}
         SFMDrawCanvasDocumentIndex index = model().documentIndex(this.font.width(" "), this.font.lineHeight);
 {% else %}
         SFMDrawCanvasDocumentIndex index = SFMDrawCanvasDocumentIndex.build(model().glyphs(), this.font.width(" "), this.font.lineHeight);
@@ -3344,7 +3344,7 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
                 index,
                 this.font.lineHeight,
                 generation,
-{% if features.java_symbols %}
+{% if features.dev_119 %}
                 ca.teamdman.sfm.client.symbol.SFMDefinitionRequest.sha256(fingerprintInput.toString()),
 {% else %}
                 SFMContextTextCoordinates.sha256(fingerprintInput.toString()),
@@ -3356,7 +3356,7 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
     }
 {% endif %}
 
-{% if features.java_symbols and features.editor_documents %}
+{% if features.dev_119 and features.dev_explorer_editor %}
     public SFMContextDocumentProjection captureContextProjectionAt(
             String editorId,
             SFMTextDocumentSnapshot baseline,
@@ -3367,7 +3367,7 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
         Objects.requireNonNull(hit, "hit");
         Objects.requireNonNull(baseline, "baseline");
         loadInitialContent();
-{% if features.canvas_indexed_document %}
+{% if features.dev_explorer_editor %}
         SFMDrawCanvasDocumentIndex index = model().documentIndex(this.font.width(" "), this.font.lineHeight);
 {% else %}
         SFMDrawCanvasDocumentIndex index = SFMDrawCanvasDocumentIndex.build(model().glyphs(), this.font.width(" "), this.font.lineHeight);
@@ -3408,7 +3408,7 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
      * Offsets are not interchangeable because the baseline may retain CRLF;
      * line plus Unicode-scalar column is the shared logical coordinate space.
      */
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
     static Optional<SFMTextDocumentPosition> contextPositionAtProjectedUtf16Offset(
             String projectedText,
             String currentText,
@@ -3432,10 +3432,10 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
     }
 {% endif %}
 
-{% if features.java_symbols and features.editor_documents %}
+{% if features.dev_119 and features.dev_explorer_editor %}
     public void focusSymbolHit(SymbolHit hit) {
         Objects.requireNonNull(hit, "hit");
-{% if features.canvas_indexed_document %}
+{% if features.dev_explorer_editor %}
         SFMDrawCanvasModel.CanvasGlyph glyph = model()
                 .documentIndex(this.font.width(" "), this.font.lineHeight)
 {% else %}
@@ -3443,7 +3443,7 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
 {% endif %}
                 .orderedGlyphs()
                 .get(hit.range().glyphStart());
-{% if features.editor_documents and features.editor_pointer_actions and features.canvas_cursor_projection %}
+{% if features.dev_explorer_editor and features.dev_119 %}
         collapsePointerSelectionAtCanvas(glyph.x(), glyph.y());
 {% else %}
         model().setActiveCursors(glyph.x(), glyph.y());
@@ -3453,15 +3453,15 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
     }
 {% endif %}
 
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
     public void focusContextAtScreen(double mouseX, double mouseY) {
-{% if features.release_review and features.editor_documents %}
+{% if features.dev_119 and features.dev_explorer_editor %}
         if (splitCanvas != null) {
             splitCanvas.focus(screenToCanvasX(mouseX), screenToCanvasY(mouseY));
             return;
         }
 {% endif %}
-{% if features.editor_documents and features.editor_pointer_actions and features.canvas_cursor_projection %}
+{% if features.dev_explorer_editor and features.dev_119 %}
         collapsePointerSelectionAtCanvas(screenToCanvasX(mouseX), screenToCanvasY(mouseY));
 {% else %}
         model().setActiveCursors(screenToCanvasX(mouseX), screenToCanvasY(mouseY));
@@ -3472,12 +3472,12 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
 {% endif %}
 
     /** Whether a context click should retain the currently published exact range. */
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
     public boolean hasNonEmptyExactSelectionAtScreen(double mouseX, double mouseY) {
-{% if features.release_review and features.editor_documents %}
+{% if features.dev_119 and features.dev_explorer_editor %}
         if (splitCanvas != null) return splitCanvas.containsSelection(screenToCanvasX(mouseX), screenToCanvasY(mouseY));
 {% endif %}
-{% if features.editor_documents and features.editor_pointer_actions and features.canvas_cursor_projection %}
+{% if features.dev_explorer_editor and features.dev_119 %}
         Optional<SFMExactDocumentSelectionPublication> publication = currentExactDocumentSelectionPublication();
         if (publication.isEmpty()) return false;
         SFMExactDocumentSelectionPublication exact = publication.orElseThrow();
@@ -3493,7 +3493,7 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
     }
 {% endif %}
 
-{% if features.editor_documents and features.editor_pointer_actions and features.canvas_cursor_projection %}
+{% if features.dev_explorer_editor and features.dev_119 %}
     private void beginPointerSelection(double mouseX, double mouseY) {
         SFMTextEditorPointerSelection.Layout layout = pointerSelectionLayout(pointerCoordinateText());
         SFMTextDocumentPosition anchor = layout.positionAtCanvas(
@@ -3510,13 +3510,13 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
     }
 {% endif %}
 
-{% if features.editor_documents and features.editor_pointer_actions and features.canvas_cursor_projection %}
+{% if features.dev_explorer_editor and features.dev_119 %}
     private boolean updatePointerSelection(double mouseX, double mouseY) {
         PointerSelectionGesture gesture = pointerSelectionGesture;
         if (gesture == null) return false;
         if (gesture.documentGeneration() != documentGeneration
                 || gesture.modelContentRevision() != model().contentRevision()) {
-{% if features.editor_documents and features.editor_pointer_actions and features.canvas_cursor_projection %}
+{% if features.dev_explorer_editor and features.dev_119 %}
             pointerSelectionGesture = null;
 {% endif %}
             return false;
@@ -3530,9 +3530,9 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
     }
 {% endif %}
 
-{% if features.editor_documents and features.editor_pointer_actions and features.canvas_cursor_projection %}
+{% if features.dev_explorer_editor and features.dev_119 %}
     private void collapsePointerSelectionAtCanvas(double canvasX, double canvasY) {
-{% if features.editor_documents and features.editor_pointer_actions and features.canvas_cursor_projection %}
+{% if features.dev_explorer_editor and features.dev_119 %}
         pointerSelectionGesture = null;
 {% endif %}
         SFMTextEditorPointerSelection.Layout layout = pointerSelectionLayout(pointerCoordinateText());
@@ -3541,7 +3541,7 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
     }
 {% endif %}
 
-{% if features.editor_documents and features.editor_pointer_actions and features.canvas_cursor_projection %}
+{% if features.dev_explorer_editor and features.dev_119 %}
     private void applyPointerSelection(
             SFMTextEditorPointerSelection.Layout layout,
             SFMTextDocumentPosition anchor,
@@ -3560,7 +3560,7 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
     }
 {% endif %}
 
-{% if features.editor_documents and features.editor_pointer_actions and features.canvas_cursor_projection %}
+{% if features.dev_explorer_editor and features.dev_119 %}
     private void rememberNavigationPosition(Optional<SFMTextDocumentSelection> previous, boolean extend) {
         if (previous.isEmpty()) {
             rememberCursorPosition();
@@ -3569,14 +3569,14 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
         var layout = pointerSelectionLayout(pointerCoordinateText());
         var active = layout.positionAtCanvas(model().cursorCanvasX(), model().cursorCanvasY());
         var selection = selectionAfterNavigation(previous.orElseThrow(), active, extend);
-{% if features.editor_documents and features.editor_pointer_actions and features.canvas_cursor_projection %}
+{% if features.dev_explorer_editor and features.dev_119 %}
         pointerSelectionGesture = null;
 {% endif %}
         applyPointerSelection(layout, selection.anchor(), selection.active());
     }
 {% endif %}
 
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
     static SFMTextDocumentSelection selectionAfterNavigation(
             SFMTextDocumentSelection previous, SFMTextDocumentPosition active, boolean extend
     ) {
@@ -3584,12 +3584,12 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
     }
 {% endif %}
 
-{% if features.editor_documents and features.editor_pointer_actions and features.canvas_cursor_projection %}
+{% if features.dev_explorer_editor and features.dev_119 %}
     private SFMTextEditorPointerSelection.Layout pointerSelectionLayout(String coordinateText) {
         loadInitialContent();
         return SFMTextEditorPointerSelection.capture(
                 coordinateText,
-{% if features.canvas_indexed_document %}
+{% if features.dev_explorer_editor %}
                 model().documentIndex(this.font.width(" "), this.font.lineHeight),
 {% else %}
                 SFMDrawCanvasDocumentIndex.build(model().glyphs(), this.font.width(" "), this.font.lineHeight),
@@ -3600,10 +3600,10 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
     }
 {% endif %}
 
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
     private String pointerCoordinateText() {
         loadInitialContent();
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
         if (exactEditedRevision == model().contentRevision() && exactEditedText != null) return exactEditedText;
 {% endif %}
         String projected = getCurrentText();
@@ -3614,13 +3614,13 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
     }
 {% endif %}
 
-{% if features.java_symbols and features.editor_documents %}
+{% if features.dev_119 and features.dev_explorer_editor %}
     public Optional<SymbolHit> symbolHitAtScreen(double mouseX, double mouseY) {
         return symbolHitAtScreen(mouseX, mouseY, Optional.empty());
     }
 {% endif %}
 
-{% if features.java_symbols and features.editor_documents %}
+{% if features.dev_119 and features.dev_explorer_editor %}
     public Optional<SymbolHit> symbolHitAtScreen(
             double mouseX,
             double mouseY,
@@ -3628,12 +3628,12 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
     ) {
         // The inline backing model has different geometry from the split canvas.
         // Context selection is projected by the split canvas directly to its source.
-{% if features.release_review and features.editor_documents %}
+{% if features.dev_119 and features.dev_explorer_editor %}
         if (splitCanvas != null || openContext == null) return Optional.empty();
 {% else %}
         if (openContext == null) return Optional.empty();
 {% endif %}
-{% if features.canvas_indexed_document %}
+{% if features.dev_explorer_editor %}
         SFMDrawCanvasDocumentIndex index = model().documentIndex(this.font.width(" "), this.font.lineHeight);
 {% else %}
         SFMDrawCanvasDocumentIndex index = SFMDrawCanvasDocumentIndex.build(model().glyphs(), this.font.width(" "), this.font.lineHeight);
@@ -3680,7 +3680,7 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
     }
 {% endif %}
 
-{% if features.java_symbols and features.editor_documents %}
+{% if features.dev_119 and features.dev_explorer_editor %}
     private Optional<SymbolHit> interactionMapHit(
             SFMDrawCanvasDocumentIndex index,
             int glyphOrdinal,
@@ -3690,7 +3690,7 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
     ) {
         if (map.outcome() != SFMJavaInteractionMap.Outcome.SUCCESS
                 || map.documentGeneration() != documentGeneration
-{% if features.java_symbols %}
+{% if features.dev_119 %}
                 || !map.document().contentHash().equals(ca.teamdman.sfm.client.symbol.SFMDefinitionRequest.sha256(text))) {
 {% else %}
                 || !map.document().contentHash().equals(SFMContextTextCoordinates.sha256(text))) {
@@ -3731,7 +3731,7 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
     }
 {% endif %}
 
-{% if features.java_symbols and features.editor_documents %}
+{% if features.dev_119 and features.dev_explorer_editor %}
     private SFMJavaCanvasInteractionRegions.Index javaInteractionRegions(String text) {
         long revision = model().contentRevision();
         if (javaInteractionRegionIndex == null
@@ -3744,7 +3744,7 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
     }
 {% endif %}
 
-{% if features.java_symbols and features.editor_documents %}
+{% if features.dev_119 and features.dev_explorer_editor %}
     private static SFMDrawCanvasModel.CanvasGlyph firstGlyph(
             SFMDrawCanvasDocumentIndex index,
             int start,
@@ -3759,7 +3759,7 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
     }
 {% endif %}
 
-{% if features.java_symbols and features.editor_documents %}
+{% if features.dev_119 and features.dev_explorer_editor %}
     private static SFMDrawCanvasModel.CanvasGlyph lastGlyph(
             SFMDrawCanvasDocumentIndex index,
             int start,
@@ -3774,17 +3774,17 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
     }
 {% endif %}
 
-{% if features.java_symbols and features.editor_documents %}
+{% if features.dev_119 and features.dev_explorer_editor %}
     public void setSymbolHoverUnderline(Optional<SFMSymbolHoverIdentity.TextGlyphRange> range) {
         symbolHoverUnderline = Objects.requireNonNull(range, "range");
     }
 {% endif %}
 
-{% if features.release_review and features.editor_documents %}
+{% if features.dev_119 and features.dev_explorer_editor %}
     private ca.teamdman.sfm.client.screen.text_editor.SFMReviewSplitCanvas splitCanvas;
 {% endif %}
 
-{% if features.release_review and features.editor_documents %}
+{% if features.dev_119 and features.dev_explorer_editor %}
     public void setSplitDocument(ca.teamdman.sfm.client.review.release_review.SFMReleaseReviewSurfaceRuntime.SplitDocument document) {
         if (splitCanvas == null) {
             splitCanvas = new ca.teamdman.sfm.client.screen.text_editor.SFMReviewSplitCanvas(document, font);
@@ -3799,7 +3799,7 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
     }
 {% endif %}
 
-{% if features.release_review and features.editor_documents %}
+{% if features.dev_119 and features.dev_explorer_editor %}
     private void fitSplitCanvas() {
         double left = splitCanvas.contentLeft(), right = splitCanvas.contentRight();
         zoom = Mth.clamp(Math.min(1.0, Math.max(24, width - 48) / Math.max(1, right - left)), MIN_ZOOM, MAX_ZOOM);
@@ -3808,23 +3808,23 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
     }
 {% endif %}
 
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
     public void setDocumentDecorations(List<SFMTextDocumentDecoration> decorations) {
         documentDecorations = List.copyOf(Objects.requireNonNull(decorations, "decorations"));
-{% if features.release_review and features.editor_documents %}
+{% if features.dev_119 and features.dev_explorer_editor %}
         if (splitCanvas != null) splitCanvas.decorations(documentDecorations);
 {% endif %}
     }
 {% endif %}
 
     /** A generated diff uses exact original-source spans, never parses the diff as Java. */
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
     public void setSourceMappedSyntaxStyles(String exactText, List<SFMDrawCanvasRemoteSyntaxStyles.FormattingSpan> spans) {
         if (!pointerCoordinateText().equals(exactText)) {
             SFM.LOGGER.info("SFM_REVIEW_SURFACE_SYNTAX_REJECTED reason=document_changed spans={}", spans.size());
             return;
         }
-{% if features.release_review and features.editor_documents %}
+{% if features.dev_119 and features.dev_explorer_editor %}
         if (splitCanvas != null) splitCanvas.styles(spans);
 {% endif %}
         try {
@@ -3839,7 +3839,7 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
     }
 {% endif %}
 
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
     public List<SFMTextDocumentDecoration> documentDecorations() {
         return documentDecorations;
     }
@@ -3850,7 +3850,7 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
     }
 
     /** Exact pointer hit retained separately from the decoration's paint channels. */
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
     public record DocumentDecorationHit(
             SFMTextDocumentDecoration decoration,
             boolean gutterMarker
@@ -3867,9 +3867,9 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
      * can be presented as a deliberate choice instead of whichever happened
      * to paint last.
      */
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
     public List<DocumentDecorationHit> documentDecorationHitsAtScreen(double mouseX, double mouseY) {
-{% if features.release_review and features.editor_documents %}
+{% if features.dev_119 and features.dev_explorer_editor %}
         if (splitCanvas != null) return splitCanvas.hits(screenToCanvasX(mouseX), screenToCanvasY(mouseY))
                 .stream().map(hit -> new DocumentDecorationHit(hit.decoration(), hit.gutterMarker())).toList();
 {% endif %}
@@ -3909,7 +3909,7 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
     }
 {% endif %}
 
-{% if features.release_review and features.editor_documents %}
+{% if features.dev_119 and features.dev_explorer_editor %}
     public Optional<ca.teamdman.sfm.client.screen.text_editor.SFMReviewSplitCanvas.MetadataObject>
     reviewSurfaceMetadataAtScreen(double mouseX, double mouseY) {
         if (splitCanvas == null) return Optional.empty();
@@ -3920,7 +3920,7 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
     }
 {% endif %}
 
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
     private Optional<SFMTextDocumentPosition> contextTextPosition(
             SFMDrawCanvasModel.CanvasCursor cursor,
             SFMDrawCanvasDocumentIndex index,
@@ -3961,7 +3961,7 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
     }
 {% endif %}
 
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
 {% if targets.mc_1_21_1 %}
     private void renderExactDocumentSelections(GuiGraphics poseStack) {
 {% else %}
@@ -3997,9 +3997,9 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
     }
 {% endif %}
 
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
     private ca.teamdman.sfm.client.screen.text_editor.SFMTextCanvasGeometry exactSelectionGeometry(String text) {
-{% if features.canvas_indexed_document %}
+{% if features.dev_explorer_editor %}
         var index = model().documentIndex(font.width(" "), font.lineHeight);
 {% else %}
         var index = SFMDrawCanvasDocumentIndex.build(model().glyphs(), font.width(" "), font.lineHeight);
@@ -4015,7 +4015,7 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
     }
 {% endif %}
 
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
 {% if targets.mc_1_21_1 %}
     private void renderDocumentDecorationBackgrounds(GuiGraphics poseStack) {
 {% else %}
@@ -4034,7 +4034,7 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
     }
 {% endif %}
 
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
 {% if targets.mc_1_21_1 %}
     private void renderDocumentDecorationUnderlines(GuiGraphics poseStack) {
 {% else %}
@@ -4064,13 +4064,13 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
 {% endif %}
 
     /** Rendering and hit testing must address the same exact source, not reconstructed glyph text. */
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
     private List<TextHighlightRow> documentDecorationRows(SFMTextDocumentDecoration decoration) {
         return textHighlightCache.rows(pointerCoordinateText(), decoration.range());
     }
 {% endif %}
 
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
 {% if targets.mc_1_21_1 %}
     private void renderTextUnderlineRow(GuiGraphics poseStack, TextHighlightRow row, int colour) {
 {% else %}
@@ -4084,7 +4084,7 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
     }
 {% endif %}
 
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
     private void renderTextHighlightRow(
 {% if targets.mc_1_21_1 %}
             GuiGraphics poseStack,
@@ -4103,7 +4103,7 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
     }
 {% endif %}
 
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
     private CanvasRect screenBounds(TextHighlightRow row) {
         double canvasX = font.width(row.lineText().substring(0, row.startUtf16()));
         double canvasY = (double) row.line() * font.lineHeight;
@@ -4131,7 +4131,7 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
      * a trailing newline is valid and contributes no rectangle for that final
      * line.
      */
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
     static final class TextHighlightCache {
         private String text;
         private final java.util.Map<SFMTextDocumentRange, List<TextHighlightRow>> rows =
@@ -4168,7 +4168,7 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
     }
 {% endif %}
 
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
     static List<TextHighlightRow> textHighlightRows(String text, SFMTextDocumentRange range) {
         Objects.requireNonNull(text, "text");
         Objects.requireNonNull(range, "range").validateAgainst(text);
@@ -4193,7 +4193,7 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
     }
 {% endif %}
 
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
     private CanvasTextPoint canvasPoint(String text, SFMTextDocumentPosition position) {
         String line = lineText(text, position.line());
         int codePoints = line.codePointCount(0, line.length());
@@ -4205,7 +4205,7 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
     }
 {% endif %}
 
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
     private static String lineText(String text, int requestedLine) {
         int line = 0;
         int start = 0;
@@ -4225,7 +4225,7 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
     private record CanvasTextPoint(double x, double y) {
     }
 
-{% if features.editor_documents and features.editor_pointer_actions and features.canvas_cursor_projection %}
+{% if features.dev_explorer_editor and features.dev_119 %}
     private record PointerSelectionGesture(
             SFMTextEditorPointerSelection.Layout layout,
             long documentGeneration,
@@ -4243,14 +4243,14 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
 {% endif %}
 {% endcase %}
 
-{% if features.client_actions %}
+{% if features.dev_core %}
     @Override
 {% endif %}
     public boolean canSaveDocument() {
         return openContext != null;
     }
 
-{% if features.client_actions %}
+{% if features.dev_core %}
     @Override
 {% endif %}
     public void saveDocumentAndClose() {
@@ -4261,12 +4261,12 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4", "1.21.1" %}
 {% if features.inspection_workspace or targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% if features.editor_async_save %}
+{% if features.dev_119 %}
         if (openContext.asynchronousSave() && !openContext.readOnly()) {
             saveDocumentAsync(true);
         } else if (saveDocumentInternal().saved()) finishClose();
 {% else %}
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
         if (saveDocumentInternal().saved()) finishClose();
 {% else %}
         openContext.saveWriter().accept(getCurrentText());
@@ -4283,19 +4283,19 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
 {% endcase %}
     }
 
-{% if features.client_actions %}
+{% if features.dev_core %}
     @Override
 {% endif %}
     public void saveDocument() {
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4", "1.21.1" %}
 {% if features.inspection_workspace or targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% if features.editor_async_save %}
+{% if features.dev_119 %}
         if (openContext != null && openContext.asynchronousSave() && !openContext.readOnly()) {
             saveDocumentAsync(false);
         } else saveDocumentInternal();
 {% else %}
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
         saveDocumentInternal();
 {% else %}
         if (openContext != null) openContext.saveWriter().accept(getCurrentText());
@@ -4303,7 +4303,7 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
 {% endif %}
     }
 
-{% if features.editor_async_save %}
+{% if features.dev_119 %}
     private void saveDocumentAsync(boolean closeAfter) {
         saveDiagnostic = Optional.of(ca.teamdman.sfm.client.text_editor.SFMTextDocumentSaveSession.SAVING.getComponent());
         boolean submitted = asyncSave.submit(getCurrentText(), closeAfter, openContext::saveDocumentAsync,
@@ -4344,16 +4344,16 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "26.1.2" %}
 {% when "1.19.2", "1.19.4", "1.21.1" %}
 {% if features.inspection_workspace or targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% if features.editor_document_panels or features.editor_async_save %}
+{% if features.dev_explorer_editor or features.dev_119 %}
     @Override
 {% endif %}
     public void onDocumentHostClosed() {
-{% if features.editor_async_save %}
+{% if features.dev_119 %}
         asyncSave.detach();
 {% endif %}
     }
 
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
     private SFMTextDocumentSaveResult saveDocumentInternal() {
         if (openContext == null || openContext.readOnly()) {
             saveDiagnostic = Optional.empty();
@@ -4387,7 +4387,7 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
                 rendered,
                 24,
                 Math.max(2, height - 18),
-{% if features.editor_async_save %}
+{% if features.dev_119 %}
                 asyncSave.pending() ? 0xFFFFFF77 : 0xFFFF7777,
 {% else %}
                 0xFFFF7777,
@@ -4399,7 +4399,7 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
 {% else %}
 {% endif %}
 {% endcase %}
-{% if features.client_actions %}
+{% if features.dev_core %}
     @Override
 {% endif %}
     public void closeDocumentWithoutSaving() {
@@ -4448,10 +4448,10 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4", "1.21.1" %}
 {% if features.inspection_workspace or targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
         if (exactEditedRevision == model().contentRevision() && exactEditedText != null) return exactEditedText;
 {% endif %}
-{% if features.canvas_indexed_document %}
+{% if features.dev_explorer_editor %}
         return model().documentIndex(this.font.width(" "), this.font.lineHeight).projection().text();
 {% else %}
         return SFMDrawCanvasDocumentIndex.build(model().glyphs(), this.font.width(" "), this.font.lineHeight).projection().text();
@@ -4459,7 +4459,7 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
     }
 
     /** Exact current Text Editor V3 projection for controller-backed panel hosts. */
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
     public String currentDocumentText() {
         loadInitialContent();
         return getCurrentText();
@@ -4472,7 +4472,7 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
      * multi-cursor glyph selection, so controller and user presentations share
      * the same rendering/input surface.
      */
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
     public void checkoutDocument(
             String text,
             List<SFMTextDocumentRange> selectionRanges
@@ -4492,12 +4492,12 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
 {% endif %}
 
     /** Exact directional revision checkout used by the generic history host. */
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
     public void checkoutDocumentSelections(
             String text,
             List<SFMTextDocumentSelection> selections
     ) {
-{% if features.canvas_cursor_projection %}
+{% if features.dev_119 %}
         Objects.requireNonNull(text, "text");
         Objects.requireNonNull(selections, "selections");
         loadInitialContent();
@@ -4518,9 +4518,9 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
     }
 {% endif %}
 
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
     private void applyExactSelections(String text, List<SFMTextDocumentSelection> selections) {
-{% if features.canvas_cursor_projection %}
+{% if features.dev_119 %}
         var geometry = exactSelectionGeometry(text);
         SFMTextDocumentSelection.validateAllAgainst(text, selections);
         if (selections.stream().filter(SFMTextDocumentSelection::primary).count() > 1
@@ -4549,21 +4549,21 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
 {% endif %}
 
     /** Immutable worker input; generation/cursor checks reject results after a user edit or move. */
-{% if features.editor_search and features.editor_documents %}
+{% if features.dev_119 and features.dev_explorer_editor %}
     public record MatchSelectionCapture(String text, long documentGeneration, long modelRevision,
                                         long cursorFingerprint, List<SFMTextDocumentSelection> selections) {
         public MatchSelectionCapture { selections = List.copyOf(selections); }
     }
 {% endif %}
-{% if features.editor_search and features.editor_documents %}
+{% if features.dev_119 and features.dev_explorer_editor %}
     public MatchSelectionCapture captureMatchSelection() {
         return new MatchSelectionCapture(pointerCoordinateText(), documentGeneration, model().contentRevision(),
                 cursorFingerprint(), exactDocumentSelections().orElse(List.of()));
     }
 {% endif %}
-{% if features.editor_search and features.editor_documents %}
+{% if features.dev_119 and features.dev_explorer_editor %}
     public boolean applyMatchSelection(MatchSelectionCapture capture, List<SFMTextDocumentSelection> selections) {
-{% if features.canvas_cursor_projection %}
+{% if features.dev_119 %}
         if (capture.documentGeneration() != documentGeneration || capture.modelRevision() != model().contentRevision()
                 || capture.cursorFingerprint() != cursorFingerprint() || !capture.text().equals(pointerCoordinateText())) return false;
         applyExactSelections(capture.text(), selections);
@@ -4575,14 +4575,14 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
 {% endif %}
 
     /** Exact selection witness remains valid until content or cursors change. */
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
     public Optional<List<SFMTextDocumentSelection>> exactDocumentSelections() {
         return currentExactDocumentSelectionPublication()
                 .map(SFMExactDocumentSelectionPublication::selections);
     }
 {% endif %}
 
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
     static SFMTextDocumentSelection entireDocumentSelection(String text) {
         return new SFMTextDocumentSelection("document-all",
                 SFMContextTextCoordinates.atUtf16Offset(text, 0),
@@ -4590,7 +4590,7 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
     }
 {% endif %}
 
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
     public Optional<Component> exactDocumentSelectionsDiagnostic() {
         return exactDocumentSelectionState.diagnostic()
                 .map(diagnostic -> Component.literal(
@@ -4600,7 +4600,7 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
     }
 {% endif %}
 
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
     private void publishExactDocumentSelections(
             String coordinateText,
             List<SFMTextDocumentSelection> selections
@@ -4622,7 +4622,7 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
     }
 {% endif %}
 
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
     private Optional<SFMExactDocumentSelectionPublication> currentExactDocumentSelectionPublication() {
         Optional<SFMExactDocumentSelectionPublication> publication = exactDocumentSelectionState.publication();
         if (publication.isEmpty()) return Optional.empty();
@@ -4649,7 +4649,7 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
     }
 {% endif %}
 
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
     private String exactDocumentAddress() {
         if (openContext != null) {
             Optional<String> addressed = openContext.documentSnapshot()
@@ -4661,7 +4661,7 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
     }
 {% endif %}
 
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
     private void suspendExactDocumentSelections(
             SFMExactDocumentSelectionPublication.DiagnosticCode code,
             String message
@@ -4671,7 +4671,7 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
     }
 {% endif %}
 
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
     private void logExactDocumentSelectionDiagnostic(
             SFMExactDocumentSelectionPublication.Diagnostic diagnostic
     ) {
@@ -4729,7 +4729,7 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
         SFMDrawCanvasDocumentIndex.Viewport viewport = new SFMDrawCanvasDocumentIndex.Viewport(
                 minimumX, minimumY, maximumX, maximumY
         );
-{% if features.canvas_indexed_document %}
+{% if features.dev_explorer_editor %}
         SFMDrawCanvasDocumentIndex.VisibleSlice slice = model()
                 .documentIndex(spaceWidth, lineHeight)
 {% else %}
@@ -5057,7 +5057,7 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
 {% endif %}
     }
 
-{% if features.java_symbols and features.editor_documents %}
+{% if features.dev_119 and features.dev_explorer_editor %}
     private void renderSymbolHoverUnderline(
 {% if targets.mc_1_21_1 %}
             GuiGraphics poseStack,
@@ -5068,7 +5068,7 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
     ) {
         if (symbolHoverUnderline.isEmpty()) return;
         SFMSymbolHoverIdentity.TextGlyphRange range = symbolHoverUnderline.orElseThrow();
-{% if features.canvas_indexed_document %}
+{% if features.dev_explorer_editor %}
         SFMDrawCanvasDocumentIndex index = model()
                 .documentIndex(this.font.width(" "),
                 this.font.lineHeight);
@@ -6060,7 +6060,7 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
         return false;
 {% when "1.19.2", "1.19.4", "1.21.1" %}
 {% if features.inspection_workspace or targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% if features.canvas_indexed_document %}
+{% if features.dev_explorer_editor %}
         return sourceModel.documentIndex(this.font.width(" "), this.font.lineHeight)
 {% else %}
         return SFMDrawCanvasDocumentIndex.build(sourceModel.glyphs(), this.font.width(" "), this.font.lineHeight)
@@ -6131,7 +6131,7 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "26.1.2" %}
 {% when "1.19.2", "1.19.4", "1.21.1" %}
 {% if features.inspection_workspace or targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
         if (replaceExactSelectionText("\n", false)) return;
 {% endif %}
 {% else %}
@@ -6163,7 +6163,7 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "26.1.2" %}
 {% when "1.19.2", "1.19.4", "1.21.1" %}
 {% if features.inspection_workspace or targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
         if (replaceExactSelectionText(clipboardContents, false)) return;
 {% endif %}
 {% else %}
@@ -6188,7 +6188,7 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
             Minecraft.getInstance().keyboardHandler.setClipboard(model().copyableText(this.font.width(" "), this.font.lineHeight));
 {% when "1.19.2", "1.19.4", "1.21.1" %}
 {% if features.inspection_workspace or targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
     private void rememberHistoryLayout(String text) {
         if (text.length() > 32768) return;
         historyLayouts.remove(text);
@@ -6200,7 +6200,7 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
 {% endif %}
 
     /** True means handled, including a refused edit. Never fall through and insert after a refusal. */
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
     private boolean replaceExactSelectionText(String replacement, boolean requireNonEmpty) {
         var publication = currentExactDocumentSelectionPublication();
         if (publication.isEmpty() || publication.orElseThrow().selections().isEmpty()) return false;
@@ -6208,7 +6208,7 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
         if (requireNonEmpty && exact.selections().stream().allMatch(SFMTextDocumentSelection::collapsed)) return false;
         try {
             var edit = ca.teamdman.sfm.client.screen.text_editor.SFMTextCanvasEdit.replace(exact.coordinateText(),
-{% if features.canvas_indexed_document %}
+{% if features.dev_explorer_editor %}
                     model().documentIndex(font.width(" "), font.lineHeight), exact.selections(), replacement,
 {% else %}
                     SFMDrawCanvasDocumentIndex.build(model().glyphs(), font.width(" "), font.lineHeight), exact.selections(), replacement,
@@ -6231,14 +6231,14 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
 {% endif %}
 
     private void documentChanged() {
-{% if features.editor_documents and features.editor_pointer_actions and features.canvas_cursor_projection %}
+{% if features.dev_explorer_editor and features.dev_119 %}
         pointerSelectionGesture = null;
 {% endif %}
         documentGeneration = incrementGeneration(documentGeneration);
         clearRemoteSyntaxStyles();
         syntaxPresentationEvidence = Optional.empty();
         refreshLocalSyntaxColours();
-{% if features.syntax_languages and features.editor_documents %}
+{% if features.dev_explorer_editor %}
         requestRemoteSyntaxStyles();
 {% endif %}
     }
@@ -6246,10 +6246,10 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
     private void refreshLocalSyntaxColours() {
         long startedNanos = System.nanoTime();
         try {
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
             if (!documentLanguage().usesLocalSfmlHighlighting()) {
                 localSyntaxColours = Map.of();
-{% if features.syntax_languages %}
+{% if features.dev_explorer_editor %}
                 if (ca.teamdman.sfm.client.syntax.SFMLocalLexicalStyles.supports(documentLanguage().id())) {
                     String text = pointerCoordinateText();
                     var spans = ca.teamdman.sfm.client.syntax.SFMLocalLexicalStyles.highlight(documentLanguage().id(), text);
@@ -6270,7 +6270,7 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
         }
     }
 
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
     private SFMTextDocumentLanguage documentLanguage() {
         return openContext == null
                 ? SFMTextDocumentLanguage.sfml()
@@ -6280,7 +6280,7 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
     }
 {% endif %}
 
-{% if features.syntax_languages and features.editor_documents %}
+{% if features.dev_explorer_editor %}
     private void ensureRemoteSyntaxHighlighting() {
         if (documentLanguage().remoteWorkerLanguage().isEmpty()) {
             if (documentLanguage().highlighting() == SFMTextDocumentLanguage.Highlighting.NEUTRAL
@@ -6297,13 +6297,13 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
                     this::publishRemoteSyntaxFailure
             );
         }
-{% if features.syntax_languages and features.editor_documents %}
+{% if features.dev_explorer_editor %}
         requestRemoteSyntaxStyles();
 {% endif %}
     }
 {% endif %}
 
-{% if features.syntax_languages and features.editor_documents %}
+{% if features.dev_explorer_editor %}
     private void requestRemoteSyntaxStyles() {
         Optional<String> remoteLanguage = documentLanguage().remoteWorkerLanguage();
         if (remoteLanguage.isEmpty() || syntaxSession == null
@@ -6321,7 +6321,7 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
     }
 {% endif %}
 
-{% if features.syntax_languages and features.editor_documents %}
+{% if features.dev_explorer_editor %}
     private void publishRemoteSyntaxStyles(SFMTextEditorSyntaxSession.Publication publication) {
         if (syntaxSession == null
                 || publication.request().originGeneration() != documentGeneration
@@ -6384,7 +6384,7 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
     }
 {% endif %}
 
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
     private void publishRemoteSyntaxFailure(Throwable failure) {
         clearRemoteSyntaxStyles();
         syntaxPresentationEvidence = Optional.empty();
@@ -6458,7 +6458,7 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
 
     @Override
     public void removed() {
-{% if features.syntax_languages and features.editor_documents %}
+{% if features.dev_explorer_editor %}
         if (syntaxSession != null) {
             syntaxSession.close();
             syntaxSession = null;
@@ -6469,14 +6469,14 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
     }
 
     private void copyCanvasTextToClipboard() {
-{% if features.release_review and features.editor_documents %}
+{% if features.dev_119 and features.dev_explorer_editor %}
         if (splitCanvas != null) {
             copyCanvasText(splitCanvas.selection().text());
             return;
         }
 {% endif %}
         try {
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
             var exact = currentExactDocumentSelectionPublication();
             if (exact.isPresent()) {
                 var publication = exact.orElseThrow();
@@ -6512,7 +6512,7 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
     private static void copyCanvasText(String text) {
         Minecraft minecraft = Minecraft.getInstance();
         minecraft.keyboardHandler.setClipboard(text);
-{% if features.workspace_notifications %}
+{% if features.dev_119 %}
         if (!text.isEmpty() && minecraft.screen instanceof
                 ca.teamdman.sfm.client.screen.workspace.SFMScreenMultiplexer workspace) {
             workspace.showClipboardCopyConfirmation(TEXT_EDITOR_V3_COPIED_SELECTION.getComponent());
@@ -7687,7 +7687,7 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
         }
     }
 
-{% if features.java_symbols and features.editor_documents %}
+{% if features.dev_119 and features.dev_explorer_editor %}
     public record SymbolHit(
             SFMSymbolHoverIdentity.TextGlyphRange range,
             int glyphOrdinal,
@@ -7738,7 +7738,7 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
     }
 {% endif %}
 
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
     public record SpatialLayoutSnapshot(
             SFMDrawCanvasDocumentIndex index,
             int lineHeight,
@@ -7833,7 +7833,7 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "26.1.2" %}
 {% when "1.19.2", "1.19.4", "1.21.1" %}
 {% if features.inspection_workspace or targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
     record TextHighlightRow(
             int line,
             String lineText,

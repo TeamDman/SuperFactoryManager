@@ -1,5 +1,5 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.context_actions and features.editor_documents and features.java_symbols %}
+{% project_file_if features.dev_119 and features.dev_explorer_editor %}
 package ca.teamdman.sfm.client.context;
 
 import ca.teamdman.sfm.client.action.SFMFindReferencesAction;
@@ -100,8 +100,8 @@ public final class SFMJavaSymbolContextActionProvider implements SFMContextActio
             SFMContextDocumentProjection document,
             SFMSymbolInspectionSnapshot.CapturedPoint point
     ) {
-{% if features.workspace_focus_tracking or features.workspace_panel_actions or features.workspace_panel_reopening or features.workspace_toast_path_actions %}
-{% if features.workspace_focus_tracking or features.workspace_panel_actions or features.workspace_panel_reopening or features.workspace_notifications %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
         if (!(request.actionContext().originatingHost() instanceof SFMScreenMultiplexer workspace)
                 || request.actionContext().originatingPanelId() == null
                 || !(workspace.panelInstance(request.actionContext().originatingPanelId())

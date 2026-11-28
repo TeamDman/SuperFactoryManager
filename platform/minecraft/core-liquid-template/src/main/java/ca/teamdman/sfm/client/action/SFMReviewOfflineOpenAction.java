@@ -1,5 +1,5 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_actions and features.release_review %}
+{% project_file_if features.dev_core and features.dev_119 %}
 package ca.teamdman.sfm.client.action;
 
 import ca.teamdman.sfm.client.explorer.SFMExplorerRuntime;
@@ -8,7 +8,7 @@ import ca.teamdman.sfm.client.explorer.SFMPathExpression;
 import ca.teamdman.sfm.client.explorer.lazy.SFMInMemoryTextExplorerResolver;
 import ca.teamdman.sfm.client.review.release_review.SFMReleaseReviewLedgerV3Codec;
 import ca.teamdman.sfm.client.review.release_review.SFMReviewOfflineExplorerTree;
-{% if features.workspace_panel_actions and features.workspace_stack_controls %}
+{% if features.dev_119 and features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.screen.explorer.SFMExplorerPanel;
 {% endif %}
 import com.mojang.brigadier.arguments.StringArgumentType;
@@ -39,7 +39,7 @@ public final class SFMReviewOfflineOpenAction implements SFMClientAction<SFMClie
     @Override public Component title() { return Component.literal("Open retained review evidence (offline)"); }
     @Override public Component description() { return Component.literal("Read embedded comments and evidence only; current release coverage is unavailable"); }
     @Override public SFMClientActionRequirement<SFMClientActionContext> requirement() {
-{% if features.workspace_panel_actions and features.workspace_stack_controls %}
+{% if features.dev_119 and features.dev_explorer_editor %}
         return context -> context.originatingHostIsCurrent().getAsBoolean()
                 ? SFMClientActionAvailability.available(context)
                 : SFMClientActionAvailability.unavailable(Component.literal("The originating screen is no longer open"));
@@ -53,7 +53,7 @@ public final class SFMReviewOfflineOpenAction implements SFMClientAction<SFMClie
                 .executes(this::invoke));
     }
     @Override public int execute(SFMClientActionContext target, CommandContext<SFMClientActionSource> context) {
-{% if features.workspace_panel_actions and features.workspace_stack_controls %}
+{% if features.dev_119 and features.dev_explorer_editor %}
         Path path = Path.of(StringArgumentType.getString(context, "review_file")).toAbsolutePath().normalize();
         if (!BUSY.compareAndSet(false, true)) {
             context.getSource().sendFeedback(Component.literal("An offline evidence read is already running")); return 0;

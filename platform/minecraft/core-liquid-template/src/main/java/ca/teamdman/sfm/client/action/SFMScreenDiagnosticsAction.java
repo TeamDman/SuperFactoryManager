@@ -1,10 +1,10 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_actions and features.editor_overlay_push and features.screen_diagnostics %}
-{% project_file_if features.workspace_panel_actions %}
+{% project_file_if features.dev_core %}
+{% project_file_if features.dev_119 %}
 package ca.teamdman.sfm.client.action;
 
 import ca.teamdman.sfm.SFM;
-{% if features.client_overlay_scenes %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.overlay.scene.SFMClientOverlayRuntime;
 {% endif %}
 import ca.teamdman.sfm.client.registry.SFMTextEditors;
@@ -105,7 +105,7 @@ public final class SFMScreenDiagnosticsAction implements SFMClientAction<SFMClie
         lines.add("minecraft.level.present: " + (minecraft.level != null));
         lines.add("minecraft.player.present: " + (minecraft.player != null));
 
-{% if features.client_overlay_scenes %}
+{% if features.dev_119 %}
         SFMClientOverlayRuntime.RuntimeSnapshot overlays = SFMClientOverlayRuntime.get().snapshot();
         lines.add("sfm-overlays.schema: " + overlays.scene().schema());
         lines.add("sfm-overlays.revision: " + overlays.scene().revision());

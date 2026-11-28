@@ -1,4 +1,4 @@
-{% project_file_if features.font_render_surface_audit %}
+{% project_file_if features.dev_core %}
 # Version-independent source-name policy for direct Minecraft text rendering.
 #
 # The rule file deliberately uses deobfuscated Java source names.  It is shared verbatim by all

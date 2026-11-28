@@ -1,19 +1,19 @@
-{% project_file_if features.keyboard_profiles %}
+{% project_file_if features.dev_core %}
 package ca.teamdman.sfm.client.screen;
 
 import ca.teamdman.sfm.client.action.SFMClientActionContext;
 import ca.teamdman.sfm.client.keybinding.SFMKeyBinding;
-{% if features.keybinding_settings %}
+{% if features.dev_119 %}
 {% else %}
 import ca.teamdman.sfm.client.keybinding.SFMKeyBindingDisplay;
 {% endif %}
 import ca.teamdman.sfm.client.keybinding.SFMKeyBindingService;
-{% if features.keybinding_settings %}
+{% if features.dev_119 %}
 {% else %}
 import ca.teamdman.sfm.client.keybinding.SFMKeyModifier;
 {% endif %}
 import ca.teamdman.sfm.client.keybinding.SFMKeySequence;
-{% if features.keybinding_settings %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.keybinding.SFMKeySequenceCapture;
 {% else %}
 import ca.teamdman.sfm.client.keybinding.SFMKeyStroke;
@@ -25,7 +25,7 @@ import ca.teamdman.sfm.client.registry.SFMKeyboardUsageSituations;
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1", "26.1.2" %}
 {% endcase %}
 import ca.teamdman.sfm.client.screen.widget.SFMButtonBuilder;
-{% if features.keybinding_settings %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.screen.widget.SFMKeycapRenderer;
 import ca.teamdman.sfm.client.screen.widget.SFMKeySequenceCaptureWidget;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -52,7 +52,7 @@ import net.minecraft.resources.Identifier;
 {% endcase %}
 import org.lwjgl.glfw.GLFW;
 
-{% if features.keybinding_settings %}
+{% if features.dev_119 %}
 {% else %}
 import java.util.ArrayList;
 import java.util.EnumSet;
@@ -62,7 +62,7 @@ import java.util.UUID;
 
 public final class SFMKeyBindingDetailsScreen extends Screen {
     private final Screen parent;
-{% if features.keybinding_settings %}
+{% if features.dev_119 %}
     private final ResourceLocation actionId;
     private final SFMKeySequenceCapture capture = new SFMKeySequenceCapture();
     private SFMKeySequenceCaptureWidget captureWidget;
@@ -81,7 +81,7 @@ public final class SFMKeyBindingDetailsScreen extends Screen {
     private boolean recording;
     private String replacingBindingId;
     private String replacingCommandDraft;
-{% if features.keybinding_settings %}
+{% if features.dev_119 %}
     private ResourceLocation selectedSituationId = SFMKeyboardUsageSituations.GLOBAL;
 {% else %}
 {% endif %}
@@ -114,14 +114,14 @@ public final class SFMKeyBindingDetailsScreen extends Screen {
                     .setSize(56, 20)
                     .setText(Component.literal("Edit"))
                     .setOnPress(button -> {
-{% if features.keybinding_settings %}
+{% if features.dev_119 %}
                         beginRecording();
 {% else %}
                         recording = true;
 {% endif %}
                         replacingBindingId = binding.bindingId();
                         replacingCommandDraft = binding.commandDraft();
-{% if features.keybinding_settings %}
+{% if features.dev_119 %}
                         selectedSituationId = binding.situationId();
 {% else %}
                         captured.clear();
@@ -149,7 +149,7 @@ public final class SFMKeyBindingDetailsScreen extends Screen {
                     .build());
             y += 26;
         }
-{% if features.keybinding_settings %}
+{% if features.dev_119 %}
         for (SFMKeyBinding binding : SFMKeyBindingService.INSTANCE.tombstonedBuiltInsForAction(actionId)) {
             addRenderableWidget(new SFMButtonBuilder()
                     .setPosition(left + 304, y)
@@ -169,14 +169,14 @@ public final class SFMKeyBindingDetailsScreen extends Screen {
                 .setSize(150, 20)
                 .setText(Component.literal("Add key sequence"))
                 .setOnPress(button -> {
-{% if features.keybinding_settings %}
+{% if features.dev_119 %}
                     beginRecording();
 {% else %}
                     recording = true;
 {% endif %}
                     replacingBindingId = null;
                     replacingCommandDraft = null;
-{% if features.keybinding_settings %}
+{% if features.dev_119 %}
                     selectedSituationId = SFMKeyboardUsageSituations.GLOBAL;
 {% else %}
                     captured.clear();
@@ -185,7 +185,7 @@ public final class SFMKeyBindingDetailsScreen extends Screen {
                 })
                 .build());
         addRenderableWidget(new SFMButtonBuilder()
-{% if features.keybinding_settings %}
+{% if features.dev_119 %}
                 .setPosition(left + 158, Math.min(height - 52, y + 6))
                 .setSize(150, 20)
                 .setText(scopeLabel())
@@ -202,7 +202,7 @@ public final class SFMKeyBindingDetailsScreen extends Screen {
                 .setText(CommonComponents.GUI_DONE)
                 .setOnPress(button -> onClose())
                 .build());
-{% if features.keybinding_settings %}
+{% if features.dev_119 %}
         captureWidget = addRenderableWidget(new SFMKeySequenceCaptureWidget(
                 font,
                 left,
@@ -239,7 +239,7 @@ public final class SFMKeyBindingDetailsScreen extends Screen {
     }
 
     @Override
-{% if features.keybinding_settings %}
+{% if features.dev_119 %}
     public void render(PoseStack poseStack, int mouseX, int mouseY, float partialTick) {
         renderBackground(poseStack);
         var action = SFMClientActions.registry().get(actionId);
@@ -268,7 +268,7 @@ public final class SFMKeyBindingDetailsScreen extends Screen {
 {% endif %}
         if (action == null) return;
         int left = width / 2 - 190;
-{% if features.keybinding_settings %}
+{% if features.dev_119 %}
         SFMFontUtils.draw(poseStack, font, action.title().copy().withStyle(ChatFormatting.BOLD), left, 18, 0xFFFFFFFF, false);
         SFMFontUtils.draw(poseStack, font, actionId.toString(), left, 34, 0xFF80D8FF, false);
         SFMFontUtils.draw(poseStack, font, action.description(), left, 52, 0xFFCCCCCC, false);
@@ -281,7 +281,7 @@ public final class SFMKeyBindingDetailsScreen extends Screen {
         Component status = availability.isAvailable()
                 ? Component.literal("Available").withStyle(ChatFormatting.GREEN)
                 : Component.literal("Unavailable: ").append(availability.unavailableReason()).withStyle(ChatFormatting.RED);
-{% if features.keybinding_settings %}
+{% if features.dev_119 %}
         SFMFontUtils.draw(poseStack, font, status, left, 72, 0xFFFFFFFF, false);
         SFMFontUtils.draw(poseStack, font, "Key sequences", left, 94, 0xFFFFFFFF, false);
 {% else %}
@@ -290,7 +290,7 @@ public final class SFMKeyBindingDetailsScreen extends Screen {
 {% endif %}
         int y = 118;
         List<SFMKeyBinding> bindings = SFMKeyBindingService.INSTANCE.bindingsForAction(actionId);
-{% if features.keybinding_settings %}
+{% if features.dev_119 %}
         List<SFMKeyBinding> tombstones = SFMKeyBindingService.INSTANCE.tombstonedBuiltInsForAction(actionId);
         if (bindings.isEmpty() && tombstones.isEmpty()) {
             SFMFontUtils.draw(poseStack, font, "No bindings", left, y, 0xFF999999, false);
@@ -300,13 +300,13 @@ public final class SFMKeyBindingDetailsScreen extends Screen {
 {% endif %}
         } else {
             for (SFMKeyBinding binding : bindings) {
-{% if features.keybinding_settings %}
+{% if features.dev_119 %}
 {% else %}
                 String text = SFMKeyBindingDisplay.format(binding.sequence());
                 if (!binding.enabled()) text += " (disabled)";
 {% endif %}
                 boolean conflict = !SFMKeyBindingService.INSTANCE.profile().conflictsWith(binding).isEmpty();
-{% if features.keybinding_settings %}
+{% if features.dev_119 %}
                 int keycapsWidth = SFMKeycapRenderer.draw(
                         poseStack,
 {% else %}
@@ -315,14 +315,14 @@ public final class SFMKeyBindingDetailsScreen extends Screen {
                         graphics,
 {% endif %}
                         font,
-{% if features.keybinding_settings %}
+{% if features.dev_119 %}
                         binding.sequence(),
 {% else %}
                         text,
 {% endif %}
                         left,
                         y,
-{% if features.keybinding_settings %}
+{% if features.dev_119 %}
                         conflict || !binding.enabled() ? 100 : 168,
                         binding.enabled()
 {% else %}
@@ -330,7 +330,7 @@ public final class SFMKeyBindingDetailsScreen extends Screen {
                         false
 {% endif %}
                 );
-{% if features.keybinding_settings %}
+{% if features.dev_119 %}
                 String state = conflict ? "CONFLICT" : binding.enabled() ? "" : "disabled";
                 if (!state.isEmpty()) {
                     SFMFontUtils.draw(poseStack, font, state, left + keycapsWidth + 5, y,
@@ -346,7 +346,7 @@ public final class SFMKeyBindingDetailsScreen extends Screen {
                 y += 26;
             }
         }
-{% if features.keybinding_settings %}
+{% if features.dev_119 %}
         for (SFMKeyBinding binding : tombstones) {
             int keycapsWidth = SFMKeycapRenderer.draw(
                     poseStack, font, binding.sequence(), left, y, 100, false);
@@ -374,7 +374,7 @@ public final class SFMKeyBindingDetailsScreen extends Screen {
 {% endcase %}
 {% endif %}
         }
-{% if features.keybinding_settings %}
+{% if features.dev_119 %}
         if (recording) SFMFontUtils.draw(poseStack, font,
                 "Scope: " + scopeDisplay(selectedSituationId) + "  |  Enter saves  |  Esc x3 cancels",
                 left, height - 96, 0xFFFFFF55, false);
@@ -412,7 +412,7 @@ public final class SFMKeyBindingDetailsScreen extends Screen {
 {% endcase %}
         }
         if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
-{% if features.keybinding_settings %}
+{% if features.dev_119 %}
             if (recording) return captureWidget.keyPressed(keyCode, scanCode, modifiers);
             onClose();
 {% else %}
@@ -425,7 +425,7 @@ public final class SFMKeyBindingDetailsScreen extends Screen {
             return true;
         }
         if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
-{% if features.keybinding_settings %}
+{% if features.dev_119 %}
             if (captureWidget.hasFocusedToken()) return captureWidget.keyPressed(keyCode, scanCode, modifiers);
             capture.commitPendingEscapes();
             if (!capture.strokes().isEmpty()) saveCaptured();
@@ -434,7 +434,7 @@ public final class SFMKeyBindingDetailsScreen extends Screen {
 {% endif %}
             return true;
         }
-{% if features.keybinding_settings %}
+{% if features.dev_119 %}
         return captureWidget.keyPressed(keyCode, scanCode, modifiers);
 {% else %}
         if (isModifierKey(keyCode)) return true;
@@ -450,13 +450,13 @@ public final class SFMKeyBindingDetailsScreen extends Screen {
     }
 
     public void beginRecordingForAutomation() {
-{% if features.keybinding_settings %}
+{% if features.dev_119 %}
         beginRecording();
 {% else %}
         recording = true;
 {% endif %}
         replacingBindingId = null;
-{% if features.keybinding_settings %}
+{% if features.dev_119 %}
 {% else %}
         captured.clear();
         SFMKeyBindingService.INSTANCE.setDispatchSuspended(true);
@@ -481,7 +481,7 @@ public final class SFMKeyBindingDetailsScreen extends Screen {
                 id,
                 actionId.toString(),
                 commandDraft,
-{% if features.keybinding_settings %}
+{% if features.dev_119 %}
                 selectedSituationId,
                 new SFMKeySequence(capture.strokes()),
 {% else %}
@@ -498,7 +498,7 @@ public final class SFMKeyBindingDetailsScreen extends Screen {
         reopen();
     }
 
-{% if features.keybinding_settings %}
+{% if features.dev_119 %}
     private void beginRecording() {
         recording = true;
         capture.clear();
@@ -514,7 +514,7 @@ public final class SFMKeyBindingDetailsScreen extends Screen {
 {% endif %}
     }
 
-{% if features.keybinding_settings %}
+{% if features.dev_119 %}
     private void cancelRecording() {
         recording = false;
         replacingBindingId = null;
@@ -534,7 +534,7 @@ public final class SFMKeyBindingDetailsScreen extends Screen {
 {% endif %}
     }
 
-{% if features.keybinding_settings %}
+{% if features.dev_119 %}
     private void cycleSituation() {
         List<ResourceLocation> ids = SFMKeyBindingService.INSTANCE.situationIds();
         if (ids.isEmpty()) return;
@@ -550,7 +550,7 @@ public final class SFMKeyBindingDetailsScreen extends Screen {
         return result;
 {% endif %}
     }
-{% if features.keybinding_settings %}
+{% if features.dev_119 %}
 
     private Component scopeLabel() {
         return Component.literal("Scope: " + scopeName(selectedSituationId));

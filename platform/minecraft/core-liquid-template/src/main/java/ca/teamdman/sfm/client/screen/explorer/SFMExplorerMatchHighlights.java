@@ -1,11 +1,11 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 or targets.mc_1_21_1 %}
-{% project_file_if features.explorer_search or targets.mc_1_21_1 %}
+{% project_file_if features.dev_explorer_editor or targets.mc_1_21_1 %}
 {% project_file_if features.inspection_workspace or !targets.mc_1_21_1 %}
 package ca.teamdman.sfm.client.screen.explorer;
 
 import ca.teamdman.sfm.client.explorer.lazy.SFMExplorerEntryMatch;
 import ca.teamdman.sfm.client.search.SFMTextMatcher;
-{% if features.client_theme %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.theme.SFMClientTheme;
 import ca.teamdman.sfm.client.theme.SFMColourRole;
 {% endif %}
@@ -86,7 +86,7 @@ final class SFMExplorerMatchHighlights {
         return List.copyOf(result);
     }
 
-{% if features.client_theme %}
+{% if features.dev_core %}
     static int background(Membership membership, SFMClientTheme theme, int under) {
         int overlay = theme.colour(switch (membership) {
             case FIND -> SFMColourRole.SEARCH_FIND;
@@ -102,7 +102,7 @@ final class SFMExplorerMatchHighlights {
     }
 
 {% endif %}
-{% if features.workspace_panels %}
+{% if features.dev_core %}
     static int foreground(int background) {
         return ca.teamdman.sfm.client.screen.workspace.diagnostic.SFMSizeDisplayGeometry.accessibleTextColour(background);
     }

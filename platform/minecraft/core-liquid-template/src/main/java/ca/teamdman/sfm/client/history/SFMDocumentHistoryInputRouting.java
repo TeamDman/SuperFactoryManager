@@ -1,9 +1,9 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 or targets.mc_1_21_1 %}
 {% project_file_if features.inspection_workspace or !targets.mc_1_21_1 %}
-{% project_file_if features.document_history or features.single_line_input or targets.mc_1_21_1 %}
+{% project_file_if features.dev_119 or features.dev_explorer_editor or targets.mc_1_21_1 %}
 package ca.teamdman.sfm.client.history;
 
-{% if features.workspace_panels %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.screen.workspace.SFMScreenMultiplexer;
 {% endif %}
 import net.minecraft.client.gui.screens.Screen;
@@ -17,7 +17,7 @@ public final class SFMDocumentHistoryInputRouting {
 
     public static Optional<SFMDocumentHistoryInputTarget> resolve(Screen screen) {
         if (screen instanceof SFMDocumentHistoryInputTarget direct) return Optional.of(direct);
-{% if features.workspace_panels %}
+{% if features.dev_core %}
         if (screen instanceof SFMScreenMultiplexer workspace
                 && workspace.focusedPanelInstance() instanceof SFMDocumentHistoryInputTarget focused) {
             return Optional.of(focused);

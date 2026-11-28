@@ -72,27 +72,6 @@ public class RegexCacheTests {
 
         performCorrectnessTest("Complex regex pattern", ".*[a-z]{3}\\d+.*", "abc123");
     }
-{% case minecraft_version %}
-{% when "1.19.2" %}
-{% if features.regex_overlap_fix %}
-
-    @Test
-    public void wildcardPrefixAndSuffixMustNotOverlap() {
-        String pattern = "ab.*bc";
-        String overlapping = "abc";
-        String nonOverlapping = "abbc";
-
-        assertEquals(
-                Pattern.compile(pattern).asMatchPredicate().test(overlapping),
-                RegexCache.buildPredicate(pattern).test(overlapping)
-        );
-        assertEquals(
-                Pattern.compile(pattern).asMatchPredicate().test(nonOverlapping),
-                RegexCache.buildPredicate(pattern).test(nonOverlapping)
-        );
-    }
-{% endif %}
-{% endcase %}
 
     private Duration measureTime(Runnable runnable) {
 

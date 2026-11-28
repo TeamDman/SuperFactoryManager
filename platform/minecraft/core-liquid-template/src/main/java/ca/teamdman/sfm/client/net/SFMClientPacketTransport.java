@@ -1,5 +1,5 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.packet_transport_private %}
+{% project_file_if features.dev_119 %}
 package ca.teamdman.sfm.client.net;
 
 import ca.teamdman.sfm.common.net.SFMPacketEffectGate;
@@ -13,7 +13,7 @@ import ca.teamdman.sfm.common.value.SFMValue;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.server.IntegratedServer;
-{% if features.client_program_consent %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.program.ClientProgramIdentity;
 import java.util.Optional;
 {% endif %}
@@ -39,7 +39,7 @@ public final class SFMClientPacketTransport {
             SFMPacketInventoryAddress target,
             SFMValue value
     ) {
-{% if features.client_program_consent %}
+{% if features.dev_119 %}
         return sendInsertion(target, value, Optional.empty());
     }
 
@@ -47,7 +47,7 @@ public final class SFMClientPacketTransport {
                                         Optional<ClientProgramIdentity> caller) {
 {% endif %}
         if (!effectsAllowed(Minecraft.getInstance())) {
-{% if features.multiplayer_packets %}
+{% if features.dev_119 %}
             return SFMMultiplayerClientRuntime.sendInsertion(target, value, caller);
 {% else %}
             return false;
@@ -59,7 +59,7 @@ public final class SFMClientPacketTransport {
 
     /** The local optimistic check; the server independently rechecks before mutation. */
     public static boolean effectsAllowedNow() {
-{% if features.multiplayer_packets %}
+{% if features.dev_119 %}
         return effectsAllowed(Minecraft.getInstance()) || SFMMultiplayerClientRuntime.available();
 {% else %}
         return effectsAllowed(Minecraft.getInstance());

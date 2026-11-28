@@ -7,14 +7,14 @@ import java.util.Objects;
 public record Interval(
         int ticks,
         IntervalAlignment alignment,
-{% if features.sfml_worded_intervals %}
+{% if features.dev_119 %}
         int offset,
         boolean legacyOffsetSyntax
 {% else %}
         int offset
 {% endif %}
 ) implements ASTNode {
-{% if features.sfml_worded_intervals %}
+{% if features.dev_119 %}
     public Interval(int ticks, IntervalAlignment alignment, int offset) {
         this(ticks, alignment, offset, false);
     }
@@ -29,7 +29,7 @@ public record Interval(
 
     @Override
     public String toString() {
-{% if features.sfml_worded_intervals %}
+{% if features.dev_119 %}
         return ticks
                + (alignment == IntervalAlignment.GLOBAL ? " GLOBAL" : "")
                + (ticks == 1 ? " TICK" : " TICKS")

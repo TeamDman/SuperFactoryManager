@@ -1,4 +1,4 @@
-{% project_file_if targets.mc_26_1_2 and features.game_puppet_runtime %}
+{% project_file_if targets.mc_26_1_2 and features.dev_core %}
 package ca.teamdman.sfm.gametest.puppet;
 
 import ca.teamdman.sfm.SFM;

@@ -3,7 +3,7 @@ package ca.teamdman.sfm.client.registry;
 import ca.teamdman.sfm.client.render.PrintingPressBlockEntityRenderer;
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.touch_display %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.render.TouchDisplayBlockEntityRenderer;
 {% endif %}
 {% endcase %}
@@ -26,7 +26,7 @@ public class SFMBlockEntityRenderers {
         );
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.touch_display %}
+{% if features.dev_119 %}
         event.registerBlockEntityRenderer(
                 SFMBlockEntities.TOUCH_DISPLAY.get(),
                 TouchDisplayBlockEntityRenderer::new

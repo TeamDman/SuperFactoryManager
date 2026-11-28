@@ -1,5 +1,5 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_program_signing and features.multiplayer_packets %}
+{% project_file_if features.dev_119 %}
 package ca.teamdman.sfm.client.net;
 
 import ca.teamdman.sfm.common.net.*;

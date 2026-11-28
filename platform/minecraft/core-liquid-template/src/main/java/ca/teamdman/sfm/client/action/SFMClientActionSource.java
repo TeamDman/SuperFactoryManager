@@ -1,4 +1,4 @@
-{% project_file_if features.client_actions or features.workspace_panels %}
+{% project_file_if features.dev_core %}
 package ca.teamdman.sfm.client.action;
 
 import net.minecraft.network.chat.Component;
@@ -8,7 +8,7 @@ import java.util.function.Consumer;
 
 public record SFMClientActionSource(
         SFMClientActionContext context,
-{% if features.structured_action_results %}
+{% if features.dev_119 %}
         Consumer<Component> feedback,
         Consumer<SFMClientActionStructuredResult> structuredResult
 {% else %}
@@ -17,13 +17,13 @@ public record SFMClientActionSource(
 ) {
     public SFMClientActionSource(SFMClientActionContext context) {
         this(context, ignored -> {
-{% if features.structured_action_results %}
+{% if features.dev_119 %}
         }, ignored -> {
 {% endif %}
         });
     }
 
-{% if features.structured_action_results %}
+{% if features.dev_119 %}
     public SFMClientActionSource(
             SFMClientActionContext context,
             Consumer<Component> feedback
@@ -36,7 +36,7 @@ public record SFMClientActionSource(
     public SFMClientActionSource {
         Objects.requireNonNull(context);
         Objects.requireNonNull(feedback);
-{% if features.structured_action_results %}
+{% if features.dev_119 %}
         Objects.requireNonNull(structuredResult);
 {% endif %}
     }
@@ -44,7 +44,7 @@ public record SFMClientActionSource(
     public void sendFeedback(Component message) {
         feedback.accept(Objects.requireNonNull(message));
     }
-{% if features.structured_action_results %}
+{% if features.dev_119 %}
 
     public void publishStructuredResult(SFMClientActionStructuredResult result) {
         structuredResult.accept(Objects.requireNonNull(result));

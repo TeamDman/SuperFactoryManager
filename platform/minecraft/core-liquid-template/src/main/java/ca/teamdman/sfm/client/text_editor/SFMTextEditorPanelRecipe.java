@@ -1,10 +1,10 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 or targets.mc_1_21_1 %}
-{% project_file_if features.editor_document_panels or targets.mc_1_21_1 %}
+{% project_file_if features.dev_explorer_editor or targets.mc_1_21_1 %}
 {% project_file_if features.inspection_workspace or !targets.mc_1_21_1 %}
 package ca.teamdman.sfm.client.text_editor;
 
 import ca.teamdman.sfm.client.registry.SFMTextEditors;
-{% if features.workspace_panel_reopening %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.screen.workspace.SFMPanelReopenRecipe;
 {% endif %}
 import ca.teamdman.sfm.client.screen.workspace.SFMScreenPanel;
@@ -21,7 +21,7 @@ public record SFMTextEditorPanelRecipe(
         boolean readOnly,
         String title,
         Supplier<SFMTextDocumentSaveHandler> saveHandlerFactory
-{% if features.workspace_panel_reopening %}
+{% if features.dev_119 %}
 ) implements SFMPanelReopenRecipe {
 {% else %}
 ) {
@@ -51,11 +51,11 @@ public record SFMTextEditorPanelRecipe(
         );
     }
 
-{% if features.workspace_panel_reopening %}
+{% if features.dev_119 %}
     @Override
 {% endif %}
     public SFMScreenPanel reopen() {
-{% if features.release_review %}
+{% if features.dev_119 %}
         if (documentSource instanceof SFMTextDocumentSource.PathAddress
                 || documentSource instanceof SFMTextDocumentSource.GeneratedReviewSurface) {
 {% else %}

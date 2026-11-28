@@ -1,11 +1,11 @@
-{% project_file_if features.developer_world_actions %}
+{% project_file_if features.dev_core %}
 package ca.teamdman.sfm.gametest;
 
 import ca.teamdman.sfm.SFM;
 import ca.teamdman.sfm.client.developer.SFMDeveloperWorldReadyEvent;
 import ca.teamdman.sfm.common.event_bus.SFMSubscribeEvent;
 import ca.teamdman.sfm.common.util.SFMDist;
-{% if features.developer_world_gametest_lifecycle %}
+{% if features.dev_119 %}
 import net.minecraft.client.Minecraft;
 {% endif %}
 import net.minecraft.core.BlockPos;
@@ -16,7 +16,7 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 {% endcase %}
 import net.minecraft.gametest.framework.GameTestInfo;
-{% if features.developer_world_gametest_lifecycle %}
+{% if features.dev_119 %}
 import net.minecraft.gametest.framework.GameTestListener;
 {% endif %}
 {% case minecraft_version %}
@@ -27,7 +27,7 @@ import net.minecraft.gametest.framework.GameTestInstance;
 {% endcase %}
 import net.minecraft.gametest.framework.GameTestRunner;
 import net.minecraft.gametest.framework.GameTestTicker;
-{% if features.developer_world_gametest_lifecycle %}
+{% if features.dev_119 %}
 import net.minecraft.gametest.framework.MultipleTestTracker;
 {% endif %}
 {% case minecraft_version %}
@@ -42,13 +42,13 @@ import net.minecraft.gametest.framework.RetryOptions;
 import net.minecraft.gametest.framework.StructureGridSpawner;
 import net.minecraft.resources.Identifier;
 {% endcase %}
-{% if features.developer_world_gametest_lifecycle %}
+{% if features.dev_119 %}
 import net.minecraft.network.chat.Component;
 {% endif %}
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Rotation;
-{% if features.developer_world_gametest_lifecycle %}
+{% if features.dev_119 %}
 
 import net.minecraftforge.event.TickEvent;
 import org.jetbrains.annotations.Nullable;
@@ -66,12 +66,12 @@ import java.util.List;
  */
 public final class SFMDeveloperWorldGameTestRunner {
     private static final int TESTS_PER_ROW = 8;
-{% if features.developer_world_gametest_lifecycle %}
+{% if features.dev_119 %}
     private static final int COUNTDOWN_SECONDS = 10;
     private static final int TICKS_PER_SECOND = 20;
 {% endif %}
 
-{% if features.developer_world_gametest_lifecycle %}
+{% if features.dev_119 %}
     private static volatile @Nullable PendingGameTestStart pendingGameTestStart;
     private static volatile int lastAnnouncedSeconds = -1;
 
@@ -81,7 +81,7 @@ public final class SFMDeveloperWorldGameTestRunner {
 
     @SFMSubscribeEvent(value = SFMDist.CLIENT)
     public static void onDeveloperWorldReady(SFMDeveloperWorldReadyEvent event) {
-{% if features.developer_world_gametest_lifecycle %}
+{% if features.dev_119 %}
         lastAnnouncedSeconds = -1;
         pendingGameTestStart = new PendingGameTestStart(
                 event.server(),
@@ -97,7 +97,7 @@ public final class SFMDeveloperWorldGameTestRunner {
 {% endif %}
     }
 
-{% if features.developer_world_gametest_lifecycle %}
+{% if features.dev_119 %}
     @SFMSubscribeEvent(value = SFMDist.CLIENT)
     public static void onClientTick(TickEvent.ClientTickEvent event) {
         if (event.phase != TickEvent.Phase.END) {
@@ -212,7 +212,7 @@ public final class SFMDeveloperWorldGameTestRunner {
                 .build()
                 .start();
 {% endcase %}
-{% if features.developer_world_gametest_lifecycle %}
+{% if features.dev_119 %}
         MultipleTestTracker tracker = new MultipleTestTracker(started);
         tracker.addListener(new CompletionSummary(server, tracker));
 {% endif %}
@@ -227,7 +227,7 @@ public final class SFMDeveloperWorldGameTestRunner {
 {% endcase %}
         );
     }
-{% if features.developer_world_gametest_lifecycle %}
+{% if features.dev_119 %}
 
     private static final class CompletionSummary implements GameTestListener {
         private final MinecraftServer server;

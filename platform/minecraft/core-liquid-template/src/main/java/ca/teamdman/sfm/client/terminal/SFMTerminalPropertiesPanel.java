@@ -1,6 +1,6 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_actions and features.terminal_properties and features.workspace_panels %}
-{% project_file_if features.workspace_widget_hosts %}
+{% project_file_if features.dev_core and features.dev_119 %}
+{% project_file_if features.dev_119 %}
 package ca.teamdman.sfm.client.terminal;
 
 import ca.teamdman.sfm.client.screen.SFMFontUtils;
@@ -57,7 +57,7 @@ public final class SFMTerminalPropertiesPanel implements SFMScreenPanel {
     SFMTerminalPropertiesPanel(SFMWorkspacePanelId ownerPanelId, Consumer<String> actionOverride) {
         this.ownerPanelId = Objects.requireNonNull(ownerPanelId);
         this.actionOverride = actionOverride;
-{% if features.terminal_tuning_actions %}
+{% if features.dev_119 %}
         for (SFMTerminalTuningOperation operation : List.of(
                 SFMTerminalTuningOperation.SURFACE_WIDTH_DECREASE,
                 SFMTerminalTuningOperation.SURFACE_WIDTH_INCREASE,
@@ -122,7 +122,7 @@ public final class SFMTerminalPropertiesPanel implements SFMScreenPanel {
     }
 
     public Optional<SFMTerminalPanel> ownerTerminal() {
-{% if features.workspace_panel_lookup %}
+{% if features.dev_119 %}
         return context == null
                 ? Optional.empty()
                 : context.panel(ownerPanelId).filter(SFMTerminalPanel.class::isInstance)
@@ -132,7 +132,7 @@ public final class SFMTerminalPropertiesPanel implements SFMScreenPanel {
 {% endif %}
     }
 
-{% if features.terminal_tuning_actions %}
+{% if features.dev_119 %}
     public SFMTerminalTuningChangeResult requestTuning(
             SFMTerminalTuningOperation operation,
             int first,
@@ -146,7 +146,7 @@ public final class SFMTerminalPropertiesPanel implements SFMScreenPanel {
 {% endif %}
 
     /** Exposes one rendered control rectangle so puppets can use the real mouse path. */
-{% if features.terminal_tuning_actions %}
+{% if features.dev_119 %}
     public Optional<SFMScreenPanelBounds> controlBoundsForAutomation(
             SFMTerminalTuningOperation operation
     ) {
@@ -229,7 +229,7 @@ public final class SFMTerminalPropertiesPanel implements SFMScreenPanel {
                 MUTED, line);
         y += 2;
 
-{% if features.terminal_tuning_actions %}
+{% if features.dev_119 %}
         y = drawTuningRow(poseStack, minecraft, bounds, mouseX, mouseY, x, y, line,
                 "Surface width (±" + SFMTerminalTuningSettings.SURFACE_STEP + ")",
                 requested.surfaceWidth(), effective.surfaceWidth(),
@@ -357,7 +357,7 @@ public final class SFMTerminalPropertiesPanel implements SFMScreenPanel {
         return false;
     }
 
-{% if features.terminal_tuning_actions %}
+{% if features.dev_119 %}
     private int drawTuningRow(
             PoseStack poseStack,
             Minecraft minecraft,
@@ -387,7 +387,7 @@ public final class SFMTerminalPropertiesPanel implements SFMScreenPanel {
     }
 {% endif %}
 
-{% if features.terminal_tuning_actions %}
+{% if features.dev_119 %}
     private int drawAutoButton(
             PoseStack poseStack,
             Minecraft minecraft,
@@ -407,7 +407,7 @@ public final class SFMTerminalPropertiesPanel implements SFMScreenPanel {
     }
 {% endif %}
 
-{% if features.terminal_tuning_actions %}
+{% if features.dev_119 %}
     private void addButton(
             PoseStack poseStack,
             Minecraft minecraft,
@@ -435,7 +435,7 @@ public final class SFMTerminalPropertiesPanel implements SFMScreenPanel {
     }
 {% endif %}
 
-{% if features.terminal_tuning_actions %}
+{% if features.dev_119 %}
     private void executePanelAction(String draft) {
         if (actionOverride != null) {
             actionOverride.accept(draft);
@@ -446,7 +446,7 @@ public final class SFMTerminalPropertiesPanel implements SFMScreenPanel {
     }
 {% endif %}
 
-{% if features.terminal_tuning_actions %}
+{% if features.dev_119 %}
     private void reveal(SFMTerminalTuningOperation operation) {
         SFMScreenPanelBounds control = controlBounds.get(operation);
         if (control == null || viewportHeight <= 0) return;
@@ -460,7 +460,7 @@ public final class SFMTerminalPropertiesPanel implements SFMScreenPanel {
     }
 {% endif %}
 
-{% if features.terminal_tuning_actions %}
+{% if features.dev_119 %}
     static String actionDraft(SFMTerminalTuningOperation operation) {
         return "sfm action invoke sfm:terminal/properties/" + switch (operation) {
             case SURFACE_AUTO -> "surface/auto";
@@ -482,7 +482,7 @@ public final class SFMTerminalPropertiesPanel implements SFMScreenPanel {
     }
 {% endif %}
 
-{% if features.terminal_tuning_actions %}
+{% if features.dev_119 %}
     private static String actionTitle(SFMTerminalTuningOperation operation) {
         return switch (operation) {
             case SURFACE_AUTO -> "Use allocated terminal surface";

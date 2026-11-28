@@ -1,7 +1,7 @@
 package ca.teamdman.sfm.common.registry.registration;
 
 import ca.teamdman.sfm.common.capability.IRedstoneSignalStorage;
-{% if features.image_resources %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.common.capability.IImageHandler;
 {% endif %}
 {% case minecraft_version %}
@@ -36,7 +36,7 @@ public class SFMCapabilities {
     @SFMSubscribeEvent
     public static void onRegisterCapabilities(RegisterCapabilitiesEvent event) {
         event.register(IRedstoneSignalStorage.class);
-{% if features.image_resources %}
+{% if features.dev_119 %}
         event.register(IImageHandler.class);
 {% endif %}
     }

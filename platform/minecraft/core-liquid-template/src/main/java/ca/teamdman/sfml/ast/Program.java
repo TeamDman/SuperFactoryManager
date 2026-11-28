@@ -20,7 +20,7 @@ import net.neoforged.neoforge.network.NetworkHooks;
 import org.antlr.v4.runtime.BaseErrorListener;
 import org.antlr.v4.runtime.RecognitionException;
 import org.antlr.v4.runtime.Recognizer;
-{% if features.sfml_execution_side %}
+{% if features.dev_119 %}
 
 import org.jetbrains.annotations.Nullable;
 {% endif %}
@@ -46,17 +46,17 @@ public record Program(
 
         Set<String> referencedLabels,
 
-{% if features.packet_computation %}
+{% if features.dev_119 %}
         Set<ResourceIdentifier<?, ?, ?>> referencedResources,
 
-{% if features.sfml_execution_side %}
+{% if features.dev_119 %}
         ProgramDefinitions definitions,
 
         @Nullable ProgramExecutionSideDeclaration executionSideDeclaration
 {% else %}
         ProgramDefinitions definitions
 {% endif %}
-{% elsif features.sfml_execution_side %}
+{% elsif features.dev_119 %}
         Set<ResourceIdentifier<?, ?, ?>> referencedResources,
 
         @Nullable ProgramExecutionSideDeclaration executionSideDeclaration
@@ -64,8 +64,8 @@ public record Program(
         Set<ResourceIdentifier<?, ?, ?>> referencedResources
 {% endif %}
 ) implements Statement {
-{% if features.packet_computation %}
-{% if features.sfml_execution_side %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
     public Program(
             ASTBuilder astBuilder,
             String name,
@@ -78,7 +78,7 @@ public record Program(
     }
 
 {% endif %}
-{% if features.sfml_execution_side %}
+{% if features.dev_119 %}
     public Program(
             ASTBuilder astBuilder,
             String name,
@@ -99,7 +99,7 @@ public record Program(
         this(astBuilder, name, triggers, referencedLabels, referencedResources, ProgramDefinitions.EMPTY);
     }
 {% endif %}
-{% elsif features.sfml_execution_side %}
+{% elsif features.dev_119 %}
     public Program(
             ASTBuilder astBuilder,
             String name,
@@ -214,7 +214,7 @@ public record Program(
      */
     public boolean tick(ManagerBlockEntity manager) {
 
-{% if features.sfml_execution_side %}
+{% if features.dev_119 %}
         assertCompatibleWith(ProgramExecutionSide.SERVER);
 
 {% endif %}
@@ -228,7 +228,7 @@ public record Program(
         }
 
 
-{% if features.runtime_resource_cleanup %}
+{% if features.dev_119 %}
         try {
             tick(context);
             return context.didSomething();
@@ -260,7 +260,7 @@ public record Program(
         LimitedInputSlotObjectPool.checkInvariant();
         LimitedOutputSlotObjectPool.checkInvariant();
 
-{% if features.runtime_resource_cleanup %}
+{% if features.dev_119 %}
         try {
             tickTriggers(context);
         } finally {
@@ -307,7 +307,7 @@ public record Program(
                     int numPossibleStates = (int) Math.max(1, Math.pow(2, conditionCount));
                     for (int i = 0; i < numPossibleStates; i++) {
                         ProgramContext forkedContext = context.fork();
-{% if features.runtime_resource_cleanup %}
+{% if features.dev_119 %}
                         tickTriggerAndFree(trigger, forkedContext);
 {% else %}
                         trigger.tick(forkedContext);
@@ -325,7 +325,7 @@ public record Program(
                 simulation.prepareNextTrigger();
             } else {
                 ProgramContext forkedContext = context.fork();
-{% if features.runtime_resource_cleanup %}
+{% if features.dev_119 %}
                 tickTriggerAndFree(trigger, forkedContext);
 {% else %}
                 trigger.tick(forkedContext);
@@ -343,7 +343,7 @@ public record Program(
             )));
         }
 
-{% if features.runtime_resource_cleanup %}
+{% if features.dev_119 %}
     }
 
     private static void tickTriggerAndFree(
@@ -394,13 +394,13 @@ public record Program(
     public String toString() {
 
         var rtn = new StringBuilder();
-{% if features.sfml_execution_side %}
+{% if features.dev_119 %}
         if (executionSideDeclaration != null) {
             rtn.append(executionSideDeclaration).append("\n");
         }
 {% endif %}
         rtn.append("NAME \"").append(name).append("\"\n");
-{% if features.packet_computation %}
+{% if features.dev_119 %}
         rtn.append(definitions.toSource());
 {% endif %}
         for (Trigger trigger : triggers) {
@@ -409,7 +409,7 @@ public record Program(
         return rtn.toString();
     }
 
-{% if features.sfml_execution_side %}
+{% if features.dev_119 %}
     public void assertCompatibleWith(ProgramExecutionSide host) {
         if (executionSideDeclaration != null && executionSideDeclaration.side() != host) {
             throw new IllegalArgumentException(
@@ -417,13 +417,13 @@ public record Program(
                     + " BTW but is hosted by a " + host + " Manager"
             );
         }
-{% if features.client_frame_language %}
+{% if features.dev_119 %}
         if (host == ProgramExecutionSide.SERVER && triggers.stream().anyMatch(FrameTrigger.class::isInstance)) {
             throw new IllegalArgumentException("EVERY FRAME requires a Client Manager");
         }
 {% endif %}
         if (host == ProgramExecutionSide.SERVER && triggers.stream()
-{% if features.client_frame_language %}
+{% if features.dev_119 %}
                 .filter(trigger -> !(trigger instanceof FrameTrigger))
 {% endif %}
                 .anyMatch(trigger -> containsClientOnlyOperation(trigger.getBlock()))) {
@@ -433,10 +433,10 @@ public record Program(
 
     private static boolean containsClientOnlyOperation(Block block) {
         for (Statement statement : block.statements()) {
-{% if features.client_frame_render %}
+{% if features.dev_119 %}
             if (statement instanceof RenderImageStatement) return true;
 {% endif %}
-{% if features.client_program_actions %}
+{% if features.dev_119 %}
             if (statement instanceof LetStatement let && let.expression() instanceof ClientValueExpression) return true;
 {% endif %}
             if (statement instanceof IfStatement branch) {
@@ -449,13 +449,13 @@ public record Program(
     }
 
     private static boolean containsFrameCondition(BoolExpr condition) {
-{% if features.client_frame_language %}
-{% if features.client_program_actions %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
         if (condition instanceof BoolFrameModulo || condition instanceof BoolClientValueEquals) return true;
 {% else %}
         if (condition instanceof BoolFrameModulo) return true;
 {% endif %}
-{% elsif features.client_program_actions %}
+{% elsif features.dev_119 %}
         if (condition instanceof BoolClientValueEquals) return true;
 {% endif %}
         if (condition instanceof BoolParen parenthesized) return containsFrameCondition(parenthesized.inner());

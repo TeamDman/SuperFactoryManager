@@ -6,25 +6,25 @@ package ca.teamdman.langs;
     public boolean INCLUDE_UNUSED = false; // we want syntax highlighting to not break on unexpected tokens
 }
 
-{% if features.sfml_execution_side %}
-{% if features.packet_computation %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
 program : executionSideDeclaration? name? declaration* trigger* EOF;
 {% else %}
 program : executionSideDeclaration? name? trigger* EOF;
 {% endif %}
-{% elsif features.packet_computation %}
+{% elsif features.dev_119 %}
 program : name? declaration* trigger* EOF;
 {% else %}
 program : name? trigger* EOF;
 {% endif %}
-{% if features.sfml_execution_side %}
+{% if features.dev_119 %}
 
 executionSideDeclaration : (CLIENT | SERVER) BTW;
 {% endif %}
 
 name: NAME string ;
 
-{% if features.packet_computation %}
+{% if features.dev_119 %}
 declaration : LET identifier BE PLAYER OF identifier #PlayerDeclaration
             | LET identifier BE LIKE valuePattern     #PatternDeclaration
             ;
@@ -48,16 +48,16 @@ patternField : identifier OF string          #LiteralPatternField
 
 trigger : EVERY interval DO block END           #TimerTrigger
         | EVERY REDSTONE PULSE DO block END     #PulseTrigger
-{% if features.client_frame_language %}
+{% if features.dev_119 %}
         | EVERY FRAME FOR frameLabels AS identifier DO block END #FrameTrigger
 {% endif %}
         ;
 
-{% if features.client_frame_language %}
+{% if features.dev_119 %}
 frameLabels : label (COMMA label)*;
 
 {% endif %}
-{% if features.sfml_worded_intervals %}
+{% if features.dev_119 %}
 interval: period=NUMBER? GLOBAL? (PLUS legacyOffset=NUMBER)? unit=timeUnit (OFFSET BY newOffset=NUMBER offsetUnit=timeUnit)?      # IntervalSpace
         | period=NUMBER_WITH_G_SUFFIX (PLUS legacyOffset=NUMBER)? unit=timeUnit (OFFSET BY newOffset=NUMBER offsetUnit=timeUnit)? # IntervalNoSpace;
 timeUnit: TICKS | TICK | SECONDS | SECOND;
@@ -75,27 +75,27 @@ statement       : inputStatement
                 | outputStatement
                 | ifStatement
                 | forgetStatement
-{% if features.packet_computation %}
+{% if features.dev_119 %}
                 | letValueStatement
                 | createStatement
 {% endif %}
-{% if features.packet_transport_private %}
+{% if features.dev_119 %}
                 | broadcastStatement
 {% endif %}
-{% if features.client_frame_render %}
+{% if features.dev_119 %}
                 | renderImageStatement
 {% endif %}
                 ;
 
-{% if features.client_frame_render %}
+{% if features.dev_119 %}
 renderImageStatement : RENDER IMAGE string TO identifier;
 
 {% endif %}
-{% if features.packet_computation %}
+{% if features.dev_119 %}
 letValueStatement : LET identifier BE valueExpression;
 valueExpression : STRING_TYPE OF INVOKE invokeActionId WITH identifier                      #InvokeTextValueExpression
                 | identifier WITH FIELD constructionField (AND FIELD constructionField)*    #ObjectConstructionValueExpression
-{% if features.client_program_actions %}
+{% if features.dev_119 %}
                 | JSON string                                                               #ClientJsonValueExpression
                 | INVOKE invokeActionId WITH identifier                                      #ClientInvokeValueExpression
                 | FIELD string OF identifier                                                 #ClientFieldValueExpression
@@ -108,23 +108,23 @@ fieldValueExpression : NEW GUID #NewGuidFieldValue
                      ;
 createStatement : CREATE INPUT qualifiedId WITH identifier;
 {% endif %}
-{% if features.packet_transport_private %}
-{% if features.client_inbox %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
 broadcastStatement : BROADCAST TO identifier (CHANNEL qualifiedId)?;
 {% else %}
 broadcastStatement : BROADCAST TO identifier;
 {% endif %}
 {% endif %}
-{% if features.packet_computation %}
+{% if features.dev_119 %}
 
-{% elsif features.packet_transport_private %}
+{% elsif features.dev_119 %}
 
-{% elsif features.client_frame_render %}
+{% elsif features.dev_119 %}
 
 {% endif %}
 // IO STATEMENT
 forgetStatement : FORGET label? (COMMA label)* COMMA?;
-{% if features.packet_computation %}
+{% if features.dev_119 %}
 inputStatement  : INPUT inputSelection? inputResourceLimits? resourceExclusion? FROM EACH? labelAccess inputBinding?
                 | FROM EACH? labelAccess INPUT inputSelection? inputResourceLimits? resourceExclusion? inputBinding?
 {% else %}
@@ -132,7 +132,7 @@ inputStatement  : INPUT inputResourceLimits? resourceExclusion? FROM EACH? label
                 | FROM EACH? labelAccess INPUT inputResourceLimits? resourceExclusion?
 {% endif %}
                 ;
-{% if features.packet_computation %}
+{% if features.dev_119 %}
 inputSelection  : WITH CAPABILITY qualifiedId #CapabilityInputSelection
                 | LIKE identifier             #PatternInputSelection
                 ;
@@ -182,7 +182,7 @@ tagMatcher  : identifier COLON identifier (SLASH identifier)*
             | identifier (SLASH identifier)*
             ;
 
-{% if features.packet_computation %}
+{% if features.dev_119 %}
 qualifiedId : identifier COLON identifier (SLASH identifier)*;
 // Action IDs are static literals; quotes allow resource paths containing keywords or punctuation.
 invokeActionId : qualifiedId | string;
@@ -222,10 +222,10 @@ boolexpr        : TRUE                              #BooleanTrue
                 | boolexpr OR boolexpr              #BooleanDisjunction
                 | setOp? labelAccess HAS comparisonOp number resourceIdDisjunction? with? (EXCEPT resourceIdList)?  #BooleanHas
                 | REDSTONE (comparisonOp number)?   #BooleanRedstone
-{% if features.client_frame_language %}
+{% if features.dev_119 %}
                 | FRAME MOD number comparisonOp number #BooleanFrameModulo
 {% endif %}
-{% if features.client_program_actions %}
+{% if features.dev_119 %}
                 | identifier (EQ | EQ_SYMBOL) JSON string #BooleanClientValueEquals
 {% endif %}
                 ;
@@ -265,110 +265,110 @@ label           : (identifier)  #RawLabel
 
 emptyslots      : EMPTY (SLOTS | SLOT) IN ;
 
-{% if features.packet_computation and features.packet_transport_private and features.client_inbox and features.sfml_execution_side and features.sfml_worded_intervals and features.client_frame_language and features.client_frame_render and features.client_program_actions %}
+{% if features.dev_119 %}
 identifier : (IDENTIFIER | REDSTONE | GLOBAL | SECOND | SECONDS | TOP | BOTTOM | LEFT | RIGHT | FRONT | BACK
            | LET | BE | PLAYER | OF | LIKE | OBJECT | FIELD | GUID | STRING_TYPE | INVOKE | CAPABILITY
            | AS | CREATE | BROADCAST | CHANNEL | NEW | CLIENT | SERVER | BTW | OFFSET
            | FRAME | FOR | MOD | RENDER | IMAGE | JSON) ;
 {% else %}
-{% if features.packet_computation %}
+{% if features.dev_119 %}
 identifier : (IDENTIFIER | REDSTONE | GLOBAL | SECOND | SECONDS | TOP | BOTTOM | LEFT | RIGHT | FRONT | BACK
-{% elsif features.sfml_execution_side %}
+{% elsif features.dev_119 %}
 identifier : (IDENTIFIER | REDSTONE | GLOBAL | SECOND | SECONDS | TOP | BOTTOM | LEFT | RIGHT | FRONT | BACK
-{% elsif features.sfml_worded_intervals %}
+{% elsif features.dev_119 %}
 identifier : (IDENTIFIER | REDSTONE | GLOBAL | SECOND | SECONDS | TOP | BOTTOM | LEFT | RIGHT | FRONT | BACK
-{% elsif features.client_frame_language %}
+{% elsif features.dev_119 %}
 identifier : (IDENTIFIER | REDSTONE | GLOBAL | SECOND | SECONDS | TOP | BOTTOM | LEFT | RIGHT | FRONT | BACK
 {% else %}
 identifier : (IDENTIFIER | REDSTONE | GLOBAL | SECOND | SECONDS | TOP | BOTTOM | LEFT | RIGHT | FRONT | BACK) ;
 {% endif %}
-{% if features.packet_computation %}
+{% if features.dev_119 %}
            | LET
 {% endif %}
-{% if features.packet_computation %}
+{% if features.dev_119 %}
            | BE
 {% endif %}
-{% if features.packet_computation %}
+{% if features.dev_119 %}
            | PLAYER
 {% endif %}
-{% if features.packet_computation %}
+{% if features.dev_119 %}
            | OF
 {% endif %}
-{% if features.packet_computation %}
+{% if features.dev_119 %}
            | LIKE
 {% endif %}
-{% if features.packet_computation %}
+{% if features.dev_119 %}
            | OBJECT
 {% endif %}
-{% if features.packet_computation %}
+{% if features.dev_119 %}
            | FIELD
 {% endif %}
-{% if features.packet_computation %}
+{% if features.dev_119 %}
            | GUID
 {% endif %}
-{% if features.packet_computation %}
+{% if features.dev_119 %}
            | STRING_TYPE
 {% endif %}
-{% if features.packet_computation %}
+{% if features.dev_119 %}
            | INVOKE
 {% endif %}
-{% if features.packet_computation %}
+{% if features.dev_119 %}
            | CAPABILITY
 {% endif %}
-{% if features.packet_computation %}
+{% if features.dev_119 %}
            | AS
-{% elsif features.client_frame_language %}
+{% elsif features.dev_119 %}
            | AS
 {% endif %}
-{% if features.packet_computation %}
+{% if features.dev_119 %}
            | CREATE
 {% endif %}
-{% if features.packet_transport_private %}
+{% if features.dev_119 %}
            | BROADCAST
 {% endif %}
-{% if features.client_inbox %}
+{% if features.dev_119 %}
            | CHANNEL
 {% endif %}
-{% if features.packet_computation %}
+{% if features.dev_119 %}
            | NEW
 {% endif %}
-{% if features.sfml_execution_side %}
+{% if features.dev_119 %}
            | CLIENT
 {% endif %}
-{% if features.sfml_execution_side %}
+{% if features.dev_119 %}
            | SERVER
 {% endif %}
-{% if features.sfml_execution_side %}
+{% if features.dev_119 %}
            | BTW
 {% endif %}
-{% if features.sfml_worded_intervals %}
+{% if features.dev_119 %}
            | OFFSET
 {% endif %}
-{% if features.client_frame_language %}
+{% if features.dev_119 %}
            | FRAME
 {% endif %}
-{% if features.client_frame_language %}
+{% if features.dev_119 %}
            | FOR
 {% endif %}
-{% if features.client_frame_language %}
+{% if features.dev_119 %}
            | MOD
 {% endif %}
-{% if features.client_frame_render %}
+{% if features.dev_119 %}
            | RENDER
 {% endif %}
-{% if features.client_frame_render %}
+{% if features.dev_119 %}
            | IMAGE
 {% endif %}
-{% if features.client_program_actions %}
+{% if features.dev_119 %}
            | JSON
 {% endif %}
-{% if features.packet_computation %}
+{% if features.dev_119 %}
            ) ;
-{% elsif features.sfml_execution_side %}
+{% elsif features.dev_119 %}
            ) ;
-{% elsif features.sfml_worded_intervals %}
+{% elsif features.dev_119 %}
            ) ;
-{% elsif features.client_frame_language %}
+{% elsif features.dev_119 %}
            ) ;
 {% endif %}
 {% endif %}
@@ -463,15 +463,15 @@ SECONDS : S E C O N D S ;
 SECOND  : S E C O N D ;
 GLOBAL  : (G L O B A L) | G;
 PLUS    : '+' | P L U S;
-{% if features.sfml_worded_intervals %}
+{% if features.dev_119 %}
 OFFSET  : O F F S E T;
 {% endif %}
-{% if features.client_frame_language %}
+{% if features.dev_119 %}
 FRAME   : F R A M E ;
 FOR     : F O R ;
 MOD     : M O D ;
 {% endif %}
-{% if features.client_frame_render %}
+{% if features.dev_119 %}
 RENDER  : R E N D E R ;
 IMAGE   : I M A G E ;
 {% endif %}
@@ -484,66 +484,66 @@ PULSE           : P U L S E;
 DO              : D O ;
 END             : E N D ;
 NAME            : N A M E ;
-{% if features.packet_computation %}
+{% if features.dev_119 %}
 LET             : L E T ;
 {% endif %}
-{% if features.packet_computation %}
+{% if features.dev_119 %}
 BE              : B E ;
 {% endif %}
-{% if features.packet_computation %}
+{% if features.dev_119 %}
 PLAYER          : P L A Y E R ;
 {% endif %}
-{% if features.packet_computation %}
+{% if features.dev_119 %}
 OF              : O F ;
 {% endif %}
-{% if features.packet_computation %}
+{% if features.dev_119 %}
 LIKE            : L I K E ;
 {% endif %}
-{% if features.packet_computation %}
+{% if features.dev_119 %}
 OBJECT          : O B J E C T ;
 {% endif %}
-{% if features.packet_computation %}
+{% if features.dev_119 %}
 FIELD           : F I E L D ;
 {% endif %}
-{% if features.packet_computation %}
+{% if features.dev_119 %}
 GUID            : G U I D ;
 {% endif %}
-{% if features.packet_computation %}
+{% if features.dev_119 %}
 STRING_TYPE     : S T R I N G ;
 {% endif %}
-{% if features.packet_computation %}
+{% if features.dev_119 %}
 INVOKE          : I N V O K E ;
 {% endif %}
-{% if features.packet_computation %}
+{% if features.dev_119 %}
 CAPABILITY      : C A P A B I L I T Y ;
 {% endif %}
-{% if features.packet_computation %}
+{% if features.dev_119 %}
 AS              : A S ;
-{% elsif features.client_frame_language %}
+{% elsif features.dev_119 %}
 AS              : A S ;
 {% endif %}
-{% if features.packet_computation %}
+{% if features.dev_119 %}
 CREATE          : C R E A T E ;
 {% endif %}
-{% if features.packet_transport_private %}
+{% if features.dev_119 %}
 BROADCAST       : B R O A D C A S T ;
 {% endif %}
-{% if features.client_inbox %}
+{% if features.dev_119 %}
 CHANNEL         : C H A N N E L ;
 {% endif %}
-{% if features.packet_computation %}
+{% if features.dev_119 %}
 NEW             : N E W ;
 {% endif %}
-{% if features.sfml_execution_side %}
+{% if features.dev_119 %}
 CLIENT          : C L I E N T ;
 {% endif %}
-{% if features.sfml_execution_side %}
+{% if features.dev_119 %}
 SERVER          : S E R V E R ;
 {% endif %}
-{% if features.sfml_execution_side %}
+{% if features.dev_119 %}
 BTW             : B T W ;
 {% endif %}
-{% if features.client_program_actions %}
+{% if features.dev_119 %}
 JSON            : J S O N ;
 {% endif %}
 

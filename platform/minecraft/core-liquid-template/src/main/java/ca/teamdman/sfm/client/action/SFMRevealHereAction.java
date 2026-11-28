@@ -1,26 +1,26 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_actions and features.workspace_panel_actions %}
-{% project_file_if features.explorer_navigation or features.release_review %}
+{% project_file_if features.dev_core and features.dev_119 %}
+{% project_file_if features.dev_explorer_editor or features.dev_119 %}
 package ca.teamdman.sfm.client.action;
 
 import ca.teamdman.sfm.client.explorer.SFMPath;
 import ca.teamdman.sfm.client.explorer.SFMPathHierarchy;
-{% if features.release_review and features.editor_documents %}
+{% if features.dev_119 and features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.review.release_review.SFMReleaseReviewExplorerRuntime;
 {% endif %}
 import ca.teamdman.sfm.client.screen.explorer.SFMExplorerPanel;
-{% if features.workspace_focus_tracking and features.editor_document_panels %}
+{% if features.dev_119 and features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.screen.text_editor.SFMTextDocumentPanelState;
 {% endif %}
 import ca.teamdman.sfm.client.screen.workspace.SFMScreenMultiplexer;
 import ca.teamdman.sfm.client.screen.workspace.SFMScreenPanel;
-{% if features.release_review %}
-{% if features.workspace_panel_metadata or features.workspace_widget_hosts or features.workspace_panel_measurement or features.screen_diagnostics %}
+{% if features.dev_119 %}
+{% if features.dev_explorer_editor or features.dev_119 or features.dev_core %}
 import ca.teamdman.sfm.client.screen.workspace.SFMScreenPanelBounds;
 {% endif %}
 {% endif %}
 import ca.teamdman.sfm.client.screen.workspace.SFMWorkspacePanelId;
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.text_editor.SFMTextDocumentSnapshot;
 {% endif %}
 import com.mojang.brigadier.context.CommandContext;
@@ -49,7 +49,7 @@ public final class SFMRevealHereAction implements SFMClientAction<SFMRevealHereA
             SFMExplorerPanel explorer,
             SFMWorkspacePanelId documentPanelId,
             SFMScreenPanel documentPanel,
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
             SFMTextDocumentSnapshot documentSnapshot,
 {% endif %}
             Optional<SFMPath> directContainingRoot,
@@ -62,7 +62,7 @@ public final class SFMRevealHereAction implements SFMClientAction<SFMRevealHereA
             Objects.requireNonNull(explorer, "explorer");
             Objects.requireNonNull(documentPanelId, "documentPanelId");
             Objects.requireNonNull(documentPanel, "documentPanel");
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
             Objects.requireNonNull(documentSnapshot, "documentSnapshot");
 {% endif %}
             directContainingRoot = Objects.requireNonNull(directContainingRoot, "directContainingRoot");
@@ -100,7 +100,7 @@ public final class SFMRevealHereAction implements SFMClientAction<SFMRevealHereA
                     SFMClientActionContext.ORIGINATING_HOST_CHANGED.getComponent()
             );
         }
-{% if features.workspace_focus_tracking and features.editor_document_panels %}
+{% if features.dev_119 and features.dev_explorer_editor %}
         if (!(context.originatingHost() instanceof SFMScreenMultiplexer workspace)
                 || context.originatingPanelId() == null
                 || !(workspace.panelInstance(context.originatingPanelId()) instanceof SFMExplorerPanel explorer)) {
@@ -135,8 +135,8 @@ public final class SFMRevealHereAction implements SFMClientAction<SFMRevealHereA
                 path
         ).orElse(null);
         TreeSet<SFMPath> reviewRoots = new TreeSet<>(explorer.sessionSnapshot().roots());
-{% if features.release_review %}
-{% if features.workspace_panel_metadata or features.workspace_widget_hosts or features.workspace_panel_measurement or features.screen_diagnostics %}
+{% if features.dev_119 %}
+{% if features.dev_explorer_editor or features.dev_119 or features.dev_core %}
         SFMScreenPanelBounds explorerBounds = workspace.panelContentBounds(context.originatingPanelId());
         if (explorerBounds != null) {
             TreeSet<SFMPath> representedPaths = new TreeSet<>();
@@ -146,7 +146,7 @@ public final class SFMRevealHereAction implements SFMClientAction<SFMRevealHereA
         }
 {% endif %}
 {% endif %}
-{% if features.release_review %}
+{% if features.dev_119 %}
         if (containingRoot == null && !SFMReleaseReviewExplorerRuntime.get().hasLensRoot(reviewRoots)) {
 {% else %}
         if (containingRoot == null) {
@@ -193,7 +193,7 @@ public final class SFMRevealHereAction implements SFMClientAction<SFMRevealHereA
             feedback.accept(availability.unavailableReason().copy().withStyle(ChatFormatting.RED));
             return false;
         }
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
         beginReveal(availability.target(), feedback);
         return true;
 {% else %}
@@ -212,7 +212,7 @@ public final class SFMRevealHereAction implements SFMClientAction<SFMRevealHereA
             )).create();
         }
 
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
         beginReveal(target, context.getSource()::sendFeedback);
         return 1;
 {% else %}
@@ -222,17 +222,17 @@ public final class SFMRevealHereAction implements SFMClientAction<SFMRevealHereA
 {% endif %}
     }
 
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
     private static void beginReveal(Target target, Consumer<Component> feedback) {
         SFMPath sourcePath = target.documentSnapshot().path().orElseThrow();
-{% if features.release_review %}
+{% if features.dev_119 %}
         CompletionStage<java.util.List<SFMReleaseReviewExplorerRuntime.RevealTarget>> resolution;
 {% else %}
         CompletionStage<java.util.List<SFMPath>> resolution;
 {% endif %}
         if (target.directContainingRoot().isPresent()) {
             resolution = CompletableFuture.completedFuture(java.util.List.of(
-{% if features.release_review %}
+{% if features.dev_119 %}
                     new SFMReleaseReviewExplorerRuntime.RevealTarget(
                             target.directContainingRoot().orElseThrow(),
                             sourcePath
@@ -242,7 +242,7 @@ public final class SFMRevealHereAction implements SFMClientAction<SFMRevealHereA
 {% endif %}
             ));
         } else {
-{% if features.release_review %}
+{% if features.dev_119 %}
             feedback.accept(Component.literal("Finding the exact review row for " + sourcePath.canonical()));
             resolution = SFMReleaseReviewExplorerRuntime.get().revealTargetsAsync(
                     target.representedReviewRoots(),
@@ -278,7 +278,7 @@ public final class SFMRevealHereAction implements SFMClientAction<SFMRevealHereA
                 ).withStyle(ChatFormatting.RED));
                 return;
             }
-{% if features.release_review %}
+{% if features.dev_119 %}
             SFMReleaseReviewExplorerRuntime.RevealTarget resolved = matches.get(0);
 {% else %}
             SFMPath resolved = matches.get(0);
@@ -286,7 +286,7 @@ public final class SFMRevealHereAction implements SFMClientAction<SFMRevealHereA
             CompletionStage<?> reveal;
             try {
                 reveal = Objects.requireNonNull(
-{% if features.release_review %}
+{% if features.dev_119 %}
                         target.explorer().revealPath(resolved.containingRoot(), resolved.explorerPath()),
 {% else %}
                         target.explorer().revealPath(resolved, sourcePath),
@@ -303,7 +303,7 @@ public final class SFMRevealHereAction implements SFMClientAction<SFMRevealHereA
                     return;
                 }
                 feedback.accept(ca.teamdman.sfm.client.screen.workspace.toast.SFMWorkspaceToastContent.pathMessage(
-{% if features.release_review %}
+{% if features.dev_119 %}
                         "Revealed ", resolved.explorerPath(), " in this Explorer",
 {% else %}
                         "Revealed ", sourcePath, " in this Explorer",

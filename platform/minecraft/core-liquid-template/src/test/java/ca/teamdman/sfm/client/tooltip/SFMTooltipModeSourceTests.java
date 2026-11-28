@@ -1,5 +1,5 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.tooltip_mode_override %}
+{% project_file_if features.dev_119 %}
 package ca.teamdman.sfm.client.tooltip;
 
 import org.junit.jupiter.api.Test;
@@ -24,7 +24,7 @@ class SFMTooltipModeSourceTests {
     }
 
     @Test void everyInTreeMoreInfoConsumerUsesSemanticIntent() throws Exception {
-{% if features.packet_values %}
+{% if features.dev_119 %}
         for (String item : List.of("PacketItem", "DiskItem", "LabelGunItem")) {
 {% else %}
         for (String item : List.of("DiskItem", "LabelGunItem")) {
@@ -60,9 +60,9 @@ class SFMTooltipModeSourceTests {
 
         String clientRegistration = source("client/SFMClientRegistrations.java");
         int clientSetup = clientRegistration.indexOf("bus.addListener((FMLClientSetupEvent event)");
-{% if features.client_actions %}
+{% if features.dev_core %}
         for (String contributor : List.of(
-{% if features.packet_actions and features.client_program_consent and features.client_program_reads and features.touch_display_terminal_mount and features.multiplayer_packets %}
+{% if features.dev_119 %}
                 "SFMTooltipModeActions",
                 "SFMPacketActions",
                 "SFMClientProgramConsentActions",
@@ -70,18 +70,18 @@ class SFMTooltipModeSourceTests {
                 "SFMTerminalDisplayActions"
 {% else %}
                 "SFMTooltipModeActions"
-{% if features.packet_actions %}
-{% if features.packet_transport_private or features.multiplayer_packets %}
+{% if features.dev_119 %}
+{% if features.dev_119 %}
                 , "SFMPacketActions"
 {% endif %}
 {% endif %}
-{% if features.client_program_consent %}
+{% if features.dev_119 %}
                 , "SFMClientProgramConsentActions"
 {% endif %}
-{% if features.client_program_reads %}
+{% if features.dev_119 %}
                 , "SFMClientProgramReadActions"
 {% endif %}
-{% if features.touch_display_terminal_mount %}
+{% if features.dev_119 %}
                 , "SFMTerminalDisplayActions"
 {% endif %}
 {% endif %}
@@ -90,7 +90,7 @@ class SFMTooltipModeSourceTests {
             assertTrue(action >= 0 && action < clientSetup, contributor);
         }
 {% endif %}
-{% if features.multiplayer_packets %}
+{% if features.dev_119 %}
         assertTrue(clientRegistration.indexOf("SFMMultiplayerClientRuntime.initialize();", clientSetup) > clientSetup);
 {% endif %}
     }

@@ -1,12 +1,12 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.workspace_panels %}
-{% project_file_if features.review_sessions or features.route_comparison or features.trajectory_panels or features.workspace_counterfactuals %}
+{% project_file_if features.dev_core %}
+{% project_file_if features.dev_119 %}
 package ca.teamdman.sfm.client.screen.history;
 
 import ca.teamdman.sfm.SFM;
-{% if features.workspace_widget_hosts %}
-{% if features.client_actions %}
-{% if features.trajectory_panels %}
+{% if features.dev_119 %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.action.SFMTrajectoryMachineAction;
 {% endif %}
 {% endif %}
@@ -16,15 +16,15 @@ import ca.teamdman.sfm.client.history.SFMHistoryGraphRuntime;
 import ca.teamdman.sfm.client.history.SFMEpisodeContext;
 import ca.teamdman.sfm.client.history.presentation.SFMHistoryGraphPresentationModel;
 import ca.teamdman.sfm.client.screen.SFMFontUtils;
-{% if features.workspace_widget_hosts %}
-{% if features.client_actions %}
-{% if features.trajectory_panels %}
+{% if features.dev_119 %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.screen.workspace.SFMPanelActionButton;
 import ca.teamdman.sfm.client.screen.workspace.SFMPanelActionExecution;
 {% endif %}
 {% endif %}
 {% endif %}
-{% if features.workspace_widget_hosts %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.screen.workspace.SFMPanelWidgetHost;
 {% endif %}
 import ca.teamdman.sfm.client.screen.workspace.SFMScreenPanel;
@@ -68,12 +68,12 @@ public final class SFMHistoryGraphPanel implements SFMScreenPanel, SFMEpisodeCon
     private final SFMHistoryGraphRuntime runtime;
     private final SFMEntitySelector episodeSelector;
     private final SFMHistoryGraphPanelModel model = new SFMHistoryGraphPanelModel();
-{% if features.workspace_widget_hosts %}
+{% if features.dev_119 %}
     private final SFMPanelWidgetHost widgetHost = new SFMPanelWidgetHost();
 {% endif %}
-{% if features.workspace_widget_hosts %}
-{% if features.client_actions %}
-{% if features.trajectory_panels %}
+{% if features.dev_119 %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
     private final List<SFMPanelActionButton> controls = new ArrayList<>();
 {% endif %}
 {% endif %}
@@ -131,9 +131,9 @@ public final class SFMHistoryGraphPanel implements SFMScreenPanel, SFMEpisodeCon
         }
         this.actionOverride = actionOverride;
         this.catalogEventHandoff = Objects.requireNonNull(catalogEventHandoff, "catalogEventHandoff");
-{% if features.workspace_widget_hosts %}
-{% if features.client_actions %}
-{% if features.trajectory_panels %}
+{% if features.dev_119 %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
         for (SFMTrajectoryMachineAction.Kind kind : SFMTrajectoryMachineAction.Kind.values()) {
             SFMPanelActionButton control = new SFMPanelActionButton(
                     new ResourceLocation(SFM.MOD_ID, "episode/history/control/"
@@ -168,7 +168,7 @@ public final class SFMHistoryGraphPanel implements SFMScreenPanel, SFMEpisodeCon
         return Component.literal("History Graph for " + machine + ". " + selected);
     }
 
-{% if features.workspace_widget_hosts %}
+{% if features.dev_119 %}
     @Override
     public Optional<SFMPanelWidgetHost> widgetHost() {
         return Optional.of(widgetHost);
@@ -217,7 +217,7 @@ public final class SFMHistoryGraphPanel implements SFMScreenPanel, SFMEpisodeCon
         model.clear();
         selectionMessage = "Waiting for an episode snapshot";
         projectionMessage = "";
-{% if features.workspace_widget_hosts %}
+{% if features.dev_119 %}
         widgetHost.closed();
 {% endif %}
     }
@@ -273,9 +273,9 @@ public final class SFMHistoryGraphPanel implements SFMScreenPanel, SFMEpisodeCon
                 x, y + line, snapshot == null ? MUTED : HEADER, false);
         y += line * 2 + 2;
 
-{% if features.workspace_widget_hosts %}
-{% if features.client_actions %}
-{% if features.trajectory_panels %}
+{% if features.dev_119 %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
         y += layoutControls(bounds, y) + 4;
 {% endif %}
 {% endif %}
@@ -383,9 +383,9 @@ public final class SFMHistoryGraphPanel implements SFMScreenPanel, SFMEpisodeCon
         presentedSnapshot = null;
         projectionMessage = next.isPresent() ? "preparing presentation" : "";
         model.clear();
-{% if features.workspace_widget_hosts %}
-{% if features.client_actions %}
-{% if features.trajectory_panels %}
+{% if features.dev_119 %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
         boolean enabled = next.isPresent();
         controls.forEach(control -> control.active = enabled);
 {% endif %}
@@ -416,9 +416,9 @@ public final class SFMHistoryGraphPanel implements SFMScreenPanel, SFMEpisodeCon
         projectionMessage = "presentation failed: " + failed.message();
     }
 
-{% if features.workspace_widget_hosts %}
-{% if features.client_actions %}
-{% if features.trajectory_panels %}
+{% if features.dev_119 %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
     int layoutControls(SFMScreenPanelBounds bounds, int y) {
         List<SFMScreenPanelBounds> layout = controlBounds(bounds, y, controls.size());
         for (int index = 0; index < controls.size(); index++) {
@@ -525,9 +525,9 @@ public final class SFMHistoryGraphPanel implements SFMScreenPanel, SFMEpisodeCon
         }
     }
 
-{% if features.workspace_widget_hosts %}
-{% if features.client_actions %}
-{% if features.trajectory_panels %}
+{% if features.dev_119 %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
     private String actionDraft(SFMTrajectoryMachineAction.Kind kind) {
         String machine = displayedMachineId()
                 .orElse("unavailable");

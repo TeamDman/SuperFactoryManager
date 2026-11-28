@@ -1,4 +1,4 @@
-{% project_file_if features.terminal_repl_actions %}
+{% project_file_if features.dev_core %}
 package ca.teamdman.sfm.client.action;
 
 import ca.teamdman.sfm.client.terminal.SFMTerminalServiceFactory;
@@ -22,8 +22,8 @@ public final class OpenReplAction implements SFMClientAction<SFMClientActionCont
     public int execute(SFMClientActionContext target, CommandContext<SFMClientActionSource> context) {
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.workspace_panel_actions and features.workspace_widget_hosts %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime or features.terminal_properties %}
+{% if features.dev_119 %}
+{% if features.dev_core or features.dev_119 %}
         return OpenPanelAction.openPanel(
                 target,
                 new ca.teamdman.sfm.client.terminal.SFMTerminalPanel(SFMTerminalServiceFactory.createRepl()),
@@ -38,7 +38,7 @@ public final class OpenReplAction implements SFMClientAction<SFMClientActionCont
         return 0;
 {% endif %}
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1", "26.1.2" %}
-{% if features.terminal_legacy_open_actions %}
+{% if features.dev_legacy_review %}
         return OpenTerminalAction.open(
                 target, SFMTerminalServiceFactory.createRepl());
 {% else %}

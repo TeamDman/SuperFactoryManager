@@ -1,5 +1,5 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.explorer_search %}
+{% project_file_if features.dev_explorer_editor %}
 package ca.teamdman.sfm.client.screen.explorer;
 
 import ca.teamdman.sfm.client.explorer.SFMChildRelationRepository;
@@ -18,7 +18,7 @@ import ca.teamdman.sfm.client.explorer.lazy.SFMExplorerResolver;
 import ca.teamdman.sfm.client.explorer.lazy.SFMExplorerResolverRegistry;
 import ca.teamdman.sfm.client.explorer.lazy.SFMExplorerSession;
 import ca.teamdman.sfm.client.explorer.lazy.SFMLazyExplorerLoader;
-{% if features.workspace_panels or features.terminal_remote or features.terminal_vox_runtime or features.terminal_clipboard or features.terminal_properties or features.workspace_dividers or features.file_explorer or features.registry_explorer or features.client_overlay_scenes or features.client_program_consent %}
+{% if features.dev_core or features.dev_119 or features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.screen.workspace.SFMScreenPanelBounds;
 {% endif %}
 import org.junit.jupiter.api.Test;
@@ -41,11 +41,11 @@ public class SFMExplorerFilterTests {
     private static final SFMPath SFML_DIRECTORY = SFMPath.parse("registry://test/source/sfml");
     private static final SFMPath SFM_DIRECTORY = SFMPath.parse("registry://test/source/sfm");
     private static final SFMPath SFM_JAVA = SFMPath.parse("registry://test/source/sfm/sfm.java");
-{% if features.workspace_panels or features.terminal_remote or features.terminal_vox_runtime or features.terminal_clipboard or features.terminal_properties or features.workspace_dividers or features.file_explorer or features.registry_explorer or features.client_overlay_scenes or features.client_program_consent %}
+{% if features.dev_core or features.dev_119 or features.dev_explorer_editor %}
     private static final SFMScreenPanelBounds BOUNDS = new SFMScreenPanelBounds(0, 0, 320, 180);
 {% endif %}
 
-{% if features.workspace_panels or features.terminal_remote or features.terminal_vox_runtime or features.terminal_clipboard or features.terminal_properties or features.workspace_dividers or features.file_explorer or features.registry_explorer or features.client_overlay_scenes or features.client_program_consent %}
+{% if features.dev_core or features.dev_119 or features.dev_explorer_editor %}
     @Test
     public void sfmScreenshotFilterPreservesTheMaterializedParentOfSfmJava() {
         ScreenshotHierarchyResolver resolver = new ScreenshotHierarchyResolver();
@@ -81,7 +81,7 @@ public class SFMExplorerFilterTests {
     }
 {% endif %}
 
-{% if features.workspace_panels or features.terminal_remote or features.terminal_vox_runtime or features.terminal_clipboard or features.terminal_properties or features.workspace_dividers or features.file_explorer or features.registry_explorer or features.client_overlay_scenes or features.client_program_consent %}
+{% if features.dev_core or features.dev_119 or features.dev_explorer_editor %}
     @Test
     public void changingAFilterPerformsNoResolverIoAndRetainsHiddenSelectionByPath() {
         List<SFMPath> children = java.util.stream.Stream.concat(

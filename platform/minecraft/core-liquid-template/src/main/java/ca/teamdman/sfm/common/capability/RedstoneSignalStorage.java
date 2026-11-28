@@ -32,7 +32,7 @@ public class RedstoneSignalStorage implements IRedstoneSignalStorage, ValueIOSer
 {% else %}
 public class RedstoneSignalStorage implements IRedstoneSignalStorage, INBTSerializable<IntTag> {
 {% endcase %}
-{% if features.redstone_buffer_storage %}
+{% if features.dev_119 %}
     private int value;
 {% else %}
     public int value = 0;
@@ -53,13 +53,13 @@ public class RedstoneSignalStorage implements IRedstoneSignalStorage, INBTSerial
             return 0; // accept nothing
         }
         int accept = Mth.clamp(amount, 0, this.maxValue - this.value);
-{% if features.redstone_buffer_storage %}
+{% if features.dev_119 %}
         if (!simulate && accept > 0) {
 {% else %}
         if (!simulate) {
 {% endif %}
             this.value += accept;
-{% if features.redstone_buffer_storage %}
+{% if features.dev_119 %}
             onContentsChanged();
 {% endif %}
         }
@@ -75,13 +75,13 @@ public class RedstoneSignalStorage implements IRedstoneSignalStorage, INBTSerial
             return 0; // extract nothing
         }
         int extract = Mth.clamp(amount, 0, this.value);
-{% if features.redstone_buffer_storage %}
+{% if features.dev_119 %}
         if (!simulate && extract > 0) {
 {% else %}
         if (!simulate) {
 {% endif %}
             this.value -= extract;
-{% if features.redstone_buffer_storage %}
+{% if features.dev_119 %}
             onContentsChanged();
 {% endif %}
         }
@@ -108,7 +108,7 @@ public class RedstoneSignalStorage implements IRedstoneSignalStorage, INBTSerial
         return true;
     }
 
-{% if features.redstone_buffer_storage %}
+{% if features.dev_119 %}
     protected void onContentsChanged() {
     }
 
@@ -142,7 +142,7 @@ public class RedstoneSignalStorage implements IRedstoneSignalStorage, INBTSerial
     public void deserializeNBT(
             IntTag nbt
     ) {
-{% if features.redstone_buffer_storage %}
+{% if features.dev_119 %}
         this.value = Mth.clamp(nbt.getAsInt(), 0, this.maxValue);
 {% else %}
         this.value = nbt.getAsInt();

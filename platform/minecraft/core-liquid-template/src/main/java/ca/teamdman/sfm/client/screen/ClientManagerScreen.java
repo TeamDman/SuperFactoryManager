@@ -1,4 +1,4 @@
-{% project_file_if targets.mc_1_19_2 and features.client_manager_gui %}
+{% project_file_if targets.mc_1_19_2 and features.dev_1192_only %}
 package ca.teamdman.sfm.client.screen;
 
 import ca.teamdman.sfm.common.blockentity.ClientManagerBlockEntity;

@@ -1,5 +1,5 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.touch_display %}
+{% project_file_if features.dev_119 %}
 package ca.teamdman.sfm.common.block;
 
 import net.minecraft.core.BlockPos;
@@ -13,7 +13,7 @@ import java.util.Optional;
 
 /** Geometry shared by the Touch Display renderer and its server-side hit mapping. */
 public final class TouchDisplaySurface {
-{% if features.touch_display_seamless_surface %}
+{% if features.dev_1192_only %}
     /** The image covers the complete outward block face for seamless panels. */
     public static final float HALF_IMAGE_SIZE = 8F / 16F;
 {% else %}
@@ -47,7 +47,7 @@ public final class TouchDisplaySurface {
     }
 
     /**
-{% if features.touch_display_seamless_surface %}
+{% if features.dev_1192_only %}
      * Maps a server-received vanilla block hit to the visible full-face image.
 {% else %}
      * Maps a server-received vanilla block hit to the visible inset image.

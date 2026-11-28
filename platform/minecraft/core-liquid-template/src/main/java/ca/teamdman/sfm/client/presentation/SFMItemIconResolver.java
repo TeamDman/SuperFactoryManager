@@ -1,4 +1,4 @@
-{% project_file_if features.client_theme or features.command_palette or features.file_explorer or features.legacy_file_explorer %}
+{% project_file_if features.dev_core or features.dev_explorer_editor or features.dev_legacy_review %}
 package ca.teamdman.sfm.client.presentation;
 
 import ca.teamdman.sfm.common.registry.SFMWellKnownRegistries;
@@ -27,7 +27,7 @@ public final class SFMItemIconResolver {
         ResourceLocation selectedId = selectAvailableId(icon, SFMItemIconResolver::isAvailable);
 {% endcase %}
         boolean fallback = !selectedId.equals(icon.requestedItem());
-{% if features.item_icon_context_safety %}
+{% if features.dev_119 %}
         return resolveSelected(selectedId, icon.accessibleLabel(), fallback);
 {% else %}
 {% case minecraft_version %}
@@ -41,7 +41,7 @@ public final class SFMItemIconResolver {
 {% endif %}
     }
 
-{% if features.item_icon_context_safety %}
+{% if features.dev_119 %}
     /**
      * Resolves only the declared fallback (or paper). This is used when a
      * present item cannot safely render in the current client context.

@@ -1,4 +1,4 @@
-{% project_file_if features.terminal_focus_gestures %}
+{% project_file_if features.dev_core %}
 package ca.teamdman.sfm.client.terminal;
 
 /**
@@ -11,7 +11,7 @@ final class SFMTerminalFocusSequence {
 
     enum Decision {
         FORWARD,
-{% if features.terminal_host_escape %}
+{% if features.dev_119 %}
         HOST_ESCAPE,
 {% else %}
         EXIT,
@@ -39,7 +39,7 @@ final class SFMTerminalFocusSequence {
         lastEscape = now;
         if (escapes >= REQUIRED_PRESSES) {
             escapes = 0;
-{% if features.terminal_host_escape %}
+{% if features.dev_119 %}
             return Decision.HOST_ESCAPE;
 {% else %}
             return Decision.EXIT;

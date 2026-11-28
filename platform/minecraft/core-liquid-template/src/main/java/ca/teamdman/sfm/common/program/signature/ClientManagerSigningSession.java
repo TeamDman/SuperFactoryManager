@@ -1,5 +1,5 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_manager or features.client_program_signing %}
+{% project_file_if features.dev_119 %}
 package ca.teamdman.sfm.common.program.signature;
 
 import java.util.HashMap;

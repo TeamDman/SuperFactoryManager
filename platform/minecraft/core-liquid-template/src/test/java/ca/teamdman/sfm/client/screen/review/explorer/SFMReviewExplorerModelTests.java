@@ -1,5 +1,5 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.release_review %}
+{% project_file_if features.dev_119 %}
 package ca.teamdman.sfm.client.screen.review.explorer;
 
 import ca.teamdman.sfm.client.history.SFMHistoryGraphContract;
@@ -304,7 +304,7 @@ class SFMReviewExplorerModelTests {
         assertEquals(SFMReviewExplorerModel.Kind.ROOT, model.selected().kind());
     }
 
-{% if features.workspace_panels %}
+{% if features.dev_core %}
     @Test
     void immutableProjectionRefreshPreservesSelectionAndExpansion() {
         SFMReviewExplorerModel initial = SFMReviewExplorerModel.changes("before", "after");

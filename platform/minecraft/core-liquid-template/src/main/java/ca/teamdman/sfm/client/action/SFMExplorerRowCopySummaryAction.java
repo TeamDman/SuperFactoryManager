@@ -1,12 +1,12 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_actions and features.clipboard_action_commands and features.theme_preview_rules %}
+{% project_file_if features.dev_core and features.dev_119 %}
 package ca.teamdman.sfm.client.action;
 
 import ca.teamdman.sfm.SFM;
-{% if features.release_review %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.review.release_review.SFMReleaseReviewExplorerRuntime;
 {% endif %}
-{% if features.command_palette or features.workspace_panel_actions or features.workspace_toast_actions %}
+{% if features.dev_core or features.dev_119 %}
 import ca.teamdman.sfm.client.screen.SFMActionChoice;
 {% endif %}
 import ca.teamdman.sfm.client.screen.explorer.SFMExplorerRowInspection;
@@ -47,7 +47,7 @@ public final class SFMExplorerRowCopySummaryAction implements SFMClientAction<SF
         this.clipboardWriter = Objects.requireNonNull(clipboardWriter, "clipboardWriter");
     }
 
-{% if features.command_palette or features.workspace_panel_actions or features.workspace_toast_actions %}
+{% if features.dev_core or features.dev_119 %}
     public static SFMActionChoice captureChoice(SFMItemstackPreviewInspection inspection) {
         Objects.requireNonNull(inspection, "inspection");
         long id = retain(payload(inspection));
@@ -65,7 +65,7 @@ public final class SFMExplorerRowCopySummaryAction implements SFMClientAction<SF
                 .map(SFMItemstackPreviewInspection.Rendered::itemId).orElse("unavailable"));
         line(out, "internal.row-address", row.rowAddress().canonical());
         line(out, "internal.subject-path", inspection.subject().path().canonical());
-{% if features.release_review %}
+{% if features.dev_119 %}
         SFMReleaseReviewExplorerRuntime.get().rowIdentity(row.rowAddress())
                 .ifPresentOrElse(identity -> out.append(identity.detailsPayload()).append('\n'), () -> {
                     out.append("review.file-address: unavailable\n");

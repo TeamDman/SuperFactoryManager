@@ -258,7 +258,7 @@ fn fixture_selection_reuses_only_complete_equal_inputs() -> Result<()> {
         assert!(std::ptr::eq(&*first, &*repeated));
         assert_eq!(&*repeated, &fresh);
     }
-    let on = fixture.context("1.19.2", &["client_theme"])?;
+    let on = fixture.context("1.19.2", &["dev_core"])?;
     assert_eq!(
         &*fixture.selection_for_assertion(&on, &inventory)?,
         &select_core_inputs(&fixture.metadata, &on, &inventory)?
@@ -301,7 +301,7 @@ fn fixture_selection_never_hides_changed_metadata_or_invalid_inputs() -> Result<
             .is_err()
     );
     let mut missing_feature = context.clone();
-    missing_feature.features.remove("client_theme");
+    missing_feature.features.remove("dev_core");
     assert!(
         fixture
             .selection_for_assertion(&missing_feature, &inventory)
@@ -404,9 +404,9 @@ fn current_catalog_selections_stay_distinct_from_historical_feature_off_controls
     }
     let current = fixture.catalog.context("sfm-dev/mc-1.19.2")?;
     let historical = fixture.historical_feature_off_catalog_context("sfm-dev/mc-1.19.2")?;
-    assert!(current.features["document_history"]);
-    assert!(!historical.features["document_history"]);
-    assert!(fixture.catalog.context("sfm-dev/mc-1.19.2")?.features["document_history"]);
+    assert!(current.features["dev_119"]);
+    assert!(!historical.features["dev_119"]);
+    assert!(fixture.catalog.context("sfm-dev/mc-1.19.2")?.features["dev_119"]);
     Ok(())
 }
 
@@ -414,7 +414,7 @@ fn current_catalog_selections_stay_distinct_from_historical_feature_off_controls
 fn unrelated_current_owners_do_not_change_historical_registry_receipt() -> Result<()> {
     let fixture = CoreTestFixture::load()?;
     let (before, historical) = historical_feature_registry()?;
-    for name in ["font_render_surface_audit", "locked_dependency_projection"] {
+    for name in ["dev_core", "locked_dependency_projection"] {
         assert!(!historical.0.contains_key(name));
         let context = fixture.context("1.19.2", &[name])?;
         assert!(context.features[name]);
@@ -515,32 +515,22 @@ fn demo_instrumentation_and_project_search_require_explicit_features() -> Result
     ];
     for (key, entry) in &fixture.catalog.catalog.0 {
         let context = fixture.catalog.context(key)?;
-        let explicit_search = context.features["projection_test_directory_search"];
+        let dev_core = context.features["dev_core"];
         if key.starts_with("sfm-4.34.0/") {
-            assert!(!explicit_search, "{key}");
+            assert!(!dev_core, "{key}");
         }
-        assert_eq!(
-            explicit_search,
-            entry
-                .features
-                .contains(&"projection_test_directory_search".to_owned())
-        );
-        let enabled = explicit_search || context.features["client_properties"];
+        assert_eq!(dev_core, entry.features.contains(&"dev_core".to_owned()));
         let rendered = super::render_java_source(std::str::from_utf8(&search)?, &context)?;
-        assert_eq!(rendered.contains("while (cwd != null) {"), enabled, "{key}");
+        assert_eq!(rendered.contains("while (cwd != null) {"), dev_core, "{key}");
         assert_eq!(
             rendered.contains("for (int i = 0; i < 5; i++) {"),
-            !enabled,
+            !dev_core,
             "{key}"
         );
         let selection = fixture.selection_for_assertion(&context, &inventory)?;
         for path in managed {
-            assert_eq!(
-                selection.inputs.contains_key(path),
-                context.features["game_puppet_runtime"],
-                "{key}: {path}"
-            );
-            if context.features["game_puppet_runtime"] {
+            assert_eq!(selection.inputs.contains_key(path), dev_core, "{key}: {path}");
+            if dev_core {
                 let source = fixture.read_source(path)?;
                 let rendered = super::render_java_source(std::str::from_utf8(&source)?, &context)?;
                 assert!(

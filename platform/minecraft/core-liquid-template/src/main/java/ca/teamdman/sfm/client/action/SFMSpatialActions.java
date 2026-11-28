@@ -1,5 +1,5 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_actions and features.spatial_coverage %}
+{% project_file_if features.dev_core and features.dev_119 %}
 package ca.teamdman.sfm.client.action;
 
 import ca.teamdman.sfm.SFM;
@@ -13,7 +13,7 @@ public final class SFMSpatialActions {
     private static final SFMDeferredRegister<SFMClientAction<?>> REGISTERER =
             SFMClientActions.createContributor(SFM.MOD_ID);
 
-{% if features.workspace_panel_actions or features.client_screen_actions or features.workspace_lifecycle %}
+{% if features.dev_119 %}
     public static final SFMRegistryObject<SFMClientAction<?>, SFMSpatialCoverageRunAction> RUN_COVERAGE =
             REGISTERER.register("spatial/coverage/run", SFMSpatialCoverageRunAction::new);
 

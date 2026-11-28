@@ -1,11 +1,11 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 or targets.mc_1_21_1 %}
 {% project_file_if features.inspection_workspace or !targets.mc_1_21_1 %}
-{% project_file_if features.keyboard_profiles or targets.mc_1_21_1 %}
+{% project_file_if features.dev_core or targets.mc_1_21_1 %}
 package ca.teamdman.sfm.client.keybinding;
 
 import ca.teamdman.sfm.client.action.SFMClientActionContext;
 import ca.teamdman.sfm.client.registry.SFMKeyboardUsageSituations;
-{% if features.workspace_panels %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.screen.workspace.SFMWorkspacePanelId;
 {% endif %}
 import net.minecraft.resources.ResourceLocation;
@@ -21,7 +21,7 @@ import java.util.function.BooleanSupplier;
 public record SFMKeyboardUsageContextSnapshot(
         @Nullable Object originatingHost,
         BooleanSupplier originatingHostIsCurrent,
-{% if features.workspace_panels %}
+{% if features.dev_core %}
         @Nullable SFMWorkspacePanelId originatingPanelId,
 {% endif %}
         @Nullable ResourceLocation originatingElementId,
@@ -45,7 +45,7 @@ public record SFMKeyboardUsageContextSnapshot(
     public SFMKeyboardUsageContextSnapshot(
             @Nullable Object originatingHost,
             BooleanSupplier originatingHostIsCurrent,
-{% if features.workspace_panels %}
+{% if features.dev_core %}
             @Nullable SFMWorkspacePanelId originatingPanelId,
 {% endif %}
             @Nullable ResourceLocation originatingElementId,
@@ -56,7 +56,7 @@ public record SFMKeyboardUsageContextSnapshot(
         this(
                 originatingHost,
                 originatingHostIsCurrent,
-{% if features.workspace_panels %}
+{% if features.dev_core %}
                 originatingPanelId,
 {% endif %}
                 originatingElementId,
@@ -73,7 +73,7 @@ public record SFMKeyboardUsageContextSnapshot(
         return new SFMKeyboardUsageContextSnapshot(
                 host,
                 hostIsCurrent,
-{% if features.workspace_panels %}
+{% if features.dev_core %}
                 null,
 {% endif %}
                 null,
@@ -84,7 +84,7 @@ public record SFMKeyboardUsageContextSnapshot(
     }
 
     public static SFMKeyboardUsageContextSnapshot testing(ResourceLocation... situations) {
-{% if features.workspace_panels %}
+{% if features.dev_core %}
         return new SFMKeyboardUsageContextSnapshot(null, () -> true, null, null, 0, 0, List.of(situations));
 {% else %}
         return new SFMKeyboardUsageContextSnapshot(null, () -> true, null, 0, 0, List.of(situations));
@@ -102,7 +102,7 @@ public record SFMKeyboardUsageContextSnapshot(
     public MatchIdentity matchIdentity() {
         return new MatchIdentity(
                 originatingHost,
-{% if features.workspace_panels %}
+{% if features.dev_core %}
                 originatingPanelId,
 {% endif %}
                 originatingElementId,
@@ -115,7 +115,7 @@ public record SFMKeyboardUsageContextSnapshot(
     public SFMClientActionContext actionContext() {
         return new SFMClientActionContext(
                 originatingHost,
-{% if features.workspace_panels %}
+{% if features.dev_core %}
                 originatingHostIsCurrent,
                 originatingPanelId);
 {% else %}
@@ -125,7 +125,7 @@ public record SFMKeyboardUsageContextSnapshot(
 
     public record MatchIdentity(
             @Nullable Object host,
-{% if features.workspace_panels %}
+{% if features.dev_core %}
             @Nullable SFMWorkspacePanelId panelId,
 {% endif %}
             @Nullable ResourceLocation elementId,
@@ -146,7 +146,7 @@ public record SFMKeyboardUsageContextSnapshot(
             return host == that.host
                     && workspaceFocusRevision == that.workspaceFocusRevision
                     && elementFocusRevision == that.elementFocusRevision
-{% if features.workspace_panels %}
+{% if features.dev_core %}
                     && Objects.equals(panelId, that.panelId)
 {% endif %}
                     && Objects.equals(elementId, that.elementId)
@@ -157,7 +157,7 @@ public record SFMKeyboardUsageContextSnapshot(
         @Override
         public int hashCode() {
             int result = System.identityHashCode(host);
-{% if features.workspace_panels %}
+{% if features.dev_core %}
             result = 31 * result + Objects.hashCode(panelId);
 {% endif %}
             result = 31 * result + Objects.hashCode(elementId);

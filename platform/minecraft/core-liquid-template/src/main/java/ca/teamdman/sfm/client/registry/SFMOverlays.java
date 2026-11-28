@@ -4,7 +4,7 @@ import ca.teamdman.sfm.client.overlay.LabelGunReminderOverlay;
 import ca.teamdman.sfm.client.overlay.NetworkToolReminderOverlay;
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.client_overlay_scenes and features.workspace_panels %}
+{% if features.dev_119 and features.dev_core %}
 import ca.teamdman.sfm.client.overlay.SFMClientOverlayHost;
 {% endif %}
 {% endcase %}
@@ -40,7 +40,7 @@ public class SFMOverlays {
     public static final Lazy<NetworkToolReminderOverlay> NETWORK_TOOL_REMINDER_OVERLAY = Lazy.of(NetworkToolReminderOverlay::new);
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.client_overlay_scenes and features.workspace_panels %}
+{% if features.dev_119 and features.dev_core %}
     public static final Lazy<SFMClientOverlayHost> CLIENT_SCENE_OVERLAY = Lazy.of(SFMClientOverlayHost::new);
 {% endif %}
 {% endcase %}
@@ -82,7 +82,7 @@ public class SFMOverlays {
         );
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4" %}
-{% if features.client_overlay_scenes and features.workspace_panels %}
+{% if features.dev_119 and features.dev_core %}
         event.registerAbove(
                 VanillaGuiOverlay.HOTBAR.id(),
                 "client_scene",

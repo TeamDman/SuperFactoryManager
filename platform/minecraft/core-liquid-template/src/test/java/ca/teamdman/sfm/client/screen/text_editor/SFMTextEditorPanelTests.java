@@ -1,25 +1,25 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.editor_document_panels %}
+{% project_file_if features.dev_explorer_editor %}
 package ca.teamdman.sfm.client.screen.text_editor;
 
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.screen.SFMDrawCanvasModel;
 {% endif %}
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.screen.SFMDrawCanvasScreen;
 {% endif %}
 import ca.teamdman.sfm.client.context.SFMContextDocumentProjection;
 import ca.teamdman.sfm.client.context.SFMContextTextCoordinates;
-{% if features.canvas_text_editor and features.document_history and features.keyboard_profiles %}
+{% if features.dev_core and features.dev_119 %}
 import ca.teamdman.sfm.client.history.document.SFMDocumentHistoryContract;
 {% endif %}
-{% if features.canvas_text_editor and features.java_symbols %}
+{% if features.dev_core and features.dev_119 %}
 import ca.teamdman.sfm.client.symbol.SFMDefinitionResult;
 {% endif %}
-{% if features.canvas_text_editor and features.java_symbols %}
+{% if features.dev_core and features.dev_119 %}
 import ca.teamdman.sfm.client.symbol.SFMSymbolHoverLookup;
 {% endif %}
-{% if features.canvas_text_editor and features.java_symbols %}
+{% if features.dev_core and features.dev_119 %}
 import ca.teamdman.sfm.client.symbol.SFMSymbolHoverStateMachine;
 {% endif %}
 import ca.teamdman.sfm.client.text_editor.ISFMTextEditScreenOpenContext;
@@ -28,7 +28,7 @@ import ca.teamdman.sfm.client.text_editor.SFMTextDocumentRange;
 import ca.teamdman.sfm.client.text_editor.SFMTextDocumentSelection;
 import ca.teamdman.sfm.client.text_editor.SFMTextDocumentSaveResult;
 import ca.teamdman.sfm.client.text_editor.SFMTextDocumentSnapshot;
-{% if features.canvas_text_editor and features.java_symbols %}
+{% if features.dev_core and features.dev_119 %}
 import ca.teamdman.sfm.client.symbol.SFMSymbolHoverIdentity;
 {% endif %}
 import net.minecraft.client.gui.screens.Screen;
@@ -60,7 +60,7 @@ class SFMTextEditorPanelTests {
         assertTrue(closed.get());
     }
 
-{% if features.canvas_text_editor and features.java_symbols %}
+{% if features.dev_core and features.dev_119 %}
     @Test
     void focusGainWithStationaryCtrlHoverPreservesLookupAndRecapturesCurrentPointer() {
         List<String> calls = new ArrayList<>();
@@ -77,7 +77,7 @@ class SFMTextEditorPanelTests {
     }
 
 {% endif %}
-{% if features.canvas_text_editor and features.java_symbols %}
+{% if features.dev_core and features.dev_119 %}
     @Test
     void focusTransitionDoesNotRecaptureWhenInactiveOutsideOrAltModified() {
         List<String> calls = new ArrayList<>();
@@ -110,7 +110,7 @@ class SFMTextEditorPanelTests {
     }
 
 {% endif %}
-{% if features.canvas_text_editor and features.java_symbols %}
+{% if features.dev_core and features.dev_119 %}
     @Test
     void symbolInspectionGeometryAcceptsOnlyTrailingLineEndingProjectionOmission() {
         assertTrue(SFMTextEditorPanel.inspectionProjectionMatches("class A {}", "class A {}"));
@@ -124,7 +124,7 @@ class SFMTextEditorPanelTests {
     }
 
 {% endif %}
-{% if features.canvas_text_editor and features.java_symbols %}
+{% if features.dev_core and features.dev_119 %}
     @Test
     void lexicalInspectionRetainsDiagnosticsCoveringTheCapturedByte() {
         var logger = new SFMDefinitionResult.Diagnostic(
@@ -167,7 +167,7 @@ class SFMTextEditorPanelTests {
     }
 
 {% endif %}
-{% if features.canvas_text_editor and features.java_symbols %}
+{% if features.dev_core and features.dev_119 %}
     @Test
     void ctrlAltClickWithStaleActionableHoverFallsThroughToCanvasMultiCursor() throws Exception {
         SFMTextEditorPanelOpenContext context = new SFMTextEditorPanelOpenContext(
@@ -278,7 +278,7 @@ class SFMTextEditorPanelTests {
         assertTrue(closed.get());
     }
 
-{% if features.editor_async_save %}
+{% if features.dev_119 %}
     @Test
     void asynchronousPanelContextAdvancesOnlyTheSubmittedBaselineOnClientAcknowledgement() {
         var durable = new java.util.concurrent.CompletableFuture<SFMTextDocumentSaveResult>();
@@ -311,7 +311,7 @@ class SFMTextEditorPanelTests {
     }
 
 {% endif %}
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
     @Test
     void reusedEditorPublishesTheLatestNavigationTargetRange() throws Exception {
         String text = "class A { void first() {} void second() {} }";
@@ -344,7 +344,7 @@ class SFMTextEditorPanelTests {
     }
 
 {% endif %}
-{% if features.canvas_text_editor and features.document_history and features.keyboard_profiles %}
+{% if features.dev_core and features.dev_119 %}
     @Test
     void historyCheckoutRoundTripsDirectionalUnicodeAndMultipleSelections() throws Exception {
         String text = "a😀bc";
@@ -382,7 +382,7 @@ class SFMTextEditorPanelTests {
     }
 
 {% endif %}
-{% if features.canvas_text_editor and features.java_symbols %}
+{% if features.dev_core and features.dev_119 %}
     private static SFMSymbolHoverStateMachine.Target hoverTarget() {
         return new SFMSymbolHoverStateMachine.Target(
                 new SFMSymbolHoverIdentity.EditorOrigin(
@@ -431,7 +431,7 @@ class SFMTextEditorPanelTests {
         );
     }
 
-{% if features.canvas_text_editor and features.document_history and features.keyboard_profiles %}
+{% if features.dev_core and features.dev_119 %}
     private static SFMDocumentHistoryContract.LogicalSelection logicalSelection(
             String text,
             String id,
@@ -465,7 +465,7 @@ class SFMTextEditorPanelTests {
         );
     }
 
-{% if features.canvas_text_editor and features.java_symbols %}
+{% if features.dev_core and features.dev_119 %}
     private static final class RecordingMultiCursorScreen extends Screen implements ISFMTextEditScreen {
         private ISFMTextEditScreenOpenContext openContext;
         private SFMDrawCanvasModel model;
@@ -495,7 +495,7 @@ class SFMTextEditorPanelTests {
     }
 
 {% endif %}
-{% if features.canvas_text_editor %}
+{% if features.dev_core %}
     private static final class RecordingNavigationScreen extends SFMDrawCanvasScreen {
         private String text;
         private Optional<SFMTextDocumentRange> navigatedRange;
@@ -529,7 +529,7 @@ class SFMTextEditorPanelTests {
     }
 
 {% endif %}
-{% if features.canvas_text_editor and features.document_history and features.keyboard_profiles %}
+{% if features.dev_core and features.dev_119 %}
     private static final class RecordingHistorySelectionScreen extends SFMDrawCanvasScreen {
         private String text;
         private List<SFMTextDocumentSelection> selections = List.of();

@@ -1,21 +1,21 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.release_review %}
+{% project_file_if features.dev_119 %}
 package ca.teamdman.sfm.client.review.release_review;
 
 import ca.teamdman.sfm.SFM;
-{% if features.client_actions %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.action.OpenPanelAction;
 {% endif %}
-{% if features.client_actions %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.action.SFMClientActionContext;
 {% endif %}
-{% if features.client_actions %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.action.SFMReleaseReviewAction;
 {% endif %}
-{% if features.client_actions %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.action.SFMReviewChangesLayoutSetAction;
 {% endif %}
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.context.SFMContextTextCoordinates;
 {% endif %}
 import ca.teamdman.sfm.client.explorer.SFMChildEdge;
@@ -32,47 +32,47 @@ import ca.teamdman.sfm.client.presentation.SFMItemIcon;
 import ca.teamdman.sfm.client.search.SFMFuzzyScorer;
 import ca.teamdman.sfm.client.search.SFMTextMatcher;
 import ca.teamdman.sfm.client.explorer.lazy.SFMExplorerEntryMatch;
-{% if features.editor_document_panels and features.workspace_directional_opening and features.workspace_panel_metadata and features.workspace_panel_reopening and features.workspace_stack_controls and features.workspace_panel_actions %}
+{% if features.dev_explorer_editor and features.dev_119 %}
 import ca.teamdman.sfm.client.registry.SFMTextEditors;
 {% endif %}
-{% if features.workspace_panels %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.screen.explorer.SFMExplorerPanel;
 {% endif %}
-{% if features.client_actions and features.workspace_panels %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.screen.explorer.SFMExplorerPreviewPlacement;
 {% endif %}
 import ca.teamdman.sfm.client.screen.SFMActionChoice;
-{% if features.client_actions %}
+{% if features.dev_core %}
 import com.mojang.brigadier.arguments.StringArgumentType;
 {% endif %}
 import ca.teamdman.sfm.client.screen.review.explorer.SFMReviewExplorerModel;
 import ca.teamdman.sfm.client.screen.workspace.SFMReleaseReviewExplorerScreenType;
-{% if features.editor_document_panels and features.workspace_directional_opening and features.workspace_panel_metadata and features.workspace_panel_reopening and features.workspace_stack_controls and features.workspace_panel_actions %}
+{% if features.dev_explorer_editor and features.dev_119 %}
 import ca.teamdman.sfm.client.screen.workspace.SFMScreenMultiplexer;
 {% endif %}
-{% if features.workspace_panels %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.screen.workspace.SFMScreenPanel;
 {% endif %}
-{% if features.editor_document_panels and features.workspace_directional_opening and features.workspace_panel_metadata and features.workspace_panel_reopening and features.workspace_stack_controls and features.workspace_panel_actions %}
+{% if features.dev_explorer_editor and features.dev_119 %}
 import ca.teamdman.sfm.client.screen.workspace.SFMWorkspacePanelId;
 {% endif %}
 import ca.teamdman.sfm.client.text_editor.SFMTextDocumentRange;
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.text_editor.SFMTextDocumentLanguage;
 {% endif %}
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.text_editor.SFMTextDocumentSnapshot;
 {% endif %}
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
 import ca.teamdman.sfm.client.text_editor.SFMTextDocumentSource;
 {% endif %}
-{% if features.editor_document_panels and features.workspace_directional_opening and features.workspace_panel_metadata and features.workspace_panel_reopening and features.workspace_stack_controls and features.workspace_panel_actions %}
+{% if features.dev_explorer_editor and features.dev_119 %}
 import ca.teamdman.sfm.client.text_editor.SFMTextEditorPanelRecipe;
 {% endif %}
-{% if features.client_theme %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.theme.SFMClientThemeService;
 {% endif %}
-{% if features.client_actions %}
+{% if features.dev_core %}
 import net.minecraft.resources.ResourceLocation;
 {% endif %}
 
@@ -174,7 +174,7 @@ public final class SFMReleaseReviewExplorerRuntime implements SFMExplorerFilterD
         }
     }
 
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
     private record ChangesIndex(SFMReleaseReviewV1 source, Map<String, SFMPath> nodePaths,
                                 Map<DocumentIdentity, List<SFMPath>> revealPaths,
                                 Map<GeneratedSurfaceIdentity, List<SFMPath>> generatedRevealPaths) {}
@@ -182,7 +182,7 @@ public final class SFMReleaseReviewExplorerRuntime implements SFMExplorerFilterD
     private record ChangesIndex(SFMReleaseReviewV1 source, Map<String, SFMPath> nodePaths) {}
 {% endif %}
 
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
     /** Stable generated-surface identity; unlike the rendered URI it is also known before generation. */
     private record GeneratedSurfaceIdentity(
             String filePairId,
@@ -209,7 +209,7 @@ public final class SFMReleaseReviewExplorerRuntime implements SFMExplorerFilterD
         private final Map<SFMPath, SFMReviewExplorerModel.SourceLeaf> leaves = new TreeMap<>();
         private final Map<SFMPath, String> nodeIds = new TreeMap<>();
         private final Map<String, SFMPath> pathsByNodeId = new HashMap<>();
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
         private Map<DocumentIdentity, List<SFMPath>> revealPaths = new HashMap<>();
         private Map<GeneratedSurfaceIdentity, List<SFMPath>> generatedRevealPaths = new HashMap<>();
 {% endif %}
@@ -237,7 +237,7 @@ public final class SFMReleaseReviewExplorerRuntime implements SFMExplorerFilterD
             pathsByNodeId.put(modelRoot.id(), root);
             if (reusableIndex != null) {
                 sharedNodePaths = reusableIndex.nodePaths();
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
                 revealPaths = reusableIndex.revealPaths();
                 generatedRevealPaths = reusableIndex.generatedRevealPaths();
 {% endif %}
@@ -245,7 +245,7 @@ public final class SFMReleaseReviewExplorerRuntime implements SFMExplorerFilterD
             } else {
                 indexRevealPaths(root, modelRoot, review, surfaceRuntime, changesOnly);
                 changesIndex = changesOnly ? new ChangesIndex(review.document().orElseThrow(),
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
                         Map.copyOf(pathsByNodeId), Map.copyOf(revealPaths), Map.copyOf(generatedRevealPaths)) : null;
 {% else %}
                         Map.copyOf(pathsByNodeId)) : null;
@@ -524,7 +524,7 @@ public final class SFMReleaseReviewExplorerRuntime implements SFMExplorerFilterD
             return new MaterializationEvidence(entries.size(), nodes.size(), leaves.size());
         }
 
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
         private synchronized List<SFMPath> revealPaths(SFMTextDocumentSnapshot document) {
             List<SFMPath> pinned = DocumentIdentity.from(document)
                     .map(identity -> revealPaths.getOrDefault(identity, List.of()))
@@ -555,7 +555,7 @@ public final class SFMReleaseReviewExplorerRuntime implements SFMExplorerFilterD
                 SFMPath childPath = childPath(parentPath, index, child);
                 pathsByNodeId.putIfAbsent(child.id(), childPath);
                 SFMReviewExplorerModel.SourceLeaf leaf = child.leaf();
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
                 if (leaf != null && !leaf.missing() && leaf.generatedSurface().isEmpty()
                         && leaf.documentRevisionId().isPresent()) {
                         // Reveal lookup needs only immutable address fields, not checkout
@@ -584,7 +584,7 @@ public final class SFMReleaseReviewExplorerRuntime implements SFMExplorerFilterD
         }
     }
 
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
     private record DocumentIdentity(
             SFMPath path,
             SFMPath authorizedRoot,
@@ -636,7 +636,7 @@ public final class SFMReleaseReviewExplorerRuntime implements SFMExplorerFilterD
         }
     }
 
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
     public record DocumentTarget(
             SFMPath explorerPath,
             SFMReviewExplorerModel.SourceLeaf leaf,
@@ -689,7 +689,7 @@ public final class SFMReleaseReviewExplorerRuntime implements SFMExplorerFilterD
         return INSTANCE;
     }
 
-{% if features.workspace_panels %}
+{% if features.dev_core %}
     public synchronized SFMScreenPanel openScene(
             SFMReleaseReviewExplorerScreenType.Projection projection,
             Optional<String> query
@@ -851,7 +851,7 @@ public final class SFMReleaseReviewExplorerRuntime implements SFMExplorerFilterD
         ));
     }
 
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
     public Optional<DocumentTarget> documentTarget(SFMPath path) {
         Objects.requireNonNull(path, "path");
         Lens lens;
@@ -1004,7 +1004,7 @@ public final class SFMReleaseReviewExplorerRuntime implements SFMExplorerFilterD
         return prepareLens(previous.reviewPath(), previous.projection(), previous.query(), previous.changesPathLayout());
     }
 
-{% if features.workspace_panels %}
+{% if features.dev_core %}
     /** Read-only work navigation must not restart an equivalent queue projection. */
     public java.util.concurrent.CompletionStage<LensDescriptor> ensureActiveWorkQueueLens(SFMExplorerPanel explorer) {
         Objects.requireNonNull(explorer, "explorer");
@@ -1178,7 +1178,7 @@ public final class SFMReleaseReviewExplorerRuntime implements SFMExplorerFilterD
         return projection(requireOpenReview(), lens).materializationEvidence();
     }
 
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
     /** Exact generated surface retained for later comment-capture projection. */
     public Optional<SFMReleaseReviewSurfaceV1.Surface> generatedSurface(SFMTextDocumentSnapshot document) {
         return surfaceRuntime.sourceMap(document);
@@ -1196,7 +1196,7 @@ public final class SFMReleaseReviewExplorerRuntime implements SFMExplorerFilterD
     /** Review-specific row actions contributed to the generic Explorer menu. */
     public List<SFMActionChoice> contextChoices(SFMPath path) {
         Objects.requireNonNull(path, "path");
-{% if features.client_actions %}
+{% if features.dev_core %}
         Lens lens;
         synchronized (this) {
             lens = lensFor(path).orElse(null);
@@ -1287,7 +1287,7 @@ public final class SFMReleaseReviewExplorerRuntime implements SFMExplorerFilterD
 {% endif %}
     }
 
-{% if features.client_actions and features.workspace_panels %}
+{% if features.dev_core %}
     public int openDocument(
             SFMClientActionContext actionContext,
             SFMPath path,
@@ -1295,7 +1295,7 @@ public final class SFMReleaseReviewExplorerRuntime implements SFMExplorerFilterD
     ) {
         Objects.requireNonNull(actionContext, "actionContext");
         Objects.requireNonNull(mode, "mode");
-{% if features.editor_document_panels and features.workspace_directional_opening and features.workspace_panel_metadata and features.workspace_panel_reopening and features.workspace_stack_controls and features.workspace_panel_actions %}
+{% if features.dev_explorer_editor and features.dev_119 %}
         if (!actionContext.originatingHostIsCurrent().getAsBoolean()) {
             throw new IllegalStateException("The originating review panel is no longer current");
         }
@@ -1518,7 +1518,7 @@ public final class SFMReleaseReviewExplorerRuntime implements SFMExplorerFilterD
     private static SFMItemIcon icon(SFMReviewExplorerModel.Node node) {
         if (node.leaf() != null && node.leaf().missing()) return icon("barrier", "missing source");
         return switch (node.kind()) {
-{% if features.client_theme %}
+{% if features.dev_core %}
             case DIRECTORY -> SFMClientThemeService.active().fileIcon("directory");
 {% else %}
             case DIRECTORY -> icon("chest", "directory");
@@ -1532,7 +1532,7 @@ public final class SFMReleaseReviewExplorerRuntime implements SFMExplorerFilterD
             case HASHTAG -> icon("name_tag", "hashtag");
             case MIGRATION -> icon("compass", "migration");
             case STATUS_CATEGORY -> icon("comparator", "review status");
-{% if features.client_theme %}
+{% if features.dev_core %}
             default -> node.expandable()
                     ? SFMClientThemeService.active().fileIcon("directory")
                     : SFMClientThemeService.active().fileIcon("unknown");
@@ -1543,7 +1543,7 @@ public final class SFMReleaseReviewExplorerRuntime implements SFMExplorerFilterD
     }
 
     private static SFMItemIcon fileIcon(String fileName) {
-{% if features.client_theme %}
+{% if features.dev_core %}
         return SFMClientThemeService.active().fileIconForName(fileName);
 {% else %}
         return icon("paper", fileName);
@@ -1678,7 +1678,7 @@ public final class SFMReleaseReviewExplorerRuntime implements SFMExplorerFilterD
                         .orElse("remaining"));
     }
 
-{% if features.editor_documents %}
+{% if features.dev_explorer_editor %}
     private static SFMTextDocumentSource documentSource(
             SFMReleaseReviewSurfaceRuntime surfaceRuntime,
             SFMReleaseReviewRuntime.Snapshot review,

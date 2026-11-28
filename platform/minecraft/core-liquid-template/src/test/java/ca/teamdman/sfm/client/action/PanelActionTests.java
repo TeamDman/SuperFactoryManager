@@ -1,5 +1,5 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.workspace_panel_reopening %}
+{% project_file_if features.dev_119 %}
 package ca.teamdman.sfm.client.action;
 
 import ca.teamdman.sfm.client.screen.workspace.SFMPanelReopenCatalog;
@@ -9,8 +9,8 @@ import ca.teamdman.sfm.client.screen.workspace.SFMScreenPanelBounds;
 import ca.teamdman.sfm.client.screen.workspace.SFMWorkspaceLayout;
 import ca.teamdman.sfm.client.screen.workspace.SFMWorkspacePanelId;
 import ca.teamdman.sfm.client.screen.workspace.SFMWorkspaceSide;
-{% if features.client_actions and features.workspace_widget_hosts %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime or features.terminal_properties %}
+{% if features.dev_core and features.dev_119 %}
+{% if features.dev_core or features.dev_119 %}
 import ca.teamdman.sfm.client.terminal.SFMTerminalPanel;
 import ca.teamdman.sfm.client.terminal.SFMTerminalResponse;
 import ca.teamdman.sfm.client.terminal.SFMTerminalService;
@@ -22,8 +22,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.Test;
 
-{% if features.client_actions and features.workspace_widget_hosts %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime or features.terminal_properties %}
+{% if features.dev_core and features.dev_119 %}
+{% if features.dev_core or features.dev_119 %}
 import java.util.concurrent.atomic.AtomicInteger;
 {% endif %}
 {% endif %}
@@ -46,7 +46,7 @@ class PanelActionTests {
         catalog.register(original, recipe);
         SFMWorkspaceLayout layout = SFMWorkspaceLayout.single(original);
         SFMWorkspacePanelId originalId = layout.focusedPanel();
-{% if features.workspace_panel_metadata %}
+{% if features.dev_explorer_editor %}
         assertTrue(layout.setGuiScale(originalId, 3));
 {% endif %}
 
@@ -55,7 +55,7 @@ class PanelActionTests {
         SFMWorkspacePanelId duplicateId = layout.insert(
                 originalId,
                 SFMWorkspaceSide.RIGHT,
-{% if features.workspace_panel_metadata %}
+{% if features.dev_explorer_editor %}
                 duplicate,
                 layout.metadata(originalId));
 {% else %}
@@ -65,7 +65,7 @@ class PanelActionTests {
 
         assertNotEquals(originalId, duplicateId);
         assertNotSame(original, duplicate);
-{% if features.workspace_panel_metadata %}
+{% if features.dev_explorer_editor %}
         assertEquals(3, layout.metadata(originalId).guiScaleOverride());
         assertEquals(3, layout.metadata(duplicateId).guiScaleOverride());
         assertTrue(layout.setGuiScale(duplicateId, 5));
@@ -90,8 +90,8 @@ class PanelActionTests {
         assertTrue(catalog.reopen(unsupported).isEmpty());
     }
 
-{% if features.client_actions and features.workspace_widget_hosts %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime or features.terminal_properties %}
+{% if features.dev_core and features.dev_119 %}
+{% if features.dev_core or features.dev_119 %}
     @Test
     void terminalRecipeOpensDistinctSessions() {
         AtomicInteger openedSessions = new AtomicInteger();
@@ -174,8 +174,8 @@ class PanelActionTests {
         }
     }
 
-{% if features.client_actions and features.workspace_widget_hosts %}
-{% if features.terminal_local or features.terminal_remote or features.terminal_vox_runtime or features.terminal_properties %}
+{% if features.dev_core and features.dev_119 %}
+{% if features.dev_core or features.dev_119 %}
     private record TestTerminalRecipe(
             ResourceLocation sceneTypeId,
             SFMTerminalService service

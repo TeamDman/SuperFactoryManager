@@ -1,5 +1,5 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.release_review %}
+{% project_file_if features.dev_119 %}
 package ca.teamdman.sfm.client.review.release_review;
 
 import ca.teamdman.sfm.client.explorer.SFMPath;
@@ -7,7 +7,7 @@ import ca.teamdman.sfm.client.explorer.lazy.SFMExplorerEntry;
 import ca.teamdman.sfm.client.explorer.lazy.SFMExplorerMountProvider;
 import ca.teamdman.sfm.client.explorer.lazy.SFMExplorerResolver;
 import ca.teamdman.sfm.client.screen.review.explorer.SFMReviewExplorerModel;
-{% if features.workspace_panels and features.workspace_panel_reopening and features.client_actions %}
+{% if features.dev_core and features.dev_119 %}
 import ca.teamdman.sfm.client.screen.workspace.SFMReleaseReviewExplorerScreenType;
 {% endif %}
 

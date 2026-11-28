@@ -9,7 +9,7 @@ import ca.teamdman.sfm.common.capability.energystorage.EnergyAcceptorEnergyStora
 import ca.teamdman.sfm.common.util.MCVersionDependentBehaviour;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-{% if features.developer_tools %}
+{% if features.dev_core %}
 {% if targets.mc_26_1_2 %}
 import net.neoforged.neoforge.transfer.transaction.TransactionContext;
 {% endif %}
@@ -24,7 +24,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 {% case minecraft_version %}
 {% when '1.19.2', '1.19.4', '1.20', '1.20.1' %}
-{% if features.developer_tools %}
+{% if features.dev_core %}
 {% if targets.mc_26_1_2 %}
 import net.minecraftforge.energy.EnergyHandler;
 {% else %}
@@ -34,7 +34,7 @@ import net.minecraftforge.energy.IEnergyStorage;
 import net.minecraftforge.energy.IEnergyStorage;
 {% endif %}
 {% when '1.20.2', '1.20.3', '1.20.4', '1.21' %}
-{% if features.developer_tools %}
+{% if features.dev_core %}
 {% if targets.mc_26_1_2 %}
 import net.neoforged.neoforge.transfer.energy.EnergyHandler;
 {% else %}
@@ -45,7 +45,7 @@ import net.neoforged.neoforge.energy.IEnergyStorage;
 {% endif %}
 {% when '1.21.1', '26.1.2' %}
 import net.neoforged.neoforge.common.extensions.ILevelExtension;
-{% if features.developer_tools %}
+{% if features.dev_core %}
 {% if targets.mc_26_1_2 %}
 import net.neoforged.neoforge.transfer.energy.EnergyHandler;
 {% else %}
@@ -57,7 +57,7 @@ import net.neoforged.neoforge.energy.IEnergyStorage;
 {% endcase %}
 import org.jetbrains.annotations.Nullable;
 
-{% if features.developer_tools %}
+{% if features.dev_core %}
 {% if targets.mc_26_1_2 %}
 public class EnergyAcceptorBlockCapabilityProvider implements SFMBlockCapabilityProvider<EnergyHandler> {
 {% else %}
@@ -73,7 +73,7 @@ public class EnergyAcceptorBlockCapabilityProvider implements SFMBlockCapability
 
     @MCVersionDependentBehaviour
     @Override
-{% if features.developer_tools %}
+{% if features.dev_core %}
 {% if targets.mc_26_1_2 %}
     public SFMBlockCapabilityResult<EnergyHandler> getCapability(
             SFMBlockCapabilityKind<EnergyHandler> capabilityKind,
@@ -119,7 +119,7 @@ public class EnergyAcceptorBlockCapabilityProvider implements SFMBlockCapability
             return SFMBlockCapabilityResult.empty();
         }
 {% when '1.21.1', '26.1.2' %}
-{% if features.developer_tools %}
+{% if features.dev_core %}
 {% if targets.mc_26_1_2 %}
         EnergyHandler energyStorage = capLevel.getCapability(
 {% else %}
@@ -135,7 +135,7 @@ public class EnergyAcceptorBlockCapabilityProvider implements SFMBlockCapability
                 direction
         );
         if (energyStorage == null) return SFMBlockCapabilityResult.empty();
-{% if features.developer_tools %}
+{% if features.dev_core %}
 {% if targets.mc_26_1_2 %}
         return SFMBlockCapabilityResult.of(new EnergyHandler() {
             @Override

@@ -1,6 +1,6 @@
 {% project_file_unless targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_theme and features.legacy_file_explorer and features.legacy_repository_review %}
-{% project_file_if features.repository_review_bundle_actions and features.workspace_panels %}
+{% project_file_if features.dev_core and features.dev_legacy_review %}
+{% project_file_if features.dev_legacy_review and features.dev_core %}
 package ca.teamdman.sfm.client.action;
 
 import ca.teamdman.sfm.client.review.repository.SFMManagedReviewBundleRepository;

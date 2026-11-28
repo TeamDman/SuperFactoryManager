@@ -1,5 +1,5 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_actions and features.release_review %}
+{% project_file_if features.dev_core and features.dev_119 %}
 package ca.teamdman.sfm.client.action;
 
 import com.mojang.brigadier.CommandDispatcher;
@@ -12,7 +12,7 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
 
 class SFMReviewWorkQueueControlTests {
-{% if features.workspace_panels and features.workspace_panel_reopening and features.workspace_notifications %}
+{% if features.dev_core and features.dev_119 %}
     @Test
     void unavailableDirectControlReportsOneVisibleOutcomeWithALogOnlySink() {
         var workspace = ca.teamdman.sfm.client.screen.workspace.SFMHeadlessWorkspaceTestSupport.create(
@@ -40,7 +40,7 @@ class SFMReviewWorkQueueControlTests {
             new SFMReleaseReviewAction(control.kind()).configureCommandNode(node);
             dispatcher.register(node);
             String command = control.choice().command().substring("sfm action invoke sfm:".length());
-{% if features.workspace_panels %}
+{% if features.dev_core %}
             assertTrue(SFMClientActionExecutor.isExecutable(dispatcher.parse(command,
                     new SFMClientActionSource(new SFMClientActionContext(null, () -> true, null)))), command);
 {% else %}

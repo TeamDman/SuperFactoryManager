@@ -1,5 +1,5 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.packet_computation %}
+{% project_file_if features.dev_119 %}
 package ca.teamdman.sfm.gametest.tests.general;
 
 import ca.teamdman.sfm.common.blockentity.ManagerBlockEntity;
@@ -46,7 +46,7 @@ public class GeneratedPacketInputSourceGameTest extends SFMGameTestDefinition {
     @Override
     @SuppressWarnings("unchecked")
     public void run(SFMGameTestHelper helper) {
-{% if features.gametest_infrastructure_invariants %}
+{% if features.dev_core %}
         BlockPos managerPos = new BlockPos(0, 2, 0);
         BlockPos destinationPos = new BlockPos(2, 2, 0);
 {% else %}

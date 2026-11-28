@@ -1,4 +1,4 @@
-{% project_file_if features.client_program_signing or features.client_properties %}
+{% project_file_if features.dev_119 or features.dev_core %}
 package ca.teamdman.sfm.properties;
 
 import org.junit.jupiter.api.Test;
@@ -16,7 +16,7 @@ public class SFMPropertiesTests {
         assertEquals(SFMProperties.ClientRunMode.NONE, SFMProperties.ClientRunMode.fromPropertyValue("unknown"));
     }
 
-{% if features.client_properties %}
+{% if features.dev_core %}
     @Test
     public void gamePuppetGameTestIdNormalizesTheSfmNamespaceAndRejectsSelectors() {
         assertEquals(

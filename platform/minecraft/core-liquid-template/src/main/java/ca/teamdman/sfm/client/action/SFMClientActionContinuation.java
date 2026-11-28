@@ -1,13 +1,10 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 or targets.mc_1_21_1 %}
-{% project_file_if features.client_actions or targets.mc_1_21_1 %}
+{% project_file_if features.dev_core or targets.mc_1_21_1 %}
 {% project_file_if features.inspection_workspace or !targets.mc_1_21_1 %}
-{% project_file_if features.workspace_panels or targets.mc_1_21_1 %}
-{% project_file_if features.workspace_lifecycle or features.workspace_notifications or features.workspace_panel_actions or targets.mc_1_21_1 %}
-{% project_file_if features.workspace_focus_tracking or features.workspace_notifications or features.workspace_panel_actions or features.workspace_panel_reopening or targets.mc_1_21_1 %}
-{% project_file_if features.workspace_focus_tracking or features.workspace_panel_actions or features.workspace_panel_reopening or features.workspace_toast_path_actions or targets.mc_1_21_1 %}
+{% project_file_if features.dev_119 or targets.mc_1_21_1 %}
 package ca.teamdman.sfm.client.action;
 
-{% if features.typed_command_palette or features.inspection_workspace %}
+{% if features.dev_119 or features.inspection_workspace %}
 import ca.teamdman.sfm.client.screen.SFMCommandPaletteScreen;
 {% endif %}
 import ca.teamdman.sfm.client.screen.workspace.SFMScreenMultiplexer;
@@ -26,7 +23,7 @@ public record SFMClientActionContinuation(Object host, SFMWorkspacePanelId panel
 
     public boolean isCurrent() {
         Object active = Minecraft.getInstance().screen;
-{% if features.typed_command_palette or features.inspection_workspace %}
+{% if features.dev_119 or features.inspection_workspace %}
         for (int depth = 0; depth < 16; depth++) {
             Object parent;
             if (active instanceof SFMCommandPaletteScreen palette) {

@@ -1,5 +1,5 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.explorer_navigation %}
+{% project_file_if features.dev_explorer_editor %}
 package ca.teamdman.sfm.client.explorer.lazy;
 
 import ca.teamdman.sfm.client.explorer.SFMChildRelationRepository;
@@ -109,7 +109,7 @@ class SFMExplorerPathRevealTests {
         return fixture(Runnable::run);
     }
 
-{% if features.explorer_search %}
+{% if features.dev_explorer_editor %}
     @Test
     void queryPreviewRetainsSelectionAndFilterAndRejectsStalePageContinuations() {
         var fixture = fixture();

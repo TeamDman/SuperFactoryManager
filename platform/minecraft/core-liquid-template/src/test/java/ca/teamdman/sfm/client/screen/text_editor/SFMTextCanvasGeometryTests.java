@@ -1,5 +1,5 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.canvas_text_editor and features.editor_documents %}
+{% project_file_if features.dev_core and features.dev_explorer_editor %}
 package ca.teamdman.sfm.client.screen.text_editor;
 
 import ca.teamdman.sfm.client.context.SFMContextTextCoordinates;

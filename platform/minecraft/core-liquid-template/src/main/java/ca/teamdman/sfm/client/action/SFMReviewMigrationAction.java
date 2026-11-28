@@ -1,19 +1,19 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_actions and features.release_review %}
+{% project_file_if features.dev_core and features.dev_119 %}
 package ca.teamdman.sfm.client.action;
 
 import ca.teamdman.sfm.client.review.release_review.*;
-{% if features.workspace_panel_actions and features.workspace_panel_reopening and features.workspace_stack_controls and features.editor_document_panels and features.canvas_text_editor %}
+{% if features.dev_119 and features.dev_explorer_editor and features.dev_core %}
 import ca.teamdman.sfm.client.registry.SFMTextEditors;
 {% endif %}
 import ca.teamdman.sfm.client.screen.SFMActionChoice;
-{% if features.command_palette %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.screen.SFMCommandPaletteScreen;
 {% endif %}
-{% if features.workspace_panels %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.screen.workspace.SFMScreenMultiplexer;
 {% endif %}
-{% if features.workspace_panel_actions and features.workspace_panel_reopening and features.workspace_stack_controls and features.editor_document_panels and features.canvas_text_editor %}
+{% if features.dev_119 and features.dev_explorer_editor and features.dev_core %}
 import ca.teamdman.sfm.client.text_editor.*;
 {% endif %}
 import com.mojang.brigadier.arguments.StringArgumentType;
@@ -50,12 +50,12 @@ public final class SFMReviewMigrationAction implements SFMClientAction<SFMClient
     @Override public Component title() { return Component.literal(kind.label); }
     @Override public Component description() { return Component.literal("Inspect a unique literal successor; preserve the original comment and require explicit approval transfer"); }
     @Override public SFMClientActionRequirement<SFMClientActionContext> requirement() {
-{% if features.workspace_panel_actions and features.workspace_panel_reopening and features.workspace_stack_controls and features.editor_document_panels and features.canvas_text_editor %}
+{% if features.dev_119 and features.dev_explorer_editor and features.dev_core %}
 {% else %}
         if (kind == Kind.REPORT) return context -> SFMClientActionAvailability.unavailable(Component.literal(
                 "The V3 review report requires editor panels, Canvas, panel actions, reopening and stack controls"));
 {% endif %}
-{% if features.workspace_panels %}
+{% if features.dev_core %}
         return context -> context.originatingHostIsCurrent().getAsBoolean()
                 && context.originatingHost() instanceof SFMScreenMultiplexer
                 && SFMReleaseReviewRuntime.get().document().isPresent()
@@ -100,7 +100,7 @@ public final class SFMReviewMigrationAction implements SFMClientAction<SFMClient
                         "Preview linked successor · current observed sources · " + lane)).toList();
     }
     @Override public int execute(SFMClientActionContext target, CommandContext<SFMClientActionSource> command) {
-{% if features.workspace_panels %}
+{% if features.dev_core %}
         try {
             if (kind == Kind.PREVIEW) return preview(target, command);
             String id = StringArgumentType.getString(command, "preview");
@@ -108,7 +108,7 @@ public final class SFMReviewMigrationAction implements SFMClientAction<SFMClient
             if (draft == null) throw new IllegalArgumentException("Preview expired; preview this comment again");
             if (!current(draft.context)) throw new IllegalArgumentException("Review changed; preview this comment again");
             if (kind == Kind.REPORT) {
-{% if features.workspace_panel_actions and features.workspace_panel_reopening and features.workspace_stack_controls and features.editor_document_panels and features.canvas_text_editor %}
+{% if features.dev_119 and features.dev_explorer_editor and features.dev_core %}
                 var recipe = new SFMTextEditorPanelRecipe(new ResourceLocation("sfm", "text_editor"),
                         SFMTextEditors.V3.getId().orElseThrow().location(),
                         new SFMTextDocumentSource.Literal(draft.report, SFMTextDocumentLanguage.plainText()), true, "Comment migration evidence");
@@ -119,7 +119,7 @@ public final class SFMReviewMigrationAction implements SFMClientAction<SFMClient
             }
             if (!draft.plan.canAccept()) throw new IllegalArgumentException("No unique complete successor; acceptance is unavailable");
             String note = StringArgumentType.getString(command, "decision_note");
-{% if features.workspace_panel_actions %}
+{% if features.dev_119 %}
             var continuation = SFMClientActionContinuation.capture(target);
 {% else %}
             var continuationIsCurrent = target.originatingHostIsCurrent();
@@ -134,8 +134,8 @@ public final class SFMReviewMigrationAction implements SFMClientAction<SFMClient
                         else {
                             if (result.mutation().saved()) {
                                 DRAFTS.remove(id);
-{% if features.workspace_panels %}
-{% if features.workspace_panel_actions %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
                                 if (continuation.isCurrent() && SFMReleaseReviewRuntime.get().snapshot().openEpoch() == draft.context.lease().openEpoch()) {
                                     try { SFMReleaseReviewCommentChoiceAction.refreshReviewExplorers(continuation.context()); }
                                     catch (RuntimeException refreshFailure) {
@@ -168,7 +168,7 @@ public final class SFMReviewMigrationAction implements SFMClientAction<SFMClient
         String comment = StringArgumentType.getString(command, "comment");
         String lane = StringArgumentType.getString(command, "destination_lane");
         var captured = SFMReleaseReviewRuntime.get().captureMigrationContext();
-{% if features.workspace_panel_actions %}
+{% if features.dev_119 %}
         var continuation = SFMClientActionContinuation.capture(target);
 {% else %}
         var continuationIsCurrent = target.originatingHostIsCurrent();
@@ -180,7 +180,7 @@ public final class SFMReviewMigrationAction implements SFMClientAction<SFMClient
             return new Draft(captured, plan, report(captured, plan));
         }, WORKER).whenComplete((draft, failure) -> Minecraft.getInstance().execute(() -> {
             try {
-{% if features.workspace_panel_actions %}
+{% if features.dev_119 %}
                 if (!continuation.isCurrent() || !current(captured)) {
 {% else %}
                 if (!continuationIsCurrent.getAsBoolean() || !current(captured)) {
@@ -191,8 +191,8 @@ public final class SFMReviewMigrationAction implements SFMClientAction<SFMClient
                 String id = "migration-" + UUID.randomUUID();
                 DRAFTS.put(id, draft);
                 while (DRAFTS.size() > 8) DRAFTS.remove(DRAFTS.keySet().iterator().next());
-{% if features.command_palette %}
-{% if features.workspace_panel_actions %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
                 var choices = new ArrayList<SFMActionChoice>();
                 choices.add(SFMActionChoice.invoke(Kind.REPORT.id, id, "Inspect original and proposed targets · " + draft.plan.ranges().stream().map(value -> value.status().name()).distinct().toList()));
                 if (draft.plan.canAccept() && captured.lease().writable()) choices.add(SFMActionChoice.invoke(Kind.ACCEPT.id,

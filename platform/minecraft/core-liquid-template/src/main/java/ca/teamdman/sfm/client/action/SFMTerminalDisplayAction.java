@@ -1,8 +1,7 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_actions and features.client_frame_render and features.client_inbox %}
-{% project_file_if features.client_program_actions and features.client_program_reads and features.terminal_frame_metadata %}
-{% project_file_if features.terminal_keyboard_input and features.touch_display_terminal_mount %}
-{% project_file_if features.terminal_properties or features.terminal_remote or features.terminal_vox_runtime %}
+{% project_file_if features.dev_core and features.dev_119 %}
+{% project_file_if features.dev_119 %}
+{% project_file_if features.dev_119 or features.dev_core %}
 package ca.teamdman.sfm.client.action;
 
 import ca.teamdman.sfm.client.program.ClientProgramInboxReadSurface;

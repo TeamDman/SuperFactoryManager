@@ -6,12 +6,12 @@ import ca.teamdman.sfm.common.block.BufferBlockTier;
 {% when "1.20.3", "1.20.4", "1.21", "1.21.0", "1.21.1", "26.1.2" %}
 {% else %}
 import ca.teamdman.sfm.common.capability.BufferBlockCapabilityProvider;
-{% if features.buffer_image_persistence %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.common.capability.IImageHandler;
 {% endif %}
 import ca.teamdman.sfm.common.capability.SFMBlockCapabilityKind;
 import ca.teamdman.sfm.common.capability.SFMBlockCapabilityResult;
-{% if features.buffer_image_persistence %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.common.image.SFMImageSnapshotCodec;
 {% endif %}
 {% endcase %}
@@ -19,17 +19,17 @@ import ca.teamdman.sfm.common.registry.registration.SFMBlockEntities;
 {% case minecraft_version %}
 {% when "1.20.3", "1.20.4", "1.21", "1.21.0", "1.21.1", "26.1.2" %}
 {% else %}
-{% if features.buffer_image_persistence %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.common.registry.registration.SFMResourceTypes;
 {% endif %}
-{% if features.buffer_image_persistence %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.common.resourcetype.SFMImageStack;
 {% endif %}
 import ca.teamdman.sfm.common.util.MCVersionDependentBehaviour;
-{% if features.buffer_image_persistence %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.common.value.SFMValue;
 {% endif %}
-{% if features.buffer_image_persistence %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.common.value.SFMValueJsonCodec;
 {% endif %}
 {% endcase %}
@@ -38,10 +38,10 @@ import net.minecraft.core.BlockPos;
 {% when "1.20.3", "1.20.4", "1.21", "1.21.0", "1.21.1", "26.1.2" %}
 {% else %}
 import net.minecraft.core.Direction;
-{% if features.redstone_buffer_storage or features.buffer_image_persistence %}
+{% if features.dev_119 %}
 import net.minecraft.nbt.CompoundTag;
 {% endif %}
-{% if features.buffer_image_persistence %}
+{% if features.dev_119 %}
 import net.minecraft.nbt.Tag;
 {% endif %}
 {% endcase %}
@@ -68,7 +68,7 @@ import org.jetbrains.annotations.Nullable;
 {% when "1.20.3", "1.20.4", "1.21", "1.21.0", "1.21.1", "26.1.2" %}
 {% else %}
 import java.util.ArrayList;
-{% if features.buffer_image_persistence %}
+{% if features.dev_119 %}
 import java.util.Optional;
 {% endif %}
 
@@ -77,7 +77,7 @@ public class BufferBlockEntity extends BlockEntity {
 {% case minecraft_version %}
 {% when "1.20.3", "1.20.4", "1.21", "1.21.0", "1.21.1", "26.1.2" %}
 {% else %}
-{% if features.buffer_image_persistence %}
+{% if features.dev_119 %}
     private static final String IMAGE_TAG = "image_snapshot";
     private static final String IMAGE_STATE_TAG = "image_interaction_state";
     private static final String IMAGE_STATE_CODEC_TAG = "image_state_codec";
@@ -102,29 +102,29 @@ public class BufferBlockEntity extends BlockEntity {
 {% when "1.20.3", "1.20.4", "1.21", "1.21.0", "1.21.1", "26.1.2" %}
         this.contents = new BufferBlockEntityContents(tier);
 {% else %}
-{% if features.redstone_buffer_storage or features.image_resources %}
+{% if features.dev_119 %}
         this.contents = new BufferBlockEntityContents(tier, this::setChanged);
 {% else %}
         this.contents = new BufferBlockEntityContents(tier);
 {% endif %}
     }
 
-{% if features.redstone_buffer_storage or features.buffer_image_persistence %}
+{% if features.dev_119 %}
     /** Redstone and complete image/state resources are durable; other resources remain transient. */
     @MCVersionDependentBehaviour
     @Override
     public void load(CompoundTag tag) {
         super.load(tag);
-{% if features.buffer_image_persistence %}
+{% if features.dev_119 %}
         // Clear the old image before restoring redstone so persisted resources
         // can replace each other without replacing cached capability handlers.
         // Occupied nonpersisted handlers remain protected by resource exclusion.
         imageHandler().ifPresent(handler -> handler.extractImage(false));
 {% endif %}
-{% if features.redstone_buffer_storage %}
+{% if features.dev_119 %}
         contents.loadRedstone(tag.getLong("redstone"));
 {% endif %}
-{% if features.buffer_image_persistence %}
+{% if features.dev_119 %}
         // Redstone wins if malformed NBT supplies both persisted resource types.
         loadImage(tag);
 {% endif %}
@@ -132,7 +132,7 @@ public class BufferBlockEntity extends BlockEntity {
         setChanged();
     }
 
-{% if features.buffer_image_persistence %}
+{% if features.dev_119 %}
     private void loadImage(CompoundTag tag) {
         if (!tag.contains(IMAGE_TAG, Tag.TAG_COMPOUND)
             || !tag.contains(IMAGE_STATE_TAG, Tag.TAG_STRING)
@@ -158,10 +158,10 @@ public class BufferBlockEntity extends BlockEntity {
     @Override
     protected void saveAdditional(CompoundTag tag) {
         super.saveAdditional(tag);
-{% if features.redstone_buffer_storage %}
+{% if features.dev_119 %}
         tag.putInt("redstone", contents.getStoredRedstone());
 {% endif %}
-{% if features.buffer_image_persistence %}
+{% if features.dev_119 %}
         imageHandler().ifPresent(handler -> {
             SFMImageStack image = handler.getImage();
             image.snapshot().ifPresent(snapshot -> {
@@ -173,7 +173,7 @@ public class BufferBlockEntity extends BlockEntity {
 {% endif %}
     }
 
-{% if features.buffer_image_persistence %}
+{% if features.dev_119 %}
     private Optional<IImageHandler> imageHandler() {
         SFMBlockCapabilityResult<IImageHandler> capability = contents.getCapability(SFMResourceTypes.IMAGE.get());
         return capability.isPresent() ? Optional.of(capability.unwrap()) : Optional.empty();

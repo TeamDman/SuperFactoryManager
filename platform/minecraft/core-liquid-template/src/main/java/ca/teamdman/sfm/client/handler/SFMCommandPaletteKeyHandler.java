@@ -1,4 +1,4 @@
-{% project_file_if features.command_palette %}
+{% project_file_if features.dev_core %}
 package ca.teamdman.sfm.client.handler;
 
 import ca.teamdman.sfm.SFM;

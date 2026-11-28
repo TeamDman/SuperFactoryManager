@@ -1,68 +1,68 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_overlay_scenes %}
+{% project_file_if features.dev_119 %}
 package ca.teamdman.sfm.client.overlay.scene;
 
-{% if features.workspace_panels %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.SFM;
 {% endif %}
-{% if features.workspace_panels and features.client_actions %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.action.SFMClientActionContext;
 import ca.teamdman.sfm.client.action.SFMClientActionExecutor;
 {% endif %}
 import ca.teamdman.sfm.client.explorer.SFMEntitySelector;
-{% if features.workspace_panels and features.document_history %}
+{% if features.dev_core and features.dev_119 %}
 import ca.teamdman.sfm.client.history.document.runtime.SFMDocumentHistorySelector;
 {% endif %}
 import ca.teamdman.sfm.client.overlay.scene.SFMOverlaySceneContract.Bounds;
-{% if features.workspace_panels %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.overlay.scene.SFMOverlaySceneContract.ContentRecipe;
 {% endif %}
 import ca.teamdman.sfm.client.overlay.scene.SFMOverlaySceneContract.InputMode;
 import ca.teamdman.sfm.client.overlay.scene.SFMOverlaySceneContract.OverlayInstanceId;
 import ca.teamdman.sfm.client.overlay.scene.SFMOverlaySceneContract.OverlayState;
 import ca.teamdman.sfm.client.overlay.scene.SFMOverlaySceneContract.SceneState;
-{% if features.workspace_panels %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.overlay.scene.SFMOverlaySceneContract.Viewport;
 import ca.teamdman.sfm.client.screen.SFMFontUtils;
 import ca.teamdman.sfm.client.screen.SFMScissorStack;
 {% endif %}
-{% if features.workspace_panels %}
-{% if features.trajectory_panels or features.workspace_counterfactuals or features.review_sessions or features.route_comparison %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.screen.history.SFMHistoryGraphPanel;
 {% endif %}
 {% endif %}
-{% if features.workspace_panels and features.document_history %}
+{% if features.dev_core and features.dev_119 %}
 import ca.teamdman.sfm.client.screen.history.document.SFMDocumentHistoryPanel;
 {% endif %}
-{% if features.workspace_panels and features.workspace_widget_hosts %}
+{% if features.dev_core and features.dev_119 %}
 import ca.teamdman.sfm.client.screen.workspace.SFMPanelWidgetHost;
 {% endif %}
-{% if features.workspace_panels %}
+{% if features.dev_core %}
 import ca.teamdman.sfm.client.screen.workspace.SFMScreenPanel;
 import ca.teamdman.sfm.client.screen.workspace.SFMScreenPanelBounds;
 import ca.teamdman.sfm.client.screen.workspace.SFMWorkspacePanelContext;
 import ca.teamdman.sfm.client.screen.workspace.SFMWorkspacePanelId;
 import com.mojang.blaze3d.vertex.PoseStack;
 {% endif %}
-{% if features.workspace_panels and features.client_actions %}
+{% if features.dev_core %}
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 {% endif %}
-{% if features.workspace_panels and features.client_overlay_input %}
+{% if features.dev_core and features.dev_119 %}
 import net.minecraft.client.KeyMapping;
 {% endif %}
 import net.minecraft.client.Minecraft;
-{% if features.workspace_panels %}
+{% if features.dev_core %}
 import net.minecraft.client.gui.GuiComponent;
 import net.minecraft.network.chat.Component;
 {% endif %}
 import org.jetbrains.annotations.Nullable;
-{% if features.workspace_panels and features.client_overlay_input %}
+{% if features.dev_core and features.dev_119 %}
 import org.lwjgl.glfw.GLFW;
 {% endif %}
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
-{% if features.workspace_panels %}
+{% if features.dev_core %}
 import java.util.Comparator;
 {% endif %}
 import java.util.LinkedHashMap;
@@ -73,7 +73,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
-{% if features.workspace_panels %}
+{% if features.dev_core %}
 import java.util.function.Consumer;
 {% endif %}
 
@@ -85,18 +85,18 @@ import java.util.function.Consumer;
  * runtime (for example {@link ca.teamdman.sfm.client.history.SFMHistoryGraphRuntime}).</p>
  */
 public final class SFMClientOverlayRuntime {
-{% if features.workspace_panels %}
+{% if features.dev_core %}
     private static final int HEADER_HEIGHT = 14;
 {% endif %}
     private static final int MAX_EVIDENCE_EVENTS = 256;
-{% if features.workspace_panels %}
+{% if features.dev_core %}
     private static final int BORDER_PASSIVE = 0xFF587078;
     private static final int BORDER_INTERACTIVE = 0xFF63D7D0;
     private static final int BORDER_FOCUSED = 0xFFFFC35A;
 {% endif %}
     private static final SFMClientOverlayRuntime INSTANCE = new SFMClientOverlayRuntime();
 
-{% if features.workspace_panels %}
+{% if features.dev_core %}
     @FunctionalInterface
     public interface ContentFactory {
         SFMScreenPanel create(OverlayState state, Consumer<String> actionInvoker);
@@ -142,13 +142,13 @@ public final class SFMClientOverlayRuntime {
     }
 
     private final SFMOverlaySceneController controller;
-{% if features.workspace_panels %}
+{% if features.dev_core %}
     private final TreeMap<String, ContentFactory> factories = new TreeMap<>();
     private final TreeMap<OverlayInstanceId, HostedOverlay> hosted = new TreeMap<>();
 {% endif %}
     private final TreeMap<String, String> lastFeedback = new TreeMap<>();
     private final ArrayDeque<String> recentEvents = new ArrayDeque<>();
-{% if features.workspace_panels and features.client_overlay_input %}
+{% if features.dev_core and features.dev_119 %}
     private final Set<Integer> heldKeys = new LinkedHashSet<>();
     private final Set<Integer> suppressedKeyReleases = new LinkedHashSet<>();
     private final Set<Integer> heldButtons = new LinkedHashSet<>();
@@ -165,17 +165,17 @@ public final class SFMClientOverlayRuntime {
     private long scrollForwarded;
     private long actionCount;
     private long directRestoreCount;
-{% if features.workspace_panels and features.client_overlay_input %}
+{% if features.dev_core and features.dev_119 %}
     private boolean mouseWasGrabbedBeforeFocus;
     private boolean cursorReleasedForOverlay;
 {% endif %}
     private @Nullable Object observedLevel;
-{% if features.workspace_panels and features.client_overlay_input %}
+{% if features.dev_core and features.dev_119 %}
     private double lastMouseX;
     private double lastMouseY;
     private boolean hasMousePosition;
 {% endif %}
-{% if features.workspace_panels %}
+{% if features.dev_core %}
     private int viewportWidth;
     private int viewportHeight;
 {% endif %}
@@ -187,8 +187,8 @@ public final class SFMClientOverlayRuntime {
 
     public SFMClientOverlayRuntime(SceneState initial) {
         controller = new SFMOverlaySceneController(withBuiltInOverlays(Objects.requireNonNull(initial, "initial")));
-{% if features.workspace_panels %}
-{% if features.trajectory_panels or features.workspace_counterfactuals or features.review_sessions or features.route_comparison %}
+{% if features.dev_core %}
+{% if features.dev_119 %}
         registerContentFactory(SFMOverlaySceneContract.HISTORY_RECIPE_ID, (state, invoker) -> {
             SFMEntitySelector selector = SFMEntitySelector.parseCanonical(
                     SFMEntitySelector.Domain.EPISODE,
@@ -198,12 +198,12 @@ public final class SFMClientOverlayRuntime {
         });
 {% endif %}
 {% endif %}
-{% if features.workspace_panels and features.document_history %}
+{% if features.dev_core and features.dev_119 %}
         registerContentFactory(SFMOverlaySceneContract.DOCUMENT_HISTORY_RECIPE_ID, (state, invoker) ->
                 new SFMDocumentHistoryPanel(SFMDocumentHistorySelector.parseCanonical(
                         state.recipe().argument())));
 {% endif %}
-{% if features.workspace_panels %}
+{% if features.dev_core %}
         registerContentFactory(SFMOverlaySceneContract.FPS_RECIPE_ID, (state, invoker) -> new FpsOverlayPanel());
 {% endif %}
     }
@@ -212,7 +212,7 @@ public final class SFMClientOverlayRuntime {
         return INSTANCE;
     }
 
-{% if features.workspace_panels %}
+{% if features.dev_core %}
     public synchronized void registerContentFactory(String contentId, ContentFactory factory) {
         Objects.requireNonNull(contentId, "contentId");
         Objects.requireNonNull(factory, "factory");
@@ -244,20 +244,20 @@ public final class SFMClientOverlayRuntime {
 
     /** Direct state restoration; no historical visibility/placement actions are replayed. */
     public synchronized void restore(SceneState restored) {
-{% if features.workspace_panels %}
+{% if features.dev_core %}
         Minecraft minecraft = Minecraft.getInstance();
 {% endif %}
-{% if features.workspace_panels and features.client_overlay_input %}
+{% if features.dev_core and features.dev_119 %}
         Optional<OverlayInstanceId> beforeFocus = scene().focusedOverlay();
         if (beforeFocus.isPresent()) releaseCursor(minecraft, false, "direct-restore");
 {% endif %}
         SceneState migrated = withBuiltInOverlays(Objects.requireNonNull(restored, "restored"));
         controller.restore(migrated);
         directRestoreCount++;
-{% if features.workspace_panels %}
+{% if features.dev_core %}
         reconcileHosted(minecraft, false);
 {% endif %}
-{% if features.workspace_panels and features.client_overlay_input %}
+{% if features.dev_core and features.dev_119 %}
         synchronizeFocus(minecraft, false, "direct-restore");
 {% endif %}
         event("scene restored directly at revision " + migrated.revision());
@@ -277,12 +277,12 @@ public final class SFMClientOverlayRuntime {
             SFMEntitySelector selector,
             SFMOverlaySceneController.Operation operation
     ) {
-{% if features.workspace_panels and features.client_overlay_input %}
+{% if features.dev_core and features.dev_119 %}
         Optional<OverlayInstanceId> beforeFocus = scene().focusedOverlay();
 {% endif %}
         SFMOverlaySceneController.BatchResult result = controller.execute(selector, operation);
         actionCount++;
-{% if features.workspace_panels and features.client_overlay_input %}
+{% if features.dev_core and features.dev_119 %}
         Optional<OverlayInstanceId> afterFocus = scene().focusedOverlay();
         Minecraft minecraft = Minecraft.getInstance();
         if (!beforeFocus.equals(afterFocus)) {
@@ -298,7 +298,7 @@ public final class SFMClientOverlayRuntime {
     public synchronized RuntimeSnapshot snapshot() {
         TreeMap<String, Bounds> bounds = new TreeMap<>();
         TreeMap<String, String> narration = new TreeMap<>();
-{% if features.workspace_panels %}
+{% if features.dev_core %}
         hosted.forEach((id, value) -> {
             if (value.bounds != null) bounds.put(id.value(), value.bounds);
             narration.put(id.value(), value.panel.narration().getString());
@@ -306,7 +306,7 @@ public final class SFMClientOverlayRuntime {
 {% endif %}
         return new RuntimeSnapshot(
                 scene(),
-{% if features.workspace_panels %}
+{% if features.dev_core %}
                 hosted.keySet().stream().map(OverlayInstanceId::value).toList(),
 {% else %}
                 List.of(),
@@ -340,7 +340,7 @@ public final class SFMClientOverlayRuntime {
         Objects.requireNonNull(minecraft, "minecraft");
         reconcileLifecycle(minecraft);
         if (minecraft.level == null) return;
-{% if features.workspace_panels %}
+{% if features.dev_core %}
         reconcileHosted(minecraft, true);
         SceneState scene = scene();
         for (OverlayState state : scene.overlays()) {
@@ -351,7 +351,7 @@ public final class SFMClientOverlayRuntime {
 {% endif %}
     }
 
-{% if features.workspace_panels %}
+{% if features.dev_core %}
     public synchronized void render(
             PoseStack poseStack,
             Minecraft minecraft,
@@ -413,7 +413,7 @@ public final class SFMClientOverlayRuntime {
     }
 
 {% endif %}
-{% if features.workspace_panels and features.client_overlay_input %}
+{% if features.dev_core and features.dev_119 %}
     /** Called at the raw {@code KeyboardHandler.keyPress} ingress. */
     public synchronized boolean key(long window, int keyCode, int scanCode, int action, int modifiers) {
         Minecraft minecraft = Minecraft.getInstance();
@@ -550,7 +550,7 @@ public final class SFMClientOverlayRuntime {
         if (focus.isEmpty()) return;
         controller.execute(SFMEntitySelector.exact(SFMEntitySelector.Domain.OVERLAY, focus.orElseThrow().value()),
                 new SFMOverlaySceneController.Release());
-{% if features.workspace_panels and features.client_overlay_input %}
+{% if features.dev_core and features.dev_119 %}
         releaseCursor(Minecraft.getInstance(), restoreGameplayCursor, reason);
 {% endif %}
         event("focus released: " + reason);
@@ -558,7 +558,7 @@ public final class SFMClientOverlayRuntime {
 
     public synchronized void closeForWorldUnload(String reason) {
         releaseFocused(reason, false);
-{% if features.workspace_panels %}
+{% if features.dev_core %}
         closeAll();
 {% endif %}
         observedLevel = null;
@@ -577,13 +577,13 @@ public final class SFMClientOverlayRuntime {
             else if (!minecraft.isWindowActive()) releaseFocused("window-focus-lost", false);
             else if (minecraft.screen != null) releaseFocused("screen-opened", false);
             else if (minecraft.getOverlay() != null) releaseFocused("modal-overlay-opened", false);
-{% if features.workspace_panels and features.client_overlay_input %}
+{% if features.dev_core and features.dev_119 %}
             else synchronizeFocus(minecraft, false, "tick-reconcile");
 {% endif %}
         }
     }
 
-{% if features.workspace_panels and features.client_overlay_input %}
+{% if features.dev_core and features.dev_119 %}
     private void synchronizeFocus(Minecraft minecraft, boolean restoreGameplayCursor, String reason) {
         Optional<OverlayInstanceId> focus = scene().focusedOverlay();
         if (focus.isPresent() && !cursorReleasedForOverlay) acquireCursor(minecraft, focus.orElseThrow());
@@ -601,7 +601,7 @@ public final class SFMClientOverlayRuntime {
         minecraft.mouseHandler.releaseMouse();
         cursorReleasedForOverlay = true;
         hasMousePosition = false;
-{% if features.workspace_widget_hosts %}
+{% if features.dev_119 %}
         hosted.values().forEach(value -> value.setActive(value.id.equals(id)));
 {% endif %}
         event("cursor acquired by " + id);
@@ -613,7 +613,7 @@ public final class SFMClientOverlayRuntime {
         heldKeys.clear();
         heldButtons.clear();
         KeyMapping.releaseAll();
-{% if features.workspace_widget_hosts %}
+{% if features.dev_119 %}
         hosted.values().forEach(value -> value.setActive(false));
 {% endif %}
         boolean shouldGrab = cursorReleasedForOverlay
@@ -632,7 +632,7 @@ public final class SFMClientOverlayRuntime {
     }
 
 {% endif %}
-{% if features.workspace_panels and features.client_overlay_input %}
+{% if features.dev_core and features.dev_119 %}
     private HostedOverlay focusedTarget(Minecraft minecraft) {
         Optional<OverlayInstanceId> focused = scene().focusedOverlay();
         if (focused.isEmpty()) return null;
@@ -652,7 +652,7 @@ public final class SFMClientOverlayRuntime {
             releaseFocused("focused-content-unavailable", false);
             return null;
         }
-{% if features.workspace_widget_hosts %}
+{% if features.dev_119 %}
         target.setActive(true);
 {% endif %}
         return target;
@@ -672,7 +672,7 @@ public final class SFMClientOverlayRuntime {
     }
 
 {% endif %}
-{% if features.workspace_panels %}
+{% if features.dev_core %}
     private void reconcileHosted(Minecraft minecraft, boolean openVisible) {
         SceneState scene = scene();
         Set<OverlayInstanceId> available = new LinkedHashSet<>();
@@ -724,9 +724,9 @@ public final class SFMClientOverlayRuntime {
     }
 
 {% endif %}
-{% if features.workspace_panels %}
+{% if features.dev_core %}
     private void invokePanelAction(OverlayInstanceId id, String command) {
-{% if features.client_actions %}
+{% if features.dev_core %}
         Minecraft minecraft = Minecraft.getInstance();
         try {
             SFMClientActionContext context = SFMClientActionContext.create(
@@ -746,14 +746,14 @@ public final class SFMClientOverlayRuntime {
     }
 
 {% endif %}
-{% if features.workspace_panels %}
+{% if features.dev_core %}
     private void closeAll() {
         hosted.values().forEach(HostedOverlay::close);
         hosted.clear();
     }
 
 {% endif %}
-{% if features.workspace_panels and features.client_overlay_input %}
+{% if features.dev_core and features.dev_119 %}
     private double[] currentGuiPointer(Minecraft minecraft) {
         return new double[]{
                 minecraft.mouseHandler.xpos() * minecraft.getWindow().getGuiScaledWidth()
@@ -770,13 +770,13 @@ public final class SFMClientOverlayRuntime {
         recentEvents.addLast(inputSequence + ":" + text);
     }
 
-{% if features.workspace_panels %}
+{% if features.dev_core %}
     private static String failureMessage(Throwable failure) {
         return failure.getMessage() == null ? failure.getClass().getSimpleName() : failure.getMessage();
     }
 
 {% endif %}
-{% if features.workspace_panels %}
+{% if features.dev_core %}
     private final class HostedOverlay {
         private final OverlayInstanceId id;
         private final ContentRecipe recipe;
@@ -804,13 +804,13 @@ public final class SFMClientOverlayRuntime {
         }
 
         private void tick(boolean active) {
-{% if features.workspace_widget_hosts %}
+{% if features.dev_119 %}
             setActive(active);
 {% endif %}
             if (opened) panel.tick();
         }
 
-{% if features.workspace_widget_hosts %}
+{% if features.dev_119 %}
         private void setActive(boolean active) {
             panel.widgetHost().ifPresent(host -> host.setActive(active));
         }
@@ -853,7 +853,7 @@ public final class SFMClientOverlayRuntime {
             try {
                 SFMScreenPanelBounds logical = logicalBounds(content);
                 panel.render(poseStack, minecraft, logical, localMouseX, localMouseY, partialTick, focused);
-{% if features.workspace_widget_hosts %}
+{% if features.dev_119 %}
                 panel.widgetHost().ifPresent(host -> host.render(poseStack, localMouseX, localMouseY, partialTick));
 {% endif %}
             } finally {
@@ -862,10 +862,10 @@ public final class SFMClientOverlayRuntime {
             }
         }
 
-{% if features.client_overlay_input %}
+{% if features.dev_119 %}
         private boolean keyPressed(int keyCode, int scanCode, int modifiers) {
             if (!opened) return false;
-{% if features.workspace_widget_hosts %}
+{% if features.dev_119 %}
             if (panel.widgetHost().map(host -> host.keyPressed(keyCode, scanCode, modifiers)).orElse(false)) return true;
             return !panel.widgetHostOwnsInput() && panel.keyPressed(keyCode, scanCode, modifiers);
 {% else %}
@@ -875,7 +875,7 @@ public final class SFMClientOverlayRuntime {
 
         private boolean keyReleased(int keyCode, int scanCode, int modifiers) {
             if (!opened) return false;
-{% if features.workspace_widget_hosts %}
+{% if features.dev_119 %}
             if (panel.widgetHost().map(host -> host.keyReleased(keyCode, scanCode, modifiers)).orElse(false)) return true;
             return !panel.widgetHostOwnsInput() && panel.keyReleased(keyCode, scanCode, modifiers);
 {% else %}
@@ -885,7 +885,7 @@ public final class SFMClientOverlayRuntime {
 
         private boolean charTyped(char character, int modifiers) {
             if (!opened) return false;
-{% if features.workspace_widget_hosts %}
+{% if features.dev_119 %}
             if (panel.widgetHost().map(host -> host.charTyped(character, modifiers)).orElse(false)) return true;
             return !panel.widgetHostOwnsInput() && panel.charTyped(character, modifiers);
 {% else %}
@@ -896,7 +896,7 @@ public final class SFMClientOverlayRuntime {
         private boolean mouseClicked(double x, double y, int button) {
             if (!inside(x, y)) return false;
             double[] local = local(x, y);
-{% if features.workspace_widget_hosts %}
+{% if features.dev_119 %}
             if (panel.widgetHost().map(host -> host.mouseClicked(local[0], local[1], button)).orElse(false)) return true;
             return !panel.widgetHostOwnsInput() && panel.mouseClicked(local[0], local[1], button);
 {% else %}
@@ -907,7 +907,7 @@ public final class SFMClientOverlayRuntime {
         private boolean mouseReleased(double x, double y, int button) {
             if (!opened || bounds == null) return false;
             double[] local = local(x, y);
-{% if features.workspace_widget_hosts %}
+{% if features.dev_119 %}
             if (panel.widgetHost().map(host -> host.mouseReleased(local[0], local[1], button)).orElse(false)) return true;
             return !panel.widgetHostOwnsInput() && panel.mouseReleased(local[0], local[1], button);
 {% else %}
@@ -918,7 +918,7 @@ public final class SFMClientOverlayRuntime {
         private void mouseMoved(double x, double y) {
             if (!inside(x, y)) return;
             double[] local = local(x, y);
-{% if features.workspace_widget_hosts %}
+{% if features.dev_119 %}
             panel.widgetHost().ifPresent(host -> host.mouseMoved(local[0], local[1]));
             if (!panel.widgetHostOwnsInput()) panel.mouseMoved(local[0], local[1]);
 {% else %}
@@ -929,7 +929,7 @@ public final class SFMClientOverlayRuntime {
         private boolean mouseDragged(double x, double y, int button, double dragX, double dragY) {
             if (!opened || bounds == null) return false;
             double[] local = local(x, y);
-{% if features.workspace_widget_hosts %}
+{% if features.dev_119 %}
             if (panel.widgetHost().map(host -> host.mouseDragged(local[0], local[1], button, dragX, dragY))
                     .orElse(false)) return true;
             return !panel.widgetHostOwnsInput() && panel.mouseDragged(local[0], local[1], button, dragX, dragY);
@@ -941,7 +941,7 @@ public final class SFMClientOverlayRuntime {
         private boolean mouseScrolled(double x, double y, double delta) {
             if (!inside(x, y)) return false;
             double[] local = local(x, y);
-{% if features.workspace_widget_hosts %}
+{% if features.dev_119 %}
             if (panel.widgetHost().map(host -> host.mouseScrolled(local[0], local[1], delta)).orElse(false)) return true;
             return !panel.widgetHostOwnsInput() && panel.mouseScrolled(local[0], local[1], delta);
 {% else %}
@@ -962,7 +962,7 @@ public final class SFMClientOverlayRuntime {
 {% endif %}
         private void close() {
             if (!opened) return;
-{% if features.workspace_widget_hosts %}
+{% if features.dev_119 %}
             panel.widgetHost().ifPresent(SFMPanelWidgetHost::closed);
 {% endif %}
             panel.closed();

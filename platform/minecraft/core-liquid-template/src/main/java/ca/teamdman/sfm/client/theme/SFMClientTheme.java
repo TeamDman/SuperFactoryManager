@@ -1,4 +1,4 @@
-{% project_file_if features.client_theme %}
+{% project_file_if features.dev_core %}
 package ca.teamdman.sfm.client.theme;
 
 {% case minecraft_version %}
@@ -6,7 +6,7 @@ package ca.teamdman.sfm.client.theme;
 import ca.teamdman.sfm.common.util.SFMResourceLocation;
 {% endcase %}
 import ca.teamdman.sfm.client.presentation.SFMItemIcon;
-{% if features.theme_preview_rules %}
+{% if features.dev_119 %}
 import ca.teamdman.sfm.client.theme.preview.SFMItemstackPreviewRules;
 {% endif %}
 {% case minecraft_version %}
@@ -15,26 +15,26 @@ import net.minecraft.resources.Identifier;
 {% else %}
 import net.minecraft.resources.ResourceLocation;
 {% endcase %}
-{% if features.theme_file_icon_matching %}
+{% if features.dev_119 %}
 import java.util.ArrayList;
 {% endif %}
-{% if features.theme_file_icon_matching %}
+{% if features.dev_119 %}
 import java.util.Comparator;
 {% endif %}
 import java.util.EnumMap;
 import java.util.LinkedHashMap;
-{% if features.theme_file_icon_matching %}
+{% if features.dev_119 %}
 import java.util.Locale;
 {% endif %}
 import java.util.Map;
 import java.util.Objects;
-{% if features.theme_file_icon_matching %}
+{% if features.dev_119 %}
 import java.util.Optional;
 {% endif %}
-{% if features.theme_file_icon_defaults or features.theme_preview_rules %}
+{% if features.dev_119 %}
 import java.util.List;
 {% endif %}
-{% if features.theme_preview_rules %}
+{% if features.dev_119 %}
 import java.util.Set;
 {% endif %}
 
@@ -43,7 +43,7 @@ public record SFMClientTheme(
         Map<SFMColourRole, Integer> colours,
         Map<String, SFMSyntaxStyle> sfmlSyntax,
         Map<String, SFMItemIcon> fileIcons,
-{% if features.theme_preview_rules %}
+{% if features.dev_119 %}
         Map<ResourceLocation, SFMItemIcon> actionIcons,
         List<SFMItemstackPreviewRules.Rule> previewRules,
         Set<String> explicitFileIcons
@@ -63,7 +63,7 @@ public record SFMClientTheme(
         sfmlSyntax = Map.copyOf(sfmlSyntax);
         fileIcons = Map.copyOf(fileIcons);
         actionIcons = Map.copyOf(actionIcons);
-{% if features.theme_preview_rules %}
+{% if features.dev_119 %}
         previewRules = List.copyOf(previewRules);
         explicitFileIcons = Set.copyOf(explicitFileIcons);
         if (!fileIcons.keySet().containsAll(explicitFileIcons)) throw new IllegalArgumentException("Unknown explicit file icon key");
@@ -74,7 +74,7 @@ public record SFMClientTheme(
         if (!sfmlSyntax.containsKey(DEFAULT_SYNTAX)) throw new IllegalArgumentException("Missing default syntax style");
     }
 
-{% if features.theme_preview_rules %}
+{% if features.dev_119 %}
     /** Callers supplying a map explicitly own those values; defaults use the provenance-aware constructor. */
     public SFMClientTheme(Map<SFMColourRole, Integer> colours, Map<String, SFMSyntaxStyle> syntax,
                           Map<String, SFMItemIcon> files, Map<ResourceLocation, SFMItemIcon> actions) {
@@ -93,7 +93,7 @@ public record SFMClientTheme(
         return fileIcons.getOrDefault(key, fileIcons.get("unknown"));
     }
 
-{% if features.theme_file_icon_matching %}
+{% if features.dev_119 %}
     /**
      * Resolves a file name through the theme's longest, case-insensitive suffix.
      * Compound suffixes therefore win over their shorter tails regardless of
@@ -148,33 +148,33 @@ public record SFMClientTheme(
         syntax.put("round_robin", style(0xFFFFFF55));
 
         Map<String, SFMItemIcon> files = new LinkedHashMap<>();
-{% if features.theme_file_icon_defaults %}
+{% if features.dev_119 %}
         files.put("directory", icon("minecraft:chest", "minecraft:barrel", "directory"));
 {% else %}
         files.put("directory", icon("minecraft:chest", "directory"));
 {% endif %}
         files.put("unknown", icon("minecraft:paper", "unknown file"));
-{% if features.theme_file_icon_defaults %}
+{% if features.dev_119 %}
         files.put("extensionless", icon("minecraft:paper", "file without extension"));
 {% else %}
         files.put("extensionless", icon("minecraft:name_tag", "file without extension"));
 {% endif %}
         files.put(".sfml", icon("sfm:disk", "SFM program"));
-{% if features.theme_file_icon_defaults %}
+{% if features.dev_119 %}
         files.put(".java", icon("minecraft:cocoa_beans", "Java source"));
 {% else %}
         files.put(".java", icon("minecraft:book", "Java source"));
 {% endif %}
-{% if features.theme_file_icon_defaults %}
+{% if features.dev_119 %}
         files.put(".sfm-review.json", icon("minecraft:bell", "SFM release review"));
 {% endif %}
-{% if features.theme_file_icon_defaults %}
+{% if features.dev_119 %}
         files.put(".json", icon("minecraft:written_book", "JSON document"));
 {% else %}
         files.put(".json", icon("minecraft:map", "JSON document"));
 {% endif %}
         files.put(".toml", icon("minecraft:comparator", "TOML configuration"));
-{% if features.theme_file_icon_defaults %}
+{% if features.dev_119 %}
         files.put(".gradle", icon("minecraft:anvil", "Gradle build script"));
         files.put(".md", icon("minecraft:book", "Markdown document"));
         files.put(".markdown", icon("minecraft:book", "Markdown document"));
@@ -230,14 +230,14 @@ public record SFMClientTheme(
         for (String suffix : List.of(".bat", ".cmd"))
             files.put(suffix, icon("minecraft:lever", "Windows command script"));
 {% endif %}
-{% if features.theme_preview_rules %}
+{% if features.dev_119 %}
         return new SFMClientTheme(colours, syntax, files, Map.of(), List.of(), Set.of());
 {% else %}
         return new SFMClientTheme(colours, syntax, files, Map.of());
 {% endif %}
     }
 
-{% if features.theme_file_icon_matching %}
+{% if features.dev_119 %}
     private static boolean isExtensionless(String fileName) {
         int dot = fileName.lastIndexOf('.');
         return dot <= 0 || dot == fileName.length() - 1;
@@ -256,7 +256,7 @@ public record SFMClientTheme(
         return new SFMItemIcon(new ResourceLocation(id), SFMItemIcon.PAPER, label);
 {% endcase %}
     }
-{% if features.theme_file_icon_defaults %}
+{% if features.dev_119 %}
 
     private static SFMItemIcon icon(String id, String fallbackId, String label) {
         return new SFMItemIcon(new ResourceLocation(id), new ResourceLocation(fallbackId), label);

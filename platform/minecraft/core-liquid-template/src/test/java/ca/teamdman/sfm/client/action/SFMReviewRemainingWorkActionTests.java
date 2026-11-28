@@ -1,21 +1,21 @@
 {% project_file_if targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% project_file_if features.client_actions and features.release_review %}
+{% project_file_if features.dev_core and features.dev_119 %}
 package ca.teamdman.sfm.client.action;
 
 import ca.teamdman.sfm.client.explorer.SFMEntitySelector;
-{% if features.workspace_panels and features.workspace_panel_reopening %}
+{% if features.dev_core and features.dev_119 %}
 import ca.teamdman.sfm.client.explorer.SFMPath;
 {% endif %}
-{% if features.workspace_panels and features.workspace_panel_reopening %}
+{% if features.dev_core and features.dev_119 %}
 import ca.teamdman.sfm.client.review.release_review.SFMReleaseReviewExplorerRuntime;
 {% endif %}
 import ca.teamdman.sfm.client.review.release_review.SFMReleaseReviewKernel;
 import ca.teamdman.sfm.client.review.release_review.SFMReleaseReviewV1;
 import ca.teamdman.sfm.client.review.release_review.SFMReleaseReviewV1Codec;
-{% if features.workspace_panels and features.workspace_panel_reopening %}
+{% if features.dev_core and features.dev_119 %}
 import ca.teamdman.sfm.client.screen.review.explorer.SFMReviewExplorerModel;
 {% endif %}
-{% if features.workspace_panels and features.workspace_panel_reopening %}
+{% if features.dev_core and features.dev_119 %}
 import ca.teamdman.sfm.client.screen.workspace.SFMReleaseReviewExplorerScreenType;
 {% endif %}
 import com.mojang.brigadier.CommandDispatcher;
@@ -26,7 +26,7 @@ import org.junit.jupiter.api.Test;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
-{% if features.workspace_panels and features.workspace_panel_reopening %}
+{% if features.dev_core and features.dev_119 %}
 import java.util.Optional;
 {% endif %}
 
@@ -40,8 +40,8 @@ class SFMReviewRemainingWorkActionTests {
         LiteralArgumentBuilder<SFMClientActionSource> node = LiteralArgumentBuilder.literal("remaining");
         new SFMReviewRemainingWorkAction().configureCommandNode(node);
         dispatcher.register(node);
-{% if features.workspace_panels %}
-{% if features.workspace_panels %}
+{% if features.dev_core %}
+{% if features.dev_core %}
         var source = new SFMClientActionSource(new SFMClientActionContext(null, () -> true, null));
 {% else %}
         var source = new SFMClientActionSource(new SFMClientActionContext(null, () -> true));
@@ -68,7 +68,7 @@ class SFMReviewRemainingWorkActionTests {
         assertThrows(IllegalArgumentException.class, () -> SFMReviewRemainingWorkAction.expression(review, "1.19.2 union #approved"));
     }
 
-{% if features.workspace_panels and features.workspace_panel_reopening %}
+{% if features.dev_core and features.dev_119 %}
     @Test
     void lensMenuExposesRemainingCoverageAndAnExactRetainedFilterControl() throws Exception {
         var lens = new SFMReleaseReviewExplorerRuntime.LensDescriptor(
@@ -96,7 +96,7 @@ class SFMReviewRemainingWorkActionTests {
     }
 
 {% endif %}
-{% if features.file_explorer or features.registry_explorer or features.explorer_search or features.explorer_compaction %}
+{% if features.dev_explorer_editor or features.dev_119 %}
     @Test
     void explicitClearFilterCommandRetainsAnExactExplorerSelector() {
         var dispatcher = new CommandDispatcher<SFMClientActionSource>();
