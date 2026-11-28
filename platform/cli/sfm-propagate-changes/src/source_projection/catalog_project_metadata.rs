@@ -22,7 +22,6 @@ pub(crate) struct CatalogProjectMetadata {
     pub(super) inputs: CoreProjectInputs,
     pub(super) inventory: CoreFileInventory,
     files: BTreeMap<String, SnapshotInput>,
-    pub(super) recipes: Arc<super::frozen_recipe_project::FrozenRecipeConfigurations>,
 }
 
 impl CatalogProjectMetadata {
@@ -39,7 +38,6 @@ impl CatalogProjectMetadata {
             inputs,
             inventory,
             files: snapshot.files,
-            recipes: Arc::default(),
         })
     }
 

@@ -2,104 +2,8 @@
 #[cfg(test)]
 mod named_forge_jar_tests {
     use super::*;
-    use crate::source_projection::catalog_owned_project::tests::Fixture;
 
     const FORGE_TARGETS: [&str; 4] = ["1.19.2", "1.19.4", "1.20", "1.20.1"];
-
-    #[test]
-    fn named_jar_four_raw_recipes_eight_owned_contexts() -> eyre::Result<()> {
-        for target in FORGE_TARGETS {
-            let (fixture, slot, recipe, raw) = named_forge_compile_cohort_tests::fixture(target)?;
-            for environment in ["release", "dev"] {
-                let project = named_forge_compile_cohort_tests::prepared(
-                    &fixture,
-                    slot,
-                    environment,
-                    &recipe,
-                )?;
-                validate_named_jar_project(&project)?;
-                assert_eq!(project.dependencies().raw_source_lock_bytes(), raw);
-                assert_eq!(
-                    project.receipt().ownership.projection_key,
-                    Fixture::key(slot, environment)
-                );
-                let tool = project
-                    .dependencies()
-                    .coordinate(NAMED_JAR_TOOL_COORDINATE, false)?;
-                assert_eq!(tool.original_content_hash(), NAMED_JAR_TOOL_HASH);
-                assert_eq!(
-                    (
-                        project.receipt().compiler_release,
-                        project.receipt().tool_jvm_minimum
-                    ),
-                    (17, 17)
-                );
-                project.recheck(false)?;
-                assert!(project.recheck(true).is_err());
-            }
-        }
-        Ok(())
-    }
-
-    #[test]
-    fn named_jar_exact_identity_mismatches_refuse_without_preparation() -> eyre::Result<()> {
-        for target in FORGE_TARGETS {
-            let loader = named_forge_recipe_for_target(target)?.loader_coordinate;
-            let recipe = format!("sfm:released-native-inputs/4.34.0/{target}@1");
-            require_named_jar_recipe_identity(target, target, &recipe, loader, (17, 17))?;
-            for other in ["1.19.2", "1.19.4", "1.20", "1.20.1"]
-                .into_iter()
-                .filter(|other| *other != target)
-            {
-                assert!(
-                    require_named_jar_recipe_identity(target, other, &recipe, loader, (17, 17))
-                        .is_err()
-                );
-            }
-            for bad in [
-                "unknown",
-                "sfm:released-native-inputs/4.34.1/1.19.2@1",
-                "sfm:released-native-inputs/4.34.0/1.19.2@2",
-            ] {
-                assert!(
-                    require_named_jar_recipe_identity(target, target, bad, loader, (17, 17))
-                        .is_err()
-                );
-            }
-            assert!(
-                require_named_jar_recipe_identity(
-                    target,
-                    target,
-                    &recipe,
-                    "net.minecraftforge:forge:wrong",
-                    (17, 17)
-                )
-                .is_err()
-            );
-            for boundary in [(8, 17), (17, 8), (21, 17), (17, 21)] {
-                assert!(
-                    require_named_jar_recipe_identity(target, target, &recipe, loader, boundary)
-                        .is_err()
-                );
-            }
-        }
-        for unsupported in [
-            "1.20.2", "1.20.3", "1.20.4", "1.21.0", "1.21.1", "26.1.2", "1.21", "unknown",
-        ] {
-            let recipe = format!("sfm:released-native-inputs/4.34.0/{unsupported}@1");
-            assert!(
-                require_named_jar_recipe_identity(
-                    unsupported,
-                    unsupported,
-                    &recipe,
-                    "net.minecraftforge:forge:1.19.2-43.4.0",
-                    (17, 17)
-                )
-                .is_err()
-            );
-        }
-        Ok(())
-    }
 
     #[test]
     fn named_jar_two_only_targets_and_no_existence_only_package_cache() -> eyre::Result<()> {
@@ -135,7 +39,7 @@ mod named_forge_jar_tests {
             .chars()
             .filter(|character| !character.is_whitespace())
             .collect();
-        assert!(package_tokens.contains("named_package_cache_reuse_allowed(context.plan.named_project().is_some())&&cache_state_matches_outputs("));
+        assert!(package_tokens.contains("named_package_cache_reuse_allowed(context.plan.is_catalog_release())&&cache_state_matches_outputs("));
         assert!(
             package_source
                 .contains("let named_admission = context.prepare_named_package_admission()?;")
@@ -145,7 +49,7 @@ mod named_forge_jar_tests {
                 .contains("context.recheck_named_package_admission(named_admission.as_ref())?;")
         );
         assert!(package_source.contains(
-            "named_package_previous_output_removal_allowed(context.plan.named_project().is_some())"
+            "named_package_previous_output_removal_allowed(context.plan.is_catalog_release())"
         ));
         assert!(package_source.contains("context.run_project_package_specialsource("));
         Ok(())

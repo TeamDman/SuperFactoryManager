@@ -105,15 +105,6 @@ fn encoded_java_argfile(arguments: Vec<String>) -> String {
 
 impl<'a> ExecutionContext<'a> {
     fn require_all_hit_compilation_binding(&self) -> eyre::Result<()> {
-        if self.plan.retained_inputs().is_some() {
-            let bound = self.verify_compilation_outputs && self.compiler_image_identity.is_some();
-            #[cfg(any(windows, target_os = "linux"))]
-            let bound = bound && self.compiler_image.is_some();
-            if !bound {
-                self.plan
-                    .require_strict("verified compilation manifest and held SDK image required")?;
-            }
-        }
         Ok(())
     }
 
@@ -498,7 +489,6 @@ impl<'a> ExecutionContext<'a> {
         work_dir: &Path,
         launch_scratch: Option<&RetainedSpecialSourceScratch>,
     ) -> eyre::Result<()> {
-        self.plan.require_strict("Java transform tool")?;
         let tool = self.artifact(ArtifactId::from(tool_id))?;
         self.assert_allowed_input(&tool.cache_path)?;
         for path in extra_classpath {
@@ -1122,7 +1112,9 @@ fn execute_dependency_deobf(
                 },
             )
             .collect::<Vec<eyre::Result<_>>>();
-        let selected = all_hit_cache_miss::collect_results(producer_results)
+        let selected = producer_results
+            .into_iter()
+            .collect::<eyre::Result<Vec<_>>>()
             .wrap_err("Failed to deobfuscate dependency")?;
         #[cfg(windows)]
         if let Some(owner) = &remap_authority {
@@ -1846,7 +1838,7 @@ fn execute_project_compile(context: &ExecutionContext<'_>) -> eyre::Result<()> {
                     .wrap_err("Failed to collect project Java sources")
             },
         );
-        all_hit_cache_miss::pair_results(classpath, sources)?
+        (classpath?, sources?)
     };
     context.bail_if_cancelled()?;
     let argfile = project_root.join("javac-main.args");
@@ -1919,7 +1911,6 @@ fn execute_project_compile(context: &ExecutionContext<'_>) -> eyre::Result<()> {
         );
     } else {
         context.bail_if_cancelled()?;
-        context.plan.require_strict("main javac cache miss")?;
         {
             let _span = tracing::debug_span!(
                 "project_compile_reset_main_classes",
@@ -2092,7 +2083,8 @@ fn execute_project_compile(context: &ExecutionContext<'_>) -> eyre::Result<()> {
                 .wrap_err("Failed to stage gametest resources")
             },
         );
-        all_hit_cache_miss::pair_results(gametest_compile, gametest_resources)?;
+        gametest_compile?;
+        gametest_resources?;
     };
     context.bail_if_cancelled()?;
     {
@@ -2120,7 +2112,8 @@ fn execute_project_compile(context: &ExecutionContext<'_>) -> eyre::Result<()> {
                     .wrap_err("Failed to stage datagen resources")
             },
         );
-        all_hit_cache_miss::pair_results(datagen_compile, datagen_resources)?;
+        datagen_compile?;
+        datagen_resources?;
     };
     context.bail_if_cancelled()?;
     if context.plan.loader_toolchain.kind == LoaderToolchainKind::NeoGradleUserdev {
@@ -2417,7 +2410,7 @@ fn compile_optional_java_source_set(
         .join("src")
         .join(source_set)
         .join("java");
-    if context.plan.retained_inputs().is_none() && !source_root.exists() {
+    if !source_root.exists() {
         reset_cache_directory(&context.plan.cache_dir, classes_dir)?;
         return Ok(());
     }
@@ -2529,7 +2522,6 @@ fn compile_optional_java_source_set(
     }
 
     context.bail_if_cancelled()?;
-    context.plan.require_strict("optional javac cache miss")?;
     {
         let _span = tracing::debug_span!(
             "compile_optional_reset_classes",
@@ -2649,9 +2641,6 @@ fn stage_optional_resource_source_set(
     )
     .entered();
     context.bail_if_cancelled()?;
-    if let Some(inputs) = context.plan.retained_inputs() {
-        inputs.recheck()?;
-    }
     {
         let _span = tracing::debug_span!("stage_optional_resources_reset_output").entered();
         reset_cache_directory(&context.plan.cache_dir, output)?;
@@ -2663,22 +2652,12 @@ fn stage_optional_resource_source_set(
         .join("src")
         .join(source_set)
         .join("resources");
-    let retained = context
-        .plan
-        .retained_inputs()
-        .map(|inputs| inputs.entries_under(&root))
-        .transpose()?
-        .flatten();
-    if retained.is_none() && !root.exists() {
+    if !root.exists() {
         return Ok(());
     }
-    if retained.is_none() {
-        context.assert_allowed_input(&root)?;
-    }
+    context.assert_allowed_input(&root)?;
 
-    let files = if let Some(entries) = &retained {
-        entries.iter().map(|(path, _)| path.clone()).collect()
-    } else {
+    let files = {
         let _span = tracing::debug_span!(
             "stage_optional_resources_collect_files",
             root = %root.display()
@@ -2697,16 +2676,7 @@ fn stage_optional_resource_source_set(
         if let Some(parent) = output_path.parent() {
             fs::create_dir_all(parent)?;
         }
-        let bytes = if let Some(entries) = &retained {
-            entries
-                .iter()
-                .find(|(selected, _)| selected == &path)
-                .ok_or_else(|| eyre::eyre!("retained resource membership changed"))?
-                .1
-                .to_vec()
-        } else {
-            fs::read(&path)?
-        };
+        let bytes = fs::read(&path)?;
         fs::write(&output_path, bytes).wrap_err_with(|| {
             format!(
                 "Failed to copy {} to {}",
@@ -2841,7 +2811,7 @@ fn execute_package_and_reobfuscate(context: &ExecutionContext<'_>) -> eyre::Resu
     if let Some(parent) = context.plan.rust_output_jar.parent() {
         fs::create_dir_all(parent)?;
     }
-    if named_package_previous_output_removal_allowed(context.plan.named_project().is_some())
+    if named_package_previous_output_removal_allowed(context.plan.is_catalog_release())
         && fresh_output.is_none()
         && context.plan.rust_output_jar.exists()
     {
@@ -2856,7 +2826,7 @@ fn execute_package_and_reobfuscate(context: &ExecutionContext<'_>) -> eyre::Resu
         if let Some(output) = &mut fresh_output {
             context.recheck_named_package_admission(named_admission.as_ref())?;
             output.publish_copy(&development_jar, &context.cancellation_token)?;
-        } else if context.plan.named_project().is_some() {
+        } else if context.plan.is_catalog_release() {
             context.recheck_named_package_admission(named_admission.as_ref())?;
             copy_named_neoform_package(&development_jar, &context.plan.rust_output_jar)?;
         } else {
@@ -2968,7 +2938,7 @@ fn package_cache_matches(
         return Ok(false);
     }
     Ok(
-        named_package_cache_reuse_allowed(context.plan.named_project().is_some())
+        named_package_cache_reuse_allowed(context.plan.is_catalog_release())
             && cache_state_matches_outputs(
                 context,
                 state,
@@ -3043,9 +3013,6 @@ fn stage_project_resources(
     )
     .entered();
     context.bail_if_cancelled()?;
-    if let Some(inputs) = context.plan.retained_inputs() {
-        inputs.recheck()?;
-    }
     let release_policy = checked_catalog_release_packaging_policy(context.plan)?;
     {
         let _span = tracing::debug_span!("stage_project_resources_reset_output").entered();
@@ -3088,31 +3055,18 @@ fn stage_antlr_grammar_resources(
     written: &mut BTreeSet<String>,
 ) -> eyre::Result<()> {
     context.bail_if_cancelled()?;
-    if let Some(inputs) = context.plan.retained_inputs() {
-        inputs.recheck()?;
-    }
     let root = context
         .plan
         .minecraft_dir
         .join("src")
         .join("main")
         .join("antlr");
-    let retained = context
-        .plan
-        .retained_inputs()
-        .map(|inputs| inputs.entries_under(&root))
-        .transpose()?
-        .flatten();
-    if retained.is_none() && !root.exists() {
+    if !root.exists() {
         return Ok(());
     }
-    if retained.is_none() {
-        context.assert_allowed_input(&root)?;
-    }
+    context.assert_allowed_input(&root)?;
 
-    let files = if let Some(entries) = &retained {
-        entries.iter().map(|(path, _)| path.clone()).collect()
-    } else {
+    let files = {
         let _span = tracing::debug_span!(
             "stage_antlr_grammar_resources_collect_files",
             root = %root.display()
@@ -3135,16 +3089,7 @@ fn stage_antlr_grammar_resources(
         if let Some(parent) = output.parent() {
             fs::create_dir_all(parent)?;
         }
-        let bytes = if let Some(entries) = &retained {
-            entries
-                .iter()
-                .find(|(selected, _)| selected == &path)
-                .ok_or_else(|| eyre::eyre!("retained grammar membership changed"))?
-                .1
-                .to_vec()
-        } else {
-            fs::read(&path)?
-        };
+        let bytes = fs::read(&path)?;
         fs::write(&output, bytes).wrap_err_with(|| {
             format!(
                 "Failed to stage grammar resource {} to {}",
@@ -3163,25 +3108,12 @@ fn stage_resource_root(
     written: &mut BTreeSet<String>,
 ) -> eyre::Result<()> {
     context.bail_if_cancelled()?;
-    if let Some(inputs) = context.plan.retained_inputs() {
-        inputs.recheck()?;
-    }
-    let retained = context
-        .plan
-        .retained_inputs()
-        .map(|inputs| inputs.entries_under(root))
-        .transpose()?
-        .flatten();
-    if retained.is_none() && !root.exists() {
+    if !root.exists() {
         return Ok(());
     }
-    if retained.is_none() {
-        context.assert_allowed_input(root)?;
-    }
+    context.assert_allowed_input(root)?;
 
-    let files = if let Some(entries) = &retained {
-        entries.iter().map(|(path, _)| path.clone()).collect()
-    } else {
+    let files = {
         let _span = tracing::debug_span!(
             "stage_resource_root_collect_files",
             root = %root.display()
@@ -3203,16 +3135,7 @@ fn stage_resource_root(
             continue;
         }
 
-        let raw = if let Some(entries) = &retained {
-            entries
-                .iter()
-                .find(|(selected, _)| selected == &path)
-                .ok_or_else(|| eyre::eyre!("retained resource membership changed"))?
-                .1
-                .to_vec()
-        } else {
-            fs::read(&path).wrap_err_with(|| format!("Failed to read {}", path.display()))?
-        };
+        let raw = fs::read(&path).wrap_err_with(|| format!("Failed to read {}", path.display()))?;
         let bytes = if matches!(
             name.as_str(),
             "META-INF/mods.toml" | "META-INF/neoforge.mods.toml" | "pack.mcmeta"
@@ -3587,7 +3510,7 @@ fn input_fingerprint(
             .par_iter()
             .map(|path| hash_path_input(context, path))
             .collect::<Vec<eyre::Result<_>>>();
-        all_hit_cache_miss::collect_results(hashed)?
+        hashed.into_iter().collect::<eyre::Result<Vec<_>>>()?
     };
     for path_input in path_inputs {
         input.extend_from_slice(&path_input);
@@ -3598,11 +3521,6 @@ fn input_fingerprint(
 fn hash_path_input(context: &ExecutionContext<'_>, path: &Path) -> eyre::Result<Vec<u8>> {
     context.bail_if_cancelled()?;
     let _span = tracing::debug_span!("hash_path_input", path = %path.display()).entered();
-    if let Some(inputs) = context.plan.retained_inputs()
-        && let Some(input) = inputs.path_input(path)?
-    {
-        return Ok(input);
-    }
     context.assert_allowed_input(path)?;
     let normalized = if context.verify_compilation_outputs
         && context

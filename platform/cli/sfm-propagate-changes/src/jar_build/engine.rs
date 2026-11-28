@@ -66,7 +66,6 @@ use crate::source_git::materialize_source_build_checkout;
 use crate::source_projection;
 use crate::source_projection::catalog_owned_project::CatalogOwnedProject;
 use crate::source_projection::projection_definitions::CATALOG_PATH;
-use crate::source_projection::released_native_inputs::ReleasedExactByteRequirement;
 use crate::terminal_output::stdout_line;
 use crate::toolchain_lockfile_schema;
 use base64::Engine as _;
@@ -135,16 +134,11 @@ use zip::CompressionMethod;
 use zip::ZipArchive;
 use zip::ZipWriter;
 use zip::write::SimpleFileOptions;
-#[path = "all_hit_cache_miss.rs"]
-mod all_hit_cache_miss;
-#[cfg(test)]
-#[path = "all_hit_compile_tests.rs"]
-mod all_hit_compile_tests;
 #[path = "consumed_maven_pom.rs"]
 mod consumed_maven_pom;
 #[path = "fresh_jar_output.rs"]
 mod fresh_jar_output;
-#[path = "junit_inputs/mod.rs"]
+#[path = "junit_inputs.rs"]
 pub(crate) mod junit_inputs;
 pub(crate) use junit_inputs::JunitAuthority;
 #[path = "maven_metadata_catalog.rs"]
@@ -157,13 +151,8 @@ mod maven_metadata_trace;
 mod maven_pom_dependency;
 #[path = "maven_pom_model.rs"]
 mod maven_pom_model;
-#[cfg(test)]
-#[path = "ordinary_release_compile_tests.rs"]
-mod ordinary_release_compile_tests;
 #[path = "resolve.rs"]
 mod resolve;
-#[path = "retained_compile_inputs.rs"]
-mod retained_compile_inputs;
 #[path = "source_build_output.rs"]
 mod source_build_output;
 #[path = "xml_node.rs"]
@@ -905,14 +894,8 @@ fn releases_build_cache_lock_before_launch(kind: RunKind, _run_options: &RunOpti
     !matches!(kind, RunKind::Test)
 }
 
-// An admitted all-hit plan may read retained bodies at intermediate gates,
-// but publication still requires full currentness of the original source tree.
 fn recheck_run_snapshot_source(plan: &BuildPlan) -> eyre::Result<()> {
-    if let Some(inputs) = plan.retained_inputs() {
-        inputs.project().recheck(false)
-    } else {
-        plan.recheck_named_inputs()
-    }
+    plan.recheck_named_inputs()
 }
 
 fn publish_run_snapshot(

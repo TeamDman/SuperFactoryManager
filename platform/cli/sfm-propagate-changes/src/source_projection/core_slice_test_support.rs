@@ -349,9 +349,6 @@ fn current_catalog_selections_stay_distinct_from_historical_feature_off_controls
             ) {
                 features.insert("tunnelled_capability_invalidation");
             }
-            if entry.minecraft_version == "26.1.2" {
-                features.insert("mekanism_producer_outputs");
-            }
             features
         };
         if key.starts_with("sfm-4.35.0/") {
@@ -414,7 +411,7 @@ fn current_catalog_selections_stay_distinct_from_historical_feature_off_controls
 fn unrelated_current_owners_do_not_change_historical_registry_receipt() -> Result<()> {
     let fixture = CoreTestFixture::load()?;
     let (before, historical) = historical_feature_registry()?;
-    for name in ["dev_core", "locked_dependency_projection"] {
+    for name in ["dev_core"] {
         assert!(!historical.0.contains_key(name));
         let context = fixture.context("1.19.2", &[name])?;
         assert!(context.features[name]);
@@ -554,107 +551,21 @@ fn strip_neoform_section(rendered: &str) -> String {
 }
 
 #[test]
-fn historical_2612_lock_is_isolated_from_all_runnable_catalog_contexts() -> Result<()> {
+fn all_catalog_contexts_render_valid_schema_4_lockfiles() -> Result<()> {
     let fixture = CoreTestFixture::load()?;
-    let historical = include_bytes!("fixtures/released-2612-original-schema2.json");
-    assert_eq!(historical.len(), 50_153);
-    assert_eq!(
-        sha256(historical),
-        "sha256:475d2e71d7d640d6520a62e109e647308f5fff309bc8d57b02b45ce0c1aac0de"
-    );
     let path = "sfm-toolchain.lock.json";
     let inventory = CoreFileInventory::discover_paths(&fixture.core, [path.to_owned()])?;
     let source = fs::read_to_string(checked_file(&fixture.core, path)?)?;
     let prepared = super::PreparedSource::parse(&source)?;
-    let render = |context: &ProjectionContext| -> Result<String> {
-        let selection = fixture.selection_for_assertion(context, &inventory)?;
-        assert_eq!(selection.inputs[path].input, path);
-        prepared.render(&context.bindings()?)
-    };
-    let mut historical_keys = Vec::new();
-    for (key, entry) in &fixture.catalog.catalog.0 {
+    for key in fixture.catalog.catalog.0.keys() {
         let context = fixture.catalog.context(key)?;
-        let bytes = render(&context)?;
-        let stripped = strip_neoform_section(&bytes);
-        if stripped.as_bytes() == historical {
-            historical_keys.push(key.as_str());
-            continue;
-        }
-        match key.as_str() {
-            "sfm-dev/mc-1.21.0" => {
-                assert_eq!(
-                    sha256(strip_neoform_section(&bytes).as_bytes()),
-                    "sha256:544aec8a496f97c6642b799ebee0dea2ae7623c905cd0f3e575d4feaa1544ad8",
-                    "{key}"
-                );
-            }
-            "sfm-dev/mc-1.21.1" => {
-                assert_eq!(
-                    sha256(strip_neoform_section(&bytes).as_bytes()),
-                    "sha256:6fc9882b837993f4bb9ed4f220a25ae013bbb3fa86a5da7d4a3be5f89be48c38",
-                    "{key}"
-                );
-            }
-            "sfm-dev/mc-26.1.2" => {
-                assert_eq!(
-                    sha256(strip_neoform_section(&bytes).as_bytes()),
-                    "sha256:be3ebf483aee934a7951377efdb9bfbd2629cbd5cc979b8935b0c302282ec9e4",
-                    "{key}"
-                );
-            }
-            _ => {
-                let schema = if context.features["locked_dependency_projection"] {
-                    4
-                } else {
-                    2
-                };
-                let expected = sha256(
-                    super::core_release_project_role_fixtures::projected_test_lock(
-                        entry.target_id()?,
-                        schema,
-                    ),
-                );
-                assert_eq!(sha256(bytes.as_bytes()), expected, "{key}");
-            }
-        }
+        let selection = fixture.selection_for_assertion(&context, &inventory)?;
+        assert_eq!(selection.inputs[path].input, path);
+        let rendered = prepared.render(&context.bindings()?)?;
+        let parsed = crate::toolchain_lockfile_schema::parse_document(&rendered)
+            .map_err(|err| eyre::eyre!("invalid schema-4 lockfile for {key}: {err:#}"))?;
+        assert_eq!(parsed.into_v4().schema_version, 4, "{key}");
     }
     assert_eq!(fixture.catalog.catalog.0.len(), 30);
-    assert_eq!(historical_keys, ["sfm-4.34.0/mc-26.1.2"]);
-    for (locked, producer_outputs, strip_for_historical, expected) in [
-        (false, false, true, historical.as_slice()),
-        (
-            false,
-            true,
-            false,
-            super::core_release_project_role_fixtures::projected_test_lock("26.1.2", 2),
-        ),
-        (
-            true,
-            false,
-            false,
-            super::core_release_project_role_fixtures::projected_test_lock("26.1.2", 4),
-        ),
-        (
-            true,
-            true,
-            false,
-            super::core_release_project_role_fixtures::projected_test_lock("26.1.2", 4),
-        ),
-    ] {
-        let mut context = fixture.catalog.context("sfm-4.34.0/mc-26.1.2")?;
-        context
-            .features
-            .insert("locked_dependency_projection".into(), locked);
-        context
-            .features
-            .insert("mekanism_producer_outputs".into(), producer_outputs);
-        let rendered = render(&context)?;
-        let actual = if strip_for_historical {
-            strip_neoform_section(&rendered)
-        } else {
-            rendered
-        };
-        assert_eq!(sha256(actual.as_bytes()), sha256(expected));
-    }
     Ok(())
 }

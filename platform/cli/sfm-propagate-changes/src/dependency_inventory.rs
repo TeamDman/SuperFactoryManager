@@ -10,7 +10,6 @@ use crate::source_cache::local_cache_path;
 use crate::source_projection;
 use crate::source_provider::SourceProviderView;
 use crate::toolchain_lockfile_schema;
-use crate::toolchain_lockfile_schema::ToolchainLockfileDocument;
 use crate::toolchain_lockfile_schema::parse_document;
 #[cfg(test)]
 use crate::toolchain_lockfile_schema::read_current;
@@ -102,18 +101,13 @@ impl DependencyInventory {
     /// Persist edits without replacing schema-4 feature/profile authority with a runtime projection.
     pub(crate) fn to_canonical_json(&self) -> eyre::Result<String> {
         let effective = &self.lockfile;
-        match parse_document(&self.original_input)? {
-            ToolchainLockfileDocument::V4(mut document) => {
-                document.platform = effective.platform.clone();
-                document.policy = effective.policy.clone();
-                document.repositories.clone_from(&effective.repositories);
-                document.dependencies.clone_from(&effective.dependencies);
-                document.artifacts.clone_from(&effective.artifacts);
-                document.to_canonical_json()
-            }
-            ToolchainLockfileDocument::V3(_) => effective.to_canonical_json(),
-            _ => eyre::bail!("Dependency editing requires schema version 3 or 4"),
-        }
+        let mut document = parse_document(&self.original_input)?.into_v4();
+        document.platform = effective.platform.clone();
+        document.policy = effective.policy.clone();
+        document.repositories.clone_from(&effective.repositories);
+        document.dependencies.clone_from(&effective.dependencies);
+        document.artifacts.clone_from(&effective.artifacts);
+        document.to_canonical_json()
     }
 
     pub fn dependency(&self, id: &str) -> eyre::Result<&DependencyV3> {
@@ -211,21 +205,16 @@ impl DependencyInventory {
 }
 
 fn read_editable(input: &str) -> eyre::Result<ArtifactLockfileV3> {
-    match parse_document(input)? {
-        ToolchainLockfileDocument::V3(document) => Ok(document),
-        ToolchainLockfileDocument::V4(document) => Ok(ArtifactLockfileV3 {
-            neoform: document.neoform,
-            schema_version: toolchain_lockfile_schema::version::v3::SCHEMA_VERSION,
-            platform: document.platform,
-            policy: document.policy,
-            repositories: document.repositories,
-            dependencies: document.dependencies,
-            artifacts: document.artifacts,
-        }),
-        _ => eyre::bail!(
-            "Dependency editing requires schema version 3 or 4; run dependency migrate first"
-        ),
-    }
+    let document = parse_document(input)?.into_v4();
+    Ok(ArtifactLockfileV3 {
+        neoform: document.neoform,
+        schema_version: toolchain_lockfile_schema::version::v3::SCHEMA_VERSION,
+        platform: document.platform,
+        policy: document.policy,
+        repositories: document.repositories,
+        dependencies: document.dependencies,
+        artifacts: document.artifacts,
+    })
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -372,9 +361,7 @@ mod tests {
     #[test]
     fn editing_preserves_schema_four_profiles_inactive_components_and_jdk_pins() {
         let input = include_str!("../../../minecraft/sfm-toolchain.lock.json");
-        let ToolchainLockfileDocument::V4(mut original) = parse_document(input).unwrap() else {
-            panic!("expected schema-4 fixture");
-        };
+        let mut original = parse_document(input).unwrap().into_v4();
         original
             .profiles
             .iter_mut()
@@ -395,9 +382,7 @@ mod tests {
             }],
         }]);
         let input = original.to_canonical_json().unwrap();
-        let ToolchainLockfileDocument::V4(original) = parse_document(&input).unwrap() else {
-            panic!("canonical fixture must remain schema v4");
-        };
+        let original = parse_document(&input).unwrap().into_v4();
         let mut inventory = fixture(CacheHome(PathBuf::from("unused-cache")));
         inventory.lockfile = read_editable(&input).unwrap();
         inventory.original_input = input;
@@ -410,9 +395,7 @@ mod tests {
             .unwrap();
         vox.notes = Some("edited without activating feature".to_owned());
         let output = inventory.to_canonical_json().unwrap();
-        let ToolchainLockfileDocument::V4(updated) = parse_document(&output).unwrap() else {
-            panic!("editing must not downgrade the schema");
-        };
+        let updated = parse_document(&output).unwrap().into_v4();
         assert_eq!(updated.features, original.features);
         assert_eq!(updated.profiles, original.profiles);
         assert_eq!(updated.jdk_pins, original.jdk_pins);
@@ -625,12 +608,13 @@ mod tests {
             2,
             "both Minecraft and NeoForge declare platform pipeline source providers"
         );
+        let edited_id = inventory.lockfile.dependencies[0].id.clone();
         inventory.lockfile.dependencies[0].notes = Some("an unrelated dependency note".into());
         fs::write(&inventory.lockfile_path, inventory.to_canonical_json()?)?;
         let reloaded = DependencyInventory::load_project(&project, cache)?;
         assert_eq!(platform_providers(&reloaded), expected);
         assert_eq!(
-            reloaded.lockfile.dependencies[0].notes.as_deref(),
+            reloaded.dependency(&edited_id)?.notes.as_deref(),
             Some("an unrelated dependency note")
         );
         Ok(())

@@ -7,44 +7,10 @@ struct CatalogReleasePackagingPolicy {
     implementation_title: &'static str,
 }
 
-fn catalog_release_packaging_policy_for_receipt(
-    receipt: &source_projection::frozen_recipe_project::FrozenRecipeProjectReceipt,
-    properties: &BTreeMap<String, String>,
-) -> eyre::Result<Option<CatalogReleasePackagingPolicy>> {
-    use crate::source_projection::projection_environment::ProjectionEnvironment;
-
-    if receipt.ownership.environment == ProjectionEnvironment::Dev {
-        return Ok(None);
-    }
-    require_named_package_recipe_identity(
-        &receipt.ownership.target_id,
-        &receipt.ownership.minecraft_version,
-        &receipt.released_inputs.recipe_id,
-        &receipt.released_inputs.loader_coordinate,
-        (
-            u32::from(receipt.compiler_release),
-            u32::from(receipt.tool_jvm_minimum),
-        ),
-    )?;
-    eyre::ensure!(
-        catalog_release_property_values_match(
-            &receipt.ownership.minecraft_version,
-            &receipt.project_mod_version,
-            properties,
-        ),
-        "catalog release packaging lost its selected Minecraft/mod properties"
-    );
-
-    let implementation_title = catalog_release_implementation_title(&receipt.ownership.target_id)?;
-    Ok(Some(CatalogReleasePackagingPolicy {
-        implementation_title,
-    }))
-}
-
 fn catalog_release_implementation_title(target: &str) -> eyre::Result<&'static str> {
     // Observed published manifest values, not a directory-name rule. In
     // particular, the 1.21.0 catalog target compiles Minecraft 1.21 but keeps
-    // the published sfm-1.21.0 title. Recipe admission remains a separate gate.
+    // the published sfm-1.21.0 title.
     Ok(match target {
         "1.19.2" => "sfm-1.19.2",
         "1.19.4" => "sfm-1.19.4",
@@ -65,20 +31,34 @@ fn checked_catalog_release_packaging_policy(
 ) -> eyre::Result<Option<CatalogReleasePackagingPolicy>> {
     use crate::source_projection::projection_environment::ProjectionEnvironment;
 
-    let Some(project) = plan.named_project() else {
+    let Some((project, target)) = plan.catalog_owner() else {
         return Ok(None);
     };
-    if project.receipt().ownership.environment == ProjectionEnvironment::Dev {
+    if project.receipt().environment != ProjectionEnvironment::Release {
         return Ok(None);
     }
-    // Validate the genuine checked handle, exact loader packaging identity and
-    // current owner-derived inputs before any packaging reset or file write.
-    validate_named_package_project(project)?;
+    plan.recheck_named_inputs()?;
     eyre::ensure!(
-        plan.minecraft_version.as_str() == project.receipt().ownership.minecraft_version,
+        plan.minecraft_version.as_str() == target.receipt.minecraft_version,
         "catalog release packaging plan has a mismatched Minecraft version"
     );
-    catalog_release_packaging_policy_for_receipt(project.receipt(), &plan.properties)
+    let mod_version = project
+        .context()
+        .mod_version
+        .as_deref()
+        .ok_or_else(|| eyre::eyre!("catalog release packaging has no mod_version"))?;
+    eyre::ensure!(
+        catalog_release_property_values_match(
+            &target.receipt.minecraft_version,
+            mod_version,
+            &plan.properties,
+        ),
+        "catalog release packaging lost its selected Minecraft/mod properties"
+    );
+    let implementation_title = catalog_release_implementation_title(&target.receipt.target_id)?;
+    Ok(Some(CatalogReleasePackagingPolicy {
+        implementation_title,
+    }))
 }
 
 fn project_manifest_implementation_title(context: &ExecutionContext<'_>) -> eyre::Result<String> {

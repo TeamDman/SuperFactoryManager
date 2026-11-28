@@ -57,16 +57,25 @@ mod authenticated_library_batch_integration_tests {
             reason = "The real catalog handle and complete non-executed test plan stay explicit."
         )]
         fn new(count: usize) -> eyre::Result<Self> {
-            let (owner, slot, recipe_id, original_lock) =
-                named_forge_compile_cohort_tests::fixture("1.19.2")?;
-            let frozen = Arc::new(named_forge_compile_cohort_tests::prepared(
-                &owner, slot, "release", &recipe_id,
-            )?);
-            assert_eq!(
-                frozen.dependencies().receipt().source_lock_sha256,
-                ORIGINAL_LOCK_SHA256,
-            );
-            assert_eq!(frozen.receipt().role_bindings.len(), 12);
+            use crate::source_projection::native_project_target::NATIVE_DEPENDENCY_PROFILE;
+            let mut owner = Fixture::new_for_target("1.19.2");
+            let original_lock =
+                crate::source_projection::core_release_project_role_fixtures::projected_test_lock(
+                    "1.19.2", 4,
+                )
+                .to_vec();
+            owner.set_project_file_for(
+                "1.19.2",
+                "sfm-toolchain.lock.json",
+                "sfm-toolchain.lock.json",
+                &original_lock,
+                false,
+            )?;
+            let key = Fixture::key(0, "release");
+            owner.publish(&key);
+            let checked = owner.collect(&key)?.check_current()?;
+            let identity = prepare_catalog_identity(checked, NATIVE_DEPENDENCY_PROFILE)?;
+            let receipt = identity.catalog_target().unwrap().receipt.clone();
             let runtime = owner.repository().join("isolated-library-fixture");
             fs::create_dir_all(runtime.join("libraries"))?;
             fs::create_dir_all(runtime.join("sdk/bin"))?;
@@ -123,12 +132,12 @@ mod authenticated_library_batch_integration_tests {
                     inputs.parent_hash(),
                 ),
             };
-            let minecraft_dir = frozen.project().project_root().to_path_buf();
+            let minecraft_dir = identity.minecraft_dir();
             let lockfile_path = minecraft_dir.join("sfm-toolchain.lock.json");
             let plan = BuildPlan {
                 host: Default::default(),
                 java_trust: Default::default(),
-                schema_version: 1,
+                schema_version: 2,
                 mode: "synthetic-library-cache-test-only".to_owned(),
                 branch_name: None,
                 minecraft_version: MinecraftVersion::parse("1.19.2")?,
@@ -183,8 +192,8 @@ mod authenticated_library_batch_integration_tests {
                 graph: Vec::new(),
                 artifact_portability: ArtifactPortabilityAudit::default(),
                 warnings: Vec::new(),
-                catalog_project: Some(frozen.receipt().clone()),
-                identity: BuildProjectIdentity::Catalog { frozen },
+                catalog_project: Some(receipt),
+                identity,
             };
             Ok(Self {
                 owner,
@@ -215,14 +224,6 @@ mod authenticated_library_batch_integration_tests {
 
         fn assert_original_lock_unchanged(&self) -> eyre::Result<()> {
             assert_eq!(fs::read(&self.plan.lockfile_path)?, self.original_lock);
-            assert_eq!(
-                self.plan
-                    .named_project()
-                    .unwrap()
-                    .dependencies()
-                    .raw_source_lock_bytes(),
-                self.original_lock,
-            );
             assert!(
                 !self
                     .owner

@@ -87,7 +87,7 @@ public class TunnelledBlockCapabilityGameTestGenerator extends SFMGameTestGenera
         @Override
         public String template() {
 
-{% if features.locked_dependency_projection %}
+{% if features.dev_core %}
             return "3x5x3";
 {% else %}
             return "3x3x3";
@@ -110,7 +110,7 @@ public class TunnelledBlockCapabilityGameTestGenerator extends SFMGameTestGenera
         public void run(SFMGameTestHelper helper) {
 
             // Place the tunnelled block at the center of the test area
-{% if features.locked_dependency_projection %}
+{% if features.dev_core %}
             BlockPos tunnelledPos = new BlockPos(1, 3, 1);
 {% else %}
             BlockPos tunnelledPos = new BlockPos(1, 2, 1);

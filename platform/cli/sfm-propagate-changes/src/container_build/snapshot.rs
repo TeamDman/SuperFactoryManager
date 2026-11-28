@@ -85,12 +85,6 @@ pub(super) fn inputs(
     }
     let catalog = read_bounded_input(project.repo_root(), CATALOG_PATH, 16 * 1024 * 1024)?;
     inputs.insert(format!("snapshot/{CATALOG_PATH}"), (catalog, owner.clone()));
-    let configuration = "platform/minecraft/build-configuration/released-native.json";
-    if project.repo_root().join(configuration).exists() {
-        let bytes = read_bounded_input(project.repo_root(), configuration, 1024 * 1024)?;
-        let parent = sha256(&bytes);
-        inputs.insert(format!("snapshot/{configuration}"), (bytes, parent));
-    }
     for (path, bytes) in cli_inputs(project.repo_root(), "platform/cli/sfm")? {
         inputs.insert(format!("snapshot/{path}"), (bytes, owner.clone()));
     }

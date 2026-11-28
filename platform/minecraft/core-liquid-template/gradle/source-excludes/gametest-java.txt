@@ -18,7 +18,7 @@ ca/teamdman/sfm/gametest/tests/compat/computercraft/**
 {% endif %}
 {% endif %}
 {% if targets.mc_1_19_4 or targets.mc_1_20 %}
-{% if features.locked_dependency_projection %}
+{% if features.dev_core %}
 ca/teamdman/sfm/gametest/tests/compat/ae2/**
 ca/teamdman/sfm/gametest/tests/compat/dank/**
 ca/teamdman/sfm/gametest/tests/compat/industrialforegoing/**
@@ -34,12 +34,12 @@ ca/teamdman/sfm/gametest/tests/compat/**
 ca/teamdman/sfm/gametest/tests/compat/ae2/**
 {% endcase %}
 {% if targets.mc_1_21_0 %}
-{% if features.locked_dependency_projection %}
+{% if features.dev_core %}
 ca/teamdman/sfm/gametest/tests/compat/computercraft/**
 {% endif %}
 {% endif %}
 {% if targets.mc_1_21_1 %}
-{% if features.locked_dependency_projection %}
+{% if features.dev_core %}
 ca/teamdman/sfm/gametest/tests/compat/ae2/**
 {% endif %}
 {% endif %}
@@ -49,7 +49,7 @@ ca/teamdman/sfm/gametest/tests/compat/dank/**
 ca/teamdman/sfm/gametest/tests/compat/industrialforegoing/**
 {% endcase %}
 {% if targets.mc_1_20_1 or targets.mc_1_21_1 %}
-{% if features.locked_dependency_projection %}
+{% if features.dev_core %}
 ca/teamdman/sfm/gametest/tests/compat/mekanism/**
 {% endif %}
 {% endif %}

@@ -13,11 +13,9 @@ NAME "Changelog"
 {% if features.dev_core %}
 -- Game puppets may explicitly yield a prepared world to the user, restoring normal input and pause behavior without closing the client.
 {% endif %}
-{% if features.locked_dependency_projection %}
-{% if features.dev_119 or features.dev_core %}
+{% if features.dev_core %}
 -- Upgrade the Vox wire protocol; rebuild the matching control CLI and terminal service together.
 -- Peers using the previous wire protocol are not supported.
-{% endif %}
 {% endif %}
 {% if features.inspection_workspace or features.dev_119 and features.dev_explorer_editor %}
 -- Explorer: select two JARs or working trees and Show diff to add a comparison root.

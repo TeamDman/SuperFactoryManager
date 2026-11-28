@@ -48,7 +48,10 @@ fn adding_mekanism_api_preserves_main_component() {
             .artifacts
             .retain(|artifact| artifact.id != artifact_id);
     }
-    let input = lockfile.to_canonical_json().expect("fixture JSON");
+    let input =
+        crate::toolchain_lockfile_schema::version::v4::ArtifactLockfileV4::from_v3(lockfile.clone())
+            .to_canonical_json()
+            .expect("fixture JSON");
     let lockfile_path = directory.path().join("sfm-toolchain.lock.json");
     std::fs::write(&lockfile_path, &input).expect("fixture lockfile");
     let inventory = crate::dependency_inventory::DependencyInventory {

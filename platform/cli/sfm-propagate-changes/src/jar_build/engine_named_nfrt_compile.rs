@@ -8,141 +8,6 @@ use super::neoform_cache_maintenance::NEOFORM_CACHE_DIRECTORY;
 // Included in the engine namespace. Exact NeoForm compile admission and
 // acquisition; no inherited launcher outputs or arbitrary byte-batch inputs.
 
-struct NamedNeoformCompileRecipe {
-    target: &'static str,
-    minecraft: &'static str,
-    loader: &'static str,
-    compiler_and_tool: (u32, u32),
-}
-
-// These are the six original recipes reviewed by the retained launch contract
-// and child supplement. Admission does not establish successful native builds.
-const NAMED_NEOFORM_RECIPES: [NamedNeoformCompileRecipe; 6] = [
-    NamedNeoformCompileRecipe {
-        target: "1.20.2",
-        minecraft: "1.20.2",
-        loader: "net.neoforged:neoforge:20.2.86",
-        compiler_and_tool: (17, 21),
-    },
-    NamedNeoformCompileRecipe {
-        target: "1.20.3",
-        minecraft: "1.20.3",
-        loader: "net.neoforged:neoforge:20.3.8-beta",
-        compiler_and_tool: (17, 21),
-    },
-    NamedNeoformCompileRecipe {
-        target: "1.20.4",
-        minecraft: "1.20.4",
-        loader: "net.neoforged:neoforge:20.4.231",
-        compiler_and_tool: (17, 21),
-    },
-    NamedNeoformCompileRecipe {
-        target: "1.21.0",
-        minecraft: "1.21",
-        loader: "net.neoforged:neoforge:21.0.143",
-        compiler_and_tool: (21, 21),
-    },
-    NamedNeoformCompileRecipe {
-        target: "1.21.1",
-        minecraft: "1.21.1",
-        loader: "net.neoforged:neoforge:21.1.206",
-        compiler_and_tool: (21, 21),
-    },
-    NamedNeoformCompileRecipe {
-        target: "26.1.2",
-        minecraft: "26.1.2",
-        loader: "net.neoforged:neoforge:26.1.2.72",
-        compiler_and_tool: (25, 25),
-    },
-];
-
-// Historical 4.34.0/26.1.2 consumes its unchanged schema-2 lock and retained
-// Mekanism bytes. Its NeoForm tool parents are checked separately by the child
-// supplement; this does not change the six current recipe identities.
-static HISTORICAL_2612_NEOFORM_RECIPE: NamedNeoformCompileRecipe = NamedNeoformCompileRecipe {
-    target: "26.1.2",
-    minecraft: "26.1.2",
-    loader: "net.neoforged:neoforge:26.1.2.72",
-    compiler_and_tool: (25, 25),
-};
-
-fn named_neoform_recipe(target: &str, recipe: &str) -> Option<&'static NamedNeoformCompileRecipe> {
-    if target == "26.1.2"
-        && recipe == source_projection::released_native_inputs::HISTORICAL_2612_CONSUMER_RECIPE
-    {
-        Some(&HISTORICAL_2612_NEOFORM_RECIPE)
-    } else if recipe == format!("sfm:released-native-inputs/4.34.0/{target}@1") {
-        NAMED_NEOFORM_RECIPES
-            .iter()
-            .find(|row| row.target == target)
-    } else {
-        None
-    }
-}
-
-/// Pure CLI preflight. Full project admission still checks the raw lock,
-/// loader, compiler and tool identities after source ownership is established.
-pub(crate) fn preflight_named_neoform_recipe(
-    target: &str,
-    minecraft: &str,
-    recipe: &str,
-) -> eyre::Result<bool> {
-    if !NAMED_NEOFORM_RECIPES.iter().any(|row| row.target == target) {
-        return Ok(false);
-    }
-    eyre::ensure!(
-        cfg!(any(windows, target_os = "linux"))
-            && named_neoform_recipe(target, recipe)
-                .is_some_and(|expected| minecraft == expected.minecraft),
-        "named NeoForm preflight requires its exact reviewed Windows/Linux recipe"
-    );
-    Ok(true)
-}
-
-fn require_named_neoform_recipe_identity(
-    target: &str,
-    minecraft: &str,
-    recipe: &str,
-    loader: &str,
-    compiler_and_tool: (u32, u32),
-) -> eyre::Result<&'static NamedNeoformCompileRecipe> {
-    let expected = named_neoform_recipe(target, recipe)
-        .ok_or_else(|| eyre::eyre!("named NeoForm requires an exact reviewed recipe"))?;
-    eyre::ensure!(
-        cfg!(any(windows, target_os = "linux"))
-            && minecraft == expected.minecraft
-            && loader == expected.loader
-            && compiler_and_tool == expected.compiler_and_tool,
-        "named NeoForm lost its original target/recipe/loader/compiler/tool identity"
-    );
-    Ok(expected)
-}
-
-fn validate_named_neoform_compile(
-    project: &source_projection::frozen_recipe_project::FrozenRecipeProject,
-) -> eyre::Result<()> {
-    let receipt = project.receipt();
-    let released = &receipt.released_inputs;
-    let expected = require_named_neoform_recipe_identity(
-        &receipt.ownership.target_id,
-        &receipt.ownership.minecraft_version,
-        &released.recipe_id,
-        &released.loader_coordinate,
-        (
-            u32::from(receipt.compiler_release),
-            u32::from(receipt.tool_jvm_minimum),
-        ),
-    )?;
-    eyre::ensure!(
-        released.target_id == expected.target
-            && released.minecraft_version == expected.minecraft
-            && released.loader_kind == "neogradle_userdev",
-        "named NeoForm Compile requires its exact reviewed Windows/Linux loader recipe"
-    );
-    project.nfrt_supplement()?;
-    Ok(())
-}
-
 #[cfg(any(windows, target_os = "linux"))]
 struct DevelopmentNeoformSource<'a> {
     owner: source_projection::nfrt_project_owner::DevelopmentNfrtSourceOwner<'a>,
@@ -200,8 +65,7 @@ fn resolve_development_minecraft_plan(
         None,
         || source.owner.recheck_source(),
     )?;
-    let catalog =
-        super::nfrt_requests::NfrtRequestCatalog::Development(Arc::clone(&source.dependencies));
+    let catalog = super::nfrt_requests::NfrtRequestCatalog::new(Arc::clone(&source.dependencies));
     let inputs = catalog.authenticate_version_json(minecraft, url, &raw)?;
     let (client_mappings_url, server_mappings_url) = inputs.compile_mapping_urls()?;
     source.owner.recheck_source()?;
@@ -211,7 +75,7 @@ fn resolve_development_minecraft_plan(
             ArtifactId::from("minecraft-version-json"),
             url,
             path,
-            ArtifactPurpose::from("exact captured-development Minecraft metadata"),
+            ArtifactPurpose::from("exact pinned Minecraft metadata"),
         )?,
         client_jar_url: inputs.download(Role::ClientJar)?.url().to_owned(),
         server_jar_url: inputs.download(Role::ServerJar)?.url().to_owned(),
@@ -220,6 +84,78 @@ fn resolve_development_minecraft_plan(
         libraries_count: inputs.libraries().count(),
         authenticated_inputs: Some(inputs),
     })
+}
+
+fn resolve_catalog_minecraft_plan(
+    cache_owner: Option<&native_cache_root::NativeCacheRoot>,
+    project: &CatalogOwnedProject,
+    minecraft_cache: &Path,
+    client: &Client,
+    cancellation: &CancellationToken,
+) -> eyre::Result<Option<MinecraftPlan>> {
+    use authenticated_minecraft_inputs::MinecraftCompileDownload as Role;
+    let profile = project.native_profile()?;
+    let Some(mc_dep) = profile
+        .lock
+        .dependencies
+        .iter()
+        .find(|d| d.id == profile.lock.platform.minecraft_dependency)
+    else {
+        return Ok(None);
+    };
+    let Some(component) = mc_dep.components.first() else {
+        return Ok(None);
+    };
+    let artifact_id = &component.derived_checks.artifact_id;
+    let Some((artifact_index, artifact)) = profile
+        .lock
+        .artifacts
+        .iter()
+        .enumerate()
+        .find(|(_, a)| &a.id == artifact_id)
+    else {
+        return Ok(None);
+    };
+    let Some(url) = artifact.url.as_deref() else {
+        return Ok(None);
+    };
+    let minecraft = &project.receipt().minecraft_version;
+    let path = frozen_version_metadata_path(minecraft_cache, minecraft, url)?;
+    let raw = acquire_named_frozen_download(
+        cache_owner,
+        cancellation,
+        client,
+        url,
+        &path,
+        &artifact.hash,
+        16 * 1024 * 1024,
+        None,
+        || project.recheck_for_invocation(),
+    )?;
+    let inputs = authenticated_minecraft_inputs::authenticate_pinned_version_json(
+        minecraft,
+        artifact_index,
+        url,
+        &artifact.hash.to_string(),
+        &raw,
+    )?;
+    let (client_mappings_url, server_mappings_url) = inputs.compile_mapping_urls()?;
+    project.recheck_for_invocation()?;
+    Ok(Some(MinecraftPlan {
+        version_manifest: None,
+        version_json: plain_artifact(
+            ArtifactId::from("minecraft-version-json"),
+            url,
+            path,
+            ArtifactPurpose::from("exact pinned Minecraft metadata"),
+        )?,
+        client_jar_url: inputs.download(Role::ClientJar)?.url().to_owned(),
+        server_jar_url: inputs.download(Role::ServerJar)?.url().to_owned(),
+        client_mappings_url,
+        server_mappings_url,
+        libraries_count: inputs.libraries().count(),
+        authenticated_inputs: Some(inputs),
+    }))
 }
 
 #[cfg(not(any(windows, target_os = "linux")))]
@@ -235,36 +171,15 @@ fn resolve_development_minecraft_plan(
 }
 
 #[cfg(any(windows, target_os = "linux"))]
-enum NeoformCompileSource<'a> {
-    Released(&'a source_projection::frozen_recipe_project::FrozenRecipeProject),
-    Admitted {
-        frozen: &'a source_projection::frozen_recipe_project::FrozenRecipeProject,
-        owner: source_projection::retained_nfrt_project_owner::RetainedNfrtProjectOwner<'a>,
-    },
-    Development(Box<DevelopmentNeoformSource<'a>>),
-}
+struct NeoformCompileSource<'a>(DevelopmentNeoformSource<'a>);
 
 #[cfg(any(windows, target_os = "linux"))]
 impl<'a> NeoformCompileSource<'a> {
     fn from_plan(plan: &'a BuildPlan) -> eyre::Result<Self> {
         match &plan.identity {
-            BuildProjectIdentity::Catalog { frozen } => {
-                validate_named_neoform_compile(frozen)?;
-                Ok(Self::Released(frozen))
-            }
-            BuildProjectIdentity::CatalogAdmitted { inputs } => {
-                validate_named_neoform_compile(inputs.project())?;
-                Ok(Self::Admitted {
-                    frozen: inputs.project(),
-                    owner: crate::source_projection::retained_nfrt_project_owner::RetainedNfrtProjectOwner::from_admitted(inputs.project())?,
-                })
-            }
-            BuildProjectIdentity::Development { project, target } => {
-                Ok(Self::Development(Box::new(development_neoform_source(
-                    project,
-                    &target.receipt.dependency_profile,
-                )?)))
-            }
+            BuildProjectIdentity::Catalog { project, target } => Ok(Self(
+                development_neoform_source(project, &target.receipt.dependency_profile)?,
+            )),
             BuildProjectIdentity::Worktree { .. } => {
                 eyre::bail!("retained NeoForm host requires a checked catalog owner")
             }
@@ -272,25 +187,11 @@ impl<'a> NeoformCompileSource<'a> {
     }
 
     fn owner(&self) -> &dyn source_projection::nfrt_project_owner::NfrtProjectOwner {
-        match self {
-            Self::Released(project) => *project,
-            Self::Admitted { owner, .. } => owner,
-            Self::Development(source) => &source.owner,
-        }
+        &self.0.owner
     }
 
     fn catalog(&self) -> super::nfrt_requests::NfrtRequestCatalog {
-        match self {
-            Self::Released(project)
-            | Self::Admitted {
-                frozen: project, ..
-            } => super::nfrt_requests::NfrtRequestCatalog::Released(Arc::clone(
-                project.dependencies(),
-            )),
-            Self::Development(source) => super::nfrt_requests::NfrtRequestCatalog::Development(
-                Arc::clone(&source.dependencies),
-            ),
-        }
+        super::nfrt_requests::NfrtRequestCatalog::new(Arc::clone(&self.0.dependencies))
     }
 
     fn export(
@@ -299,32 +200,15 @@ impl<'a> NeoformCompileSource<'a> {
         executable: &[u8],
         invocation: &str,
     ) -> eyre::Result<super::nfrt_launch_contract::NfrtExportPlan> {
-        use super::nfrt_launch_contract::NfrtExportPlan;
-        match self {
-            Self::Released(project)
-            | Self::Admitted {
-                frozen: project, ..
-            } => {
-                let supplement = project.nfrt_supplement()?;
-                NfrtExportPlan::prepare(
-                    project,
-                    &supplement,
-                    selected,
-                    executable,
-                    invocation,
-                    false,
-                )
-            }
-            Self::Development(source) => NfrtExportPlan::prepare_development(
-                &source.owner,
-                &source.dependencies,
-                &source.supplement,
-                selected,
-                executable,
-                invocation,
-                false,
-            ),
-        }
+        super::nfrt_launch_contract::NfrtExportPlan::prepare_development(
+            &self.0.owner,
+            &self.0.dependencies,
+            &self.0.supplement,
+            selected,
+            executable,
+            invocation,
+            false,
+        )
     }
 }
 
@@ -589,9 +473,6 @@ fn with_named_neoform_context<T>(
         .filter(|_| !context.plan.refresh)
         .and_then(super::derived_toolchain_cache::lookup)
     {
-        context
-            .plan
-            .require_strict("unverified derived NeoForm profile")?;
         project.recheck_source()?;
         sdk.recheck()?;
         let mut consumer = ExecutionContext::new(context.plan, context.cancellation_token.clone())?;
@@ -713,9 +594,6 @@ fn with_named_neoform_context<T>(
         }
         return result;
     }
-    context
-        .plan
-        .require_strict("NeoForm dependency producer cache miss")?;
     let result = super::nfrt_owned_host::with_owned_compiler_inputs(
         project,
         &prepared,
@@ -870,167 +748,6 @@ mod named_neoform_compile_tests {
     }
 
     #[test]
-    fn exact_original_1202_contexts_admit_compile_but_not_forge_packaging() -> eyre::Result<()> {
-        for environment in ["release", "dev"] {
-            let (_fixture, project) =
-                super::super::nfrt_launch_contract::tests::project_fixture("1.20.2", environment)?;
-            validate_first_named_compile(&project)?;
-            validate_named_neoform_compile(&project)?;
-            assert!(named_forge_compile_recipe_for_project(&project).is_err());
-            assert!(validate_named_jar_project(&project).is_err());
-            validate_named_package_project(&project)?;
-        }
-        Ok(())
-    }
-
-    #[test]
-    fn producer_receipt_2612_admission_preserves_all_identity_guards() -> eyre::Result<()> {
-        let target = "26.1.2";
-        let recipe = "sfm:released-native-inputs/4.34.0/26.1.2@1";
-        let loader = "net.neoforged:neoforge:26.1.2.72";
-        let admitted =
-            require_named_neoform_recipe_identity(target, target, recipe, loader, (25, 25))?;
-        assert_eq!(admitted.loader, "net.neoforged:neoforge:26.1.2.72");
-        for (selected_target, minecraft, selected_recipe, selected_loader, tools) in [
-            ("unknown", target, recipe, loader, (25, 25)),
-            (target, "1.21.1", recipe, loader, (25, 25)),
-            (
-                target,
-                target,
-                "sfm:released-native-inputs/4.34.0/26.1.2@2",
-                loader,
-                (25, 25),
-            ),
-            (
-                target,
-                target,
-                recipe,
-                "net.neoforged:neoforge:21.1.206",
-                (25, 25),
-            ),
-            (
-                target,
-                target,
-                recipe,
-                "net.neoforged:neoforge:wrong",
-                (25, 25),
-            ),
-            (target, target, recipe, loader, (21, 25)),
-            (target, target, recipe, loader, (25, 21)),
-        ] {
-            assert!(
-                require_named_neoform_recipe_identity(
-                    selected_target,
-                    minecraft,
-                    selected_recipe,
-                    selected_loader,
-                    tools
-                )
-                .is_err()
-            );
-        }
-        Ok(())
-    }
-
-    #[test]
-    fn historical_2612_compile_identity_is_separate_from_current_recipe() -> eyre::Result<()> {
-        let recipe =
-            crate::source_projection::released_native_inputs::HISTORICAL_2612_CONSUMER_RECIPE;
-        let loader = "net.neoforged:neoforge:26.1.2.72";
-        let admitted =
-            require_named_neoform_recipe_identity("26.1.2", "26.1.2", recipe, loader, (25, 25))?;
-        assert_eq!(admitted.loader, "net.neoforged:neoforge:26.1.2.72");
-        assert!(preflight_named_neoform_recipe("26.1.2", "26.1.2", recipe)?);
-        for (target, minecraft, selected_recipe, loader, tools) in [
-            (
-                "26.1.2",
-                "26.1.2",
-                recipe,
-                "net.neoforged:neoforge:21.1.206",
-                (25, 25),
-            ),
-            ("26.1.2", "26.1.2", recipe, loader, (21, 25)),
-            ("26.1.2", "26.1.2", recipe, loader, (25, 21)),
-            ("1.21.1", "26.1.2", recipe, loader, (25, 25)),
-            ("26.1.2", "1.21.1", recipe, loader, (25, 25)),
-        ] {
-            assert!(
-                require_named_neoform_recipe_identity(
-                    target,
-                    minecraft,
-                    selected_recipe,
-                    loader,
-                    tools,
-                )
-                .is_err()
-            );
-        }
-        Ok(())
-    }
-
-    #[test]
-    fn reviewed_neoform_recipes_admit_only_their_exact_compile_and_package_inputs()
-    -> eyre::Result<()> {
-        for row in &NAMED_NEOFORM_RECIPES {
-            // The 26.1.2 fixture requires a separately source-built pinned
-            // Mekanism artifact. Test its pure admission tuple here, without
-            // replacing that missing identity or claiming project ownership.
-            if row.target != "26.1.2" {
-                let (_fixture, project) =
-                    super::super::nfrt_launch_contract::tests::project_fixture(
-                        row.target, "release",
-                    )?;
-                validate_first_named_compile(&project)?;
-                validate_named_neoform_compile(&project)?;
-                validate_named_package_project(&project)?;
-                assert!(validate_named_jar_project(&project).is_err());
-            }
-            let recipe = format!("sfm:released-native-inputs/4.34.0/{}@1", row.target);
-            require_named_package_recipe_identity(
-                row.target,
-                row.minecraft,
-                &recipe,
-                row.loader,
-                row.compiler_and_tool,
-            )?;
-            for (minecraft, recipe, loader, tools) in [
-                (
-                    "unknown",
-                    recipe.as_str(),
-                    row.loader,
-                    row.compiler_and_tool,
-                ),
-                (row.minecraft, "unknown", row.loader, row.compiler_and_tool),
-                (
-                    row.minecraft,
-                    recipe.as_str(),
-                    "net.neoforged:neoforge:wrong",
-                    row.compiler_and_tool,
-                ),
-                (row.minecraft, recipe.as_str(), row.loader, (17, 17)),
-            ] {
-                assert!(
-                    require_named_package_recipe_identity(
-                        row.target, minecraft, recipe, loader, tools
-                    )
-                    .is_err()
-                );
-            }
-        }
-        assert!(
-            require_named_package_recipe_identity(
-                "unknown",
-                "unknown",
-                "unknown",
-                "unknown",
-                (17, 21)
-            )
-            .is_err()
-        );
-        Ok(())
-    }
-
-    #[test]
     fn named_neoform_package_copy_is_exact_and_refuses_existing_output() -> eyre::Result<()> {
         let directory = tempfile::tempdir()?;
         let input = directory.path().join("dev.jar");
@@ -1051,28 +768,15 @@ mod named_neoform_compile_tests {
             ("1.20.4", "sfm-1.20.4"),
             ("1.21.0", "sfm-1.21.0"),
             ("1.21.1", "sfm-1.21.1"),
+            ("26.1.2", "sfm-26.1.2"),
         ] {
-            let (_fixture, project) =
-                super::super::nfrt_launch_contract::tests::project_fixture(target, "release")?;
-            let properties = BTreeMap::from([
-                (
-                    "minecraft_version".to_owned(),
-                    project.receipt().ownership.minecraft_version.clone(),
-                ),
-                ("mod_version".to_owned(), "4.34.0".to_owned()),
-            ]);
-            let policy =
-                catalog_release_packaging_policy_for_receipt(project.receipt(), &properties)?
-                    .ok_or_else(|| eyre::eyre!("release package policy missing"))?;
-            assert_eq!(policy.implementation_title, title);
-            assert!(!stage_synthesized_antlr_grammar_resources(Some(policy)));
+            assert_eq!(catalog_release_implementation_title(target)?, title);
+            assert!(!stage_synthesized_antlr_grammar_resources(Some(
+                CatalogReleasePackagingPolicy {
+                    implementation_title: title,
+                }
+            )));
         }
-        // Only the published title is proven here. Preparing the 26.1.2
-        // project still requires its separately authenticated byte witness.
-        assert_eq!(
-            catalog_release_implementation_title("26.1.2")?,
-            "sfm-26.1.2"
-        );
         assert!(catalog_release_implementation_title("1.21").is_err());
         assert!(catalog_release_implementation_title("unknown").is_err());
         Ok(())

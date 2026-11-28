@@ -75,11 +75,19 @@ impl GradleDotPropertiesFileContent {
 /// Supply complete non-metadata settings to focused metadata fixtures.
 #[cfg(test)]
 pub(crate) fn test_content(metadata: &str) -> String {
+    let neo_version_line = if metadata
+        .lines()
+        .any(|line| line.trim_start().starts_with("neo_version="))
+    {
+        ""
+    } else {
+        "neo_version=43.4.0\n"
+    };
     format!(
         "org.gradle.jvmargs=-Xmx3G\n\
          org.gradle.daemon=false\n\
          minecraft_version_range=[1,)\n\
-         neo_version=43.4.0\n\
+         {neo_version_line}\
          neo_version_range=[1,)\n\
          loader_version_range=[1,)\n\
          mod_name=Super Factory Manager (SFM)\n\

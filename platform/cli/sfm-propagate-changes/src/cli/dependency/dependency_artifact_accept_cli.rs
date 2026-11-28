@@ -7,7 +7,6 @@ use crate::jar_build::hash::ContentHashAlgorithm;
 use crate::paths::AppHome;
 use crate::paths::CacheHome;
 use crate::terminal_output::stdout_line;
-use crate::toolchain_lockfile_schema::ToolchainLockfileDocument;
 use crate::toolchain_lockfile_schema::parse_document;
 use crate::toolchain_lockfile_schema::version::v3::ArtifactV3;
 use crate::toolchain_lockfile_schema::version::v3::DependencyV3;
@@ -141,31 +140,15 @@ fn update_original_document(
     hash: ContentHash,
     weak: Option<WeakArtifactValidationV3>,
 ) -> eyre::Result<String> {
-    match parse_document(input)? {
-        ToolchainLockfileDocument::V3(mut lockfile) => {
-            update_artifact_evidence(
-                &mut lockfile.dependencies,
-                &mut lockfile.artifacts,
-                artifact_id,
-                hash,
-                weak,
-            )?;
-            lockfile.to_canonical_json()
-        }
-        ToolchainLockfileDocument::V4(mut lockfile) => {
-            update_artifact_evidence(
-                &mut lockfile.dependencies,
-                &mut lockfile.artifacts,
-                artifact_id,
-                hash,
-                weak,
-            )?;
-            lockfile.to_canonical_json()
-        }
-        ToolchainLockfileDocument::V1(_) | ToolchainLockfileDocument::V2 { .. } => eyre::bail!(
-            "dependency commands require schema version 3 or 4; run dependency migrate --branch <branch> first"
-        ),
-    }
+    let mut lockfile = parse_document(input)?.into_v4();
+    update_artifact_evidence(
+        &mut lockfile.dependencies,
+        &mut lockfile.artifacts,
+        artifact_id,
+        hash,
+        weak,
+    )?;
+    lockfile.to_canonical_json()
 }
 
 fn update_artifact_evidence(
@@ -304,11 +287,9 @@ mod tests {
         let directory = tempfile::tempdir().expect("temp directory");
         let cache_home = CacheHome(directory.path().join("isolated-cache"));
         let fixture = include_str!("../../../../../minecraft/sfm-toolchain.lock.json");
-        let ToolchainLockfileDocument::V4(mut before) =
-            parse_document(fixture).expect("real schema-v4 lock fixture")
-        else {
-            panic!("checked-in lock fixture must remain schema v4");
-        };
+        let mut before = parse_document(fixture)
+            .expect("real schema-v4 lock fixture")
+            .into_v4();
         let artifact_id = before
             .dependencies
             .iter()
@@ -366,11 +347,9 @@ mod tests {
             ContentHash::from_bytes(b"controlled artifact bytes", ContentHashAlgorithm::Blake3);
         assert_eq!(report.new_hash, expected);
         let written_input = std::fs::read_to_string(lockfile_path).expect("updated lockfile read");
-        let ToolchainLockfileDocument::V4(written) =
-            parse_document(&written_input).expect("updated schema-v4 lockfile")
-        else {
-            panic!("artifact acceptance must not downgrade schema v4");
-        };
+        let written = parse_document(&written_input)
+            .expect("updated schema-v4 lockfile")
+            .into_v4();
 
         let mut expected_document: ArtifactLockfileV4 =
             facet_json::from_str(&input).expect("canonical fixture");

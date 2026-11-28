@@ -1,7 +1,7 @@
 use super::ArtifactAuditIssueKind;
 use super::clean_gametest_server_world;
 use super::game_puppet_preview_source_identity;
-use super::prepare_development_identity;
+use super::prepare_catalog_identity;
 use crate::jar_build::MinecraftToolchainEnvironment;
 use crate::paths::AppHome;
 use crate::paths::CacheHome;
@@ -1832,132 +1832,8 @@ fn facet_json_roundtrips_artifact_lockfile_and_provenance() {
     };
     let json = facet_json::to_string_pretty(&lockfile).expect("lockfile should serialize");
     assert!(json.contains("remote-maven"));
-    let parsed =
-        crate::toolchain_lockfile_schema::upgrade_to_latest(&json).expect("lockfile should parse");
+    let parsed: ArtifactLockfile = facet_json::from_str(&json).expect("lockfile should parse");
     assert_eq!(parsed.artifacts[0].source, ArtifactSource::RemoteMaven);
-}
-
-#[test]
-fn toolchain_lockfile_v1_upgrades_without_weak_artifacts() {
-    let json = r#"
-{
-    "schema_version": 1,
-    "minecraft_version": "1.19.2",
-    "maven_cache_dir": "build/sfm-toolchain/maven",
-    "allow_local_artifact_cache": false,
-    "repositories": [
-        {
-            "name": "Forge",
-            "url": "https://maven.minecraftforge.net"
-        }
-    ],
-    "dependencies": [],
-    "artifacts": [
-        {
-            "coordinate": "g:a:1",
-            "source": "remote-maven",
-            "repository": "Forge",
-            "url": "https://example.test/a.jar",
-            "cache_path": "a.jar",
-            "original_path": null,
-            "hash": "blake3:0123456789abcdef0123456789abcdef01234567"
-        }
-    ]
-}
-"#;
-
-    let lockfile = crate::toolchain_lockfile_schema::upgrade_to_latest(json)
-        .expect("v1 lockfile should upgrade");
-
-    assert_eq!(
-        lockfile.schema_version,
-        crate::toolchain_lockfile_schema::ENGINE_SCHEMA_VERSION
-    );
-    assert_eq!(lockfile.artifacts.len(), 1);
-    assert_eq!(lockfile.artifacts[0].weak, None);
-}
-
-#[test]
-fn toolchain_lockfile_v1_rejects_weak_artifacts() {
-    let json = r#"
-{
-    "schema_version": 1,
-    "minecraft_version": "1.19.2",
-    "maven_cache_dir": "build/sfm-toolchain/maven",
-    "allow_local_artifact_cache": false,
-    "repositories": [],
-    "dependencies": [],
-    "artifacts": [
-        {
-            "coordinate": "g:a:1",
-            "source": "remote-maven",
-            "repository": "Forge",
-            "url": "https://example.test/a.jar",
-            "cache_path": "a.jar",
-            "original_path": null,
-            "hash": "blake3:0123456789abcdef0123456789abcdef01234567",
-            "weak": {
-                "metadata_path": "META-INF/neoforge.mods.toml",
-                "mod_id": "example",
-                "version": "1.0.0"
-            }
-        }
-    ]
-}
-"#;
-
-    let error = crate::toolchain_lockfile_schema::upgrade_to_latest(json)
-        .expect_err("v1 lockfile with weak should fail");
-
-    assert!(
-        error.to_string().contains("schema_version 1")
-            && error.to_string().contains("v2-only field `weak`")
-    );
-}
-
-#[test]
-fn toolchain_lockfile_v2_supports_weak_artifacts() {
-    let json = r#"
-{
-    "schema_version": 2,
-    "minecraft_version": "1.19.2",
-    "maven_cache_dir": "build/sfm-toolchain/maven",
-    "allow_local_artifact_cache": false,
-    "repositories": [],
-    "dependencies": [],
-    "artifacts": [
-        {
-            "coordinate": "g:a:1",
-            "source": "remote-maven",
-            "repository": "Forge",
-            "url": "https://example.test/a.jar",
-            "cache_path": "a.jar",
-            "original_path": null,
-            "hash": "blake3:0123456789abcdef0123456789abcdef01234567",
-            "weak": {
-                "metadata_path": "META-INF/neoforge.mods.toml",
-                "mod_id": "example",
-                "version": "1.0.0"
-            }
-        }
-    ]
-}
-"#;
-
-    let lockfile = crate::toolchain_lockfile_schema::upgrade_to_latest(json)
-        .expect("v2 lockfile should parse");
-    let weak = lockfile.artifacts[0]
-        .weak
-        .as_ref()
-        .expect("weak metadata should parse");
-
-    assert_eq!(lockfile.schema_version, 2);
-    assert_eq!(
-        weak.metadata_path,
-        PathBuf::from("META-INF/neoforge.mods.toml")
-    );
-    assert_eq!(weak.mod_id, "example");
-    assert_eq!(weak.version, "1.0.0");
 }
 
 #[test]
@@ -3005,11 +2881,9 @@ fn cached_artifact_repairs_source_build_provenance_from_the_lock() {
 #[test]
 fn artifact_refresh_preserves_v4_features_and_profiles() {
     let input = include_str!("../../../../minecraft/sfm-toolchain.lock.json");
-    let crate::toolchain_lockfile_schema::ToolchainLockfileDocument::V4(before) =
-        crate::toolchain_lockfile_schema::parse_document(input).expect("checked-in v4 lockfile")
-    else {
-        panic!("checked-in lockfile must remain schema v4");
-    };
+    let before = crate::toolchain_lockfile_schema::parse_document(input)
+        .expect("checked-in v4 lockfile")
+        .into_v4();
     let effective = before
         .effective_lockfile("rust-toolchain")
         .expect("Rust profile should project");
@@ -3022,12 +2896,9 @@ fn artifact_refresh_preserves_v4_features_and_profiles() {
 
     let output = refresh_maintained_lockfile_document(input, &resolved)
         .expect("artifact refresh should preserve the source schema");
-    let crate::toolchain_lockfile_schema::ToolchainLockfileDocument::V4(after) =
-        crate::toolchain_lockfile_schema::parse_document(&output)
-            .expect("refreshed document should remain valid v4")
-    else {
-        panic!("artifact refresh must not downgrade schema v4");
-    };
+    let after = crate::toolchain_lockfile_schema::parse_document(&output)
+        .expect("refreshed document should remain valid v4")
+        .into_v4();
     assert_eq!(after.schema_version, 4);
     assert_eq!(after.features, before.features);
     assert_eq!(after.profiles, before.profiles);
@@ -3689,6 +3560,7 @@ fn artifact_audit_verifies_sfm_cache_lockfile_artifact() {
     fs::create_dir_all(&minecraft_dir).expect("minecraft dir should be created");
     write_test_artifact_lockfile(
         &lockfile_path,
+        &common_cache,
         vec![ArtifactLockEntry {
             coordinate: Some("g:a:1".to_string()),
             source: ArtifactSource::RemoteMaven,
@@ -3717,8 +3589,8 @@ fn artifact_audit_verifies_sfm_cache_lockfile_artifact() {
 
     assert!(report.passed);
     assert!(report.fresh_slate_portable);
-    assert_eq!(report.total_artifacts, 1);
-    assert_eq!(report.verified_artifacts, 1);
+    assert_eq!(report.total_artifacts, 3);
+    assert_eq!(report.verified_artifacts, 3);
     assert_eq!(report.error_count, 0);
     assert_eq!(report.warning_count, 0);
 }
@@ -3750,6 +3622,7 @@ fn artifact_audit_reads_a_catalog_lock_without_flat_gradle_properties() -> eyre:
     );
     write_test_artifact_lockfile(
         &minecraft_dir.join("sfm-toolchain.lock.json"),
+        &fixture.path.join("cache").join("minecraft-toolchain"),
         vec![],
         vec![],
     );
@@ -3818,6 +3691,7 @@ fn artifact_audit_warns_or_fails_for_explicit_sources() {
     fs::create_dir_all(&minecraft_dir).expect("minecraft dir should be created");
     write_test_artifact_lockfile(
         &lockfile_path,
+        &common_cache,
         vec![ArtifactLockEntry {
             coordinate: Some("mekanism:Mekanism:26.1.2-10.8.0.86".to_string()),
             source: ArtifactSource::ExplicitSource,
@@ -3846,7 +3720,7 @@ fn artifact_audit_warns_or_fails_for_explicit_sources() {
     .expect("normal artifact audit should run");
     assert!(normal_report.passed);
     assert!(!normal_report.fresh_slate_portable);
-    assert_eq!(normal_report.verified_artifacts, 1);
+    assert_eq!(normal_report.verified_artifacts, 3);
     assert_eq!(normal_report.error_count, 0);
     assert_eq!(normal_report.non_portable_artifacts, 1);
     assert!(
@@ -4532,22 +4406,188 @@ fn compare_report_fixture(matches: bool) -> JarCompareReport {
 
 fn write_test_artifact_lockfile(
     path: &Path,
+    common_cache: &Path,
     artifacts: Vec<ArtifactLockEntry>,
-    dependencies: Vec<DependencyLockEntry>,
+    _dependencies: Vec<DependencyLockEntry>,
 ) {
-    let lockfile = ArtifactLockfile {
+    use crate::toolchain_lockfile_schema::version::v3;
+    use crate::toolchain_lockfile_schema::version::v4;
+
+    let mc_path = common_cache.join("minecraft/versions/1.19.2/version.json");
+    let loader_path = common_cache.join("maven/net/minecraftforge/forge/1.19.2-43.4.0/forge-1.19.2-43.4.0-userdev.jar");
+    fs::create_dir_all(mc_path.parent().expect("mc parent")).expect("mc dir");
+    fs::create_dir_all(loader_path.parent().expect("loader parent")).expect("loader dir");
+    fs::write(&mc_path, b"{}").expect("mc file");
+    fs::write(&loader_path, b"forge").expect("loader file");
+    let mc_hash = ContentHash::from_bytes(b"{}", ContentHashAlgorithm::Blake3);
+    let loader_hash = ContentHash::from_bytes(b"forge", ContentHashAlgorithm::Blake3);
+
+    let mut lock_artifacts = vec![
+        v3::ArtifactV3 {
+            id: "mc-version".to_owned(),
+            owner: Some(v3::ArtifactOwnerV3 {
+                dependency_id: "minecraft".to_owned(),
+                component_id: "main".to_owned(),
+            }),
+            purposes: vec![v3::ArtifactPurposeV3::Build],
+            coordinate: None,
+            repository_id: None,
+            url: Some("https://piston-meta.mojang.com/1.19.2.json".to_owned()),
+            hash: mc_hash,
+            cache_path: PathBuf::from("$sfm-cache/minecraft/versions/1.19.2/version.json"),
+            provenance: v3::ArtifactProvenanceV3::RemoteHttp,
+            source_git: None,
+            source_build: None,
+            weak: None,
+        },
+        v3::ArtifactV3 {
+            id: "forge-userdev".to_owned(),
+            owner: Some(v3::ArtifactOwnerV3 {
+                dependency_id: "forge".to_owned(),
+                component_id: "userdev".to_owned(),
+            }),
+            purposes: vec![v3::ArtifactPurposeV3::Build],
+            coordinate: Some("net.minecraftforge:forge:1.19.2-43.4.0:userdev".to_owned()),
+            repository_id: Some("test-repo".to_owned()),
+            url: Some("https://example.test/forge-1.19.2-43.4.0-userdev.jar".to_owned()),
+            hash: loader_hash,
+            cache_path: PathBuf::from(
+                "$sfm-cache/maven/net/minecraftforge/forge/1.19.2-43.4.0/forge-1.19.2-43.4.0-userdev.jar",
+            ),
+            provenance: v3::ArtifactProvenanceV3::RemoteMaven,
+            source_git: None,
+            source_build: None,
+            weak: None,
+        },
+    ];
+    for (index, entry) in artifacts.into_iter().enumerate() {
+        let provenance = match entry.source {
+            ArtifactSource::RemoteMaven => v3::ArtifactProvenanceV3::RemoteMaven,
+            ArtifactSource::RemoteHttp => v3::ArtifactProvenanceV3::RemoteHttp,
+            ArtifactSource::SourceBuild => v3::ArtifactProvenanceV3::SourceBuild,
+            _ => v3::ArtifactProvenanceV3::ToolchainGenerated,
+        };
+        lock_artifacts.push(v3::ArtifactV3 {
+            id: format!("test-artifact-{index}"),
+            owner: None,
+            purposes: vec![v3::ArtifactPurposeV3::Toolchain],
+            coordinate: entry.coordinate,
+            repository_id: matches!(provenance, v3::ArtifactProvenanceV3::RemoteMaven)
+                .then(|| "test-repo".to_owned()),
+            url: entry.url,
+            hash: entry.hash,
+            cache_path: entry.cache_path,
+            provenance,
+            source_git: entry.source_git,
+            source_build: entry.source_build,
+            weak: entry.weak.map(|weak| v3::WeakArtifactValidationV3 {
+                metadata_path: weak.metadata_path,
+                mod_id: weak.mod_id,
+                version: weak.version,
+            }),
+        });
+    }
+    let lockfile = v4::ArtifactLockfileV4 {
+        schema_version: 4,
+        platform: v3::PlatformV3 {
+            minecraft_dependency: "minecraft".to_owned(),
+            loader_dependency: "forge".to_owned(),
+        },
+        policy: v3::LockfilePolicyV3 {
+            allow_local_artifact_cache: false,
+        },
         neoform: None,
-        schema_version: crate::toolchain_lockfile_schema::ENGINE_SCHEMA_VERSION,
-        minecraft_version: "1.19.2".to_string(),
-        maven_cache_dir: PathBuf::from("$sfm-cache").join("maven"),
-        allow_local_artifact_cache: false,
-        repositories: Vec::new(),
-        dependencies,
-        artifacts,
+        repositories: vec![v3::RepositoryV3 {
+            id: "test-repo".to_owned(),
+            url: "https://example.test/".to_owned(),
+        }],
+        jdk_pins: None,
+        features: Vec::new(),
+        profiles: vec![
+            v4::ProfileV4 {
+                id: "gradle".to_owned(),
+                features: Vec::new(),
+            },
+            v4::ProfileV4 {
+                id: "rust-toolchain".to_owned(),
+                features: Vec::new(),
+            },
+        ],
+        dependencies: vec![
+            v3::DependencyV3 {
+                id: "minecraft".to_owned(),
+                kind: v3::DependencyKindV3::Minecraft,
+                role: v3::DependencyRoleV3::Platform,
+                display_name: None,
+                project_url: None,
+                notes: None,
+                components: vec![v3::DependencyComponentV3 {
+                    id: "main".to_owned(),
+                    declaration: v3::ComponentDeclarationV3 {
+                        acquisition: v3::ComponentAcquisitionV3::Toolchain(
+                            v3::ToolchainAcquisitionV3 {
+                                kind: v3::ToolchainComponentKindV3::Minecraft,
+                                requested_version: "1.19.2".to_owned(),
+                            },
+                        ),
+                        scopes: vec![v3::DependencyScopeV3::Compile],
+                        bundle: None,
+                        artifact_treatment: v3::ArtifactTreatmentV3::Plain,
+                        data_run_policy: v3::DataRunPolicyV3::Include,
+                    },
+                    derived_checks: v3::ComponentDerivedChecksV3 {
+                        artifact_id: "mc-version".to_owned(),
+                        resolved_coordinate: None,
+                        expected_hash: mc_hash,
+                        cache_path: PathBuf::from(
+                            "$sfm-cache/minecraft/versions/1.19.2/version.json",
+                        ),
+                    },
+                    source_providers: Vec::new(),
+                }],
+            },
+            v3::DependencyV3 {
+                id: "forge".to_owned(),
+                kind: v3::DependencyKindV3::Loader,
+                role: v3::DependencyRoleV3::Platform,
+                display_name: None,
+                project_url: None,
+                notes: None,
+                components: vec![v3::DependencyComponentV3 {
+                    id: "userdev".to_owned(),
+                    declaration: v3::ComponentDeclarationV3 {
+                        acquisition: v3::ComponentAcquisitionV3::Toolchain(
+                            v3::ToolchainAcquisitionV3 {
+                                kind: v3::ToolchainComponentKindV3::Loader,
+                                requested_version: "1.19.2-43.4.0".to_owned(),
+                            },
+                        ),
+                        scopes: vec![v3::DependencyScopeV3::Compile],
+                        bundle: None,
+                        artifact_treatment: v3::ArtifactTreatmentV3::Plain,
+                        data_run_policy: v3::DataRunPolicyV3::Include,
+                    },
+                    derived_checks: v3::ComponentDerivedChecksV3 {
+                        artifact_id: "forge-userdev".to_owned(),
+                        resolved_coordinate: Some(
+                            "net.minecraftforge:forge:1.19.2-43.4.0:userdev".to_owned(),
+                        ),
+                        expected_hash: loader_hash,
+                        cache_path: PathBuf::from(
+                            "$sfm-cache/maven/net/minecraftforge/forge/1.19.2-43.4.0/forge-1.19.2-43.4.0-userdev.jar",
+                        ),
+                    },
+                    source_providers: Vec::new(),
+                }],
+            },
+        ],
+        artifacts: lock_artifacts,
     };
     fs::write(
         path,
-        facet_json::to_string_pretty(&lockfile).expect("lockfile should serialize"),
+        lockfile
+            .to_canonical_json()
+            .expect("schema-4 test lockfile should serialize"),
     )
     .expect("lockfile should be written");
 }
@@ -4825,57 +4865,6 @@ fn write_fake_gradle_wrapper(source_root: &Path, output_path: &Path) {
             .permissions();
         permissions.set_mode(0o755);
         fs::set_permissions(&wrapper, permissions).expect("fake Unix wrapper should be executable");
-    }
-}
-
-// Append inside the existing engine_tests.rs module after root review.
-// This reuses the complete existing legacy BuildPlan fixture, not a reduced
-// identity-only substitute.
-#[test]
-fn named_forge_cohort_preserves_complete_legacy_plan_wire_after_recipe_selection() {
-    let plan = minimal_plan_for_paths();
-    let before = facet_json::to_string_pretty(&plan).expect("legacy plan serializes");
-    assert_eq!(before.len(), 4279);
-    assert_eq!(
-        crate::source_projection::provenance::sha256(before.as_bytes()),
-        "sha256:14106f776a5ca86f609d735fea05e3d2c4236136957d711ad9cf93c95a0a1f33",
-    );
-    for (target, kind, coordinate) in [
-        (
-            "1.19.2",
-            "forge_gradle_forge",
-            "net.minecraftforge:forge:1.19.2-43.4.0",
-        ),
-        (
-            "1.19.4",
-            "forge_gradle_forge",
-            "net.minecraftforge:forge:1.19.4-45.0.9",
-        ),
-        (
-            "1.20",
-            "forge_gradle_forge",
-            "net.minecraftforge:forge:1.20-46.0.10",
-        ),
-        (
-            "1.20.1",
-            "forge_gradle_neoforge_group",
-            "net.neoforged:forge:1.20.1-47.1.65",
-        ),
-    ] {
-        super::named_forge_compile_recipe(
-            target,
-            target,
-            &format!("sfm:released-native-inputs/4.34.0/{target}@1"),
-            kind,
-            coordinate,
-            17,
-            17,
-        )
-        .expect("reviewed recipe");
-        assert_eq!(
-            facet_json::to_string_pretty(&plan).expect("legacy plan serializes"),
-            before,
-        );
     }
 }
 
@@ -5161,7 +5150,21 @@ fn catalog_release_packaging_fixture_plan(
     crate::source_projection::catalog_owned_project::tests::Fixture,
     BuildPlan,
 )> {
-    let (fixture, slot, recipe, _) = super::named_forge_compile_cohort_tests::fixture(target)?;
+    use crate::source_projection::catalog_owned_project::tests::Fixture;
+    use crate::source_projection::native_project_target::NATIVE_DEPENDENCY_PROFILE;
+    use crate::source_projection::projection_definition::SUPPORTED_TARGETS;
+    let mut fixture = Fixture::new_for_target(target);
+    let slot = SUPPORTED_TARGETS
+        .iter()
+        .position(|(candidate, _)| *candidate == target)
+        .ok_or_else(|| eyre::eyre!("unknown target {target}"))?;
+    fixture.set_project_file_for(
+        target,
+        "sfm-toolchain.lock.json",
+        "sfm-toolchain.lock.json",
+        crate::source_projection::core_release_project_role_fixtures::projected_test_lock(target, 4),
+        false,
+    )?;
     // Ordinary source resources belong to core/src discovery, never project_files.
     let owned_grammar = fixture
         .repository()
@@ -5172,10 +5175,12 @@ fn catalog_release_packaging_fixture_plan(
         owned_grammar,
         b"this is an explicitly owned ordinary resource, not synthesized grammar\n",
     )?;
-    let project =
-        super::named_forge_compile_cohort_tests::prepared(&fixture, slot, environment, &recipe)?;
+    let key = Fixture::key(slot, environment);
+    fixture.publish(&key);
+    let project = fixture.collect(&key)?.check_current()?;
+    let identity = prepare_catalog_identity(project, NATIVE_DEPENDENCY_PROFILE)?;
     let mut plan = minimal_plan_for_paths();
-    plan.minecraft_dir = dunce::simplified(project.project().project_root()).to_path_buf();
+    plan.minecraft_dir = identity.minecraft_dir();
     plan.cache_dir = plan
         .minecraft_dir
         .join("build/sfm-toolchain/packaging-fixture");
@@ -5184,10 +5189,8 @@ fn catalog_release_packaging_fixture_plan(
     plan.schema_version = 2;
     plan.minecraft_version = MinecraftVersion::parse(target)?;
     plan.properties = catalog_release_packaging_properties(target);
-    plan.catalog_project = Some(project.receipt().clone());
-    plan.identity = BuildProjectIdentity::Catalog {
-        frozen: Arc::new(project),
-    };
+    plan.catalog_project = identity.catalog_target().map(|t| t.receipt.clone());
+    plan.identity = identity;
     Ok((fixture, plan))
 }
 
@@ -5227,7 +5230,12 @@ fn catalog_release_packaging_resource_context(plan: &BuildPlan) -> ExecutionCont
 fn catalog_release_packaging_rejects_two_sources_for_one_owned_resource() -> eyre::Result<()> {
     use crate::source_projection::catalog_owned_project::tests::Fixture;
     use crate::source_projection::core_inputs::CORE_ROOT;
-    let (mut fixture, slot, _, _) = super::named_forge_compile_cohort_tests::fixture("1.20")?;
+    use crate::source_projection::projection_definition::SUPPORTED_TARGETS;
+    let mut fixture = Fixture::new_for_target("1.20");
+    let slot = SUPPORTED_TARGETS
+        .iter()
+        .position(|(candidate, _)| *candidate == "1.20")
+        .unwrap();
     let output = "src/main/resources/assets/sfm/grammar/already-owned.g4";
     let bytes = b"ordinary owned grammar resource\n";
     fixture.set_project_file_for("1.20", output, output, bytes, false)?;
@@ -5259,11 +5267,10 @@ fn catalog_release_packaging_four_exact_titles_use_checked_metadata_not_key_name
     ] {
         let (_fixture, plan) = catalog_release_packaging_fixture_plan(target, "release")?;
         let context = catalog_release_packaging_resource_context(&plan);
-        let project = plan.named_project().unwrap();
+        let project = plan.catalog_project().unwrap();
         assert!(
             project
                 .receipt()
-                .ownership
                 .projection_key
                 .starts_with("published/nested/slot-")
         );
@@ -5447,45 +5454,17 @@ fn catalog_release_packaging_ten_legacy_manifest_titles_and_loader_attributes_re
 
 #[test]
 fn catalog_release_packaging_receipt_and_property_mismatches_refuse() -> eyre::Result<()> {
-    let (_fixture, plan) = catalog_release_packaging_fixture_plan("1.20", "release")?;
-    let original = plan.named_project().unwrap().receipt();
-    let properties = &plan.properties;
-    for field in ["target", "minecraft", "recipe", "loader", "compiler", "tool"] {
-        let mut changed = original.clone();
-        match field {
-            "target" => changed.ownership.target_id = "1.19.4".to_owned(),
-            "minecraft" => changed.ownership.minecraft_version = "1.20.1".to_owned(),
-            "recipe" => changed.released_inputs.recipe_id = "unknown".to_owned(),
-            "loader" => changed.released_inputs.loader_coordinate = "net.minecraftforge:forge:other".to_owned(),
-            "compiler" => changed.compiler_release = 21,
-            "tool" => changed.tool_jvm_minimum = 21,
-            _ => unreachable!(),
-        }
-        assert!(
-            super::catalog_release_packaging_policy_for_receipt(&changed, properties).is_err(),
-            "{field}"
-        );
-    }
-    for target in ["1.20.2", "1.20.3", "1.20.4", "1.21.0", "1.21.1", "26.1.2"] {
-        let mut changed = original.clone();
-        changed.ownership.target_id = target.to_owned();
-        changed.ownership.minecraft_version = target.to_owned();
-        changed.released_inputs.recipe_id = format!("sfm:released-native-inputs/4.34.0/{target}@1");
-        assert!(
-            super::catalog_release_packaging_policy_for_receipt(
-                &changed,
-                &catalog_release_packaging_properties(target)
-            )
-            .is_err()
-        );
-    }
+    let (_fixture, mut plan) = catalog_release_packaging_fixture_plan("1.20", "release")?;
     for (key, bad) in [("minecraft_version", "1.20.1"), ("mod_version", "4.34.1")] {
-        let mut changed = properties.clone();
-        changed.insert(key.to_owned(), bad.to_owned());
-        assert!(super::catalog_release_packaging_policy_for_receipt(original, &changed).is_err());
-        changed.remove(key);
-        assert!(super::catalog_release_packaging_policy_for_receipt(original, &changed).is_err());
+        let original = plan.properties.clone();
+        plan.properties.insert(key.to_owned(), bad.to_owned());
+        assert!(super::checked_catalog_release_packaging_policy(&plan).is_err());
+        plan.properties.remove(key);
+        assert!(super::checked_catalog_release_packaging_policy(&plan).is_err());
+        plan.properties = original;
     }
+    plan.minecraft_version = MinecraftVersion::parse("1.20.1")?;
+    assert!(super::checked_catalog_release_packaging_policy(&plan).is_err());
     Ok(())
 }
 
@@ -6424,7 +6403,7 @@ fn fresh_jar_output_worktree_external_cache_is_refused_before_planning() -> eyre
 #[test]
 fn forge_build_hold_release_invalidates_path_only_library_cache() -> eyre::Result<()> {
     let plan = minimal_plan_for_paths();
-    let context = super::all_hit_compile_tests::context(&plan);
+    let context = catalog_release_packaging_resource_context(&plan);
     *context.minecraft_libraries_cache.lock().unwrap() =
         Some(vec![std::path::PathBuf::from("synthetic-old-library.jar")]);
     let mut holds = super::ForgeBuildHolds::default();
@@ -6446,7 +6425,7 @@ fn held_forge_sdk_image_reuses_hold_and_rechecks_membership() -> eyre::Result<()
     let mut plan = minimal_plan_for_paths();
     plan.java.home = Some(home.clone());
     plan.java.execution_identity = Some("synthetic-sdk-identity".to_owned());
-    let context = super::all_hit_compile_tests::context(&plan);
+    let context = catalog_release_packaging_resource_context(&plan);
     let first = context.held_forge_sdk_image()?;
     let second = context.held_forge_sdk_image()?;
     assert!(
@@ -6701,7 +6680,7 @@ fn puppet_preview_fingerprint_tracks_development_rendering_and_rejects_stale_own
     let key = Fixture::key(0, "dev");
     let mut plan = minimal_plan_for_paths();
     fixture.publish(&key);
-    plan.identity = prepare_development_identity(
+    plan.identity = prepare_catalog_identity(
         fixture.collect(&key)?.check_current()?,
         NATIVE_DEPENDENCY_PROFILE,
     )?;
@@ -6719,7 +6698,7 @@ fn puppet_preview_fingerprint_tracks_development_rendering_and_rejects_stale_own
     fs::write(selected, bytes)?;
     assert!(game_puppet_preview_source_identity(&plan).is_err());
     fixture.publish(&key);
-    plan.identity = prepare_development_identity(
+    plan.identity = prepare_catalog_identity(
         fixture.collect(&key)?.check_current()?,
         NATIVE_DEPENDENCY_PROFILE,
     )?;

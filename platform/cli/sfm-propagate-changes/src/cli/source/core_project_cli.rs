@@ -26,10 +26,6 @@ use crate::jar_build::engine::preflight_named_cache_root;
 use crate::jar_build::engine::preflight_named_jar_output_name;
 use crate::jar_build::engine::select_named_pinned_sdk;
 use crate::jar_build::invoke_development_project;
-use crate::jar_build::invoke_named_compile;
-use crate::jar_build::invoke_named_jar;
-use crate::jar_build::preflight_named_neoform_recipe;
-use crate::jar_build::prepare_named_frozen_recipe_project;
 use crate::jdk::resolve_exact_java;
 use crate::jdk::resolve_exact_java_for_minecraft_dir;
 #[cfg(test)]
@@ -193,10 +189,7 @@ pub struct CoreProjectGradleArgs {
 pub struct CoreProjectCompileArgs {
     #[facet(flatten)]
     pub project: CoreProjectSelectionArgs,
-    /// Explicit reviewed frozen recipe identity; never a dependency profile.
-    #[facet(default, args::named)]
-    pub released_recipe: Option<String>,
-    /// Exact declared schema-4 development profile; excludes released-recipe.
+    /// Declared schema-4 dependency profile (defaults to rust-toolchain).
     #[facet(default, args::named)]
     pub dependency_profile: Option<String>,
     /// Explicit SDK home; otherwise use the selected lock pin or legacy exact-major JDK.
@@ -213,7 +206,7 @@ pub struct CoreProjectCompileArgs {
     /// Requires an isolated dev 1.19.2 compile.
     #[facet(default = false, args::named)]
     pub rebuild_shared_mcp: bool,
-    /// Create-only alternate JAR basename for an exact released recipe; preserves an existing canonical output.
+    /// Create-only alternate JAR basename; preserves an existing canonical output.
     #[facet(default, args::named)]
     pub output_name: Option<String>,
     #[facet(default = false, args::named)]
@@ -374,46 +367,9 @@ fn invoke_native_compile(
 ) -> Result<CliOutput> {
     ensure!(
         args.output_name.is_none(),
-        "--output-name is only supported by source project jar with a released recipe"
+        "--output-name is only supported by source project jar"
     );
-    if args.dependency_profile.is_some() {
-        return invoke_native_development(args, false, cancellation, invocation_dir, homes);
-    }
-    ensure!(
-        args.isolated_project_cache.is_none() && !args.rebuild_shared_mcp,
-        "--isolated-project-cache and --rebuild-shared-mcp require a development dependency profile"
-    );
-    let recipe = args.released_recipe.as_deref().ok_or_else(|| {
-        eyre::eyre!(
-            "native compile requires exactly one of --released-recipe or --dependency-profile"
-        )
-    })?;
-    cancellation.bail_if_cancelled()?;
-    // Refuse unsupported target/recipe before dev generation or external effects.
-    let initial = CoreCatalog::load(args.project.root()?, invocation_dir)?;
-    let entry = initial.catalog.entry(&args.project.projection)?;
-    preflight_named_compile_recipe(entry.target_id()?, &entry.minecraft_version, recipe)?;
-    let (checked, sdk) =
-        admit_named_project(homes.host(), args, initial, invocation_dir, cancellation)?;
-    let frozen =
-        prepare_named_frozen_recipe_project(checked, recipe, homes.available_cache_home())?;
-    let result = invoke_named_compile(
-        frozen,
-        &NamedCompileOptions {
-            cache_home: homes.available_cache_home().cloned(),
-            host: homes.host().clone(),
-            java_trust: homes.java_trust().clone(),
-            java_home: sdk.home,
-            cache_root: Some(sdk.cache_root),
-            pinned_sdk: sdk.pinned,
-            isolated_project_cache: None,
-            rebuild_shared_mcp: false,
-            explain_rebuild: args.explain_rebuild,
-            wait_for_build_lock: args.wait_for_build_lock,
-        },
-        cancellation,
-    )?;
-    Ok(CliOutput::facet(result))
+    invoke_native_catalog(args, false, cancellation, invocation_dir, homes)
 }
 
 fn invoke_native_jar(
@@ -426,77 +382,65 @@ fn invoke_native_jar(
         args.isolated_project_cache.is_none() && !args.rebuild_shared_mcp,
         "--isolated-project-cache and --rebuild-shared-mcp are compile-only"
     );
-    if args.dependency_profile.is_some() {
-        ensure!(
-            args.output_name.is_none(),
-            "--output-name requires a released recipe"
-        );
-        return invoke_native_development(args, true, cancellation, invocation_dir, homes);
-    }
-    let recipe = args.released_recipe.as_deref().ok_or_else(|| {
-        eyre::eyre!("native jar requires exactly one of --released-recipe or --dependency-profile")
-    })?;
     preflight_named_jar_output_name(args.output_name.as_deref())?;
-    cancellation.bail_if_cancelled()?;
-    // Refuse unsupported target/recipe before dev generation or external effects.
-    let initial = CoreCatalog::load(args.project.root()?, invocation_dir)?;
-    let entry = initial.catalog.entry(&args.project.projection)?;
-    preflight_named_compile_recipe(entry.target_id()?, &entry.minecraft_version, recipe)?;
-    let (checked, sdk) =
-        admit_named_project(homes.host(), args, initial, invocation_dir, cancellation)?;
-    let frozen =
-        prepare_named_frozen_recipe_project(checked, recipe, homes.available_cache_home())?;
-    frozen.recheck(false)?;
-    let result = invoke_named_jar(
-        frozen,
-        &NamedCompileOptions {
-            cache_home: homes.available_cache_home().cloned(),
-            host: homes.host().clone(),
-            java_trust: homes.java_trust().clone(),
-            java_home: sdk.home,
-            cache_root: Some(sdk.cache_root),
-            pinned_sdk: sdk.pinned,
-            isolated_project_cache: None,
-            rebuild_shared_mcp: false,
-            explain_rebuild: args.explain_rebuild,
-            wait_for_build_lock: args.wait_for_build_lock,
-        },
-        args.output_name.as_deref(),
-        cancellation,
-    )?;
-    Ok(CliOutput::facet(result))
+    invoke_native_catalog(args, true, cancellation, invocation_dir, homes)
 }
 
-fn invoke_native_development(
+fn invoke_native_catalog(
     args: &CoreProjectCompileArgs,
     package: bool,
     cancellation: &CancellationToken,
     invocation_dir: &Path,
     homes: &InvocationHomes,
 ) -> Result<CliOutput> {
-    let (metadata, collected) = collect_native_development(args, package, invocation_dir)?;
-    collected.native_profile()?;
-    let sdk = select_native_sdk(
-        homes.host(),
-        args,
-        &metadata.catalog,
-        collected.build_target().java_major,
-        SdkAvailability::InstallIfMissing,
-        invocation_dir,
-        cancellation,
-    )?;
     cancellation.bail_if_cancelled()?;
-    let checked = collected.prepare_development_invocation(false)?;
-    ensure!(
-        sdk.recheck(args, &metadata.catalog, invocation_dir, cancellation)?,
-        "selected Java changed after generation; retry with the current lock"
-    );
+    let (metadata, collected) = collect_native_catalog(args, package, invocation_dir)?;
+    collected.native_profile()?;
+    let compiler_major = collected.build_target().java_major;
+    let (checked, sdk) = match collected.environment() {
+        ProjectionEnvironment::Release => {
+            ensure!(
+                args.isolated_project_cache.is_none() && !args.rebuild_shared_mcp,
+                "--isolated-project-cache and --rebuild-shared-mcp require a development projection"
+            );
+            let checked = collected.admit_release_invocation()?;
+            let sdk = select_native_sdk(
+                homes.host(),
+                args,
+                &metadata.catalog,
+                compiler_major,
+                SdkAvailability::InstallIfMissing,
+                invocation_dir,
+                cancellation,
+            )?;
+            (checked, sdk)
+        }
+        ProjectionEnvironment::Dev => {
+            let sdk = select_native_sdk(
+                homes.host(),
+                args,
+                &metadata.catalog,
+                compiler_major,
+                SdkAvailability::InstallIfMissing,
+                invocation_dir,
+                cancellation,
+            )?;
+            cancellation.bail_if_cancelled()?;
+            let checked = collected.prepare_development_invocation(false)?;
+            ensure!(
+                sdk.recheck(args, &metadata.catalog, invocation_dir, cancellation)?,
+                "selected Java changed after generation; retry with the current lock"
+            );
+            (checked, sdk)
+        }
+    };
     let options = sdk.compile_options(homes, args);
     Ok(CliOutput::facet(invoke_development_project(
         checked,
         NATIVE_DEPENDENCY_PROFILE,
         &options,
         package,
+        args.output_name.as_deref(),
         cancellation,
     )?))
 }
@@ -508,7 +452,11 @@ pub(crate) fn check_development_forge_cache(
     invocation_dir: &Path,
     homes: &InvocationHomes,
 ) -> Result<usize> {
-    let (metadata, collected) = collect_native_development(args, false, invocation_dir)?;
+    let (metadata, collected) = collect_native_catalog(args, false, invocation_dir)?;
+    ensure!(
+        collected.environment() == ProjectionEnvironment::Dev,
+        "development native admission requires a development projection"
+    );
     let checked = collected.check_current_development_invocation()?;
     let profile = checked.native_profile()?;
     let sdk = select_native_sdk(
@@ -530,7 +478,7 @@ pub(crate) fn check_development_forge_cache(
     )
 }
 
-fn collect_native_development(
+fn collect_native_catalog(
     args: &CoreProjectCompileArgs,
     package: bool,
     invocation_dir: &Path,
@@ -538,14 +486,10 @@ fn collect_native_development(
     let profile = args
         .dependency_profile
         .as_deref()
-        .ok_or_else(|| eyre::eyre!("missing development profile"))?;
-    ensure!(
-        args.released_recipe.is_none(),
-        "--released-recipe and --dependency-profile are mutually exclusive"
-    );
+        .unwrap_or(NATIVE_DEPENDENCY_PROFILE);
     ensure!(
         profile == NATIVE_DEPENDENCY_PROFILE,
-        "native development build requires the declared rust-toolchain profile"
+        "native build requires the declared rust-toolchain profile"
     );
     if let Some(label) = args.isolated_project_cache.as_deref() {
         ensure!(
@@ -568,10 +512,6 @@ fn collect_native_development(
         !args.rebuild_shared_mcp
             || (entry.target_id()? == "1.19.2" && entry.minecraft_version == "1.19.2"),
         "--rebuild-shared-mcp supports only the dev 1.19.2 Forge projection"
-    );
-    ensure!(
-        entry.environment == ProjectionEnvironment::Dev,
-        "development native admission requires a development projection"
     );
     development_native_loader(entry.target_id()?, &entry.minecraft_version)?;
     let metadata = CatalogProjectMetadata::load(initial)?;
@@ -802,83 +742,9 @@ fn preflight_native_sdk_home(path: &Path, invocation_dir: &Path) -> Result<PathB
     Ok(home)
 }
 
-fn preflight_named_forge_recipe(target: &str, minecraft_version: &str, recipe: &str) -> Result<()> {
-    ensure!(
-        matches!(target, "1.19.2" | "1.19.4" | "1.20" | "1.20.1")
-            && minecraft_version == target
-            && recipe == format!("sfm:released-native-inputs/4.34.0/{target}@1"),
-        "named native Compile requires an exact released Forge-family recipe; NeoForm, packaging, JUnit and launch remain separate gates"
-    );
-    Ok(())
-}
-
-fn preflight_named_compile_recipe(
-    target: &str,
-    minecraft_version: &str,
-    recipe: &str,
-) -> Result<()> {
-    if preflight_named_neoform_recipe(target, minecraft_version, recipe)? {
-        return Ok(());
-    }
-    preflight_named_forge_recipe(target, minecraft_version, recipe)
-}
-
 #[cfg(test)]
 mod named_native_sdk_preflight_tests {
     use super::*;
-
-    #[test]
-    fn exact_neoform_compile_preflight_shares_the_engine_recipe_gate() {
-        let recipe = "sfm:released-native-inputs/4.34.0/1.20.2@1";
-        assert_eq!(
-            preflight_named_compile_recipe("1.20.2", "1.20.2", recipe).is_ok(),
-            cfg!(windows)
-        );
-        assert!(preflight_named_compile_recipe("1.20.2", "1.20.3", recipe).is_err());
-        assert!(preflight_named_compile_recipe("1.20.2", "1.20.2", "unreviewed").is_err());
-        assert!(preflight_named_forge_recipe("1.20.2", "1.20.2", recipe).is_err());
-        for (target, minecraft) in [
-            ("1.20.2", "1.20.2"),
-            ("1.20.3", "1.20.3"),
-            ("1.20.4", "1.20.4"),
-            ("1.21.0", "1.21"),
-            ("1.21.1", "1.21.1"),
-            ("26.1.2", "26.1.2"),
-        ] {
-            let recipe = format!("sfm:released-native-inputs/4.34.0/{target}@1");
-            assert_eq!(
-                preflight_named_compile_recipe(target, minecraft, &recipe).is_ok(),
-                cfg!(windows)
-            );
-            assert!(preflight_named_compile_recipe(target, "unknown", &recipe).is_err());
-            assert!(preflight_named_compile_recipe(target, minecraft, "unreviewed").is_err());
-            assert!(preflight_named_forge_recipe(target, minecraft, &recipe).is_err());
-        }
-        assert!(
-            preflight_named_compile_recipe(
-                "1.21.0",
-                "1.21.0",
-                "sfm:released-native-inputs/4.34.0/1.21.0@1"
-            )
-            .is_err()
-        );
-    }
-
-    #[test]
-    fn original_forge_recipe_gate_accepts_only_its_exact_target_before_sdk_or_generation() {
-        for target in ["1.19.2", "1.19.4", "1.20", "1.20.1"] {
-            let recipe = format!("sfm:released-native-inputs/4.34.0/{target}@1");
-            preflight_named_forge_recipe(target, target, &recipe).unwrap();
-            assert!(preflight_named_forge_recipe(target, "different", &recipe).is_err());
-            assert!(preflight_named_forge_recipe(target, target, "unreviewed").is_err());
-        }
-        for target in [
-            "1.20.2", "1.20.3", "1.20.4", "1.21.0", "1.21.1", "26.1.2", "unknown",
-        ] {
-            let recipe = format!("sfm:released-native-inputs/4.34.0/{target}@1");
-            assert!(preflight_named_forge_recipe(target, target, &recipe).is_err());
-        }
-    }
 
     #[test]
     fn named_native_missing_sdk_refuses_before_any_generation() -> Result<()> {
@@ -1179,7 +1045,6 @@ mod tests {
                 repo_root: Some(PathBuf::from("must-not-be-read")),
                 projection: "unused".to_owned(),
             },
-            released_recipe: None,
             dependency_profile: Some("rust-toolchain".to_owned()),
             java_home: Some(PathBuf::from("must-not-be-read")),
             cache_root: None,
@@ -1190,7 +1055,7 @@ mod tests {
             wait_for_build_lock: false,
         };
         let cancellation = CancellationToken::new();
-        let invalid = invoke_native_development(
+        let invalid = invoke_native_catalog(
             &args,
             false,
             &cancellation,
@@ -1212,7 +1077,7 @@ mod tests {
         assert!(package.contains("compile-only"), "{package}");
         args.isolated_project_cache = None;
         args.rebuild_shared_mcp = true;
-        let missing = invoke_native_development(
+        let missing = invoke_native_catalog(
             &args,
             false,
             &cancellation,
@@ -1231,7 +1096,6 @@ mod tests {
                 repo_root: Some(PathBuf::from("must-not-be-read")),
                 projection: "unused".to_owned(),
             },
-            released_recipe: Some("historical".to_owned()),
             dependency_profile: None,
             java_home: Some(PathBuf::from("must-not-be-read")),
             cache_root: None,
@@ -1262,32 +1126,16 @@ mod tests {
         .unwrap_err()
         .to_string();
         assert!(compile.contains("only supported"), "{compile}");
-
-        args.released_recipe = None;
-        args.dependency_profile = Some("rust-toolchain".to_owned());
-        let development = invoke_native_jar(
-            &args,
-            &cancellation,
-            Path::new("."),
-            &unavailable_cache_homes(),
-        )
-        .unwrap_err()
-        .to_string();
-        assert!(
-            development.contains("requires a released recipe"),
-            "{development}"
-        );
     }
 
     #[test]
-    fn native_recipe_and_development_profile_are_exclusive_before_effects() {
+    fn unknown_dependency_profile_is_rejected_before_effects() {
         let args = CoreProjectCompileArgs {
             project: CoreProjectSelectionArgs {
                 repo_root: Some(PathBuf::from("must-not-be-read")),
                 projection: "unused".to_owned(),
             },
-            released_recipe: Some("unused".to_owned()),
-            dependency_profile: Some("rust-toolchain".to_owned()),
+            dependency_profile: Some("unsupported".to_owned()),
             java_home: Some(PathBuf::from("must-not-be-read")),
             cache_root: None,
             isolated_project_cache: None,
@@ -1314,24 +1162,8 @@ mod tests {
                 )
             };
             let error = result.unwrap_err().to_string();
-            assert!(error.contains("mutually exclusive"), "{error}");
+            assert!(error.contains("rust-toolchain"), "{error}");
         }
-        let missing = CoreProjectCompileArgs {
-            released_recipe: None,
-            dependency_profile: None,
-            ..args
-        };
-        assert!(
-            invoke_native_jar(
-                &missing,
-                &cancellation,
-                Path::new("."),
-                &unavailable_cache_homes()
-            )
-            .unwrap_err()
-            .to_string()
-            .contains("requires exactly one")
-        );
     }
 
     #[test]
@@ -1340,7 +1172,6 @@ mod tests {
         let selected = CoreCatalog::load(project.root().unwrap(), temp.path()).unwrap();
         let mut args = CoreProjectCompileArgs {
             project,
-            released_recipe: Some("historical".to_owned()),
             dependency_profile: None,
             java_home: None,
             cache_root: None,

@@ -11,7 +11,6 @@ use super::append;
 use super::environment_is_clean;
 use super::finish_fingerprint;
 use super::recipe_basis;
-use super::sha256;
 use super::validate_selected_lock;
 use crate::cancellation::CancellationToken;
 use eyre::Result;

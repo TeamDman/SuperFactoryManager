@@ -1154,15 +1154,17 @@ mod tests {
     }
 
     #[test]
-    fn v3_roundtrips_and_dispatches_as_latest_document() {
+    fn v3_effective_model_roundtrips_and_top_level_parser_rejects_v3() {
         let lockfile = fixture();
         lockfile.validate().expect("fixture should validate");
         let json = facet_json::to_string_pretty(&lockfile).expect("v3 should serialize");
-        let parsed = parse_document(&json).expect("v3 should parse");
-        let ToolchainLockfileDocument::V3(parsed) = parsed else {
-            panic!("expected v3 document");
-        };
+        let parsed: ArtifactLockfileV3 =
+            facet_json::from_str(&json).expect("effective v3 model should deserialize");
         assert_eq!(parsed, lockfile);
+        assert!(
+            parse_document(&json).is_err(),
+            "top-level document parser only accepts schema version 4"
+        );
     }
 
     #[test]

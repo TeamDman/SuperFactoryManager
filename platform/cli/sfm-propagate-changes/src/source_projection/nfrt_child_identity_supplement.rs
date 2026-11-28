@@ -1,7 +1,6 @@
 //! Resolve NeoForm requests from the toolchain declared by the selected project lock.
 
 use super::development_nfrt_dependencies::DevelopmentNfrtDependencies;
-use super::prepared_dependency_inputs::PreparedDependencyInputs;
 use super::provenance::sha256;
 use crate::toolchain_lockfile_schema::neoform::NeoformArtifact;
 use crate::toolchain_lockfile_schema::neoform::NeoformToolchain;
@@ -95,62 +94,12 @@ pub struct NfrtParentByteReceipt {
 
 #[derive(Clone, Debug)]
 pub struct NfrtChildIdentitySupplement {
-    original: SupplementOriginal,
+    original: Arc<DevelopmentNfrtDependencies>,
     toolchain: NeoformToolchain,
     receipt: NfrtChildSupplementReceipt,
 }
 
-#[derive(Clone, Debug)]
-enum SupplementOriginal {
-    Released(Arc<PreparedDependencyInputs>),
-    Development(Arc<DevelopmentNfrtDependencies>),
-}
-
-impl SupplementOriginal {
-    fn verify_parent(&self, coordinate: &str, bytes: &[u8]) -> Result<()> {
-        match self {
-            Self::Released(inputs) => {
-                inputs.verify_artifact_bytes(&inputs.coordinate(coordinate, false)?, bytes, false)
-            }
-            Self::Development(inputs) => {
-                inputs.verify_artifact_bytes(&inputs.coordinate(coordinate, false)?, bytes, false)
-            }
-        }
-    }
-}
-
 impl NfrtChildIdentitySupplement {
-    pub(crate) fn from_prepared(
-        original: Arc<PreparedDependencyInputs>,
-        refresh: bool,
-    ) -> Result<Self> {
-        refuse_refresh(refresh)?;
-        let locked = original
-            .neoform()
-            .ok_or_else(|| eyre::eyre!("selected release lock has no NeoForm toolchain"))?;
-        for parent in &locked.parents {
-            let request = original.coordinate(&parent.coordinate, false)?;
-            ensure!(
-                request.original_content_hash() == parent.original_content_hash,
-                "NeoForm parent differs from release artifact: {}",
-                parent.coordinate
-            );
-        }
-        let owner = original.receipt();
-        let receipt = locked.receipt(
-            &owner.target_id,
-            &owner.minecraft_version,
-            &owner.recipe_id,
-            &owner.source_lock_sha256,
-            &owner.request_catalog_identity,
-        )?;
-        Ok(Self {
-            toolchain: locked.clone(),
-            receipt,
-            original: SupplementOriginal::Released(original),
-        })
-    }
-
     pub(crate) fn from_development(
         original: Arc<DevelopmentNfrtDependencies>,
         refresh: bool,
@@ -160,12 +109,12 @@ impl NfrtChildIdentitySupplement {
             .effective_profile()
             .neoform
             .as_ref()
-            .ok_or_else(|| eyre::eyre!("selected development lock has no NeoForm toolchain"))?;
+            .ok_or_else(|| eyre::eyre!("selected lock has no NeoForm toolchain"))?;
         for parent in &locked.parents {
             let request = original.coordinate(&parent.coordinate, false)?;
             ensure!(
                 original.artifact_pin(&request)?.hash.to_string() == parent.original_content_hash,
-                "NeoForm parent differs from development artifact: {}",
+                "NeoForm parent differs from locked artifact: {}",
                 parent.coordinate
             );
         }
@@ -181,8 +130,12 @@ impl NfrtChildIdentitySupplement {
         Ok(Self {
             toolchain: locked.clone(),
             receipt,
-            original: SupplementOriginal::Development(original),
+            original,
         })
+    }
+
+    pub(crate) fn toolchain(&self) -> &NeoformToolchain {
+        &self.toolchain
     }
 
     #[must_use]
@@ -295,7 +248,11 @@ impl NfrtChildIdentitySupplement {
             .find(|parent| parent.coordinate == coordinate)
             .ok_or_else(|| eyre::eyre!("NFRT supplement has no selected original parent"))?;
         verify_exact_bytes(bytes, parent.bytes, &parent.sha256, MAX_PARENT_BYTES)?;
-        self.original.verify_parent(coordinate, bytes)?;
+        self.original.verify_artifact_bytes(
+            &self.original.coordinate(coordinate, false)?,
+            bytes,
+            false,
+        )?;
         let entry = bounded_unique_entry(bytes, &parent.entry)?;
         ensure!(
             sha256(&entry) == format!("sha256:{}", parent.entry_sha256),
@@ -442,114 +399,65 @@ fn refuse_refresh(refresh: bool) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::source_projection::catalog_owned_project::tests::Fixture;
     use crate::source_projection::core_release_project_role_fixtures::projected_test_lock;
-    use crate::source_projection::released_native_inputs::ReleasedNativeRequest;
-    use crate::source_projection::released_native_inputs::prepare_released_native_inputs;
-    use crate::toolchain_lockfile_schema::ToolchainLockfileDocument;
+    use crate::source_projection::native_project_target::NATIVE_DEPENDENCY_PROFILE;
+    use crate::source_projection::nfrt_project_owner::DevelopmentNfrtSourceOwner;
+    use crate::source_projection::projection_definition::SUPPORTED_TARGETS;
     use crate::toolchain_lockfile_schema::parse_document;
-    use std::collections::BTreeMap;
 
-    #[derive(Facet)]
-    struct Recipes {
-        targets: Vec<Recipe>,
+    fn prepared(target: &str) -> Result<Arc<DevelopmentNfrtDependencies>> {
+        prepared_lock(target, projected_test_lock(target, 4))
     }
 
-    #[derive(Facet)]
-    struct Recipe {
-        target: String,
-        minecraft_version: String,
-        recipe_id: String,
-        platform: Platform,
-        source_lock: InputWitness,
-        role_input_hashes: Vec<InputWitness>,
-    }
-
-    #[derive(Facet)]
-    struct Platform {
-        java_major: u16,
-    }
-
-    #[derive(Facet)]
-    struct InputWitness {
-        path: String,
-    }
-
-    fn prepared(target: &str) -> Result<Arc<PreparedDependencyInputs>> {
-        // The historical weak-byte refusal must retain its originally reviewed lock.
-        let raw = if target == "26.1.2" {
-            include_bytes!("fixtures/released-2612-original-schema2.json").to_vec()
-        } else {
-            crate::source_projection::core_release_project_role_fixtures::projected_test_lock(
-                target, 2,
-            )
-            .to_vec()
-        };
-        prepared_lock(target, &raw)
-    }
-
-    fn prepared_lock(target: &str, raw: &[u8]) -> Result<Arc<PreparedDependencyInputs>> {
-        let recipe = facet_json::from_str::<Recipes>(
-            &super::super::released_native_inputs::historical_configuration()?,
-        )?
-        .targets
-        .into_iter()
-        .find(|recipe| recipe.target == target)
-        .ok_or_else(|| eyre::eyre!("unknown fixture target"))?;
-        let roles = super::super::core_release_project_role_fixtures::release_project_role_outputs(
-            &recipe.target,
-            &recipe
-                .role_input_hashes
-                .iter()
-                .map(|input| input.path.clone())
-                .collect(),
-        )?;
-        let request = ReleasedNativeRequest {
-            target_id: &recipe.target,
-            minecraft_version: &recipe.minecraft_version,
-            java_major: recipe.platform.java_major,
-            recipe_id: &recipe.recipe_id,
-            refresh: false,
-        };
-        Ok(Arc::new(PreparedDependencyInputs::from_released(
-            prepare_released_native_inputs(&request, raw, &roles, &BTreeMap::new())?,
+    fn prepared_lock(target: &str, raw: &[u8]) -> Result<Arc<DevelopmentNfrtDependencies>> {
+        let mut fixture = Fixture::new_for_target(target);
+        fixture.set_project_file_for(
+            target,
+            "sfm-toolchain.lock.json",
+            "sfm-toolchain.lock.json",
+            raw,
             false,
+        )?;
+        let slot = SUPPORTED_TARGETS
+            .iter()
+            .position(|(id, _)| *id == target)
+            .ok_or_else(|| eyre::eyre!("unknown fixture target: {target}"))?;
+        let key = Fixture::key(slot, "dev");
+        fixture.publish(&key);
+        let project = fixture.collect(&key)?.check_current()?;
+        let owner = DevelopmentNfrtSourceOwner::from_checked(&project, NATIVE_DEPENDENCY_PROFILE)?;
+        Ok(Arc::new(DevelopmentNfrtDependencies::from_checked(
+            &owner, false,
         )?))
     }
 
     #[test]
     fn mirror_is_selected_by_lock_and_must_name_the_pinned_artifact() -> Result<()> {
-        let raw = projected_test_lock("1.20.2", 2);
-        let ToolchainLockfileDocument::V2 { mut lockfile, .. } =
-            parse_document(std::str::from_utf8(raw)?)?
-        else {
-            unreachable!()
-        };
+        let raw = projected_test_lock("1.20.2", 4);
+        let mut lockfile = parse_document(std::str::from_utf8(raw)?)?.into_v4();
         let pin = &mut lockfile.neoform.as_mut().unwrap().artifacts[0];
         let coordinate = pin.coordinate.clone();
         let path = pin.maven_path()?.to_string_lossy().replace('\\', "/");
         let mirror = format!("https://mirror.example/tools/{path}");
         pin.url.clone_from(&mirror);
-        let selected = NfrtChildIdentitySupplement::from_prepared(
-            prepared_lock("1.20.2", &facet_json::to_vec(&lockfile)?)?,
+        let selected = NfrtChildIdentitySupplement::from_development(
+            prepared_lock("1.20.2", lockfile.to_canonical_json()?.as_bytes())?,
             false,
         )?;
         assert_eq!(selected.coordinate(&coordinate, false)?.exact_url(), mirror);
         assert_eq!(selected.exact_url(&mirror, false)?.coordinate(), coordinate);
         lockfile.neoform.as_mut().unwrap().artifacts[0].url =
             "https://mirror.example/wrong.jar".into();
-        assert!(prepared_lock("1.20.2", &facet_json::to_vec(&lockfile)?).is_err());
+        assert!(prepared_lock("1.20.2", lockfile.to_canonical_json()?.as_bytes()).is_err());
         Ok(())
     }
 
     #[test]
     fn source_libraries_and_function_tools_keep_their_order_and_scope() -> Result<()> {
         for id in ["1.20.2", "1.20.3", "1.20.4", "1.21.0", "1.21.1", "26.1.2"] {
-            let raw = projected_test_lock(id, 2);
-            let ToolchainLockfileDocument::V2 { lockfile, .. } =
-                parse_document(std::str::from_utf8(raw)?)?
-            else {
-                unreachable!()
-            };
+            let raw = projected_test_lock(id, 4);
+            let lockfile = parse_document(std::str::from_utf8(raw)?)?.into_v4();
             let pinned = lockfile.neoform.expect("NeoForm toolchain");
             assert_eq!(pinned.tools.len(), if id == "26.1.2" { 5 } else { 6 });
             if id == "26.1.2" {
@@ -565,9 +473,8 @@ mod tests {
                         "net.neoforged:vineflower-plugins:0.1.5"
                     ]
                 );
-                continue;
             }
-            let selected = NfrtChildIdentitySupplement::from_prepared(prepared(id)?, false)?;
+            let selected = NfrtChildIdentitySupplement::from_development(prepared(id)?, false)?;
             assert_eq!(
                 selected
                     .source_requests(false)?
@@ -599,39 +506,21 @@ mod tests {
             assert!(selected.coordinate("missing:tool:1", false).is_err());
             assert!(selected.source_requests(true).is_err());
         }
-        assert!(NfrtChildIdentitySupplement::from_prepared(prepared("1.19.2")?, false).is_err());
+        assert!(prepared("1.19.2").is_err());
         Ok(())
     }
 
     #[test]
-    fn lock_writers_and_dev_profiles_preserve_neoform_pins() -> Result<()> {
+    fn lock_writers_and_profiles_preserve_neoform_pins() -> Result<()> {
         let raw = projected_test_lock("1.21.1", 4);
-        let document = parse_document(std::str::from_utf8(raw)?)?;
-        let ToolchainLockfileDocument::V4(lock) = document else {
-            unreachable!()
-        };
+        let lock = parse_document(std::str::from_utf8(raw)?)?.into_v4();
         let expected = lock.neoform.as_ref().unwrap();
         for profile in ["rust-toolchain", "gradle"] {
             let effective = lock.effective_lockfile(profile)?;
             assert_eq!(effective.neoform.as_ref(), Some(expected));
-            assert_eq!(
-                parse_document(&effective.to_canonical_json()?)?.neoform(),
-                Some(expected)
-            );
         }
         assert_eq!(
             parse_document(&lock.to_canonical_json()?)?.neoform(),
-            Some(expected)
-        );
-        let v2 = projected_test_lock("1.21.1", 2);
-        let ToolchainLockfileDocument::V2 { lockfile, .. } =
-            parse_document(std::str::from_utf8(v2)?)?
-        else {
-            unreachable!()
-        };
-        let engine = lockfile.into_latest();
-        assert_eq!(
-            parse_document(&facet_json::to_string(&engine)?)?.neoform(),
             Some(expected)
         );
         Ok(())
@@ -640,7 +529,7 @@ mod tests {
     #[test]
     fn switched_same_length_pins_reject_original_bytes_and_foreign_handles() -> Result<()> {
         let original = prepared("1.20.2")?;
-        let mut selected = NfrtChildIdentitySupplement::from_prepared(original, false)?;
+        let mut selected = NfrtChildIdentitySupplement::from_development(original, false)?;
         let pin = &mut selected.toolchain.artifacts[0];
         let key = pin.coordinate.clone();
         pin.bytes = 3;

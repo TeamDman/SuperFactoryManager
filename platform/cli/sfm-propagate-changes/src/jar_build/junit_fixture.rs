@@ -347,19 +347,15 @@ fn selected(plan: &BuildPlan) -> bool {
         source_projection::projection_definition::SUPPORTED_TARGETS
             .iter()
             .any(|(target, _)| *target == version)
-    }) && plan.named_project().is_some_and(|project| {
-        project.project().receipt().environment
-            == source_projection::projection_environment::ProjectionEnvironment::Release
-    })
+    }) && plan.is_catalog_release()
 }
 
 fn capture(plan: &BuildPlan, cancel: &CancellationToken) -> Result<Snapshot> {
     let mut phase = NfrtPreparationPhase::start("junit.fixture_source_capture");
     cancel.bail_if_cancelled()?;
     let project = plan
-        .named_project()
-        .ok_or_else(|| eyre::eyre!("JUnit fixture requires its retained catalog owner"))?
-        .project();
+        .catalog_project()
+        .ok_or_else(|| eyre::eyre!("JUnit fixture requires its retained catalog owner"))?;
     let mut snapshot = Snapshot::new(project.ownership_identity()?);
     if let Some(observation) = project.release_input_observation() {
         observation?;
@@ -453,9 +449,8 @@ impl JunitFixture {
         cancel.bail_if_cancelled()?;
         plan.recheck_named_inputs()?;
         let project = plan
-            .named_project()
-            .ok_or_else(|| eyre::eyre!("JUnit fixture lost its selected project"))?
-            .project();
+            .catalog_project()
+            .ok_or_else(|| eyre::eyre!("JUnit fixture lost its selected project"))?;
         ensure!(
             project.ownership_identity()? == self.owner_identity,
             "JUnit fixture source owner changed"

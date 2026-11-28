@@ -358,13 +358,15 @@ fn safe_path_segment(value: &str) -> String {
 }
 
 fn antlr_grammars(context: &ExecutionContext<'_>) -> eyre::Result<Vec<PathBuf>> {
-    let grammars = if let Some(project) = context.plan.named_project() {
-        select_project_compile_grammars(
-            project.project().receipt().files.keys().map(String::as_str),
-        )?
-        .into_iter()
-        .map(|relative| context.plan.minecraft_dir.join(relative))
-        .collect::<Vec<_>>()
+    let grammars = if let Some(project) = context
+        .plan
+        .catalog_project()
+        .filter(|_| context.plan.is_catalog_release())
+    {
+        select_project_compile_grammars(project.receipt().files.keys().map(String::as_str))?
+            .into_iter()
+            .map(|relative| context.plan.minecraft_dir.join(relative))
+            .collect::<Vec<_>>()
     } else {
         projected_compile_grammar_paths(&context.plan.minecraft_dir)?
     };
@@ -423,7 +425,6 @@ fn run_antlr(
     }
 
     context.bail_if_cancelled()?;
-    context.plan.require_strict("ANTLR generator cache miss")?;
     reset_cache_directory(&context.plan.cache_dir, output_dir)?;
     context.bail_if_cancelled()?;
     let mut command = Command::new(&context.plan.java.executable);
@@ -675,17 +676,6 @@ fn read_source_excludes(
     source_set: &str,
 ) -> eyre::Result<Vec<String>> {
     context.bail_if_cancelled()?;
-    if let Some(inputs) = context.plan.retained_inputs() {
-        return inputs
-            .project()
-            .retained_source_exclusion_policy(source_set)
-            .map(|policy| policy.patterns);
-    }
-    if let Some(project) = context.plan.named_project() {
-        return project
-            .source_exclusion_policy(source_set)
-            .map(|policy| policy.patterns);
-    }
     let excludes = read_source_excludes_for_minecraft_dir(
         &context.plan.minecraft_dir,
         context.plan.minecraft_version.as_str(),
@@ -700,23 +690,6 @@ fn source_exclusion_fingerprint_path(
     source_set: &str,
 ) -> eyre::Result<Option<PathBuf>> {
     context.bail_if_cancelled()?;
-    if let Some(inputs) = context.plan.retained_inputs() {
-        return inputs
-            .project()
-            .retained_source_exclusion_policy(source_set)
-            .map(|policy| {
-                policy
-                    .output
-                    .map(|relative| context.plan.minecraft_dir.join(relative))
-            });
-    }
-    if let Some(project) = context.plan.named_project() {
-        return project.source_exclusion_policy(source_set).map(|policy| {
-            policy
-                .output
-                .map(|relative| context.plan.minecraft_dir.join(relative))
-        });
-    }
     let path = source_exclude_list_path(
         &context.plan.minecraft_dir,
         context.plan.minecraft_version.as_str(),
@@ -730,11 +703,6 @@ fn collect_java_sources_under(
     root: &Path,
 ) -> eyre::Result<Vec<PathBuf>> {
     context.bail_if_cancelled()?;
-    if let Some(inputs) = context.plan.retained_inputs()
-        && let Some(paths) = inputs.selected_paths(root, "java")?
-    {
-        return Ok(paths);
-    }
     let mut sources = Vec::new();
     if !root.exists() {
         return Ok(sources);
@@ -2277,9 +2245,6 @@ fn write_compilation_arguments(
     argfile: &Path,
     args: &[String],
 ) -> eyre::Result<()> {
-    if let Some(inputs) = context.plan.retained_inputs() {
-        inputs.recheck()?;
-    }
     let render = |values: &[String]| {
         values
             .iter()

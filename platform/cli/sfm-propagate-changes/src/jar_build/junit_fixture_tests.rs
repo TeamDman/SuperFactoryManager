@@ -250,30 +250,33 @@ fn source_plan() -> Result<(
     BuildPlan,
 )> {
     use crate::source_projection::catalog_owned_project::tests::Fixture;
-    let (fixture, slot, recipe, _) =
-        super::super::named_forge_compile_cohort_tests::fixture("1.19.2")?;
+    use crate::source_projection::native_project_target::NATIVE_DEPENDENCY_PROFILE;
+    let mut fixture = Fixture::new_for_target("1.19.2");
+    fixture.set_project_file_for(
+        "1.19.2",
+        "sfm-toolchain.lock.json",
+        "sfm-toolchain.lock.json",
+        crate::source_projection::core_release_project_role_fixtures::projected_test_lock(
+            "1.19.2", 4,
+        ),
+        false,
+    )?;
     let key = "sfm-4.34.0/mc-1.19.2";
     let catalog = fixture
         .repository()
         .join(crate::source_projection::projection_definitions::CATALOG_PATH);
     let before = fs::read_to_string(&catalog)?;
-    let old = facet_json::to_string(&Fixture::key(slot, "release"))?;
+    let old = facet_json::to_string(&Fixture::key(0, "release"))?;
     assert_eq!(before.matches(&old).count(), 1);
     fs::write(
         catalog,
         before.replacen(&old, &facet_json::to_string(key)?, 1),
     )?;
     fixture.publish(key);
-    let project = crate::source_projection::frozen_recipe_project::prepare_frozen_recipe_project(
-        fixture.collect(key)?.check_current()?,
-        &recipe,
-        false,
-        &BTreeMap::new(),
-    )?;
+    let checked = fixture.collect(key)?.check_current()?;
     let mut plan = super::super::tests::minimal_plan_for_paths();
-    plan.identity = super::super::BuildProjectIdentity::Catalog {
-        frozen: std::sync::Arc::new(project),
-    };
+    plan.identity =
+        super::super::prepare_catalog_identity(checked, NATIVE_DEPENDENCY_PROFILE)?;
     plan.minecraft_dir = plan.identity.minecraft_dir();
     plan.cache_dir = fixture.repository().join("separate/owned-cache");
     fs::create_dir_all(&plan.cache_dir)?;
@@ -292,9 +295,8 @@ fn historical_junit_fixture_binds_selected_source_examples_and_optional_source_m
     let cancel = CancellationToken::new();
     let fixture = JunitFixture::prepare(&plan, &cancel)?.expect("plain release fixture");
     let source = plan
-        .named_project()
+        .catalog_project()
         .unwrap()
-        .project()
         .selected_input("src/main/java/Shared.java")?;
     assert_eq!(
         fs::read(fixture.root().join(source.output_path()))?,

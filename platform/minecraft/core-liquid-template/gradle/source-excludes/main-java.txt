@@ -44,7 +44,7 @@ ca/teamdman/sfm/common/resourcetype/GasResourceType.java
 ca/teamdman/sfm/common/resourcetype/InfuseResourceType.java
 {% endcase %}
 {% if targets.mc_1_21_0 %}
-{% if features.locked_dependency_projection %}
+{% if features.dev_core %}
 ca/teamdman/sfm/common/compat/computercraft/**
 {% endif %}
 {% endif %}

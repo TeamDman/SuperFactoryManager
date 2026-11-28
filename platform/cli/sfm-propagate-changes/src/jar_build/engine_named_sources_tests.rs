@@ -1,29 +1,40 @@
 //! Parser/admission and synthetic consumer mechanics, not public real-game receipts.
 use super::*;
-use crate::source_projection::frozen_recipe_project::FrozenRecipeProject;
+use crate::source_projection::catalog_owned_project::CatalogOwnedProject;
+use crate::source_projection::catalog_owned_project::tests::Fixture;
+use crate::source_projection::native_project_target::NATIVE_DEPENDENCY_PROFILE;
+use crate::source_projection::projection_definition::SUPPORTED_TARGETS;
+
+fn schema4_project(target: &str, environment: &str) -> eyre::Result<(Fixture, CatalogOwnedProject)> {
+    let mut fixture = Fixture::new_for_target(target);
+    let slot = SUPPORTED_TARGETS
+        .iter()
+        .position(|(candidate, _)| *candidate == target)
+        .ok_or_else(|| eyre::eyre!("unknown target {target}"))?;
+    fixture.set_project_file_for(
+        target,
+        "sfm-toolchain.lock.json",
+        "sfm-toolchain.lock.json",
+        crate::source_projection::core_release_project_role_fixtures::projected_test_lock(target, 4),
+        false,
+    )?;
+    let key = Fixture::key(slot, environment);
+    fixture.publish(&key);
+    let project = fixture.collect(&key)?.check_current()?;
+    Ok((fixture, project))
+}
 
 #[test]
-fn released_forge_source_admission_preserves_four_original_recipes_and_live_owners()
--> eyre::Result<()> {
+fn released_forge_source_admission_preserves_four_targets_and_live_owners() -> eyre::Result<()> {
     for target in ["1.19.2", "1.19.4", "1.20", "1.20.1"] {
-        let (fixture, slot, recipe, _) = super::named_forge_compile_cohort_tests::fixture(target)?;
-        preflight_named_source_output_recipe(target, target, &recipe)?;
-        assert!(preflight_named_source_output_recipe(target, "wrong-target", &recipe).is_err());
-        assert!(
-            preflight_named_source_output_recipe(target, target, &format!("{recipe}-changed"))
-                .is_err()
-        );
-        let released =
-            super::named_forge_compile_cohort_tests::prepared(&fixture, slot, "release", &recipe)?;
+        preflight_named_source_output_target(target, target)?;
+        assert!(preflight_named_source_output_target(target, "wrong-target").is_err());
+        let (_fixture, released) = schema4_project(target, "release")?;
         validate_named_source_output_project(&released)?;
-        let dev =
-            super::named_forge_compile_cohort_tests::prepared(&fixture, slot, "dev", &recipe)?;
+        let (_dev_fixture, dev) = schema4_project(target, "dev")?;
         assert!(validate_named_source_output_project(&dev).is_err());
         fs::write(
-            released
-                .project()
-                .project_root()
-                .join("sfm-toolchain.lock.json"),
+            released.project_root().join("sfm-toolchain.lock.json"),
             b"changed lock",
         )?;
         assert!(validate_named_source_output_project(&released).is_err());
@@ -31,47 +42,34 @@ fn released_forge_source_admission_preserves_four_original_recipes_and_live_owne
     Ok(())
 }
 
-fn plan(project: FrozenRecipeProject, root: &Path) -> BuildPlan {
+fn plan(project: CatalogOwnedProject, root: &Path) -> eyre::Result<BuildPlan> {
     let mut plan = super::tests::minimal_plan_for_paths();
-    plan.minecraft_dir = project.project().project_root().to_path_buf();
+    let identity = prepare_catalog_identity(project, NATIVE_DEPENDENCY_PROFILE)?;
+    plan.minecraft_dir = identity.minecraft_dir();
     plan.cache_dir = root.join("project-cache");
-    plan.identity = BuildProjectIdentity::Catalog {
-        frozen: Arc::new(project),
-    };
-    plan
+    plan.identity = identity;
+    Ok(plan)
 }
 
 #[test]
 #[cfg(target_os = "linux")]
-fn released_sources_admission_preserves_exact_recipe_owner_and_lock() -> eyre::Result<()> {
-    let recipe = "sfm:released-native-inputs/4.34.0/1.20.2@1";
-    preflight_named_source_output_recipe("1.20.2", "1.20.2", recipe)?;
-    for (target, minecraft, selected) in [
-        ("1.20.2", "1.20.3", recipe),
-        ("1.20.3", "1.20.3", recipe),
-        ("1.19.2", "1.19.2", recipe),
-        (
-            "1.20.2",
-            "1.20.2",
-            "sfm:released-native-inputs/4.34.0/1.20.2@2",
-        ),
-    ] {
-        assert!(preflight_named_source_output_recipe(target, minecraft, selected).is_err());
+fn released_sources_admission_preserves_exact_target_owner_and_lock() -> eyre::Result<()> {
+    preflight_named_source_output_target("1.20.2", "1.20.2")?;
+    for (target, minecraft) in [("1.20.2", "1.20.3"), ("1.21.0", "1.21.0"), ("unknown", "1.20.2")] {
+        assert!(preflight_named_source_output_target(target, minecraft).is_err());
     }
     for environment in ["release", "dev"] {
-        let (_fixture, project) =
-            super::super::nfrt_launch_contract::tests::project_fixture("1.20.2", environment)?;
+        let (_fixture, project) = schema4_project("1.20.2", environment)?;
         assert_eq!(
             validate_named_source_output_project(&project).is_ok(),
             environment == "release"
         );
     }
     for changed in ["sfm-toolchain.lock.json", "src/main/java/Shared.java"] {
-        let (_fixture, project) =
-            super::super::nfrt_launch_contract::tests::project_fixture("1.20.2", "release")?;
+        let (_fixture, project) = schema4_project("1.20.2", "release")?;
         validate_named_source_output_project(&project)?;
         fs::write(
-            project.project().project_root().join(changed),
+            project.project_root().join(changed),
             b"changed after admission",
         )?;
         assert!(validate_named_source_output_project(&project).is_err());
@@ -82,13 +80,37 @@ fn released_sources_admission_preserves_exact_recipe_owner_and_lock() -> eyre::R
 }
 
 #[cfg(target_os = "linux")]
+fn test_execution_context(plan: &BuildPlan) -> ExecutionContext<'_> {
+    ExecutionContext {
+        plan,
+        forbidden_input_roots: Vec::new(),
+        cancellation_token: CancellationToken::new(),
+        minecraft_libraries_cache: std::sync::Mutex::new(None),
+        #[cfg(any(windows, target_os = "linux"))]
+        forge_sdk_image: std::sync::Mutex::new(None),
+        #[cfg(target_os = "linux")]
+        linux_forge: std::sync::Mutex::new(super::linux_forge_cache::State::default()),
+        selected_dependency_remaps: std::sync::Mutex::new(None),
+        held_neoform_compile_jar: None,
+        immutable_neoform_profile: false,
+        verify_compilation_outputs: false,
+        compiler_image_identity: None,
+        #[cfg(target_os = "linux")]
+        held_linux_prepared: None,
+        #[cfg(target_os = "linux")]
+        held_linux_dependencies: None,
+        #[cfg(any(windows, target_os = "linux"))]
+        compiler_image: None,
+    }
+}
+
+#[cfg(target_os = "linux")]
 #[test]
 fn released_source_consumer_reuses_verified_archive_and_tree_without_project_outputs()
 -> eyre::Result<()> {
     use super::super::local_dependency_cache::linux::LocalDependencyCache;
     use super::super::nfrt_launch_contract::local_dependency_linux_tests as model;
-    let (_fixture, project) =
-        super::super::nfrt_launch_contract::tests::project_fixture("1.20.2", "release")?;
+    let (_fixture, project) = schema4_project("1.20.2", "release")?;
     let temp = tempfile::tempdir()?;
     let input = model::prepared("source-view-model");
     let cancel = CancellationToken::new();
@@ -101,8 +123,8 @@ fn released_source_consumer_reuses_verified_archive_and_tree_without_project_out
     model::produce(&mut cache, &input, temp.path())?;
     let archive = cache.paths(&cancel)?.1;
     cache.release_producer();
-    let plan = plan(project, temp.path());
-    let mut context = super::all_hit_compile_tests::context(&plan);
+    let plan = plan(project, temp.path())?;
+    let mut context = test_execution_context(&plan);
     context.held_linux_dependencies = Some(&cache);
     let jar = named_source_output_report(
         &context,
@@ -177,8 +199,7 @@ fn released_source_consumer_reuses_verified_archive_and_tree_without_project_out
 fn released_source_consumer_rejects_unsafe_archive_without_extraction() -> eyre::Result<()> {
     use super::super::local_dependency_cache::linux::LocalDependencyCache;
     use super::super::nfrt_launch_contract::local_dependency_linux_tests as model;
-    let (_fixture, project) =
-        super::super::nfrt_launch_contract::tests::project_fixture("1.20.2", "release")?;
+    let (_fixture, project) = schema4_project("1.20.2", "release")?;
     let temp = tempfile::tempdir()?;
     let input = model::prepared("unsafe-source-view-model");
     let cancel = CancellationToken::new();
@@ -196,8 +217,8 @@ fn released_source_consumer_rejects_unsafe_archive_without_extraction() -> eyre:
     )?;
     let archive = cache.paths(&cancel)?.1;
     cache.release_producer();
-    let plan = plan(project, temp.path());
-    let mut context = super::all_hit_compile_tests::context(&plan);
+    let plan = plan(project, temp.path())?;
+    let mut context = test_execution_context(&plan);
     context.held_linux_dependencies = Some(&cache);
     for layout in [SourceOutputLayout::Jar, SourceOutputLayout::Filetree] {
         assert!(
@@ -230,8 +251,7 @@ fn released_source_consumer_rejects_unsafe_archive_without_extraction() -> eyre:
 fn released_source_consumers_concurrently_publish_one_persistent_tree() -> eyre::Result<()> {
     use super::super::local_dependency_cache::linux::LocalDependencyCache;
     use super::super::nfrt_launch_contract::local_dependency_linux_tests as model;
-    let (_fixture, project) =
-        super::super::nfrt_launch_contract::tests::project_fixture("1.20.2", "release")?;
+    let (_fixture, project) = schema4_project("1.20.2", "release")?;
     let temp = tempfile::tempdir()?;
     let input = model::prepared("concurrent-source-view-model");
     let cancel = CancellationToken::new();
@@ -250,7 +270,7 @@ fn released_source_consumers_concurrently_publish_one_persistent_tree() -> eyre:
         cache.release_producer();
         readers.push((cache, sources));
     }
-    let plan = plan(project, temp.path());
+    let plan = plan(project, temp.path())?;
     let barrier = std::sync::Barrier::new(2);
     let results = std::thread::scope(|scope| {
         let tasks = readers
@@ -259,7 +279,7 @@ fn released_source_consumers_concurrently_publish_one_persistent_tree() -> eyre:
                 let plan = &plan;
                 let barrier = &barrier;
                 scope.spawn(move || {
-                    let mut context = super::all_hit_compile_tests::context(plan);
+                    let mut context = test_execution_context(plan);
                     context.held_linux_dependencies = Some(&cache);
                     barrier.wait();
                     named_source_output_report(

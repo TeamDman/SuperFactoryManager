@@ -1064,34 +1064,25 @@ fn write_artifact_lockfile_with_extra_cache_paths(
         return Ok(());
     }
     if let Ok(input) = fs::read_to_string(&plan.lockfile_path)
-        && matches!(
-            toolchain_lockfile_schema::parse_document(&input),
-            Ok(toolchain_lockfile_schema::ToolchainLockfileDocument::V3(_)
-                | toolchain_lockfile_schema::ToolchainLockfileDocument::V4(_))
-        )
+        && toolchain_lockfile_schema::parse_document(&input).is_ok()
     {
         if !plan.refresh {
             tracing::debug!(
                 lockfile = %plan.lockfile_path.display(),
-                "schema v3/v4 lockfile is declaration-owned; use --refresh to update resolved artifact evidence"
+                "schema v4 lockfile is declaration-owned; use --refresh to update resolved artifact evidence"
             );
             return Ok(());
         }
         let resolved = build_artifact_lockfile(plan, extra_cache_paths)?;
         let output = refresh_maintained_lockfile_document(&input, &resolved)?;
-        let artifact_count = match toolchain_lockfile_schema::parse_document(&output)? {
-            toolchain_lockfile_schema::ToolchainLockfileDocument::V3(lockfile) => {
-                lockfile.artifacts.len()
-            }
-            toolchain_lockfile_schema::ToolchainLockfileDocument::V4(lockfile) => {
-                lockfile.artifacts.len()
-            }
-            _ => unreachable!("refresh helper only emits maintained v3/v4 documents"),
-        };
+        let artifact_count = toolchain_lockfile_schema::parse_document(&output)?
+            .into_v4()
+            .artifacts
+            .len();
         fs::write(&plan.lockfile_path, output)
             .wrap_err_with(|| format!("Failed to write {}", plan.lockfile_path.display()))?;
         tracing::info!(
-            "Maintained schema v3/v4 lockfile: {} ({} artifacts after explicit refresh)",
+            "Maintained schema v4 lockfile: {} ({} artifacts after explicit refresh)",
             plan.lockfile_path.display(),
             artifact_count
         );
@@ -1118,17 +1109,10 @@ fn refresh_maintained_lockfile_document(
     input: &str,
     resolved: &ArtifactLockfile,
 ) -> eyre::Result<String> {
-    match toolchain_lockfile_schema::parse_document(input)? {
-        toolchain_lockfile_schema::ToolchainLockfileDocument::V3(lockfile) => lockfile
-            .refresh_resolved_artifacts(resolved)?
-            .to_canonical_json(),
-        toolchain_lockfile_schema::ToolchainLockfileDocument::V4(lockfile) => lockfile
-            .refresh_resolved_artifacts(resolved)?
-            .to_canonical_json(),
-        _ => Err(eyre::eyre!(
-            "artifact refresh requires schema version 3 or 4; migrate the lockfile first"
-        )),
-    }
+    toolchain_lockfile_schema::parse_document(input)?
+        .into_v4()
+        .refresh_resolved_artifacts(resolved)?
+        .to_canonical_json()
 }
 
 #[instrument(
@@ -1486,20 +1470,9 @@ fn read_optional_artifact_lockfile(
     }
     let content =
         fs::read_to_string(path).wrap_err_with(|| format!("Failed to read {}", path.display()))?;
-    let lockfile = match toolchain_lockfile_schema::upgrade_to_latest(&content) {
-        Ok(lockfile) => lockfile,
-        Err(legacy_error) => {
-            let current = toolchain_lockfile_schema::read_current(&content).map_err(
-                |current_error| {
-                    eyre::eyre!(
-                        "legacy lockfile parse failed: {legacy_error}; current lockfile parse failed: {current_error}"
-                    )
-                },
-            )?;
-            let minecraft_version = current.minecraft_version()?.to_owned();
-            project_current_lockfile_for_audit(current, &minecraft_version)
-        }
-    };
+    let current = toolchain_lockfile_schema::read_current(&content)?;
+    let minecraft_version = current.minecraft_version()?.to_owned();
+    let lockfile = project_current_lockfile_for_audit(current, &minecraft_version);
     if let Some(expected) = expected_version {
         eyre::ensure!(
             lockfile.minecraft_version == expected,

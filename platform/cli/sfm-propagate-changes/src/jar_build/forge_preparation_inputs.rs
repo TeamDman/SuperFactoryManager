@@ -60,7 +60,6 @@ use crate::source_projection::core_input_leases::DirectoryLeases;
 use crate::source_projection::core_input_leases::MAX_DIRECTORY_LEASES;
 #[cfg(target_os = "linux")]
 const MAX_DIRECTORY_LEASES: usize = 16_384;
-use crate::source_projection::provenance::sha256;
 use capture::ForgePreparationCapture;
 use eyre::Result;
 use eyre::ensure;
@@ -267,9 +266,6 @@ impl ForgePreparationInputs {
             return Ok(None);
         };
         context.bail_if_cancelled()?;
-        context
-            .plan
-            .require_strict("ordinary Forge preparation authority")?;
         context.plan.recheck_named_inputs()?;
         verify_named_sdk_identity(&context.plan.java)?;
         #[cfg(target_os = "linux")]
@@ -991,27 +987,22 @@ fn selected_project<'a>(
     context: &'a ExecutionContext<'_>,
 ) -> Option<(&'a CatalogOwnedProject, &'a str)> {
     match &context.plan.identity {
-        BuildProjectIdentity::Development { project, target } => {
+        BuildProjectIdentity::Catalog { project, target } => {
             Some((project, &target.receipt.lockfile_sha256))
         }
-        #[cfg(target_os = "linux")]
-        BuildProjectIdentity::Catalog { frozen } => Some((
-            frozen.project(),
-            &frozen.dependencies().receipt().source_lock_sha256,
-        )),
-        _ => None,
+        BuildProjectIdentity::Worktree { .. } => None,
     }
 }
 fn supported(context: &ExecutionContext<'_>) -> bool {
     #[cfg(target_os = "linux")]
-    if let Some(project) = context.plan.named_project() {
-        return super::super::named_forge_compile_recipe_for_project(project).is_ok();
+    if context.plan.identity.is_catalog_owned() {
+        return context.plan.loader_toolchain.kind != LoaderToolchainKind::NeoGradleUserdev;
     }
     context.plan.minecraft_version.as_str() == "1.19.2"
         && context.plan.loader_toolchain.kind == LoaderToolchainKind::ForgeGradleForge
         && context
             .plan
             .identity
-            .development_target()
+            .catalog_target()
             .is_some_and(|t| t.receipt.loader == "forge")
 }

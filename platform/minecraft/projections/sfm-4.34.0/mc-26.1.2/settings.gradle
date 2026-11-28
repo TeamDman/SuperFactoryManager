@@ -1,8 +1,24 @@
 pluginManagement {
-    repositories {
-        gradlePluginPortal()
-        maven { url = 'https://maven.neoforged.net/releases' }
-        maven { url = 'https://maven.parchmentmc.org' }
+    def properties = gradle.startParameter.projectProperties
+    def useShared = properties['sfmUseRepositoryToolchainData']
+    def useLockedMetadata = properties['sfmUseLockedMinecraftMetadata']
+    if (useShared != null && !(useShared in ['true', 'false'])) {
+        throw new GradleException('sfmUseRepositoryToolchainData must be true or false')
+    }
+    if (useLockedMetadata != null && !(useLockedMetadata in ['true', 'false'])) {
+        throw new GradleException('sfmUseLockedMinecraftMetadata must be true or false')
+    }
+    if (useLockedMetadata == 'true' && (useShared != 'true' || !gradle.startParameter.offline)) {
+        throw new GradleException('Locked Minecraft metadata requires repository toolchain data and Gradle --offline')
+    }
+    if (useShared == 'true') {
+        settings.apply from: new File(settingsDir, 'gradle/locked-settings.gradle')
+    } else {
+        repositories {
+            gradlePluginPortal()
+            maven { url = 'https://maven.neoforged.net/releases' }
+            maven { url = 'https://maven.parchmentmc.org' }
+        }
     }
 }
 
@@ -10,8 +26,4 @@ plugins {
     id 'org.gradle.toolchains.foojay-resolver-convention' version '0.9.0'
 }
 
-// IDEA uses the Gradle root project name when importing this project.
-rootProject.name = "sfm-${settingsDir.parentFile.parentFile.name}"
-
-// Core-owned project identity; projection directory names are not inputs.
 rootProject.name = 'sfm-26.1.2'

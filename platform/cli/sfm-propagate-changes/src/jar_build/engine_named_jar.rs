@@ -11,67 +11,21 @@ const NAMED_JAR_MAX_RECEIPT_BYTES: usize = 2 * 1024 * 1024;
 const NAMED_JAR_MAX_TREE_ENTRIES: usize = 32768;
 const NAMED_JAR_MAX_TREE_DEPTH: usize = 32;
 
-fn require_named_jar_recipe_identity(
-    target: &str,
-    minecraft_version: &str,
-    recipe: &str,
-    loader_coordinate: &str,
-    compiler_and_tool: (u32, u32),
-) -> eyre::Result<()> {
-    let expected = named_forge_recipe_for_target(target)?;
-    eyre::ensure!(
-        minecraft_version == target
-            && recipe == format!("sfm:released-native-inputs/4.34.0/{target}@1")
-            && loader_coordinate == expected.loader_coordinate
-            && compiler_and_tool == (17, 17),
-        "named Jar lost its exact original target/recipe/loader/compiler/tool identity"
-    );
-    Ok(())
-}
-
-fn validate_named_jar_project(
-    project: &source_projection::frozen_recipe_project::FrozenRecipeProject,
-) -> eyre::Result<()> {
-    validate_first_named_compile(project)?;
-    let receipt = project.receipt();
-    require_named_jar_recipe_identity(
-        &receipt.ownership.target_id,
-        &receipt.ownership.minecraft_version,
-        &receipt.released_inputs.recipe_id,
-        &receipt.released_inputs.loader_coordinate,
-        (
-            u32::from(receipt.compiler_release),
-            u32::from(receipt.tool_jvm_minimum),
-        ),
-    )?;
-    eyre::ensure!(
-        project
-            .dependencies()
-            .coordinate(NAMED_JAR_TOOL_COORDINATE, false)?
-            .original_content_hash()
-            == NAMED_JAR_TOOL_HASH,
-        "named Jar tool lost its original pin"
-    );
-    project.recheck(false)?;
-    Ok(())
-}
-
-fn development_source_outputs_allowed(kind: &LoaderToolchainKind, development: bool) -> bool {
-    development
+fn development_source_outputs_allowed(kind: &LoaderToolchainKind, catalog_owned: bool) -> bool {
+    catalog_owned
         && matches!(
             kind,
-            LoaderToolchainKind::ForgeGradleForge | LoaderToolchainKind::NeoGradleUserdev
+            LoaderToolchainKind::ForgeGradleForge
+                | LoaderToolchainKind::ForgeGradleNeoForgeGroup
+                | LoaderToolchainKind::NeoGradleUserdev
         )
 }
 
 fn validate_named_native_build_target(plan: &BuildPlan, target: BuildTarget) -> eyre::Result<()> {
-    // Development projections may prepare their platform sources for the
-    // checked source-index provider on either supported native loader. Released
-    // catalog recipes retain the Compile/Jar-only guard here.
     if target == BuildTarget::SourceOutputs
         && development_source_outputs_allowed(
             &plan.loader_toolchain.kind,
-            plan.identity.development_target().is_some(),
+            plan.identity.is_catalog_owned(),
         )
     {
         return Ok(());
@@ -80,16 +34,7 @@ fn validate_named_native_build_target(plan: &BuildPlan, target: BuildTarget) -> 
         return ensure_projection_client_plan(plan);
     }
     require_named_native_target(plan.identity.is_catalog_owned(), target)?;
-    let Some(project) = plan.named_project() else {
-        return Ok(());
-    };
-    match target {
-        BuildTarget::Compile => Ok(()),
-        BuildTarget::Jar => validate_named_package_project(project),
-        BuildTarget::Run | BuildTarget::SourceOutputs => eyre::bail!(
-            "catalog-owned native route permits Compile or exact Jar only; NeoForm/JUnit/launch stay disabled"
-        ),
-    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -97,157 +42,16 @@ mod development_source_output_admission_tests {
     use super::*;
 
     #[test]
-    fn only_development_forge_and_neoform_source_outputs_are_admitted() {
+    fn only_catalog_forge_and_neoform_source_outputs_are_admitted() {
         for kind in [
             LoaderToolchainKind::ForgeGradleForge,
             LoaderToolchainKind::ForgeGradleNeoForgeGroup,
             LoaderToolchainKind::NeoGradleUserdev,
         ] {
             assert!(!development_source_outputs_allowed(&kind, false));
+            assert!(development_source_outputs_allowed(&kind, true));
         }
-        assert!(development_source_outputs_allowed(
-            &LoaderToolchainKind::ForgeGradleForge,
-            true,
-        ));
-        assert!(development_source_outputs_allowed(
-            &LoaderToolchainKind::NeoGradleUserdev,
-            true,
-        ));
-        assert!(!development_source_outputs_allowed(
-            &LoaderToolchainKind::ForgeGradleNeoForgeGroup,
-            true,
-        ));
     }
-}
-
-// Forge's SpecialSource validator stays separate: a named NeoForge package
-// uses the original named class closure, with no remapping tool or mappings.
-fn validate_named_package_project(
-    project: &source_projection::frozen_recipe_project::FrozenRecipeProject,
-) -> eyre::Result<()> {
-    if project.receipt().released_inputs.loader_kind == "neogradle_userdev" {
-        validate_named_neoform_compile(project)?;
-        project.recheck(false)
-    } else {
-        validate_named_jar_project(project)
-    }
-}
-
-fn require_named_package_recipe_identity(
-    target: &str,
-    minecraft_version: &str,
-    recipe: &str,
-    loader_coordinate: &str,
-    compiler_and_tool: (u32, u32),
-) -> eyre::Result<()> {
-    if NAMED_NEOFORM_RECIPES.iter().any(|row| row.target == target) {
-        require_named_neoform_recipe_identity(
-            target,
-            minecraft_version,
-            recipe,
-            loader_coordinate,
-            compiler_and_tool,
-        )?;
-        Ok(())
-    } else {
-        require_named_jar_recipe_identity(
-            target,
-            minecraft_version,
-            recipe,
-            loader_coordinate,
-            compiler_and_tool,
-        )
-    }
-}
-
-#[derive(Debug, Facet)]
-pub(crate) struct NamedJarReport {
-    schema: String,
-    scope: String,
-    preparation: source_projection::frozen_recipe_project::FrozenRecipeProjectReceipt,
-    java_release: u32,
-    tool_jvm_major: u32,
-    actual_sdk_identity: String,
-    #[facet(proxy = JsonPath)]
-    cache_dir: PathBuf,
-    #[facet(proxy = JsonPath)]
-    output_jar: PathBuf,
-    output_content_hash: String,
-    compilation: String,
-    jar_packaging: String,
-    application_execution: String,
-    runtime_compatibility: String,
-    immutable_source_lock: bool,
-}
-
-/// Exact named Jar route; sources/output/cache/recipe remain checked owner-derived.
-pub(crate) fn invoke_named_jar(
-    project: source_projection::frozen_recipe_project::FrozenRecipeProject,
-    options: &NamedCompileOptions,
-    output_name: Option<&str>,
-    cancellation: &CancellationToken,
-) -> eyre::Result<NamedJarReport> {
-    preflight_named_jar_output_name(output_name)?;
-    validate_named_package_project(&project)?;
-    let identity = BuildProjectIdentity::Catalog {
-        frozen: Arc::new(project),
-    };
-    let derived_cache_root = selected_named_cache_owner(options, &identity, cancellation)?;
-    let planning = NativePlanningOptions {
-        cache_home: options.cache_home.clone(),
-        host: options.host.clone(),
-        java_trust: options.java_trust.clone(),
-        output_name: output_name.map(str::to_owned),
-        reuse_named_candidate: false,
-        derived_cache_root,
-        pinned_sdk: options.pinned_sdk.clone(),
-        isolated_project_cache: None,
-        mode: BuildMode::Build,
-        java_home: Some(options.java_home.clone()),
-        refresh: false,
-        allow_local_artifact_cache: false,
-        artifact_sources: Vec::new(),
-        require_portable_artifacts: true,
-    };
-    let plan = create_plan_for_project(&planning, &identity, cancellation)?;
-    plan.recheck_named_inputs()?;
-    plan.recheck_named_sdk()?;
-    let path = build_cache_lock_path(&plan);
-    let artifact = format!("{} native jar cache", plan.target_label());
-    let _lock = if options.wait_for_build_lock {
-        ArtifactLock::acquire(&path, artifact)?
-    } else {
-        ArtifactLock::try_acquire(&path, artifact)?
-            .ok_or_else(|| eyre::eyre!("named native jar cache is already locked"))?
-    };
-    plan.recheck_named_inputs()?;
-    require_named_jar_output_absent(&plan.minecraft_dir, &plan.rust_output_jar)?;
-    write_last_plan_output(&plan)?;
-    execute_build(
-        &plan,
-        options.explain_rebuild,
-        BuildTarget::Jar,
-        cancellation,
-    )?;
-    plan.recheck_named_inputs()?;
-    plan.recheck_named_sdk()?;
-    let hash = capture_named_package_hash(&plan.rust_output_jar)?;
-    let output = ReviewedSpecialSourceFile::read(&plan.rust_output_jar, &hash)?;
-    output.recheck()?;
-    let project = plan
-        .named_project()
-        .ok_or_else(|| eyre::eyre!("named Jar lost checked owner"))?;
-    Ok(NamedJarReport {
-        schema: "sfm:named_native_jar@1".to_owned(),
-        scope: "native compile and exact loader packaging; no JVM application/runtime/release parity proof".to_owned(),
-        preparation: project.receipt().clone(), java_release: plan.java_release,
-        tool_jvm_major: plan.java.major_version, actual_sdk_identity: plan.java.cache_identity(),
-        cache_dir: plan.cache_dir.clone(), output_jar: plan.rust_output_jar.clone(),
-        output_content_hash: output.content_hash.to_string(), compilation: "completed_or_valid_compile_cache".to_owned(),
-        jar_packaging: "completed_this_invocation_no_unreceipted_jar_cache_reuse".to_owned(),
-        application_execution: "not_performed".to_owned(), runtime_compatibility: "not_performed".to_owned(),
-        immutable_source_lock: true,
-    })
 }
 
 /// Validate the requested basename before generation or SDK/cache effects.
@@ -798,18 +602,19 @@ impl ExecutionContext<'_> {
         Ok(paths)
     }
     fn require_named_package_paths(&self) -> eyre::Result<()> {
-        let Some(project) = self.plan.named_project() else {
+        let Some((project, target)) = self.plan.catalog_owner() else {
             return Ok(());
         };
-        validate_named_package_project(project)?;
+        if !self.plan.is_catalog_release() {
+            return Ok(());
+        }
+        self.plan.recheck_named_inputs()?;
         self.plan.recheck_named_sdk()?;
-        require_named_package_recipe_identity(
-            &project.receipt().ownership.target_id,
-            self.plan.minecraft_version.as_str(),
-            &project.receipt().released_inputs.recipe_id,
-            &project.receipt().released_inputs.loader_coordinate,
-            (self.plan.java_release, self.plan.java.major_version),
-        )?;
+        eyre::ensure!(
+            self.plan.minecraft_version.as_str() == target.receipt.minecraft_version
+                && project.receipt().target_id == target.receipt.target_id,
+            "named Jar lost its target/Minecraft identity"
+        );
         let expected = selected_project_jar_output(self.plan)?;
         eyre::ensure!(
             expected == self.plan.rust_output_jar
@@ -845,7 +650,7 @@ impl ExecutionContext<'_> {
     }
 
     fn prepare_named_package_admission(&self) -> eyre::Result<Option<NamedPackageAdmission>> {
-        if self.plan.named_project().is_none() {
+        if !self.plan.is_catalog_release() {
             return Ok(None);
         }
         self.require_named_package_paths()?;
@@ -941,15 +746,15 @@ impl ExecutionContext<'_> {
     ) -> eyre::Result<()> {
         let Some(admission) = admission else {
             eyre::ensure!(
-                self.plan.named_project().is_none(),
+                !self.plan.is_catalog_release(),
                 "named Jar lost its held admission"
             );
             return Ok(());
         };
         self.bail_if_cancelled()?;
         eyre::ensure!(
-            self.plan.named_project().is_some(),
-            "named Jar admission requires its checked catalog owner"
+            self.plan.is_catalog_release(),
+            "named Jar admission requires its checked catalog release owner"
         );
         self.require_named_package_paths()?;
         admission.recheck()?;
@@ -973,6 +778,11 @@ impl ExecutionContext<'_> {
         self.recheck_compiler_image()?;
         let mapping = self.forge_mapping_path("srg_to_official.tsrg")?;
         let mapping_hash = capture_named_package_hash(&mapping)?;
+        let lockfile = self
+            .plan
+            .lockfile
+            .as_ref()
+            .ok_or_else(|| eyre::eyre!("missing lockfile for catalog release packaging"))?;
         let mut allowed = BTreeSet::new();
         for dependency in self
             .plan
@@ -981,15 +791,13 @@ impl ExecutionContext<'_> {
             .filter(|d| requires_forge_dependency_deobf(d))
         {
             let coordinate = MavenCoordinate::parse(&dependency.resolved_notation)?;
-            let project = self
-                .plan
-                .named_project()
-                .ok_or_else(|| eyre::eyre!("missing named owner"))?;
-            let pin = project
-                .dependencies()
-                .coordinate(&coordinate.to_string(), false)?;
-            let input_hash =
-                ContentHash::parse(&pin.original_content_hash()).map_err(|e| eyre::eyre!(e))?;
+            let notation = coordinate.to_string();
+            let pin = lockfile
+                .artifacts
+                .iter()
+                .find(|artifact| artifact.coordinate.as_deref() == Some(notation.as_str()))
+                .ok_or_else(|| eyre::eyre!("missing lockfile pin for {notation}"))?;
+            let input_hash = pin.hash;
             allowed.insert(remapped_dependency_output_path(
                 &root,
                 &input_hash,
@@ -1032,7 +840,7 @@ impl ExecutionContext<'_> {
     }
 
     fn package_reobfuscation_classpath(&self, resolver: &Resolver) -> eyre::Result<Vec<PathBuf>> {
-        if self.plan.named_project().is_some() {
+        if self.plan.is_catalog_release() {
             self.named_package_generated_pins(resolver)?;
         }
         let antlr = resolve_antlr_classpath(self, resolver)?;
@@ -1043,15 +851,15 @@ impl ExecutionContext<'_> {
         &self,
         resolver: &Resolver,
     ) -> eyre::Result<BTreeMap<PathBuf, ContentHash>> {
-        let project = self
+        let lockfile = self
             .plan
-            .named_project()
-            .ok_or_else(|| eyre::eyre!("missing named owner"))?;
+            .lockfile
+            .as_ref()
+            .ok_or_else(|| eyre::eyre!("missing lockfile for catalog release packaging"))?;
         let mut pins = self.named_package_generated_pins(resolver)?;
-        for artifact in &project.dependencies().original_lock().artifacts {
+        for artifact in &lockfile.artifacts {
             if let Some(coordinate) = &artifact.coordinate {
                 let coordinate = MavenCoordinate::parse(coordinate)?;
-                // The private prepared handle already binds every immutable original row.
                 insert_named_jar_pin(
                     &mut pins,
                     resolver.cache_path_for(&coordinate),
@@ -1100,7 +908,7 @@ impl ExecutionContext<'_> {
                 &paths.mixin_reobf_mapping,
             )?;
         }
-        let Some(project) = self.plan.named_project() else {
+        if !self.plan.is_catalog_release() {
             return self.run_java_tool_with_classpath(
                 "tool-specialsource",
                 &[],
@@ -1108,7 +916,7 @@ impl ExecutionContext<'_> {
                 args,
                 diagnostic,
             );
-        };
+        }
         self.require_named_package_paths()?;
         self.bail_if_cancelled()?;
         let project_root = self.plan.cache_dir.join("project");
@@ -1240,7 +1048,7 @@ impl ExecutionContext<'_> {
         receipt.persist()?;
         let preflight = (|| {
             self.bail_if_cancelled()?;
-            project.recheck(false)?;
+            self.plan.recheck_named_inputs()?;
             self.plan.recheck_named_sdk()?;
             self.require_named_package_paths()?;
             refuse_specialsource_jvm_overrides(|name| self.plan.host.value(name))?;
@@ -1435,20 +1243,20 @@ impl NamedPackageLaunchReceipt {
         bytes: &[u8],
         writer_output: &Path,
     ) -> eyre::Result<Self> {
-        let project = context
+        let (project, target) = context
             .plan
-            .named_project()
-            .ok_or_else(|| eyre::eyre!("missing named Jar owner"))?;
+            .catalog_owner()
+            .ok_or_else(|| eyre::eyre!("missing catalog Jar owner"))?;
         let paths = context.selected_package_input_paths()?;
         Ok(Self {
             schema: "sfm:named_jar_specialsource_launch@1".to_owned(),
             mode: "project_jar_two_mappings_live".to_owned(),
             phase: "prepared".to_owned(),
-            projection_key: project.receipt().ownership.projection_key.clone(),
-            context_identity: project.receipt().ownership.context_identity.clone(),
-            preparation_identity: project.receipt().preparation_identity()?,
-            recipe_id: project.receipt().released_inputs.recipe_id.clone(),
-            source_lock_sha256: project.dependencies().receipt().source_lock_sha256.clone(),
+            projection_key: project.receipt().projection_key.clone(),
+            context_identity: project.receipt().context_identity.clone(),
+            preparation_identity: target.cache_identity.clone(),
+            recipe_id: target.receipt.dependency_profile.clone(),
+            source_lock_sha256: target.receipt.lockfile_sha256.clone(),
             sdk_identity: context.plan.java.cache_identity(),
             java_trust_sha256: None,
             cache_identity: context.plan.cache_dir.display().to_string(),

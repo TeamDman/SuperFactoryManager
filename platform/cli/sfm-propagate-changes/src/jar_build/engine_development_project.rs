@@ -18,41 +18,36 @@ pub(crate) struct DevelopmentBuildReport {
     immutable_source_lock: bool,
 }
 
-fn prepare_development_identity(
+fn prepare_catalog_identity(
     project: CatalogOwnedProject,
     profile: &str,
 ) -> eyre::Result<BuildProjectIdentity> {
     use crate::source_projection::native_project_target::NativeProjectTarget;
     use crate::source_projection::native_project_target::development_native_loader;
-    use crate::source_projection::projection_environment::ProjectionEnvironment;
-    eyre::ensure!(
-        project.receipt().environment == ProjectionEnvironment::Dev,
-        "development native admission requires a development project"
-    );
     let loader = development_native_loader(
         &project.receipt().target_id,
         &project.receipt().minecraft_version,
     )?;
     eyre::ensure!(
         project.receipt().loader == loader,
-        "development loader mismatch"
+        "catalog loader mismatch"
     );
     let target = NativeProjectTarget::from_checked_project(&project, profile)?;
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "linux"))]
     if !matches!(
         project.receipt().target_id.as_str(),
         "1.19.2" | "1.19.4" | "1.20" | "1.20.1"
     ) {
-        // Validate the actual development profile/tool parents before planning effects.
+        // Validate the actual NeoForm profile/tool parents before planning effects.
         development_neoform_source(&project, profile)?;
     }
     eyre::ensure!(
         target.receipt.authored_source_inventory_sha256
             == project.receipt().authored_source_inventory_sha256
             && target.receipt.context_identity == project.receipt().context_identity,
-        "development preflight lost its checked source owner"
+        "catalog preflight lost its checked source owner"
     );
-    Ok(BuildProjectIdentity::Development {
+    Ok(BuildProjectIdentity::Catalog {
         project: Arc::new(project),
         target: Arc::new(target),
     })
@@ -95,16 +90,18 @@ pub(crate) fn invoke_development_project(
     profile: &str,
     options: &NamedCompileOptions,
     package: bool,
+    output_name: Option<&str>,
     cancellation: &CancellationToken,
 ) -> eyre::Result<DevelopmentBuildReport> {
+    preflight_named_jar_output_name(output_name)?;
     eyre::ensure!(
         !package || options.isolated_project_cache.is_none(),
         "isolated project cache is compile-only"
     );
-    let identity = prepare_development_identity(project, profile)?;
+    let identity = prepare_catalog_identity(project, profile)?;
     let preparation = identity
-        .development_target()
-        .ok_or_else(|| eyre::eyre!("development identity lost its profile receipt"))?
+        .catalog_target()
+        .ok_or_else(|| eyre::eyre!("catalog identity lost its profile receipt"))?
         .receipt
         .clone();
     eyre::ensure!(
@@ -120,7 +117,7 @@ pub(crate) fn invoke_development_project(
         cache_home: options.cache_home.clone(),
         host: options.host.clone(),
         java_trust: options.java_trust.clone(),
-        output_name: None,
+        output_name: output_name.map(str::to_owned),
         reuse_named_candidate: false,
         derived_cache_root,
         pinned_sdk: options.pinned_sdk.clone(),
@@ -137,7 +134,7 @@ pub(crate) fn invoke_development_project(
     plan.recheck_named_inputs()?;
     plan.recheck_named_sdk()?;
     let path = build_cache_lock_path(&plan);
-    let label = format!("{} development native cache", plan.target_label());
+    let label = format!("{} catalog native cache", plan.target_label());
     let _build_lock_ancestry = planning
         .derived_cache_root
         .as_deref()
@@ -147,9 +144,12 @@ pub(crate) fn invoke_development_project(
         ArtifactLock::acquire(&path, label)?
     } else {
         ArtifactLock::try_acquire(&path, label)?
-            .ok_or_else(|| eyre::eyre!("development native cache is already locked"))?
+            .ok_or_else(|| eyre::eyre!("catalog native cache is already locked"))?
     };
     plan.recheck_named_inputs()?;
+    if package && (output_name.is_some() || identity.is_catalog_release()) {
+        require_named_jar_output_absent(&plan.minecraft_dir, &plan.rust_output_jar)?;
+    }
     write_last_plan_output(&plan)?;
     execute_build(
         &plan,
@@ -279,24 +279,19 @@ mod development_project_tests {
             let key = Fixture::key(index + 4, "dev");
             fixture.publish(&key);
             let project = fixture.collect(&key)?.check_current()?;
-            let identity = prepare_development_identity(project, NATIVE_DEPENDENCY_PROFILE)?;
+            let identity = prepare_catalog_identity(project, NATIVE_DEPENDENCY_PROFILE)?;
             identity.recheck()?;
-            assert!(identity.named_project().is_none());
             assert!(identity.legacy_branch().is_none());
             assert_eq!(
                 identity
-                    .development_target()
+                    .catalog_target()
                     .unwrap()
                     .receipt
                     .minecraft_version,
                 minecraft
             );
             assert_eq!(
-                identity
-                    .development_target()
-                    .unwrap()
-                    .receipt
-                    .lockfile_sha256,
+                identity.catalog_target().unwrap().receipt.lockfile_sha256,
                 crate::source_projection::provenance::sha256(raw)
             );
             assert!(!identity.minecraft_dir().join("build").exists());
@@ -357,16 +352,15 @@ mod development_project_tests {
             let key = Fixture::key(index + 1, "dev");
             fixture.publish(&key);
             let checked = fixture.collect(&key)?.check_current()?;
-            let identity = prepare_development_identity(checked, NATIVE_DEPENDENCY_PROFILE)?;
+            let identity = prepare_catalog_identity(checked, NATIVE_DEPENDENCY_PROFILE)?;
             identity.recheck()?;
-            let target_receipt = &identity.development_target().unwrap().receipt;
+            let target_receipt = &identity.catalog_target().unwrap().receipt;
             assert_eq!(target_receipt.minecraft_version, target);
             assert_eq!(
                 target_receipt.lockfile_sha256,
                 crate::source_projection::provenance::sha256(lock)
             );
             assert!(identity.legacy_branch().is_none());
-            assert!(identity.named_project().is_none());
             assert!(!identity.minecraft_dir().join("build").exists());
         }
         Ok(())
@@ -389,13 +383,12 @@ mod development_project_tests {
         let key = Fixture::key(0, "dev");
         fixture.publish(&key);
         let checked = fixture.collect(&key)?.check_current()?;
-        let identity = prepare_development_identity(checked, NATIVE_DEPENDENCY_PROFILE)?;
+        let identity = prepare_catalog_identity(checked, NATIVE_DEPENDENCY_PROFILE)?;
         assert!(identity.is_catalog_owned());
         assert!(identity.legacy_branch().is_none());
-        assert!(identity.named_project().is_none());
-        assert!(identity.development_target().is_some());
+        assert!(identity.catalog_target().is_some());
         identity.recheck()?;
-        if let BuildProjectIdentity::Development { project, target } = &identity {
+        if let BuildProjectIdentity::Catalog { project, target } = &identity {
             let mut changed = target.as_ref().clone();
             changed.cache_identity.push('0');
             assert!(changed.recheck_with_project(project).is_err());
@@ -433,11 +426,11 @@ mod development_project_tests {
             let observed = Rc::clone(&checks);
             let _observer =
                 source_check_observation::install(move |check| observed.borrow_mut().push(check));
-            let identity = checked_projection_identity(&metadata, &key, skip, None)?;
+            let identity = checked_projection_identity(&metadata, &key, skip)?;
             for _ in 0..4 {
                 identity.recheck()?;
             }
-            if let BuildProjectIdentity::Development { project, target } = &identity {
+            if let BuildProjectIdentity::Catalog { project, target } = &identity {
                 let mut changed = target.as_ref().clone();
                 changed.cache_identity.push('0');
                 assert!(changed.recheck_with_project(project).is_err());
@@ -450,7 +443,7 @@ mod development_project_tests {
                     vec!["check_current", "authored"]
                 }
             );
-            let target = identity.development_target().unwrap();
+            let target = identity.catalog_target().unwrap();
             if let Some(previous) = &previous_cache_identity {
                 assert_eq!(
                     &target.cache_identity, previous,
@@ -463,12 +456,27 @@ mod development_project_tests {
     }
 
     #[test]
-    fn release_owner_cannot_enter_development_execution() -> eyre::Result<()> {
-        let fixture = Fixture::new();
+    fn release_owner_enters_unified_catalog_execution_with_schema_4_lock() -> eyre::Result<()> {
+        let mut fixture = Fixture::new_for_target("1.19.2");
+        let raw = crate::source_projection::core_release_project_role_fixtures::projected_test_lock(
+            "1.19.2", 4,
+        );
+        fixture.set_project_file_for(
+            "1.19.2",
+            "sfm-toolchain.lock.json",
+            "sfm-toolchain.lock.json",
+            raw,
+            false,
+        )?;
         let key = Fixture::key(0, "release");
         fixture.publish(&key);
         let checked = fixture.collect(&key)?.check_current()?;
-        assert!(prepare_development_identity(checked, NATIVE_DEPENDENCY_PROFILE).is_err());
+        let identity = prepare_catalog_identity(checked, NATIVE_DEPENDENCY_PROFILE)?;
+        assert!(identity.is_catalog_release());
+        assert_eq!(
+            identity.catalog_target().unwrap().receipt.lockfile_sha256,
+            crate::source_projection::provenance::sha256(raw)
+        );
         Ok(())
     }
 }

@@ -321,7 +321,7 @@ pub(super) fn hold_preparation_for_run(
 }
 
 pub(super) fn eligible(context: &ExecutionContext<'_>) -> bool {
-    context.plan.identity.development_target().is_some()
+    context.plan.identity.is_catalog_owned()
         && context.plan.loader_toolchain.kind == LoaderToolchainKind::ForgeGradleForge
         && context.plan.minecraft_version.as_str() == "1.19.2"
 }

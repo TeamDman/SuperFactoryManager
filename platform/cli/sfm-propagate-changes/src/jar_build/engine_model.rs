@@ -58,7 +58,7 @@ struct BuildPlan {
     artifact_portability: ArtifactPortabilityAudit,
     warnings: Vec<String>,
     #[facet(skip_unless_truthy)]
-    catalog_project: Option<source_projection::frozen_recipe_project::FrozenRecipeProjectReceipt>,
+    catalog_project: Option<source_projection::native_project_target::NativeProjectReceipt>,
     #[facet(skip_serializing, opaque)]
     identity: BuildProjectIdentity,
     #[facet(default, proxy = JsonOptionalPath, skip_serializing_if = Option::is_none)]

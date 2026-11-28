@@ -14,7 +14,7 @@ pub(crate) enum NamedSourceOrigin {
 pub(crate) struct NamedSourceOutputReport {
     schema: String,
     scope: String,
-    preparation: source_projection::frozen_recipe_project::FrozenRecipeProjectReceipt,
+    preparation: source_projection::native_project_target::NativeProjectReceipt,
     dependency_origin: NamedSourceOrigin,
     #[facet(proxy = JsonPath)]
     sources_archive: PathBuf,
@@ -27,51 +27,38 @@ pub(crate) struct NamedSourceOutputReport {
     source_provider_admission: String,
 }
 
-pub(crate) fn preflight_named_source_output_recipe(
+pub(crate) fn preflight_named_source_output_target(
     target: &str,
     minecraft: &str,
-    recipe: &str,
 ) -> eyre::Result<()> {
     eyre::ensure!(
         cfg!(target_os = "linux"),
         "released durable source views currently require Linux"
     );
-    eyre::ensure!(
-        preflight_named_neoform_recipe(target, minecraft, recipe)?
-            || (target == minecraft
-                && ["1.19.2", "1.19.4", "1.20", "1.20.1"].contains(&target)
-                && recipe == format!("sfm:released-native-inputs/4.34.0/{target}@1")),
-        "released source outputs require an exact reviewed NeoForm or MCP/Forge recipe"
-    );
+    source_projection::native_project_target::development_native_loader(target, minecraft)?;
     Ok(())
 }
 
 pub(crate) fn validate_named_source_output_project(
-    project: &source_projection::frozen_recipe_project::FrozenRecipeProject,
+    project: &CatalogOwnedProject,
 ) -> eyre::Result<()> {
-    // This is intentionally a separate operation, not an exception to the
-    // Compile/Jar-only generic build guard or a loader-dispatch workaround.
     let receipt = project.receipt();
-    preflight_named_source_output_recipe(
-        &receipt.ownership.target_id,
-        &receipt.ownership.minecraft_version,
-        &receipt.released_inputs.recipe_id,
-    )?;
+    preflight_named_source_output_target(&receipt.target_id, &receipt.minecraft_version)?;
     eyre::ensure!(
-        project.project().receipt().environment
+        receipt.environment
             == source_projection::projection_environment::ProjectionEnvironment::Release,
         "released source view requires a released owner"
     );
-    validate_first_named_compile(project)?;
-    project.recheck(false)
+    project.recheck_for_invocation()
 }
 
 pub(crate) fn invoke_named_source_outputs(
-    project: source_projection::frozen_recipe_project::FrozenRecipeProject,
+    project: CatalogOwnedProject,
     options: &NamedCompileOptions,
     layout: SourceOutputLayout,
     cancellation: &CancellationToken,
 ) -> eyre::Result<NamedSourceOutputReport> {
+    use crate::source_projection::native_project_target::NATIVE_DEPENDENCY_PROFILE;
     cancellation.bail_if_cancelled()?;
     validate_named_source_output_project(&project)?;
     eyre::ensure!(
@@ -83,9 +70,7 @@ pub(crate) fn invoke_named_source_outputs(
             && super::local_dependency_cache::environment_allows_reuse(&options.host),
         "released sources require a managed root and no project-build overrides"
     );
-    let identity = BuildProjectIdentity::Catalog {
-        frozen: Arc::new(project),
-    };
+    let identity = prepare_catalog_identity(project, NATIVE_DEPENDENCY_PROFILE)?;
     let owner = selected_named_cache_owner(options, &identity, cancellation)?;
     let planning = NativePlanningOptions {
         cache_home: options.cache_home.clone(),
@@ -106,7 +91,7 @@ pub(crate) fn invoke_named_source_outputs(
     let plan = create_plan_for_project(&planning, &identity, cancellation)?;
     drop(identity);
     validate_named_source_output_project(
-        plan.named_project()
+        plan.catalog_project()
             .ok_or_else(|| eyre::eyre!("released source plan lost its owner"))?,
     )?;
     plan.recheck_named_sdk()?;
@@ -151,9 +136,9 @@ fn named_source_output_report(
     origin: NamedSourceOrigin,
 ) -> eyre::Result<NamedSourceOutputReport> {
     context.bail_if_cancelled()?;
-    let project = context
+    let (project, target) = context
         .plan
-        .named_project()
+        .catalog_owner()
         .ok_or_else(|| eyre::eyre!("source view requires its checked released owner"))?;
     validate_named_source_output_project(project)?;
     context.recheck_compiler_image()?;
@@ -205,10 +190,10 @@ fn named_source_output_report(
     validate_named_source_output_project(project)?;
     context.bail_if_cancelled()?;
     Ok(NamedSourceOutputReport {
-        schema: "sfm:released_native_sources@1".to_owned(),
+        schema: "sfm:released_native_sources@2".to_owned(),
         scope: "verified source view; no SFM javac, package, launch or provider admission"
             .to_owned(),
-        preparation: project.receipt().clone(),
+        preparation: target.receipt.clone(),
         dependency_origin: origin,
         sources_archive: sources.to_path_buf(),
         source_archive_sha256,

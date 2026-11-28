@@ -1,4 +1,4 @@
-{% project_file_if targets.mc_26_1_2 and features.locked_dependency_projection %}
+{% project_file_if targets.mc_26_1_2 %}
 def checkout = settingsDir.toPath().toAbsolutePath()
         .resolve('../../../../../').normalize()
 def projectionParent = checkout.resolve('platform/minecraft/projections')

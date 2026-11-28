@@ -19,7 +19,6 @@ buildscript {
     }
 
     repositories {
-{% if features.locked_dependency_projection %}
         if (sfmMinecraftVersion == '26.1.2'
                 && gradle.startParameter.projectProperties.get('sfmUseRepositoryToolchainData') == 'true') {
             // settings.gradle has checked every pinned input before this buildscript
@@ -41,12 +40,6 @@ buildscript {
             maven { url = 'https://maven.neoforged.net/releases' }
             maven { url = 'https://maven.parchmentmc.org' }
         }
-{% else %}
-        gradlePluginPortal()
-        maven { url = 'https://maven.minecraftforge.net/' }
-        maven { url = 'https://maven.neoforged.net/releases' }
-        maven { url = 'https://maven.parchmentmc.org' }
-{% endif %}
     }
     dependencies {
         sfmPluginClasspathFile
@@ -66,9 +59,7 @@ apply from: "gradle/wrapper.gradle"
 apply from: "gradle/archive-name.gradle"
 apply from: "gradle/java-toolchain.gradle"
 apply from: "gradle/access-transformer.gradle"
-{% if features.locked_dependency_projection %}
 apply from: "gradle/lockfile-features.gradle"
-{% endif %}
 apply from: "gradle/source-excludes.gradle"
 apply from: "gradle/source-sets.gradle"
 apply from: "gradle/run-configurations.gradle"

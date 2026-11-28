@@ -25,7 +25,6 @@ use crate::java_analysis::JavaAnalysisContextOutput;
 use crate::java_analysis::syntax::JAVA_PARSER_FINGERPRINT;
 use crate::source_provider::SourceProviderKind;
 use crate::source_provider::SourceProviderView;
-use crate::toolchain_lockfile_schema::ToolchainLockfileDocument;
 use crate::toolchain_lockfile_schema::parse_document;
 use crate::toolchain_lockfile_schema::version::v3::ArtifactProvenanceV3;
 use crate::toolchain_lockfile_schema::version::v3::ArtifactTreatmentV3;
@@ -141,15 +140,8 @@ fn semantic_platform_version(
 }
 
 fn active_rust_toolchain_features(inventory: &DependencyInventory) -> eyre::Result<Vec<String>> {
-    match parse_document(&inventory.original_input)? {
-        ToolchainLockfileDocument::V4(lockfile) => {
-            active_features_for_profile(&lockfile, DEPENDENCY_SYMBOL_INDEX_TOOLCHAIN_PROFILE)
-        }
-        ToolchainLockfileDocument::V3(_) => Ok(Vec::new()),
-        ToolchainLockfileDocument::V1(_) | ToolchainLockfileDocument::V2 { .. } => eyre::bail!(
-            "dependency symbol index projection requires a schema-v3 or schema-v4 lockfile"
-        ),
-    }
+    let lockfile = parse_document(&inventory.original_input)?.into_v4();
+    active_features_for_profile(&lockfile, DEPENDENCY_SYMBOL_INDEX_TOOLCHAIN_PROFILE)
 }
 
 fn active_features_for_profile(
@@ -637,18 +629,34 @@ mod tests {
     }
 
     #[test]
-    fn dependency_index_projection_inputs_explicitly_use_no_features_for_v3() {
-        let mut inventory = fixture("v3-inputs", " ");
-        inventory.original_input =
-            facet_json::to_string_pretty(&inventory.lockfile).expect("v3 lockfile JSON");
+    fn dependency_index_projection_inputs_explicitly_use_no_features_for_v4_without_features() {
+        let mut inventory = fixture("v4-no-features", " ");
+        let mut lock = crate::toolchain_lockfile_schema::parse_document(&inventory.original_input)
+            .expect("v4 lockfile")
+            .into_v4();
+        lock.features.clear();
+        for profile in &mut lock.profiles {
+            profile.features.clear();
+        }
+        inventory.original_input = lock.to_canonical_json().expect("v4 lockfile JSON");
 
         let inputs = derive_dependency_symbol_index_projection_inputs(
             &inventory,
             &analysis_context(JAVA_PARSER_FINGERPRINT),
         )
-        .expect("derived v3 projection inputs");
+        .expect("derived v4 projection inputs");
 
         assert!(inputs.context.active_features.is_empty());
+
+        inventory.original_input =
+            facet_json::to_string_pretty(&inventory.lockfile).expect("v3 lockfile JSON");
+        assert!(
+            derive_dependency_symbol_index_projection_inputs(
+                &inventory,
+                &analysis_context(JAVA_PARSER_FINGERPRINT),
+            )
+            .is_err()
+        );
     }
 
     #[test]

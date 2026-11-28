@@ -1,6 +1,5 @@
 use super::ExpectedPaths;
 use super::expected_paths;
-use super::prior_schema_direct_paths;
 use super::unavailable_lock_reason;
 use crate::branch_targets::WorktreeTarget;
 use crate::dependency_inventory::DependencyInventory;
@@ -48,14 +47,6 @@ impl CacheOwnerClaims {
                     .push(format!("catalog {key}: lock unavailable"));
                 continue;
             }
-            if let Some(paths) = prior_schema_direct_paths(&lock, cache)? {
-                self.paths.direct.extend(paths);
-                self.prior_schema_direct_count += 1;
-                self.unknown.push(format!(
-                "catalog {key}: prior schema 2 direct paths counted; derived resources and consumers unknown"
-            ));
-                continue;
-            }
             match DependencyInventory::load_project(&project, cache.clone()) {
                 Ok(inventory) => {
                     self.paths.extend(expected_paths(&inventory)?);
@@ -63,7 +54,7 @@ impl CacheOwnerClaims {
                 }
                 Err(error) => self.unknown.push(format!(
                     "catalog {key}: {}",
-                    unavailable_lock_reason(&lock, &error)
+                    unavailable_lock_reason(&error)
                 )),
             }
         }

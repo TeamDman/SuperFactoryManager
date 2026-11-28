@@ -18,7 +18,6 @@ use super::ResolutionConfidence;
 use crate::cancellation::CancellationToken;
 use crate::jar_build::hash::ContentHash;
 use crate::jar_build::hash::ContentHashAlgorithm;
-use crate::toolchain_lockfile_schema::ToolchainLockfileDocument;
 use crate::toolchain_lockfile_schema::parse_document;
 use crate::toolchain_lockfile_schema::version::v3::ArtifactLockfileV3;
 use eyre::Context as _;
@@ -244,25 +243,8 @@ struct GeneratedJarPin {
 // validation before selecting already-pinned JARs. Generated Gradle projects
 // must not inherit the Rust profile or inactive feature-owned dependencies.
 fn read_generated_jar_pins(input: &str) -> eyre::Result<Vec<GeneratedJarPin>> {
-    let pins = match parse_document(input)? {
-        ToolchainLockfileDocument::V2 { lockfile, .. } => lockfile
-            .artifacts
-            .into_iter()
-            .map(|artifact| GeneratedJarPin {
-                coordinate: artifact.coordinate,
-                cache_path: artifact.cache_path,
-                hash: artifact.hash,
-            })
-            .collect(),
-        ToolchainLockfileDocument::V3(lockfile) => generated_v3_pins(lockfile),
-        ToolchainLockfileDocument::V4(lockfile) => {
-            generated_v3_pins(lockfile.effective_lockfile("gradle")?)
-        }
-        ToolchainLockfileDocument::V1(_) => eyre::bail!(
-            "generated dependency lookup requires checksum-pinned schema-v2, v3 or v4 project lockfiles"
-        ),
-    };
-    Ok(pins)
+    let lockfile = parse_document(input)?.into_v4();
+    Ok(generated_v3_pins(lockfile.effective_lockfile("gradle")?))
 }
 
 fn generated_v3_pins(lockfile: ArtifactLockfileV3) -> Vec<GeneratedJarPin> {
@@ -592,20 +574,30 @@ mod tests {
         let v3 = modern_fixture(platform_hash, external_hash);
         v3.validate()?;
         let v4 = lock_v4::ArtifactLockfileV4::from_v3(v3.clone());
-        for input in [facet_json::to_string(&v3)?, v4.to_canonical_json()?] {
-            let lock = project.join("sfm-toolchain.lock.json");
-            std::fs::write(&lock, &input)?;
-            let scan = scan_generated_dependency_type(
+        let lock = project.join("sfm-toolchain.lock.json");
+        std::fs::write(&lock, facet_json::to_string(&v3)?)?;
+        assert!(
+            scan_generated_dependency_type(
                 &project,
                 &cache,
                 "example.External",
                 &CancellationToken::new(),
-            )?;
-            assert!(scan.complete);
-            assert_eq!(scan.body.definitions.len(), 1);
-            assert!(scan.body.diagnostics.is_empty());
-            assert_eq!(std::fs::read_to_string(&lock)?, input);
-        }
+            )
+            .is_err(),
+            "legacy schema-3 lockfiles must be rejected"
+        );
+        let input = v4.to_canonical_json()?;
+        std::fs::write(&lock, &input)?;
+        let scan = scan_generated_dependency_type(
+            &project,
+            &cache,
+            "example.External",
+            &CancellationToken::new(),
+        )?;
+        assert!(scan.complete);
+        assert_eq!(scan.body.definitions.len(), 1);
+        assert!(scan.body.diagnostics.is_empty());
+        assert_eq!(std::fs::read_to_string(&lock)?, input);
         let library = cache.join("minecraft-toolchain/maven/fixture/library.jar");
         std::fs::write(&library, &platform)?;
         let scan = scan_generated_dependency_type(
@@ -961,7 +953,7 @@ mod tests {
 
     fn write_lock(root: &Path, version: &str, hash: ContentHash) {
         let input = format!(
-            r#"{{"schema_version":2,"minecraft_version":"{version}","maven_cache_dir":"$sfm-cache/maven","allow_local_artifact_cache":false,"repositories":[],"dependencies":[],"artifacts":[{{"coordinate":"example:library:1","source":"remote-maven","repository":null,"url":null,"cache_path":"$sfm-cache/maven/example/library.jar","original_path":null,"source_relative_path":null,"source_git":null,"source_build":null,"hash":"{hash}","weak":null}}]}}"#
+            r#"{{"schema_version":4,"platform":{{"minecraft_dependency":"minecraft","loader_dependency":"loader"}},"policy":{{"allow_local_artifact_cache":false}},"repositories":[{{"id":"fixture","url":"https://repo.example/"}}],"features":[],"profiles":[{{"id":"gradle","features":[]}},{{"id":"rust-toolchain","features":[]}}],"dependencies":[{{"id":"minecraft","kind":"minecraft","role":"platform","components":[{{"id":"main","declaration":{{"acquisition":{{"toolchain":{{"kind":"minecraft","requested_version":"{version}"}}}},"scopes":["compile"],"artifact_treatment":"plain","data_run_policy":"include"}},"derived_checks":{{"artifact_id":"mc","expected_hash":"{hash}","cache_path":"$sfm-cache/minecraft/versions/{version}/version.json"}},"source_providers":[]}}]}},{{"id":"loader","kind":"loader","role":"platform","components":[{{"id":"main","declaration":{{"acquisition":{{"toolchain":{{"kind":"loader","requested_version":"1"}}}},"scopes":["compile"],"artifact_treatment":"plain","data_run_policy":"include"}},"derived_checks":{{"artifact_id":"library","resolved_coordinate":"example:library:1","expected_hash":"{hash}","cache_path":"$sfm-cache/maven/example/library.jar"}},"source_providers":[]}}]}}],"artifacts":[{{"id":"mc","owner":{{"dependency_id":"minecraft","component_id":"main"}},"purposes":["build"],"hash":"{hash}","cache_path":"$sfm-cache/minecraft/versions/{version}/version.json","provenance":"remote-http"}},{{"id":"library","owner":{{"dependency_id":"loader","component_id":"main"}},"purposes":["build"],"coordinate":"example:library:1","hash":"{hash}","cache_path":"$sfm-cache/maven/example/library.jar","provenance":"remote-maven"}}]}}"#
         );
         std::fs::write(root.join("sfm-toolchain.lock.json"), input).unwrap();
     }

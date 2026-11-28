@@ -87,9 +87,6 @@ pub struct CheckEverythingArgs {
     /// Exact `GameTest` selector. Unbounded visual/extended selection is refused.
     #[facet(default = "*", args::named)]
     pub headless_filter: String,
-    /// Exact retained-input recipe for one historical plain projection.
-    #[facet(default, args::named)]
-    pub released_recipe: Option<String>,
     /// Minimum free bytes on the projection drive before a mutable stage.
     #[facet(default = 2_000_000_000, args::named)]
     pub min_free_bytes: u64,
@@ -162,7 +159,6 @@ struct Manifest {
     output_name: Option<String>,
     published_inventory: Option<String>,
     headless_filter: String,
-    released_recipe: Option<String>,
     state_root: String,
     fresh: bool,
 }
@@ -271,7 +267,7 @@ impl<'a> TargetPipeline<'a> {
                         ctx.inputs.snapshot()?,
                         self.key,
                         build_options(ctx, self.key)?,
-                        !ctx.fresh && ctx.recipe.is_none(),
+                        !ctx.fresh,
                         cancel,
                     )
                 })()
@@ -292,7 +288,6 @@ struct ContextState<'a> {
     filter: String,
     junit_filter: Option<String>,
     output_name: Option<String>,
-    recipe: Option<String>,
     java_home: Option<PathBuf>,
     cache_root: Option<PathBuf>,
     min_free_bytes: u64,
@@ -380,12 +375,6 @@ impl CheckEverythingArgs {
             &catalog.catalog.0,
             selection_pattern(&self.projection, mode)?,
         )?;
-        if self.released_recipe.is_some() {
-            ensure!(
-                selected.len() == 1 && is_plain(&selected[0]),
-                "--released-recipe requires one exact historical plain projection"
-            );
-        }
         let stages = selected_stages(&self.stage, mode)?;
         ensure!(self.build_workers > 0, "--build-workers must be positive");
         let build_workers = self.build_workers.min(selected.len());
@@ -469,7 +458,6 @@ impl CheckEverythingArgs {
                     .to_string()
             }),
             headless_filter: self.headless_filter.clone(),
-            released_recipe: self.released_recipe.clone(),
             state_root: state_root.display().to_string(),
             fresh: self.fresh,
         };
@@ -533,7 +521,6 @@ impl CheckEverythingArgs {
             filter: self.headless_filter,
             junit_filter: self.junit_filter,
             output_name: self.output_name,
-            recipe: self.released_recipe,
             java_home: self.java_home.map(|path| invocation_dir.join(path)),
             cache_root: self.cache_root.map(|path| invocation_dir.join(path)),
             min_free_bytes: self.min_free_bytes,
@@ -774,7 +761,7 @@ fn run_target_stages(
         .collect();
     let mut rows = Vec::with_capacity(stages.len());
     let mut prerequisite = (!checked).then_some("source check did not pass");
-    let candidate = ctx.output_name.is_some() && ctx.recipe.is_none();
+    let candidate = ctx.output_name.is_some();
     let mut allow_shared = true;
     while rows.len() < stages.len() {
         let remaining = &stages[rows.len()..];
@@ -798,9 +785,6 @@ fn run_target_stages(
         {
             let mut pending = Vec::new();
             let shared = target.native(ctx, cancellation).and_then(|native| {
-                if stage == Stage::Compile && native.admitted_compile_eligible() {
-                    return Ok(());
-                }
                 let output = ctx
                     .output_name
                     .as_deref()
@@ -1005,9 +989,6 @@ fn execute_one(
         writeln!(log, "{detail}")?;
     }
     let mut inputs = BTreeMap::from([("stage".to_owned(), stage.label().to_owned())]);
-    if let Some(recipe) = &ctx.recipe {
-        inputs.insert("recipe".to_owned(), recipe.clone());
-    }
     if let Some(name) = ctx.output_name.as_ref().filter(|_| stage == Stage::Jar) {
         inputs.insert("output_name".to_owned(), name.clone());
     }
@@ -1050,9 +1031,8 @@ fn stage_preflight(ctx: &ContextState<'_>, key: &str, project: &Path, stage: Sta
     ensure!(
         !matches!(stage, Stage::Compile | Stage::Jar)
             || !is_plain(key)
-            || ctx.recipe.is_some()
             || ctx.output_name.is_some(),
-        "use --output-name for a catalog candidate JAR or --released-recipe for a historical reconstruction"
+        "use --output-name for a catalog candidate JAR"
     );
     ensure!(
         stage != Stage::Headless
@@ -1174,7 +1154,7 @@ fn invoke_stage(
             )?;
             return Ok((CliOutput::facet("JUnit passed"), None));
         }
-        Stage::Compile if ctx.output_name.is_some() && ctx.recipe.is_none() => {
+        Stage::Compile if ctx.output_name.is_some() => {
             native(
                 ProjectionOperation::Test(&RunTestOptions {
                     authority: ctx.junit_authority(cancellation)?,
@@ -1186,7 +1166,7 @@ fn invoke_stage(
             )?;
             return Ok((CliOutput::facet("Compilation passed"), None));
         }
-        Stage::Jar if ctx.output_name.is_some() && ctx.recipe.is_none() => {
+        Stage::Jar if ctx.output_name.is_some() => {
             let name = ctx
                 .output_name
                 .as_ref()
@@ -1204,8 +1184,7 @@ fn invoke_stage(
         Stage::Compile | Stage::Jar => {
             let args = CoreProjectCompileArgs {
                 project: selection,
-                released_recipe: ctx.recipe.clone(),
-                dependency_profile: ctx.recipe.is_none().then(|| "rust-toolchain".to_owned()),
+                dependency_profile: Some("rust-toolchain".to_owned()),
                 java_home: ctx.java_home.clone(),
                 cache_root: ctx.cache_root.clone(),
                 isolated_project_cache: None,

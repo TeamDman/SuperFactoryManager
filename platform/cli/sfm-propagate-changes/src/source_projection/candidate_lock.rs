@@ -443,10 +443,7 @@ fn verify_profiled_production_task(
         "profiled 1.19.2 candidate must own its toolchain lockfile"
     );
     let bytes = read_regular(root, "sfm-toolchain.lock.json")?;
-    let document = parse_document(from_utf8(&bytes)?)?;
-    let ToolchainLockfileDocument::V4(lockfile) = document else {
-        eyre::bail!("profiled 1.19.2 candidate requires a v4 toolchain lockfile");
-    };
+    let lockfile = parse_document(from_utf8(&bytes)?)?.into_v4();
     let effective = lockfile.effective_lockfile(&target.gradle_profile)?;
     let has_bundle = effective
         .dependencies
@@ -1672,9 +1669,7 @@ pub(crate) mod tests {
             "../../../../minecraft/sfm-toolchain.lock.json"
         ))
         .unwrap();
-        let ToolchainLockfileDocument::V4(mut lockfile) = document else {
-            panic!("fixture must use a v4 toolchain lockfile");
-        };
+        let mut lockfile = document.into_v4();
         for dependency in &mut lockfile.dependencies {
             for component in &mut dependency.components {
                 component

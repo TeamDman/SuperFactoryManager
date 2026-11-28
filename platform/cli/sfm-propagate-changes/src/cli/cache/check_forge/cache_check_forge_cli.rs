@@ -35,7 +35,6 @@ impl CacheCheckForgeArgs {
         self.project.resolve_root(dir.as_path())?;
         let args = CoreProjectCompileArgs {
             project: self.project,
-            released_recipe: None,
             dependency_profile: Some(NATIVE_DEPENDENCY_PROFILE.to_owned()),
             java_home: self.java_home,
             cache_root: self.cache_root,

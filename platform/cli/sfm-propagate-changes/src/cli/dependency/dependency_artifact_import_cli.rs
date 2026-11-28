@@ -123,11 +123,7 @@ fn checked_development_lock(
     );
     let receipt = project.receipt();
     let catalog = CoreCatalog::load(&repo_root, &repo_root)?;
-    let key_selects_pin = |features: &[String]| {
-        ["developer_tools", "locked_dependency_projection"]
-            .iter()
-            .all(|name| features.iter().any(|f| f == name))
-    };
+    let key_selects_pin = |features: &[String]| features.iter().any(|f| f == "developer_tools");
     ensure!(
         key_selects_pin(&catalog.catalog.entry(&key)?.features),
         "manual pin updates require the locked development tools"
@@ -252,11 +248,7 @@ fn repin_source_build(
     {
         return Ok(report);
     }
-    let ToolchainLockfileDocument::V4(mut updated_document) =
-        parse_document(&inventory.original_input)?
-    else {
-        eyre::bail!("development authored lock update requires schema 4");
-    };
+    let mut updated_document = parse_document(&inventory.original_input)?.into_v4();
     update_source_build_entry(
         &mut updated_document.dependencies,
         &mut updated_document.artifacts,
@@ -354,7 +346,7 @@ fn update_lock_template(
     use std::fmt::Write as _;
 
     let guard = format!(
-        "{{% if targets.mc_{} and features.developer_tools and features.locked_dependency_projection %}}\n",
+        "{{% if targets.mc_{} and features.developer_tools %}}\n",
         target.replace('.', "_")
     );
     let old_lines: Vec<_> = old.split_inclusive('\n').collect();
@@ -848,10 +840,7 @@ mod tests {
     #[test]
     fn new_receipt_updates_only_one_authored_component_and_keeps_old_bytes_addressable() {
         let (_temp, inventory, _args) = fixture();
-        let mut document = match parse_document(&inventory.original_input).unwrap() {
-            ToolchainLockfileDocument::V4(document) => document,
-            _ => panic!("expected authored schema 4"),
-        };
+        let mut document = parse_document(&inventory.original_input).unwrap().into_v4();
         let old_api = document
             .dependencies
             .iter()
@@ -888,10 +877,7 @@ mod tests {
         )
         .unwrap();
         let encoded = document.to_canonical_json().unwrap();
-        let reparsed = match parse_document(&encoded).unwrap() {
-            ToolchainLockfileDocument::V4(document) => document,
-            _ => panic!("expected updated schema 4"),
-        };
+        let reparsed = parse_document(&encoded).unwrap().into_v4();
         let mekanism = reparsed
             .dependencies
             .iter()
@@ -941,11 +927,7 @@ mod tests {
             environment: "dev".into(),
             projection_key: "dev".into(),
             targets: [("mc_26_1_2".into(), true)].into(),
-            features: [
-                ("developer_tools".into(), true),
-                ("locked_dependency_projection".into(), true),
-            ]
-            .into(),
+            features: [("developer_tools".into(), true)].into(),
         };
         let old = "{\n  \"pin\": \"old\"\n}\n";
         let new = old.replace("old", "new");

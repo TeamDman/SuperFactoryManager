@@ -14,13 +14,10 @@ use super::nfrt_requests::NfrtRequestCatalog;
 use crate::jar_build::MinecraftToolchainEnvironment;
 use crate::jdk::ResolvedJava;
 use crate::source_projection;
-use crate::source_projection::frozen_recipe_project::FrozenRecipeProject;
 use crate::source_projection::nfrt_child_identity_supplement::NfrtChildIdentitySupplement;
 use crate::source_projection::nfrt_child_identity_supplement::NfrtChildRequest;
 use crate::source_projection::nfrt_project_owner::NfrtProjectOwner;
-use crate::source_projection::prepared_dependency_inputs::FrozenRuntimeRoot;
 use crate::source_projection::provenance::sha256;
-use crate::source_projection::released_native_inputs::ReleasedPreparedDependency;
 use eyre::Result;
 use eyre::ensure;
 use facet::Facet;
@@ -29,51 +26,41 @@ use std::collections::BTreeSet;
 use std::io::Cursor;
 use std::io::Read;
 use std::iter::once;
-use std::path::Path;
 use std::result::Result as StdResult;
 use std::str::from_utf8;
 use std::sync::Arc;
 
-#[cfg(test)]
-const INVENTORY: &str =
-    include_str!("../../../../../docs/tasks/sfm-core-named-nfrt-compile-review.json");
-#[cfg(test)]
-const INVENTORY_SHA256: &str =
-    "sha256:8a309479fadc1f1580a98e9269263689efb4294fb98055d64ae8751c34e33e1d";
 const NFRT: &str = "net.neoforged:neoform-runtime:2.0.19:all";
-const BUILD_CONFIGURATION_PATH: &str = "platform/minecraft/build-configuration/nfrt.json";
 const MAX_CONTRACT_BYTES: usize = 4 * 1024 * 1024;
 const MAX_TOTAL_INPUT_BYTES: usize = 1024 * 1024 * 1024;
 const MAX_INPUTS: usize = 8192;
 
-#[cfg(test)]
-#[derive(Debug, Facet)]
-struct ReviewedInventory {
-    targets: Vec<ReviewedTarget>,
+#[derive(Clone, Debug, Eq, Facet, PartialEq)]
+pub struct NfrtBundlePolicy {
+    pub accepted_version_range: String,
+    pub artifact_version: String,
+    pub is_obfuscated: bool,
 }
 
-#[derive(Debug, Facet)]
-struct BuildConfiguration {
-    schema: String,
-    targets: Vec<ReviewedTarget>,
+#[derive(Clone, Debug, Eq, Facet, PartialEq)]
+pub struct NfrtDependencyRow {
+    pub original_dependency_index: Option<usize>,
+    pub configuration: String,
+    pub requested_coordinate: String,
+    pub resolved_coordinate: String,
+    pub artifact_index: usize,
+    pub artifact_hash: String,
+    pub artifact_treatment: String,
+    pub data_run_policy: String,
+    pub bundle: Option<NfrtBundlePolicy>,
 }
 
-#[derive(Debug, Facet)]
-struct ReviewedTarget {
-    target: String,
-    minecraft_version: String,
-    recipe_id: String,
-    compiler_release: u16,
-    minimum_tool_jvm: u16,
-    parents: Vec<ReviewedParent>,
-    requested_functions_in_original_property_order: BTreeMap<String, ReviewedFunction>,
-    joined_steps_in_original_order: Vec<facet_value::Value>,
-    selected_source_tool_coordinates_in_inventory_order: Vec<String>,
-}
-
-#[derive(Debug, Facet)]
-struct ReviewedParent {
-    coordinate: String,
+#[derive(Clone, Debug, Eq, Facet, PartialEq)]
+pub struct NfrtRuntimeRoot {
+    pub prepared_dependency_index: usize,
+    pub original_dependency_index: Option<usize>,
+    pub configuration: String,
+    pub resolved_coordinate: String,
 }
 
 #[derive(Debug, Facet)]
@@ -86,13 +73,21 @@ struct NeoformSourceLibraries {
     libraries: BTreeMap<String, Vec<String>>,
 }
 
+#[derive(Debug, Facet)]
+struct NeoformRecipeConfig {
+    steps: BTreeMap<String, Vec<facet_value::Value>>,
+    functions: BTreeMap<String, ReviewedFunction>,
+}
+
 #[derive(Clone, Debug, Eq, Facet, PartialEq)]
 struct ReviewedFunction {
     #[facet(default)]
     version: Option<String>,
     #[facet(default)]
     classpath: Option<Vec<String>>,
+    #[facet(default)]
     args: Vec<String>,
+    #[facet(default)]
     jvmargs: Vec<String>,
     #[facet(default)]
     main_class: Option<String>,
@@ -164,9 +159,9 @@ pub struct NamedNfrtInvocationInput {
     pub java_trust_sha256: Option<String>,
     pub functions: Vec<NfrtFunctionExport>,
     pub joined_steps_json: Vec<String>,
-    pub ordered_dependency_rows: Vec<ReleasedPreparedDependency>,
-    pub ordered_runtime_roots: Vec<FrozenRuntimeRoot>,
-    pub ordered_transitive_runtime_rows: Vec<ReleasedPreparedDependency>,
+    pub ordered_dependency_rows: Vec<NfrtDependencyRow>,
+    pub ordered_runtime_roots: Vec<NfrtRuntimeRoot>,
+    pub ordered_transitive_runtime_rows: Vec<NfrtDependencyRow>,
     pub inputs: Vec<NfrtInputSnapshotExport>,
     pub required_clean_environment_names: Vec<String>,
     pub fresh_work_root_required: bool,
@@ -329,10 +324,10 @@ fn external_java_trust_is_bound_to_contract_and_rechecked() -> Result<()> {
 }
 
 impl NfrtExportPlan {
-    /// Prepare a genuine development transfer, not a relabelled release recipe.
+    /// Prepare a unified schema-4 NeoForm transfer for either release or dev projections.
     #[expect(
         clippy::too_many_lines,
-        reason = "Bind every development source, profile, tool and dependency role before publishing a transfer."
+        reason = "Bind every source, profile, tool and dependency role before publishing a transfer."
     )]
     pub(crate) fn prepare_development(
         project: &source_projection::nfrt_project_owner::DevelopmentNfrtSourceOwner<'_>,
@@ -345,15 +340,12 @@ impl NfrtExportPlan {
         invocation_id: &str,
         refresh: bool,
     ) -> Result<Self> {
-        ensure!(
-            !refresh,
-            "development NFRT exporter refuses refresh before effects"
-        );
+        ensure!(!refresh, "NFRT exporter refuses refresh before effects");
         validate_invocation_id(invocation_id)?;
         dependencies.recheck_source(project)?;
         let source = dependencies.receipt();
         let child = supplement.receipt();
-        let target = configured_target(project.project().repo_root(), &source.target_id)?;
+        let toolchain = supplement.toolchain();
         ensure!(
             child.source_lock_sha256 == source.source_lock_sha256
                 && child.original_request_catalog_identity == source.request_catalog_identity
@@ -362,26 +354,17 @@ impl NfrtExportPlan {
                 && child.recipe_id
                     == format!("sfm:development-native-inputs/{}@1", source.target_id)
                 && child.compiler_release == project.target().receipt.java_major
-                && child.compiler_release == target.compiler_release
-                && child.minimum_tool_jvm == target.minimum_tool_jvm
+                && child.compiler_release == toolchain.compiler_release
+                && child.minimum_tool_jvm == toolchain.minimum_tool_jvm
                 && child.original_lock_immutable,
-            "development NFRT exporter lost exact source/profile/supplement binding"
+            "NFRT exporter lost exact source/profile/supplement binding"
         );
-        let functions = function_exports(&target, supplement)?;
         let tool_sdk = sdk_transfer(
             selected_java,
             selected_executable_bytes,
             child.minimum_tool_jvm,
         )?;
         let mut children = supplement.source_requests(false)?;
-        ensure!(
-            children
-                .iter()
-                .map(|request| request.coordinate().to_owned())
-                .collect::<Vec<_>>()
-                == target.selected_source_tool_coordinates_in_inventory_order,
-            "development source tools changed order"
-        );
         children.extend(supplement.source_library_requests(false)?);
         let roles =
             super::engine::development_nfrt_dependency_rows(dependencies.effective_profile())?;
@@ -397,7 +380,7 @@ impl NfrtExportPlan {
                         | "gametestRuntimeOnly"
                 )
             })
-            .map(|(index, row)| FrozenRuntimeRoot {
+            .map(|(index, row)| NfrtRuntimeRoot {
                 prepared_dependency_index: index,
                 original_dependency_index: None,
                 configuration: row.configuration.clone(),
@@ -409,19 +392,22 @@ impl NfrtExportPlan {
             .filter(|row| row.configuration == "transitiveRuntime")
             .cloned()
             .collect();
-        let parent_coordinates = once(NFRT.to_owned())
-            .chain(
-                target
-                    .parents
-                    .iter()
-                    .map(|parent| parent.coordinate.clone()),
-            )
-            .collect::<Vec<_>>();
-        let userdev = target
+        let mut parent_coordinates = Vec::new();
+        for coordinate in once(NFRT.to_owned()).chain(
+            toolchain
+                .parents
+                .iter()
+                .map(|parent| parent.coordinate.clone()),
+        ) {
+            if !parent_coordinates.contains(&coordinate) {
+                parent_coordinates.push(coordinate);
+            }
+        }
+        let userdev = toolchain
             .parents
             .iter()
             .find(|parent| parent.coordinate.ends_with(":userdev"))
-            .ok_or_else(|| eyre::eyre!("development target has no exact userdev parent"))?;
+            .ok_or_else(|| eyre::eyre!("NeoForm target has no exact userdev parent"))?;
         let loader = userdev
             .coordinate
             .strip_suffix(":userdev")
@@ -433,7 +419,7 @@ impl NfrtExportPlan {
             .url
             .clone()
             .ok_or_else(|| eyre::eyre!("Selected Minecraft version pin has no URL"))?;
-        let original = NfrtRequestCatalog::Development(Arc::clone(dependencies));
+        let original = NfrtRequestCatalog::new(Arc::clone(dependencies));
         let mut originals = Vec::new();
         let mut seen = BTreeSet::new();
         for coordinate in parent_coordinates
@@ -456,7 +442,7 @@ impl NfrtExportPlan {
             schema: "sfm:named_nfrt_invocation_input@1".to_owned(),
             invocation_id: invocation_id.to_owned(),
             projection_key: project.project().receipt().projection_key.clone(),
-            environment: "dev".to_owned(),
+            environment: project.project().receipt().environment.as_str().to_owned(),
             target_id: source.target_id.clone(),
             minecraft_version: source.minecraft_version.clone(),
             recipe_id: child.recipe_id.clone(),
@@ -469,12 +455,9 @@ impl NfrtExportPlan {
             minimum_tool_jvm: child.minimum_tool_jvm,
             tool_sdk,
             java_trust_sha256: None,
-            functions,
-            joined_steps_json: target
-                .joined_steps_in_original_order
-                .iter()
-                .map(facet_json::to_string)
-                .collect::<StdResult<Vec<_>, _>>()?,
+            // Populated from the authenticated NeoForm config.json during export_supplied_bytes.
+            functions: Vec::new(),
+            joined_steps_json: Vec::new(),
             ordered_dependency_rows: roles,
             ordered_runtime_roots: roots,
             ordered_transitive_runtime_rows: runtime,
@@ -510,176 +493,6 @@ impl NfrtExportPlan {
             children,
             parent_coordinates,
             version_json_url,
-        })
-    }
-
-    /// Prepare only exact catalog/recipe/supplement inputs. No filesystem work.
-    ///
-    /// # Errors
-    /// Refuses refresh, cross-recipe input, changed frozen function classpaths,
-    /// unsupported compiler/tool combinations or unbounded JVM declarations.
-    #[expect(
-        clippy::too_many_lines,
-        reason = "Keep frozen recipe, SDK and invocation preparation checks in one admission boundary."
-    )]
-    pub(crate) fn prepare(
-        project: &FrozenRecipeProject,
-        supplement: &NfrtChildIdentitySupplement,
-        selected_java: &ResolvedJava,
-        selected_executable_bytes: &[u8],
-        invocation_id: &str,
-        refresh: bool,
-    ) -> Result<Self> {
-        ensure!(
-            !refresh,
-            "NFRT exporter refuses refresh before any caller effects"
-        );
-        validate_invocation_id(invocation_id)?;
-        let owner = project.receipt();
-        let original = project.dependencies();
-        let child = supplement.receipt();
-        ensure!(
-            owner.prepared_inputs.request_catalog_identity
-                == child.original_request_catalog_identity
-                && owner.prepared_inputs.target_id == child.target_id
-                && owner.prepared_inputs.minecraft_version == child.minecraft_version
-                && owner.prepared_inputs.recipe_id == child.recipe_id
-                && owner.prepared_inputs.source_lock_sha256 == child.source_lock_sha256
-                && owner.compiler_release == child.compiler_release
-                && owner.tool_jvm_minimum == child.minimum_tool_jvm
-                && owner.immutable_source_lock
-                && child.original_lock_immutable,
-            "NFRT exporter lost the exact project/original/supplement binding"
-        );
-        let target = configured_released_target(
-            project.project().repo_root(),
-            &child.target_id,
-            &child.recipe_id,
-        )?;
-        ensure!(
-            target.minecraft_version == child.minecraft_version
-                && target.recipe_id == child.recipe_id
-                && target.compiler_release == child.compiler_release
-                && target.minimum_tool_jvm == child.minimum_tool_jvm,
-            "NFRT exporter target differs from frozen reviewed source recipe"
-        );
-        let functions = function_exports(&target, supplement)?;
-        let tool_sdk = sdk_transfer(
-            selected_java,
-            selected_executable_bytes,
-            child.minimum_tool_jvm,
-        )?;
-        let mut children = supplement.source_requests(false)?;
-        ensure!(
-            children
-                .iter()
-                .map(|value| value.coordinate().to_owned())
-                .collect::<Vec<_>>()
-                == target.selected_source_tool_coordinates_in_inventory_order,
-            "NFRT exporter reordered source consumer tools"
-        );
-        children.extend(supplement.source_library_requests(false)?);
-        let parent_coordinates = once(NFRT.to_owned())
-            .chain(target.parents.iter().map(|value| value.coordinate.clone()))
-            .collect::<Vec<_>>();
-        let mut originals = Vec::new();
-        let mut seen = BTreeSet::new();
-        // Userdev transforms consume these original pinned archives even when
-        // they are neither dependency rows nor recipe-parent proof inputs.
-        let userdev_archives = ["sources", "universal"]
-            .map(|classifier| format!("{}:{classifier}", owner.released_inputs.loader_coordinate));
-        for coordinate in parent_coordinates
-            .iter()
-            .chain(userdev_archives.iter())
-            .map(String::as_str)
-            .chain(
-                original
-                    .dependencies()
-                    .iter()
-                    .map(|row| row.resolved_coordinate.as_str()),
-            )
-        {
-            if seen.insert(coordinate.to_owned()) {
-                originals.push((
-                    format!("original/{coordinate}"),
-                    NfrtArtifactRequest::Released(original.coordinate(coordinate, false)?),
-                ));
-            }
-        }
-        let version_request =
-            original.exact_url(&owner.released_inputs.direct_version_json_url, false)?;
-        originals.push((
-            "version_json".to_owned(),
-            NfrtArtifactRequest::Released(version_request),
-        ));
-        let roots = original.runtime_roots().to_vec();
-        let runtime = original
-            .frozen_runtime_rows_for(&roots, false)?
-            .into_iter()
-            .cloned()
-            .collect();
-        let joined_steps_json = target
-            .joined_steps_in_original_order
-            .iter()
-            .map(facet_json::to_string)
-            .collect::<StdResult<Vec<_>, _>>()?;
-        let input = NamedNfrtInvocationInput {
-            schema: "sfm:named_nfrt_invocation_input@1".to_owned(),
-            invocation_id: invocation_id.to_owned(),
-            projection_key: owner.ownership.projection_key.clone(),
-            environment: owner.ownership.environment.as_str().to_owned(),
-            target_id: child.target_id.clone(),
-            minecraft_version: child.minecraft_version.clone(),
-            recipe_id: child.recipe_id.clone(),
-            preparation_identity: owner.preparation_identity()?,
-            source_lock_sha256: child.source_lock_sha256.clone(),
-            original_request_catalog_identity: child.original_request_catalog_identity.clone(),
-            supplement_identity: child.supplement_identity.clone(),
-            supplement_sha256: child.supplement_sha256.clone(),
-            compiler_release: child.compiler_release,
-            minimum_tool_jvm: child.minimum_tool_jvm,
-            tool_sdk,
-            java_trust_sha256: None,
-            functions,
-            joined_steps_json,
-            ordered_dependency_rows: original.dependencies().to_vec(),
-            ordered_runtime_roots: roots,
-            ordered_transitive_runtime_rows: runtime,
-            inputs: Vec::new(),
-            required_clean_environment_names: [
-                "JAVA_TOOL_OPTIONS",
-                "JDK_JAVA_OPTIONS",
-                "JDK_JAVAC_OPTIONS",
-                "CLASSPATH",
-            ]
-            .map(str::to_owned)
-            .to_vec(),
-            fresh_work_root_required: true,
-            intermediate_cache_restore: false,
-            intermediate_cache_persistence: false,
-            launcher_probing: false,
-            os_filesystem_attested: false,
-            native_execution_enabled: false,
-            unresolved_execution_gates: [
-                "source_ownership_and_raw_13_role_recheck_before_effects",
-                "fresh_create_new_invocation_and_reparse_safe_immutable_file_snapshots",
-                "selected_sdk_actual_path_archive_and_executable_recheck",
-                "authenticated_library_name_to_java_contract_binding",
-                "fresh_producer_graph_object_and_completed_output_receipts",
-                "reviewed_child_network_boundary",
-                "named_java_contract_parser_and_engine_wiring",
-            ]
-            .map(str::to_owned)
-            .to_vec(),
-        };
-        Ok(Self {
-            input,
-            original: NfrtRequestCatalog::Released(Arc::clone(original)),
-            supplement: supplement.clone(),
-            originals,
-            children,
-            parent_coordinates,
-            version_json_url: owner.released_inputs.direct_version_json_url.clone(),
         })
     }
 
@@ -989,6 +802,9 @@ impl NfrtExportPlan {
             authenticated.verify_child_bytes(request, &minecraft_children[request.url()])?;
         }
         let mut receipt = self.input.clone();
+        let (functions, joined_steps_json) = self.extract_neoform_config(supplied)?;
+        receipt.functions = functions;
+        receipt.joined_steps_json = joined_steps_json;
         let mut snapshots = Vec::new();
         for (key, request) in &originals {
             add_snapshot(
@@ -1045,6 +861,48 @@ impl NfrtExportPlan {
             java_trust: None,
         })
     }
+
+    fn extract_neoform_config(
+        &self,
+        supplied: &BTreeMap<String, Vec<u8>>,
+    ) -> Result<(Vec<NfrtFunctionExport>, Vec<String>)> {
+        let recipe_parents = self
+            .originals
+            .iter()
+            .filter(|(_, request)| {
+                request.resolved_coordinate().is_some_and(|value| {
+                    value.starts_with("net.neoforged:neoform:") && value.ends_with("@zip")
+                })
+            })
+            .collect::<Vec<_>>();
+        ensure!(
+            recipe_parents.len() == 1,
+            "expected one original NeoForm source parent"
+        );
+        let (recipe_key, _) = recipe_parents[0];
+        let recipe_raw = supplied
+            .get(recipe_key)
+            .ok_or_else(|| eyre::eyre!("missing original NeoForm parent"))?;
+        let config_bytes = bounded_source_config(recipe_raw)?;
+        parse_neoform_recipe_config(&config_bytes, &self.supplement)
+    }
+}
+
+fn parse_neoform_recipe_config(
+    config_bytes: &[u8],
+    supplement: &NfrtChildIdentitySupplement,
+) -> Result<(Vec<NfrtFunctionExport>, Vec<String>)> {
+    let config: NeoformRecipeConfig = facet_json::from_str(from_utf8(config_bytes)?)?;
+    let joined = config
+        .steps
+        .get("joined")
+        .ok_or_else(|| eyre::eyre!("NeoForm config.json has no joined step list"))?;
+    let joined_steps_json = joined
+        .iter()
+        .map(facet_json::to_string)
+        .collect::<StdResult<Vec<_>, _>>()?;
+    let functions = function_exports(&config.functions, supplement)?;
+    Ok((functions, joined_steps_json))
 }
 
 /// Resolve the complete bounded closure before acquisition. Report all missing
@@ -1317,177 +1175,27 @@ fn sdk_transfer(java: &ResolvedJava, raw: &[u8], minimum: u16) -> Result<NfrtToo
     })
 }
 
-fn configured_target(root: &Path, target: &str) -> Result<ReviewedTarget> {
-    let bytes = source_projection::core_catalog::read_bounded_catalog_input(
-        root,
-        BUILD_CONFIGURATION_PATH,
-    )?;
-    let document: BuildConfiguration = facet_json::from_str(from_utf8(&bytes)?)?;
-    ensure!(
-        document.schema == "sfm:nfrt_build_configuration@1",
-        "unsupported NFRT build configuration"
-    );
-    let mut targets = document
-        .targets
-        .into_iter()
-        .filter(|row| row.target == target);
-    let selected = targets
-        .next()
-        .ok_or_else(|| eyre::eyre!("no NFRT build configuration for {target}"))?;
-    ensure!(
-        targets.next().is_none(),
-        "duplicate NFRT target configuration: {target}"
-    );
-    Ok(selected)
-}
-
-fn configured_released_target(
-    root: &Path,
-    target: &str,
-    recipe_id: &str,
-) -> Result<ReviewedTarget> {
-    let mut selected = configured_target(root, target)?;
-    if recipe_id == source_projection::released_native_inputs::HISTORICAL_2612_CONSUMER_RECIPE {
-        ensure!(
-            target == "26.1.2"
-                && selected.minecraft_version == target
-                && selected.recipe_id == "sfm:released-native-inputs/4.34.0/26.1.2@1"
-                && selected.compiler_release == 25
-                && selected.minimum_tool_jvm == 25,
-            "historical NFRT recipe requires the reviewed 26.1.2 tools"
-        );
-        selected.recipe_id = recipe_id.to_owned();
-    }
-    ensure!(
-        selected.recipe_id == recipe_id,
-        "NFRT recipe does not match target {target}"
-    );
-    Ok(selected)
-}
-
-#[cfg(test)]
-mod configuration_tests {
-    use super::*;
-
-    fn fixture(version: &str) -> tempfile::TempDir {
-        let root = tempfile::tempdir().unwrap();
-        let path = root.path().join(BUILD_CONFIGURATION_PATH);
-        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-        let json = format!(
-            r#"{{"schema":"sfm:nfrt_build_configuration@1","targets":[{{
-            "target":"example","minecraft_version":"{version}","recipe_id":"example",
-            "source_lock":{{"sha256":"fixture"}},"compiler_release":17,"minimum_tool_jvm":21,
-            "parents":[],"requested_functions_in_original_property_order":{{}},
-            "joined_steps_in_original_order":[],"selected_source_tool_coordinates_in_inventory_order":[]
-        }}]}}"#
-        );
-        std::fs::write(path, json).unwrap();
-        root
-    }
-
-    #[test]
-    fn reads_selected_checkout_without_compiled_repository_data() {
-        let first = fixture("first");
-        let second = fixture("second");
-        assert_eq!(
-            configured_target(first.path(), "example")
-                .unwrap()
-                .minecraft_version,
-            "first"
-        );
-        assert_eq!(
-            configured_target(second.path(), "example")
-                .unwrap()
-                .minecraft_version,
-            "second"
-        );
-        assert!(configured_target(first.path(), "absent").is_err());
-    }
-
-    #[test]
-    fn historical_2612_nfrt_uses_the_same_sealed_tools_with_separate_lock() -> Result<()> {
-        let repository = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .ancestors()
-            .nth(3)
-            .ok_or_else(|| eyre::eyre!("CLI repository missing"))?;
-        let root = tempfile::tempdir()?;
-        {
-            let relative = BUILD_CONFIGURATION_PATH;
-            let destination = root.path().join(relative);
-            std::fs::create_dir_all(destination.parent().expect("configuration has parent"))?;
-            std::fs::copy(repository.join(relative), destination)?;
-        }
-        let recipe =
-            crate::source_projection::released_native_inputs::HISTORICAL_2612_CONSUMER_RECIPE;
-        let historical = configured_released_target(root.path(), "26.1.2", recipe)?;
-        let mut current = configured_target(root.path(), "26.1.2")?;
-        current.recipe_id = historical.recipe_id.clone();
-        assert_eq!(
-            facet_json::to_string(&current)?,
-            facet_json::to_string(&historical)?
-        );
-        assert!(configured_released_target(root.path(), "1.21.1", recipe).is_err());
-        let path = root.path().join(BUILD_CONFIGURATION_PATH);
-        let mut changed = std::fs::read(&path)?;
-        changed.push(b' ');
-        std::fs::write(path, changed)?;
-        configured_released_target(root.path(), "26.1.2", recipe)?;
-        Ok(())
-    }
-
-    #[test]
-    fn refuses_unknown_schema_and_missing_configuration() {
-        let root = fixture("example");
-        let path = root.path().join(BUILD_CONFIGURATION_PATH);
-        let json = std::fs::read_to_string(&path)
-            .unwrap()
-            .replace("sfm:nfrt_build_configuration@1", "unknown");
-        std::fs::write(&path, json).unwrap();
-        assert!(configured_target(root.path(), "example").is_err());
-        std::fs::remove_file(path).unwrap();
-        assert!(configured_target(root.path(), "example").is_err());
-    }
-}
-
-#[cfg(test)]
-fn reviewed_target(target: &str) -> Result<ReviewedTarget> {
-    let document: ReviewedInventory = facet_json::from_str(INVENTORY)?;
-    document
-        .targets
-        .into_iter()
-        .find(|row| row.target == target)
-        .ok_or_else(|| eyre::eyre!("unreviewed named NFRT target"))
-}
-
 fn function_exports(
-    target: &ReviewedTarget,
+    declared: &BTreeMap<String, ReviewedFunction>,
     supplement: &NfrtChildIdentitySupplement,
 ) -> Result<Vec<NfrtFunctionExport>> {
-    let names: &[&str] = if target.target == "26.1.2" {
-        &["preProcessJar", "decompile"]
-    } else {
-        &[
-            "decompile",
-            "merge",
-            "rename",
-            "mergeMappings",
-            "bundleExtractJar",
-        ]
-    };
+    let expected = &supplement.toolchain().function_classpaths;
     ensure!(
-        target.requested_functions_in_original_property_order.len() == names.len(),
-        "frozen function inventory count changed"
+        declared.len() == expected.len(),
+        "NeoForm function inventory count differs from lockfile toolchain"
     );
-    names
+    expected
         .iter()
-        .map(|name| {
-            let function = &target.requested_functions_in_original_property_order[*name];
+        .map(|entry| {
+            let function = declared.get(&entry.node).ok_or_else(|| {
+                eyre::eyre!("NeoForm config.json missing function {}", entry.node)
+            })?;
             let classpath = match (&function.version, &function.classpath) {
                 (Some(version), None) => vec![version.clone()],
                 (None, Some(classpath)) => classpath.clone(),
-                _ => eyre::bail!("ambiguous frozen function classpath"),
+                _ => eyre::bail!("ambiguous NeoForm function classpath"),
             };
-            supplement.function_requests(name, &classpath, false)?;
+            supplement.function_requests(&entry.node, &classpath, false)?;
             ensure!(
                 function.args.len() <= 512
                     && function.jvmargs.len() <= 128
@@ -1496,10 +1204,10 @@ fn function_exports(
                         .iter()
                         .chain(&function.jvmargs)
                         .all(|arg| arg.len() <= 16 * 1024 && !arg.contains('\0')),
-                "frozen tool argument arrays exceed bounded contract"
+                "NeoForm tool argument arrays exceed bounded contract"
             );
             Ok(NfrtFunctionExport {
-                node: (*name).to_owned(),
+                node: entry.node.clone(),
                 classpath,
                 args: function.args.clone(),
                 jvm_args: function.jvmargs.clone(),
@@ -1526,97 +1234,34 @@ fn validate_invocation_id(value: &str) -> Result<()> {
 #[cfg(test)]
 pub(super) mod tests {
     use super::*;
+    use crate::source_projection::catalog_owned_project::CatalogOwnedProject;
     use crate::source_projection::catalog_owned_project::tests::Fixture;
-    use crate::source_projection::core_catalog::CoreCatalog;
-    use crate::source_projection::core_inputs::MAX_CORE_FILE_BYTES;
-    use crate::source_projection::core_inputs::authored_input_selector;
+    use crate::source_projection::core_release_project_role_fixtures::projected_test_lock;
+    use crate::source_projection::development_nfrt_dependencies::DevelopmentNfrtDependencies;
+    use crate::source_projection::native_project_target::NATIVE_DEPENDENCY_PROFILE;
+    use crate::source_projection::nfrt_project_owner::DevelopmentNfrtSourceOwner;
     use crate::source_projection::projection_definition::SUPPORTED_TARGETS;
-    use crate::source_projection::sfm_repo_path::read_bounded_input;
-
-    const RECIPES: &str =
-        include_str!("../../../../../docs/tasks/sfm-core-released-native-adapter-review.json");
-    const RECIPES_SHA256: &str =
-        "sha256:8b927a2b978715a6fc6ae1d0fd828a8a46b729a41a43a54897ca5e6cac313e21";
-
-    #[derive(Facet)]
-    struct FixtureRecipes {
-        targets: Vec<FixtureRecipe>,
-    }
-    #[derive(Facet)]
-    struct FixtureRecipe {
-        target: String,
-        recipe_id: String,
-        source_lock: FixtureInput,
-        role_input_hashes: Vec<FixtureInput>,
-    }
-    #[derive(Facet)]
-    struct FixtureInput {
-        path: String,
-    }
 
     pub(in crate::jar_build) fn project_fixture(
         target: &str,
         environment: &str,
-    ) -> Result<(Fixture, FrozenRecipeProject)> {
-        project_fixture_with_witness_loader(target, environment, |_| Ok(BTreeMap::new()))
-    }
-
-    pub(in crate::jar_build) fn project_fixture_with_witness_loader(
-        target: &str,
-        environment: &str,
-        load: impl FnOnce(
-            &[crate::source_projection::released_native_inputs::ReleasedExactByteRequirement],
-        ) -> Result<BTreeMap<usize, Vec<u8>>>,
-    ) -> Result<(Fixture, FrozenRecipeProject)> {
-        ensure!(
-            sha256(RECIPES.as_bytes()) == RECIPES_SHA256,
-            "recipe fixture changed"
-        );
-        let recipe = facet_json::from_str::<FixtureRecipes>(
-            &crate::source_projection::released_native_inputs::historical_configuration()?,
-        )?
-        .targets
-        .into_iter()
-        .find(|row| row.target == target)
-        .ok_or_else(|| eyre::eyre!("fixture recipe missing"))?;
-        let repository = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .ancestors()
-            .nth(3)
-            .ok_or_else(|| eyre::eyre!("fixture repository missing"))?;
-        let catalog = CoreCatalog::load(repository, repository)?;
+    ) -> Result<(Fixture, CatalogOwnedProject)> {
         let mut fixture = Fixture::new_for_target(target);
-        let configuration_relative =
-            crate::source_projection::released_native_inputs::BUILD_CONFIGURATION_PATH;
-        let configuration_path = fixture.repository().join(configuration_relative);
-        std::fs::create_dir_all(
-            configuration_path
-                .parent()
-                .expect("configuration has a parent"),
+        let raw = projected_test_lock(target, 4);
+        fixture.set_project_file_for(
+            target,
+            "sfm-toolchain.lock.json",
+            "sfm-toolchain.lock.json",
+            raw,
+            false,
         )?;
-        std::fs::copy(repository.join(configuration_relative), &configuration_path)?;
-        let nfrt_configuration_path = fixture.repository().join(BUILD_CONFIGURATION_PATH);
-        std::fs::copy(
-            repository.join(BUILD_CONFIGURATION_PATH),
-            &nfrt_configuration_path,
-        )?;
-        for role in std::iter::once(&recipe.source_lock).chain(&recipe.role_input_hashes) {
-            let output = authored_input_selector(&role.path)?;
-            let bytes = read_bounded_input(repository, &role.path, MAX_CORE_FILE_BYTES)?;
-            fixture.set_project_file_for(target, output, output, &bytes, false)?;
-        }
         let slot = SUPPORTED_TARGETS
             .iter()
             .position(|(id, _)| *id == target)
             .ok_or_else(|| eyre::eyre!("fixture target missing"))?;
         let key = Fixture::key(slot, environment);
-        fixture.import_feature_context(&catalog, &format!("sfm-4.34.0/mc-{target}"), &key)?;
         fixture.publish(&key);
-        let project = crate::source_projection::frozen_recipe_project::prepare_frozen_recipe_project_with_witness_loader(
-            fixture.collect(&key)?.check_current()?,
-            &recipe.recipe_id,
-            false,
-            load,
-        )?;
+        let project = fixture.collect(&key)?.check_current()?;
         Ok((fixture, project))
     }
 
@@ -1633,62 +1278,28 @@ pub(super) mod tests {
     }
 
     #[test]
-    fn rendered_exclusion_fixture_retains_mode_and_original_recipe_pin() -> Result<()> {
-        let (_fixture, project) = project_fixture("1.20.2", "release")?;
-        let binding = project
-            .receipt()
-            .role_bindings
-            .values()
-            .find(|binding| binding.output == "gradle/source-excludes/main-java.txt")
-            .ok_or_else(|| eyre::eyre!("original main exclusion role missing"))?;
-        ensure!(
-            binding.declared_template && binding.authored_sha256 != binding.raw_sha256,
-            "fixture must preserve the real template mode and distinct rendered bytes"
+    fn neoform_config_json_yields_exact_functions_and_joined_steps() -> Result<()> {
+        let (_fixture, project) = project_fixture("26.1.2", "release")?;
+        let owner = DevelopmentNfrtSourceOwner::from_checked(&project, NATIVE_DEPENDENCY_PROFILE)?;
+        let dependencies = Arc::new(DevelopmentNfrtDependencies::from_checked(&owner, false)?);
+        let supplement = NfrtChildIdentitySupplement::from_development(dependencies, false)?;
+        let config_json = include_bytes!("../../tests/fixtures/neoform/26.1.2-1-config.json");
+        let (functions, joined_steps) = parse_neoform_recipe_config(config_json, &supplement)?;
+        assert_eq!(
+            functions.iter().map(|f| f.node.as_str()).collect::<Vec<_>>(),
+            ["preProcessJar", "decompile"]
         );
-        project.recheck(false)?;
-        Ok(())
-    }
-
-    #[test]
-    fn frozen_six_recipe_function_argument_and_compiler_matrix_is_exact() -> Result<()> {
-        ensure!(
-            sha256(INVENTORY.as_bytes()) == INVENTORY_SHA256,
-            "inventory changed"
+        let decompile = &functions[1];
+        assert_eq!(
+            decompile.classpath,
+            [
+                "org.vineflower:vineflower:1.11.2",
+                "net.neoforged:vineflower-plugins:0.1.5"
+            ]
         );
-        let mut total_functions = 0;
-        for target in ["1.20.2", "1.20.3", "1.20.4", "1.21.0", "1.21.1", "26.1.2"] {
-            let row = reviewed_target(target)?;
-            let expected_compiler = if target == "26.1.2" {
-                25
-            } else if target.starts_with("1.21.") {
-                21
-            } else {
-                17
-            };
-            ensure!(
-                row.compiler_release == expected_compiler
-                    && row.minimum_tool_jvm == if target == "26.1.2" { 25 } else { 21 }
-                    && row.minecraft_version == if target == "1.21.0" { "1.21" } else { target },
-                "frozen target/compiler/tool identity changed"
-            );
-            total_functions += row.requested_functions_in_original_property_order.len();
-            if target == "26.1.2" {
-                let decompile = &row.requested_functions_in_original_property_order["decompile"];
-                ensure!(
-                    decompile.classpath.as_deref()
-                        == Some(
-                            &[
-                                "org.vineflower:vineflower:1.11.2".to_owned(),
-                                "net.neoforged:vineflower-plugins:0.1.5".to_owned()
-                            ][..]
-                        )
-                        && decompile.args.contains(&"--indent-string=    ".to_owned())
-                        && decompile.jvmargs == ["-Xmx4g"],
-                    "26 plugin/argument order or whitespace changed"
-                );
-            }
-        }
-        ensure!(total_functions == 27, "function count changed");
+        assert!(decompile.args.contains(&"--indent-string=    ".to_owned()));
+        assert_eq!(decompile.jvm_args, ["-Xmx4g"]);
+        assert_eq!(joined_steps.len(), 8);
         Ok(())
     }
 
@@ -1717,12 +1328,14 @@ pub(super) mod tests {
     #[test]
     fn source_library_closure_reports_all_exact_gaps_without_version_fallback() -> Result<()> {
         let (_fixture, project) = project_fixture("1.20.3", "release")?;
-        let original = project.dependencies();
+        let owner = DevelopmentNfrtSourceOwner::from_checked(&project, NATIVE_DEPENDENCY_PROFILE)?;
+        let dependencies = Arc::new(DevelopmentNfrtDependencies::from_checked(&owner, false)?);
         let paths =
             BTreeSet::from(["ca/weblite/java-objc-bridge/1.1/java-objc-bridge-1.1.jar".to_owned()]);
         let known = "net.neoforged:mergetool:2.0.0:api";
-        let supplement = NfrtChildIdentitySupplement::from_prepared(Arc::clone(original), false)?;
-        let catalog = NfrtRequestCatalog::Released(Arc::clone(original));
+        let supplement =
+            NfrtChildIdentitySupplement::from_development(Arc::clone(&dependencies), false)?;
+        let catalog = NfrtRequestCatalog::new(Arc::clone(&dependencies));
         let original = &catalog;
         ensure!(
             approved_recipe_library_coordinates(
@@ -1858,23 +1471,31 @@ pub(super) mod tests {
     }
 
     #[test]
-    fn five_recipe_ten_context_preparations_keep_order_raw_locks_and_main_refusal() -> Result<()> {
+    fn six_neoform_targets_prepare_across_release_and_dev_environments() -> Result<()> {
         use rayon::prelude::*;
-        let results = ["1.20.2", "1.20.3", "1.20.4", "1.21.0", "1.21.1"]
+        let results = ["1.20.2", "1.20.3", "1.20.4", "1.21.0", "1.21.1", "26.1.2"]
             .into_par_iter()
             .map(|target| -> Result<_> {
                 let mut contexts = BTreeSet::new();
                 for environment in ["release", "dev"] {
                     let (_fixture, project) = project_fixture(target, environment)?;
-                    let original_raw = project.dependencies().raw_source_lock_bytes().to_vec();
-                    let supplement = NfrtChildIdentitySupplement::from_prepared(
-                        Arc::clone(project.dependencies()),
+                    let owner = DevelopmentNfrtSourceOwner::from_checked(
+                        &project,
+                        NATIVE_DEPENDENCY_PROFILE,
+                    )?;
+                    let dependencies =
+                        Arc::new(DevelopmentNfrtDependencies::from_checked(&owner, false)?);
+                    let original_raw = dependencies.raw_source_lock_bytes().to_vec();
+                    let supplement = NfrtChildIdentitySupplement::from_development(
+                        Arc::clone(&dependencies),
                         false,
                     )?;
-                    let plan = NfrtExportPlan::prepare(
-                        &project,
+                    let tool_major = u32::from(supplement.receipt().minimum_tool_jvm);
+                    let plan = NfrtExportPlan::prepare_development(
+                        &owner,
+                        &dependencies,
                         &supplement,
-                        &selected_java(21),
+                        &selected_java(tool_major),
                         b"fixture-executable",
                         "fresh-fixture",
                         false,
@@ -1883,22 +1504,6 @@ pub(super) mod tests {
                     ensure!(
                         receipt.environment == environment
                             && receipt.target_id == target
-                            && receipt.ordered_dependency_rows
-                                == project.dependencies().dependencies()
-                            && receipt.ordered_runtime_roots
-                                == project.dependencies().runtime_roots()
-                            && receipt
-                                .functions
-                                .iter()
-                                .map(|value| value.node.as_str())
-                                .collect::<Vec<_>>()
-                                == [
-                                    "decompile",
-                                    "merge",
-                                    "rename",
-                                    "mergeMappings",
-                                    "bundleExtractJar"
-                                ]
                             && receipt.fresh_work_root_required
                             && !receipt.native_execution_enabled
                             && !receipt.os_filesystem_attested
@@ -1909,27 +1514,9 @@ pub(super) mod tests {
                         contexts.insert(receipt.preparation_identity.clone()),
                         "context identity reused"
                     );
-                    for classifier in ["sources", "universal"] {
-                        let coordinate = format!(
-                            "{}:{classifier}",
-                            project.receipt().released_inputs.loader_coordinate
-                        );
-                        let expected = project.dependencies().coordinate(&coordinate, false)?;
-                        let selected = plan
-                            .originals
-                            .iter()
-                            .filter(|(key, _)| key == &format!("original/{coordinate}"))
-                            .collect::<Vec<_>>();
-                        ensure!(
-                            selected.len() == 1
-                                && selected[0].1.original_content_hash()
-                                    == expected.original_content_hash(),
-                            "userdev archive omitted, duplicated or detached from original pin"
-                        );
-                    }
                     ensure!(
                         plan.export_supplied_bytes(
-                            &project,
+                            &owner,
                             &BTreeMap::new(),
                             &BTreeMap::new(),
                             false
@@ -1938,10 +1525,11 @@ pub(super) mod tests {
                         "missing byte batch accepted"
                     );
                     ensure!(
-                        NfrtExportPlan::prepare(
-                            &project,
+                        NfrtExportPlan::prepare_development(
+                            &owner,
+                            &dependencies,
                             &supplement,
-                            &selected_java(21),
+                            &selected_java(tool_major),
                             b"fixture-executable",
                             "fresh",
                             true
@@ -1950,7 +1538,7 @@ pub(super) mod tests {
                         "refresh accepted"
                     );
                     ensure!(
-                        project.dependencies().raw_source_lock_bytes() == original_raw,
+                        dependencies.raw_source_lock_bytes() == original_raw,
                         "exporter mutated original lock"
                     );
                 }
@@ -1963,7 +1551,7 @@ pub(super) mod tests {
                 ensure!(contexts.insert(identity), "context identity reused");
             }
         }
-        ensure!(contexts.len() == 10, "context matrix changed");
+        ensure!(contexts.len() == 12, "context matrix changed");
         Ok(())
     }
 }

@@ -19,7 +19,6 @@ fn checked_projection_identity(
     metadata: &CatalogProjectMetadata,
     key: &str,
     skip_source_checks: bool,
-    cache_home: Option<&CacheHome>,
 ) -> eyre::Result<BuildProjectIdentity> {
     use crate::source_projection::native_project_target::NATIVE_DEPENDENCY_PROFILE;
     let phase = ProjectionPreparationPhase::start(key, "prepare_projection_identity");
@@ -29,28 +28,14 @@ fn checked_projection_identity(
         "--skip-source-checks requires development projections only"
     );
     let collected = collect_catalog_project_from_metadata(metadata, key, false)?;
-    let identity = match collected.environment() {
-        ProjectionEnvironment::Dev => {
-            let project = collected.prepare_development_invocation(skip_source_checks)?;
-            let fingerprint_phase =
-                ProjectionPreparationPhase::start(key, "derive_native_source_fingerprint");
-            let identity = prepare_development_identity(project, NATIVE_DEPENDENCY_PROFILE)?;
-            fingerprint_phase.complete();
-            identity
-        }
-        ProjectionEnvironment::Release => {
-            let project = collected.admit_release_invocation()?;
-            let recipe =
-                source_projection::frozen_recipe_project::select_frozen_recipe_for_project(
-                    &project,
-                )?;
-            let frozen = prepare_named_frozen_recipe_project(project, &recipe, cache_home)?;
-            validate_first_named_compile(&frozen)?;
-            BuildProjectIdentity::Catalog {
-                frozen: Arc::new(frozen),
-            }
-        }
+    let project = match collected.environment() {
+        ProjectionEnvironment::Dev => collected.prepare_development_invocation(skip_source_checks)?,
+        ProjectionEnvironment::Release => collected.admit_release_invocation()?,
     };
+    let fingerprint_phase =
+        ProjectionPreparationPhase::start(key, "derive_native_source_fingerprint");
+    let identity = prepare_catalog_identity(project, NATIVE_DEPENDENCY_PROFILE)?;
+    fingerprint_phase.complete();
     phase.complete();
     Ok(identity)
 }
@@ -165,12 +150,7 @@ fn execute_projection_operation(
     cancellation: &CancellationToken,
 ) -> eyre::Result<Option<BuildPlan>> {
     cancellation.bail_if_cancelled()?;
-    let identity = checked_projection_identity(
-        metadata,
-        key,
-        options.skip_source_checks,
-        options.cache_home.as_ref(),
-    )?;
+    let identity = checked_projection_identity(metadata, key, options.skip_source_checks)?;
     execute_checked_projection(options, key, operation, cancellation, identity, None)
 }
 
@@ -191,42 +171,19 @@ impl PreparedProjection {
         cancellation: &CancellationToken,
     ) -> eyre::Result<Self> {
         cancellation.bail_if_cancelled()?;
-        let identity = checked_projection_identity(
-            metadata,
-            key,
-            options.skip_source_checks,
-            options.cache_home.as_ref(),
-        )?;
+        let identity = checked_projection_identity(metadata, key, options.skip_source_checks)?;
         options.cache_root = Some(catalog_native_cache_path(
             metadata.catalog.repo_root.as_path(),
             options.cache_root.as_deref(),
         ));
         let mut planning = prepare_projection_planning(&options, &identity, cancellation)?;
-        planning.reuse_named_candidate =
-            reuse_named_candidate && identity.named_project().is_some();
+        planning.reuse_named_candidate = reuse_named_candidate && identity.is_catalog_release();
         Ok(Self {
             key: key.to_owned(),
             options,
             identity,
             planning,
         })
-    }
-
-    pub(crate) fn admitted_compile_eligible(&self) -> bool {
-        let BuildProjectIdentity::Catalog { frozen } = &self.identity else {
-            return false;
-        };
-        ordinary_release_compile_eligible(
-            cfg!(windows),
-            self.options.mode,
-            self.options.dry_run,
-            ProjectionOperation::Test(&RunTestOptions {
-                action: RunTestAction::Compile,
-                ..Default::default()
-            }),
-            &frozen.receipt().released_inputs.loader_kind,
-            &frozen.receipt().ownership.minecraft_version,
-        )
     }
 
     /// Reuse compile outputs and their loader/input guards across a target lane.
@@ -371,64 +328,6 @@ fn execute_checked_projection(
         phase.complete();
         return Ok(None);
     }
-    if let BuildProjectIdentity::Catalog { frozen } = &identity
-        && ordinary_release_compile_eligible(
-            cfg!(windows),
-            options.mode,
-            options.dry_run,
-            operation,
-            &frozen.receipt().released_inputs.loader_kind,
-            &frozen.receipt().ownership.minecraft_version,
-        )
-    {
-        let inputs = Arc::new(retained_compile_inputs::RetainedCompileInputs::admit(
-            Arc::clone(frozen),
-        )?);
-        let admitted = BuildProjectIdentity::CatalogAdmitted { inputs };
-        tracing::info!(
-            projection_key = key,
-            outcome = "admitted_attempt",
-            "ordinary_release_compile_cache"
-        );
-        let result = all_hit_or_strict_compile(
-            frozen,
-            || {
-                execute_projection_identity_operation(
-                    options,
-                    key,
-                    operation,
-                    cancellation,
-                    admitted,
-                    prepared,
-                    phase,
-                )
-            },
-            || {
-                tracing::info!(
-                    projection_key = key,
-                    outcome = "strict_retry",
-                    "ordinary_release_compile_cache"
-                );
-                execute_projection_identity_operation(
-                    options,
-                    key,
-                    operation,
-                    cancellation,
-                    BuildProjectIdentity::Catalog {
-                        frozen: Arc::clone(frozen),
-                    },
-                    prepared,
-                    ProjectionPreparationPhase::start(key, "prepare_native_operation"),
-                )
-            },
-        )?;
-        tracing::info!(
-            projection_key = key,
-            outcome = "completed",
-            "ordinary_release_compile_cache"
-        );
-        return Ok(result);
-    }
     execute_projection_identity_operation(
         options,
         key,
@@ -438,28 +337,6 @@ fn execute_checked_projection(
         prepared,
         phase,
     )
-}
-
-fn ordinary_release_compile_eligible(
-    windows: bool,
-    mode: BuildMode,
-    dry_run: bool,
-    operation: ProjectionOperation<'_>,
-    loader: &str,
-    minecraft: &str,
-) -> bool {
-    windows
-        && matches!(mode, BuildMode::Build)
-        && !dry_run
-        && matches!(
-            operation,
-            ProjectionOperation::Test(RunTestOptions {
-                action: RunTestAction::Compile,
-                ..
-            })
-        )
-        && loader == "neogradle_userdev"
-        && minecraft == "1.20.3"
 }
 
 fn prepare_projection_planning(
@@ -479,9 +356,7 @@ fn prepare_projection_planning(
                 cancellation,
             )?);
         } else {
-            let required_major = if let Some(project) = identity.named_project() {
-                u32::from(project.receipt().tool_jvm_minimum)
-            } else if let Some(target) = identity.development_target() {
+            let required_major = if let Some(target) = identity.catalog_target() {
                 source_projection::native_project_target::native_tool_java_major(
                     &target.receipt.target_id,
                     &target.receipt.minecraft_version,

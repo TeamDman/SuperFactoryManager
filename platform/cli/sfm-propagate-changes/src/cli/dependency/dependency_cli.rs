@@ -2,7 +2,6 @@ use super::DependencyAddArgs;
 use super::DependencyArtifactArgs;
 use super::DependencyComponentArgs;
 use super::DependencyListArgs;
-use super::DependencyMigrateArgs;
 use super::DependencyRefreshArgs;
 use super::DependencyRemoveArgs;
 use super::DependencyShowArgs;
@@ -36,7 +35,6 @@ impl DependencyArgs {
         let app_home = homes.app_home();
         match self.command {
             DependencyCommand::Source(args) => args.invoke(&cancellation_token, homes),
-            DependencyCommand::Migrate(args) => args.invoke(cancellation_token, app_home),
             DependencyCommand::Artifact(DependencyArtifactArgs {
                 command: super::DependencyArtifactCommand::Import(args),
             }) => args.invoke(
@@ -65,10 +63,8 @@ pub enum DependencyCommand {
     Artifact(DependencyArtifactArgs),
     /// Add or inspect components of an existing dependency.
     Component(DependencyComponentArgs),
-    /// List logical dependencies from the schema v3 lockfile.
+    /// List logical dependencies from the schema v4 lockfile.
     List(DependencyListArgs),
-    /// Validate or migrate a legacy dependency lockfile to schema v3.
-    Migrate(DependencyMigrateArgs),
     /// Remove a non-platform dependency or component.
     Remove(DependencyRemoveArgs),
     /// Explicitly reacquire remote dependency artifacts and update derived checks.
@@ -100,8 +96,8 @@ impl DependencyCommand {
             Self::Remove(args) => &args.branch,
             Self::Refresh(args) => &args.branch,
             Self::Show(args) => &args.branch,
-            Self::Migrate(_) | Self::Source(_) => {
-                unreachable!("migration and source commands select their own context")
+            Self::Source(_) => {
+                unreachable!("source commands select their own context")
             }
         }
     }
@@ -123,7 +119,6 @@ impl DependencyCommand {
             Self::Artifact(args) => args.invoke(&cancellation_token, cache_home, app_home),
             Self::Component(args) => args.invoke(&cancellation_token, cache_home, app_home),
             Self::List(args) => args.invoke(cancellation_token, cache_home, app_home),
-            Self::Migrate(args) => args.invoke(cancellation_token, app_home),
             Self::Remove(args) => args.invoke(&cancellation_token, cache_home, app_home),
             Self::Refresh(args) => {
                 args.invoke(&cancellation_token, cache_home, app_home, homes.discovery())

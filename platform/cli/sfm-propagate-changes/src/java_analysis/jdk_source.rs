@@ -31,7 +31,6 @@ use crate::jdk_artifact_cache::acquire_pinned_jbrsdk_zip;
 use crate::source_archive::extract_zip_atomically;
 use crate::source_cache::JdkSourcePaths;
 use crate::source_cache::SourceCacheLayout;
-use crate::toolchain_lockfile_schema::ToolchainLockfileDocument;
 use crate::toolchain_lockfile_schema::parse_document;
 use crate::toolchain_lockfile_schema::version::v4::JdkPinV4;
 use eyre::Context as _;
@@ -369,12 +368,7 @@ impl ProjectJdkLock {
                 path.display()
             )
         })?;
-        let pins = match parse_document(&text)? {
-            ToolchainLockfileDocument::V4(lockfile) => lockfile.jdk_pins,
-            ToolchainLockfileDocument::V1(_)
-            | ToolchainLockfileDocument::V2 { .. }
-            | ToolchainLockfileDocument::V3(_) => None,
-        };
+        let pins = parse_document(&text)?.into_v4().jdk_pins;
         Ok(Self { pins })
     }
 }
@@ -1298,26 +1292,38 @@ mod tests {
         );
     }
 
-    #[test]
-    fn generated_legacy_release_lockfile_uses_selected_exact_jdk_home() {
-        assert_unpinned_lockfile_uses_selected_home(
-            std::str::from_utf8(
-                crate::source_projection::core_release_project_role_fixtures::projected_test_lock(
-                    "1.21.0", 2,
-                ),
-            )
-            .unwrap(),
-        );
+    fn unpinned_v4_lockfile(target: &str) -> String {
+        let raw = std::str::from_utf8(
+            crate::source_projection::core_release_project_role_fixtures::projected_test_lock(
+                target, 4,
+            ),
+        )
+        .unwrap();
+        let mut lock = crate::toolchain_lockfile_schema::parse_document(raw)
+            .expect("schema-4 lockfile")
+            .into_v4();
+        lock.jdk_pins = None;
+        lock.to_canonical_json().expect("unpinned v4 lockfile")
     }
 
     #[test]
-    fn generated_v3_lockfile_uses_selected_exact_jdk_home() {
+    fn generated_legacy_release_lockfile_uses_selected_exact_jdk_home() {
+        assert_unpinned_lockfile_uses_selected_home(&unpinned_v4_lockfile("1.21.0"));
+    }
+
+    #[test]
+    fn generated_v3_lockfile_is_rejected_by_project_jdk_lock_reader() {
+        let temporary = tempfile::tempdir().expect("temporary generated project");
+        let project_root = temporary.path().join("generated-project");
+        std::fs::create_dir_all(&project_root).expect("project root");
         let v3 = crate::toolchain_lockfile_schema::read_current(include_str!(
             "../../../../minecraft/sfm-toolchain.lock.json"
         ))
         .expect("checked-in lockfile's v3 dependency view");
         let encoded = facet_json::to_string(&v3).expect("v3 lockfile JSON");
-        assert_unpinned_lockfile_uses_selected_home(&encoded);
+        std::fs::write(project_root.join("sfm-toolchain.lock.json"), encoded)
+            .expect("project lockfile");
+        assert!(super::ProjectJdkLock::read(&project_root).is_err());
     }
 
     fn assert_unpinned_lockfile_uses_selected_home(lockfile: &str) {
@@ -1368,14 +1374,9 @@ mod tests {
         std::fs::create_dir_all(&selected_home).expect("selected JDK home");
         std::fs::write(
             project_root.join("sfm-toolchain.lock.json"),
-            std::str::from_utf8(
-                crate::source_projection::core_release_project_role_fixtures::projected_test_lock(
-                    "1.21.0", 2,
-                ),
-            )
-            .unwrap(),
+            unpinned_v4_lockfile("1.21.0"),
         )
-        .expect("real release lockfile");
+        .expect("unpinned schema-4 lockfile");
         let error = JdkSourceDomain::resolve_generated_project_with_java_selection(
             super::ProjectJdkLock::read(&project_root).expect("project lock"),
             "21",

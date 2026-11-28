@@ -11,8 +11,6 @@ use super::pending_catalog_release_receipt::PendingCatalogReleaseReceipt;
 use crate::cancellation::CancellationToken;
 use crate::jar_build::engine::expand_catalog_release_metadata;
 use crate::source_projection::catalog_owned_project::collect_catalog_project;
-use crate::source_projection::frozen_recipe_project::tests::install_catalog_release_recipe_fixture;
-use crate::source_projection::released_native_inputs::BUILD_CONFIGURATION_PATH;
 use eyre::Result;
 use std::fs;
 use std::fs::File;
@@ -86,15 +84,11 @@ fn write_archive(
 }
 
 /// Synthetic successful-native boundary for tests only. Production can create
-/// the receipt only from the native package executor with its original recipe.
+/// the receipt only from the native package executor with its schema-4 lock.
 pub(super) fn write_fixture_artifact(
     fixture: &CatalogReleaseFixture,
     relative: &str,
 ) -> Result<()> {
-    let project =
-        collect_catalog_project(fixture.repository(), fixture.repository(), &fixture.key)?
-            .check_current()?;
-    install_catalog_release_recipe_fixture(&project)?;
     write_archive(fixture, relative, &fixture_entries(fixture)?)?;
     CatalogReleaseArtifactReceipt::capture_fixture(
         &fixture.request(&fixture.key)?,
@@ -107,60 +101,6 @@ fn sidecar(fixture: &CatalogReleaseFixture) -> PathBuf {
     fixture
         .root()
         .join(format!("{FIXTURE_JAR}.sfm-release.json"))
-}
-
-#[test]
-fn receipt_binds_only_its_reviewed_recipe_and_reads_legacy_catalog_receipts() -> Result<()> {
-    let fixture = CatalogReleaseFixture::new("1.21.0")?;
-    fixture.publish();
-    write_fixture_artifact(&fixture, FIXTURE_JAR)?;
-    let config_path = fixture.repository().join(BUILD_CONFIGURATION_PATH);
-    let config = fs::read_to_string(&config_path)?;
-    let receipt_path = sidecar(&fixture);
-    let receipt = fs::read_to_string(&receipt_path)?;
-    let project =
-        collect_catalog_project(fixture.repository(), fixture.repository(), &fixture.key)?
-            .check_current()?;
-    let selected_identity =
-        crate::source_projection::frozen_recipe_project::selected_recipe_identity(
-            &project,
-            "sfm:released-native-inputs/4.34.0/1.21.0@1",
-        )?;
-    let legacy = receipt
-        .replace(
-            "sfm:catalog_release_artifact@2",
-            "sfm:catalog_release_artifact@1",
-        )
-        .replace(
-            &selected_identity,
-            &crate::source_projection::provenance::sha256(config.as_bytes()),
-        );
-    let verify = || {
-        VerifiedCatalogReleaseArtifact::verify(
-            &fixture.request(&fixture.key)?,
-            FIXTURE_JAR,
-            &CancellationToken::new(),
-        )
-    };
-    fs::write(&receipt_path, legacy)?;
-    verify()?;
-    let unrelated = config.replace(
-        "net.minecraftforge:forge:1.19.2-43.4.0",
-        "net.minecraftforge:forge:1.19.2-43.4.1",
-    );
-    assert_ne!(unrelated, config);
-    fs::write(&config_path, &unrelated)?;
-    assert!(verify().is_err());
-    fs::write(&receipt_path, receipt)?;
-    verify()?;
-    let changed = unrelated.replace(
-        "net.neoforged:neoforge:21.0.143",
-        "net.neoforged:neoforge:21.0.144",
-    );
-    assert_ne!(changed, unrelated);
-    fs::write(config_path, changed)?;
-    assert!(verify().is_err());
-    Ok(())
 }
 
 #[test]
@@ -249,10 +189,13 @@ fn changed_jar_receipt_recipe_and_selected_inputs_are_refused() -> Result<()> {
                     raw.replace(&fixture.key, "wrong/projection"),
                 )?;
             }
-            "recipe" => fs::write(
-                fixture.repository().join(BUILD_CONFIGURATION_PATH),
-                b"changed recipe",
-            )?,
+            "recipe" => {
+                let raw = fs::read_to_string(sidecar(&fixture))?;
+                fs::write(
+                    sidecar(&fixture),
+                    raw.replace("rust-toolchain", "changed-profile"),
+                )?;
+            }
             "source" => fixture
                 .set_properties("mod_id=sfm\nmod_version=4.36.0\nminecraft_version=1.21\n")?,
             _ => unreachable!(),
@@ -306,10 +249,6 @@ fn unsafe_incomplete_and_wrong_metadata_archives_never_receive_receipts() -> Res
     for invalid in ["duplicate", "traversal", "missing", "class", "metadata"] {
         let fixture = CatalogReleaseFixture::new("1.21.0")?;
         fixture.publish();
-        let project =
-            collect_catalog_project(fixture.repository(), fixture.repository(), &fixture.key)?
-                .check_current()?;
-        install_catalog_release_recipe_fixture(&project)?;
         let mut entries = fixture_entries(&fixture)?;
         match invalid {
             "duplicate" => {
@@ -423,12 +362,12 @@ fn an_isolated_bogus_recipe_id_is_rejected_against_current_selection() -> Result
     fixture.publish();
     write_fixture_artifact(&fixture, FIXTURE_JAR)?;
     let raw = fs::read_to_string(sidecar(&fixture))?;
-    let old = "\"recipe_id\": \"sfm:released-native-inputs/4.34.0/1.21.0@1\"";
+    let old = "\"dependency_profile\": \"rust-toolchain\"";
     assert!(
         raw.contains(old),
-        "fixture must retain the real reviewed recipe id"
+        "fixture must retain the real dependency profile"
     );
-    let changed = raw.replacen(old, "\"recipe_id\": \"sfm:bogus-recipe@1\"", 1);
+    let changed = raw.replacen(old, "\"dependency_profile\": \"bogus-profile\"", 1);
     fs::write(sidecar(&fixture), changed)?;
     let before = inventory(fixture.repository())?;
     let error = VerifiedCatalogReleaseArtifact::verify(
@@ -440,7 +379,7 @@ fn an_isolated_bogus_recipe_id_is_rejected_against_current_selection() -> Result
     assert!(
         error
             .to_string()
-            .contains("unknown released recipe: sfm:bogus-recipe@1"),
+            .contains("native release receipt source lock or dependency profile changed"),
         "{error:#}"
     );
     assert_eq!(inventory(fixture.repository())?, before);

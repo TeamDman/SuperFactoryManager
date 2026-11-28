@@ -36,6 +36,19 @@ for %%i in ("%APP_HOME%") do set APP_HOME=%%~fi
 @rem Add default JVM options here. You can also use JAVA_OPTS and GRADLE_OPTS to pass JVM options to this script.
 set DEFAULT_JVM_OPTS="-Xmx64m" "-Xms64m"
 
+@rem Select the exact lock-pinned JBRSDK from the guarded checkout cache.
+@rem This setlocal scope does not change the user environment.
+set "JAVA_HOME="
+where pwsh.exe >NUL 2>&1
+if %ERRORLEVEL% neq 0 (
+  echo ERROR: PowerShell 7 ^(pwsh.exe^) is required to verify the pinned SFM JBRSDK. 1>&2
+  goto fail
+)
+for /f "usebackq delims=" %%i in (`pwsh.exe -NoProfile -File "%APP_HOME%\gradle\sfm-pinned-jbr.ps1"`) do set "JAVA_HOME=%%i"
+if not defined JAVA_HOME (
+  echo ERROR: SFM could not verify the pinned JBRSDK for this projection. 1>&2
+  goto fail
+)
 @rem Find java.exe
 if defined JAVA_HOME goto findJavaFromJavaHome
 

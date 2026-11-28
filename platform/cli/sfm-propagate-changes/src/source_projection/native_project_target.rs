@@ -15,7 +15,6 @@ use super::projection_name::ProjectionName;
 use super::provenance::sha256;
 use super::sync::CatalogProjectionIdentity;
 use super::sync::ProjectedArtifact;
-use crate::toolchain_lockfile_schema::ToolchainLockfileDocument;
 use crate::toolchain_lockfile_schema::parse_document;
 use crate::toolchain_lockfile_schema::version::v3::ArtifactLockfileV3;
 use crate::toolchain_lockfile_schema::version::v3::ComponentAcquisitionV3;
@@ -328,22 +327,7 @@ pub(super) fn native_profile_inputs(
     let lock = artifacts
         .get(LOCKFILE)
         .ok_or_else(|| eyre::eyre!("native projection is missing `{LOCKFILE}`"))?;
-    let document = parse_document(from_utf8(&lock.output_bytes)?)?;
-    let lock = match document {
-        ToolchainLockfileDocument::V4(lock) => lock,
-        ToolchainLockfileDocument::V1(_) | ToolchainLockfileDocument::V2 { .. } => {
-            eyre::bail!(
-                "projection `{}` selects a released schema-1/2 lock: named native compatibility requires a genuine released-input adapter, which is not implemented; use the exact released Gradle inputs, do not migrate or silently substitute schema 4",
-                identity.projection_key
-            );
-        }
-        ToolchainLockfileDocument::V3(_) => {
-            eyre::bail!(
-                "projection `{}` selects schema 3 without a declared native profile; a reviewed explicit unfeatured adapter is required before native preflight",
-                identity.projection_key
-            );
-        }
-    };
+    let lock = parse_document(from_utf8(&lock.output_bytes)?)?.into_v4();
     ensure!(
         lock.profiles.iter().any(|declared| declared.id == profile),
         "projection `{}` does not declare native dependency profile `{profile}`",
@@ -600,10 +584,7 @@ mod tests {
     }
 
     fn v4() -> ArtifactLockfileV4 {
-        let ToolchainLockfileDocument::V4(lock) = parse_document(lock_text(4)).unwrap() else {
-            panic!("v4 fixture")
-        };
-        lock
+        parse_document(lock_text(4)).unwrap().into_v4()
     }
 
     #[test]
@@ -675,9 +656,9 @@ mod tests {
 
     #[test]
     fn schema_two_refusal_precedes_named_check_or_cache_creation() {
-        let fixture = Fixture::new(lock_text(2), KEY, "release");
+        let fixture = Fixture::new(r#"{"schema_version":2}"#, KEY, "release");
         let error = fixture.check().unwrap_err().to_string();
-        assert!(error.contains("genuine released-input adapter"), "{error}");
+        assert!(error.contains("schema_version 2 is unsupported"), "{error}");
         assert!(!fixture.root.exists());
         assert!(
             !fixture
@@ -699,7 +680,7 @@ mod tests {
                 .check()
                 .unwrap_err()
                 .to_string()
-                .contains("schema 3 without a declared native profile")
+                .contains("schema_version 3 is unsupported")
         );
         assert!(!fixture.root.exists());
     }

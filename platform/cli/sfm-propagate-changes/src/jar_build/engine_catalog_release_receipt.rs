@@ -8,19 +8,24 @@ fn verify_existing_catalog_release_jar(
     use crate::source_projection::catalog_release::VerifiedCatalogReleaseArtifact;
 
     let plan = context.plan;
-    let frozen = plan
-        .named_project()
-        .ok_or_else(|| eyre::eyre!("existing candidate requires a release recipe"))?;
+    let project = plan
+        .catalog_project()
+        .ok_or_else(|| eyre::eyre!("existing candidate requires a catalog projection"))?;
     let name = plan
         .output_name
         .as_deref()
         .ok_or_else(|| eyre::eyre!("candidate has no selected name"))?;
-    let version = CatalogReleaseVersion::parse(&frozen.receipt().project_mod_version)?;
+    let mod_version = project
+        .context()
+        .mod_version
+        .as_deref()
+        .ok_or_else(|| eyre::eyre!("release candidate has no mod_version"))?;
+    let version = CatalogReleaseVersion::parse(mod_version)?;
     let sdk = named_sdk_identity(&plan.java)?;
     plan.recheck_named_inputs()?;
     plan.recheck_named_sdk()?;
     VerifiedCatalogReleaseArtifact::verify_build_inputs(
-        frozen.project(),
+        project,
         &version,
         &format!("build/libs/{name}"),
         package_input_identity,
@@ -41,10 +46,9 @@ fn publish_catalog_release_receipt(
 ) -> eyre::Result<()> {
     use crate::source_projection::projection_environment::ProjectionEnvironment;
 
-    let Some(frozen) = context.plan.named_project() else {
+    let Some((project, target)) = context.plan.catalog_owner() else {
         return Ok(());
     };
-    let project = frozen.project();
     if project.receipt().environment != ProjectionEnvironment::Release {
         return Ok(());
     }
@@ -68,7 +72,8 @@ fn publish_catalog_release_receipt(
     CatalogReleaseArtifactReceipt::publish_completed(
         project,
         &context.plan.rust_output_jar,
-        frozen.receipt(),
+        &target.receipt,
+        version,
         package_input_identity,
         &sdk_identity,
         &context.cancellation_token,

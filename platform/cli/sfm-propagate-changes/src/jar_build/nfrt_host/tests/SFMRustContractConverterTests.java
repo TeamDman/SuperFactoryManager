@@ -30,24 +30,6 @@ public final class SFMRustContractConverterTests {
         var version = MinecraftVersionManifest.from(versionPath);
         SFMRustContractConverter.convert(transfer, root, version);
         String releaseUserdev = SFMNamedHostPreparationMain.sourceUserdev(transfer);
-        if (transfer.get("target_id").getAsString().equals("26.1.2")
-                && transfer.get("environment").getAsString().equals("release")) {
-            var historical = transfer.deepCopy();
-            historical.addProperty("recipe_id", "sfm:released-native-inputs/4.34.0/26.1.2@historical-retained1");
-            if (!SFMRustContractConverter.sourceOrigin(historical).equals("original_schema2_pin")) {
-                throw new AssertionError("Historical lock lost original schema-2 source authority");
-            }
-            var changedLock = historical.deepCopy();
-            changedLock.addProperty("source_lock_sha256",
-                    "sha256:" + "0".repeat(64));
-            SFMRustContractConverter.convert(changedLock, root, version);
-            var changedTarget = historical.deepCopy();
-            changedTarget.addProperty("target_id", "1.21.1");
-            rejectAuthority(changedTarget, root, version);
-            var changedEnvironment = historical.deepCopy();
-            changedEnvironment.addProperty("environment", "dev");
-            rejectAuthority(changedEnvironment, root, version);
-        }
         var development = transfer.deepCopy();
         development.addProperty("environment", "dev");
         development.addProperty("recipe_id", "sfm:development-native-inputs/"
@@ -62,6 +44,9 @@ public final class SFMRustContractConverterTests {
         if (!SFMNamedHostPreparationMain.sourceUserdev(development).equals(releaseUserdev)) {
             throw new AssertionError("Source authority changed selected userdev coordinate");
         }
+        var releaseSchema4 = development.deepCopy();
+        releaseSchema4.addProperty("environment", "release");
+        SFMRustContractConverter.convert(releaseSchema4, root, version);
         var duplicateUserdev = development.deepCopy();
         var wrongUserdevOrigin = development.deepCopy();
         for (var element : development.getAsJsonArray("inputs")) {
@@ -96,7 +81,7 @@ public final class SFMRustContractConverterTests {
             }
         }
         var wrongEnvironment = development.deepCopy();
-        wrongEnvironment.addProperty("environment", "release");
+        wrongEnvironment.addProperty("environment", "staging");
         rejectAuthority(wrongEnvironment, root, version);
         var wrongRecipe = development.deepCopy();
         wrongRecipe.addProperty("recipe_id", "sfm:development-native-inputs/unrecorded@1");

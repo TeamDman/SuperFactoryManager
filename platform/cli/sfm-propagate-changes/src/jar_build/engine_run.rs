@@ -858,8 +858,9 @@ fn execute_run_with_context(
     let run_started = Instant::now();
     let plan = context.plan;
     if matches!(kind, RunKind::GameTestPreview) && run_options.inspection_workspace.is_some() {
-        let supported = matches!(&plan.identity, BuildProjectIdentity::Development { project, .. }
-            if (project.has_feature("dev_119") || project.has_feature("inspection_workspace"))
+        let supported = matches!(&plan.identity, BuildProjectIdentity::Catalog { project, .. }
+            if project.receipt().environment == source_projection::projection_environment::ProjectionEnvironment::Dev
+            && (project.has_feature("dev_119") || project.has_feature("inspection_workspace"))
             && project.has_feature("dev_core")
             && project.has_feature("dev_explorer_editor")
             && project.artifacts().contains_key("src/main/java/ca/teamdman/sfm/client/inspection/SFMInspectionRuntime.java")
@@ -995,14 +996,19 @@ fn execute_run_with_context(
         clean_client_automation_world(&plan.minecraft_dir, &working_dir, kind)?;
     }
     let (is_development, selected_runtime_restoration) = match &plan.identity {
-        BuildProjectIdentity::Development { project, .. } => (
-            true,
-            project.artifacts().contains_key(
-                "src/main/java/ca/teamdman/sfm/gametest/puppet/SFMGamePuppetInputOwnership.java",
-            ) || project.artifacts().contains_key(
-                "src/gametest/java/ca/teamdman/sfm/gametest/puppet/definition/Issue610ManualReadyGamePuppet.java",
-            ),
-        ),
+        BuildProjectIdentity::Catalog { project, .. }
+            if project.receipt().environment
+                == source_projection::projection_environment::ProjectionEnvironment::Dev =>
+        {
+            (
+                true,
+                project.artifacts().contains_key(
+                    "src/main/java/ca/teamdman/sfm/gametest/puppet/SFMGamePuppetInputOwnership.java",
+                ) || project.artifacts().contains_key(
+                    "src/gametest/java/ca/teamdman/sfm/gametest/puppet/definition/Issue610ManualReadyGamePuppet.java",
+                ),
+            )
+        }
         _ => (false, false),
     };
     let runtime_owns_capture_options = preview_runtime_owns_capture_options(
@@ -1777,9 +1783,6 @@ fn execute_junit_tests_with_context(
             linux_forge_cache::dependencies(context, true)?;
         }
     }
-    if !matches!(test_options.action, RunTestAction::Compile) {
-        plan.require_strict("JUnit execution outside the compile-only cache attempt")?;
-    }
     plan.recheck_named_inputs()?;
     let prepared_junit = if matches!(test_options.action, RunTestAction::Compile) {
         junit_inputs::prepare_for_compile_plan(plan, test_options, &context.cancellation_token)?
@@ -1808,8 +1811,7 @@ fn execute_junit_tests_with_context(
         context.cancellation_token.clone(),
     )?
     .with_cache_owner(plan.cache_owner.clone())
-    .with_build_environment(&plan.host, &plan.java_trust)
-    .existing_only(plan.retained_inputs().is_some());
+    .with_build_environment(&plan.host, &plan.java_trust);
     let test_resolver = Resolver::new(
         plan.maven_cache_dir.clone(),
         plan.repositories.clone(),
@@ -1821,8 +1823,7 @@ fn execute_junit_tests_with_context(
         context.cancellation_token.clone(),
     )?
     .with_cache_owner(plan.cache_owner.clone())
-    .with_build_environment(&plan.host, &plan.java_trust)
-    .existing_only(plan.retained_inputs().is_some());
+    .with_build_environment(&plan.host, &plan.java_trust);
     context.bail_if_cancelled()?;
 
     let antlr_classpath = resolve_antlr_classpath(context, &locked_resolver)?;
@@ -5848,9 +5849,7 @@ fn game_puppet_preview_source_identity(
             source_inputs.push(root.join("platform/minecraft/src"));
             None
         }
-        BuildProjectIdentity::Catalog { frozen } => Some(frozen.project()),
-        BuildProjectIdentity::CatalogAdmitted { inputs } => Some(inputs.project().project()),
-        BuildProjectIdentity::Development { project, .. } => Some(project.as_ref()),
+        BuildProjectIdentity::Catalog { project, .. } => Some(project.as_ref()),
     };
     if let Some(project) = selected_project {
         // The checked receipt binds selected authored and rendered bytes to this

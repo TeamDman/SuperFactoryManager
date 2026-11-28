@@ -40,8 +40,21 @@ impl CatalogReleaseFixture {
             key: Fixture::key(slot, "release"),
             dev_key: Fixture::key(slot, "dev"),
         };
+        let neo_version = match target {
+            "1.19.2" => "43.4.0",
+            "1.19.4" => "45.0.42",
+            "1.20" => "46.0.10",
+            "1.20.1" => "47.1.65",
+            "1.20.2" => "20.2.86",
+            "1.20.3" => "20.3.8-beta",
+            "1.20.4" => "20.4.231",
+            "1.21.0" => "21.0.143",
+            "1.21.1" => "21.1.206",
+            "26.1.2" => "26.1.2.72",
+            other => panic!("unexpected supported target {other}"),
+        };
         fixture.set_properties(&format!(
-            "mod_id=sfm\nmod_version=@@sfm.projection.mod_version@@\nminecraft_version={}\n",
+            "mod_id=sfm\nmod_version=@@sfm.projection.mod_version@@\nminecraft_version={}\nneo_version={neo_version}\n",
             fixture.upstream,
         ))?;
         let loader_metadata = if matches!(target, "1.21.0" | "1.21.1" | "26.1.2") {

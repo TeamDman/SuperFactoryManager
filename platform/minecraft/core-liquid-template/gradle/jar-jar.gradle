@@ -10,7 +10,6 @@ if (!project.ext.has('sfmArchiveNameConfigured')) {
     throw new GradleException("jar-jar.gradle requires archive-name.gradle to be applied first")
 }
 
-{% if features.locked_dependency_projection %}
 if (!project.ext.has('sfmProjectedDependencies')) {
     throw new GradleException("jar-jar.gradle requires dependencies-from-lock.gradle")
 }
@@ -20,11 +19,6 @@ def sfmUsesBundledJar = project.sfmProjectedDependencies.any {
 }
 
 if (sfmUsesBundledJar) {
-{% else %}
-def sfmUsesBundledJar = project.findProperty('minecraft_version') == '26.1.2'
-
-if (sfmUsesBundledJar && project.plugins.hasPlugin('net.neoforged.gradle.userdev')) {
-{% endif %}
     tasks.named('jar').configure {
         archiveClassifier.set('slim')
     }
@@ -33,14 +27,12 @@ if (sfmUsesBundledJar && project.plugins.hasPlugin('net.neoforged.gradle.userdev
         archiveClassifier.set('')
     }
 
-{% if features.locked_dependency_projection %}
     if (project.plugins.hasPlugin('net.minecraftforge.gradle')) {
         tasks.named('jarJar').configure {
             finalizedBy tasks.named('reobfJarJar')
         }
     }
 
-{% endif %}
     ext.sfmPublishedJarTask = tasks.named('jarJar')
 } else {
     ext.sfmPublishedJarTask = tasks.named('jar')

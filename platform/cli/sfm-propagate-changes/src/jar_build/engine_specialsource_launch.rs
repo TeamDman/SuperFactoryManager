@@ -529,10 +529,11 @@ impl ExecutionContext<'_> {
         diagnostic_dir: &Path,
         owned: Option<&OwnedDependencyRemapOutput<'_>>,
     ) -> eyre::Result<()> {
-        let (output, recipe_output) = match destination {
+        let (output, _recipe_output) = match destination {
             SpecialSourceOutput::Direct(path) => (path, path),
             SpecialSourceOutput::Pending(pending) => (pending.path(), pending.destination),
         };
+        let _ = (mapping_hash, coordinate);
         if let Some(owned) = owned {
             owned.require(self, output, diagnostic_dir, mapping)?;
             match fs::symlink_metadata(output) {
@@ -542,344 +543,41 @@ impl ExecutionContext<'_> {
                 }
             }
         }
-        let Some(project) = self.plan.named_project().filter(|project| {
-            reviewed_specialsource_project_recipe(project.project().receipt()).is_some()
-        }) else {
-            if self.plan.identity.development_target().is_some() {
-                // The captured profile retains its exact tool and arguments.
-                // Only the process cwd is transported: CreateProcess rejects
-                // deep projection paths even with a verbatim prefix. All three
-                // SpecialSource file arguments are validated absolute paths.
-                let args = specialsource_dependency_arguments(&input.cache_path, output, mapping)?;
-                create_specialsource_diagnostic_directory(&self.plan.cache_dir, diagnostic_dir)?;
-                let scratch =
-                    RetainedSpecialSourceScratch::create(self.plan.host.temporary_directory()?)?;
-                return self.run_java_tool_with_classpath_and_scratch(
-                    "tool-specialsource",
-                    &[],
-                    &[],
-                    &args,
-                    diagnostic_dir,
-                    Some(&scratch),
-                );
-            }
-            // Reconstruct the original caller, including its path spelling.
-            // Specialized validation must not change any legacy/other recipe.
-            return self.run_java_tool_with_classpath(
+        if self.plan.identity.is_catalog_owned() {
+            // The captured profile retains its exact tool and arguments.
+            // Only the process cwd is transported: CreateProcess rejects
+            // deep projection paths even with a verbatim prefix. All three
+            // SpecialSource file arguments are validated absolute paths.
+            let args = specialsource_dependency_arguments(&input.cache_path, output, mapping)?;
+            create_specialsource_diagnostic_directory(&self.plan.cache_dir, diagnostic_dir)?;
+            let scratch =
+                RetainedSpecialSourceScratch::create(self.plan.host.temporary_directory()?)?;
+            return self.run_java_tool_with_classpath_and_scratch(
                 "tool-specialsource",
                 &[],
                 &[],
-                &[
-                    "--in-jar".to_owned(),
-                    input.cache_path.display().to_string(),
-                    "--out-jar".to_owned(),
-                    output.display().to_string(),
-                    "--srg-in".to_owned(),
-                    mapping.display().to_string(),
-                    "--live".to_owned(),
-                ],
+                &args,
                 diagnostic_dir,
-            );
-        };
-        let args = specialsource_dependency_arguments(&input.cache_path, output, mapping)?;
-        self.bail_if_cancelled()?;
-        let ownership = project.project().receipt();
-        let prepared = project.dependencies();
-        let released = &project.receipt().released_inputs;
-        let recipe = reviewed_specialsource_project_recipe(ownership).ok_or_else(|| {
-            eyre::eyre!("reviewed SpecialSource projection lost its exact recipe")
-        })?;
-        require_reviewed_specialsource_identity(
-            recipe,
-            ownership,
-            self.plan.minecraft_version.as_str(),
-            &self.plan.loader_toolchain.kind,
-            &released.recipe_id,
-            (self.plan.java.major_version, self.plan.java_release),
-        )?;
-        project.recheck(false)?;
-        self.plan.recheck_named_sdk()?;
-        require_specialsource_normal_absolute_path(&self.plan.java.executable)?;
-        #[cfg(windows)]
-        eyre::ensure!(
-            specialsource_path_utf16_units(&self.plan.java.executable)? < 260,
-            "reviewed SpecialSource requires a verified normal short SDK executable spelling; no executable normalization is performed"
-        );
-        refuse_specialsource_jvm_overrides(|name| self.plan.host.value(name))?;
-        let tool = self.artifact(ArtifactId::from("tool-specialsource"))?;
-        let request = prepared.coordinate(SPECIALSOURCE_REVIEWED_COORDINATE, false)?;
-        let tool_hash = resolved_artifact_hash(tool)?;
-        eyre::ensure!(
-            tool.coordinate.as_deref() == Some(SPECIALSOURCE_REVIEWED_COORDINATE)
-                && tool_hash == tool.provenance.hash
-                && tool_hash.to_string() == request.original_content_hash(),
-            "reviewed SpecialSource tool differs from its original pin"
-        );
-        let coordinate_text = coordinate.to_string();
-        let input_request = prepared.coordinate(&coordinate_text, false)?;
-        eyre::ensure!(
-            input.coordinate.as_deref() == Some(coordinate_text.as_str())
-                && input.provenance.hash.to_string() == input_request.original_content_hash(),
-            "reviewed SpecialSource input differs from its original prepared artifact"
-        );
-        let original_output_root = if let Some(owned) = owned {
-            owned.root().to_path_buf()
-        } else {
-            self.plan.cache_dir.join("dependencies")
-        };
-        let expected_output = specialsource_dependency_output_path(
-            &original_output_root,
-            &input.provenance.hash,
-            &mapping_hash,
-            coordinate,
-        );
-        let expected_diagnostic = original_output_root
-            .join("remap-work")
-            .join(safe_path_segment(&coordinate.file_name()));
-        let expected_mapping = recipe.mapping_path(&self.plan.cache_dir);
-        let correct_paths = if let Some(owned) = owned {
-            owned.require(self, output, diagnostic_dir, mapping)?;
-            true
-        } else {
-            recipe_output == expected_output
-                && diagnostic_dir == expected_diagnostic
-                && mapping == expected_mapping
-        };
-        eyre::ensure!(
-            correct_paths,
-            "reviewed SpecialSource output/mapping/diagnostic paths differ from the original context-owned recipe"
-        );
-        self.assert_allowed_input(&tool.cache_path)?;
-        self.assert_allowed_input(&input.cache_path)?;
-        self.assert_allowed_input(mapping)?;
-        let _tool_lock = acquire_artifact_path_read_lock_cancellable(
-            self.plan.cache_owner.as_deref(),
-            &tool.cache_path,
-            &self.cancellation_token,
-        )?;
-        let _input_lock = acquire_artifact_path_read_lock_cancellable(
-            self.plan.cache_owner.as_deref(),
-            &input.cache_path,
-            &self.cancellation_token,
-        )?;
-        let tool_file = ReviewedSpecialSourceFile::read(&tool.cache_path, &tool_hash)?;
-        let input_file =
-            ReviewedSpecialSourceFile::read(&input.cache_path, &input.provenance.hash)?;
-        let mapping_file = ReviewedSpecialSourceFile::read(mapping, &mapping_hash)?;
-        let main_class = read_main_class(&tool.cache_path)?;
-        eyre::ensure!(
-            main_class == SPECIALSOURCE_REVIEWED_MAIN,
-            "reviewed SpecialSource Main-Class changed"
-        );
-        require_specialsource_normal_absolute_path(diagnostic_dir)?;
-        source_projection::candidate_lock::checked_directory(&original_output_root)?;
-        create_specialsource_diagnostic_directory(&original_output_root, diagnostic_dir)?;
-        let scratch = RetainedSpecialSourceScratch::create(self.plan.host.temporary_directory()?)?;
-        let cache_identity = self
-            .plan
-            .cache_dir
-            .file_name()
-            .and_then(|name| name.to_str())
-            .ok_or_else(|| eyre::eyre!("reviewed SpecialSource cache identity is unavailable"))?;
-        eyre::ensure!(
-            cache_identity.len() == 64
-                && cache_identity.bytes().all(|byte| byte.is_ascii_hexdigit()),
-            "reviewed SpecialSource requires the original named cache digest"
-        );
-        let classpath_arg = join_classpath(from_ref(&tool.cache_path));
-        let mut java_args = vec!["-cp".to_owned(), classpath_arg.clone(), main_class.clone()];
-        java_args.extend(args.iter().cloned());
-        let argfile_contents = java_args
-            .into_iter()
-            .map(escape_argfile_arg)
-            .collect::<Vec<_>>()
-            .join("\n");
-        let original_argfile = diagnostic_dir.join("tool-specialsource.java.args");
-        fs::write(&original_argfile, &argfile_contents)?;
-        let transport = java_tool_argfile_transport(argfile_contents.as_bytes())?;
-        let java_trust = self
-            .plan
-            .java_trust
-            .for_major(self.plan.java.major_version)?;
-        let mut receipt = SpecialSourceLaunchReceipt {
-            schema: "sfm:java_tool_launch_receipt@1".to_owned(),
-            invocation_id: scratch
-                .path
-                .file_name()
-                .and_then(|name| name.to_str())
-                .ok_or_else(|| eyre::eyre!("scratch identity is not Unicode"))?
-                .to_owned(),
-            phase: "prepared".to_owned(),
-            projection_key: ownership.projection_key.clone(),
-            context_identity: ownership.context_identity.clone(),
-            preparation_identity: project.receipt().preparation_identity()?,
-            recipe_id: released.recipe_id.clone(),
-            source_lock_sha256: prepared.receipt().source_lock_sha256.clone(),
-            cache_identity: cache_identity.to_owned(),
-            sdk_identity: self.plan.java.cache_identity(),
-            java_trust_sha256: java_trust
-                .as_deref()
-                .map(super::java_trust::JavaTrust::identity),
-            java_executable: require_specialsource_normal_absolute_path(
-                &self.plan.java.executable,
-            )?
-            .to_owned(),
-            tool_coordinate: SPECIALSOURCE_REVIEWED_COORDINATE.to_owned(),
-            tool_content_hash: tool_hash.to_string(),
-            main_class: main_class.clone(),
-            input_coordinate: coordinate_text,
-            input_content_hash: input.provenance.hash.to_string(),
-            input_jar: require_specialsource_normal_absolute_path(&input.cache_path)?.to_owned(),
-            mapping_content_hash: mapping_hash.to_string(),
-            mapping_file: require_specialsource_normal_absolute_path(mapping)?.to_owned(),
-            output_jar: require_specialsource_normal_absolute_path(output)?.to_owned(),
-            diagnostic_cwd: require_specialsource_normal_absolute_path(diagnostic_dir)?.to_owned(),
-            diagnostic_cwd_utf16_units: specialsource_path_utf16_units(diagnostic_dir)?,
-            launch_cwd: require_specialsource_normal_absolute_path(&scratch.path)?.to_owned(),
-            launch_cwd_utf16_units: specialsource_path_utf16_units(&scratch.path)?,
-            scratch_kept: true,
-            original_argfile: require_specialsource_normal_absolute_path(&original_argfile)?
-                .to_owned(),
-            transport_argfile: require_specialsource_normal_absolute_path(transport.path())?
-                .to_owned(),
-            argfile_bytes: argfile_contents.len(),
-            argfile_sha256: source_projection::provenance::sha256(argfile_contents.as_bytes()),
-            child_created: false,
-            child_pid: None,
-            io_error_kind: None,
-            raw_os_error: None,
-            child_status: None,
-            cancelled: false,
-        };
-        receipt.persist()?;
-        let preflight = (|| {
-            self.bail_if_cancelled()?;
-            project.recheck(false)?;
-            self.plan.recheck_named_sdk()?;
-            if let Some(owned) = owned {
-                owned.require(self, output, diagnostic_dir, mapping)?;
-            }
-            refuse_specialsource_jvm_overrides(|name| self.plan.host.value(name))?;
-            super::java_trust::JavaTrust::recheck_optional(java_trust.as_deref())?;
-            tool_file.recheck()?;
-            input_file.recheck()?;
-            mapping_file.recheck()?;
-            scratch.recheck_empty()?;
-            eyre::ensure!(
-                fs::read(transport.path())? == argfile_contents.as_bytes(),
-                "reviewed SpecialSource argument transport changed"
-            );
-            Ok::<(), eyre::Report>(())
-        })();
-        if let Err(error) = preflight {
-            "preflight_refused".clone_into(&mut receipt.phase);
-            let _secondary = receipt.persist_secondary();
-            return Err(error);
-        }
-        let started = Instant::now();
-        let log_path = diagnostic_dir.join("console.log");
-        let mut command = Command::new(&self.plan.java.executable);
-        self.plan.host.configure_java_process(&mut command);
-        if let Some(trust) = &java_trust {
-            trust.apply_java(&mut command)?;
-        }
-        command
-            .arg(java_tool_argfile_argument(transport.path())?)
-            .current_dir(&scratch.path);
-        let mut observer_error = None;
-        let output = run_command_capture_output_observing_spawn(
-            &self.cancellation_token,
-            &mut command,
-            "tool-specialsource",
-            |report| {
-                receipt = receipt.spawn_event(report);
-                observer_error = receipt.persist_secondary();
-            },
-        );
-        super::java_trust::JavaTrust::recheck_optional(java_trust.as_deref())?;
-        if let Some(owned) = owned {
-            owned.require(
-                self,
-                Path::new(&receipt.output_jar),
-                diagnostic_dir,
-                mapping,
-            )?;
-        }
-        let output = match output {
-            Ok(output) => output,
-            Err(error) => {
-                if receipt.child_created {
-                    "capture_failed".clone_into(&mut receipt.phase);
-                    if let Some(io_error) = error.downcast_ref::<io::Error>() {
-                        receipt.io_error_kind = Some(format!("{:?}", io_error.kind()));
-                        receipt.raw_os_error = io_error.raw_os_error();
-                    }
-                    let _secondary = receipt.persist_secondary();
-                } else if receipt.phase == "prepared" {
-                    if self.cancellation_token.is_cancelled() {
-                        "cancelled"
-                    } else {
-                        "preflight_refused"
-                    }
-                    .clone_into(&mut receipt.phase);
-                    receipt.cancelled = self.cancellation_token.is_cancelled();
-                    let _secondary = receipt.persist_secondary();
-                }
-                // Preserve the original std::io::Error chain even if the
-                // secondary receipt write failed at the spawn boundary.
-                return Err(error).wrap_err(recipe.failure_context);
-            }
-        };
-        if output.cancelled {
-            "cancelled"
-        } else {
-            "child_exited"
-        }
-        .clone_into(&mut receipt.phase);
-        receipt.child_status = Some(output.status.to_string());
-        receipt.cancelled = output.cancelled;
-        let final_receipt_error = receipt.persist_secondary();
-        trace_subprocess_bytes(
-            self.plan,
-            "java-tool",
-            "tool-specialsource",
-            "stdout",
-            &output.stdout,
-        );
-        trace_subprocess_bytes(
-            self.plan,
-            "java-tool",
-            "tool-specialsource",
-            "stderr",
-            &output.stderr,
-        );
-        write_java_tool_console_log(
-            &log_path,
-            "tool-specialsource",
-            &main_class,
-            started.elapsed().as_millis(),
-            &classpath_arg,
-            &args,
-            &output,
-        )?;
-        eyre::ensure!(
-            !output.cancelled,
-            "Reviewed SpecialSource was cancelled; scratch retained at {}",
-            scratch.path.display()
-        );
-        eyre::ensure!(
-            output.status.success(),
-            "Reviewed SpecialSource failed with {}; see {} and retained scratch {}",
-            output.status,
-            log_path.display(),
-            scratch.path.display()
-        );
-        if let Some(error) = observer_error.or(final_receipt_error) {
-            return Err(error).wrap_err(
-                "SpecialSource completed but its durable launch receipt could not be persisted",
+                Some(&scratch),
             );
         }
-        Ok(())
+        // Reconstruct the original caller, including its path spelling.
+        // Specialized validation must not change any legacy/other recipe.
+        self.run_java_tool_with_classpath(
+            "tool-specialsource",
+            &[],
+            &[],
+            &[
+                "--in-jar".to_owned(),
+                input.cache_path.display().to_string(),
+                "--out-jar".to_owned(),
+                output.display().to_string(),
+                "--srg-in".to_owned(),
+                mapping.display().to_string(),
+                "--live".to_owned(),
+            ],
+            diagnostic_dir,
+        )
     }
 }
 

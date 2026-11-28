@@ -8,7 +8,6 @@
 use crate::jar_build::hash::ContentHash;
 use crate::jar_build::hash::ContentHashAlgorithm;
 use crate::source_projection::ProjectionName;
-use crate::source_projection::frozen_recipe_project::FrozenRecipeProject;
 use eyre::Result;
 use eyre::WrapErr;
 use eyre::ensure;
@@ -220,43 +219,6 @@ pub(super) mod test_support {
         }
         Ok((inputs, bytes))
     }
-}
-
-/// Verify the exact selected frozen parent before parsing any metadata.
-/// The request remains bound to the prepared catalog's original index/hash.
-/// This does not recheck the filesystem or authorize acquisition/execution.
-pub(super) fn authenticate_version_json(
-    project: &FrozenRecipeProject,
-    raw: &[u8],
-) -> Result<AuthenticatedMinecraftInputs> {
-    ensure!(
-        !raw.is_empty() && raw.len() <= MAX_PARENT_BYTES,
-        "Minecraft version JSON is empty or exceeds the bounded parent limit"
-    );
-    let receipt = &project.receipt().released_inputs;
-    let inputs = project.dependencies();
-    ensure!(
-        inputs.receipt().target_id == receipt.target_id
-            && inputs.receipt().minecraft_version == receipt.minecraft_version
-            && inputs.receipt().recipe_id == receipt.recipe_id,
-        "frozen Minecraft parent lost its prepared target/recipe identity"
-    );
-    let request = inputs.exact_url(&receipt.direct_version_json_url, false)?;
-    ensure!(
-        request.original_artifact_index() == receipt.direct_version_json_artifact_index
-            && request.original_content_hash() == receipt.direct_version_json_hash
-            && request.exact_transport_url() == Some(receipt.direct_version_json_url.as_str())
-            && request.resolved_coordinate().is_none(),
-        "Minecraft parent is not the exact recorded direct version JSON pin"
-    );
-    inputs.verify_artifact_bytes(&request, raw, false)?;
-    authenticate_pinned_version_json(
-        &receipt.minecraft_version,
-        receipt.direct_version_json_artifact_index,
-        &receipt.direct_version_json_url,
-        &receipt.direct_version_json_hash,
-        raw,
-    )
 }
 
 /// Parse only after authenticating the exact, already-selected parent pin.
@@ -848,20 +810,16 @@ mod tests {
         std::fs::File::open(path)?
             .take(u64::try_from(MAX_PARENT_BYTES)? + 1)
             .read_to_end(&mut raw)?;
-        let document = crate::toolchain_lockfile_schema::parse_document(
+        let lock = crate::toolchain_lockfile_schema::parse_document(
             std::str::from_utf8(
                 crate::source_projection::core_release_project_role_fixtures::projected_test_lock(
-                    "1.19.2", 2,
+                    "1.19.2", 4,
                 ),
             )
             .unwrap(),
-        )?;
-        let crate::toolchain_lockfile_schema::ToolchainLockfileDocument::V2 {
-            lockfile: lock, ..
-        } = document
-        else {
-            eyre::bail!("released witness no longer uses its exact schema-2 lock");
-        };
+        )?
+        .into_v4()
+        .effective_lockfile("rust-toolchain")?;
         let exact_url = "https://piston-meta.mojang.com/v1/packages/ed548106acf3ac7e8205a6ee8fd2710facfa164f/1.19.2.json";
         let (index, pin) = lock
             .artifacts

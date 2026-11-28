@@ -2,14 +2,12 @@
 
 use crate::dependency_inventory::DependencyInventory;
 use crate::paths::CacheHome;
-use crate::paths::portable_cache_relative;
 use crate::source_cache::SourceCacheLayout;
 use crate::source_git::canonical_https_remote;
 use crate::source_projection::candidate_lock::is_reparse;
 use crate::source_projection::core_catalog::CoreCatalog;
 use crate::source_projection::provenance::sha256;
 use crate::terminal_output::stdout_line;
-use crate::toolchain_lockfile_schema::ToolchainLockfileDocument;
 use crate::toolchain_lockfile_schema::parse_document;
 use crate::toolchain_lockfile_schema::version::v3::SourceProviderV3;
 use eyre::Context as _;
@@ -68,11 +66,8 @@ impl CacheReportArgs {
         let selected_paths = expected_paths(&selected)?;
         let owners = CacheOwnerClaims::collect(&catalog, &selected_key, &physical, &cache)?;
         let revision = checkout_revision(&catalog.repo_root)?;
-        let schema = match parse_document(&selected.original_input)? {
-            ToolchainLockfileDocument::V3(_) => 3,
-            ToolchainLockfileDocument::V4(_) => 4,
-            _ => eyre::bail!("selected lock must use supported schema 3 or 4"),
-        };
+        let _ = parse_document(&selected.original_input)?;
+        let schema = crate::toolchain_lockfile_schema::version::v4::SCHEMA_VERSION;
         stdout_line("Read-only SFM cache reachability report; candidates are NOT global orphans")?;
         stdout_line(format!(
             "  checkout: {} @ {revision}",
@@ -273,55 +268,12 @@ fn checkout_revision(root: &Path) -> eyre::Result<String> {
     crate::git_read::head_revision(root).wrap_err("cannot read selected checkout HEAD")
 }
 
-fn unavailable_lock_reason(path: &Path, error: &eyre::Report) -> String {
-    if let Ok(input) = fs::read_to_string(path) {
-        match parse_document(&input) {
-            Ok(ToolchainLockfileDocument::V1(_)) => {
-                return "prior schema 1; reachability unknown".into();
-            }
-            Ok(ToolchainLockfileDocument::V2 { .. }) => {
-                return "prior schema 2; reachability unknown".into();
-            }
-            _ => {}
-        }
-    }
+fn unavailable_lock_reason(error: &eyre::Report) -> String {
     error
         .chain()
         .map(ToString::to_string)
         .collect::<Vec<_>>()
         .join(": ")
-}
-
-/// Schema-2 locks retain exact portable artifact paths, but not the current
-/// source-provider/derived-resource contract. Count only direct cache paths.
-fn prior_schema_direct_paths(
-    lock: &Path,
-    cache: &CacheHome,
-) -> eyre::Result<Option<BTreeSet<PathBuf>>> {
-    let input = fs::read_to_string(lock)?;
-    let ToolchainLockfileDocument::V2 { lockfile, .. } = parse_document(&input)? else {
-        return Ok(None);
-    };
-    let mut paths = BTreeSet::new();
-    if let Some(toolchain) = &lockfile.neoform {
-        for pin in &toolchain.artifacts {
-            paths.insert(
-                cache
-                    .join("minecraft-toolchain/maven")
-                    .join(pin.maven_path()?),
-            );
-        }
-    }
-    for artifact in lockfile.artifacts {
-        let relative = portable_cache_relative(&artifact.cache_path)?.ok_or_else(|| {
-            eyre::eyre!(
-                "prior-schema artifact is not cache-relative: {}",
-                artifact.cache_path.display()
-            )
-        })?;
-        paths.insert(cache.join("minecraft-toolchain").join(relative));
-    }
-    Ok(Some(paths))
 }
 
 fn expected_paths(inventory: &DependencyInventory) -> eyre::Result<ExpectedPaths> {
@@ -537,22 +489,26 @@ mod tests {
     }
 
     #[test]
-    fn historical_lock_contributes_only_exact_direct_cache_paths() {
+    fn release_projection_lock_contributes_exact_direct_cache_paths() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR"));
-        let lock =
-            root.join("../../minecraft/projections/sfm-4.34.0/mc-1.19.2/sfm-toolchain.lock.json");
-        let cache = CacheHome(PathBuf::from("cache-root"));
-        let paths = prior_schema_direct_paths(&lock, &cache)
+        let project = root
+            .ancestors()
+            .nth(2)
             .unwrap()
-            .expect("historical release uses schema 2");
-        assert!(!paths.is_empty());
+            .join("minecraft/projections/sfm-4.34.0/mc-1.19.2");
+        let cache = CacheHome(PathBuf::from("cache-root"));
+        let inventory = DependencyInventory::load_project(&project, cache.clone()).unwrap();
+        let paths = expected_paths(&inventory).unwrap();
+        assert!(!paths.direct.is_empty());
         assert!(
             paths
+                .direct
                 .iter()
                 .all(|path| path.starts_with(cache.join("minecraft-toolchain")))
         );
         assert!(
             paths
+                .direct
                 .iter()
                 .any(|path| path.ends_with("mixin-0.8.5-processor.jar"))
         );

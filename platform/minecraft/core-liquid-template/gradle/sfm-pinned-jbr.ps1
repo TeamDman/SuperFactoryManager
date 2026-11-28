@@ -1,4 +1,3 @@
-{% project_file_if features.locked_dependency_projection %}
 param([string]$ProjectRoot)
 
 $ErrorActionPreference = 'Stop'

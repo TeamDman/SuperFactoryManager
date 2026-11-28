@@ -18,11 +18,8 @@ use crate::source_projection::catalog_owned_project::collect_catalog_project_fro
 use crate::source_projection::catalog_project_metadata::CatalogProjectMetadata;
 use crate::source_projection::core_catalog::read_bounded_input;
 use crate::source_projection::provenance::sha256;
-use crate::toolchain_lockfile_schema::ToolchainLockfileDocument;
 use crate::toolchain_lockfile_schema::parse_document;
-use crate::toolchain_lockfile_schema::version::v3::ArtifactLockfileV3;
 use eyre::ensure;
-use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 use std::fs;
@@ -49,15 +46,9 @@ pub(crate) fn execute(
     let source_lock = project.selected_input("sfm-toolchain.lock.json")?;
     let text = from_utf8(source_lock.output_bytes())?;
     // Existing canonical parsing/profile projection; never migrate/write or discover a POM.
-    let document = parse_document(text)?;
-    let profile = container_profile(&document)?;
+    let document = parse_document(text)?.into_v4();
+    let profile = document.effective_lockfile("rust-toolchain")?;
     let prepare_game = request.toolchain_lock.is_some() || !request.prepare_only;
-    if prepare_game {
-        ensure!(
-            matches!(&document, ToolchainLockfileDocument::V4(_)),
-            "container game preparation requires a development profile"
-        );
-    }
     let mut report = ContextManifest {
         schema: "sfm:container_context@1".into(),
         projection: request.projection.clone(),
@@ -77,9 +68,9 @@ pub(crate) fn execute(
         gameplay_validated: false,
         dependency_layer: None,
     };
-    let test_metadata = if let Some(profile) = profile.as_deref().filter(|_| prepare_game) {
+    let test_metadata = if prepare_game {
         match super::test_metadata::collect(
-            profile,
+            &profile,
             &project.receipt().minecraft_version,
             &request.cache_root,
             cancellation,
@@ -126,10 +117,7 @@ pub(crate) fn execute(
             "linux-toolchain-contract",
             "No reviewed Linux toolchain lock supplied; require a local base digest, exact Linux CLI bytes/source identity, and Linux SDK/graphics/Rust prerequisites.",
         );
-        let pins = match &document {
-            ToolchainLockfileDocument::V4(lock) => lock.jdk_pins.as_deref(),
-            _ => None,
-        };
+        let pins = document.jdk_pins.as_deref();
         if !pins.is_some_and(|pins| {
             pins.iter().any(|pin| {
                 pin.major == u32::from(project.receipt().java_major)
@@ -228,89 +216,40 @@ pub(crate) fn execute(
     }
     let parent_lock = report.source_lock_sha256.clone();
     let mut version_path = None;
-    match &document {
-        ToolchainLockfileDocument::V1(_) => missing(
+    for artifact in &profile.artifacts {
+        use crate::toolchain_lockfile_schema::version::v3::ArtifactProvenanceV3;
+        let portable = matches!(
+            artifact.provenance,
+            ArtifactProvenanceV3::RemoteHttp | ArtifactProvenanceV3::RemoteMaven
+        ) || matches!(artifact.provenance, ArtifactProvenanceV3::SourceBuild)
+            && artifact
+                .source_git
+                .as_ref()
+                .is_some_and(|git| !git.dirty && git.remote_url.is_some());
+        let source_ready = export_source_producer(
+            &cache,
+            stage.path(),
+            &artifact.cache_path,
+            artifact.coordinate.as_deref(),
+            artifact.hash,
+            artifact.source_git.as_ref(),
+            artifact.source_build.as_ref(),
+            &parent_lock,
             &mut report,
-            "schema-1-source-lock",
-            "Container export requires an existing schema-2 frozen recipe or declared schema-4 native profile; no migration was attempted",
-        ),
-        ToolchainLockfileDocument::V2 { lockfile, .. } => {
-            for artifact in &lockfile.artifacts {
-                use crate::jar_build::ArtifactSource;
-                let portable = matches!(
-                    artifact.source,
-                    ArtifactSource::RemoteHttp | ArtifactSource::RemoteMaven
-                ) || matches!(artifact.source, ArtifactSource::SourceBuild)
-                    && artifact
-                        .source_git
-                        .as_ref()
-                        .is_some_and(|git| !git.dirty && git.remote_url.is_some());
-                let source_ready = export_source_producer(
-                    &cache,
-                    stage.path(),
-                    &artifact.cache_path,
-                    artifact.coordinate.as_deref(),
-                    artifact.hash,
-                    artifact.source_git.as_ref(),
-                    artifact.source_build.as_ref(),
-                    &parent_lock,
-                    &mut report,
-                    request,
-                )?;
-                add_locked(
-                    &cache,
-                    stage.path(),
-                    &artifact.cache_path,
-                    artifact.hash,
-                    portable && artifact.weak.is_none() && source_ready,
-                    &parent_lock,
-                    &mut report,
-                    request,
-                    cancellation,
-                    &mut version_path,
-                )?;
-            }
-        }
-        ToolchainLockfileDocument::V3(_) | ToolchainLockfileDocument::V4(_) => {
-            // The canonical API selects the same rust-toolchain profile as native preparation.
-            let effective = profile.as_deref().expect("v3 and v4 have a profile");
-            for artifact in &effective.artifacts {
-                use crate::toolchain_lockfile_schema::version::v3::ArtifactProvenanceV3;
-                let portable =
-                    matches!(
-                        artifact.provenance,
-                        ArtifactProvenanceV3::RemoteHttp | ArtifactProvenanceV3::RemoteMaven
-                    ) || matches!(artifact.provenance, ArtifactProvenanceV3::SourceBuild)
-                        && artifact
-                            .source_git
-                            .as_ref()
-                            .is_some_and(|git| !git.dirty && git.remote_url.is_some());
-                let source_ready = export_source_producer(
-                    &cache,
-                    stage.path(),
-                    &artifact.cache_path,
-                    artifact.coordinate.as_deref(),
-                    artifact.hash,
-                    artifact.source_git.as_ref(),
-                    artifact.source_build.as_ref(),
-                    &parent_lock,
-                    &mut report,
-                    request,
-                )?;
-                add_locked(
-                    &cache,
-                    stage.path(),
-                    &artifact.cache_path,
-                    artifact.hash,
-                    portable && artifact.weak.is_none() && source_ready,
-                    &parent_lock,
-                    &mut report,
-                    request,
-                    cancellation,
-                    &mut version_path,
-                )?;
-            }
-        }
+            request,
+        )?;
+        add_locked(
+            &cache,
+            stage.path(),
+            &artifact.cache_path,
+            artifact.hash,
+            portable && artifact.weak.is_none() && source_ready,
+            &parent_lock,
+            &mut report,
+            request,
+            cancellation,
+            &mut version_path,
+        )?;
     }
     if let Some(path) = version_path {
         export_minecraft(
@@ -382,9 +321,7 @@ pub(crate) fn execute(
     )?;
     if let Some(snapshot) = &test_metadata {
         super::test_metadata::recheck(
-            profile
-                .as_deref()
-                .expect("Maven metadata requires a profile"),
+            &profile,
             &project.receipt().minecraft_version,
             &request.cache_root,
             &snapshot.identity,
@@ -670,18 +607,6 @@ fn export_minecraft(
     Ok(())
 }
 
-fn container_profile(
-    document: &ToolchainLockfileDocument,
-) -> eyre::Result<Option<Cow<'_, ArtifactLockfileV3>>> {
-    Ok(match document {
-        ToolchainLockfileDocument::V3(lock) => Some(Cow::Borrowed(lock)),
-        ToolchainLockfileDocument::V4(lock) => {
-            Some(Cow::Owned(lock.effective_lockfile("rust-toolchain")?))
-        }
-        _ => None,
-    })
-}
-
 fn sha1(text: &str) -> eyre::Result<ContentHash> {
     ensure!(
         text.len() == 40
@@ -795,96 +720,50 @@ fn export_supported_catalog_cache(
             let mut candidate = report.clone();
             candidate.missing.clear();
             let mut version_path = None;
-            let document = parse_document(text)?;
-            match &document {
-                ToolchainLockfileDocument::V1(_) => missing(
+            let document = parse_document(text)?.into_v4();
+            let effective = document.effective_lockfile("rust-toolchain")?;
+            for artifact in &effective.artifacts {
+                use crate::toolchain_lockfile_schema::version::v3::ArtifactProvenanceV3;
+                let portable = matches!(
+                    artifact.provenance,
+                    ArtifactProvenanceV3::RemoteHttp | ArtifactProvenanceV3::RemoteMaven
+                ) || matches!(artifact.provenance, ArtifactProvenanceV3::SourceBuild)
+                    && artifact
+                        .source_git
+                        .as_ref()
+                        .is_some_and(|git| !git.dirty && git.remote_url.is_some());
+                let source_ready = export_source_producer(
+                    &cache,
+                    stage,
+                    &artifact.cache_path,
+                    artifact.coordinate.as_deref(),
+                    artifact.hash,
+                    artifact.source_git.as_ref(),
+                    artifact.source_build.as_ref(),
+                    &identity,
                     &mut candidate,
-                    "schema-1",
-                    "No admitted container cache recipe",
-                ),
-                ToolchainLockfileDocument::V2 { lockfile, .. } => {
-                    for artifact in &lockfile.artifacts {
-                        use crate::jar_build::ArtifactSource;
-                        let portable = matches!(
-                            artifact.source,
-                            ArtifactSource::RemoteHttp | ArtifactSource::RemoteMaven
-                        ) || matches!(artifact.source, ArtifactSource::SourceBuild)
-                            && artifact
-                                .source_git
-                                .as_ref()
-                                .is_some_and(|git| !git.dirty && git.remote_url.is_some());
-                        let source_ready = export_source_producer(
-                            &cache,
-                            stage,
-                            &artifact.cache_path,
-                            artifact.coordinate.as_deref(),
-                            artifact.hash,
-                            artifact.source_git.as_ref(),
-                            artifact.source_build.as_ref(),
-                            &identity,
-                            &mut candidate,
-                            request,
-                        )?;
-                        add_locked(
-                            &cache,
-                            stage,
-                            &artifact.cache_path,
-                            artifact.hash,
-                            portable && artifact.weak.is_none() && source_ready,
-                            &identity,
-                            &mut candidate,
-                            request,
-                            cancellation,
-                            &mut version_path,
-                        )?;
-                    }
-                }
-                ToolchainLockfileDocument::V3(_) | ToolchainLockfileDocument::V4(_) => {
-                    let effective =
-                        container_profile(&document)?.expect("v3 and v4 have a profile");
-                    for artifact in &effective.artifacts {
-                        use crate::toolchain_lockfile_schema::version::v3::ArtifactProvenanceV3;
-                        let portable = matches!(
-                            artifact.provenance,
-                            ArtifactProvenanceV3::RemoteHttp | ArtifactProvenanceV3::RemoteMaven
-                        ) || matches!(
-                            artifact.provenance,
-                            ArtifactProvenanceV3::SourceBuild
-                        ) && artifact
-                            .source_git
-                            .as_ref()
-                            .is_some_and(|git| !git.dirty && git.remote_url.is_some());
-                        let source_ready = export_source_producer(
-                            &cache,
-                            stage,
-                            &artifact.cache_path,
-                            artifact.coordinate.as_deref(),
-                            artifact.hash,
-                            artifact.source_git.as_ref(),
-                            artifact.source_build.as_ref(),
-                            &identity,
-                            &mut candidate,
-                            request,
-                        )?;
-                        add_locked(
-                            &cache,
-                            stage,
-                            &artifact.cache_path,
-                            artifact.hash,
-                            portable && artifact.weak.is_none() && source_ready,
-                            &identity,
-                            &mut candidate,
-                            request,
-                            cancellation,
-                            &mut version_path,
-                        )?;
-                    }
-                }
+                    request,
+                )?;
+                add_locked(
+                    &cache,
+                    stage,
+                    &artifact.cache_path,
+                    artifact.hash,
+                    portable && artifact.weak.is_none() && source_ready,
+                    &identity,
+                    &mut candidate,
+                    request,
+                    cancellation,
+                    &mut version_path,
+                )?;
             }
             super::support_agent_nfrt::export(
                 &cache,
                 stage,
-                document.neoform().map_or(&[], |pins| pins.artifacts.as_slice()),
+                document
+                    .neoform
+                    .as_ref()
+                    .map_or(&[], |pins| pins.artifacts.as_slice()),
                 &mut candidate,
                 request.max_bytes,
                 cancellation,

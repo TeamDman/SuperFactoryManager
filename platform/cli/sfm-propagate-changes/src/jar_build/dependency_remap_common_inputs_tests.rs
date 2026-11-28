@@ -10,7 +10,6 @@ use super::SPECIALSOURCE_REVIEWED_MAIN;
 use super::finish_fingerprint;
 use super::recipe_basis;
 use super::reviewed_remap_identity;
-use super::sha256;
 use super::validate_selected_lock;
 use crate::cancellation::CancellationToken;
 use eyre::Result;

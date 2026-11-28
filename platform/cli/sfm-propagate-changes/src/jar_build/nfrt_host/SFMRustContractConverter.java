@@ -142,14 +142,6 @@ final class SFMRustContractConverter {
         String target = text(transfer, "target_id");
         String recipe = text(transfer, "recipe_id");
         if ((environment.equals("release") || environment.equals("dev"))
-                && recipe.equals("sfm:released-native-inputs/4.34.0/" + target + "@1")) {
-            return "original_schema2_pin";
-        }
-        if (environment.equals("release") && target.equals("26.1.2")
-                && recipe.equals("sfm:released-native-inputs/4.34.0/26.1.2@historical-retained1")) {
-            return "original_schema2_pin";
-        }
-        if (environment.equals("dev")
                 && recipe.equals("sfm:development-native-inputs/" + target + "@1")) {
             return "captured_schema4_pin";
         }

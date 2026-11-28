@@ -102,7 +102,6 @@ pub(super) fn locked_forge_recipe(
         &userdev,
         Some(&mcp),
         &dependencies,
-        None,
     )? {
         let id = role.0.as_str();
         if MCP_ARTIFACTS.contains(&id)

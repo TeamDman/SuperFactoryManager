@@ -1387,10 +1387,13 @@ fn catalog_project_has_dependency_index(project_root: Option<&Path>) -> eyre::Re
     if !lockfile.is_file() {
         return Ok(false);
     }
-    Ok(matches!(
-        parse_document(&read_to_string(lockfile)?)?,
-        ToolchainLockfileDocument::V3(_) | ToolchainLockfileDocument::V4(_)
-    ))
+    let document = parse_document(&read_to_string(lockfile)?)?.into_v4();
+    Ok(document.dependencies.iter().any(|dependency| {
+        dependency
+            .components
+            .iter()
+            .any(|component| !component.source_providers.is_empty())
+    }))
 }
 
 /// Load the immutable dependency declarations needed by a correctness-first

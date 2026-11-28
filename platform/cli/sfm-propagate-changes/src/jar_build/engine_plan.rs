@@ -240,8 +240,8 @@ fn create_plan_for_project(
     }
     eyre::ensure!(
         options.isolated_project_cache.is_none()
-            || (options.derived_cache_root.is_some() && target.development_target().is_some()),
-        "isolated project cache requires a guarded development projection"
+            || (options.derived_cache_root.is_some() && target.is_catalog_owned()),
+        "isolated project cache requires a guarded catalog projection"
     );
     target.recheck()?;
     cancellation_token.bail_if_cancelled()?;
@@ -254,11 +254,7 @@ fn create_plan_for_project(
     };
     let properties = {
         let _span = tracing::debug_span!("plan_read_properties").entered();
-        if let Some(inputs) = target.retained_inputs() {
-            inputs.properties()?
-        } else {
-            read_properties(&properties_path)?
-        }
+        read_properties(&properties_path)?
     };
 
     let (
@@ -324,10 +320,8 @@ fn create_plan_for_project(
         };
         let cache_dir = if let Some(root) = &options.derived_cache_root {
             root.path().join("projects")
-        } else if let Some(project) = target.named_project() {
-            minecraft_dir.join(project.receipt().preparation_cache_relative_path()?)
-        } else if let Some(development) = target.development_target() {
-            dunce::simplified(&development.cache_dir).to_path_buf()
+        } else if let Some(catalog_target) = target.catalog_target() {
+            dunce::simplified(&catalog_target.cache_dir).to_path_buf()
         } else {
             minecraft_dir.join("build").join("sfm-toolchain")
         };
@@ -367,66 +361,52 @@ fn create_plan_for_project(
         fs::create_dir_all(&minecraft_libraries_dir)?;
     }
     cancellation_token.bail_if_cancelled()?;
-    let (existing_lockfile, lockfile, repositories, dependencies, jdk_pins) =
-        if let Some(project) = target.named_project() {
-            target.recheck()?;
-            let inputs = project.dependencies();
-            let legacy = inputs.original_lock().clone().into_latest();
-            let repositories = legacy.repositories.clone();
-            let dependencies = prepared_parsed_dependencies(inputs)?;
-            (
-                Some(legacy.clone()),
-                Some(legacy),
-                repositories,
-                dependencies,
-                None,
-            )
-        } else {
-            let (v3_lockfile, jdk_pins) = {
-                let input = fs::read_to_string(&lockfile_path)
-                    .wrap_err_with(|| format!("Failed to read {}", lockfile_path.display()))?;
-                toolchain_lockfile_schema::read_current_with_jdk_pins(&input)
-                    .wrap_err_with(|| format!("Failed to load {}", lockfile_path.display()))?
-            };
-            let existing_lockfile = {
-                let _span = tracing::debug_span!(
-                    "plan_project_v3_artifact_lockfile",
-                    refresh = options.refresh
-                )
-                .entered();
-                Some(project_v3_artifact_lockfile(
-                    &v3_lockfile,
-                    minecraft_version,
-                    &maven_cache_dir,
-                )?)
-            };
-            let lockfile = if options.refresh {
-                None
-            } else {
-                existing_lockfile.clone()
-            };
-
-            let repositories = {
-                let _span = tracing::debug_span!("plan_load_repositories").entered();
-                v3_lockfile
-                    .repositories
-                    .iter()
-                    .map(|repository| Repository {
-                        name: repository.id.clone(),
-                        url: repository.url.clone(),
-                    })
-                    .collect::<Vec<_>>()
-            };
-
-            let dependencies = project_v3_dependencies(&v3_lockfile)?;
-            (
-                existing_lockfile,
-                lockfile,
-                repositories,
-                dependencies,
-                jdk_pins,
-            )
+    let (existing_lockfile, lockfile, repositories, dependencies, jdk_pins) = {
+        let (v3_lockfile, jdk_pins) = {
+            let input = fs::read_to_string(&lockfile_path)
+                .wrap_err_with(|| format!("Failed to read {}", lockfile_path.display()))?;
+            toolchain_lockfile_schema::read_current_with_jdk_pins(&input)
+                .wrap_err_with(|| format!("Failed to load {}", lockfile_path.display()))?
         };
+        let existing_lockfile = {
+            let _span = tracing::debug_span!(
+                "plan_project_v3_artifact_lockfile",
+                refresh = options.refresh
+            )
+            .entered();
+            Some(project_v3_artifact_lockfile(
+                &v3_lockfile,
+                minecraft_version,
+                &maven_cache_dir,
+            )?)
+        };
+        let lockfile = if options.refresh {
+            None
+        } else {
+            existing_lockfile.clone()
+        };
+
+        let repositories = {
+            let _span = tracing::debug_span!("plan_load_repositories").entered();
+            v3_lockfile
+                .repositories
+                .iter()
+                .map(|repository| Repository {
+                    name: repository.id.clone(),
+                    url: repository.url.clone(),
+                })
+                .collect::<Vec<_>>()
+        };
+
+        let dependencies = project_v3_dependencies(&v3_lockfile)?;
+        (
+            existing_lockfile,
+            lockfile,
+            repositories,
+            dependencies,
+            jdk_pins,
+        )
+    };
     let resolver = {
         let _span = tracing::debug_span!(
             "plan_create_resolver",
@@ -436,31 +416,20 @@ fn create_plan_for_project(
             artifact_source_count = options.artifact_sources.len(),
         )
         .entered();
-        if let Some(project) = target.named_project() {
-            target.recheck()?;
-            Resolver::new_prepared(
-                maven_cache_dir.clone(),
-                Arc::clone(project.dependencies()),
-                false,
-                cancellation_token.clone(),
-            )?
-            .existing_only(target.retained_inputs().is_some())
+        let resolver = Resolver::new(
+            maven_cache_dir.clone(),
+            repositories.clone(),
+            options.refresh,
+            options.allow_local_artifact_cache,
+            options.artifact_sources.clone(),
+            lockfile.clone(),
+            existing_lockfile.clone(),
+            cancellation_token.clone(),
+        )?;
+        if target.is_catalog_owned() {
+            resolver.require_immutable_catalog()?
         } else {
-            let resolver = Resolver::new(
-                maven_cache_dir.clone(),
-                repositories.clone(),
-                options.refresh,
-                options.allow_local_artifact_cache,
-                options.artifact_sources.clone(),
-                lockfile.clone(),
-                existing_lockfile.clone(),
-                cancellation_token.clone(),
-            )?;
-            if target.development_target().is_some() {
-                resolver.require_immutable_catalog()?
-            } else {
-                resolver
-            }
+            resolver
         }
     }
     .with_cache_owner(options.derived_cache_root.clone())
@@ -473,23 +442,7 @@ fn create_plan_for_project(
             dependency_count = dependencies.len(),
         )
         .entered();
-        if let Some(project) = target.named_project() {
-            if project.receipt().released_inputs.loader_kind == "neogradle_userdev" {
-                validate_named_neoform_compile(project)?;
-                loader_toolchain_plan(
-                    LoaderToolchainKind::NeoGradleUserdev,
-                    &MavenCoordinate::parse(&project.receipt().released_inputs.loader_coordinate)?,
-                )
-            } else {
-                let recipe = named_forge_compile_recipe_for_project(project)?;
-                loader_toolchain_plan(
-                    named_forge_loader_kind(recipe),
-                    &MavenCoordinate::parse(recipe.loader_coordinate)?,
-                )
-            }
-        } else {
-            resolve_loader_toolchain(&dependencies, minecraft_version, loader_version)?
-        }
+        resolve_loader_toolchain(&dependencies, minecraft_version, loader_version)?
     };
     cancellation_token.bail_if_cancelled()?;
     let (java_release, java) = {
@@ -498,16 +451,8 @@ fn create_plan_for_project(
             has_java_home = options.java_home.is_some(),
         )
         .entered();
-        let java_release = if let Some(project) = target.named_project() {
-            u32::from(project.receipt().compiler_release)
-        } else {
-            read_java_toolchain_release(&minecraft_dir, minecraft_version)?
-        };
-        let required_java = if let Some(project) = target.named_project() {
-            u32::from(project.receipt().tool_jvm_minimum)
-        } else {
-            required_java_runtime_major(&loader_toolchain, java_release)
-        };
+        let java_release = read_java_toolchain_release(&minecraft_dir, minecraft_version)?;
+        let required_java = required_java_runtime_major(&loader_toolchain, java_release);
         target.recheck()?;
 
         let java = {
@@ -638,7 +583,6 @@ fn create_plan_for_project(
             &forge_userdev,
             mcp_config.as_ref(),
             &dependencies,
-            target.named_project(),
         )?
     };
     {
@@ -652,25 +596,33 @@ fn create_plan_for_project(
 
     let minecraft = {
         let _span = tracing::debug_span!("plan_resolve_minecraft_inputs").entered();
-        if target.named_project().is_some() {
-            resolve_frozen_minecraft_plan(
-                options.derived_cache_root.as_deref(),
-                target,
-                &minecraft_cache_dir,
-                &resolver.client,
-                cancellation_token,
-            )?
-        } else if let BuildProjectIdentity::Development { project, target } = target
-            && loader_toolchain.kind == LoaderToolchainKind::NeoGradleUserdev
-        {
-            resolve_development_minecraft_plan(
+        if let BuildProjectIdentity::Catalog { project, target } = target {
+            if loader_toolchain.kind == LoaderToolchainKind::NeoGradleUserdev {
+                resolve_development_minecraft_plan(
+                    options.derived_cache_root.as_deref(),
+                    project,
+                    &target.receipt.dependency_profile,
+                    &minecraft_cache_dir,
+                    &resolver.client,
+                    cancellation_token,
+                )?
+            } else if let Some(pinned) = resolve_catalog_minecraft_plan(
                 options.derived_cache_root.as_deref(),
                 project,
-                &target.receipt.dependency_profile,
                 &minecraft_cache_dir,
                 &resolver.client,
                 cancellation_token,
-            )?
+            )? {
+                pinned
+            } else {
+                resolve_minecraft_plan(
+                    options.derived_cache_root.as_deref(),
+                    &minecraft_cache_dir,
+                    &resolver.client,
+                    minecraft_version,
+                    cancellation_token,
+                )?
+            }
         } else {
             resolve_minecraft_plan(
                 options.derived_cache_root.as_deref(),
@@ -789,8 +741,8 @@ fn create_plan_for_project(
             artifact_portability: ArtifactPortabilityAudit::default(),
             warnings,
             catalog_project: target
-                .named_project()
-                .map(|project| project.receipt().clone()),
+                .catalog_target()
+                .map(|target| target.receipt.clone()),
             identity: target.clone(),
             cache_owner: options.derived_cache_root.clone(),
             derived_cache_root: options
@@ -1044,7 +996,6 @@ fn core_coordinates(
     userdev: &ForgeUserdevPlan,
     mcp_config: Option<&McpConfigPlan>,
     dependencies: &[ParsedDependency],
-    named_project: Option<&source_projection::frozen_recipe_project::FrozenRecipeProject>,
 ) -> eyre::Result<Vec<(ArtifactId, MavenCoordinate, ArtifactPurpose)>> {
     let mut coordinates = Vec::new();
 
@@ -1124,11 +1075,7 @@ fn core_coordinates(
         ));
     }
 
-    if let Some(project) = named_project {
-        add_named_forge_mcp_tool_coordinates(&mut coordinates, project, mcp_config)?;
-    } else {
-        add_mcp_tool_coordinates(&mut coordinates, mcp_config)?;
-    }
+    add_mcp_tool_coordinates(&mut coordinates, mcp_config)?;
 
     add_project_tool_coordinates(&mut coordinates, dependencies)?;
 
@@ -1205,27 +1152,6 @@ fn add_transitive_runtime_dependency_plans(
     resolver: &Resolver,
     mut dependencies: Vec<DependencyPlan>,
 ) -> eyre::Result<Vec<DependencyPlan>> {
-    let selected_roots = dependencies
-        .iter()
-        .filter(|dependency| is_runtime_transitive_root(&dependency.configuration))
-        .map(|dependency| {
-            (
-                dependency.configuration.clone(),
-                dependency.resolved_notation.clone(),
-            )
-        })
-        .collect::<Vec<_>>();
-    if let Some(rows) = resolver.frozen_runtime_rows_for_selected_roots(&selected_roots)? {
-        // Schema 2 records an ordered global closure, not per-root POM edges.
-        // Keep every recorded role and let the strict resolver retain its policy.
-        for row in rows {
-            dependencies.push(resolver.resolve_dependency(
-                &row.configuration,
-                &MavenCoordinate::parse(&row.requested_coordinate)?,
-            )?);
-        }
-        return Ok(dependencies);
-    }
     let mut seen = dependencies
         .iter()
         .map(|dependency| dependency.resolved_notation.clone())
@@ -1775,13 +1701,13 @@ fn read_projected_dependencies(lockfile_path: &Path) -> eyre::Result<Vec<ParsedD
     project_v3_dependencies(&lockfile)
 }
 
-/// Native transfer roles from the actual effective development profile.
+/// Native transfer roles from the actual effective schema-4 profile.
 #[cfg(any(windows, target_os = "linux"))]
 pub(super) fn development_nfrt_dependency_rows(
     lock: &toolchain_lockfile_schema::version::v3::ArtifactLockfileV3,
-) -> eyre::Result<Vec<source_projection::released_native_inputs::ReleasedPreparedDependency>> {
-    use crate::source_projection::released_native_inputs::ReleasedBundlePolicy;
-    use crate::source_projection::released_native_inputs::ReleasedPreparedDependency;
+) -> eyre::Result<Vec<super::nfrt_launch_contract::NfrtDependencyRow>> {
+    use super::nfrt_launch_contract::NfrtBundlePolicy;
+    use super::nfrt_launch_contract::NfrtDependencyRow;
     use crate::toolchain_lockfile_schema::version::v3::ArtifactTreatmentV3;
     use crate::toolchain_lockfile_schema::version::v3::DataRunPolicyV3;
 
@@ -1799,11 +1725,10 @@ pub(super) fn development_nfrt_dependency_rows(
                 .collect::<Vec<_>>();
             eyre::ensure!(
                 matches.len() == 1,
-                "development dependency role requires one exact artifact: {coordinate}"
+                "dependency role requires one exact artifact: {coordinate}"
             );
             let (index, pin) = matches[0];
-            Ok(ReleasedPreparedDependency {
-                // No schema-2 original row is invented for a schema-4 profile.
+            Ok(NfrtDependencyRow {
                 original_dependency_index: None,
                 configuration: row.configuration,
                 requested_coordinate: coordinate.clone(),
@@ -1820,7 +1745,7 @@ pub(super) fn development_nfrt_dependency_rows(
                     DataRunPolicyV3::Exclude => "exclude",
                 }
                 .to_owned(),
-                bundle: row.bundle.map(|bundle| ReleasedBundlePolicy {
+                bundle: row.bundle.map(|bundle| NfrtBundlePolicy {
                     accepted_version_range: bundle.accepted_version_range,
                     artifact_version: bundle.artifact_version,
                     is_obfuscated: bundle.is_obfuscated,
@@ -2102,13 +2027,12 @@ fn project_namespace(
     major: u32,
     include_projection: bool,
 ) -> eyre::Result<String> {
-    let (projection, development) = if let Some(project) = target.named_project() {
-        (project.project().receipt().projection_key.as_str(), false)
-    } else if let Some(dev) = target.development_target() {
-        (dev.receipt.projection_key.as_str(), true)
-    } else {
+    let Some((project, catalog_target)) = target.catalog_owner() else {
         eyre::bail!("Named compiler cache requires a catalog projection");
     };
+    let projection = catalog_target.receipt.projection_key.as_str();
+    let development = project.receipt().environment
+        == source_projection::projection_environment::ProjectionEnvironment::Dev;
     source_projection::ProjectionName::validate(projection)?;
     let sdk = format!(
         "{}-{}-jdk{major}",
@@ -2247,23 +2171,17 @@ fn prepare_named_project_cache(
         let old = if root.is_some() {
             legacy_overridden_project_namespace(target, sdk)?
         } else {
-            let owner = if let Some(project) = target.named_project() {
-                project.receipt().preparation_identity()?
-            } else {
-                target
-                    .development_target()
-                    .expect("catalog target")
-                    .cache_identity
-                    .clone()
-            };
+            let owner = target
+                .catalog_target()
+                .expect("catalog target")
+                .cache_identity
+                .clone();
             source_projection::provenance::sha256(format!("{owner}\n{sdk}").as_bytes())
         };
         #[cfg(target_os = "linux")]
         let old = if root.is_some()
-            && matches!(target, BuildProjectIdentity::Catalog { .. })
-            && target
-                .named_project()
-                .is_some_and(|project| named_forge_compile_recipe_for_project(project).is_ok())
+            && target.is_catalog_release()
+            && loader.kind != LoaderToolchainKind::NeoGradleUserdev
         {
             source_projection::provenance::sha256(
                 format!("sfm:linux_forge_project@1\n{old}\n").as_bytes(),
@@ -2316,27 +2234,7 @@ fn legacy_overridden_project_namespace(
     sdk: &str,
 ) -> eyre::Result<String> {
     let (projection, recipe, lock) = match target {
-        BuildProjectIdentity::Catalog { frozen } => (
-            frozen.project().receipt().projection_key.as_str(),
-            frozen.receipt().released_inputs.recipe_id.as_str(),
-            frozen.receipt().prepared_inputs.source_lock_sha256.as_str(),
-        ),
-        BuildProjectIdentity::CatalogAdmitted { inputs } => (
-            inputs.project().project().receipt().projection_key.as_str(),
-            inputs
-                .project()
-                .receipt()
-                .released_inputs
-                .recipe_id
-                .as_str(),
-            inputs
-                .project()
-                .receipt()
-                .prepared_inputs
-                .source_lock_sha256
-                .as_str(),
-        ),
-        BuildProjectIdentity::Development { target, .. } => (
+        BuildProjectIdentity::Catalog { target, .. } => (
             target.receipt.projection_key.as_str(),
             target.receipt.dependency_profile.as_str(),
             target.receipt.lockfile_sha256.as_str(),
@@ -2402,18 +2300,26 @@ fn isolated_project_cache_key_is_stable_and_separate() -> eyre::Result<()> {
 }
 #[test]
 fn derived_cache_namespace_survives_sfm_edits_but_changes_with_sdk_selection() -> eyre::Result<()> {
+    use crate::source_projection::catalog_owned_project::tests::Fixture;
     use crate::source_projection::core_inputs::CORE_ROOT;
-    use crate::source_projection::frozen_recipe_project::prepare_frozen_recipe_project_with_witness_loader;
+    use crate::source_projection::native_project_target::NATIVE_DEPENDENCY_PROFILE;
 
-    let (fixture, original) =
-        super::nfrt_launch_contract::tests::project_fixture("1.20.3", "release")?;
-    let key = original.project().receipt().projection_key.clone();
-    let recipe = original.receipt().released_inputs.recipe_id.clone();
-    let preparation = original.receipt().preparation_identity()?;
-    let project_root = original.project().project_root().to_path_buf();
-    let identity = BuildProjectIdentity::Catalog {
-        frozen: Arc::new(original),
-    };
+    let mut fixture = Fixture::new_for_target("1.20.3");
+    fixture.set_project_file_for(
+        "1.20.3",
+        "sfm-toolchain.lock.json",
+        "sfm-toolchain.lock.json",
+        crate::source_projection::core_release_project_role_fixtures::projected_test_lock(
+            "1.20.3", 4,
+        ),
+        false,
+    )?;
+    let key = Fixture::key(5, "release");
+    fixture.publish(&key);
+    let original = fixture.collect(&key)?.check_current()?;
+    let project_root = original.project_root().to_path_buf();
+    let identity = prepare_catalog_identity(original, NATIVE_DEPENDENCY_PROFILE)?;
+    let preparation = identity.catalog_target().unwrap().cache_identity.clone();
     let before = project_namespace(&identity, 17, true)?;
     drop(identity);
     fs::write(
@@ -2437,9 +2343,6 @@ fn derived_cache_namespace_survives_sfm_edits_but_changes_with_sdk_selection() -
         artifacts: collected.artifacts().clone(),
         removed: BTreeSet::new(),
     };
-    // This test explicitly edits one authored fixture source, then permits only
-    // its known temporary projection output to be replaced. Ordinary fixture
-    // publication and production contributor-edit protection stay unchanged.
     let report = crate::source_projection::manifestation::manifest_selected(
         &repository,
         &[rendered],
@@ -2447,16 +2350,8 @@ fn derived_cache_namespace_survives_sfm_edits_but_changes_with_sdk_selection() -
         false,
     )?;
     assert_eq!(report.changed, vec![relative]);
-    let changed = prepare_frozen_recipe_project_with_witness_loader(
-        collected.check_current()?,
-        &recipe,
-        false,
-        |_| Ok(BTreeMap::new()),
-    )?;
-    assert_ne!(changed.receipt().preparation_identity()?, preparation);
-    let changed = BuildProjectIdentity::Catalog {
-        frozen: Arc::new(changed),
-    };
+    let changed = prepare_catalog_identity(collected.check_current()?, NATIVE_DEPENDENCY_PROFILE)?;
+    assert_ne!(changed.catalog_target().unwrap().cache_identity, preparation);
     assert_eq!(project_namespace(&changed, 17, true)?, before);
     assert_ne!(project_namespace(&changed, 21, true)?, before);
     Ok(())
@@ -2465,17 +2360,27 @@ fn derived_cache_namespace_survives_sfm_edits_but_changes_with_sdk_selection() -
 #[test]
 fn derived_cache_namespaces_separate_two_projections_of_the_same_minecraft_version()
 -> eyre::Result<()> {
+    use crate::source_projection::catalog_owned_project::tests::Fixture;
     use crate::source_projection::core_catalog::CoreCatalog;
-    use crate::source_projection::frozen_recipe_project::prepare_frozen_recipe_project_with_witness_loader;
+    use crate::source_projection::native_project_target::NATIVE_DEPENDENCY_PROFILE;
     use crate::source_projection::projection_definitions::CATALOG_PATH;
 
-    let (fixture, original) =
-        super::nfrt_launch_contract::tests::project_fixture("1.20.3", "release")?;
-    let key = original.project().receipt().projection_key.clone();
-    let recipe = original.receipt().released_inputs.recipe_id.clone();
-    let original = BuildProjectIdentity::Catalog {
-        frozen: Arc::new(original),
-    };
+    let mut fixture = Fixture::new_for_target("1.20.3");
+    fixture.set_project_file_for(
+        "1.20.3",
+        "sfm-toolchain.lock.json",
+        "sfm-toolchain.lock.json",
+        crate::source_projection::core_release_project_role_fixtures::projected_test_lock(
+            "1.20.3", 4,
+        ),
+        false,
+    )?;
+    let key = Fixture::key(5, "release");
+    fixture.publish(&key);
+    let original = prepare_catalog_identity(
+        fixture.collect(&key)?.check_current()?,
+        NATIVE_DEPENDENCY_PROFILE,
+    )?;
     let before = project_namespace(&original, 17, true)?;
     let mut loaded = CoreCatalog::load(fixture.repository(), fixture.repository())?;
     let entry = loaded
@@ -2491,29 +2396,14 @@ fn derived_cache_namespaces_separate_two_projections_of_the_same_minecraft_versi
         loaded.to_document_json()?,
     )?;
     fixture.publish(alternate);
-    let alternate = prepare_frozen_recipe_project_with_witness_loader(
+    let alternate = prepare_catalog_identity(
         fixture.collect(alternate)?.check_current()?,
-        &recipe,
-        false,
-        |_| Ok(BTreeMap::new()),
+        NATIVE_DEPENDENCY_PROFILE,
     )?;
-    let alternate = BuildProjectIdentity::Catalog {
-        frozen: Arc::new(alternate),
-    };
     assert_ne!(alternate.minecraft_dir(), original.minecraft_dir());
     assert_eq!(
-        alternate
-            .named_project()
-            .unwrap()
-            .receipt()
-            .ownership
-            .target_id,
-        original
-            .named_project()
-            .unwrap()
-            .receipt()
-            .ownership
-            .target_id
+        alternate.catalog_target().unwrap().receipt.target_id,
+        original.catalog_target().unwrap().receipt.target_id
     );
     assert_ne!(project_namespace(&alternate, 17, true)?, before);
     Ok(())
@@ -2530,7 +2420,7 @@ fn development_forge_preparation_key(
     forge_preparation_project_key(
         legacy_key,
         cfg!(windows),
-        target.development_target().is_some(),
+        target.is_catalog_owned() && !target.is_catalog_release(),
         &loader.kind,
         minecraft_version,
     )

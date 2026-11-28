@@ -443,467 +443,6 @@ mod named_pinned_sdk_selection_tests {
     }
 }
 
-#[cfg(test)]
-mod named_forge_compile_cohort_tests {
-    use super::*;
-    use crate::source_projection::catalog_owned_project::tests::Fixture;
-    use crate::source_projection::core_inputs::authored_input_selector;
-    use crate::source_projection::frozen_recipe_project::FrozenRecipeProject;
-    use crate::source_projection::frozen_recipe_project::prepare_frozen_recipe_project;
-    use crate::source_projection::projection_definition::SUPPORTED_TARGETS;
-
-    #[derive(Facet)]
-    struct Review {
-        targets: Vec<ReviewRow>,
-    }
-
-    #[derive(Facet)]
-    struct ReviewRow {
-        target: String,
-        recipe_id: String,
-        source_lock: InputWitness,
-        role_input_hashes: Vec<InputWitness>,
-    }
-
-    #[derive(Facet)]
-    struct InputWitness {
-        path: String,
-    }
-
-    const REVIEW: &str =
-        include_str!("../../../../../docs/tasks/sfm-core-released-native-adapter-review.json");
-    const REVIEW_SHA256: &str =
-        "sha256:8b927a2b978715a6fc6ae1d0fd828a8a46b729a41a43a54897ca5e6cac313e21";
-    const TARGETS: [&str; 4] = ["1.19.2", "1.19.4", "1.20", "1.20.1"];
-    const TOOL_IDS: [&str; 8] = [
-        "tool-installer-tools-1-2",
-        "tool-installer-tools-1-3",
-        "tool-forgeflower",
-        "tool-mergetool-1-1-5",
-        "tool-fart",
-        "tool-diffpatch",
-        "tool-access-transformers",
-        "tool-specialsource",
-    ];
-
-    // These are independent reviewed consumer goldens, not derived from the
-    // production selector or from permissive Maven/POM discovery.
-    fn expected_tools(target: &str) -> Vec<&'static str> {
-        let (installer, decompiler, merger, renamer) = match target {
-            "1.19.2" => (
-                "net.minecraftforge:installertools:1.3.0:fatjar",
-                "net.minecraftforge:forgeflower:1.5.605.9",
-                "net.minecraftforge:mergetool:1.1.5:fatjar",
-                "net.minecraftforge:ForgeAutoRenamingTool:0.1.22:all",
-            ),
-            "1.19.4" => (
-                "net.minecraftforge:installertools:1.3.0:fatjar",
-                "net.minecraftforge:forgeflower:2.0.627.2",
-                "net.minecraftforge:mergetool:1.1.5:fatjar",
-                "net.minecraftforge:ForgeAutoRenamingTool:0.1.22:all",
-            ),
-            "1.20" => (
-                "net.minecraftforge:installertools:1.3.2:fatjar",
-                "net.minecraftforge:forgeflower:2.0.629.0",
-                "net.minecraftforge:mergetool:1.1.7:fatjar",
-                "net.minecraftforge:ForgeAutoRenamingTool:1.0.1:all",
-            ),
-            "1.20.1" => (
-                "net.minecraftforge:installertools:1.3.2:fatjar",
-                "net.minecraftforge:forgeflower:2.0.629.0",
-                "net.minecraftforge:mergetool:1.1.7:fatjar",
-                "net.minecraftforge:ForgeAutoRenamingTool:1.0.2:all",
-            ),
-            _ => panic!("unreviewed test target"),
-        };
-        vec![
-            "net.minecraftforge:installertools:1.2.0:fatjar",
-            installer,
-            decompiler,
-            merger,
-            renamer,
-            "net.minecraftforge:DiffPatch:2.0.12:all",
-            "net.minecraftforge:accesstransformers:8.0.4:fatjar",
-            "net.md-5:SpecialSource:1.11.0:shaded",
-        ]
-    }
-
-    pub(super) fn fixture(target: &str) -> eyre::Result<(Fixture, usize, String, Vec<u8>)> {
-        eyre::ensure!(
-            crate::source_projection::provenance::sha256(REVIEW.as_bytes()) == REVIEW_SHA256,
-            "review golden changed"
-        );
-        let recipe = facet_json::from_str::<Review>(
-            &crate::source_projection::released_native_inputs::historical_configuration()?,
-        )?
-        .targets
-        .into_iter()
-        .find(|row| row.target == target)
-        .ok_or_else(|| eyre::eyre!("reviewed target missing"))?;
-        let repository = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .ancestors()
-            .nth(3)
-            .ok_or_else(|| eyre::eyre!("CLI crate must be below repository"))?;
-        // This test module only reads these authored inputs. Share their parsed
-        // snapshot, not any of the mutable temporary projects created below.
-        let mut fixture = Fixture::new_for_target(target);
-        let configuration =
-            crate::source_projection::released_native_inputs::BUILD_CONFIGURATION_PATH;
-        let destination = fixture.repository().join(configuration);
-        fs::create_dir_all(destination.parent().unwrap())?;
-        fs::copy(repository.join(configuration), destination)?;
-        let raw_lock =
-            crate::source_projection::core_release_project_role_fixtures::projected_test_lock(
-                target, 2,
-            )
-            .to_vec();
-        let wanted = std::iter::once(recipe.source_lock.path.clone())
-            .chain(
-                recipe
-                    .role_input_hashes
-                    .iter()
-                    .map(|role| role.path.clone()),
-            )
-            .collect();
-        let rendered = crate::source_projection::core_release_project_role_fixtures::release_project_role_outputs(target, &wanted)?;
-        let mut roles = Vec::new();
-        for (source, bytes) in rendered {
-            let output = authored_input_selector(&source)?.to_owned();
-            let template = output == "build.gradle";
-            roles.push((output.clone(), output, bytes, template));
-        }
-        fixture.set_project_files_for(
-            target,
-            roles.iter().map(|(output, input, bytes, template)| {
-                (output.as_str(), input.as_str(), bytes.as_slice(), *template)
-            }),
-        )?;
-        let slot = SUPPORTED_TARGETS
-            .iter()
-            .position(|(candidate, _)| *candidate == target)
-            .ok_or_else(|| eyre::eyre!("fixture slot missing"))?;
-        Ok((fixture, slot, recipe.recipe_id, raw_lock))
-    }
-
-    pub(super) fn prepared(
-        fixture: &Fixture,
-        slot: usize,
-        environment: &str,
-        recipe_id: &str,
-    ) -> eyre::Result<FrozenRecipeProject> {
-        let key = Fixture::key(slot, environment);
-        fixture.publish(&key);
-        prepare_frozen_recipe_project(
-            fixture.collect(&key)?.check_current()?,
-            recipe_id,
-            false,
-            &BTreeMap::new(),
-        )
-    }
-
-    #[test]
-    fn exact_four_recipe_eight_context_consumer_matrix_preserves_pins_and_loader()
-    -> eyre::Result<()> {
-        for target in TARGETS {
-            let (fixture, slot, recipe_id, raw_lock) = fixture(target)?;
-            for environment in ["release", "dev"] {
-                let project = prepared(&fixture, slot, environment, &recipe_id)?;
-                validate_first_named_compile(&project)?;
-                let recipe = named_forge_compile_recipe_for_project(&project)?;
-                let functions = BTreeMap::new();
-                let requests = named_forge_mcp_tool_coordinates(
-                    recipe,
-                    Some(recipe.mcp_coordinate),
-                    &functions,
-                    project.dependencies(),
-                )?;
-                assert_eq!(
-                    requests
-                        .iter()
-                        .map(|(id, _, _)| id.0.as_str())
-                        .collect::<Vec<_>>(),
-                    TOOL_IDS,
-                );
-                assert_eq!(
-                    requests
-                        .iter()
-                        .map(|(_, coordinate, _)| coordinate.to_string())
-                        .collect::<Vec<_>>(),
-                    expected_tools(target),
-                );
-                assert_eq!(
-                    project.dependencies().raw_source_lock_bytes(),
-                    raw_lock,
-                    "consumer selection cannot rewrite the original lock",
-                );
-                let kind = named_forge_loader_kind(recipe);
-                assert_eq!(
-                    kind,
-                    if target == "1.20.1" {
-                        LoaderToolchainKind::ForgeGradleNeoForgeGroup
-                    } else {
-                        LoaderToolchainKind::ForgeGradleForge
-                    },
-                );
-                assert_eq!(
-                    project.receipt().ownership.projection_key,
-                    Fixture::key(slot, environment),
-                );
-                project.recheck(false)?;
-                assert!(project.recheck(true).is_err());
-            }
-        }
-        Ok(())
-    }
-
-    #[test]
-    fn declared_mcp_functions_confirm_exact_recipe_without_changing_order() -> eyre::Result<()> {
-        for target in TARGETS {
-            let (fixture, slot, recipe_id, _) = fixture(target)?;
-            let project = prepared(&fixture, slot, "release", &recipe_id)?;
-            let recipe = named_forge_compile_recipe_for_project(&project)?;
-            let functions = named_forge_mcp_tool_recipes(recipe)
-                .into_iter()
-                .map(|(_, function, coordinate, _)| (function.to_owned(), coordinate.to_owned()))
-                .collect::<BTreeMap<_, _>>();
-            let named = named_forge_mcp_tool_coordinates(
-                recipe,
-                Some(recipe.mcp_coordinate),
-                &functions,
-                project.dependencies(),
-            )?;
-            let mcp = McpConfigPlan {
-                artifact: ArtifactPlan {
-                    id: ArtifactId::from("mcp-config"),
-                    coordinate: Some(recipe.mcp_coordinate.to_owned()),
-                    repository: None,
-                    url: None,
-                    cache_path: PathBuf::from("fixture-only/not-read.zip"),
-                    sha1: None,
-                    downloaded: false,
-                    required_for: ArtifactPurpose::from("fixture"),
-                    provenance: ArtifactProvenance {
-                        schema_version: 1,
-                        source: ArtifactSource::RemoteMaven,
-                        coordinate: Some(recipe.mcp_coordinate.to_owned()),
-                        repository: None,
-                        url: None,
-                        original_path: None,
-                        source_relative_path: None,
-                        source_git: None,
-                        source_build: None,
-                        hash: ContentHash::from_bytes(b"fixture", ContentHashAlgorithm::Blake3),
-                    },
-                },
-                joined_steps: Vec::new(),
-                function_coordinates: functions,
-                function_count: 8,
-                data_keys: Vec::new(),
-                library_count: 0,
-            };
-            let mut legacy = Vec::new();
-            add_mcp_tool_coordinates(&mut legacy, Some(&mcp))?;
-            assert_eq!(
-                named
-                    .iter()
-                    .map(|(id, coordinate, purpose)| (
-                        id.0.as_str(),
-                        coordinate.to_string(),
-                        purpose.0.as_str()
-                    ))
-                    .collect::<Vec<_>>(),
-                legacy
-                    .iter()
-                    .map(|(id, coordinate, purpose)| (
-                        id.0.as_str(),
-                        coordinate.to_string(),
-                        purpose.0.as_str()
-                    ))
-                    .collect::<Vec<_>>(),
-                "the original consumer IDs, function choices and order must agree",
-            );
-        }
-        Ok(())
-    }
-
-    #[test]
-    fn changed_function_refuses_even_when_another_original_pin_has_cached_bytes() -> eyre::Result<()>
-    {
-        let (fixture, slot, recipe_id, raw_lock) = fixture("1.20")?;
-        let project = prepared(&fixture, slot, "release", &recipe_id)?;
-        let recipe = named_forge_compile_recipe_for_project(&project)?;
-        let cache = tempfile::tempdir()?;
-        let cached = cache.path().join("original-other-tool.jar");
-        let sentinel = b"existing cache sentinel; no tool bytes are consumed by this test";
-        fs::write(&cached, sentinel)?;
-        let changed = "net.minecraftforge:installertools:1.2.0:fatjar";
-        project.dependencies().coordinate(changed, false)?;
-        let functions = BTreeMap::from([("rename".to_owned(), changed.to_owned())]);
-        let error = named_forge_mcp_tool_coordinates(
-            recipe,
-            Some(recipe.mcp_coordinate),
-            &functions,
-            project.dependencies(),
-        )
-        .unwrap_err()
-        .to_string();
-        assert!(error.contains("MCP function rename changed its original coordinate"));
-        assert_eq!(fs::read(&cached)?, sentinel);
-        assert_eq!(fs::read_dir(cache.path())?.count(), 1);
-        assert_eq!(project.dependencies().raw_source_lock_bytes(), raw_lock);
-        project.recheck(false)?;
-        Ok(())
-    }
-
-    #[test]
-    fn absent_pin_or_cross_recipe_mcp_refuses_without_fallback() -> eyre::Result<()> {
-        let (fixture, slot, recipe_id, _) = fixture("1.19.4")?;
-        let project = prepared(&fixture, slot, "release", &recipe_id)?;
-        let recipe = named_forge_compile_recipe_for_project(&project)?;
-        assert!(
-            named_forge_mcp_tool_coordinates(
-                recipe,
-                Some("de.oceanlabs.mcp:mcp_config:1.19.2-20220805.130853@zip"),
-                &BTreeMap::new(),
-                project.dependencies(),
-            )
-            .is_err()
-        );
-        let mut missing = recipe;
-        missing.renamer = "unrecorded:renamer:1";
-        assert!(
-            named_forge_mcp_tool_coordinates(
-                missing,
-                Some(recipe.mcp_coordinate),
-                &BTreeMap::new(),
-                project.dependencies(),
-            )
-            .is_err()
-        );
-        project.recheck(false)?;
-        Ok(())
-    }
-
-    #[test]
-    fn catalog_java_directory_spelling_preserves_the_checked_owner() -> eyre::Result<()> {
-        let (fixture, slot, recipe, _) = fixture("1.19.2")?;
-        let frozen = Arc::new(prepared(&fixture, slot, "release", &recipe)?);
-        let original_receipt = frozen.receipt().clone();
-        let canonical = frozen.project().project_root().to_path_buf();
-        let identity = BuildProjectIdentity::Catalog {
-            frozen: Arc::clone(&frozen),
-        };
-        let java_root = identity.minecraft_dir();
-        assert_eq!(fs::canonicalize(&java_root)?, canonical);
-        assert_eq!(frozen.receipt(), &original_receipt);
-        identity.recheck()?;
-        #[cfg(windows)]
-        {
-            use std::path::Component;
-            use std::path::Prefix;
-            assert!(
-                matches!(
-                    canonical.components().next(),
-                    Some(Component::Prefix(prefix))
-                        if matches!(prefix.kind(), Prefix::VerbatimDisk(_))
-                ),
-                "the original Windows prefix must exercise the reported failure"
-            );
-            assert!(matches!(
-                java_root.components().next(),
-                Some(Component::Prefix(prefix))
-                    if matches!(prefix.kind(), Prefix::Disk(_))
-            ));
-            let output = java_root.join("build").join("mcp").join("output.jar");
-            assert!(!output.display().to_string().starts_with(r"\\?\"));
-        }
-        Ok(())
-    }
-
-    #[test]
-    fn legacy_worktree_java_directory_is_not_rewritten() {
-        let root = PathBuf::from("legacy-worktree");
-        let identity = BuildProjectIdentity::Worktree {
-            branch: BranchName::from("1.19.2"),
-            root: root.clone(),
-        };
-        assert_eq!(identity.minecraft_dir(), root.join("platform/minecraft"));
-    }
-
-    #[test]
-    fn unsupported_recipes_and_changed_boundaries_refuse_before_any_cache_or_sdk()
-    -> eyre::Result<()> {
-        for target in [
-            "1.20.2", "1.20.3", "1.20.4", "1.21.0", "1.21.1", "26.1.2", "unknown",
-        ] {
-            assert!(
-                named_forge_compile_recipe(
-                    target,
-                    target,
-                    "unreviewed",
-                    "neogradle_userdev",
-                    "net.neoforged:neoforge:unreviewed",
-                    17,
-                    17,
-                )
-                .is_err()
-            );
-        }
-        let valid = [
-            (
-                "1.19.2",
-                "forge_gradle_forge",
-                "net.minecraftforge:forge:1.19.2-43.4.0",
-            ),
-            (
-                "1.19.4",
-                "forge_gradle_forge",
-                "net.minecraftforge:forge:1.19.4-45.0.9",
-            ),
-            (
-                "1.20",
-                "forge_gradle_forge",
-                "net.minecraftforge:forge:1.20-46.0.10",
-            ),
-            (
-                "1.20.1",
-                "forge_gradle_neoforge_group",
-                "net.neoforged:forge:1.20.1-47.1.65",
-            ),
-        ];
-        for (target, kind, coordinate) in valid {
-            let recipe = format!("sfm:released-native-inputs/4.34.0/{target}@1");
-            for (mc, id, loader, pin, release, jvm) in [
-                ("different", recipe.as_str(), kind, coordinate, 17, 17),
-                (target, "unreviewed", kind, coordinate, 17, 17),
-                (
-                    target,
-                    recipe.as_str(),
-                    "neogradle_userdev",
-                    coordinate,
-                    17,
-                    17,
-                ),
-                (
-                    target,
-                    recipe.as_str(),
-                    kind,
-                    "net.minecraftforge:forge:1.19.4-45.0.42",
-                    17,
-                    17,
-                ),
-                (target, recipe.as_str(), kind, coordinate, 21, 17),
-                (target, recipe.as_str(), kind, coordinate, 17, 21),
-            ] {
-                assert!(
-                    named_forge_compile_recipe(target, mc, id, loader, pin, release, jvm,).is_err()
-                );
-            }
-        }
-        Ok(())
-    }
-}
-
 #[derive(Clone, Debug)]
 enum BuildProjectIdentity {
     Worktree {
@@ -911,102 +450,84 @@ enum BuildProjectIdentity {
         root: PathBuf,
     },
     Catalog {
-        frozen: Arc<source_projection::frozen_recipe_project::FrozenRecipeProject>,
-    },
-    // Only the private command admission constructs this all-hit capability.
-    // Its source consumers use retained bytes; misses cannot launch children.
-    CatalogAdmitted {
-        inputs: Arc<retained_compile_inputs::RetainedCompileInputs>,
-    },
-    Development {
         project: Arc<source_projection::catalog_owned_project::CatalogOwnedProject>,
         target: Arc<source_projection::native_project_target::NativeProjectTarget>,
     },
 }
 
 impl BuildProjectIdentity {
-    fn named_project(
+    fn catalog_project(
         &self,
-    ) -> Option<&source_projection::frozen_recipe_project::FrozenRecipeProject> {
+    ) -> Option<&source_projection::catalog_owned_project::CatalogOwnedProject> {
         match self {
-            Self::Worktree { .. } | Self::Development { .. } => None,
-            Self::Catalog { frozen } => Some(frozen),
-            Self::CatalogAdmitted { inputs } => Some(inputs.project()),
+            Self::Worktree { .. } => None,
+            Self::Catalog { project, .. } => Some(project),
         }
+    }
+
+    fn catalog_target(
+        &self,
+    ) -> Option<&source_projection::native_project_target::NativeProjectTarget> {
+        match self {
+            Self::Worktree { .. } => None,
+            Self::Catalog { target, .. } => Some(target),
+        }
+    }
+
+    fn catalog_owner(
+        &self,
+    ) -> Option<(
+        &source_projection::catalog_owned_project::CatalogOwnedProject,
+        &source_projection::native_project_target::NativeProjectTarget,
+    )> {
+        match self {
+            Self::Worktree { .. } => None,
+            Self::Catalog { project, target } => Some((project, target)),
+        }
+    }
+
+    fn is_catalog_release(&self) -> bool {
+        self.catalog_project().is_some_and(|project| {
+            project.receipt().environment
+                == source_projection::projection_environment::ProjectionEnvironment::Release
+        })
     }
 
     fn legacy_branch(&self) -> Option<&BranchName> {
         match self {
             Self::Worktree { branch, .. } => Some(branch),
-            Self::Catalog { .. } | Self::CatalogAdmitted { .. } | Self::Development { .. } => None,
+            Self::Catalog { .. } => None,
         }
     }
 
     fn repository_root(&self) -> &Path {
         match self {
             Self::Worktree { root, .. } => root,
-            Self::Catalog { frozen } => frozen.project().repo_root(),
-            Self::CatalogAdmitted { inputs } => inputs.project().project().repo_root(),
-            Self::Development { project, .. } => project.repo_root(),
+            Self::Catalog { project, .. } => project.repo_root(),
         }
     }
 
     fn minecraft_dir(&self) -> PathBuf {
         match self {
             Self::Worktree { root, .. } => root.join("platform/minecraft"),
-            Self::Catalog { frozen } => {
-                // Ownership keeps its canonical path in the frozen handle.
+            Self::Catalog { project, .. } => {
+                // Ownership keeps its canonical path in the checked handle.
                 // Java NIO tools reject Windows verbatim prefixes in arguments;
                 // simplify only when dunce proves equivalent Win32 spelling.
-                dunce::simplified(frozen.project().project_root()).to_path_buf()
-            }
-            Self::CatalogAdmitted { inputs } => {
-                dunce::simplified(inputs.project().project().project_root()).to_path_buf()
-            }
-            Self::Development { project, .. } => {
                 dunce::simplified(project.project_root()).to_path_buf()
             }
         }
     }
 
-    fn retained_inputs(&self) -> Option<&retained_compile_inputs::RetainedCompileInputs> {
-        match self {
-            Self::CatalogAdmitted { inputs } => Some(inputs),
-            _ => None,
-        }
-    }
-
-    fn require_strict(&self, reason: &'static str) -> eyre::Result<()> {
-        if self.retained_inputs().is_some() {
-            return Err(all_hit_cache_miss::AllHitCacheMiss::new(reason).into());
-        }
-        Ok(())
-    }
-
     fn recheck(&self) -> eyre::Result<()> {
-        if let Some(inputs) = self.retained_inputs() {
-            return inputs.recheck();
-        }
-        if let Some(project) = self.named_project() {
-            project.recheck(false)?;
-        }
-        if let Self::Development { project, target } = self {
+        if let Self::Catalog { project, target } = self {
             target.recheck_with_project(project)?;
         }
         Ok(())
     }
 
     fn is_catalog_owned(&self) -> bool {
-        !matches!(self, Self::Worktree { .. })
-    }
-
-    fn development_target(
-        &self,
-    ) -> Option<&source_projection::native_project_target::NativeProjectTarget> {
-        match self {
-            Self::Development { target, .. } => Some(target),
-            Self::Worktree { .. } | Self::Catalog { .. } | Self::CatalogAdmitted { .. } => None,
-        }
+        matches!(self, Self::Catalog { .. })
     }
 }
 
@@ -1072,10 +593,29 @@ impl From<&BuildOptions> for NativePlanningOptions {
 }
 
 impl BuildPlan {
-    fn named_project(
+    fn catalog_project(
         &self,
-    ) -> Option<&source_projection::frozen_recipe_project::FrozenRecipeProject> {
-        self.identity.named_project()
+    ) -> Option<&source_projection::catalog_owned_project::CatalogOwnedProject> {
+        self.identity.catalog_project()
+    }
+
+    fn catalog_target(
+        &self,
+    ) -> Option<&source_projection::native_project_target::NativeProjectTarget> {
+        self.identity.catalog_target()
+    }
+
+    fn catalog_owner(
+        &self,
+    ) -> Option<(
+        &source_projection::catalog_owned_project::CatalogOwnedProject,
+        &source_projection::native_project_target::NativeProjectTarget,
+    )> {
+        self.identity.catalog_owner()
+    }
+
+    fn is_catalog_release(&self) -> bool {
+        self.identity.is_catalog_release()
     }
 
     fn repository_root(&self) -> &Path {
@@ -1085,15 +625,7 @@ impl BuildPlan {
     fn target_label(&self) -> String {
         match &self.identity {
             BuildProjectIdentity::Worktree { branch, .. } => branch.as_str().to_owned(),
-            BuildProjectIdentity::Catalog { frozen } => {
-                frozen.project().receipt().projection_key.clone()
-            }
-            BuildProjectIdentity::CatalogAdmitted { inputs } => {
-                inputs.project().project().receipt().projection_key.clone()
-            }
-            BuildProjectIdentity::Development { target, .. } => {
-                target.receipt.projection_key.clone()
-            }
+            BuildProjectIdentity::Catalog { target, .. } => target.receipt.projection_key.clone(),
         }
     }
 
@@ -1101,17 +633,8 @@ impl BuildPlan {
         self.identity.recheck()
     }
 
-    fn retained_inputs(&self) -> Option<&retained_compile_inputs::RetainedCompileInputs> {
-        self.identity.retained_inputs()
-    }
-
-    fn require_strict(&self, reason: &'static str) -> eyre::Result<()> {
-        self.identity.require_strict(reason)
-    }
-
     fn before_named_acquisition(&self) -> eyre::Result<()> {
-        self.recheck_named_inputs()?;
-        self.require_strict("exact artifact acquisition")
+        self.recheck_named_inputs()
     }
 
     fn recheck_named_sdk(&self) -> eyre::Result<()> {
@@ -1136,82 +659,28 @@ impl BuildPlan {
     }
 
     fn resolver(&self, cancellation: &CancellationToken) -> eyre::Result<Resolver> {
-        if let Some(project) = self.named_project() {
-            self.recheck_named_inputs()?;
-            let resolver = Resolver::new_prepared(
-                self.maven_cache_dir.clone(),
-                Arc::clone(project.dependencies()),
-                false,
-                cancellation.clone(),
-            )?;
-            Ok(resolver
-                .with_cache_owner(self.cache_owner.clone())
-                .with_build_environment(&self.host, &self.java_trust)
-                .existing_only(self.retained_inputs().is_some()))
+        let resolver = Resolver::new(
+            self.maven_cache_dir.clone(),
+            self.repositories.clone(),
+            self.refresh,
+            self.allow_local_artifact_cache,
+            self.artifact_sources.clone(),
+            self.lockfile.clone(),
+            self.lockfile.clone(),
+            cancellation.clone(),
+        )?
+        .with_cache_owner(self.cache_owner.clone())
+        .with_build_environment(&self.host, &self.java_trust);
+        if self.identity.is_catalog_owned() {
+            resolver.require_immutable_catalog()
         } else {
-            let resolver = Resolver::new(
-                self.maven_cache_dir.clone(),
-                self.repositories.clone(),
-                self.refresh,
-                self.allow_local_artifact_cache,
-                self.artifact_sources.clone(),
-                self.lockfile.clone(),
-                self.lockfile.clone(),
-                cancellation.clone(),
-            )?
-            .with_cache_owner(self.cache_owner.clone())
-            .with_build_environment(&self.host, &self.java_trust);
-            if self.identity.development_target().is_some() {
-                resolver.require_immutable_catalog()
-            } else {
-                Ok(resolver)
-            }
+            Ok(resolver)
         }
     }
 
     fn parsed_dependencies(&self) -> eyre::Result<Vec<ParsedDependency>> {
-        if let Some(project) = self.named_project() {
-            self.recheck_named_inputs()?;
-            prepared_parsed_dependencies(project.dependencies())
-        } else {
-            read_projected_dependencies(&self.lockfile_path)
-        }
+        read_projected_dependencies(&self.lockfile_path)
     }
-}
-
-fn prepared_parsed_dependencies(
-    inputs: &source_projection::prepared_dependency_inputs::PreparedDependencyInputs,
-) -> eyre::Result<Vec<ParsedDependency>> {
-    use crate::toolchain_lockfile_schema::version::v3::ArtifactTreatmentV3;
-    use crate::toolchain_lockfile_schema::version::v3::BundlePolicyV3;
-    use crate::toolchain_lockfile_schema::version::v3::DataRunPolicyV3;
-    inputs
-        .dependencies()
-        .iter()
-        .map(|row| {
-            Ok(ParsedDependency {
-                configuration: row.configuration.clone(),
-                // Keep original aliases and order; strict resolver binds the exact
-                // resolved coordinate without live metadata or row merging.
-                coordinate: MavenCoordinate::parse(&row.requested_coordinate)?,
-                bundle: row.bundle.as_ref().map(|value| BundlePolicyV3 {
-                    accepted_version_range: value.accepted_version_range.clone(),
-                    artifact_version: value.artifact_version.clone(),
-                    is_obfuscated: value.is_obfuscated,
-                }),
-                artifact_treatment: match row.artifact_treatment.as_str() {
-                    "loader_managed_mod" => ArtifactTreatmentV3::LoaderManagedMod,
-                    "plain" => ArtifactTreatmentV3::Plain,
-                    other => eyre::bail!("unknown prepared artifact treatment {other}"),
-                },
-                data_run_policy: match row.data_run_policy.as_str() {
-                    "include" => DataRunPolicyV3::Include,
-                    "exclude" => DataRunPolicyV3::Exclude,
-                    other => eyre::bail!("unknown prepared data-run policy {other}"),
-                },
-            })
-        })
-        .collect()
 }
 
 #[derive(Debug)]
@@ -1263,402 +732,6 @@ fn selected_named_cache_owner(
             )
         })
         .transpose()
-}
-
-#[derive(Debug, Facet)]
-pub(crate) struct NamedCompileReport {
-    schema: String,
-    scope: String,
-    preparation: source_projection::frozen_recipe_project::FrozenRecipeProjectReceipt,
-    java_release: u32,
-    tool_jvm_major: u32,
-    actual_sdk_identity: String,
-    #[facet(proxy = JsonPath)]
-    cache_dir: PathBuf,
-    compilation: String,
-    jar_packaging: String,
-    execution: String,
-    immutable_source_lock: bool,
-}
-
-/// First real native compile route. No branch selection, jar packaging or launch.
-pub(crate) fn invoke_named_compile(
-    project: source_projection::frozen_recipe_project::FrozenRecipeProject,
-    options: &NamedCompileOptions,
-    cancellation: &CancellationToken,
-) -> eyre::Result<NamedCompileReport> {
-    validate_first_named_compile(&project)?;
-    let frozen = Arc::new(project);
-    // The first slice covers Windows NeoForm compile only. Other routes retain
-    // their existing strict input and compiler behavior.
-    if cfg!(windows) && frozen.receipt().released_inputs.loader_kind == "neogradle_userdev" {
-        let inputs = Arc::new(retained_compile_inputs::RetainedCompileInputs::admit(
-            Arc::clone(&frozen),
-        )?);
-        let admitted = BuildProjectIdentity::CatalogAdmitted { inputs };
-        return all_hit_or_strict_compile(
-            &frozen,
-            || invoke_named_compile_attempt(admitted, options, cancellation),
-            || {
-                invoke_named_compile_attempt(
-                    BuildProjectIdentity::Catalog {
-                        frozen: Arc::clone(&frozen),
-                    },
-                    options,
-                    cancellation,
-                )
-            },
-        );
-    }
-    frozen.recheck(false)?;
-    let result = invoke_named_compile_attempt(
-        BuildProjectIdentity::Catalog {
-            frozen: Arc::clone(&frozen),
-        },
-        options,
-        cancellation,
-    )?;
-    frozen.recheck(false)?;
-    Ok(result)
-}
-
-fn all_hit_or_strict_compile<T>(
-    frozen: &source_projection::frozen_recipe_project::FrozenRecipeProject,
-    all_hit: impl FnOnce() -> eyre::Result<T>,
-    strict: impl FnOnce() -> eyre::Result<T>,
-) -> eyre::Result<T> {
-    let result = match all_hit() {
-        Ok(result) => result,
-        Err(error)
-            if error
-                .downcast_ref::<all_hit_cache_miss::AllHitCacheMiss>()
-                .is_some() =>
-        {
-            tracing::debug!(%error, "All-hit compile requires the strict compiler path");
-            // The admitted plan has unwound. Re-admit the live source before
-            // constructing a fresh strict plan that may launch build tools.
-            frozen.recheck(false)?;
-            strict()?
-        }
-        Err(error) => return Err(error),
-    };
-    // Neither a cached result nor a successful strict child establishes that
-    // the command still describes the current source tree.
-    frozen.recheck(false)?;
-    Ok(result)
-}
-
-fn invoke_named_compile_attempt(
-    identity: BuildProjectIdentity,
-    options: &NamedCompileOptions,
-    cancellation: &CancellationToken,
-) -> eyre::Result<NamedCompileReport> {
-    let derived_cache_root = selected_named_cache_owner(options, &identity, cancellation)?;
-    let planning = NativePlanningOptions {
-        cache_home: options.cache_home.clone(),
-        host: options.host.clone(),
-        java_trust: options.java_trust.clone(),
-        output_name: None,
-        reuse_named_candidate: false,
-        derived_cache_root,
-        pinned_sdk: options.pinned_sdk.clone(),
-        isolated_project_cache: None,
-        mode: BuildMode::Build,
-        java_home: Some(options.java_home.clone()),
-        refresh: false,
-        allow_local_artifact_cache: false,
-        artifact_sources: Vec::new(),
-        require_portable_artifacts: true,
-    };
-    let plan = create_plan_for_project(&planning, &identity, cancellation)?;
-    // The plan owns its identity clone. Consume the attempt's original here so
-    // every scoped capability is discarded before a separate strict retry.
-    drop(identity);
-    plan.recheck_named_inputs()?;
-    let artifact = format!("{} native compile cache", plan.target_label());
-    let path = build_cache_lock_path(&plan);
-    let _build_lock_ancestry = planning
-        .derived_cache_root
-        .as_deref()
-        .map(|owner| owner.guard_artifact_parent(&path, cancellation))
-        .transpose()?;
-    let _lock = if options.wait_for_build_lock {
-        ArtifactLock::acquire(&path, artifact)?
-    } else {
-        ArtifactLock::try_acquire(&path, artifact)?
-            .ok_or_else(|| eyre::eyre!("named native compile cache is already locked"))?
-    };
-    plan.recheck_named_inputs()?;
-    write_last_plan_output(&plan)?;
-    execute_build(
-        &plan,
-        options.explain_rebuild,
-        BuildTarget::Compile,
-        cancellation,
-    )?;
-    let project = plan
-        .named_project()
-        .ok_or_else(|| eyre::eyre!("named compile lost its checked owner"))?;
-    // Preserve the existing final source gate while the producer lock is held.
-    project.recheck(false)?;
-    // The enclosing command's final full currentness gate runs before this
-    // report can be returned as success.
-    Ok(NamedCompileReport {
-        schema: "sfm:named_native_compile@1".to_owned(),
-        scope: "real native main/gametest/datagen compile; no jar/launch/release parity claim"
-            .to_owned(),
-        preparation: project.receipt().clone(),
-        java_release: plan.java_release,
-        tool_jvm_major: plan.java.major_version,
-        actual_sdk_identity: plan.java.cache_identity(),
-        cache_dir: plan.cache_dir.clone(),
-        compilation: "completed".to_owned(),
-        jar_packaging: "not_performed".to_owned(),
-        execution: "not_performed".to_owned(),
-        immutable_source_lock: true,
-    })
-}
-
-fn validate_first_named_compile(
-    project: &source_projection::frozen_recipe_project::FrozenRecipeProject,
-) -> eyre::Result<()> {
-    if project.receipt().released_inputs.loader_kind == "neogradle_userdev" {
-        return validate_named_neoform_compile(project);
-    }
-    named_forge_compile_recipe_for_project(project)?;
-    Ok(())
-}
-
-#[derive(Clone, Copy, Debug)]
-struct NamedForgeCompileRecipe {
-    target: &'static str,
-    loader_kind: &'static str,
-    loader_coordinate: &'static str,
-    mcp_coordinate: &'static str,
-    forgeflower: &'static str,
-    installer_bundle: &'static str,
-    merger: &'static str,
-    renamer: &'static str,
-}
-
-fn named_forge_compile_recipe(
-    target: &str,
-    minecraft_version: &str,
-    recipe_id: &str,
-    loader_kind: &str,
-    loader_coordinate: &str,
-    compiler_release: u16,
-    tool_jvm_minimum: u16,
-) -> eyre::Result<NamedForgeCompileRecipe> {
-    let recipe = named_forge_recipe_for_target(target)?;
-    eyre::ensure!(
-        minecraft_version == recipe.target
-            && recipe_id == format!("sfm:released-native-inputs/4.34.0/{}@1", recipe.target)
-            && loader_kind == recipe.loader_kind
-            && loader_coordinate == recipe.loader_coordinate
-            && compiler_release == 17
-            && tool_jvm_minimum == 17,
-        "named Forge-family Compile must match its original released recipe, loader coordinate and compiler/tool boundary"
-    );
-    Ok(recipe)
-}
-
-fn named_forge_recipe_for_target(target: &str) -> eyre::Result<NamedForgeCompileRecipe> {
-    Ok(match target {
-        "1.19.2" => NamedForgeCompileRecipe {
-            target: "1.19.2",
-            loader_kind: "forge_gradle_forge",
-            loader_coordinate: "net.minecraftforge:forge:1.19.2-43.4.0",
-            mcp_coordinate: "de.oceanlabs.mcp:mcp_config:1.19.2-20220805.130853@zip",
-            forgeflower: "net.minecraftforge:forgeflower:1.5.605.9",
-            installer_bundle: "net.minecraftforge:installertools:1.3.0:fatjar",
-            merger: "net.minecraftforge:mergetool:1.1.5:fatjar",
-            renamer: "net.minecraftforge:ForgeAutoRenamingTool:0.1.22:all",
-        },
-        "1.19.4" => NamedForgeCompileRecipe {
-            target: "1.19.4",
-            loader_kind: "forge_gradle_forge",
-            loader_coordinate: "net.minecraftforge:forge:1.19.4-45.0.9",
-            mcp_coordinate: "de.oceanlabs.mcp:mcp_config:1.19.4-20230314.122934@zip",
-            forgeflower: "net.minecraftforge:forgeflower:2.0.627.2",
-            installer_bundle: "net.minecraftforge:installertools:1.3.0:fatjar",
-            merger: "net.minecraftforge:mergetool:1.1.5:fatjar",
-            renamer: "net.minecraftforge:ForgeAutoRenamingTool:0.1.22:all",
-        },
-        "1.20" => NamedForgeCompileRecipe {
-            target: "1.20",
-            loader_kind: "forge_gradle_forge",
-            loader_coordinate: "net.minecraftforge:forge:1.20-46.0.10",
-            mcp_coordinate: "de.oceanlabs.mcp:mcp_config:1.20-20230608.053357@zip",
-            forgeflower: "net.minecraftforge:forgeflower:2.0.629.0",
-            installer_bundle: "net.minecraftforge:installertools:1.3.2:fatjar",
-            merger: "net.minecraftforge:mergetool:1.1.7:fatjar",
-            renamer: "net.minecraftforge:ForgeAutoRenamingTool:1.0.1:all",
-        },
-        "1.20.1" => NamedForgeCompileRecipe {
-            target: "1.20.1",
-            loader_kind: "forge_gradle_neoforge_group",
-            loader_coordinate: "net.neoforged:forge:1.20.1-47.1.65",
-            mcp_coordinate: "de.oceanlabs.mcp:mcp_config:1.20.1-20230612.114412@zip",
-            forgeflower: "net.minecraftforge:forgeflower:2.0.629.0",
-            installer_bundle: "net.minecraftforge:installertools:1.3.2:fatjar",
-            merger: "net.minecraftforge:mergetool:1.1.7:fatjar",
-            renamer: "net.minecraftforge:ForgeAutoRenamingTool:1.0.2:all",
-        },
-        _ => eyre::bail!(
-            "named native Compile currently supports only the exact released Forge-family recipes for 1.19.2, 1.19.4, 1.20 and 1.20.1; NeoForm, packaging, JUnit and launch remain separate gates"
-        ),
-    })
-}
-
-fn named_forge_compile_recipe_for_project(
-    project: &source_projection::frozen_recipe_project::FrozenRecipeProject,
-) -> eyre::Result<NamedForgeCompileRecipe> {
-    let receipt = project.receipt();
-    let released = &receipt.released_inputs;
-    eyre::ensure!(
-        receipt.ownership.target_id == released.target_id
-            && receipt.ownership.minecraft_version == released.minecraft_version,
-        "named Forge-family Compile lost its exact catalog/recipe target identity"
-    );
-    let recipe = named_forge_compile_recipe(
-        &receipt.ownership.target_id,
-        &receipt.ownership.minecraft_version,
-        &released.recipe_id,
-        &released.loader_kind,
-        &released.loader_coordinate,
-        receipt.compiler_release,
-        receipt.tool_jvm_minimum,
-    )?;
-    // Validate all original coordinates before cache creation or acquisition.
-    // This does not substitute a missing pin with a legacy 1.19.2 default.
-    let inputs = project.dependencies();
-    // The base loader coordinate is the recipe identity, not a bare JAR request.
-    // The original locks pin its three actual component artifacts instead.
-    for classifier in ["userdev", "sources", "universal"] {
-        inputs.coordinate(&format!("{}:{classifier}", recipe.loader_coordinate), false)?;
-    }
-    inputs.coordinate(recipe.mcp_coordinate, false)?;
-    for (_, _, coordinate, _) in named_forge_mcp_tool_recipes(recipe) {
-        inputs.coordinate(coordinate, false)?;
-    }
-    Ok(recipe)
-}
-
-fn named_forge_loader_kind(recipe: NamedForgeCompileRecipe) -> LoaderToolchainKind {
-    if recipe.target == "1.20.1" {
-        LoaderToolchainKind::ForgeGradleNeoForgeGroup
-    } else {
-        LoaderToolchainKind::ForgeGradleForge
-    }
-}
-
-// Keep the existing consumer order and IDs. The explicit per-recipe inputs are
-// all original locked coordinates; MCP declarations may confirm them, never
-// silently select an alternative coordinate or a newer fallback.
-fn named_forge_mcp_tool_recipes(
-    recipe: NamedForgeCompileRecipe,
-) -> [(&'static str, &'static str, &'static str, &'static str); 8] {
-    [
-        (
-            "tool-installer-tools-1-2",
-            "mergeMappings",
-            "net.minecraftforge:installertools:1.2.0:fatjar",
-            "MCPConfig MERGE_MAPPING function",
-        ),
-        (
-            "tool-installer-tools-1-3",
-            "bundleExtractJar",
-            recipe.installer_bundle,
-            "MCPConfig server bundle extraction",
-        ),
-        (
-            "tool-forgeflower",
-            "decompile",
-            recipe.forgeflower,
-            "MCPConfig decompile function",
-        ),
-        (
-            "tool-mergetool-1-1-5",
-            "merge",
-            recipe.merger,
-            "MCPConfig client/server merge function",
-        ),
-        (
-            "tool-fart",
-            "rename",
-            recipe.renamer,
-            "MCPConfig rename and jar remapping",
-        ),
-        (
-            "tool-diffpatch",
-            "patch",
-            "net.minecraftforge:DiffPatch:2.0.12:all",
-            "MCPConfig and Forge source patch application",
-        ),
-        (
-            "tool-access-transformers",
-            "accessTransformers",
-            "net.minecraftforge:accesstransformers:8.0.4:fatjar",
-            "Forge access transformer application",
-        ),
-        (
-            "tool-specialsource",
-            "reobfuscate",
-            "net.md-5:SpecialSource:1.11.0:shaded",
-            "Forge-style jar reobfuscation",
-        ),
-    ]
-}
-
-fn named_forge_mcp_tool_coordinates(
-    recipe: NamedForgeCompileRecipe,
-    mcp_coordinate: Option<&str>,
-    functions: &BTreeMap<String, String>,
-    inputs: &source_projection::prepared_dependency_inputs::PreparedDependencyInputs,
-) -> eyre::Result<Vec<(ArtifactId, MavenCoordinate, ArtifactPurpose)>> {
-    eyre::ensure!(
-        inputs.receipt().target_id == recipe.target
-            && inputs.receipt().minecraft_version == recipe.target
-            && inputs.receipt().recipe_id
-                == format!("sfm:released-native-inputs/4.34.0/{}@1", recipe.target)
-            && mcp_coordinate == Some(recipe.mcp_coordinate),
-        "named Forge MCP consumers must belong to the exact prepared target recipe and original MCP pin"
-    );
-    inputs.coordinate(recipe.mcp_coordinate, false)?;
-    let mut result = Vec::new();
-    for (id, function, expected, purpose) in named_forge_mcp_tool_recipes(recipe) {
-        if let Some(recorded) = functions.get(function) {
-            eyre::ensure!(
-                recorded == expected,
-                "named Forge MCP function {function} changed its original coordinate: expected {expected}, got {recorded}; cached bytes cannot authorize a substitute"
-            );
-        }
-        inputs.coordinate(expected, false)?;
-        result.push((
-            ArtifactId::from(id),
-            MavenCoordinate::parse(expected)?,
-            ArtifactPurpose::from(purpose),
-        ));
-    }
-    Ok(result)
-}
-
-fn add_named_forge_mcp_tool_coordinates(
-    coordinates: &mut Vec<(ArtifactId, MavenCoordinate, ArtifactPurpose)>,
-    project: &source_projection::frozen_recipe_project::FrozenRecipeProject,
-    mcp_config: Option<&McpConfigPlan>,
-) -> eyre::Result<()> {
-    let recipe = named_forge_compile_recipe_for_project(project)?;
-    let mcp = mcp_config
-        .ok_or_else(|| eyre::eyre!("named Forge-family Compile requires its original MCPConfig"))?;
-    coordinates.extend(named_forge_mcp_tool_coordinates(
-        recipe,
-        mcp.artifact.coordinate.as_deref(),
-        &mcp.function_coordinates,
-        project.dependencies(),
-    )?);
-    Ok(())
 }
 
 use crate::jdk::ResolvedJava;
@@ -1888,61 +961,6 @@ mod portable_pinned_sdk_identity_tests {
     }
 }
 
-fn resolve_frozen_minecraft_plan(
-    cache_owner: Option<&native_cache_root::NativeCacheRoot>,
-    target: &BuildProjectIdentity,
-    minecraft_cache: &Path,
-    client: &Client,
-    cancellation: &CancellationToken,
-) -> eyre::Result<MinecraftPlan> {
-    use authenticated_minecraft_inputs::MinecraftCompileDownload as Role;
-
-    target.recheck()?;
-    let project = target
-        .named_project()
-        .ok_or_else(|| eyre::eyre!("frozen plan lost owner"))?;
-    let receipt = &project.receipt().released_inputs;
-    let hash = ContentHash::parse(&receipt.direct_version_json_hash)
-        .map_err(|error| eyre::eyre!(error))?;
-    let path = frozen_version_metadata_path(
-        minecraft_cache,
-        &receipt.minecraft_version,
-        &receipt.direct_version_json_url,
-    )?;
-    let raw = acquire_named_frozen_download(
-        cache_owner,
-        cancellation,
-        client,
-        &receipt.direct_version_json_url,
-        &path,
-        &hash,
-        16 * 1024 * 1024,
-        None,
-        || {
-            target.recheck()?;
-            target.require_strict("exact version metadata acquisition")
-        },
-    )?;
-    let inputs = authenticated_minecraft_inputs::authenticate_version_json(project, &raw)?;
-    let (client_mappings_url, server_mappings_url) = inputs.compile_mapping_urls()?;
-    let artifact = plain_artifact(
-        ArtifactId::from("minecraft-version-json"),
-        &receipt.direct_version_json_url,
-        path,
-        ArtifactPurpose::from("exact frozen Minecraft libraries and downloads"),
-    )?;
-    Ok(MinecraftPlan {
-        version_manifest: None,
-        version_json: artifact,
-        client_jar_url: inputs.download(Role::ClientJar)?.url().to_owned(),
-        server_jar_url: inputs.download(Role::ServerJar)?.url().to_owned(),
-        client_mappings_url,
-        server_mappings_url,
-        libraries_count: inputs.libraries().count(),
-        authenticated_inputs: Some(inputs),
-    })
-}
-
 fn download_compile_child(
     context: &ExecutionContext<'_>,
     client: &Client,
@@ -2030,70 +1048,6 @@ fn read_named_authenticated_file(path: &Path, maximum: u64) -> eyre::Result<Vec<
         path.display()
     );
     Ok(raw)
-}
-
-pub(crate) fn prepare_named_frozen_recipe_project(
-    project: source_projection::catalog_owned_project::CatalogOwnedProject,
-    recipe: &str,
-    cache_home: Option<&CacheHome>,
-) -> eyre::Result<source_projection::frozen_recipe_project::FrozenRecipeProject> {
-    source_projection::frozen_recipe_project::prepare_frozen_recipe_project_with_witness_loader(
-        project,
-        recipe,
-        false,
-        |requirements| load_application_exact_byte_witnesses(requirements, cache_home),
-    )
-}
-
-fn load_application_exact_byte_witnesses(
-    requirements: &[ReleasedExactByteRequirement],
-    cache_home: Option<&CacheHome>,
-) -> eyre::Result<BTreeMap<usize, Vec<u8>>> {
-    let cache_home = cache_home.ok_or(CacheHomeRequired)?;
-    load_named_exact_byte_witnesses(
-        requirements,
-        &common_toolchain_cache_dir(cache_home).join("maven"),
-    )
-}
-
-fn load_named_exact_byte_witnesses(
-    requirements: &[ReleasedExactByteRequirement],
-    maven_cache: &Path,
-) -> eyre::Result<BTreeMap<usize, Vec<u8>>> {
-    // Read-only canonical cache inputs, never caller-provided artifact paths,
-    // source-build discovery, downloads, weak metadata or substituted versions.
-    const MAXIMUM: u64 = 128 * 1024 * 1024;
-    let mut witnesses = BTreeMap::new();
-    let mut total = 0u64;
-    if requirements.is_empty() {
-        return Ok(witnesses);
-    }
-    let cache_root = source_projection::candidate_lock::checked_directory(maven_cache)?;
-    for requirement in requirements {
-        let coordinate = MavenCoordinate::parse(&requirement.coordinate)?;
-        let path = maven_cache_path_for(&cache_root, &coordinate);
-        let relative = path
-            .strip_prefix(&cache_root)?
-            .to_str()
-            .ok_or_else(|| eyre::eyre!("non-UTF-8 frozen witness coordinate path"))?
-            .replace('\\', "/");
-        let checked = source_projection::candidate_lock::checked_file(&cache_root, &relative)
-            .wrap_err_with(|| {
-                format!(
-                    "missing or unsafe canonical exact-byte witness for {}",
-                    requirement.coordinate
-                )
-            })?;
-        let bytes = read_named_authenticated_file(&checked, MAXIMUM - total)?;
-        total += u64::try_from(bytes.len())?;
-        eyre::ensure!(
-            witnesses
-                .insert(requirement.artifact_index, bytes)
-                .is_none(),
-            "duplicate frozen exact-byte requirement"
-        );
-    }
-    Ok(witnesses)
 }
 
 /// Exact missing-only acquisition. Existing corrupt bytes refuse under lock
@@ -2349,140 +1303,13 @@ mod named_compile_wire_tests {
     use super::*;
 
     #[test]
-    #[ignore = "requires explicit opt-in to the existing canonical frozen 26.1.2 artifact; no acquisition"]
-    fn named_canonical_26_witness_prepares_exact_frozen_project() -> eyre::Result<()> {
-        eyre::ensure!(
-            std::env::var("SFM_VERIFY_CANONICAL_RELEASED_26_WITNESS").as_deref() == Ok("1"),
-            "explicit canonical witness verification opt-in required"
-        );
-        let cache_home = CacheHome(PathBuf::from(
-            std::env::var_os(crate::paths::APP_CACHE_ENV_VAR).ok_or_else(|| {
-                eyre::eyre!(
-                    "Set SFM_PROPAGATE_CHANGES_CACHE explicitly for this canonical witness test"
-                )
-            })?,
-        ));
-        let (_fixture, project) =
-            super::super::nfrt_launch_contract::tests::project_fixture_with_witness_loader(
-                "26.1.2",
-                "release",
-                |requirements| {
-                    eyre::ensure!(
-                        requirements.len() == 1
-                            && requirements[0].artifact_index == 18
-                            && requirements[0].coordinate == "mekanism:Mekanism:26.1.2-10.8.0.86"
-                            && requirements[0].original_content_hash
-                                == "blake3:fa5d96536fb3195b1a113d1d9e30695927d76378",
-                        "original 26 witness boundary changed"
-                    );
-                    load_named_exact_byte_witnesses(
-                        requirements,
-                        &common_toolchain_cache_dir(&cache_home).join("maven"),
-                    )
-                },
-            )?;
-        validate_named_neoform_compile(&project)?;
-        validate_named_package_project(&project)?;
-        project.recheck(false)?;
-        assert!(
-            project
-                .receipt()
-                .released_inputs
-                .exact_bytes_verified
-                .contains_key(&18)
-        );
-        assert_eq!(project.receipt().native_compilation, "not_performed");
-        Ok(())
-    }
-
-    #[test]
-    fn named_exact_witness_loader_is_canonical_read_only_and_missing_closed() -> eyre::Result<()> {
-        let directory = tempfile::tempdir()?;
-        let absent = directory.path().join("absent-cache");
-        assert!(load_named_exact_byte_witnesses(&[], &absent)?.is_empty());
-        assert!(!absent.exists());
-        let requirement = ReleasedExactByteRequirement {
-            artifact_index: 18,
-            coordinate: "fixture:artifact:1".to_owned(),
-            original_content_hash: "not-verified-by-the-IO-loader".to_owned(),
-            source_commit: "fixture-source-commit".to_owned(),
-            source_build_sha256: "fixture-source-build".to_owned(),
+    fn legacy_worktree_java_directory_is_not_rewritten() {
+        let root = PathBuf::from("legacy-worktree");
+        let identity = BuildProjectIdentity::Worktree {
+            branch: BranchName::from("1.19.2"),
+            root: root.clone(),
         };
-        assert!(
-            load_named_exact_byte_witnesses(std::slice::from_ref(&requirement), directory.path())
-                .is_err()
-        );
-        let canonical = maven_cache_path_for(
-            directory.path(),
-            &MavenCoordinate::parse(&requirement.coordinate)?,
-        );
-        fs::create_dir_all(canonical.parent().unwrap())?;
-        fs::write(&canonical, b"exact fixture bytes")?;
-        let witnesses =
-            load_named_exact_byte_witnesses(std::slice::from_ref(&requirement), directory.path())?;
-        assert_eq!(witnesses[&18], b"exact fixture bytes");
-        assert_eq!(fs::read(&canonical)?, b"exact fixture bytes");
-        let mut other = requirement.clone();
-        other.coordinate = "fixture:artifact:2".to_owned();
-        assert!(load_named_exact_byte_witnesses(&[other], directory.path()).is_err());
-        assert!(
-            load_named_exact_byte_witnesses(&[requirement.clone(), requirement], directory.path())
-                .is_err()
-        );
-        Ok(())
-    }
-
-    #[test]
-    fn frozen_witnesses_require_shared_cache_and_do_not_use_native_cache() -> eyre::Result<()> {
-        let directory = tempfile::tempdir()?;
-        let application = CacheHome(directory.path().join("application"));
-        let native = CacheHome(directory.path().join("native"));
-        let requirement = ReleasedExactByteRequirement {
-            artifact_index: 18,
-            coordinate: "fixture:artifact:1".to_owned(),
-            original_content_hash: "verified-by-frozen-admission".to_owned(),
-            source_commit: "fixture-commit".to_owned(),
-            source_build_sha256: "fixture-build".to_owned(),
-        };
-        let Err(error) = load_application_exact_byte_witnesses(&[], None) else {
-            eyre::bail!("missing application cache must retain its typed requirement");
-        };
-        assert!(error.downcast_ref::<CacheHomeRequired>().is_some());
-        assert!(load_application_exact_byte_witnesses(&[], Some(&application))?.is_empty());
-        assert!(!application.exists());
-        let coordinate = MavenCoordinate::parse(&requirement.coordinate)?;
-        let native_path = maven_cache_path_for(
-            &common_toolchain_cache_dir(&native).join("maven"),
-            &coordinate,
-        );
-        fs::create_dir_all(
-            native_path
-                .parent()
-                .ok_or_else(|| eyre::eyre!("fixture has no parent"))?,
-        )?;
-        fs::write(&native_path, b"native bytes")?;
-        assert!(
-            load_application_exact_byte_witnesses(
-                std::slice::from_ref(&requirement),
-                Some(&application)
-            )
-            .is_err()
-        );
-        assert!(!application.exists());
-        let canonical = maven_cache_path_for(
-            &common_toolchain_cache_dir(&application).join("maven"),
-            &coordinate,
-        );
-        fs::create_dir_all(
-            canonical
-                .parent()
-                .ok_or_else(|| eyre::eyre!("fixture has no parent"))?,
-        )?;
-        fs::write(&canonical, b"canonical bytes")?;
-        let witnesses = load_application_exact_byte_witnesses(&[requirement], Some(&application))?;
-        assert_eq!(witnesses[&18], b"canonical bytes");
-        assert_eq!(fs::read(native_path)?, b"native bytes");
-        Ok(())
+        assert_eq!(identity.minecraft_dir(), root.join("platform/minecraft"));
     }
 
     #[derive(Facet)]

@@ -8,9 +8,8 @@ use crate::cli::output::CliOutput;
 use crate::jar_build::NamedCompileOptions;
 use crate::jar_build::SourceOutputLayout;
 use crate::jar_build::engine::invoke_named_source_outputs;
-use crate::jar_build::engine::preflight_named_source_output_recipe;
+use crate::jar_build::engine::preflight_named_source_output_target;
 use crate::jar_build::engine::validate_named_source_output_project;
-use crate::jar_build::prepare_named_frozen_recipe_project;
 use crate::source_projection::core_catalog::CoreCatalog;
 use crate::source_projection::projection_environment::ProjectionEnvironment;
 use eyre::Result;
@@ -24,9 +23,6 @@ use std::path::PathBuf;
 pub struct CoreProjectSourcesArgs {
     #[facet(flatten)]
     pub project: CoreProjectSelectionArgs,
-    /// Exact reviewed released `NeoForm` or MCP/Forge recipe; never a development profile.
-    #[facet(args::named)]
-    pub released_recipe: String,
     /// Explicit SDK home; otherwise use the selected lock pin.
     #[facet(default, args::named)]
     pub java_home: Option<PathBuf>,
@@ -51,11 +47,7 @@ pub(super) fn invoke(
         entry.environment == ProjectionEnvironment::Release,
         "source project sources requires a released projection"
     );
-    preflight_named_source_output_recipe(
-        entry.target_id()?,
-        &entry.minecraft_version,
-        &args.released_recipe,
-    )?;
+    preflight_named_source_output_target(entry.target_id()?, &entry.minecraft_version)?;
     // Reuse the compile route's SDK/root/current-source admission. There are no
     // source-root, extraction-destination, profile or build-output overrides.
     let compile = CoreProjectCompileArgs {
@@ -63,7 +55,6 @@ pub(super) fn invoke(
             repo_root: args.project.repo_root.clone(),
             projection: args.project.projection.clone(),
         },
-        released_recipe: Some(args.released_recipe.clone()),
         dependency_profile: None,
         java_home: args.java_home.clone(),
         cache_root: args.cache_root.clone(),
@@ -80,14 +71,9 @@ pub(super) fn invoke(
         invocation_dir,
         cancellation,
     )?;
-    let frozen = prepare_named_frozen_recipe_project(
-        checked,
-        &args.released_recipe,
-        homes.available_cache_home(),
-    )?;
-    validate_named_source_output_project(&frozen)?;
+    validate_named_source_output_project(&checked)?;
     Ok(CliOutput::facet(invoke_named_source_outputs(
-        frozen,
+        checked,
         &NamedCompileOptions {
             cache_home: homes.available_cache_home().cloned(),
             host: homes.host().clone(),

@@ -22,12 +22,12 @@ use super::ContentHash;
 use super::ContentHashAlgorithm;
 use super::DependencyDeobfProducer;
 use super::ExecutionContext;
+use super::LoaderToolchainKind;
 use super::MavenCoordinate;
 use super::NamedSourceOrigin;
 use super::OwnedDependencyRemapOutput;
 use super::execute_forge_userdev_uncached;
 use super::execute_mcp_config_joined_uncached;
-use super::named_forge_compile_recipe_for_project;
 use super::parse_unique_srg_member_mappings;
 use super::requires_forge_dependency_deobf;
 use super::rewrite_srg_member_constants_in_jar;
@@ -154,9 +154,7 @@ impl State {
 
 pub(super) fn eligible(plan: &BuildPlan) -> bool {
     matches!(plan.identity, BuildProjectIdentity::Catalog { .. })
-        && plan
-            .named_project()
-            .is_some_and(|p| named_forge_compile_recipe_for_project(p).is_ok())
+        && plan.loader_toolchain.kind != LoaderToolchainKind::NeoGradleUserdev
         && plan.derived_cache_root.is_some()
 }
 

@@ -30,7 +30,7 @@ public class CableNetworkFormationGameTest extends SFMGameTestDefinition {
 
     @Override
     public String template() {
-{% if features.locked_dependency_projection %}
+{% if features.dev_core %}
         return "25x5x25";
 {% else %}
         return "25x4x25";
@@ -163,13 +163,13 @@ public class CableNetworkFormationGameTest extends SFMGameTestDefinition {
 
 
         // create a new network in a plus shape
-{% if features.locked_dependency_projection %}
+{% if features.dev_core %}
         helper.setBlock(new BlockPos(15, 3, 15), SFMBlocks.CABLE.get());
 {% else %}
         helper.setBlock(new BlockPos(15, 2, 15), SFMBlocks.CABLE.get());
 {% endif %}
         for (Direction value : SFMDirections.DIRECTIONS_WITHOUT_NULL) {
-{% if features.locked_dependency_projection %}
+{% if features.dev_core %}
             helper.setBlock(new BlockPos(15, 3, 15).relative(value), SFMBlocks.CABLE.get());
 {% else %}
             helper.setBlock(new BlockPos(15, 2, 15).relative(value), SFMBlocks.CABLE.get());
@@ -177,7 +177,7 @@ public class CableNetworkFormationGameTest extends SFMGameTestDefinition {
         }
         // should all be on the same network
         net = CableNetworkManager
-{% if features.locked_dependency_projection %}
+{% if features.dev_core %}
                 .getOrRegisterNetworkFromCablePosition(helper.getLevel(), helper.absolutePos(new BlockPos(15, 3, 15)))
 {% else %}
                 .getOrRegisterNetworkFromCablePosition(helper.getLevel(), helper.absolutePos(new BlockPos(15, 2, 15)))
@@ -188,7 +188,7 @@ public class CableNetworkFormationGameTest extends SFMGameTestDefinition {
                     CableNetworkManager
                                .getOrRegisterNetworkFromCablePosition(
                                        helper.getLevel(),
-{% if features.locked_dependency_projection %}
+{% if features.dev_core %}
                                        helper.absolutePos(new BlockPos(15, 3, 15).relative(value))
 {% else %}
                                        helper.absolutePos(new BlockPos(15, 2, 15).relative(value))
@@ -199,7 +199,7 @@ public class CableNetworkFormationGameTest extends SFMGameTestDefinition {
         }
 
         // break the block in the middle
-{% if features.locked_dependency_projection %}
+{% if features.dev_core %}
         helper.setBlock(new BlockPos(15, 3, 15), Blocks.AIR);
 {% else %}
         helper.setBlock(new BlockPos(15, 2, 15), Blocks.AIR);
@@ -209,7 +209,7 @@ public class CableNetworkFormationGameTest extends SFMGameTestDefinition {
                 CableNetworkManager
                            .getOrRegisterNetworkFromCablePosition(
                                    helper.getLevel(),
-{% if features.locked_dependency_projection %}
+{% if features.dev_core %}
                                    helper.absolutePos(new BlockPos(15, 3, 15))
 {% else %}
                                    helper.absolutePos(new BlockPos(15, 2, 15))
@@ -221,7 +221,7 @@ public class CableNetworkFormationGameTest extends SFMGameTestDefinition {
             networks.add(CableNetworkManager
                                  .getOrRegisterNetworkFromCablePosition(
                                          helper.getLevel(),
-{% if features.locked_dependency_projection %}
+{% if features.dev_core %}
                                          helper.absolutePos(new BlockPos(15, 3, 15).relative(value))
 {% else %}
                                          helper.absolutePos(new BlockPos(15, 2, 15).relative(value))
@@ -246,14 +246,14 @@ public class CableNetworkFormationGameTest extends SFMGameTestDefinition {
         }
 
         // add the block back
-{% if features.locked_dependency_projection %}
+{% if features.dev_core %}
         helper.setBlock(new BlockPos(15, 3, 15), SFMBlocks.CABLE.get());
 {% else %}
         helper.setBlock(new BlockPos(15, 2, 15), SFMBlocks.CABLE.get());
 {% endif %}
         // the network should merge
         net = CableNetworkManager
-{% if features.locked_dependency_projection %}
+{% if features.dev_core %}
                 .getOrRegisterNetworkFromCablePosition(helper.getLevel(), helper.absolutePos(new BlockPos(15, 3, 15)))
 {% else %}
                 .getOrRegisterNetworkFromCablePosition(helper.getLevel(), helper.absolutePos(new BlockPos(15, 2, 15)))
@@ -264,7 +264,7 @@ public class CableNetworkFormationGameTest extends SFMGameTestDefinition {
                     CableNetworkManager
                                .getOrRegisterNetworkFromCablePosition(
                                        helper.getLevel(),
-{% if features.locked_dependency_projection %}
+{% if features.dev_core %}
                                        helper.absolutePos(new BlockPos(15, 3, 15).relative(value))
 {% else %}
                                        helper.absolutePos(new BlockPos(15, 2, 15).relative(value))

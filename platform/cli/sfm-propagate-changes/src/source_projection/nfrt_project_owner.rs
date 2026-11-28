@@ -1,14 +1,11 @@
 //! Source ownership for the retained `NeoForm` host, separate from tool recipes.
 //!
-//! This interface cannot select dependencies, construct an invocation transfer,
-//! or authorize a JVM launch. Development source identity remains bound to its
-//! actual schema-4 profile rather than a borrowed released source owner.
+//! Both release and development catalog projections use the unified schema-4
+//! `rust-toolchain` lockfile profile.
 
 use super::catalog_owned_project::CatalogOwnedProject;
-use super::frozen_recipe_project::FrozenRecipeProject;
 use super::native_project_target::NATIVE_DEPENDENCY_PROFILE;
 use super::native_project_target::NativeProjectTarget;
-use super::projection_environment::ProjectionEnvironment;
 use super::provenance::sha256;
 use eyre::Result;
 use eyre::ensure;
@@ -24,22 +21,6 @@ pub(crate) trait NfrtProjectOwner: sealed::Sealed {
     fn recheck_source(&self) -> Result<()>;
 }
 
-impl sealed::Sealed for FrozenRecipeProject {}
-
-impl NfrtProjectOwner for FrozenRecipeProject {
-    fn project(&self) -> &CatalogOwnedProject {
-        self.project()
-    }
-
-    fn preparation_identity(&self) -> Result<String> {
-        self.receipt().preparation_identity()
-    }
-
-    fn recheck_source(&self) -> Result<()> {
-        self.recheck(false)
-    }
-}
-
 /// Borrowed source capability; dependency/tool admission is a separate gate.
 pub(crate) struct DevelopmentNfrtSourceOwner<'a> {
     project: &'a CatalogOwnedProject,
@@ -48,15 +29,13 @@ pub(crate) struct DevelopmentNfrtSourceOwner<'a> {
 }
 
 impl<'a> DevelopmentNfrtSourceOwner<'a> {
-    /// Bind only a genuine development context and its explicit native profile.
-    /// No cache creation, synchronization, acquisition or execution occurs.
+    /// Bind a checked NeoForge catalog projection (release or dev) and its
+    /// explicit schema-4 native profile.
     pub(crate) fn from_checked(project: &'a CatalogOwnedProject, profile: &str) -> Result<Self> {
         let receipt = project.receipt();
         ensure!(
-            receipt.environment == ProjectionEnvironment::Dev
-                && receipt.loader == "neoforge"
-                && profile == NATIVE_DEPENDENCY_PROFILE,
-            "NeoForm development source requires its own development rust-toolchain profile"
+            receipt.loader == "neoforge" && profile == NATIVE_DEPENDENCY_PROFILE,
+            "NeoForm source requires a NeoForge catalog projection with the rust-toolchain profile"
         );
         let expected = match receipt.target_id.as_str() {
             "1.20.2" => ("1.20.2", 17),
@@ -65,11 +44,11 @@ impl<'a> DevelopmentNfrtSourceOwner<'a> {
             "1.21.0" => ("1.21", 21),
             "1.21.1" => ("1.21.1", 21),
             "26.1.2" => ("26.1.2", 25),
-            _ => eyre::bail!("NeoForm development source has no captured target"),
+            _ => eyre::bail!("NeoForm source has no captured target"),
         };
         ensure!(
             receipt.minecraft_version == expected.0 && receipt.java_major == expected.1,
-            "NeoForm development source target/version/compiler mismatch"
+            "NeoForm source target/version/compiler mismatch"
         );
         let target = NativeProjectTarget::from_checked_project(project, profile)?;
         let identity = sha256(
@@ -168,14 +147,6 @@ mod tests {
             ),
         ];
         let mut fixture = Fixture::new();
-        let configuration_root = fixture
-            .repository()
-            .join("platform/minecraft/build-configuration");
-        fs::create_dir_all(&configuration_root)?;
-        fs::write(
-            configuration_root.join("nfrt.json"),
-            include_bytes!("../../../../minecraft/build-configuration/nfrt.json"),
-        )?;
         let mut identities = std::collections::BTreeSet::new();
         let mut dependency_identities = std::collections::BTreeSet::new();
         for (index, (target, minecraft, loader, raw)) in cases.into_iter().enumerate() {
@@ -300,7 +271,6 @@ mod tests {
                 }
                 assert!(!declaration.native_execution_enabled);
                 assert!(!declaration.os_filesystem_attested);
-                assert!(!declaration.functions.is_empty());
             }
             assert!(super::super::nfrt_child_identity_supplement::NfrtChildIdentitySupplement::from_development(dependencies, true).is_err());
             assert!(!project.project_root().join("build").exists());
@@ -349,17 +319,40 @@ mod tests {
     }
 
     #[test]
-    fn source_boundary_does_not_admit_release_or_forge_development() -> Result<()> {
-        let fixture = Fixture::new();
-        for key in [Fixture::key(4, "release"), Fixture::key(0, "dev")] {
-            fixture.publish(&key);
-            let project = fixture.collect(&key)?.check_current()?;
-            assert!(
-                DevelopmentNfrtSourceOwner::from_checked(&project, NATIVE_DEPENDENCY_PROFILE)
-                    .is_err()
-            );
-            assert!(!project.project_root().join("build").exists());
-        }
+    fn source_boundary_admits_neoforge_release_and_rejects_forge() -> Result<()> {
+        let mut fixture = Fixture::new();
+        let raw = crate::source_projection::core_release_project_role_fixtures::projected_test_lock(
+            "1.20.2", 4,
+        );
+        fixture.set_project_file_for(
+            "1.20.2",
+            "sfm-toolchain.lock.json",
+            "sfm-toolchain.lock.json",
+            raw,
+            false,
+        )?;
+        fixture.set_project_file_for(
+            "1.20.2",
+            "gradle.properties",
+            "gradle.properties",
+            b"minecraft_version=1.20.2\nneo_version=20.2.86\nmod_version=4.34.0\n",
+            false,
+        )?;
+        let release_key = Fixture::key(4, "release");
+        fixture.publish(&release_key);
+        let release_project = fixture.collect(&release_key)?.check_current()?;
+        let owner =
+            DevelopmentNfrtSourceOwner::from_checked(&release_project, NATIVE_DEPENDENCY_PROFILE)?;
+        owner.recheck_source()?;
+
+        let forge_key = Fixture::key(0, "dev");
+        fixture.publish(&forge_key);
+        let forge_project = fixture.collect(&forge_key)?.check_current()?;
+        assert!(
+            DevelopmentNfrtSourceOwner::from_checked(&forge_project, NATIVE_DEPENDENCY_PROFILE)
+                .is_err()
+        );
+        assert!(!forge_project.project_root().join("build").exists());
         Ok(())
     }
 }

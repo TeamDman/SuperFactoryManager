@@ -1,4 +1,4 @@
-{% if targets.mc_26_1_2 and features.locked_dependency_projection %}
+{% if targets.mc_26_1_2 %}
 pluginManagement {
     def properties = gradle.startParameter.projectProperties
     def useShared = properties['sfmUseRepositoryToolchainData']

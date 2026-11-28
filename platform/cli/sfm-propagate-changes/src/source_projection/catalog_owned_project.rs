@@ -115,7 +115,6 @@ pub struct CollectedCatalogProject {
     identity: CatalogProjectionIdentity,
     core: PathBuf,
     source_inventory: CoreFileInventory,
-    recipes: Arc<super::frozen_recipe_project::FrozenRecipeConfigurations>,
     selection: CoreSelection,
     artifacts: BTreeMap<String, ProjectedArtifact>,
 }
@@ -635,12 +634,6 @@ impl CatalogOwnedProject {
         self.collected.native_profile()
     }
 
-    pub(super) fn recipe_configurations(
-        &self,
-    ) -> &super::frozen_recipe_project::FrozenRecipeConfigurations {
-        &self.collected.recipes
-    }
-
     pub(crate) fn context(&self) -> &ProjectionContext {
         self.collected.context()
     }
@@ -1085,7 +1078,6 @@ pub(crate) fn collect_catalog_project_from_metadata(
         identity,
         core,
         source_inventory,
-        recipes: Arc::clone(&metadata.recipes),
         selection,
         artifacts,
     };
@@ -1488,11 +1480,24 @@ pub(crate) mod tests {
                         r#""{key}":{{"minecraft_version":"{actual}","mod_version":"4.34.0","environment":"{environment}","features":[]}}"#
                     ));
                 }
+                let neo_version = match *target {
+                    "1.19.2" => "43.4.0",
+                    "1.19.4" => "45.0.42",
+                    "1.20" => "46.0.10",
+                    "1.20.1" => "47.1.65",
+                    "1.20.2" => "20.2.86",
+                    "1.20.3" => "20.3.8-beta",
+                    "1.20.4" => "20.4.231",
+                    "1.21.0" => "21.0.143",
+                    "1.21.1" => "21.1.206",
+                    "26.1.2" => "26.1.2.72",
+                    other => panic!("unexpected supported target {other}"),
+                };
                 for (output, bytes) in [
                     (
                         "gradle.properties",
                         format!(
-                            "minecraft_version={actual}\nneo_version=43.4.0\nmod_version=4.34.0\n"
+                            "minecraft_version={actual}\nneo_version={neo_version}\nmod_version=4.34.0\n"
                         )
                         .into_bytes(),
                     ),
@@ -1502,7 +1507,7 @@ pub(crate) mod tests {
                     ),
                     (
                         "sfm-toolchain.lock.json",
-                        projected_test_lock(target, 2).to_vec(),
+                        projected_test_lock(target, 4).to_vec(),
                     ),
                 ] {
                     roles
@@ -1861,7 +1866,7 @@ pub(crate) mod tests {
             assert_eq!(collected.identity().target_id, *target);
             assert_eq!(collected.context().minecraft_version, *actual);
             assert!(!collected.context().features["review_toggle"]);
-            let lock = projected_test_lock(target, 2);
+            let lock = projected_test_lock(target, 4);
             assert_eq!(collected.output_bytes("sfm-toolchain.lock.json")?, lock);
             assert!(collected.check_current().is_err());
             assert!(!fixture.root(&key).exists());
@@ -1933,30 +1938,33 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn existing_v4_preflight_keeps_released_schema2_refusal_before_named_check() -> Result<()> {
-        let fixture = Fixture::new();
-        for slot in 0..10 {
-            for environment in ["release", "dev"] {
-                let key = Fixture::key(slot, environment);
-                let collected = fixture.collect(&key)?;
-                let bytes = collected.output_bytes("sfm-toolchain.lock.json")?;
-                assert!(matches!(
-                    crate::toolchain_lockfile_schema::parse_document(std::str::from_utf8(bytes)?)?,
-                    crate::toolchain_lockfile_schema::ToolchainLockfileDocument::V2 { .. }
-                ));
-                let error = super::super::native_project_target::preflight_native_project(
+    fn existing_v4_preflight_requires_valid_schema4_lock_before_named_check() -> Result<()> {
+        let mut fixture = Fixture::new_for_target("1.19.2");
+        fixture.set_project_file_for(
+            "1.19.2",
+            "sfm-toolchain.lock.json",
+            "sfm-toolchain.lock.json",
+            b"{\"schema_version\":2}",
+            false,
+        )?;
+        for environment in ["release", "dev"] {
+            let key = Fixture::key(0, environment);
+            let collected = fixture.collect(&key)?;
+            let bytes = collected.output_bytes("sfm-toolchain.lock.json")?;
+            assert!(
+                crate::toolchain_lockfile_schema::parse_document(std::str::from_utf8(bytes)?)
+                    .is_err()
+            );
+            assert!(
+                super::super::native_project_target::preflight_native_project(
                     fixture.temp.path(),
                     fixture.temp.path(),
                     &key,
                     super::super::native_project_target::NATIVE_DEPENDENCY_PROFILE,
                 )
-                .unwrap_err();
-                assert!(
-                    error.to_string().contains("genuine released-input adapter"),
-                    "{error:?}"
-                );
-                assert!(!fixture.root(&key).exists());
-            }
+                .is_err()
+            );
+            assert!(!fixture.root(&key).exists());
         }
         Ok(())
     }
@@ -2423,9 +2431,7 @@ pub(crate) mod tests {
         let document = crate::toolchain_lockfile_schema::parse_document(std::str::from_utf8(
             projected_test_lock("1.19.2", 4),
         )?)?;
-        let crate::toolchain_lockfile_schema::ToolchainLockfileDocument::V4(lock) = document else {
-            eyre::bail!("the V4 fixture must remain a genuine declared-profile lock");
-        };
+        let lock = document.into_v4();
         let profile = super::super::native_project_target::NATIVE_DEPENDENCY_PROFILE;
         let owned = checked.receipt();
         let mapped = super::super::native_project_target::NativeProjectReceipt {
