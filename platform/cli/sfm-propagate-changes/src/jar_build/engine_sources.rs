@@ -1388,6 +1388,30 @@ fn merge_zip_archives(inputs: &[PathBuf], output: &Path) -> eyre::Result<()> {
     Ok(())
 }
 
+fn atomic_write_file_in_parent(
+    output: &Path,
+    prefix: &str,
+    write: impl FnOnce(&mut File) -> eyre::Result<()>,
+) -> eyre::Result<()> {
+    let parent = output
+        .parent()
+        .ok_or_else(|| eyre::eyre!("Output path has no parent: {}", output.display()))?;
+    fs::create_dir_all(parent)?;
+    let mut temp = tempfile::Builder::new()
+        .prefix(prefix)
+        .suffix(".tmp")
+        .tempfile_in(parent)
+        .wrap_err_with(|| format!("Failed to create temporary file in {}", parent.display()))?;
+    write(temp.as_file_mut())?;
+    temp.as_file()
+        .sync_all()
+        .wrap_err_with(|| format!("Failed to sync temporary file for {}", output.display()))?;
+    temp.persist(output)
+        .map_err(|error| error.error)
+        .wrap_err_with(|| format!("Failed to publish {}", output.display()))?;
+    Ok(())
+}
+
 #[instrument(
     level = "debug",
     skip_all,
@@ -1476,32 +1500,33 @@ fn write_run_neoforge_minecraft_dev_jar(
         }
     }
 
-    let output_file =
-        File::create(output).wrap_err_with(|| format!("Failed to create {}", output.display()))?;
-    let mut writer = ZipWriter::new(output_file);
-    let options = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
-    writer
-        .start_file("META-INF/MANIFEST.MF", options)
-        .wrap_err_with(|| format!("Failed to write manifest to {}", output.display()))?;
-    writer
-        .write_all(&manifest)
-        .wrap_err_with(|| format!("Failed to write manifest to {}", output.display()))?;
+    atomic_write_file_in_parent(output, ".minecraft-dev-", |output_file| {
+        let mut writer = ZipWriter::new(output_file);
+        let options = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
+        writer
+            .start_file("META-INF/MANIFEST.MF", options)
+            .wrap_err_with(|| format!("Failed to write manifest to {}", output.display()))?;
+        writer
+            .write_all(&manifest)
+            .wrap_err_with(|| format!("Failed to write manifest to {}", output.display()))?;
 
-    {
-        let _span = tracing::debug_span!(
-            "write_run_neoforge_minecraft_dev_jar_write_entries",
-            entries = names.len(),
-            method = "raw_copy"
-        )
-        .entered();
-        for name in names {
-            raw_copy_zip_entry_rename(&mut archive, &mut writer, &name, &name, output)?;
+        {
+            let _span = tracing::debug_span!(
+                "write_run_neoforge_minecraft_dev_jar_write_entries",
+                entries = names.len(),
+                method = "raw_copy"
+            )
+            .entered();
+            for name in &names {
+                raw_copy_zip_entry_rename(&mut archive, &mut writer, name, name, output)?;
+            }
         }
-    }
 
-    writer
-        .finish()
-        .wrap_err_with(|| format!("Failed to finish {}", output.display()))?;
+        writer
+            .finish()
+            .wrap_err_with(|| format!("Failed to finish {}", output.display()))?;
+        Ok(())
+    })?;
     tracing::info!(
         "Generated NeoForge Minecraft runtime jar: {}",
         output.display()
@@ -1566,38 +1591,39 @@ fn write_run_loader_dev_jar(input: &Path, manifest: &[u8], output: &Path) -> eyr
         }
     }
 
-    let output_file =
-        File::create(output).wrap_err_with(|| format!("Failed to create {}", output.display()))?;
-    let mut writer = ZipWriter::new(output_file);
-    let options = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
-    writer
-        .start_file("META-INF/MANIFEST.MF", options)
-        .wrap_err_with(|| format!("Failed to write manifest to {}", output.display()))?;
-    writer
-        .write_all(manifest)
-        .wrap_err_with(|| format!("Failed to write manifest to {}", output.display()))?;
-
     let names = names.into_iter().collect::<Vec<_>>();
-    {
-        let _span = tracing::debug_span!(
-            "write_run_loader_dev_jar_write_entries",
-            entries = names.len(),
-            method = "raw_copy"
-        )
-        .entered();
-        for name in names {
-            let entry = archive
-                .by_name(&name)
-                .wrap_err_with(|| format!("Failed to read loader runtime jar entry {name}"))?;
-            writer
-                .raw_copy_file_rename(entry, name)
-                .wrap_err_with(|| format!("Failed to write {}", output.display()))?;
-        }
-    }
+    atomic_write_file_in_parent(output, ".loader-dev-", |output_file| {
+        let mut writer = ZipWriter::new(output_file);
+        let options = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
+        writer
+            .start_file("META-INF/MANIFEST.MF", options)
+            .wrap_err_with(|| format!("Failed to write manifest to {}", output.display()))?;
+        writer
+            .write_all(manifest)
+            .wrap_err_with(|| format!("Failed to write manifest to {}", output.display()))?;
 
-    writer
-        .finish()
-        .wrap_err_with(|| format!("Failed to finish {}", output.display()))?;
+        {
+            let _span = tracing::debug_span!(
+                "write_run_loader_dev_jar_write_entries",
+                entries = names.len(),
+                method = "raw_copy"
+            )
+            .entered();
+            for name in &names {
+                let entry = archive
+                    .by_name(name)
+                    .wrap_err_with(|| format!("Failed to read loader runtime jar entry {name}"))?;
+                writer
+                    .raw_copy_file_rename(entry, name)
+                    .wrap_err_with(|| format!("Failed to write {}", output.display()))?;
+            }
+        }
+
+        writer
+            .finish()
+            .wrap_err_with(|| format!("Failed to finish {}", output.display()))?;
+        Ok(())
+    })?;
     Ok(())
 }
 
@@ -1830,32 +1856,33 @@ fn write_client_extra_jar(client_jar: &Path, output: &Path) -> eyre::Result<()> 
         }
     }
 
-    let output_file =
-        File::create(output).wrap_err_with(|| format!("Failed to create {}", output.display()))?;
-    let mut writer = ZipWriter::new(output_file);
-    let options = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
-    writer
-        .start_file("META-INF/MANIFEST.MF", options)
-        .wrap_err_with(|| format!("Failed to write manifest to {}", output.display()))?;
-    writer
-        .write_all(b"Manifest-Version: 1.0\r\nMinecraft-Dists: server client\r\n\r\n")
-        .wrap_err_with(|| format!("Failed to write manifest to {}", output.display()))?;
+    atomic_write_file_in_parent(output, ".client-extra-", |output_file| {
+        let mut writer = ZipWriter::new(output_file);
+        let options = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
+        writer
+            .start_file("META-INF/MANIFEST.MF", options)
+            .wrap_err_with(|| format!("Failed to write manifest to {}", output.display()))?;
+        writer
+            .write_all(b"Manifest-Version: 1.0\r\nMinecraft-Dists: server client\r\n\r\n")
+            .wrap_err_with(|| format!("Failed to write manifest to {}", output.display()))?;
 
-    {
-        let _span = tracing::debug_span!(
-            "write_client_extra_jar_write_entries",
-            entries = names.len(),
-            method = "raw_copy"
-        )
-        .entered();
-        for name in names {
-            raw_copy_zip_entry_rename(&mut archive, &mut writer, &name, &name, output)?;
+        {
+            let _span = tracing::debug_span!(
+                "write_client_extra_jar_write_entries",
+                entries = names.len(),
+                method = "raw_copy"
+            )
+            .entered();
+            for name in &names {
+                raw_copy_zip_entry_rename(&mut archive, &mut writer, name, name, output)?;
+            }
         }
-    }
 
-    writer
-        .finish()
-        .wrap_err_with(|| format!("Failed to finish {}", output.display()))?;
+        writer
+            .finish()
+            .wrap_err_with(|| format!("Failed to finish {}", output.display()))?;
+        Ok(())
+    })?;
     tracing::info!("Generated client-extra jar: {}", output.display());
     Ok(())
 }

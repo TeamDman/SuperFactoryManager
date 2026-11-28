@@ -6749,10 +6749,31 @@ fn run_jar_current(output: &Path, input_state: &str, refresh: bool) -> eyre::Res
 }
 
 fn record_run_jar(output: &Path, input_state: &str) -> eyre::Result<()> {
-    let digest = ContentHash::from_path(output, ContentHashAlgorithm::Blake3)?;
-    fs::write(output.with_extension("output.blake3"), digest.to_string())?;
-    fs::write(output.with_extension("inputs.sha1"), input_state)?;
+    let digest = ContentHash::from_path(output, ContentHashAlgorithm::Blake3)?.to_string();
+    atomic_write_file_in_parent(
+        &output.with_extension("output.blake3"),
+        ".run-jar-digest-",
+        |file| {
+            file.write_all(digest.as_bytes())?;
+            Ok(())
+        },
+    )?;
+    atomic_write_file_in_parent(
+        &output.with_extension("inputs.sha1"),
+        ".run-jar-inputs-",
+        |file| {
+            file.write_all(input_state.as_bytes())?;
+            Ok(())
+        },
+    )?;
     Ok(())
+}
+
+fn short_runtime_cache_key(state: &str) -> String {
+    let digest =
+        ContentHash::from_bytes(state.as_bytes(), ContentHashAlgorithm::Blake3).to_string();
+    let hex = digest.strip_prefix("blake3:").unwrap_or(&digest);
+    hex.chars().take(16).collect()
 }
 
 fn run_jar_platform_identity(context: &ExecutionContext<'_>) -> String {
@@ -6784,6 +6805,158 @@ fn retained_run_jar_requires_matching_inputs_and_output_bytes() -> eyre::Result<
     Ok(())
 }
 
+#[test]
+fn concurrent_same_version_projections_share_runtime_artifacts_without_lock_contention()
+-> eyre::Result<()> {
+    let temp = tempfile::tempdir()?;
+    let root = dunce::canonicalize(temp.path())?;
+    let repository = root.join("repo");
+    let proj_a = repository.join("platform/minecraft/projections/sfm-4.35.0/mc-1.19.2");
+    let proj_b = repository.join("platform/minecraft/projections/sfm-dev/mc-1.19.2");
+    let cache_a = proj_a.join("build/sfm-native");
+    let cache_b = proj_b.join("build/sfm-native");
+    fs::create_dir_all(&cache_a)?;
+    fs::create_dir_all(&cache_b)?;
+
+    let shared_root = root.join("shared-user-cache");
+    let cancel = CancellationToken::new();
+    let owner_a =
+        native_cache_root::NativeCacheRoot::acquire_for_source(&shared_root, &repository, &proj_a, &cancel)?;
+    let owner_b =
+        native_cache_root::NativeCacheRoot::acquire_for_source(&shared_root, &repository, &proj_b, &cancel)?;
+    let common_cache_dir = shared_root.join("minecraft-toolchain");
+    let version_dir = common_cache_dir.join("minecraft/versions/1.19.2");
+    let maven_dir = common_cache_dir.join("maven");
+    fs::create_dir_all(&version_dir)?;
+    fs::create_dir_all(&maven_dir)?;
+
+    // Build minimal valid client.jar, forge-universal.jar, and dev compile jar fixtures.
+    let write_zip = |path: &Path, entries: &[(&str, &[u8])]| -> eyre::Result<()> {
+        if let Some(parent) = path.parent() {
+            fs::create_dir_all(parent)?;
+        }
+        let file = File::create(path)?;
+        let mut writer = ZipWriter::new(file);
+        let options = SimpleFileOptions::default().compression_method(CompressionMethod::Stored);
+        for (name, content) in entries {
+            writer.start_file(*name, options)?;
+            writer.write_all(content)?;
+        }
+        writer.finish()?;
+        Ok(())
+    };
+    write_zip(
+        &version_dir.join("client.jar"),
+        &[
+            ("assets/minecraft/lang/en_us.json", b"{}"),
+            ("net/minecraft/Dummy.class", b"\xCA\xFE\xBA\xBE"),
+        ],
+    )?;
+    let forge_universal_path = maven_dir.join("net/minecraftforge/forge/1.19.2-43.4.0/forge-1.19.2-43.4.0-universal.jar");
+    write_zip(
+        &forge_universal_path,
+        &[(
+            "META-INF/MANIFEST.MF",
+            concat!(
+                "Manifest-Version: 1.0\r\n",
+                "Implementation-Version: 43.4.0\r\n\r\n",
+                "Name: net/minecraftforge/fml/loading/\r\n",
+                "Implementation-Version: 43.4.0\r\n\r\n",
+                "Name: net/minecraftforge/versions/forge/\r\n",
+                "Implementation-Version: 43.4.0\r\n\r\n",
+                "Name: net/minecraftforge/versions/mcp/\r\n",
+                "Implementation-Version: 20220805.130853\r\n\r\n",
+            )
+            .as_bytes(),
+        )],
+    )?;
+    let tsrg_content = b"tsrg2 srg official\ncom/example/Foo com/example/Foo\n\tf_1_ fieldOne\n\tm_1_()V methodOne\n";
+
+    let build_fixture_plan = |minecraft_dir: PathBuf,
+                              cache_dir: PathBuf,
+                              owner: Arc<native_cache_root::NativeCacheRoot>|
+     -> eyre::Result<BuildPlan> {
+        let mut plan = tests::minimal_plan_for_paths();
+        plan.worktree_path = Some(repository.clone());
+        plan.minecraft_dir = minecraft_dir;
+        plan.cache_dir = cache_dir.clone();
+        plan.state_dir = cache_dir.join("state");
+        plan.common_cache_dir = common_cache_dir.clone();
+        plan.maven_cache_dir = maven_dir.clone();
+        plan.minecraft_cache_dir = common_cache_dir.join("minecraft");
+        plan.minecraft_version_cache_dir = version_dir.clone();
+        plan.derived_cache_root = Some(shared_root.clone());
+        plan.cache_owner = Some(owner);
+        plan.properties
+            .insert("neo_version".to_owned(), "43.4.0".to_owned());
+        let mut universal_artifact = plan.artifacts[0].clone();
+        universal_artifact.id = ArtifactId::from("forge-universal");
+        universal_artifact.coordinate =
+            Some("net.minecraftforge:forge:1.19.2-43.4.0:universal".to_owned());
+        universal_artifact.url = Some("https://example.invalid/forge.jar".to_owned());
+        universal_artifact.cache_path = forge_universal_path.clone();
+        plan.artifacts = vec![universal_artifact];
+        let mapping_dir = cache_dir.join("forge").join("1.19.2").join("mappings");
+        fs::create_dir_all(&mapping_dir)?;
+        fs::write(mapping_dir.join("srg_to_official.tsrg"), tsrg_content)?;
+        let dev_jar = cache_dir
+            .join("forge")
+            .join("1.19.2")
+            .join("classes")
+            .join("dev-compile.jar");
+        write_zip(
+            &dev_jar,
+            &[("net/minecraft/World.class", b"\xCA\xFE\xBA\xBE")],
+        )?;
+        Ok(plan)
+    };
+
+    let plan_a = build_fixture_plan(proj_a.clone(), cache_a.clone(), owner_a)?;
+    let plan_b = build_fixture_plan(proj_b.clone(), cache_b.clone(), owner_b)?;
+
+    // Two different 1.19.2 projections have independent per-projection build locks.
+    let lock_a_path = build_cache_lock_path(&plan_a);
+    let lock_b_path = build_cache_lock_path(&plan_b);
+    assert_ne!(lock_a_path, lock_b_path);
+    let _held_a = ArtifactLock::try_acquire(&lock_a_path, "proj_a")?
+        .expect("proj_a build lock should acquire cleanly");
+    let _held_b = ArtifactLock::try_acquire(&lock_b_path, "proj_b")?
+        .expect("proj_b build lock should acquire concurrently without contention");
+
+    // Simultaneously generate shared runtime artifacts from both 1.19.2 projections.
+    let barrier = Arc::new(std::sync::Barrier::new(2));
+    let run_worker = |plan: BuildPlan, barrier: Arc<std::sync::Barrier>| {
+        std::thread::spawn(move || -> eyre::Result<(PathBuf, PathBuf, PathBuf, PathBuf)> {
+            let ctx = ExecutionContext::new(&plan, CancellationToken::new())?;
+            barrier.wait();
+            let extra = ensure_client_extra_jar(&ctx)?;
+            let mcp_csv = ensure_runtime_mcp_csv_mappings(&ctx)?;
+            let refmap = ensure_run_refmap_remapping_file(&ctx)?;
+            let forge_dev = ensure_run_forge_dev_jar(&ctx)?;
+            Ok((extra, mcp_csv, refmap, forge_dev))
+        })
+    };
+    let handle_a = run_worker(plan_a, Arc::clone(&barrier));
+    let handle_b = run_worker(plan_b, barrier);
+    let out_a = handle_a.join().expect("worker A panicked")?;
+    let out_b = handle_b.join().expect("worker B panicked")?;
+
+    assert_eq!(out_a, out_b, "both 1.19.2 projections must share exact runtime artifact paths");
+    let (extra, mcp_csv, refmap, forge_dev) = out_a;
+    assert!(extra.starts_with(&common_cache_dir) && extra.is_file());
+    assert!(mcp_csv.starts_with(&common_cache_dir) && mcp_csv.join("fields.csv").is_file() && mcp_csv.join("methods.csv").is_file());
+    assert!(refmap.starts_with(&common_cache_dir) && refmap.is_file());
+    assert!(forge_dev.starts_with(&common_cache_dir) && forge_dev.is_file());
+
+    // Per-projection build/sfm-native dirs must NOT contain duplicated runtime JARs or CSVs.
+    for cache in [&cache_a, &cache_b] {
+        assert!(!cache.join("run/client-extra.jar").exists());
+        assert!(!cache.join("run/mcp-mappings").exists());
+        assert!(!cache.join("project/run-refmap-remap.srg").exists());
+    }
+    Ok(())
+}
+
 fn ensure_run_neoforge_dev_jars(
     context: &ExecutionContext<'_>,
     kind: RunKind,
@@ -6810,12 +6983,12 @@ fn ensure_run_neoforge_dev_jars(
         .entered();
         neoforge_requires_split_runtime(&neoforge_universal.cache_path)?
     };
+    let shared_runtime_dir = context
+        .plan
+        .common_cache_dir
+        .join("neoforge-runtime")
+        .join(format!("{}-{neoforge_version}", context.plan.minecraft_version));
     if requires_split_runtime {
-        let minecraft_output = context
-            .plan
-            .cache_dir
-            .join("run")
-            .join(format!("minecraft-{neoforge_version}.jar"));
         let minecraft_input_state = {
             let _span = tracing::debug_span!(
                 "ensure_run_neoforge_hash_split_runtime_inputs",
@@ -6833,22 +7006,41 @@ fn ensure_run_neoforge_dev_jars(
                 run_jar_platform_identity(context)
             )
         };
+        let state_key = short_runtime_cache_key(&minecraft_input_state);
+        let minecraft_output = shared_runtime_dir
+            .join(format!("minecraft-{neoforge_version}-{state_key}.jar"));
         if !run_jar_current(
             &minecraft_output,
             &minecraft_input_state,
             context.plan.refresh,
         )? {
-            let _span = tracing::debug_span!(
-                "ensure_run_neoforge_write_split_minecraft_jar",
-                output = %minecraft_output.display()
-            )
-            .entered();
-            write_run_neoforge_minecraft_dev_jar(
-                &input,
-                &neoforge_universal.cache_path,
+            let _ancestry = native_cache_root::NativeCacheRoot::guard_artifact_parent_if_owned(
+                context.plan.cache_owner.as_deref(),
                 &minecraft_output,
+                &context.cancellation_token,
             )?;
-            record_run_jar(&minecraft_output, &minecraft_input_state)?;
+            let _lock = ArtifactLock::acquire_with_cancellation(
+                minecraft_output.with_extension("jar.lock"),
+                format!("NeoForge split runtime jar {}", minecraft_output.display()),
+                context.cancellation_token.clone(),
+            )?;
+            if !run_jar_current(
+                &minecraft_output,
+                &minecraft_input_state,
+                context.plan.refresh,
+            )? {
+                let _span = tracing::debug_span!(
+                    "ensure_run_neoforge_write_split_minecraft_jar",
+                    output = %minecraft_output.display()
+                )
+                .entered();
+                write_run_neoforge_minecraft_dev_jar(
+                    &input,
+                    &neoforge_universal.cache_path,
+                    &minecraft_output,
+                )?;
+                record_run_jar(&minecraft_output, &minecraft_input_state)?;
+            }
         }
         return Ok(vec![
             minecraft_output,
@@ -6856,11 +7048,6 @@ fn ensure_run_neoforge_dev_jars(
         ]);
     }
 
-    let output = context
-        .plan
-        .cache_dir
-        .join("run")
-        .join(format!("neoforge-{neoforge_version}.jar"));
     let input_state = {
         let _span = tracing::debug_span!(
             "ensure_run_neoforge_hash_runtime_inputs",
@@ -6875,14 +7062,28 @@ fn ensure_run_neoforge_dev_jars(
             run_jar_platform_identity(context)
         )
     };
+    let state_key = short_runtime_cache_key(&input_state);
+    let output = shared_runtime_dir.join(format!("neoforge-{neoforge_version}-{state_key}.jar"));
     if !run_jar_current(&output, &input_state, context.plan.refresh)? {
-        let _span = tracing::debug_span!(
-            "ensure_run_neoforge_write_runtime_jar",
-            output = %output.display()
-        )
-        .entered();
-        write_run_neoforge_dev_jar(&input, &neoforge_universal.cache_path, &output)?;
-        record_run_jar(&output, &input_state)?;
+        let _ancestry = native_cache_root::NativeCacheRoot::guard_artifact_parent_if_owned(
+            context.plan.cache_owner.as_deref(),
+            &output,
+            &context.cancellation_token,
+        )?;
+        let _lock = ArtifactLock::acquire_with_cancellation(
+            output.with_extension("jar.lock"),
+            format!("NeoForge runtime jar {}", output.display()),
+            context.cancellation_token.clone(),
+        )?;
+        if !run_jar_current(&output, &input_state, context.plan.refresh)? {
+            let _span = tracing::debug_span!(
+                "ensure_run_neoforge_write_runtime_jar",
+                output = %output.display()
+            )
+            .entered();
+            write_run_neoforge_dev_jar(&input, &neoforge_universal.cache_path, &output)?;
+            record_run_jar(&output, &input_state)?;
+        }
     }
     Ok(vec![output])
 }
@@ -6911,26 +7112,44 @@ fn ensure_run_forge_dev_jar(context: &ExecutionContext<'_>) -> eyre::Result<Path
     let forge_universal = context.artifact(ArtifactId::from("forge-universal"))?;
     context.assert_allowed_input(&forge_universal.cache_path)?;
 
-    let output = context.plan.cache_dir.join("run").join(format!(
-        "forge-{}-{}-dev-compile.jar",
-        context.plan.minecraft_version, forge_version
-    ));
     let input_state = format!(
         "{}\n{}\nforge-run-v1\n{}",
         ContentHash::from_path(&input, ContentHashAlgorithm::Blake3)?,
         ContentHash::from_path(&forge_universal.cache_path, ContentHashAlgorithm::Blake3)?,
         run_jar_platform_identity(context)
     );
+    let state_key = short_runtime_cache_key(&input_state);
+    let output = context
+        .plan
+        .common_cache_dir
+        .join("forge-runtime")
+        .join(format!("{}-{forge_version}", context.plan.minecraft_version))
+        .join(format!(
+            "forge-{}-{forge_version}-{state_key}-dev-compile.jar",
+            context.plan.minecraft_version
+        ));
     if !run_jar_current(&output, &input_state, context.plan.refresh)? {
-        let _span = tracing::debug_span!(
-            "ensure_run_forge_write_dev_jar",
-            input = %input.display(),
-            output = %output.display()
-        )
-        .entered();
-        write_run_forge_dev_jar(&input, &forge_universal.cache_path, &output)?;
-        context.recheck_compiler_image()?;
-        record_run_jar(&output, &input_state)?;
+        let _ancestry = native_cache_root::NativeCacheRoot::guard_artifact_parent_if_owned(
+            context.plan.cache_owner.as_deref(),
+            &output,
+            &context.cancellation_token,
+        )?;
+        let _lock = ArtifactLock::acquire_with_cancellation(
+            output.with_extension("jar.lock"),
+            format!("Forge runtime dev jar {}", output.display()),
+            context.cancellation_token.clone(),
+        )?;
+        if !run_jar_current(&output, &input_state, context.plan.refresh)? {
+            let _span = tracing::debug_span!(
+                "ensure_run_forge_write_dev_jar",
+                input = %input.display(),
+                output = %output.display()
+            )
+            .entered();
+            write_run_forge_dev_jar(&input, &forge_universal.cache_path, &output)?;
+            context.recheck_compiler_image()?;
+            record_run_jar(&output, &input_state)?;
+        }
     }
     context.recheck_compiler_image()?;
     Ok(output)
@@ -6959,7 +7178,24 @@ fn ensure_client_extra_jar(context: &ExecutionContext<'_>) -> eyre::Result<PathB
     }
     context.assert_allowed_input(&client_jar)?;
 
-    let output = context.plan.cache_dir.join("run").join("client-extra.jar");
+    let output = context
+        .plan
+        .minecraft_version_cache_dir
+        .join("client-extra.jar");
+    if output.is_file() && !context.plan.refresh {
+        return Ok(output);
+    }
+
+    let _ancestry = native_cache_root::NativeCacheRoot::guard_artifact_parent_if_owned(
+        context.plan.cache_owner.as_deref(),
+        &output,
+        &context.cancellation_token,
+    )?;
+    let _lock = ArtifactLock::acquire_with_cancellation(
+        output.with_extension("jar.lock"),
+        format!("client-extra jar {}", output.display()),
+        context.cancellation_token.clone(),
+    )?;
     if output.is_file() && !context.plan.refresh {
         return Ok(output);
     }
@@ -6985,7 +7221,43 @@ fn ensure_runtime_mcp_csv_mappings(context: &ExecutionContext<'_>) -> eyre::Resu
     }
     context.assert_allowed_input(&input)?;
 
-    let output = context.plan.cache_dir.join("run").join("mcp-mappings");
+    let forge_version = context
+        .plan
+        .properties
+        .get("neo_version")
+        .map_or("default", String::as_str);
+    let mapping_hash = ContentHash::from_path(&input, ContentHashAlgorithm::Blake3)?.to_string();
+    let state_key = short_runtime_cache_key(&mapping_hash);
+    let output = context
+        .plan
+        .common_cache_dir
+        .join("forge-runtime")
+        .join(format!("{}-{forge_version}", context.plan.minecraft_version))
+        .join(format!("mcp-mappings-{state_key}"));
+    if !context.plan.refresh
+        && output.join("fields.csv").is_file()
+        && output.join("methods.csv").is_file()
+    {
+        return Ok(output);
+    }
+
+    let _ancestry = native_cache_root::NativeCacheRoot::guard_artifact_parent_if_owned(
+        context.plan.cache_owner.as_deref(),
+        &output,
+        &context.cancellation_token,
+    )?;
+    let _lock = ArtifactLock::acquire_with_cancellation(
+        output.with_extension("lock"),
+        format!("Forge runtime MCP CSV mappings {}", output.display()),
+        context.cancellation_token.clone(),
+    )?;
+    if !context.plan.refresh
+        && output.join("fields.csv").is_file()
+        && output.join("methods.csv").is_file()
+    {
+        return Ok(output);
+    }
+
     let _span = tracing::debug_span!(
         "ensure_runtime_mcp_write_csv_mappings",
         input = %input.display(),
@@ -7007,11 +7279,37 @@ fn ensure_run_refmap_remapping_file(context: &ExecutionContext<'_>) -> eyre::Res
     }
     context.assert_allowed_input(&input)?;
 
+    let forge_version = context
+        .plan
+        .properties
+        .get("neo_version")
+        .map_or("default", String::as_str);
+    let mapping_hash = ContentHash::from_path(&input, ContentHashAlgorithm::Blake3)?.to_string();
+    let state_key = short_runtime_cache_key(&mapping_hash);
     let output = context
         .plan
-        .cache_dir
-        .join("project")
-        .join("run-refmap-remap.srg");
+        .common_cache_dir
+        .join("forge-runtime")
+        .join(format!("{}-{forge_version}", context.plan.minecraft_version))
+        .join(format!("run-refmap-remap-{state_key}.srg"));
+    if !context.plan.refresh && output.is_file() {
+        return Ok(output);
+    }
+
+    let _ancestry = native_cache_root::NativeCacheRoot::guard_artifact_parent_if_owned(
+        context.plan.cache_owner.as_deref(),
+        &output,
+        &context.cancellation_token,
+    )?;
+    let _lock = ArtifactLock::acquire_with_cancellation(
+        output.with_extension("srg.lock"),
+        format!("Forge runtime refmap remap {}", output.display()),
+        context.cancellation_token.clone(),
+    )?;
+    if !context.plan.refresh && output.is_file() {
+        return Ok(output);
+    }
+
     write_srg_to_named_mapping_file(&input, &output)?;
     context.recheck_compiler_image()?;
     Ok(output)

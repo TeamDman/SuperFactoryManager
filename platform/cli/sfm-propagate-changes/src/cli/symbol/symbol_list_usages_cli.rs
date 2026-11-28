@@ -14,6 +14,7 @@ use crate::java_analysis::UsageAtPositionResult;
 use crate::java_analysis::blake3_content_hash;
 use crate::java_analysis::definition_workspace_fingerprint;
 use crate::paths::AppHome;
+use crate::paths::CacheHome;
 use facet::Facet;
 use figue::{self as args};
 use std::fs::read_to_string;
@@ -57,9 +58,12 @@ impl SymbolListUsagesArgs {
         cancellation_token: &CancellationToken,
         invocation_dir: &Path,
         app_home: &AppHome,
+        cache_home: Option<&CacheHome>,
     ) -> eyre::Result<CliOutput> {
         let input = self.input()?;
-        let resolved = self.workspace.resolve(host, invocation_dir, app_home)?;
+        let resolved = self
+            .workspace
+            .resolve(host, invocation_dir, app_home, cache_home)?;
         let project_diagnostics = super::project_jdk_diagnostics(&resolved);
         let workspace = &resolved.workspace;
         match input {

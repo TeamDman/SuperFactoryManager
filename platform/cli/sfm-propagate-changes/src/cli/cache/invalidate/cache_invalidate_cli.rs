@@ -42,8 +42,8 @@ impl CacheInvalidateArgs {
         }
         #[cfg(windows)]
         {
-            let archived = invalidate_forge_cache(&root, self.kind, &self.key, cancel)?;
-            stdout_line(format!("Retired {} to {}", self.key, archived.display()))
+            let removed = invalidate_forge_cache(&root, self.kind, &self.key, cancel)?;
+            stdout_line(format!("Removed {} ({})", self.key, removed.display()))
         }
         #[cfg(not(windows))]
         {

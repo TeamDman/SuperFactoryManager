@@ -1,6 +1,9 @@
 //! Bounded, read-only reachability report. This is not a garbage collector.
 
 use crate::dependency_inventory::DependencyInventory;
+use crate::jar_build::engine::resolve_native_cache_path;
+use crate::paths::CACHE_ROOT_MARKER;
+use crate::paths::CACHE_ROOT_MARKER_CONTENT;
 use crate::paths::CacheHome;
 use crate::source_cache::SourceCacheLayout;
 use crate::source_git::canonical_https_remote;
@@ -32,7 +35,7 @@ pub struct CacheReportArgs {
     /// Exact catalogued projection root in this checkout.
     #[facet(args::named)]
     pub project_root: PathBuf,
-    /// Existing owned cache root; defaults to the selected checkout's sfm-toolchain-data.
+    /// Existing owned cache root that defaults to the configured SFM cache root.
     #[facet(default, args::named)]
     pub cache_root: Option<PathBuf>,
 }
@@ -55,11 +58,10 @@ impl CacheReportArgs {
     ///
     /// # Errors
     /// Returns an error if catalog inputs, owned cache paths or report output cannot be read.
-    pub fn invoke(self) -> eyre::Result<()> {
+    pub fn invoke(self, cache_home: Option<&CacheHome>) -> eyre::Result<()> {
         let (catalog, selected_key) = CoreCatalog::for_project(&self.project_root)?;
-        let logical = self
-            .cache_root
-            .unwrap_or_else(|| catalog.repo_root.join("sfm-toolchain-data"));
+        let logical =
+            resolve_native_cache_path(&catalog.repo_root, self.cache_root.as_deref(), cache_home);
         let physical = checked_existing_root(&logical)?;
         let cache = CacheHome(physical.clone());
         let selected = DependencyInventory::load_project(&self.project_root, cache.clone())?;
@@ -254,8 +256,13 @@ pub(super) fn checked_existing_root(logical: &Path) -> eyre::Result<PathBuf> {
         !is_reparse(&metadata),
         "physical cache root is a reparse point"
     );
+    if fs::read_to_string(physical.join(CACHE_ROOT_MARKER))
+        .is_ok_and(|marker| marker == CACHE_ROOT_MARKER_CONTENT)
+    {
+        return Ok(physical);
+    }
     let raw = fs::read_to_string(physical.join(ROOT_MARKER))
-        .wrap_err("cache root has no readable native ownership marker")?;
+        .wrap_err("cache root has no valid SFM ownership marker")?;
     let marker: (String, String) = facet_json::from_str(&raw)?;
     ensure!(
         marker.0 == "sfm:native_cache_root@1" && marker.1 == physical.to_string_lossy(),
@@ -486,6 +493,27 @@ mod tests {
         )
         .unwrap();
         assert!(checked_existing_root(root.path()).is_err());
+    }
+
+    #[test]
+    fn accepts_either_sfm_cache_root_marker() -> eyre::Result<()> {
+        let cli = tempfile::tempdir()?;
+        let cli_root = dunce::canonicalize(cli.path())?;
+        fs::write(cli_root.join(CACHE_ROOT_MARKER), CACHE_ROOT_MARKER_CONTENT)?;
+        assert_eq!(checked_existing_root(cli.path())?, cli_root);
+
+        let native = tempfile::tempdir()?;
+        let native_root = dunce::canonicalize(native.path())?;
+        let marker = (
+            "sfm:native_cache_root@1",
+            native_root.to_string_lossy().into_owned(),
+        );
+        fs::write(
+            native_root.join(ROOT_MARKER),
+            facet_json::to_string(&marker)?,
+        )?;
+        assert_eq!(checked_existing_root(native.path())?, native_root);
+        Ok(())
     }
 
     #[test]

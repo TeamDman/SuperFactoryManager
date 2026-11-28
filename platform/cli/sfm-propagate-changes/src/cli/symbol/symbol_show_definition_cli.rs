@@ -14,6 +14,7 @@ use crate::java_analysis::SymbolDefinitionOutput;
 use crate::java_analysis::blake3_content_hash;
 use crate::java_analysis::definition_workspace_fingerprint;
 use crate::paths::AppHome;
+use crate::paths::CacheHome;
 use facet::Facet;
 use figue::{self as args};
 use std::fs::read_to_string;
@@ -69,7 +70,14 @@ impl SymbolShowDefinitionArgs {
         invocation_dir: &Path,
         app_home: &AppHome,
     ) -> eyre::Result<CliOutput> {
-        self.invoke_with_pipeline(host, cancellation_token, invocation_dir, app_home, false)
+        self.invoke_with_pipeline(
+            host,
+            cancellation_token,
+            invocation_dir,
+            app_home,
+            None,
+            false,
+        )
     }
 
     pub(super) fn invoke_with_pipeline(
@@ -78,10 +86,13 @@ impl SymbolShowDefinitionArgs {
         cancellation_token: &CancellationToken,
         invocation_dir: &Path,
         app_home: &AppHome,
+        cache_home: Option<&CacheHome>,
         legacy_definition_pipeline: bool,
     ) -> eyre::Result<CliOutput> {
         let input = self.input()?;
-        let resolved = self.workspace.resolve(host, invocation_dir, app_home)?;
+        let resolved = self
+            .workspace
+            .resolve(host, invocation_dir, app_home, cache_home)?;
         let project_diagnostics = super::project_jdk_diagnostics(&resolved);
         let workspace = &resolved.workspace;
         match input {

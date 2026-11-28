@@ -6,15 +6,15 @@ use super::DependencySourceSearchArgs;
 use crate::cancellation::CancellationToken;
 use crate::cli::InvocationHomes;
 use crate::cli::jar::BranchSelector;
-use crate::jar_build::engine::select_branch_source_cache;
-use crate::jar_build::engine::select_project_source_cache;
+use crate::jar_build::engine::select_branch_source_cache_with_home;
+use crate::jar_build::engine::select_project_source_cache_with_home;
 use facet::Facet;
 use figue as args;
 use std::path::PathBuf;
 
 #[derive(Facet, Debug)]
 pub struct DependencySourceArgs {
-    /// Guarded source-cache override; defaults to the selected branch checkout's sfm-toolchain-data.
+    /// Guarded source-cache override; defaults to the configured SFM cache root.
     #[facet(default, args::named)]
     pub cache_root: Option<PathBuf>,
     #[facet(args::subcommand)]
@@ -43,34 +43,38 @@ impl DependencySourceArgs {
         homes: &InvocationHomes,
     ) -> eyre::Result<()> {
         let app_home = homes.app_home();
+        let cache_home = homes.available_cache_home();
         let selected = if let DependencySourceCommand::Acquire(args) = &self.command {
             if let Some(project_root) = &args.project_root {
                 eyre::ensure!(
                     args.branch.is_none(),
                     "select either --branch or --project-root"
                 );
-                select_project_source_cache(
+                select_project_source_cache_with_home(
                     project_root,
                     self.cache_root.as_deref(),
+                    cache_home,
                     cancellation_token,
                 )?
             } else {
                 let branch = args.branch.as_ref().ok_or_else(|| {
                     eyre::eyre!("source acquire requires --branch or --project-root")
                 })?;
-                select_branch_source_cache(
+                select_branch_source_cache_with_home(
                     branch,
                     self.cache_root.as_deref(),
+                    cache_home,
                     cancellation_token,
                     app_home,
                 )?
             }
         } else {
-            select_branch_source_cache(
+            select_branch_source_cache_with_home(
                 self.command
                     .branch()
                     .ok_or_else(|| eyre::eyre!("Source command requires a branch"))?,
                 self.cache_root.as_deref(),
+                cache_home,
                 cancellation_token,
                 app_home,
             )?

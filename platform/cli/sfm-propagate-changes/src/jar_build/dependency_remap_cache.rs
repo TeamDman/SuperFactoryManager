@@ -53,11 +53,8 @@ pub(super) fn execute<'a>(
     let fingerprint = inputs.fingerprint();
     let slot = forge_slot(context.plan.minecraft_version.as_str(), coordinate);
     let key = slot.as_str();
-    let base = forge_preparation_cache::preparation_root(
-        &context.plan.minecraft_dir,
-        context.plan.derived_cache_root.as_deref(),
-    )
-    .join("dependency-remap-v1");
+    let base = forge_preparation_cache::preparation_root_for_plan(context.plan)
+        .join("dependency-remap-v1");
     forge_preparation_cache::adopt_legacy_directory(
         &base,
         key,
@@ -295,10 +292,7 @@ pub(super) fn hold_for_runtime(
     else {
         return Ok(None);
     };
-    let cache_root = forge_preparation_cache::preparation_root(
-        &context.plan.minecraft_dir,
-        context.plan.derived_cache_root.as_deref(),
-    );
+    let cache_root = forge_preparation_cache::preparation_root_for_plan(context.plan);
     hold_cached_remap(
         &cache_root,
         &forge_slot(context.plan.minecraft_version.as_str(), coordinate),

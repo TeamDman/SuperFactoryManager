@@ -2,10 +2,11 @@
 use crate::artifact_lock::ArtifactLock;
 use crate::cancellation::CancellationToken;
 use crate::dependency_inventory::DependencyInventory;
-use crate::jar_build::engine::select_project_source_cache;
+use crate::jar_build::engine::select_project_source_cache_with_home;
 use crate::jar_build::hash::ContentHash;
 use crate::jar_build::source_build_generation;
 use crate::jar_build::source_build_receipt;
+use crate::paths::CacheHome;
 use crate::paths::InvocationDirectory;
 use crate::payload_fetcher::write_payload_atomically;
 use crate::source_projection::catalog_owned_project::CatalogOwnedProject;
@@ -40,7 +41,7 @@ pub struct DependencyArtifactImportArgs {
     /// Existing catalog projection directory containing sfm-toolchain.lock.json.
     #[facet(args::named)]
     pub project_root: PathBuf,
-    /// Guarded native cache root override; defaults to this checkout's sfm-toolchain-data.
+    /// Guarded native cache root override; defaults to the configured SFM cache root.
     #[facet(default, args::named)]
     pub cache_root: Option<PathBuf>,
     /// User-supplied JAR. The exact locked content hash must already match.
@@ -64,14 +65,16 @@ impl DependencyArtifactImportArgs {
         mut self,
         cancellation: &CancellationToken,
         invocation_dir: &InvocationDirectory<'_>,
+        cache_home: Option<&CacheHome>,
     ) -> eyre::Result<()> {
         cancellation.bail_if_cancelled()?;
         self.project_root = invocation_dir.resolve(&self.project_root)?;
         self.file = invocation_dir.resolve(&self.file)?;
         self.producer_receipt = invocation_dir.resolve(&self.producer_receipt)?;
-        let selected = select_project_source_cache(
+        let selected = select_project_source_cache_with_home(
             &self.project_root,
             self.cache_root.as_deref(),
+            cache_home,
             cancellation,
         )?;
         let inventory =
@@ -625,7 +628,6 @@ mod tests {
     use crate::branch_targets::BranchName;
     use crate::branch_targets::WorktreePath;
     use crate::branch_targets::WorktreeTarget;
-    use crate::paths::CacheHome;
     use crate::toolchain_lockfile_schema::read_current;
 
     fn fixture() -> (

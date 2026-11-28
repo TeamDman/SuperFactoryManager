@@ -13,12 +13,13 @@ use crate::cli::InvocationHomes;
 use crate::cli::jar::BranchSelector;
 use crate::cli::output::CliOutput;
 use crate::jar_build::MinecraftToolchainEnvironment;
-use crate::jar_build::engine::select_project_source_cache;
+use crate::jar_build::engine::select_project_source_cache_with_home;
 use crate::java_analysis::JavaAnalysisDiagnosticOutput;
 use crate::java_analysis::JavaClasspathMode;
 use crate::java_analysis::JavaSourceWorkspace;
 use crate::java_analysis::JavaSymbolSelector;
 use crate::paths::AppHome;
+use crate::paths::CacheHome;
 use facet::Facet;
 use figue::{self as args};
 use std::path::Path;
@@ -82,12 +83,14 @@ impl SymbolCommand {
         invocation_dir: &Path,
         homes: &InvocationHomes,
     ) -> eyre::Result<CliOutput> {
+        let cache_home = homes.available_cache_home();
         match self {
             Self::ShowDefinition(args) => args.invoke_with_pipeline(
                 homes.host(),
                 cancellation_token,
                 invocation_dir,
                 homes.app_home(),
+                cache_home,
                 homes.legacy_definition_pipeline(),
             ),
             Self::ListUsages(args) => args.invoke_in(
@@ -95,15 +98,17 @@ impl SymbolCommand {
                 cancellation_token,
                 invocation_dir,
                 homes.app_home(),
+                cache_home,
             ),
             Self::List(args) => args.invoke_in(
                 homes.host(),
                 cancellation_token,
                 invocation_dir,
                 homes.app_home(),
+                cache_home,
             ),
             Self::ProjectList(args) => {
-                args.invoke_in(homes.host(), cancellation_token, invocation_dir)
+                args.invoke_in(homes.host(), cancellation_token, invocation_dir, cache_home)
             }
             Self::Index(args) => args.invoke_in(cancellation_token, invocation_dir, homes),
             Self::Serve(args) => args.invoke_in(
@@ -111,6 +116,7 @@ impl SymbolCommand {
                 cancellation_token,
                 invocation_dir,
                 homes.app_home(),
+                cache_home,
             ),
             Self::Rename(args) => args.invoke(),
             Self::Move(args) => args.invoke(),
@@ -196,7 +202,7 @@ pub struct SymbolQueryWorkspaceArgs {
     /// Explicit exact-major JDK home for a generated project.
     #[facet(default, args::named)]
     pub java_home: Option<PathBuf>,
-    /// Guarded native source-cache override; no application/cache home is resolved here.
+    /// Guarded native source-cache override; defaults to the configured SFM cache root.
     #[facet(default, args::named)]
     pub cache_root: Option<PathBuf>,
 }
@@ -207,6 +213,7 @@ pub struct ResolvedSymbolQueryWorkspace {
     pub generated_project: bool,
     pub project_root: Option<PathBuf>,
     pub cache_root: Option<PathBuf>,
+    pub(super) cache_home: Option<CacheHome>,
 }
 
 pub(super) fn project_jdk_diagnostics(
@@ -285,6 +292,7 @@ impl SymbolQueryWorkspaceArgs {
         host: &MinecraftToolchainEnvironment,
         invocation_dir: &Path,
         app_home: &AppHome,
+        cache_home: Option<&CacheHome>,
     ) -> eyre::Result<ResolvedSymbolQueryWorkspace> {
         self.validate()?;
         let cache_root = self
@@ -306,6 +314,7 @@ impl SymbolQueryWorkspaceArgs {
                 generated_project: false,
                 project_root: None,
                 cache_root,
+                cache_home: cache_home.cloned(),
             });
         }
         let project_root = self
@@ -315,9 +324,10 @@ impl SymbolQueryWorkspaceArgs {
         let java_home = self
             .java_home
             .map(|home| resolve_invocation_path(home, invocation_dir));
-        let selected = select_project_source_cache(
+        let selected = select_project_source_cache_with_home(
             &project_root,
             cache_root.as_deref(),
+            cache_home,
             &CancellationToken::new(),
         )?;
         let workspace = JavaSourceWorkspace::resolve_generated_project_with_cache(
@@ -339,6 +349,7 @@ impl SymbolQueryWorkspaceArgs {
             generated_project: true,
             project_root: Some(project_root),
             cache_root,
+            cache_home: cache_home.cloned(),
         })
     }
 }

@@ -927,7 +927,9 @@ fn publish_run_snapshot(
         &plan.dependencies,
         &plan.properties,
     ))?;
-    let (_source_ancestry, snapshot_cache_dir) = if let Some(root) = &plan.derived_cache_root {
+    let (_source_ancestry, snapshot_cache_dir) = if let Some(root) = &plan.derived_cache_root
+        && plan.cache_dir.starts_with(root)
+    {
         let owner = plan
             .cache_owner
             .as_ref()

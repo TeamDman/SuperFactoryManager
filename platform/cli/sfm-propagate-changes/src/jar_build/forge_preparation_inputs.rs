@@ -994,15 +994,6 @@ fn selected_project<'a>(
     }
 }
 fn supported(context: &ExecutionContext<'_>) -> bool {
-    #[cfg(target_os = "linux")]
-    if context.plan.identity.is_catalog_owned() {
-        return context.plan.loader_toolchain.kind != LoaderToolchainKind::NeoGradleUserdev;
-    }
-    context.plan.minecraft_version.as_str() == "1.19.2"
-        && context.plan.loader_toolchain.kind == LoaderToolchainKind::ForgeGradleForge
-        && context
-            .plan
-            .identity
-            .catalog_target()
-            .is_some_and(|t| t.receipt.loader == "forge")
+    context.plan.identity.is_catalog_owned()
+        && context.plan.loader_toolchain.kind != LoaderToolchainKind::NeoGradleUserdev
 }

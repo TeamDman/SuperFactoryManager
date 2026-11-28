@@ -32,6 +32,7 @@ mod tests;
 
 use super::super::nfrt_preparation_phase::NfrtPreparationPhase;
 use super::ArtifactLock;
+use super::BuildPlan;
 use super::ExecutionContext;
 use super::LoaderToolchainKind;
 use super::project_compilation_cache;
@@ -322,8 +323,7 @@ pub(super) fn hold_preparation_for_run(
 
 pub(super) fn eligible(context: &ExecutionContext<'_>) -> bool {
     context.plan.identity.is_catalog_owned()
-        && context.plan.loader_toolchain.kind == LoaderToolchainKind::ForgeGradleForge
-        && context.plan.minecraft_version.as_str() == "1.19.2"
+        && context.plan.loader_toolchain.kind != LoaderToolchainKind::NeoGradleUserdev
 }
 
 fn force_fresh_preparation(refresh: bool, rebuild_shared_mcp: bool, kind: &str) -> bool {
@@ -642,10 +642,7 @@ fn store_base_path(context: &ExecutionContext<'_>, kind: &str) -> eyre::Result<P
         matches!(kind, "mcp" | "forge"),
         "Unsupported preparation kind"
     );
-    let root = preparation_root(
-        &context.plan.minecraft_dir,
-        context.plan.derived_cache_root.as_deref(),
-    );
+    let root = preparation_root_for_plan(context.plan);
     Ok(root.join("forge-preparation-v1").join(kind))
 }
 
@@ -1043,6 +1040,16 @@ fn hold_directory(path: &Path, create: bool) -> eyre::Result<Option<(PathBuf, Di
 
 pub(super) fn preparation_root(minecraft: &Path, derived: Option<&Path>) -> PathBuf {
     derived.map_or_else(|| minecraft.join("build/sfm-toolchain"), Path::to_path_buf)
+}
+
+pub(super) fn preparation_root_for_plan(plan: &BuildPlan) -> PathBuf {
+    if let Some(derived) = plan.derived_cache_root.as_deref() {
+        return derived.to_path_buf();
+    }
+    if let Some(shared_root) = plan.common_cache_dir.parent() {
+        return shared_root.to_path_buf();
+    }
+    preparation_root(&plan.minecraft_dir, None)
 }
 
 // Fresh workspace transport uses the same held-byte comparison as a store hit.

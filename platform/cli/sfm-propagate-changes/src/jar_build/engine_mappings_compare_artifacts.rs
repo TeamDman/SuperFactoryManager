@@ -192,13 +192,45 @@ fn write_runtime_mcp_csv_mappings(srg_to_named: &Path, output: &Path) -> eyre::R
 
     {
         let _span = tracing::debug_span!("write_runtime_mcp_csv_mappings_write").entered();
-        fs::create_dir_all(output)?;
-        let fields_path = output.join("fields.csv");
-        let methods_path = output.join("methods.csv");
-        fs::write(&fields_path, fields)
-            .wrap_err_with(|| format!("Failed to write {}", fields_path.display()))?;
-        fs::write(&methods_path, methods)
-            .wrap_err_with(|| format!("Failed to write {}", methods_path.display()))?;
+        if !output.exists()
+            && let Some(parent) = output.parent()
+        {
+            fs::create_dir_all(parent)?;
+            let staging = tempfile::Builder::new()
+                .prefix(".mcp-mappings-")
+                .tempdir_in(parent)
+                .wrap_err_with(|| {
+                    format!(
+                        "Failed to create staging directory in {}",
+                        parent.display()
+                    )
+                })?;
+            let fields_path = staging.path().join("fields.csv");
+            let methods_path = staging.path().join("methods.csv");
+            fs::write(&fields_path, &fields)
+                .wrap_err_with(|| format!("Failed to write {}", fields_path.display()))?;
+            fs::write(&methods_path, &methods)
+                .wrap_err_with(|| format!("Failed to write {}", methods_path.display()))?;
+            let staging_path = staging.keep();
+            if let Err(error) = fs::rename(&staging_path, output) {
+                let _ = fs::remove_dir_all(&staging_path);
+                if !(output.join("fields.csv").is_file() && output.join("methods.csv").is_file()) {
+                    return Err(error).wrap_err_with(|| {
+                        format!("Failed to publish {}", output.display())
+                    });
+                }
+            }
+        } else {
+            fs::create_dir_all(output)?;
+            atomic_write_file_in_parent(&output.join("fields.csv"), ".fields-", |file| {
+                file.write_all(fields.as_bytes())?;
+                Ok(())
+            })?;
+            atomic_write_file_in_parent(&output.join("methods.csv"), ".methods-", |file| {
+                file.write_all(methods.as_bytes())?;
+                Ok(())
+            })?;
+        }
     };
     tracing::info!(
         "Generated Forge runtime MCP CSV mappings: {}",
@@ -263,11 +295,10 @@ fn write_srg_to_named_mapping_file(srg_to_named: &Path, output: &Path) -> eyre::
 
     {
         let _span = tracing::debug_span!("write_srg_to_named_mapping_file_write").entered();
-        if let Some(parent) = output.parent() {
-            fs::create_dir_all(parent)?;
-        }
-        fs::write(output, output_text)
-            .wrap_err_with(|| format!("Failed to write {}", output.display()))?;
+        atomic_write_file_in_parent(output, ".refmap-remap-", |file| {
+            file.write_all(output_text.as_bytes())?;
+            Ok(())
+        })?;
     };
     tracing::info!("Generated Mixin refmap remap file: {}", output.display());
     Ok(())

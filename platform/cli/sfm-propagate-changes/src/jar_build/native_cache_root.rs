@@ -147,7 +147,11 @@ impl NativeCacheRoot {
         )?;
         if checked.try_exists()? {
             let _root = lease_ancestors(&checked)?;
-            let _marker = wait_for_marker(&checked, &CancellationToken::new())?;
+            let native_marker_missing = fs::symlink_metadata(checked.join(MARKER))
+                .is_err_and(|error| error.kind() == ErrorKind::NotFound);
+            if !native_marker_missing || !has_cli_cache_root_marker(&checked)? {
+                let _marker = wait_for_marker(&checked, &CancellationToken::new())?;
+            }
         }
         Ok(checked)
     }
@@ -284,6 +288,18 @@ impl NativeCacheRoot {
             // observed read-only, including a cooperative creator's short race.
             cancel.bail_if_cancelled()?;
             write_marker(&checked)?;
+        } else if !checked.join(MARKER).exists() && has_cli_cache_root_marker(&checked)? {
+            // Adopt an existing CLI-owned cache root (`cache root set`) into
+            // the native cache root marker so both layers share one root.
+            cancel.bail_if_cancelled()?;
+            match write_marker(&checked) {
+                Ok(()) => {}
+                Err(error)
+                    if error
+                        .downcast_ref::<IoError>()
+                        .is_some_and(|io| io.kind() == ErrorKind::AlreadyExists) => {}
+                Err(error) => return Err(error),
+            }
         }
         let marker = wait_for_marker(&checked, cancel)?;
         #[cfg(not(windows))]
@@ -612,6 +628,27 @@ fn is_ancestor_or_equal(parent: &Path, child: &Path) -> bool {
 
 fn overlaps(first: &Path, second: &Path) -> bool {
     is_ancestor_or_equal(first, second) || is_ancestor_or_equal(second, first)
+}
+
+fn has_cli_cache_root_marker(root: &Path) -> Result<bool> {
+    let marker = root.join(crate::paths::CACHE_ROOT_MARKER);
+    let mut file = match open_read(&marker) {
+        Ok(file) => file,
+        Err(error)
+            if error
+                .downcast_ref::<IoError>()
+                .is_some_and(|io| io.kind() == ErrorKind::NotFound) =>
+        {
+            return Ok(false);
+        }
+        Err(error) => return Err(error),
+    };
+    let expected = crate::paths::CACHE_ROOT_MARKER_CONTENT.as_bytes();
+    let mut raw = Vec::new();
+    (&mut file)
+        .take(expected.len() as u64 + 1)
+        .read_to_end(&mut raw)?;
+    Ok(raw == expected)
 }
 
 fn marker_bytes(root: &Path) -> Result<Vec<u8>> {

@@ -81,9 +81,11 @@ impl CacheCommand {
         match self {
             CacheCommand::Path(args) => args.invoke(homes.cache_home()?),
             CacheCommand::Root(args) => args.invoke_in(invocation_dir, homes),
-            CacheCommand::Report(args) => args.invoke(),
-            CacheCommand::VerifyJdk(args) => args.invoke(invocation_dir),
-            CacheCommand::VerifyRemaps(args) => args.invoke(),
+            CacheCommand::Report(args) => args.invoke(homes.available_cache_home()),
+            CacheCommand::VerifyJdk(args) => {
+                args.invoke(invocation_dir, homes.available_cache_home())
+            }
+            CacheCommand::VerifyRemaps(args) => args.invoke(homes.available_cache_home()),
             CacheCommand::CheckForge(args) => args.invoke(invocation_dir, homes, cancel),
             CacheCommand::Doctor(args) => args.invoke(invocation_dir, cancel),
             CacheCommand::Invalidate(args) => args.invoke(invocation_dir, cancel),

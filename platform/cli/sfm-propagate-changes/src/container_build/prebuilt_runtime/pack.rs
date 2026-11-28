@@ -29,16 +29,33 @@ struct PreviewSession {
 
 impl PreviewSession {
     fn load(project: &Path) -> Result<Self> {
-        let builds = project.join("build/sfm-toolchain/native-project");
-        let mut found = None;
-        for namespace in fs::read_dir(checked_directory(&builds)?)? {
-            let dir = namespace?.path();
-            let relative = "run/runGameTestPreview/latest-session.json";
-            if dir.join(relative).try_exists()? {
-                ensure!(found.is_none(), "multiple GameTest preview launch locators in image preparation");
-                found = Some(facet_json::from_slice::<Self>(&read_bounded_input(&checked_directory(&dir)?, relative, 65536)?)?);
+        let builds = project.join("build/sfm-native");
+        let relative = "run/runGameTestPreview/latest-session.json";
+        let checked_builds = checked_directory(&builds)?;
+        let found = if checked_builds.join(relative).try_exists()? {
+            Some(facet_json::from_slice::<Self>(&read_bounded_input(
+                &checked_builds,
+                relative,
+                65536,
+            )?)?)
+        } else {
+            let mut located = None;
+            for namespace in fs::read_dir(&checked_builds)? {
+                let dir = namespace?.path();
+                if dir.is_dir() && dir.join(relative).try_exists()? {
+                    ensure!(
+                        located.is_none(),
+                        "multiple GameTest preview launch locators in image preparation"
+                    );
+                    located = Some(facet_json::from_slice::<Self>(&read_bounded_input(
+                        &checked_directory(&dir)?,
+                        relative,
+                        65536,
+                    )?)?);
+                }
             }
-        }
+            located
+        };
         let session = found.ok_or_eyre("GameTest preview dry-run did not produce a session locator")?;
         let path = Path::new(&session.session_dir);
         let expected = project.join("build/sfm-runtime/slots").join(session.runtime_slot.to_string()).join("launches");
@@ -136,7 +153,7 @@ impl RuntimePack<'_> {
         let environment:BTreeMap<String,String> = facet_json::from_slice(&read_bounded_input(dir,"run/launch.environment.json",1024*1024)?)?;
         validate_environment(&environment)?;
         let toolchain = work.join(".sfm-cache/minecraft-toolchain");
-        let native = project.join("build/sfm-toolchain/native-project");
+        let native = project.join("build/sfm-native");
         let slot_game = project.join("build/sfm-runtime/slots").join(session.runtime_slot.to_string()).join("runGameTestPreview");
         let game = project.join("runGameTestPreview");
         let alias = work.join("platform/cli/sfm/target/debug/sfm");

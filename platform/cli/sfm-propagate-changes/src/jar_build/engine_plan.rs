@@ -318,10 +318,8 @@ fn create_plan_for_project(
             }
             None => default_output,
         };
-        let cache_dir = if let Some(root) = &options.derived_cache_root {
-            root.path().join("projects")
-        } else if let Some(catalog_target) = target.catalog_target() {
-            dunce::simplified(&catalog_target.cache_dir).to_path_buf()
+        let cache_dir = if target.is_catalog_owned() {
+            minecraft_dir.join("build").join("sfm-native")
         } else {
             minecraft_dir.join("build").join("sfm-toolchain")
         };
@@ -509,15 +507,7 @@ fn create_plan_for_project(
     if target.is_catalog_owned() {
         target.recheck()?;
         let sdk_identity = named_sdk_identity(&java)?;
-        cache_dir = prepare_named_project_cache(
-            target,
-            &java,
-            &sdk_identity,
-            &loader_toolchain,
-            minecraft_version,
-            options,
-            cancellation_token,
-        )?;
+        cache_dir = prepare_named_project_cache(target, options.isolated_project_cache.as_deref())?;
         java.execution_identity = Some(sdk_identity);
         state_dir = cache_dir.join("state");
         for directory in [
@@ -2022,245 +2012,16 @@ fn graph_planned(id: &str, reason: &str, inputs: Vec<&str>, outputs: Vec<&str>) 
     }
 }
 
-fn project_namespace(
-    target: &BuildProjectIdentity,
-    major: u32,
-    include_projection: bool,
-) -> eyre::Result<String> {
-    let Some((project, catalog_target)) = target.catalog_owner() else {
-        eyre::bail!("Named compiler cache requires a catalog projection");
-    };
-    let projection = catalog_target.receipt.projection_key.as_str();
-    let development = project.receipt().environment
-        == source_projection::projection_environment::ProjectionEnvironment::Dev;
-    source_projection::ProjectionName::validate(projection)?;
-    let sdk = format!(
-        "{}-{}-jdk{major}",
-        std::env::consts::OS,
-        std::env::consts::ARCH
-    );
-    let route = if development {
-        format!("development/{sdk}")
-    } else {
-        sdk
-    };
-    Ok(if include_projection {
-        format!("{projection}/{route}")
-    } else {
-        route
-    })
-}
-
-/// Two unrelated checkouts may have the same last component. Reserve their short
-/// names under the external cache; the checkout-local default needs no registry.
-fn shared_checkout_label(
-    cache_root: &Path,
-    repository: &Path,
-    cancel: &CancellationToken,
-) -> eyre::Result<String> {
-    let directory = cache_root.join("worktrees");
-    super::build_snapshot_receipt::ensure_owned_directory(cache_root, &directory)?;
-    let repository = dunce::simplified(repository);
-    let owner = repository
-        .to_str()
-        .ok_or_else(|| eyre::eyre!("Checkout path is not Unicode"))?;
-    let leaf = repository
-        .file_name()
-        .and_then(|p| p.to_str())
-        .unwrap_or("checkout");
-    let leaf = leaf
-        .bytes()
-        .take(48)
-        .map(|b| {
-            if b.is_ascii_alphanumeric() || b == b'-' || b == b'_' {
-                char::from(b)
-            } else {
-                '_'
-            }
-        })
-        .collect::<String>();
-    let stem = format!("wt-{leaf}");
-    let _lock = ArtifactLock::acquire_with_cancellation(
-        directory.join("checkout-names.lock"),
-        "assign checkout name",
-        cancel.clone(),
-    )?;
-    for ordinal in 1..=65536 {
-        let name = if ordinal == 1 {
-            stem.clone()
-        } else {
-            format!("{stem}-{ordinal}")
-        };
-        let marker = directory.join(format!("{name}.path"));
-        match fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(&marker)
-        {
-            Ok(mut file) => {
-                file.write_all(owner.as_bytes())?;
-                file.sync_data()?;
-                return Ok(name);
-            }
-            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {
-                let info = fs::symlink_metadata(&marker)?;
-                eyre::ensure!(
-                    info.is_file()
-                        && !source_projection::candidate_lock::is_reparse(&info)
-                        && info.len() <= 131072,
-                    "Invalid shared checkout marker"
-                );
-                if fs::read(&marker)? == owner.as_bytes() {
-                    return Ok(name);
-                }
-            }
-            Err(error) => return Err(error.into()),
-        }
-    }
-    eyre::bail!("Too many checkouts with the same directory name")
-}
-
 fn prepare_named_project_cache(
     target: &BuildProjectIdentity,
-    java: &JavaPlan,
-    sdk: &str,
-    loader: &LoaderToolchainPlan,
-    minecraft_version: &str,
-    options: &NativePlanningOptions,
-    cancellation: &CancellationToken,
+    isolated_label: Option<&str>,
 ) -> eyre::Result<PathBuf> {
-    let root = options.derived_cache_root.as_deref();
-    let directory = project_namespace(target, java.major_version, root.is_some())?;
-    let directory =
-        isolated_project_cache_key(&directory, options.isolated_project_cache.as_deref())?;
-    let (base, destination) = if let Some(root) = root {
-        let base = root.path().join("projects");
-        let repository = dunce::simplified(target.repository_root());
-        let path = if dunce::simplified(root.path()) == repository.join("sfm-toolchain-data") {
-            base.join(&directory)
-        } else {
-            let checkout = shared_checkout_label(root.path(), repository, cancellation)?;
-            root.path()
-                .join("worktrees")
-                .join(checkout)
-                .join("projects")
-                .join(&directory)
-        };
-        (base, path)
-    } else {
-        let project = target.minecraft_dir();
-        let relative = format!("build/sfm-toolchain/native-project/{directory}");
-        source_projection::native_project_target::inspect_cache_ancestors(&project, &relative)?;
-        (
-            project.join("build/sfm-toolchain/native-project"),
-            project.join(relative),
-        )
-    };
-    if !destination.try_exists()?
-        && base.try_exists()?
-        && fs::read_dir(&base)?.any(|child| {
-            child.is_ok_and(|child| {
-                let name = child.file_name();
-                name.to_str().is_some_and(|name| {
-                    name.len() == 64 && name.bytes().all(|byte| byte.is_ascii_hexdigit())
-                })
-            })
-        })
-    {
-        // Calculate the retired namespace only while adopting an existing workspace.
-        let old = if root.is_some() {
-            legacy_overridden_project_namespace(target, sdk)?
-        } else {
-            let owner = target
-                .catalog_target()
-                .expect("catalog target")
-                .cache_identity
-                .clone();
-            source_projection::provenance::sha256(format!("{owner}\n{sdk}").as_bytes())
-        };
-        #[cfg(target_os = "linux")]
-        let old = if root.is_some()
-            && target.is_catalog_release()
-            && loader.kind != LoaderToolchainKind::NeoGradleUserdev
-        {
-            source_projection::provenance::sha256(
-                format!("sfm:linux_forge_project@1\n{old}\n").as_bytes(),
-            )
-        } else {
-            old
-        };
-        let old = development_forge_preparation_key(&old, target, loader, minecraft_version);
-        let old = if root.is_some()
-            && let Some(label) = options.isolated_project_cache.as_deref()
-        {
-            source_projection::provenance::sha256(
-                format!("sfm:isolated_project_cache@1\n{old}\n{label}\n").as_bytes(),
-            )
-        } else {
-            old
-        };
-        let old_name = old.trim_start_matches("sha256:");
-        let previous = base.join(old_name);
-        if previous.try_exists()? {
-            source_projection::native_project_target::inspect_cache_ancestors(&base, old_name)?;
-            let parent = destination.parent().expect("nested named project path");
-            super::build_snapshot_receipt::ensure_owned_directory(
-                root.map_or(base.as_path(), |r| r.path()),
-                parent,
-            )?;
-            #[cfg(any(windows, target_os = "linux"))]
-            let _guard = super::local_dependency_cache::lease_artifact_ancestors(parent)?;
-            match fs::rename(&previous, &destination) {
-                Ok(()) => {
-                    tracing::info!(from = %previous.display(), to = %destination.display(), "Migrated project build state")
-                }
-                Err(_) if destination.try_exists()? => (),
-                Err(error) => return Err(error.into()),
-            }
-        }
-    }
-    if let Some(root) = root {
-        let relative = destination
-            .strip_prefix(root.path())?
-            .to_string_lossy()
-            .replace('\\', "/");
-        return root.prepare_directory(&relative, cancellation);
-    }
-    Ok(destination)
-}
-
-fn legacy_overridden_project_namespace(
-    target: &BuildProjectIdentity,
-    sdk: &str,
-) -> eyre::Result<String> {
-    let (projection, recipe, lock) = match target {
-        BuildProjectIdentity::Catalog { target, .. } => (
-            target.receipt.projection_key.as_str(),
-            target.receipt.dependency_profile.as_str(),
-            target.receipt.lockfile_sha256.as_str(),
-        ),
-        BuildProjectIdentity::Worktree { .. } => {
-            eyre::bail!("Derived cache override requires an exact catalog owner")
-        }
-    };
     let project = target.minecraft_dir();
-    let descriptor = (
-        "sfm:native_derived_project_namespace@1",
-        (
-            target
-                .repository_root()
-                .to_str()
-                .ok_or_else(|| eyre::eyre!("Repository path is not Unicode"))?,
-            project
-                .to_str()
-                .ok_or_else(|| eyre::eyre!("Project path is not Unicode"))?,
-        ),
-        (projection, recipe, lock),
-        sdk,
-    );
-    Ok(source_projection::provenance::sha256(
-        facet_json::to_string(&descriptor)?.as_bytes(),
-    ))
+    let relative = isolated_project_cache_key("build/sfm-native", isolated_label)?;
+    source_projection::native_project_target::inspect_cache_ancestors(&project, &relative)?;
+    let destination = project.join(&relative);
+    fs::create_dir_all(&destination)?;
+    Ok(destination)
 }
 
 fn isolated_project_cache_key(base: &str, label: Option<&str>) -> eyre::Result<String> {
@@ -2280,7 +2041,7 @@ fn isolated_project_cache_key(base: &str, label: Option<&str>) -> eyre::Result<S
 
 #[test]
 fn isolated_project_cache_key_is_stable_and_separate() -> eyre::Result<()> {
-    let base = "sfm-dev/mc-1.19.2/windows-jdk17";
+    let base = "build/sfm-native";
     assert_eq!(isolated_project_cache_key(base, None)?, base);
     let first = isolated_project_cache_key(base, Some("empty_build_1"))?;
     assert_eq!(
@@ -2298,8 +2059,9 @@ fn isolated_project_cache_key_is_stable_and_separate() -> eyre::Result<()> {
     assert!(isolated_project_cache_key(base, Some(&"x".repeat(65))).is_err());
     Ok(())
 }
+
 #[test]
-fn derived_cache_namespace_survives_sfm_edits_but_changes_with_sdk_selection() -> eyre::Result<()> {
+fn per_projection_native_cache_survives_sfm_edits_and_supports_isolation() -> eyre::Result<()> {
     use crate::source_projection::catalog_owned_project::tests::Fixture;
     use crate::source_projection::core_inputs::CORE_ROOT;
     use crate::source_projection::native_project_target::NATIVE_DEPENDENCY_PROFILE;
@@ -2317,10 +2079,11 @@ fn derived_cache_namespace_survives_sfm_edits_but_changes_with_sdk_selection() -
     let key = Fixture::key(5, "release");
     fixture.publish(&key);
     let original = fixture.collect(&key)?.check_current()?;
-    let project_root = original.project_root().to_path_buf();
+    let project_root = dunce::canonicalize(original.project_root())?;
     let identity = prepare_catalog_identity(original, NATIVE_DEPENDENCY_PROFILE)?;
     let preparation = identity.catalog_target().unwrap().cache_identity.clone();
-    let before = project_namespace(&identity, 17, true)?;
+    let before = prepare_named_project_cache(&identity, None)?;
+    assert_eq!(before, project_root.join("build/sfm-native"));
     drop(identity);
     fs::write(
         fixture
@@ -2330,7 +2093,7 @@ fn derived_cache_namespace_survives_sfm_edits_but_changes_with_sdk_selection() -
         b"package proof;\nclass Shared { int edited; }\n",
     )?;
     let collected = fixture.collect(&key)?;
-    let repository = fs::canonicalize(fixture.repository())?;
+    let repository = dunce::canonicalize(fixture.repository())?;
     let output = project_root.join("src/main/java/Shared.java");
     let relative = output
         .strip_prefix(&repository)?
@@ -2339,7 +2102,7 @@ fn derived_cache_namespace_survives_sfm_edits_but_changes_with_sdk_selection() -
         .replace('\\', "/");
     let rendered = crate::source_projection::manifestation::RenderedProjection {
         key: key.clone(),
-        root: project_root,
+        root: project_root.clone(),
         artifacts: collected.artifacts().clone(),
         removed: BTreeSet::new(),
     };
@@ -2352,13 +2115,16 @@ fn derived_cache_namespace_survives_sfm_edits_but_changes_with_sdk_selection() -
     assert_eq!(report.changed, vec![relative]);
     let changed = prepare_catalog_identity(collected.check_current()?, NATIVE_DEPENDENCY_PROFILE)?;
     assert_ne!(changed.catalog_target().unwrap().cache_identity, preparation);
-    assert_eq!(project_namespace(&changed, 17, true)?, before);
-    assert_ne!(project_namespace(&changed, 21, true)?, before);
+    assert_eq!(prepare_named_project_cache(&changed, None)?, before);
+    assert_eq!(
+        prepare_named_project_cache(&changed, Some("probe_1"))?,
+        project_root.join("build/sfm-native/isolated-probe_1")
+    );
     Ok(())
 }
 
 #[test]
-fn derived_cache_namespaces_separate_two_projections_of_the_same_minecraft_version()
+fn per_projection_native_caches_separate_two_projections_of_the_same_minecraft_version()
 -> eyre::Result<()> {
     use crate::source_projection::catalog_owned_project::tests::Fixture;
     use crate::source_projection::core_catalog::CoreCatalog;
@@ -2381,7 +2147,7 @@ fn derived_cache_namespaces_separate_two_projections_of_the_same_minecraft_versi
         fixture.collect(&key)?.check_current()?,
         NATIVE_DEPENDENCY_PROFILE,
     )?;
-    let before = project_namespace(&original, 17, true)?;
+    let before = prepare_named_project_cache(&original, None)?;
     let mut loaded = CoreCatalog::load(fixture.repository(), fixture.repository())?;
     let entry = loaded
         .catalog
@@ -2405,47 +2171,11 @@ fn derived_cache_namespaces_separate_two_projections_of_the_same_minecraft_versi
         alternate.catalog_target().unwrap().receipt.target_id,
         original.catalog_target().unwrap().receipt.target_id
     );
-    assert_ne!(project_namespace(&alternate, 17, true)?, before);
+    let alternate_cache = prepare_named_project_cache(&alternate, None)?;
+    assert_ne!(alternate_cache, before);
+    assert_eq!(
+        alternate_cache,
+        alternate.minecraft_dir().join("build/sfm-native")
+    );
     Ok(())
 }
-
-// Wrap each existing route's key, preserving its source/SDK authority while
-// keeping the Windows working-directory component at its original 64 hex bytes.
-fn development_forge_preparation_key(
-    legacy_key: &str,
-    target: &BuildProjectIdentity,
-    loader: &LoaderToolchainPlan,
-    minecraft_version: &str,
-) -> String {
-    forge_preparation_project_key(
-        legacy_key,
-        cfg!(windows),
-        target.is_catalog_owned() && !target.is_catalog_release(),
-        &loader.kind,
-        minecraft_version,
-    )
-}
-
-fn forge_preparation_project_key(
-    legacy_key: &str,
-    windows: bool,
-    development: bool,
-    loader: &LoaderToolchainKind,
-    minecraft_version: &str,
-) -> String {
-    if windows
-        && development
-        && *loader == LoaderToolchainKind::ForgeGradleForge
-        && minecraft_version == "1.19.2"
-    {
-        source_projection::provenance::sha256(
-            format!("sfm:development_forge_preparation_namespace@2\n{legacy_key}").as_bytes(),
-        )
-    } else {
-        legacy_key.to_owned()
-    }
-}
-
-#[cfg(test)]
-#[path = "development_forge_preparation_key_tests.rs"]
-mod development_forge_preparation_key_tests;

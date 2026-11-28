@@ -25,6 +25,7 @@ use crate::source_projection::ProjectionName;
 use crate::source_projection::catalog_project_metadata::CatalogProjectMetadata;
 use crate::source_projection::core_catalog::CoreCatalog;
 use crate::source_projection::projection_definition::ProjectionDefinition;
+use crate::source_projection::provenance::sha256;
 use crate::source_projection::verify_matrix::ProjectionCounts;
 use crate::source_projection::verify_matrix::verify_selected;
 use eyre::Context;
@@ -426,7 +427,12 @@ impl CheckEverythingArgs {
             "--output-name requires the jar stage"
         );
         crate::jar_build::engine::preflight_named_jar_output_name(self.output_name.as_deref())?;
-        let state_root = root.join("sfm-toolchain-data/check-everything-native");
+        let cache_root = crate::jar_build::engine::resolve_native_cache_path(
+            root,
+            None,
+            homes.available_cache_home(),
+        );
+        let state_root = cache_root.join("check-everything-native");
         ensure!(
             !self.check_all_projections
                 || (mode == RunMode::Matrix && stages.contains(&Stage::Check)),
@@ -472,11 +478,13 @@ impl CheckEverythingArgs {
             .transpose()?;
         fs::create_dir_all(&state_root)?;
         let _mutation_lock = if stages.iter().any(|stage| *stage != Stage::Check) {
+            let worktree = dunce::canonicalize(root)?;
+            let digest = sha256(worktree.as_os_str().as_encoded_bytes());
             let policy = ArtifactLockWaitPolicy::default()
                 .with_max_wait(Duration::from_secs(30))
                 .with_cancellation(cancellation.clone());
             Some(ArtifactLock::acquire_with_policy(
-                root.join("sfm-toolchain-data/check-everything.global.lock"),
+                state_root.join(format!("worktree-{}.lock", &digest[7..23])),
                 "check-everything",
                 &policy,
             )?)

@@ -5,6 +5,7 @@ use crate::jar_build::MinecraftToolchainEnvironment;
 use crate::java_analysis::JavaSymbolGlob;
 use crate::java_analysis::SymbolListOutput;
 use crate::paths::AppHome;
+use crate::paths::CacheHome;
 use facet::Facet;
 use figue::{self as args};
 use std::path::Path;
@@ -30,9 +31,12 @@ impl SymbolListArgs {
         cancellation_token: &CancellationToken,
         invocation_dir: &Path,
         app_home: &AppHome,
+        cache_home: Option<&CacheHome>,
     ) -> eyre::Result<CliOutput> {
         let pattern = JavaSymbolGlob::new(self.pattern);
-        let resolved = self.workspace.resolve(host, invocation_dir, app_home)?;
+        let resolved = self
+            .workspace
+            .resolve(host, invocation_dir, app_home, cache_home)?;
         let project_diagnostics = super::project_jdk_diagnostics(&resolved);
         let result = super::build_query_index(
             host,
@@ -129,7 +133,7 @@ mod tests {
             .join("platform/minecraft/projections/1.19.2");
         let resolved = workspace
             .clone()
-            .resolve(&Default::default(), temporary.path(), app_home)
+            .resolve(&Default::default(), temporary.path(), app_home, None)
             .unwrap();
         assert_eq!(resolved.workspace.context.branch, "project:1.19.2");
         assert!(resolved.generated_project);
@@ -144,6 +148,7 @@ mod tests {
             &CancellationToken::new(),
             temporary.path(),
             app_home,
+            None,
         )
         .expect("generated-project symbol list");
         assert_eq!(list.exit_code(), 0);
@@ -193,6 +198,7 @@ mod tests {
             &CancellationToken::new(),
             temporary.path(),
             app_home,
+            None,
         )
         .expect("generated-project usages");
         let usage_json = usages
@@ -290,6 +296,7 @@ mod tests {
                     &CancellationToken::new(),
                     temporary.path(),
                     app_home,
+                    None,
                 )
                 .unwrap();
                 assert_eq!(usages.exit_code(), 0);
@@ -466,7 +473,7 @@ mod tests {
             .join("platform/minecraft/projections/1.19.2");
         let resolved = workspace
             .clone()
-            .resolve(&Default::default(), temporary.path(), app_home)
+            .resolve(&Default::default(), temporary.path(), app_home, None)
             .unwrap();
         let source_file = resolved
             .workspace
@@ -518,6 +525,7 @@ mod tests {
             &CancellationToken::new(),
             temporary.path(),
             app_home,
+            None,
         )
         .expect("generated-project usages at location");
         let usage_json = usages
@@ -546,7 +554,7 @@ mod tests {
         workspace.project_root = Some(PathBuf::from("missing-project"));
         let missing = workspace
             .clone()
-            .resolve(&Default::default(), temporary.path(), app_home)
+            .resolve(&Default::default(), temporary.path(), app_home, None)
             .err()
             .expect("missing project root must fail");
         assert_eq!(
@@ -568,7 +576,7 @@ mod tests {
         )
         .unwrap();
         let invalid = workspace
-            .resolve(&Default::default(), temporary.path(), app_home)
+            .resolve(&Default::default(), temporary.path(), app_home, None)
             .err()
             .expect("malformed project catalog must fail");
         assert!(

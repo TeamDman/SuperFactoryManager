@@ -19,11 +19,11 @@ use crate::jar_build::MinecraftToolchainEnvironment;
 use crate::jar_build::NamedCompileOptions;
 use crate::jar_build::engine::NamedPinnedSdk;
 use crate::jar_build::engine::SdkAvailability;
-use crate::jar_build::engine::catalog_native_cache_path;
 #[cfg(windows)]
 use crate::jar_build::engine::check_named_forge_cache;
 use crate::jar_build::engine::preflight_named_cache_root;
 use crate::jar_build::engine::preflight_named_jar_output_name;
+use crate::jar_build::engine::resolve_native_cache_path;
 use crate::jar_build::engine::select_named_pinned_sdk;
 use crate::jar_build::invoke_development_project;
 use crate::jdk::resolve_exact_java;
@@ -195,10 +195,10 @@ pub struct CoreProjectCompileArgs {
     /// Explicit SDK home; otherwise use the selected lock pin or legacy exact-major JDK.
     #[facet(default, args::named)]
     pub java_home: Option<PathBuf>,
-    /// Guarded native root override; defaults to this checkout's sfm-toolchain-data.
+    /// Guarded native root override; defaults to the configured SFM cache root.
     #[facet(default, args::named)]
     pub cache_root: Option<PathBuf>,
-    /// Compile in a fresh mutable project cache under the same shared root.
+    /// Compile in an isolated build directory under the selected projection.
     /// Stable names can be reused for an unchanged reconstruction check.
     #[facet(default, args::named)]
     pub isolated_project_cache: Option<String>,
@@ -397,6 +397,7 @@ fn invoke_native_catalog(
     let (metadata, collected) = collect_native_catalog(args, package, invocation_dir)?;
     collected.native_profile()?;
     let compiler_major = collected.build_target().java_major;
+    let cache_home = homes.available_cache_home();
     let (checked, sdk) = match collected.environment() {
         ProjectionEnvironment::Release => {
             ensure!(
@@ -410,6 +411,7 @@ fn invoke_native_catalog(
                 &metadata.catalog,
                 compiler_major,
                 SdkAvailability::InstallIfMissing,
+                cache_home,
                 invocation_dir,
                 cancellation,
             )?;
@@ -422,13 +424,20 @@ fn invoke_native_catalog(
                 &metadata.catalog,
                 compiler_major,
                 SdkAvailability::InstallIfMissing,
+                cache_home,
                 invocation_dir,
                 cancellation,
             )?;
             cancellation.bail_if_cancelled()?;
             let checked = collected.prepare_development_invocation(false)?;
             ensure!(
-                sdk.recheck(args, &metadata.catalog, invocation_dir, cancellation)?,
+                sdk.recheck(
+                    args,
+                    &metadata.catalog,
+                    cache_home,
+                    invocation_dir,
+                    cancellation
+                )?,
                 "selected Java changed after generation; retry with the current lock"
             );
             (checked, sdk)
@@ -465,6 +474,7 @@ pub(crate) fn check_development_forge_cache(
         &metadata.catalog,
         checked.receipt().java_major,
         SdkAvailability::ExistingOnly(profile.pins.as_deref()),
+        homes.available_cache_home(),
         invocation_dir,
         cancellation,
     )?;
@@ -524,6 +534,7 @@ fn admit_named_project(
     host: &MinecraftToolchainEnvironment,
     args: &CoreProjectCompileArgs,
     catalog: CoreCatalog,
+    cache_home: Option<&CacheHome>,
     invocation_dir: &Path,
     cancellation: &CancellationToken,
 ) -> Result<(CatalogOwnedProject, NativeSdkSelection)> {
@@ -541,6 +552,7 @@ fn admit_named_project(
                 &metadata.catalog,
                 compiler_major,
                 SdkAvailability::InstallIfMissing,
+                cache_home,
                 invocation_dir,
                 cancellation,
             )?;
@@ -553,12 +565,19 @@ fn admit_named_project(
                 &metadata.catalog,
                 compiler_major,
                 SdkAvailability::InstallIfMissing,
+                cache_home,
                 invocation_dir,
                 cancellation,
             )?;
             let checked = collected.prepare_development_invocation(false)?;
             ensure!(
-                sdk.recheck(args, &metadata.catalog, invocation_dir, cancellation)?,
+                sdk.recheck(
+                    args,
+                    &metadata.catalog,
+                    cache_home,
+                    invocation_dir,
+                    cancellation
+                )?,
                 "selected Java changed during development synchronization"
             );
             (checked, sdk)
@@ -599,11 +618,12 @@ impl NativeSdkSelection {
         &self,
         args: &CoreProjectCompileArgs,
         selected: &CoreCatalog,
+        cache_home: Option<&CacheHome>,
         invocation_dir: &Path,
         cancellation: &CancellationToken,
     ) -> Result<bool> {
         let current_root =
-            catalog_native_cache_path(&selected.repo_root, args.cache_root.as_deref());
+            resolve_native_cache_path(&selected.repo_root, args.cache_root.as_deref(), cache_home);
         if current_root != self.cache_root {
             return Ok(false);
         }
@@ -624,6 +644,7 @@ impl NativeSdkSelection {
             selected,
             self.required_major,
             SdkAvailability::InstallIfMissing,
+            cache_home,
             invocation_dir,
         )? == self.home)
     }
@@ -635,6 +656,7 @@ fn select_native_sdk(
     selected: &CoreCatalog,
     compiler_major: u16,
     availability: SdkAvailability<'_>,
+    cache_home: Option<&CacheHome>,
     invocation_dir: &Path,
     cancellation: &CancellationToken,
 ) -> Result<NativeSdkSelection> {
@@ -644,7 +666,8 @@ fn select_native_sdk(
     let project = selected
         .repo_root
         .join(selected.catalog.project_dir(&args.project.projection)?);
-    let root = catalog_native_cache_path(&selected.repo_root, args.cache_root.as_deref());
+    let root =
+        resolve_native_cache_path(&selected.repo_root, args.cache_root.as_deref(), cache_home);
     if args.java_home.is_none()
         && let Some(pinned) = select_named_pinned_sdk(
             host,
@@ -670,6 +693,7 @@ fn select_native_sdk(
         selected,
         required_major,
         availability,
+        cache_home,
         invocation_dir,
     )?;
     let cache_root = preflight_named_cache_root(&root, &selected.repo_root, &project, &home)?;
@@ -688,6 +712,7 @@ fn resolve_native_sdk_home(
     selected: &CoreCatalog,
     tool_major: u32,
     availability: SdkAvailability<'_>,
+    cache_home: Option<&CacheHome>,
     invocation_dir: &Path,
 ) -> Result<PathBuf> {
     if let Some(explicit) = args.java_home.as_deref() {
@@ -696,9 +721,10 @@ fn resolve_native_sdk_home(
     let project_root = selected
         .repo_root
         .join(selected.catalog.project_dir(&args.project.projection)?);
-    let cache_home = CacheHome(catalog_native_cache_path(
+    let cache_home = CacheHome(resolve_native_cache_path(
         &selected.repo_root,
         args.cache_root.as_deref(),
+        cache_home,
     ));
     let resolved = match availability {
         SdkAvailability::InstallIfMissing => {
@@ -1187,6 +1213,7 @@ mod tests {
             &selected,
             17,
             SdkAvailability::InstallIfMissing,
+            None,
             temp.path(),
         )
         .unwrap_err()
@@ -1198,6 +1225,7 @@ mod tests {
             &selected,
             17,
             SdkAvailability::InstallIfMissing,
+            None,
             temp.path(),
             &CancellationToken::new(),
         )
@@ -1233,6 +1261,7 @@ mod tests {
                 &selected,
                 17,
                 SdkAvailability::InstallIfMissing,
+                None,
                 temp.path()
             )
             .unwrap()
@@ -1244,6 +1273,7 @@ mod tests {
             &selected,
             17,
             SdkAvailability::InstallIfMissing,
+            None,
             temp.path(),
             &CancellationToken::new(),
         )
@@ -1257,6 +1287,28 @@ mod tests {
             dunce::simplified(&explicit.cache_root),
             dunce::simplified(&selected.repo_root.join("sfm-toolchain-data"))
         );
+
+        let configured = dunce::canonicalize(temp.path()).unwrap().join("configured");
+        fs::create_dir(&configured).unwrap();
+        fs::write(
+            configured.join(crate::paths::CACHE_ROOT_MARKER),
+            crate::paths::CACHE_ROOT_MARKER_CONTENT,
+        )
+        .unwrap();
+        let cache_home = CacheHome(configured.clone());
+        let sdk = select_native_sdk(
+            &Default::default(),
+            &args,
+            &selected,
+            17,
+            SdkAvailability::InstallIfMissing,
+            Some(&cache_home),
+            temp.path(),
+            &CancellationToken::new(),
+        )
+        .unwrap();
+        assert_eq!(sdk.cache_root, configured);
+        assert!(!configured.join(".sfm-native-cache-root.json").exists());
     }
 
     fn fixture() -> (tempfile::TempDir, CoreProjectSelectionArgs) {

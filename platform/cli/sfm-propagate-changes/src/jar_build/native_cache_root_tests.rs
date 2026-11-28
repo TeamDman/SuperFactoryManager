@@ -866,3 +866,62 @@ fn native_cache_normalized_future_source_keeps_traversal_and_overlap_rejections(
     assert!(!repository.join("not-generated").exists());
     Ok(())
 }
+
+#[test]
+fn concurrent_same_version_projections_adopt_cli_cache_root_marker() -> Result<()> {
+    let (_temporary, repository, _, _) = fixture()?;
+    let proj_a = repository.join("platform/minecraft/projections/sfm-4.35.0/mc-1.19.2");
+    let proj_b = repository.join("platform/minecraft/projections/sfm-dev/mc-1.19.2");
+    fs::create_dir_all(&proj_a)?;
+    fs::create_dir_all(&proj_b)?;
+
+    let shared = repository.parent().unwrap().join("shared-user-cache");
+    fs::create_dir(&shared)?;
+    fs::write(
+        shared.join(crate::paths::CACHE_ROOT_MARKER),
+        crate::paths::CACHE_ROOT_MARKER_CONTENT,
+    )?;
+
+    let barrier = Arc::new(std::sync::Barrier::new(4));
+    let mut handles = Vec::new();
+    for index in 0..4 {
+        let barrier = Arc::clone(&barrier);
+        let shared = shared.clone();
+        let repository = repository.clone();
+        let project = if index % 2 == 0 {
+            proj_a.clone()
+        } else {
+            proj_b.clone()
+        };
+        handles.push(std::thread::spawn(move || -> Result<PathBuf> {
+            barrier.wait();
+            let owner = NativeCacheRoot::acquire_for_source(
+                &shared,
+                &repository,
+                &project,
+                &CancellationToken::new(),
+            )?;
+            Ok(owner.path().to_path_buf())
+        }));
+    }
+    for handle in handles {
+        let owned = handle.join().expect("adoption thread panicked")?;
+        assert_eq!(owned, shared);
+    }
+    assert!(shared.join(MARKER).is_file());
+
+    // Arbitrary unmarked existing directories are still rejected.
+    let unmarked = repository.parent().unwrap().join("arbitrary-unmarked");
+    fs::create_dir(&unmarked)?;
+    fs::write(unmarked.join("notes.txt"), b"user data")?;
+    assert!(
+        NativeCacheRoot::acquire_for_source(
+            &unmarked,
+            &repository,
+            &proj_a,
+            &CancellationToken::new()
+        )
+        .is_err()
+    );
+    Ok(())
+}

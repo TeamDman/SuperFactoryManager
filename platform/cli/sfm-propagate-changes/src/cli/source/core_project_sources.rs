@@ -26,7 +26,7 @@ pub struct CoreProjectSourcesArgs {
     /// Explicit SDK home; otherwise use the selected lock pin.
     #[facet(default, args::named)]
     pub java_home: Option<PathBuf>,
-    /// Guarded native root; defaults to this checkout's sfm-toolchain-data.
+    /// Guarded native root; defaults to the configured SFM cache root.
     #[facet(default, args::named)]
     pub cache_root: Option<PathBuf>,
     /// Return the verified source archive or a persistent, verified filetree.
@@ -68,6 +68,7 @@ pub(super) fn invoke(
         homes.host(),
         &compile,
         initial,
+        homes.available_cache_home(),
         invocation_dir,
         cancellation,
     )?;

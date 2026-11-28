@@ -3,11 +3,27 @@
 #[path = "native_cache_root.rs"]
 mod native_cache_root;
 
+pub(crate) fn resolve_native_cache_path(
+    repository: &Path,
+    explicit: Option<&Path>,
+    cache_home: Option<&CacheHome>,
+) -> PathBuf {
+    if let Some(explicit) = explicit {
+        return explicit.to_path_buf();
+    }
+    if let Some(cache_home) = cache_home {
+        let simplified = dunce::simplified(&cache_home.0);
+        return if simplified.exists() {
+            dunce::canonicalize(simplified).unwrap_or_else(|_| simplified.to_path_buf())
+        } else {
+            simplified.to_path_buf()
+        };
+    }
+    dunce::simplified(repository).join("sfm-toolchain-data")
+}
+
 pub(crate) fn catalog_native_cache_path(repository: &Path, explicit: Option<&Path>) -> PathBuf {
-    explicit.map_or_else(
-        || dunce::simplified(repository).join("sfm-toolchain-data"),
-        Path::to_path_buf,
-    )
+    resolve_native_cache_path(repository, explicit, None)
 }
 
 pub(crate) struct SelectedSourceCache {
@@ -21,15 +37,16 @@ impl SelectedSourceCache {
     }
 }
 
-pub(crate) fn select_source_cache(
+pub(crate) fn select_source_cache_with_home(
     repository: &Path,
     explicit: Option<&Path>,
+    cache_home: Option<&CacheHome>,
     cancellation: &CancellationToken,
 ) -> eyre::Result<SelectedSourceCache> {
     // Branch selectors obtain their worktree path from Git, which may use '/' on
     // Windows. The native cache guard requires the actual canonical spelling.
     let repository = dunce::canonicalize(repository)?;
-    let path = catalog_native_cache_path(&repository, explicit);
+    let path = resolve_native_cache_path(&repository, explicit, cache_home);
     let owner = native_cache_root::NativeCacheRoot::acquire_for_source(
         &path,
         &repository,
@@ -42,9 +59,18 @@ pub(crate) fn select_source_cache(
     })
 }
 
-pub(crate) fn select_branch_source_cache(
+pub(crate) fn select_source_cache(
+    repository: &Path,
+    explicit: Option<&Path>,
+    cancellation: &CancellationToken,
+) -> eyre::Result<SelectedSourceCache> {
+    select_source_cache_with_home(repository, explicit, None, cancellation)
+}
+
+pub(crate) fn select_branch_source_cache_with_home(
     branch: &cli::jar::BranchSelector,
     explicit: Option<&Path>,
+    cache_home: Option<&CacheHome>,
     cancellation: &CancellationToken,
     app_home: &AppHome,
 ) -> eyre::Result<SelectedSourceCache> {
@@ -52,7 +78,22 @@ pub(crate) fn select_branch_source_cache(
         &branch.clone().into_query(app_home)?,
         app_home,
     )?;
-    select_source_cache(target.worktree_path.as_path(), explicit, cancellation)
+    select_source_cache_with_home(
+        target.worktree_path.as_path(),
+        explicit,
+        cache_home,
+        cancellation,
+    )
+}
+
+pub(crate) fn select_project_source_cache_with_home(
+    project_root: &Path,
+    explicit: Option<&Path>,
+    cache_home: Option<&CacheHome>,
+    cancellation: &CancellationToken,
+) -> eyre::Result<SelectedSourceCache> {
+    let (catalog, _) = source_projection::core_catalog::CoreCatalog::for_project(project_root)?;
+    select_source_cache_with_home(&catalog.repo_root, explicit, cache_home, cancellation)
 }
 
 pub(crate) fn select_project_source_cache(
@@ -60,8 +101,7 @@ pub(crate) fn select_project_source_cache(
     explicit: Option<&Path>,
     cancellation: &CancellationToken,
 ) -> eyre::Result<SelectedSourceCache> {
-    let (catalog, _) = source_projection::core_catalog::CoreCatalog::for_project(project_root)?;
-    select_source_cache(&catalog.repo_root, explicit, cancellation)
+    select_project_source_cache_with_home(project_root, explicit, None, cancellation)
 }
 
 #[cfg(test)]

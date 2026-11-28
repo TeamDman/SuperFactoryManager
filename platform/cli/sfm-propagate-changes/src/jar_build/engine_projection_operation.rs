@@ -64,9 +64,10 @@ fn invoke_projection_operation(
     preflight_projection_source_checks(&loaded, projections, options.skip_source_checks)?;
     let metadata = CatalogProjectMetadata::load(loaded)?;
     let mut effective = options.clone();
-    effective.cache_root = Some(catalog_native_cache_path(
+    effective.cache_root = Some(resolve_native_cache_path(
         repo_root.as_path(),
         options.cache_root.as_deref(),
+        options.cache_home.as_ref(),
     ));
     let options = &effective;
     let limit = options
@@ -172,9 +173,10 @@ impl PreparedProjection {
     ) -> eyre::Result<Self> {
         cancellation.bail_if_cancelled()?;
         let identity = checked_projection_identity(metadata, key, options.skip_source_checks)?;
-        options.cache_root = Some(catalog_native_cache_path(
+        options.cache_root = Some(resolve_native_cache_path(
             metadata.catalog.repo_root.as_path(),
             options.cache_root.as_deref(),
+            options.cache_home.as_ref(),
         ));
         let mut planning = prepare_projection_planning(&options, &identity, cancellation)?;
         planning.reuse_named_candidate = reuse_named_candidate && identity.is_catalog_release();

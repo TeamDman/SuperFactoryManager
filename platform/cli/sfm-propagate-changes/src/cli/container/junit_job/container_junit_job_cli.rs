@@ -56,11 +56,16 @@ impl JunitJob {
         let result=RunTestArgs{options,no_capture:true,filter:None,icon_coverage_run:None,command:None}.invoke(token.clone(),work,homes);
         let after=verify(work,&inputs,&manifest,&receipts)?;
         write(&receipts.join("input-verification.json"),&Verifications{before,after})?;
-        let logs=work.join("platform/minecraft/projections").join(TARGET).join("build/sfm-toolchain/native-project");
+        let logs=work.join("platform/minecraft/projections").join(TARGET).join("build/sfm-native");
         let mut found=Vec::new();
-        for entry in fs::read_dir(logs)? {
-            let path=entry?.path().join("run/runTest/console.log");
-            if path.is_file(){found.push(path);}
+        let direct=logs.join("run/runTest/console.log");
+        if direct.is_file() {
+            found.push(direct);
+        } else {
+            for entry in fs::read_dir(logs)? {
+                let path=entry?.path().join("run/runTest/console.log");
+                if path.is_file(){found.push(path);}
+            }
         }
         ensure!(found.len()==1,"expected exactly one JUnit event log; found {}",found.len());
         let events=read(&found[0],16*1024*1024)?;

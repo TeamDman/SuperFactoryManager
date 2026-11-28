@@ -34,8 +34,8 @@ use crate::dependency_sources::acquisition_targets;
 use crate::dependency_sources::preflight_sources;
 use crate::jar_build::MinecraftToolchainEnvironment;
 use crate::jar_build::Parallelism;
-use crate::jar_build::engine::select_branch_source_cache;
-use crate::jar_build::engine::select_project_source_cache;
+use crate::jar_build::engine::select_branch_source_cache_with_home;
+use crate::jar_build::engine::select_project_source_cache_with_home;
 use crate::java_analysis::DEPENDENCY_JAVA_SYMBOL_INDEX_STREAM_SCHEMA;
 use crate::java_analysis::DefinitionDependencySourceRoot;
 use crate::java_analysis::DependencyIndexBuildArtifacts;
@@ -120,7 +120,7 @@ pub struct SymbolIndexStatusOutput {
 
 #[derive(Facet, Debug)]
 pub struct SymbolIndexArgs {
-    /// Guarded cache override; defaults to the selected branch checkout's sfm-toolchain-data.
+    /// Guarded cache override; defaults to the configured SFM cache root.
     #[facet(default, args::named)]
     pub cache_root: Option<PathBuf>,
     #[facet(args::subcommand)]
@@ -490,17 +490,19 @@ impl SymbolIndexArgs {
             "symbol index requires exactly one of --branch and --project-root"
         );
         let selected = if let Some(project_root) = project_root {
-            select_project_source_cache(
+            select_project_source_cache_with_home(
                 project_root,
                 self.cache_root.as_deref(),
+                homes.available_cache_home(),
                 cancellation_token,
             )?
         } else {
-            select_branch_source_cache(
+            select_branch_source_cache_with_home(
                 branch.as_ref().ok_or_else(|| {
                     eyre::eyre!("symbol index requires exactly one of --branch and --project-root")
                 })?,
                 self.cache_root.as_deref(),
+                homes.available_cache_home(),
                 cancellation_token,
                 app_home,
             )?
@@ -1136,6 +1138,7 @@ pub(super) fn build_query_index(
     let branch = &selection.branch;
     let project_root = selection.project_root.as_deref();
     let cache_root = selection.cache_root.as_deref();
+    let cache_home = selection.cache_home.as_ref();
     let indexed_catalog_project = catalog_project_has_dependency_index(project_root)?;
     if workspace.context.classpath_mode == JavaClasspathMode::Isolated && !indexed_catalog_project {
         let mut index = if streaming_definition {
@@ -1154,8 +1157,12 @@ pub(super) fn build_query_index(
             (project_root, query.exact_generated_selector())
             && !query.has_local_match(&index)
         {
-            let selected =
-                select_project_source_cache(project_root, cache_root, cancellation_token)?;
+            let selected = select_project_source_cache_with_home(
+                project_root,
+                cache_root,
+                cache_home,
+                cancellation_token,
+            )?;
             let scan = scan_generated_dependency_symbol(
                 project_root,
                 &selected.home().0,
@@ -1182,9 +1189,20 @@ pub(super) fn build_query_index(
 
     let mut timings = LiveQueryTimings::start(workspace.files.len());
     let selected = if let Some(project_root) = project_root {
-        select_project_source_cache(project_root, cache_root, cancellation_token)?
+        select_project_source_cache_with_home(
+            project_root,
+            cache_root,
+            cache_home,
+            cancellation_token,
+        )?
     } else {
-        select_branch_source_cache(branch, cache_root, cancellation_token, app_home)?
+        select_branch_source_cache_with_home(
+            branch,
+            cache_root,
+            cache_home,
+            cancellation_token,
+            app_home,
+        )?
     };
     let resolved = if let Some(project_root) = project_root {
         resolve_index_context_with_inventory(
@@ -1413,6 +1431,7 @@ pub(super) fn load_definition_at_position_dependencies(
     let branch = &selection.branch;
     let project_root = selection.project_root.as_deref();
     let cache_root = selection.cache_root.as_deref();
+    let cache_home = selection.cache_home.as_ref();
     if workspace.context.classpath_mode == JavaClasspathMode::Isolated
         && !catalog_project_has_dependency_index(project_root)?
     {
@@ -1420,9 +1439,20 @@ pub(super) fn load_definition_at_position_dependencies(
     }
 
     let selected = if let Some(project_root) = project_root {
-        select_project_source_cache(project_root, cache_root, cancellation_token)?
+        select_project_source_cache_with_home(
+            project_root,
+            cache_root,
+            cache_home,
+            cancellation_token,
+        )?
     } else {
-        select_branch_source_cache(branch, cache_root, cancellation_token, app_home)?
+        select_branch_source_cache_with_home(
+            branch,
+            cache_root,
+            cache_home,
+            cancellation_token,
+            app_home,
+        )?
     };
     let resolved = if let Some(project_root) = project_root {
         resolve_index_context_with_inventory(

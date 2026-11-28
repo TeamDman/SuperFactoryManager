@@ -35,7 +35,7 @@ use std::sync::Arc;
 pub const NATIVE_DEPENDENCY_PROFILE: &str = "rust-toolchain";
 const LOCKFILE: &str = "sfm-toolchain.lock.json";
 const RECEIPT_SCHEMA: &str = "sfm:native_project_preflight@2";
-const CACHE_PARENT: &str = "build/sfm-toolchain/native-project";
+const CACHE_PARENT: &str = "build/sfm-native";
 
 /// The captured `ForgeGradle` family; `NeoForm` needs its own development adapter.
 pub(crate) fn development_forge_loader(target: &str, minecraft: &str) -> Result<&'static str> {
@@ -864,13 +864,7 @@ mod tests {
             }
             assert_ne!(changed.cache_identity().unwrap(), original);
         }
-        assert!(target.cache_dir.starts_with(&target.minecraft_dir));
-        assert!(
-            target
-                .cache_dir
-                .to_string_lossy()
-                .contains("native-project")
-        );
+        assert_eq!(target.cache_dir, target.minecraft_dir.join("build/sfm-native"));
     }
 
     #[cfg(unix)]

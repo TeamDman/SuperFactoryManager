@@ -27,7 +27,7 @@ pub struct JarBuildOptionsArgs {
     #[facet(default, args::named)]
     pub repo_root: Option<PathBuf>,
 
-    /// Guarded native-root override; defaults to the selected checkout's sfm-toolchain-data.
+    /// Guarded native-root override; defaults to the configured SFM cache root.
     #[facet(default, args::named)]
     pub cache_root: Option<PathBuf>,
 

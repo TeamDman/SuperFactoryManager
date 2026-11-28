@@ -1,12 +1,13 @@
 use crate::cancellation::CancellationToken;
 use crate::cli::output::CliOutput;
 use crate::jar_build::MinecraftToolchainEnvironment;
-use crate::jar_build::engine::select_project_source_cache;
+use crate::jar_build::engine::select_project_source_cache_with_home;
 use crate::java_analysis::JavaSourceWorkspace;
 use crate::java_analysis::JavaSymbolGlob;
 use crate::java_analysis::JavaSymbolIndex;
 use crate::java_analysis::SymbolListOutput;
 use crate::java_analysis::scan_generated_dependency_type;
+use crate::paths::CacheHome;
 use facet::Facet;
 use figue::{self as args};
 use std::path::Path;
@@ -35,16 +36,35 @@ impl SymbolProjectListArgs {
         host: &MinecraftToolchainEnvironment,
         cancellation_token: &CancellationToken,
         invocation_dir: &Path,
+        cache_home: Option<&CacheHome>,
     ) -> eyre::Result<CliOutput> {
-        self.invoke_in_with_resolver(cancellation_token, invocation_dir, |root, home| {
-            JavaSourceWorkspace::resolve_generated_project_with_java_home(host, root, home)
-        })
+        self.invoke_in_with_resolver(
+            cancellation_token,
+            invocation_dir,
+            cache_home,
+            |root, home| {
+                let selected = select_project_source_cache_with_home(
+                    root,
+                    None,
+                    cache_home,
+                    cancellation_token,
+                )?;
+                JavaSourceWorkspace::resolve_generated_project_with_cache(
+                    host,
+                    root,
+                    &selected.home().join("minecraft-toolchain/jbrsdk"),
+                    &selected.home().0,
+                    home,
+                )
+            },
+        )
     }
 
     fn invoke_in_with_resolver(
         self,
         cancellation_token: &CancellationToken,
         invocation_dir: &Path,
+        cache_home: Option<&CacheHome>,
         resolve_workspace: impl FnOnce(&Path, Option<&Path>) -> eyre::Result<JavaSourceWorkspace>,
     ) -> eyre::Result<CliOutput> {
         cancellation_token.bail_if_cancelled()?;
@@ -72,7 +92,12 @@ impl SymbolProjectListArgs {
         if report.definitions.is_empty()
             && let Some(qualified_name) = exact_type
         {
-            let selected = select_project_source_cache(&project_root, None, cancellation_token)?;
+            let selected = select_project_source_cache_with_home(
+                &project_root,
+                None,
+                cache_home,
+                cancellation_token,
+            )?;
             let scanned = scan_generated_dependency_type(
                 &project_root,
                 &selected.home().0,
@@ -175,6 +200,7 @@ mod tests {
         .invoke_in_with_resolver(
             &CancellationToken::new(),
             temporary.path(),
+            None,
             |root, java_home| {
                 assert!(java_home.is_none());
                 JavaSourceWorkspace::resolve_generated_project_with_cache(
@@ -205,6 +231,7 @@ mod tests {
         .invoke_in_with_resolver(
             &CancellationToken::new(),
             temporary.path(),
+            None,
             |root, java_home| {
                 JavaSourceWorkspace::resolve_generated_project_with_cache(
                     &Default::default(),
@@ -233,6 +260,7 @@ mod tests {
         .invoke_in_with_resolver(
             &CancellationToken::new(),
             temporary.path(),
+            None,
             |root, java_home| {
                 assert_eq!(
                     root,

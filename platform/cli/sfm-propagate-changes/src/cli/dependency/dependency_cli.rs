@@ -9,7 +9,7 @@ use super::DependencySourceArgs;
 use crate::cancellation::CancellationToken;
 use crate::cli::InvocationHomes;
 use crate::cli::jar::BranchSelector;
-use crate::jar_build::engine::select_branch_source_cache;
+use crate::jar_build::engine::select_branch_source_cache_with_home;
 use crate::paths::CacheHome;
 use crate::paths::InvocationDirectory;
 use facet::Facet;
@@ -40,11 +40,13 @@ impl DependencyArgs {
             }) => args.invoke(
                 &cancellation_token,
                 &InvocationDirectory::new(invocation_dir)?,
+                homes.available_cache_home(),
             ),
             other => {
-                let selected = select_branch_source_cache(
+                let selected = select_branch_source_cache_with_home(
                     other.branch(),
                     None,
+                    homes.available_cache_home(),
                     &cancellation_token,
                     app_home,
                 )?;

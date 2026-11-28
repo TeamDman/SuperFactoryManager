@@ -10,6 +10,7 @@ use crate::java_analysis::SymbolServerState;
 use crate::java_analysis::SymbolServerWorkspaceOutput;
 use crate::java_analysis::run_symbol_server_runtime;
 use crate::paths::AppHome;
+use crate::paths::CacheHome;
 use facet::Facet;
 use std::io::Read;
 use std::io::Result as IoResult;
@@ -39,8 +40,11 @@ impl SymbolServeArgs {
         cancellation_token: &CancellationToken,
         invocation_dir: &Path,
         app_home: &AppHome,
+        cache_home: Option<&CacheHome>,
     ) -> eyre::Result<CliOutput> {
-        let resolved = self.workspace.resolve(host, invocation_dir, app_home)?;
+        let resolved = self
+            .workspace
+            .resolve(host, invocation_dir, app_home, cache_home)?;
         let (dependencies, dependency_index, dependency_source_roots) =
             super::load_definition_at_position_dependencies(
                 host,

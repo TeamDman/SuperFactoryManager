@@ -1,7 +1,9 @@
 //! Explicit expensive audit of a selected projection's managed JBRSDK cache.
 
+use crate::jar_build::engine::resolve_native_cache_path;
 use crate::jdk::host_jbrsdk_platform;
 use crate::jdk_artifact_cache::audit_pinned_jbrsdk_zip;
+use crate::paths::CacheHome;
 use crate::paths::InvocationDirectory;
 use crate::source_projection::core_catalog::CoreCatalog;
 use crate::terminal_output::stdout_line;
@@ -17,7 +19,7 @@ pub struct CacheVerifyJdkArgs {
     /// Existing catalogued projection root whose lock selects the SDK.
     #[facet(args::named)]
     pub project_root: PathBuf,
-    /// Existing managed cache root; defaults to this checkout's sfm-toolchain-data.
+    /// Existing managed cache root that defaults to the configured SFM cache root.
     #[facet(default, args::named)]
     pub cache_root: Option<PathBuf>,
 }
@@ -26,7 +28,11 @@ impl CacheVerifyJdkArgs {
     /// Rehash the archive and compare every installed file. This never repairs or deletes.
     /// # Errors
     /// Returns an error if the selected SDK inventory cannot be read or verified.
-    pub fn invoke(self, invocation_dir: &InvocationDirectory<'_>) -> eyre::Result<()> {
+    pub fn invoke(
+        self,
+        invocation_dir: &InvocationDirectory<'_>,
+        cache_home: Option<&CacheHome>,
+    ) -> eyre::Result<()> {
         let (catalog, selected_key) =
             CoreCatalog::for_project(&invocation_dir.resolve(&self.project_root)?)?;
         let project = catalog
@@ -37,11 +43,12 @@ impl CacheVerifyJdkArgs {
             .wrap_err_with(|| format!("Failed to read {}", lock_path.display()))?;
         let pins = read_jdk_pins(&input)?
             .ok_or_else(|| eyre::eyre!("Selected projection has no pinned JBRSDK catalog"))?;
-        let root = self
+        let explicit = self
             .cache_root
-            .map(|path| invocation_dir.resolve(&path))
-            .transpose()?
-            .unwrap_or_else(|| catalog.repo_root.join("sfm-toolchain-data"));
+            .as_deref()
+            .map(|path| invocation_dir.resolve(path))
+            .transpose()?;
+        let root = resolve_native_cache_path(&catalog.repo_root, explicit.as_deref(), cache_home);
         let sdk_cache = root.join("minecraft-toolchain").join("jbrsdk");
         let platform = host_jbrsdk_platform()
             .ok_or_else(|| eyre::eyre!("No pinned JBRSDK platform mapping for this host"))?;

@@ -3,6 +3,8 @@
 use super::cache_report_cli::checked_existing_root;
 #[cfg(windows)]
 use crate::jar_build::engine::audit_managed_remaps;
+use crate::jar_build::engine::resolve_native_cache_path;
+use crate::paths::CacheHome;
 use crate::source_projection::sfm_repo_path::SfmRepoPath;
 use crate::terminal_output::stdout_line;
 use eyre::ensure;
@@ -15,7 +17,7 @@ pub struct CacheVerifyRemapsArgs {
     /// Existing catalogued projection in the checkout that owns the cache.
     #[facet(args::named)]
     pub project_root: PathBuf,
-    /// Existing managed cache root; defaults to this checkout's sfm-toolchain-data.
+    /// Existing managed cache root that defaults to the configured SFM cache root.
     #[facet(default, args::named)]
     pub cache_root: Option<PathBuf>,
     /// Audit only this named recipe directory or legacy digest; by default audit every key.
@@ -27,11 +29,9 @@ impl CacheVerifyRemapsArgs {
     /// Rehash complete outputs. Never publish a seal, repair or delete.
     /// # Errors
     /// Returns an error if the selected remap inventory cannot be read or verified.
-    pub fn invoke(self) -> eyre::Result<()> {
+    pub fn invoke(self, cache_home: Option<&CacheHome>) -> eyre::Result<()> {
         let (repo_root, _) = SfmRepoPath::for_projection(&self.project_root)?;
-        let logical = self
-            .cache_root
-            .unwrap_or_else(|| repo_root.join("sfm-toolchain-data"));
+        let logical = resolve_native_cache_path(&repo_root, self.cache_root.as_deref(), cache_home);
         let physical = checked_existing_root(&logical)?;
         let root = physical.join("dependency-remap-v1");
         #[cfg(windows)]

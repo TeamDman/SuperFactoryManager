@@ -176,8 +176,8 @@ pub(crate) fn audit_forge_cache(
     Ok(summary)
 }
 
-/// Retire one key atomically under the producer's lock. Existing entries remain
-/// available for inspection outside the producer's lookup directory.
+/// Remove one invalidated key atomically under the producer's lock so stale
+/// entries do not accumulate in orphaned archive directories.
 pub(crate) fn invalidate_forge_cache(
     root: &Path,
     kind: DependencyCacheKind,
@@ -196,14 +196,9 @@ pub(crate) fn invalidate_forge_cache(
         cancel.clone(),
     )?;
     let source = checked_directory(&store.join(key))?;
-    let archive = tempfile::Builder::new()
-        .prefix("invalidated-forge-")
-        .tempdir_in(root)?;
-    let destination = archive.path().join(key);
     cancel.bail_if_cancelled()?;
-    fs::rename(source, &destination)?;
-    let _archived = archive.keep();
-    Ok(destination)
+    fs::remove_dir_all(&source)?;
+    Ok(source)
 }
 
 #[cfg(test)]
@@ -211,7 +206,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn doctor_detects_same_size_corruption_and_invalidation_preserves_the_entry() -> Result<()> {
+    fn doctor_detects_same_size_corruption_and_invalidation_removes_the_entry() -> Result<()> {
         let root = tempfile::tempdir()?;
         let kind = DependencyCacheKind::Mcp;
         let store = root.path().join(kind.store());
@@ -241,11 +236,19 @@ mod tests {
             1
         );
         assert!(invalidate_forge_cache(root.path(), kind, "../escape", &cancel).is_err());
-        let archive = invalidate_forge_cache(root.path(), kind, &key, &cancel)?;
+        let removed = invalidate_forge_cache(root.path(), kind, &key, &cancel)?;
+        assert_eq!(dunce::simplified(&removed), dunce::simplified(&store.join(&key)));
         assert!(!store.join(&key).exists());
-        assert_eq!(
-            fs::read(archive.join("entry-fixture/payload/renamed.jar"))?,
-            b"ABCD"
+        assert!(
+            !fs::read_dir(root.path())?.any(|entry| {
+                entry.is_ok_and(|entry| {
+                    entry
+                        .file_name()
+                        .to_string_lossy()
+                        .starts_with("invalidated-forge-")
+                })
+            }),
+            "invalidation must not leave orphaned invalidated-forge-* directories"
         );
         Ok(())
     }
