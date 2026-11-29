@@ -13,7 +13,7 @@ use super::super::local_dependency_cache::lease_artifact_directory;
 use super::super::local_dependency_cache::open_read;
 use crate::cancellation::CancellationToken;
 use crate::jdk_artifact_cache::VerifiedPinnedJbrsdk;
-use crate::source_projection::candidate_lock::is_reparse;
+use crate::source_projection::checked_path::is_reparse;
 use crate::toolchain_lockfile_schema::version::v4::JdkArtifactV4;
 use crate::toolchain_lockfile_schema::version::v4::JdkPinV4;
 use eyre::Result;

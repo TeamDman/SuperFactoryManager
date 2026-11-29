@@ -74,7 +74,7 @@ impl NamedSdkSpellingInput {
         relative: &str,
         cancellation: &CancellationToken,
     ) -> eyre::Result<Self> {
-        use crate::source_projection::candidate_lock::checked_file;
+        use crate::source_projection::checked_path::checked_file;
         cancellation.bail_if_cancelled()?;
         let canonical_path = checked_file(canonical_home, relative)?;
         let launch_path = checked_file(launch_home, relative)?;
@@ -175,7 +175,7 @@ struct NamedSdkLaunchSpelling {
 
 impl NamedSdkLaunchSpelling {
     fn capture(home: &Path, cancellation: &CancellationToken) -> eyre::Result<Self> {
-        use crate::source_projection::candidate_lock::checked_directory;
+        use crate::source_projection::checked_path::checked_directory;
         cancellation.bail_if_cancelled()?;
         let canonical_home = checked_directory(home)?;
         let launch_home = normal_named_sdk_spelling(&canonical_home)?;
@@ -215,8 +215,8 @@ impl NamedSdkLaunchSpelling {
     }
 
     fn recheck(&self, cancellation: &CancellationToken) -> eyre::Result<()> {
-        use crate::source_projection::candidate_lock::checked_directory;
-        use crate::source_projection::candidate_lock::checked_file;
+        use crate::source_projection::checked_path::checked_directory;
+        use crate::source_projection::checked_path::checked_file;
         cancellation.bail_if_cancelled()?;
         eyre::ensure!(
             checked_directory(&self.canonical_home)? == self.canonical_home

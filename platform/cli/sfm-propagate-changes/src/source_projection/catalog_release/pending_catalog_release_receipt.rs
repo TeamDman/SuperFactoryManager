@@ -1,7 +1,7 @@
 use super::catalog_release_artifact_receipt::CatalogReleaseArtifactReceipt;
 use super::catalog_release_artifact_receipt::MAX_RECEIPT_BYTES;
 use crate::cancellation::CancellationToken;
-use crate::source_projection::candidate_lock::checked_directory;
+use crate::source_projection::checked_path::checked_directory;
 use crate::source_projection::core_input_leases::DirectoryLeases;
 use eyre::Result;
 use eyre::ensure;

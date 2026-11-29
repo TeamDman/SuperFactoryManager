@@ -282,7 +282,7 @@ impl NfrtInputStore {
                 )
             })?;
             ensure!(
-                metadata.is_file() && !super::candidate_lock::is_reparse(&metadata),
+                metadata.is_file() && !super::checked_path::is_reparse(&metadata),
                 "owned NeoForm payload changed type before unlink"
             );
             fs::remove_file(path).wrap_err_with(|| {
@@ -691,7 +691,7 @@ fn read_recompile_archive_entries(
         if Path::new(entry.name()).extension() != Some(OsStr::new("class")) || entry.is_dir() {
             continue;
         }
-        super::promotion::validate_relative_path(entry.name())?;
+        super::checked_path::validate_relative_path(entry.name())?;
         ensure!(
             archived.len() < MAX_RECOMPILE_CLASSES,
             "Too many recompile classes"
@@ -756,7 +756,7 @@ fn verified_recompile_classes(
             let path = entry.path();
             let metadata = fs::symlink_metadata(&path)?;
             ensure!(
-                !super::candidate_lock::is_reparse(&metadata),
+                !super::checked_path::is_reparse(&metadata),
                 "Recompile class tree contains a reparse point"
             );
             if metadata.is_dir() {
@@ -777,7 +777,7 @@ fn verified_recompile_classes(
                 })
                 .collect::<Result<Vec<_>>>()?
                 .join("/");
-            super::promotion::validate_relative_path(&name)?;
+            super::checked_path::validate_relative_path(&name)?;
             ensure!(
                 Path::new(&name).extension() == Some(OsStr::new("class")),
                 "Unexpected recompile class-tree file"
@@ -858,7 +858,7 @@ fn create_overridden_root(derived_root: &Path, token: &str) -> Result<(PathBuf, 
                 .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_'),
         "Unsafe NFRT invocation token"
     );
-    let checked = super::candidate_lock::checked_directory(derived_root)?;
+    let checked = super::checked_path::checked_directory(derived_root)?;
     ensure!(
         dunce::simplified(&checked).as_os_str() == derived_root.as_os_str(),
         "Derived NFRT root has an aliased spelling"

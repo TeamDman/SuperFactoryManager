@@ -4,7 +4,7 @@ use crate::jar_build::engine::SourceBuildProvenance;
 use crate::jar_build::engine::SourceBuildSystem;
 use crate::jar_build::engine::SourceGitProvenance;
 use crate::jar_build::hash::ContentHash;
-use crate::source_projection::candidate_lock::checked_file;
+use crate::source_projection::checked_path::checked_file;
 use eyre::ensure;
 use facet::Facet;
 use sha2::Digest as _;

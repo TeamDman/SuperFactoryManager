@@ -19,7 +19,7 @@ impl CacheMigrateNeoformArgs {
         cancel: &CancellationToken,
     ) -> eyre::Result<()> {
         use crate::jar_build::migrate_neoform_cache;
-        use crate::source_projection::candidate_lock::checked_directory;
+        use crate::source_projection::checked_path::checked_directory;
         use crate::terminal_output::stdout_line;
 
         let root = checked_directory(&invocation.resolve(&self.cache_root)?)?;

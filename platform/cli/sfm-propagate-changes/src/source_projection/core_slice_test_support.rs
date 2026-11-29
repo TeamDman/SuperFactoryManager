@@ -5,8 +5,8 @@
 
 #![cfg(test)]
 
-use super::candidate_lock::checked_directory;
-use super::candidate_lock::checked_file;
+use super::checked_path::checked_directory;
+use super::checked_path::checked_file;
 use super::context::ProjectionContext;
 use super::core_catalog::CoreCatalog;
 use super::core_features::CoreFeatureDefinition;

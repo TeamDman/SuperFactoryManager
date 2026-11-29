@@ -21,7 +21,7 @@ use crate::source_projection::nfrt_producer_output_receipt::NfrtProducerPlan;
 use crate::source_projection::nfrt_producer_output_receipt::NfrtProducerScope;
 use crate::source_projection::nfrt_producer_output_receipt::SealedNfrtProducerOutput;
 use crate::source_projection::nfrt_project_owner::NfrtProjectOwner;
-use crate::source_projection::promotion::validate_relative_path;
+use crate::source_projection::checked_path::validate_relative_path;
 use crate::source_projection::provenance::sha256;
 use eyre::Result;
 use eyre::ensure;

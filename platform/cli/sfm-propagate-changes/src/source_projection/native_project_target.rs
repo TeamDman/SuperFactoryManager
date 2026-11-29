@@ -7,7 +7,7 @@
 //! release check-only policy and guarded development preparation; do not copy
 //! that policy here or disguise a projection as a Git branch.
 
-use super::candidate_lock::checked_directory;
+use super::checked_path::checked_directory;
 use super::catalog_owned_project::CatalogOwnedProject;
 use super::catalog_owned_project::collect_catalog_project;
 use super::projection_environment::ProjectionEnvironment;

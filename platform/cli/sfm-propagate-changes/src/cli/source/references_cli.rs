@@ -3,7 +3,7 @@ use crate::cli::output::CliOutput;
 use crate::source_comparison::file_reference_query::FileReferenceQuery;
 use crate::source_comparison::input::ComparisonInput;
 use crate::source_comparison::snapshot as source_comparison_snapshot;
-use crate::source_projection::promotion::validate_relative_path;
+use crate::source_projection::checked_path::validate_relative_path;
 use facet::Facet;
 use figue::{self as args};
 use std::fs::File;

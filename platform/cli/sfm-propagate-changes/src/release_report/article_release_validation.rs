@@ -4,7 +4,7 @@ use super::article_release_class_receipt::ArticleReleaseClassReceipt;
 use super::article_release_delivery::ArticleReleaseDelivery;
 use super::document::ReleaseReportDocument;
 use super::jar_pair::ReleaseReportJarPair;
-use crate::source_projection::candidate_lock::is_reparse;
+use crate::source_projection::checked_path::is_reparse;
 use eyre::Result;
 use eyre::WrapErr as _;
 use eyre::ensure;

@@ -11,10 +11,6 @@ use crate::cli::legacy_release_admission::LegacyReleaseAdmission;
 use crate::cli::modrinth::ModrinthArgs;
 use crate::cli::modrinth::ModrinthCommand;
 use crate::cli::output::CliOutput;
-use crate::cli::source::LegacySourceArgs;
-use crate::cli::source::LegacySourceCommand;
-use crate::cli::source::SourceArgs;
-use crate::cli::source::SourceCommand;
 use crate::logging::LoggingConfig;
 use crate::paths::InvocationDirectory;
 use facet::Facet;
@@ -47,24 +43,7 @@ impl Cli {
         invocation_dir: &InvocationDirectory<'_>,
         homes: &InvocationHomes,
     ) -> eyre::Result<LoggingConfig> {
-        if self.defers_file_logging() {
-            self.global_args
-                .logging_config_with_default_file(invocation_dir, homes, false)
-        } else {
-            self.global_args.logging_config(invocation_dir, homes)
-        }
-    }
-
-    // Candidate-only staging must validate its checkout before any file write.
-    pub(crate) fn defers_file_logging(&self) -> bool {
-        matches!(
-            &self.command,
-            Command::Source(SourceArgs {
-                command: SourceCommand::Legacy(LegacySourceArgs {
-                    command: LegacySourceCommand::FrozenPresetStage(_),
-                }),
-            })
-        )
+        self.global_args.logging_config(invocation_dir, homes)
     }
 
     /// Invoke with an explicit base directory for relative command arguments.
@@ -102,16 +81,12 @@ pub enum Command {
     Build(super::check_everything::CheckEverythingArgs),
     /// Run selected validation stages across catalog projections and record their results.
     Matrix(super::check_everything::CheckEverythingArgs),
-    /// Run arbitrary gradle task(s) for each worktree in strict sequence
-    Gradle(super::gradle::GradleArgs),
     /// Client instance tracking and management commands
     Client(super::client::ClientArgs),
     /// Build Linux container images from verified inputs.
     Container(super::container::ContainerArgs),
     /// Server instance tracking and management commands
     Server(super::server::ServerArgs),
-    /// Git operation commands across all worktrees
-    Git(super::git::GitArgs),
     /// Legacy GitHub releases; catalog preparation uses `source release plan`.
     Github(super::github::GithubArgs),
     /// Home directory related commands
@@ -184,13 +159,11 @@ impl Command {
             Command::Build(args) => {
                 args.invoke_build_in(&cancellation_token, invocation_dir, homes)
             }
-            Command::Gradle(args) => legacy_output(args.invoke(invocation_dir, homes)),
             Command::Client(args) => legacy_output(args.invoke(homes)),
             Command::Container(args) => args.invoke_in(&cancellation_token, invocation_dir, homes),
             Command::Server(args) => {
                 legacy_output(args.invoke(homes.host(), homes.app_home(), homes.search_path()))
             }
-            Command::Git(args) => legacy_output(args.invoke(homes.app_home())),
             Command::Github(args) => {
                 legacy_output(args.invoke(homes.app_home(), homes.github_notes_directory()?))
             }

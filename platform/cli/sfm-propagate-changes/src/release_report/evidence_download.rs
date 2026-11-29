@@ -84,7 +84,7 @@ fn append_delivery_receipts(
     );
     let mut identities = BTreeSet::new();
     for (artifact, pair) in delivery.artifacts.iter().zip(&doc.jars) {
-        source_projection::promotion::validate_relative_path(&artifact.id)?;
+        source_projection::checked_path::validate_relative_path(&artifact.id)?;
         ensure!(
             artifact.id == pair.id && identities.insert(&artifact.id),
             "duplicate or mismatched receipt artifact identity"
@@ -122,8 +122,8 @@ fn append_delivery_receipts(
 }
 
 fn delivery_receipt(path: &str, expected: &str) -> Result<Vec<u8>> {
-    use crate::source_projection::candidate_lock::checked_directory;
-    use crate::source_projection::candidate_lock::checked_file;
+    use crate::source_projection::checked_path::checked_directory;
+    use crate::source_projection::checked_path::checked_file;
 
     ensure!(
         expected.len() == 64

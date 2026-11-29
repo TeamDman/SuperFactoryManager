@@ -8,9 +8,9 @@
 use super::local_dependency_cache::lease_ancestors;
 use super::local_dependency_cache::open_read;
 use crate::file_identity::file_identity;
-use crate::source_projection::candidate_lock::checked_directory;
-use crate::source_projection::candidate_lock::checked_file;
-use crate::source_projection::promotion::validate_relative_path;
+use crate::source_projection::checked_path::checked_directory;
+use crate::source_projection::checked_path::checked_file;
+use crate::source_projection::checked_path::validate_relative_path;
 use eyre::Result;
 use eyre::ensure;
 use facet::Facet;

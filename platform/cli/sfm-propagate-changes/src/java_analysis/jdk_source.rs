@@ -1024,7 +1024,7 @@ fn published_jdk_source_tree(path: &Path) -> eyre::Result<bool> {
         Ok(metadata) => {
             eyre::ensure!(
                 metadata.is_dir()
-                    && !crate::source_projection::candidate_lock::is_reparse(&metadata),
+                    && !crate::source_projection::checked_path::is_reparse(&metadata),
                 "JDK source tree is not a regular directory: {}",
                 path.display()
             );
@@ -1317,7 +1317,7 @@ mod tests {
         let project_root = temporary.path().join("generated-project");
         std::fs::create_dir_all(&project_root).expect("project root");
         let v3 = crate::toolchain_lockfile_schema::read_current(include_str!(
-            "../../../../minecraft/sfm-toolchain.lock.json"
+            "../../tests/fixtures/sample-v4-sfm-toolchain.lock.json"
         ))
         .expect("checked-in lockfile's v3 dependency view");
         let encoded = facet_json::to_string(&v3).expect("v3 lockfile JSON");
@@ -1410,7 +1410,7 @@ mod tests {
         std::fs::create_dir_all(selected_home.join("lib")).expect("selected JDK lib");
         std::fs::write(
             project_root.join("sfm-toolchain.lock.json"),
-            include_str!("../../../../minecraft/sfm-toolchain.lock.json"),
+            include_str!("../../tests/fixtures/sample-v4-sfm-toolchain.lock.json"),
         )
         .expect("pinned project lockfile");
         write_string_source_zip(&selected_home);
@@ -1450,7 +1450,7 @@ mod tests {
         std::fs::create_dir_all(&project_root).expect("project root");
         std::fs::write(
             project_root.join("sfm-toolchain.lock.json"),
-            include_str!("../../../../minecraft/sfm-toolchain.lock.json"),
+            include_str!("../../tests/fixtures/sample-v4-sfm-toolchain.lock.json"),
         )
         .expect("pinned project lockfile");
 

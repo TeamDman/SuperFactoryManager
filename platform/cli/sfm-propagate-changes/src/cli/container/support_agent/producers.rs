@@ -2,7 +2,7 @@ use super::super::guest_io::json;
 use crate::jar_build::{SourceBuildProvenance, SourceGitProvenance};
 use crate::jar_build::hash::ContentHash;
 use crate::jar_build::source_build_receipt::{self,RECEIPT_KEY};
-use crate::source_projection::candidate_lock::checked_file;
+use crate::source_projection::checked_path::checked_file;
 use eyre::{ensure,eyre,Result};
 use facet::Facet;
 use std::collections::BTreeMap;

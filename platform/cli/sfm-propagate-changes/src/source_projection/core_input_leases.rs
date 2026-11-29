@@ -4,7 +4,7 @@
 //! write-access reparse mutation until the snapshot is dropped. Children still
 //! acquire fresh bytes through no-follow leaf opens. No timestamps are reused.
 
-use super::promotion::validate_relative_path;
+use super::checked_path::validate_relative_path;
 use eyre::Result;
 use eyre::WrapErr;
 use eyre::ensure;

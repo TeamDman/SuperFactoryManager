@@ -1,6 +1,6 @@
 use super::{CONTROL, ENTRYPOINT, JDK, RuntimeFile, RuntimeManifest, project_dir, validate_environment};
 use crate::cancellation::CancellationToken;
-use crate::source_projection::candidate_lock::checked_directory;
+use crate::source_projection::checked_path::checked_directory;
 use crate::source_projection::core_catalog::read_bounded_input;
 use eyre::{OptionExt as _, Result, WrapErr as _, ensure};
 use facet::Facet;

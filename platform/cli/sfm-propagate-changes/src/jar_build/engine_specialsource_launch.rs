@@ -185,7 +185,7 @@ fn specialsource_dependency_arguments(
 }
 
 fn create_specialsource_diagnostic_directory(root: &Path, directory: &Path) -> eyre::Result<()> {
-    source_projection::candidate_lock::checked_directory(root)?;
+    source_projection::checked_path::checked_directory(root)?;
     let relative = directory
         .strip_prefix(root)
         .wrap_err("reviewed SpecialSource diagnostic directory is outside its original cache")?;
@@ -206,7 +206,7 @@ fn create_specialsource_diagnostic_directory(root: &Path, directory: &Path) -> e
             }
             Err(error) => return Err(error.into()),
         }
-        source_projection::candidate_lock::checked_directory(&current)?;
+        source_projection::checked_path::checked_directory(&current)?;
     }
     Ok(())
 }
@@ -226,7 +226,7 @@ impl ReviewedSpecialSourceFile {
         let parent = path
             .parent()
             .ok_or_else(|| eyre::eyre!("reviewed SpecialSource input lacks a parent"))?;
-        source_projection::candidate_lock::checked_directory(parent)?;
+        source_projection::checked_path::checked_directory(parent)?;
         require_named_regular_file(path, &fs::symlink_metadata(path)?)?;
         let mut held = File::open(path)?;
         let before = held.metadata()?;
@@ -307,7 +307,7 @@ impl RetainedSpecialSourceScratch {
             specialsource_path_utf16_units(root)? + 32 < SPECIALSOURCE_LAUNCH_CWD_LIMIT,
             "reviewed SpecialSource temp root cannot provide a bounded short cwd"
         );
-        source_projection::candidate_lock::checked_directory(root)?;
+        source_projection::checked_path::checked_directory(root)?;
         let owner = tempfile::Builder::new()
             .prefix("sfm-ss-")
             .tempdir_in(root)?;
@@ -319,7 +319,7 @@ impl RetainedSpecialSourceScratch {
             specialsource_path_utf16_units(&path)? < SPECIALSOURCE_LAUNCH_CWD_LIMIT,
             "reviewed SpecialSource created scratch exceeds the cwd bound; retained for inspection"
         );
-        source_projection::candidate_lock::checked_directory(&path)?;
+        source_projection::checked_path::checked_directory(&path)?;
         let held = open_specialsource_directory(&path)?;
         let identity = file_identity::file_identity(&held)?;
         let scratch = Self {
@@ -332,7 +332,7 @@ impl RetainedSpecialSourceScratch {
     }
 
     fn recheck_empty(&self) -> eyre::Result<()> {
-        source_projection::candidate_lock::checked_directory(&self.path)?;
+        source_projection::checked_path::checked_directory(&self.path)?;
         let current = open_specialsource_directory(&self.path)?;
         eyre::ensure!(
             file_identity::file_identity(&self.held)? == self.identity
@@ -410,7 +410,7 @@ impl SpecialSourceLaunchReceipt {
         // tempfile::keep uses a direct Win32 attribute call; retain the
         // checked extended-length spelling for filesystem operations only.
         let directory =
-            source_projection::candidate_lock::checked_directory(Path::new(&self.diagnostic_cwd))?;
+            source_projection::checked_path::checked_directory(Path::new(&self.diagnostic_cwd))?;
         let owner = tempfile::Builder::new()
             .prefix("sfm-specialsource-launch-")
             .suffix(".json")

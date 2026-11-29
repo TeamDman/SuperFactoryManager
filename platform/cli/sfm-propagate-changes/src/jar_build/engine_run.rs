@@ -3700,7 +3700,7 @@ fn clean_gametest_server_world(session_dir: &Path, working_dir: &Path) -> eyre::
     if world_dir.exists() {
         let metadata = fs::symlink_metadata(&world_dir)?;
         eyre::ensure!(
-            metadata.is_dir() && !source_projection::candidate_lock::is_reparse(&metadata),
+            metadata.is_dir() && !source_projection::checked_path::is_reparse(&metadata),
             "Refusing to clean linked or non-directory game-test world: {}",
             world_dir.display()
         );
@@ -7678,10 +7678,10 @@ fn checked_launch_input(path: &Path) -> eyre::Result<PathBuf> {
     let parent = path
         .parent()
         .ok_or_else(|| eyre::eyre!("launch input has no parent"))?;
-    source_projection::candidate_lock::checked_directory(parent)?;
+    source_projection::checked_path::checked_directory(parent)?;
     let metadata = fs::symlink_metadata(path)?;
     eyre::ensure!(
-        !source_projection::candidate_lock::is_reparse(&metadata)
+        !source_projection::checked_path::is_reparse(&metadata)
             && (metadata.is_dir() || metadata.is_file()),
         "launch input is a link or nonregular path"
     );
@@ -7800,7 +7800,7 @@ fn open_launch_input(source: &Path) -> eyre::Result<File> {
     let file = options.open(source)?;
     let metadata = file.metadata()?;
     eyre::ensure!(
-        metadata.is_file() && !source_projection::candidate_lock::is_reparse(&metadata),
+        metadata.is_file() && !source_projection::checked_path::is_reparse(&metadata),
         "launch input is not a regular non-reparse file"
     );
     Ok(file)
@@ -8182,7 +8182,7 @@ fn prepare_minecraft_assets(context: &ExecutionContext<'_>) -> eyre::Result<Mine
         sha1: index_sha1,
         size: index_size,
     } = asset_index;
-    source_projection::promotion::validate_relative_path(&index_id)?;
+    source_projection::checked_path::validate_relative_path(&index_id)?;
     eyre::ensure!(
         !index_id.contains('/'),
         "Asset index id must be one component"

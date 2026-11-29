@@ -207,7 +207,7 @@ fn permits_dirty(allow: &Option<Option<String>>, path: &str) -> bool {
 
 fn dirty_paths(repo: &Path, roots: &[String]) -> Result<BTreeSet<String>> {
     let repository =
-        super::named_root::policy_repository(&super::candidate_lock::checked_directory(repo)?)?;
+        super::named_root::policy_repository(&super::checked_path::checked_directory(repo)?)?;
     let changes = crate::git_read::working_tree_status_interruptible(
         &repository,
         gix::status::UntrackedFiles::Files,

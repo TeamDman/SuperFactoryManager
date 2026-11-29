@@ -8,7 +8,7 @@
 use super::super::build_snapshot_receipt as snapshot;
 use super::CancellationToken;
 use crate::file_identity;
-use crate::source_projection::candidate_lock::checked_directory;
+use crate::source_projection::checked_path::checked_directory;
 #[cfg(windows)]
 use crate::source_projection::core_input_leases::DirectoryLeases;
 use eyre::Result;

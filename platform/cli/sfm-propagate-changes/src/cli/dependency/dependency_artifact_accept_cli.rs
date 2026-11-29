@@ -286,7 +286,7 @@ mod tests {
     fn accept_preserves_v4_and_only_updates_selected_artifact_evidence() {
         let directory = tempfile::tempdir().expect("temp directory");
         let cache_home = CacheHome(directory.path().join("isolated-cache"));
-        let fixture = include_str!("../../../../../minecraft/sfm-toolchain.lock.json");
+        let fixture = include_str!("../../../tests/fixtures/sample-v4-sfm-toolchain.lock.json");
         let mut before = parse_document(fixture)
             .expect("real schema-v4 lock fixture")
             .into_v4();

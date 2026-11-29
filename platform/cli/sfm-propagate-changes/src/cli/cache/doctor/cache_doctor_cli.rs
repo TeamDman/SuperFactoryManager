@@ -29,7 +29,7 @@ impl CacheDoctorArgs {
         use crate::jar_build::doctor_neoform_cache;
         #[cfg(windows)]
         use crate::jar_build::engine::audit_forge_cache;
-        use crate::source_projection::candidate_lock::checked_directory;
+        use crate::source_projection::checked_path::checked_directory;
         use crate::terminal_output::stdout_line;
         use eyre::ensure;
 

@@ -1,6 +1,6 @@
 //! Compare generated outputs and detect omitted or stale files in one directory walk.
 #[cfg(windows)]
-use super::candidate_lock::is_reparse;
+use super::checked_path::is_reparse;
 use super::core_file_inventory::CoreFileInventory;
 use super::core_inputs::open_nofollow;
 use super::sync::has_generated_banner;

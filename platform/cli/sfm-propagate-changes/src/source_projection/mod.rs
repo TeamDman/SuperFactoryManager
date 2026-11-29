@@ -3,10 +3,10 @@
 //! SFM directives select source lines and files from the projection's declared
 //! context. Ordinary source text retains its bytes and line endings.
 
-pub mod candidate_lock;
 pub mod catalog_owned_project;
 pub(crate) mod catalog_project_metadata;
 pub mod catalog_release;
+pub(crate) mod checked_path;
 pub mod context;
 pub mod core_catalog;
 pub mod core_features;
@@ -16,14 +16,9 @@ pub mod core_file_inventory;
 pub(crate) mod core_input_leases;
 pub mod core_inputs;
 pub mod core_network_layout;
-pub mod development_baseline;
-pub mod development_fixtures;
-pub mod development_gradle;
 pub(crate) mod development_nfrt_dependencies;
 mod directive_scanner;
 mod feature_definitions_document;
-pub mod frozen_authoring;
-pub mod frozen_release;
 pub mod inputs;
 mod json_patch;
 pub mod localization_audit;
@@ -43,15 +38,11 @@ pub(crate) mod nfrt_producer_output_receipt;
 pub(crate) mod nfrt_project_owner;
 #[cfg(any(windows, target_os = "linux"))]
 pub(crate) mod nfrt_tool_sdk;
-pub mod oracle;
-pub mod oracle_checkout;
+mod oracle_binding;
+pub(crate) mod oracle_bindings;
 pub mod oracle_compare;
-pub mod oracle_draft;
 pub mod oracle_git;
-pub mod oracle_index;
-pub mod oracle_seed;
 pub(crate) mod preparation_progress;
-pub mod project_layout;
 pub(crate) mod projection_check_result;
 pub mod projection_definition;
 pub mod projection_definitions;
@@ -68,18 +59,13 @@ pub(crate) mod verify_matrix;
 pub use projection_name::ProjectionName;
 pub(crate) mod projection_pattern;
 pub(crate) mod projections_document;
-pub mod promotion;
 pub mod provenance;
 #[cfg(test)]
 mod reference_annotation_tests;
 pub mod reference_annotations;
 pub mod reference_associations;
 pub mod registry_metadata;
-pub mod release_apply;
-pub mod release_baseline;
 pub mod release_jar_absence;
-pub mod release_resources;
-pub mod release_version;
 pub mod selection;
 pub mod sfm_projection_feature_registry;
 pub mod sfm_repo_path;

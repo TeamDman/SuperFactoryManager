@@ -3,7 +3,7 @@ use super::request::ComparisonRequest;
 use crate::cancellation::CancellationToken;
 use crate::release_report;
 use crate::source_projection;
-use crate::source_projection::candidate_lock::checked_directory;
+use crate::source_projection::checked_path::checked_directory;
 use eyre::Result;
 use eyre::ensure;
 use std::fs;
@@ -24,7 +24,7 @@ pub fn prepare(
         .file_name()
         .and_then(|name| name.to_str())
         .ok_or_else(|| eyre::eyre!("comparison output needs a directory name"))?;
-    source_projection::promotion::validate_relative_path(name)?;
+    source_projection::checked_path::validate_relative_path(name)?;
     let parent = checked_directory(
         output
             .parent()

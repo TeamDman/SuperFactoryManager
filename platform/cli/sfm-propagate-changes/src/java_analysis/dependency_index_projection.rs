@@ -956,7 +956,7 @@ mod tests {
     fn synthetic_unpinned_lockfile() -> &'static str {
         static INPUT: LazyLock<String> = LazyLock::new(|| {
             let mut lockfile: ArtifactLockfileV4 = facet_json::from_str(include_str!(
-                "../../../../minecraft/sfm-toolchain.lock.json"
+                "../../tests/fixtures/sample-v4-sfm-toolchain.lock.json"
             ))
             .expect("checked-in v4 lockfile should parse");
             lockfile.jdk_pins = None;

@@ -4,14 +4,14 @@
 //! arbitrary output-root argument. Historical imports remain comparison tools,
 //! not production inputs to this collector.
 
-use super::source_cli::GradleRunOptions;
-use super::source_cli::development_mod_version;
-use super::source_cli::game_test_exit_override;
-use super::source_cli::gradle_property;
-use super::source_cli::report_build_artifacts;
-use super::source_cli::run_project_gradle;
-use super::source_cli::validate_gradle_profile;
-use super::source_cli::validate_gradle_task;
+use super::core_project_gradle::GradleRunOptions;
+use super::core_project_gradle::development_mod_version;
+use super::core_project_gradle::game_test_exit_override;
+use super::core_project_gradle::gradle_property;
+use super::core_project_gradle::report_build_artifacts;
+use super::core_project_gradle::run_project_gradle;
+use super::core_project_gradle::validate_gradle_profile;
+use super::core_project_gradle::validate_gradle_task;
 use crate::cancellation::CancellationToken;
 use crate::cli::InvocationHomes;
 use crate::cli::output::CliOutput;
@@ -31,8 +31,8 @@ use crate::jdk::resolve_exact_java_for_minecraft_dir;
 #[cfg(test)]
 use crate::paths::AppHome;
 use crate::paths::CacheHome;
-use crate::source_projection::candidate_lock::checked_directory;
-use crate::source_projection::candidate_lock::checked_file;
+use crate::source_projection::checked_path::checked_directory;
+use crate::source_projection::checked_path::checked_file;
 use crate::source_projection::catalog_owned_project::CatalogOwnedProject;
 use crate::source_projection::catalog_owned_project::CollectedCatalogProject;
 use crate::source_projection::catalog_owned_project::collect_catalog_project_from_metadata;

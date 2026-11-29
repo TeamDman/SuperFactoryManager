@@ -887,12 +887,12 @@ impl Resolver {
         let relative = portable
             .strip_prefix("$sfm-cache/")
             .ok_or_else(|| eyre::eyre!("producer output requires a portable $sfm-cache path"))?;
-        source_projection::promotion::validate_relative_path(relative)?;
+        source_projection::checked_path::validate_relative_path(relative)?;
         let cache = self
             .cache_dir
             .parent()
             .ok_or_else(|| eyre::eyre!("producer cache has no toolchain root"))?;
-        source_projection::candidate_lock::checked_directory(cache)?;
+        source_projection::checked_path::checked_directory(cache)?;
         // A missing locked producer output still has a reviewable path. Check
         // every existing component without creating it; the receipt/closure
         // preflight below decides whether any producer effect is permitted.
@@ -906,7 +906,7 @@ impl Resolver {
             }
             match fs::symlink_metadata(&candidate) {
                 Ok(metadata) => eyre::ensure!(
-                    !source_projection::candidate_lock::is_reparse(&metadata)
+                    !source_projection::checked_path::is_reparse(&metadata)
                         && if index + 1 == parts.len() {
                             metadata.is_file()
                         } else {
@@ -919,7 +919,7 @@ impl Resolver {
             }
         }
         if !missing {
-            return Ok(Some(source_projection::candidate_lock::checked_file(
+            return Ok(Some(source_projection::checked_path::checked_file(
                 cache, relative,
             )?));
         }

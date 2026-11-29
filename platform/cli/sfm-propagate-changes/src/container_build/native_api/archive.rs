@@ -1,7 +1,7 @@
 use super::super::context_manifest::ContextManifest;
 use crate::cancellation::CancellationToken;
 use crate::source_projection;
-use crate::source_projection::candidate_lock::checked_file;
+use crate::source_projection::checked_path::checked_file;
 use crate::source_projection::provenance::sha256;
 use sha2::Digest as _;
 use std::fs;
@@ -16,7 +16,7 @@ pub(super) fn header(path: &str, size: u64, executable: bool) -> eyre::Result<[u
         bytes[..text.len()].copy_from_slice(text.as_bytes());
         Ok(())
     }
-    source_projection::promotion::validate_relative_path(path)?;
+    source_projection::checked_path::validate_relative_path(path)?;
     let mut block = [0_u8; 512];
     if path.len() <= 100 {
         block[..path.len()].copy_from_slice(path.as_bytes());

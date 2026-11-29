@@ -2,7 +2,7 @@ use super::*;
 use crate::paths::InvocationDirectory;
 use crate::release_report::archive_tree::unpack_entries;
 use crate::release_report::document::ReleaseReportDocument;
-use crate::source_projection::promotion::validate_relative_path;
+use crate::source_projection::checked_path::validate_relative_path;
 use std::fs;
 use std::time::Duration;
 

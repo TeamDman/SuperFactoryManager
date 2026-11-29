@@ -50,7 +50,7 @@ impl ReferenceAssociations {
             );
         }
         for path in self.declarations.keys() {
-            super::promotion::validate_relative_path(path)?;
+            super::checked_path::validate_relative_path(path)?;
         }
         Ok(())
     }

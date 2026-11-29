@@ -1,6 +1,6 @@
-use crate::source_projection::candidate_lock::{checked_directory, checked_file};
+use crate::source_projection::checked_path::{checked_directory, checked_file};
 use crate::source_projection::core_catalog::read_bounded_input;
-use crate::source_projection::promotion::validate_relative_path;
+use crate::source_projection::checked_path::validate_relative_path;
 use eyre::{Result, ensure};
 use facet::Facet;
 use std::collections::BTreeMap;

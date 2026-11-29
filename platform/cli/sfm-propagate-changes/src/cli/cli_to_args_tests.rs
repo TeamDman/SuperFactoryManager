@@ -15,6 +15,18 @@ fn args_to_strings(args: Vec<OsString>) -> Vec<String> {
 }
 
 #[test]
+fn retired_commands_are_rejected() {
+    for args in [
+        &["git", "status"][..],
+        &["gradle", "log", "list"],
+        &["source", "legacy", "import-release", "--repo-root", "."],
+        &["source", "oracle", "status"],
+    ] {
+        assert!(figue::from_slice::<Cli>(args).into_result().is_err(), "{args:?}");
+    }
+}
+
+#[test]
 fn typed_top_level_audit_command_roundtrips() {
     let command = Cli {
         global_args: GlobalArgs::default(),

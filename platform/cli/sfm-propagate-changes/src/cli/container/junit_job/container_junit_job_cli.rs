@@ -2,7 +2,7 @@ use super::super::guest_io::{TARGET, WORK, WorkerSecurity, read, write};
 use crate::cancellation::CancellationToken;
 use crate::cli::InvocationHomes;
 use crate::cli::run::RunTestArgs;
-use crate::source_projection::candidate_lock::checked_file;
+use crate::source_projection::checked_path::checked_file;
 use crate::source_projection::provenance::sha256;
 use eyre::{Result,ensure};
 use facet::Facet;

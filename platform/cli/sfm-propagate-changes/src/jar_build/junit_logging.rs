@@ -1,7 +1,7 @@
 //! Separate mutable JVM logging from immutable historical `JUnit` fixtures.
 use crate::jar_build::build_snapshot_receipt::checked_descendant;
 use crate::jar_build::build_snapshot_receipt::ensure_owned_directory;
-use crate::source_projection::candidate_lock::checked_directory;
+use crate::source_projection::checked_path::checked_directory;
 use crate::source_projection::provenance::sha256;
 use eyre::Result;
 use eyre::ensure;

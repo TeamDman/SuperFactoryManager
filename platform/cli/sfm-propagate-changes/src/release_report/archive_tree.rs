@@ -77,7 +77,7 @@ pub(crate) fn unpack_entries(
             !entry.is_symlink() && !entry.encrypted() && name.len() <= 4096,
             "Unsupported archive entry: {name}"
         );
-        source_projection::promotion::validate_relative_path(name.trim_end_matches('/'))?;
+        source_projection::checked_path::validate_relative_path(name.trim_end_matches('/'))?;
         ensure!(
             !result.contains_key(&name),
             "duplicate archive entry: {name}"

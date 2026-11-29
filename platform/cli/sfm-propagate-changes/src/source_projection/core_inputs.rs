@@ -4,15 +4,14 @@
 //! The catalog supplies the Minecraft version and enabled features for those guards.
 
 use super::PreparedSource;
-use super::candidate_lock::checked_directory;
-use super::candidate_lock::checked_file;
-use super::candidate_lock::is_reparse;
+use super::checked_path::checked_directory;
+use super::checked_path::checked_file;
+use super::checked_path::is_reparse;
 use super::context::ProjectionContext;
 use super::core_file_inventory::CoreFileInventory;
 use super::core_file_inventory::evaluate_file_directives;
 use super::core_network_layout::NETWORK_REGISTRATION_PATH;
 use super::core_network_layout::validate_network_context;
-use super::project_layout::validate_target_project;
 use super::projection_definition::SUPPORTED_TARGETS;
 use super::projection_name::ProjectionName;
 use super::provenance::sha256;
@@ -673,6 +672,69 @@ pub(super) fn validate_collected_project(
         );
     }
     validate_target_project(artifacts, &selection.target_id, &context.minecraft_version)
+}
+
+fn validate_target_project(
+    artifacts: &BTreeMap<String, impl AsRef<[u8]>>,
+    target_id: &str,
+    minecraft_version: &str,
+) -> Result<()> {
+    let properties = artifact_text(artifacts, "gradle.properties")?;
+    let versions: Vec<_> = properties
+        .lines()
+        .filter_map(|line| {
+            let line = line.trim();
+            if line.starts_with('#') || line.starts_with('!') {
+                return None;
+            }
+            let (key, value) = line.split_once('=')?;
+            (key.trim() == "minecraft_version").then(|| value.trim())
+        })
+        .collect();
+    ensure!(
+        versions.len() == 1 && versions[0] == minecraft_version,
+        "target '{target_id}' needs exactly one minecraft_version={minecraft_version} in gradle.properties"
+    );
+
+    let settings = artifact_text(artifacts, "settings.gradle")?;
+    let actual_name = settings.lines().rev().find_map(|line| {
+        let (key, value) = line.trim().split_once('=')?;
+        (key.trim() == "rootProject.name").then(|| value.trim())
+    });
+    let expected_name = format!("sfm-{target_id}");
+    let expected_double = format!("\"{expected_name}\"");
+    let expected_single = format!("'{expected_name}'");
+    ensure!(
+        actual_name == Some(expected_double.as_str())
+            || actual_name == Some(expected_single.as_str()),
+        "target '{target_id}' needs a final literal rootProject.name = \"{expected_name}\" in its settings.gradle overlay"
+    );
+
+    let wrapper = artifact_text(artifacts, "gradle/wrapper/gradle-wrapper.properties")?;
+    let distribution = wrapper.lines().find_map(|line| {
+        let (key, value) = line.split_once('=')?;
+        (key.trim() == "distributionUrl").then(|| value.trim())
+    });
+    ensure!(
+        distribution.is_some_and(|value| {
+            value.contains("gradle-")
+                && value
+                    .rsplit_once('.')
+                    .is_some_and(|(_, extension)| extension.eq_ignore_ascii_case("zip"))
+        }),
+        "target '{target_id}' needs a Gradle wrapper distributionUrl ending in .zip"
+    );
+    Ok(())
+}
+
+fn artifact_text<'a>(
+    artifacts: &'a BTreeMap<String, impl AsRef<[u8]>>,
+    path: &str,
+) -> Result<&'a str> {
+    let artifact = artifacts
+        .get(path)
+        .ok_or_else(|| eyre::eyre!("missing Gradle input '{path}'"))?;
+    from_utf8(artifact.as_ref()).wrap_err_with(|| format!("Gradle input '{path}' is not UTF-8"))
 }
 
 /// The shared single-input renderer. Incremental comparisons must use this

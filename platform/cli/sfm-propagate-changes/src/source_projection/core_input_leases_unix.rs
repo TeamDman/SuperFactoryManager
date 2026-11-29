@@ -1,6 +1,6 @@
 //! Unix invocation ancestry holds. Paths are no-follow and identities are rechecked.
 //! Unix cannot deny rename by another writer; replacement is detected before reuse.
-use super::promotion::validate_relative_path;
+use super::checked_path::validate_relative_path;
 use crate::file_identity::FileIdentity;
 use crate::file_identity::file_identity;
 use eyre::Result;

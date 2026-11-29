@@ -5,7 +5,7 @@ use crate::jdk::host_jbrsdk_platform;
 use crate::jdk::select_jdk_source;
 use crate::jdk_artifact_cache::install_verified_pinned_jbrsdk;
 use crate::jdk_install_control::InstallControl;
-use crate::source_projection::candidate_lock::checked_directory;
+use crate::source_projection::checked_path::checked_directory;
 use crate::source_projection::catalog_owned_project::collect_catalog_project;
 use crate::source_projection::sfm_repo_path::SfmRepoPath;
 use crate::toolchain_lockfile_schema::read_jdk_pins;

@@ -4,7 +4,7 @@ use super::context_manifest::ContextManifest;
 use super::linux_toolchain_lock::LinuxToolchainLock;
 use crate::cancellation::CancellationToken;
 use crate::source_projection;
-use crate::source_projection::candidate_lock::checked_file;
+use crate::source_projection::checked_path::checked_file;
 use eyre::ensure;
 use sha2::Digest as _;
 use sha2::Sha256;

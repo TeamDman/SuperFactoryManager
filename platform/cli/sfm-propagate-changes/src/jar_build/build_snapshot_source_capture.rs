@@ -17,7 +17,7 @@ use super::relative_string;
 use super::write_new;
 use crate::cancellation::CancellationToken;
 use crate::file_identity::file_identity;
-use crate::source_projection::candidate_lock::is_reparse;
+use crate::source_projection::checked_path::is_reparse;
 use crate::source_projection::core_input_leases::DirectoryLeases;
 use crate::source_projection::core_input_leases::MAX_DIRECTORY_LEASES;
 use eyre::Result;

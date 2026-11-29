@@ -1,8 +1,8 @@
 use crate::file_identity::FileIdentity;
 use crate::file_identity::file_identity;
-use crate::source_projection::candidate_lock::checked_directory;
-use crate::source_projection::candidate_lock::checked_file;
-use crate::source_projection::candidate_lock::is_reparse;
+use crate::source_projection::checked_path::checked_directory;
+use crate::source_projection::checked_path::checked_file;
+use crate::source_projection::checked_path::is_reparse;
 #[cfg(windows)]
 use crate::source_projection::core_input_leases::DirectoryLeases;
 use eyre::Result;

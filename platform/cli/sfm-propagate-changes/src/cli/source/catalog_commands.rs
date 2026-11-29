@@ -3,22 +3,16 @@
 use super::catalog_release_args::CatalogReleaseArgs;
 use super::comparison_cli::SourceComparisonArgs;
 use super::core_project_cli::CoreProjectArgs;
-use super::oracle_cli::SourceOracleArgs;
 use super::projection::SourceProjectionArgs;
 use super::projection_catalog_cli::SourceListArgs;
 use super::projection_catalog_cli::SourceRenderArgs;
 use super::projection_catalog_cli::SourceShowArgs;
 use super::release_report_cli::ReleaseReportArgs;
 use super::simplify_cli::SimplifyArgs;
-use super::source_cli::LegacySourceArgs;
 use super::source_trace_cli::SourceTraceArgs;
 use crate::cancellation::CancellationToken;
 use crate::cli::InvocationHomes;
 use crate::cli::output::CliOutput;
-#[cfg(test)]
-use crate::paths::AppHome;
-#[cfg(test)]
-use crate::paths::CacheHome;
 use eyre::Result;
 use facet::Facet;
 use figue::{self as args};
@@ -51,8 +45,6 @@ pub enum SourceCommand {
     Release(CatalogReleaseArgs),
     /// Assemble a local HTML release report from explicit evidence.
     ReleaseReport(ReleaseReportArgs),
-    /// Compare pinned Git oracles with current core-rendered projections.
-    Oracle(SourceOracleArgs),
     /// Generate, check and build projects from the core template tree.
     Project(CoreProjectArgs),
     /// Work with named projections generated from the core template tree.
@@ -67,12 +59,10 @@ pub enum SourceCommand {
     Trace(SourceTraceArgs),
     /// Find whitespace-only candidate regions in manifested Java; never rewrite.
     Simplify(SimplifyArgs),
-    /// Historical snapshot/preset operations for pre-consolidation checkouts.
-    Legacy(LegacySourceArgs),
 }
 
 impl SourceArgs {
-    /// Dispatch current catalog commands or explicitly requested legacy tooling.
+    /// Dispatch catalog commands.
     ///
     /// # Errors
     /// Returns invalid-input, contributor-conflict and command execution errors.
@@ -92,7 +82,6 @@ impl SourceArgs {
             SourceCommand::References(args) => args.invoke(cancellation),
             SourceCommand::ReleaseReport(args) => args.invoke(cancellation),
             SourceCommand::Release(args) => args.invoke_in(cancellation, invocation_dir),
-            SourceCommand::Oracle(args) => args.invoke_in(cancellation, invocation_dir, homes),
             SourceCommand::Project(args) => args.invoke_in(cancellation, invocation_dir, homes),
             SourceCommand::Projection(args) => args.invoke_in(invocation_dir, cancellation),
             SourceCommand::List(args) => args.invoke_in(invocation_dir),
@@ -100,47 +89,6 @@ impl SourceArgs {
             SourceCommand::Render(args) => args.invoke_in(invocation_dir),
             SourceCommand::Trace(args) => args.invoke_in(),
             SourceCommand::Simplify(args) => args.invoke_in(cancellation, invocation_dir),
-            SourceCommand::Legacy(args) => args.invoke_in(cancellation, invocation_dir, homes),
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn legacy_import_cannot_recreate_snapshots_in_catalog_repository() {
-        let temp = tempfile::tempdir().unwrap();
-        std::fs::create_dir_all(temp.path().join("platform/minecraft")).unwrap();
-        std::fs::write(
-            temp.path().join("platform/minecraft/projections.json"),
-            b"{}",
-        )
-        .unwrap();
-        let args = LegacySourceArgs {
-            command: super::super::source_cli::LegacySourceCommand::ImportRelease(
-                super::super::source_cli::SourceImportReleaseArgs {
-                    repo_root: temp.path().to_path_buf(),
-                },
-            ),
-        };
-        let error = args
-            .invoke_in(
-                &CancellationToken::new(),
-                temp.path(),
-                &InvocationHomes::new(
-                    AppHome(temp.path().join("settings")),
-                    Ok(CacheHome(temp.path().join("cache"))),
-                ),
-            )
-            .unwrap_err();
-        assert!(error.to_string().contains("use source project"));
-        assert!(
-            !temp
-                .path()
-                .join("platform/minecraft/release-baselines")
-                .exists()
-        );
     }
 }

@@ -42,9 +42,9 @@ pub(crate) fn execute(
         .output
         .parent()
         .ok_or_else(|| eyre::eyre!("test output needs a parent"))?;
-    source_projection::candidate_lock::checked_directory(parent)?;
+    source_projection::checked_path::checked_directory(parent)?;
     container_build::disk::check(parent, 8 * 1024 * 1024 * 1024)?;
-    let root = source_projection::candidate_lock::checked_directory(&request.context)?;
+    let root = source_projection::checked_path::checked_directory(&request.context)?;
     let raw = source_projection::core_catalog::read_bounded_input(
         &root,
         "context-manifest.json",

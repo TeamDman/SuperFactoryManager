@@ -7,7 +7,7 @@ use crate::paths::CACHE_ROOT_MARKER_CONTENT;
 use crate::paths::CacheHome;
 use crate::source_cache::SourceCacheLayout;
 use crate::source_git::canonical_https_remote;
-use crate::source_projection::candidate_lock::is_reparse;
+use crate::source_projection::checked_path::is_reparse;
 use crate::source_projection::core_catalog::CoreCatalog;
 use crate::source_projection::provenance::sha256;
 use crate::terminal_output::stdout_line;

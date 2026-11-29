@@ -27,7 +27,7 @@ fn adding_mekanism_api_preserves_main_component() {
     let directory = tempfile::tempdir().expect("temp directory");
     let cache_home = CacheHome(directory.path().join("isolated-cache"));
     let mut lockfile = read_current(include_str!(
-        "../../../../../minecraft/sfm-toolchain.lock.json"
+        "../../../tests/fixtures/sample-v4-sfm-toolchain.lock.json"
     ))
     .expect("v3 fixture");
     let mekanism = lockfile

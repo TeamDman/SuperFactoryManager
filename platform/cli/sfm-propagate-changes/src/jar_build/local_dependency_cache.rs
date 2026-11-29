@@ -31,7 +31,7 @@ use crate::artifact_lock::ArtifactLock;
 use crate::cancellation::CancellationToken;
 #[cfg(windows)]
 use crate::file_identity::file_identity;
-use crate::source_projection::candidate_lock::is_reparse;
+use crate::source_projection::checked_path::is_reparse;
 use crate::source_projection::nfrt_producer_output_receipt::NfrtProducerOutputReceipt;
 use eyre::Result;
 use eyre::ensure;

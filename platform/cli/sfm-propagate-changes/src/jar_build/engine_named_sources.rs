@@ -217,7 +217,7 @@ fn named_source_archive_sha256(
         .file_name()
         .and_then(|s| s.to_str())
         .ok_or_else(|| eyre::eyre!("source archive has no filename"))?;
-    let checked = source_projection::candidate_lock::checked_file(parent, leaf)?;
+    let checked = source_projection::checked_path::checked_file(parent, leaf)?;
     let mut file = fs::File::open(checked)?;
     let before = file.metadata()?;
     eyre::ensure!(

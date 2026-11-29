@@ -85,7 +85,7 @@ fn capture_named_package_hash_with_empty(
     empty_mixin: bool,
 ) -> eyre::Result<ContentHash> {
     require_named_jar_path(path)?;
-    source_projection::candidate_lock::checked_directory(
+    source_projection::checked_path::checked_directory(
         path.parent()
             .ok_or_else(|| eyre::eyre!("named Jar generated input has no parent"))?,
     )?;
@@ -221,7 +221,7 @@ impl NamedPackageHeldFile {
             )?));
         }
         require_named_jar_path(path)?;
-        source_projection::candidate_lock::checked_directory(
+        source_projection::checked_path::checked_directory(
             path.parent()
                 .ok_or_else(|| eyre::eyre!("empty mixin mapping has no parent"))?,
         )?;
@@ -317,7 +317,7 @@ impl NamedPackageDiagnosticFile {
             _ => eyre::bail!("unreviewed named Jar diagnostic role"),
         };
         create_specialsource_diagnostic_directory(root, directory)?;
-        let canonical_directory = source_projection::candidate_lock::checked_directory(directory)?;
+        let canonical_directory = source_projection::checked_path::checked_directory(directory)?;
         let owner = tempfile::Builder::new()
             .prefix(prefix)
             .suffix(suffix)
@@ -401,7 +401,7 @@ fn require_named_jar_cache_tree_with_bounds(
     let mut pending = vec![(root.to_path_buf(), 0_usize)];
     let mut entries = 0_usize;
     while let Some((directory, depth)) = pending.pop() {
-        source_projection::candidate_lock::checked_directory(&directory)?;
+        source_projection::checked_path::checked_directory(&directory)?;
         eyre::ensure!(
             depth <= max_depth,
             "named Jar cache tree exceeds depth bound"
@@ -415,7 +415,7 @@ fn require_named_jar_cache_tree_with_bounds(
             let path = entry?.path();
             let metadata = fs::symlink_metadata(&path)?;
             if metadata.is_dir() {
-                source_projection::candidate_lock::checked_directory(&path)?;
+                source_projection::checked_path::checked_directory(&path)?;
                 pending.push((path, depth + 1));
             } else {
                 require_named_regular_file(&path, &metadata)?;
@@ -1324,7 +1324,7 @@ impl NamedPackageLaunchReceipt {
     }
     fn persist(&self) -> eyre::Result<PathBuf> {
         let directory =
-            source_projection::candidate_lock::checked_directory(Path::new(&self.diagnostic_cwd))?;
+            source_projection::checked_path::checked_directory(Path::new(&self.diagnostic_cwd))?;
         let encoded = facet_json::to_string_pretty(self)?;
         eyre::ensure!(
             encoded.len() <= NAMED_JAR_MAX_RECEIPT_BYTES,

@@ -36,7 +36,7 @@ use super::BuildPlan;
 use super::ExecutionContext;
 use super::LoaderToolchainKind;
 use super::project_compilation_cache;
-use crate::source_projection::candidate_lock::checked_directory;
+use crate::source_projection::checked_path::checked_directory;
 use crate::source_projection::core_input_leases::DirectoryLeases;
 use crate::source_projection::core_input_leases::MAX_DIRECTORY_LEASES;
 use at_transport::HeldForgeAtTransport;

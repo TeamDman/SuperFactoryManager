@@ -13,7 +13,7 @@ use crate::jar_build::forge_cache_recipe::forge_slot;
 use crate::jar_build::forge_cache_recipe::remap_fingerprint;
 use crate::jar_build::hash::ContentHash;
 use crate::jar_build::hash::ContentHashAlgorithm;
-use crate::source_projection::candidate_lock::checked_directory;
+use crate::source_projection::checked_path::checked_directory;
 use crate::source_projection::sfm_repo_path::SfmRepoPath;
 use eyre::OptionExt as _;
 use eyre::Result;

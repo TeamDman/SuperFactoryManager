@@ -2,8 +2,8 @@
 use super::build_snapshot_receipt::ensure_owned_directory;
 use super::build_snapshot_receipt::read_bounded;
 use super::json_path::JsonPath;
-use crate::source_projection::candidate_lock::checked_directory;
-use crate::source_projection::candidate_lock::is_reparse;
+use crate::source_projection::checked_path::checked_directory;
+use crate::source_projection::checked_path::is_reparse;
 use eyre::Context;
 use eyre::ensure;
 use facet::Facet;

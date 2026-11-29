@@ -1,5 +1,5 @@
 use super::CatalogReleaseVersion;
-use crate::source_projection::candidate_lock::checked_directory;
+use crate::source_projection::checked_path::checked_directory;
 use crate::source_projection::projection_name::ProjectionName;
 use eyre::Result;
 use std::path::Path;

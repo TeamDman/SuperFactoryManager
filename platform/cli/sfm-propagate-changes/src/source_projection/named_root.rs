@@ -3,7 +3,7 @@
 //! The catalog supplies the exact nested root and environment. Names do not
 //! imply release/dev policy, and no output-root override is accepted here.
 
-use super::candidate_lock::checked_directory;
+use super::checked_path::checked_directory;
 use super::projection_definitions::ProjectionDefinitions;
 use super::projection_environment::ProjectionEnvironment;
 use super::projection_name::ProjectionName;

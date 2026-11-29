@@ -5,7 +5,7 @@
 use super::nfrt_launch_contract::NfrtInputSnapshotExport;
 use super::nfrt_launch_contract::PreparedNfrtInvocationInput;
 use crate::source_projection;
-use crate::source_projection::promotion::validate_relative_path;
+use crate::source_projection::checked_path::validate_relative_path;
 use eyre::Result;
 use eyre::ensure;
 use facet::Facet;

@@ -171,7 +171,7 @@ mod tests {
         )
         .expect("project source");
         let mut lockfile: ArtifactLockfileV4 = facet_json::from_str(include_str!(
-            "../../../../../minecraft/sfm-toolchain.lock.json"
+            "../../../tests/fixtures/sample-v4-sfm-toolchain.lock.json"
         ))
         .expect("checked-in v4 lockfile");
         let pin = &mut lockfile.jdk_pins.as_mut().expect("JDK pin catalog")[0];

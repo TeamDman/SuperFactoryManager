@@ -36,7 +36,7 @@ pub(crate) fn selected(requested: &std::path::Path) -> eyre::Result<PathBuf> {
                 && pin.executable == "/opt/sfm/cargo/bin/sfm",
             "invalid container control artifact receipt"
         );
-        let path = crate::source_projection::candidate_lock::checked_file(
+        let path = crate::source_projection::checked_path::checked_file(
             std::path::Path::new("/opt/sfm"),
             "cargo/bin/sfm",
         )?;

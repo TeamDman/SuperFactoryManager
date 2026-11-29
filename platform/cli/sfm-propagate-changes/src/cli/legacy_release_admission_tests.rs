@@ -35,14 +35,6 @@ fn parse(arguments: &[&str]) -> Result<Cli> {
         .map_err(|error| eyre::eyre!("release admission fixture did not parse: {error:?}"))
 }
 
-#[test]
-fn bulk_branch_commands_are_retired_and_status_remains_available() {
-    for verb in ["merge", "add", "commit", "tag", "push"] {
-        assert!(parse(&["git", verb]).is_err(), "{verb}");
-    }
-    assert!(parse(&["git", "status"]).is_ok());
-}
-
 fn homes(root: &Path) -> InvocationHomes {
     InvocationHomes::new(
         AppHome(root.join("settings")),
@@ -97,7 +89,6 @@ fn every_legacy_release_route_rejects_catalog_cwd_before_configuration_or_select
     assert_eq!(commands.len(), 11);
     for arguments in commands {
         let cli = parse(&arguments)?;
-        assert!(!cli.defers_file_logging());
         let logging = cli.logging_config(&invocation_dir, &homes)?;
         assert_eq!(
             logging.json_log_directory,

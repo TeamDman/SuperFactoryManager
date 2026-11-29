@@ -12,7 +12,7 @@ use crate::jar_build;
 use crate::jar_build::hash::ContentHash;
 use crate::jar_build::hash::ContentHashAlgorithm;
 use crate::source_projection;
-use crate::source_projection::candidate_lock::checked_directory;
+use crate::source_projection::checked_path::checked_directory;
 use crate::source_projection::catalog_owned_project::collect_catalog_project;
 use crate::source_projection::catalog_owned_project::collect_catalog_project_from_metadata;
 use crate::source_projection::catalog_project_metadata::CatalogProjectMetadata;
@@ -452,7 +452,7 @@ fn export_minecraft(
     let id = index
         .id
         .ok_or_else(|| eyre::eyre!("asset index has no exact id"))?;
-    source_projection::promotion::validate_relative_path(&id)?;
+    source_projection::checked_path::validate_relative_path(&id)?;
     ensure!(
         !id.contains('/'),
         "asset index identity must be one component"
@@ -574,7 +574,7 @@ fn export_minecraft(
         let path = artifact
             .path
             .ok_or_else(|| eyre::eyre!("authenticated library has no relative path"))?;
-        source_projection::promotion::validate_relative_path(&path)?;
+        source_projection::checked_path::validate_relative_path(&path)?;
         ensure!(
             Path::new(&path)
                 .extension()
@@ -662,7 +662,7 @@ pub(super) fn validate_contract(
                 .all(|byte| byte.is_ascii_alphanumeric() || b"._-+ ()".contains(&byte)),
         "unsafe Java identity"
     );
-    source_projection::promotion::validate_relative_path(&contract.cli_path)?;
+    source_projection::checked_path::validate_relative_path(&contract.cli_path)?;
     Ok(())
 }
 
@@ -837,7 +837,7 @@ fn export_source_producer(
     }
     let result = (|| {
         let relative = portable_cache_path(artifact)?;
-        let artifact = source_projection::candidate_lock::checked_file(cache, &relative)?;
+        let artifact = source_projection::checked_path::checked_file(cache, &relative)?;
         super::source_producer::verify(cache, &artifact, coordinate, hash, git, build)
     })();
     match result {

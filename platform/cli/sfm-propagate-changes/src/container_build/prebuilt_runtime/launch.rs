@@ -167,7 +167,7 @@ pub(crate) fn launch(request:&LaunchRequest,cancel:&CancellationToken) -> Result
     // A packed session supplies immutable code. Forge owns all first-start configs and worlds.
     for name in ["config","defaultconfigs","saves","world","worlds"] {
         let dir=game.join(name);
-        ensure!(!dir.try_exists()? || fs::read_dir(crate::source_projection::candidate_lock::checked_directory(&dir)?)?.next().is_none(), "expected a fresh disposable game directory: {}",dir.display());
+        ensure!(!dir.try_exists()? || fs::read_dir(crate::source_projection::checked_path::checked_directory(&dir)?)?.next().is_none(), "expected a fresh disposable game directory: {}",dir.display());
     }
     let out=request.work.join("output");
     fs::create_dir(&out).wrap_err("prebuilt runtime needs a fresh output directory")?;

@@ -6,7 +6,7 @@
 //! bytes into immutable memory, rehashes the copies and preserves consumer order.
 //! No caller can turn its receipt into a native execution permit.
 
-use super::promotion::validate_relative_path;
+use super::checked_path::validate_relative_path;
 use super::provenance::sha256;
 use eyre::Result;
 use eyre::ensure;

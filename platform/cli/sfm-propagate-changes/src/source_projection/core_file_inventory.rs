@@ -48,7 +48,7 @@ impl CoreFileInventory {
         let mut inventory = Self::default();
         for relative in paths {
             super::core_inputs::validate_output_path(&relative)?;
-            let path = super::candidate_lock::checked_file(&root, &relative)?;
+            let path = super::checked_path::checked_file(&root, &relative)?;
             let file = super::core_inputs::open_core_file(&path, &relative)?;
             inventory.discover_file(relative, file)?;
         }

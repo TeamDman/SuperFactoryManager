@@ -17,7 +17,10 @@ use crate::modrinth::ModrinthAmendVersionPayload;
 use crate::modrinth::ModrinthCreateVersionPayload;
 use crate::sfm_mod_name::SfmModName;
 use eyre::Result;
+use eyre::ensure;
 use facet::Facet;
+use gix::open::Options;
+use std::fs;
 use std::path::Path;
 
 /// One verified local candidate and offline provider handoffs. This is an
@@ -155,7 +158,7 @@ impl CatalogReleasePreparation {
     }
 
     fn tag_plan(root: &Path, metadata: &CatalogReleasePlan) -> Result<CatalogReleaseTagPlan> {
-        let repository = crate::source_projection::release_baseline::baseline_worktree(root)?;
+        let repository = baseline_worktree(root)?;
         let commit = repository.head_id()?.to_string();
         let name = format!("{}-{}", metadata.mod_version(), metadata.target_id());
         let reference = format!("refs/tags/{name}");
@@ -177,4 +180,24 @@ impl CatalogReleasePreparation {
             created: false,
         })
     }
+}
+
+fn baseline_worktree(root: &Path) -> Result<gix::Repository> {
+    let mut repository = gix::open_opts(
+        root,
+        Options::isolated().config_overrides([
+            "gitoxide.objects.noReplace=true",
+            "gitoxide.objects.allocLimit=134217728",
+        ]),
+    )?;
+    let _ = repository.clear_namespace();
+    repository.objects.ignore_replacements = true;
+    let workdir = repository
+        .workdir()
+        .ok_or_else(|| eyre::eyre!("expected a Git worktree"))?;
+    ensure!(
+        fs::canonicalize(workdir)? == fs::canonicalize(root)?,
+        "expected the Git worktree root"
+    );
+    Ok(repository)
 }

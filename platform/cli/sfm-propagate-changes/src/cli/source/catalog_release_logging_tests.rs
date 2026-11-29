@@ -109,7 +109,6 @@ fn release_plan_logging_worker() -> Result<()> {
         "--expected-mod-version",
         "4.35.0",
     ])?;
-    assert!(!cli.defers_file_logging());
     let logging = cli.logging_config(&invocation_dir, &homes)?;
     assert_eq!(
         logging.json_log_directory,
@@ -229,7 +228,6 @@ fn release_plan_keeps_explicit_file_logging() -> Result<()> {
         "--expected-mod-version",
         "4.35.0",
     ])?;
-    assert!(!cli.defers_file_logging());
     let logging = cli.logging_config(&invocation_dir, &homes)?;
     assert_eq!(logging.json_log_path.as_ref(), Some(&destination));
     assert!(logging.json_log_directory.is_none());

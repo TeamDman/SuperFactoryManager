@@ -1,6 +1,6 @@
 use crate::source_projection;
-use crate::source_projection::candidate_lock::checked_directory;
-use crate::source_projection::candidate_lock::checked_file;
+use crate::source_projection::checked_path::checked_directory;
+use crate::source_projection::checked_path::checked_file;
 use sha2::Digest as _;
 use std::fs;
 use std::io;
@@ -48,7 +48,7 @@ fn publish(
     digest: &str,
     write: impl FnOnce(&mut fs::File) -> eyre::Result<()>,
 ) -> eyre::Result<()> {
-    source_projection::promotion::validate_relative_path(relative)?;
+    source_projection::checked_path::validate_relative_path(relative)?;
     let root = directory(stage)?;
     let name = digest
         .strip_prefix("sha256:")

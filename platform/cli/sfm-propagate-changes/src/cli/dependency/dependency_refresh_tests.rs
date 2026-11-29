@@ -23,7 +23,7 @@ impl ArtifactFetcher for FixtureFetcher {
 fn targeted_refresh_updates_only_cc_tweaked_in_injected_cache() {
     let directory = tempfile::tempdir().expect("temp directory");
     let cache_home = CacheHome(directory.path().join("isolated-cache"));
-    let input = include_str!("../../../../../minecraft/sfm-toolchain.lock.json");
+    let input = include_str!("../../../tests/fixtures/sample-v4-sfm-toolchain.lock.json");
     let lockfile = read_current(input).expect("v3 fixture");
     let cc = lockfile
         .dependencies
@@ -151,7 +151,7 @@ fn curseforge_refresh_candidate_retains_exact_project_and_file() {
 
 fn fixture() -> (DependencyInventory, tempfile::TempDir) {
     let directory = tempfile::tempdir().expect("temp directory");
-    let input = include_str!("../../../../../minecraft/sfm-toolchain.lock.json");
+    let input = include_str!("../../../tests/fixtures/sample-v4-sfm-toolchain.lock.json");
     let lockfile_path = directory.path().join("sfm-toolchain.lock.json");
     std::fs::write(&lockfile_path, input).expect("fixture lockfile");
     (

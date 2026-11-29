@@ -252,7 +252,7 @@ impl OwnedSessionInputs {
         for (path, (size, _)) in &self.files {
             let metadata = fs::symlink_metadata(path)?;
             ensure!(
-                metadata.is_file() && !source_projection::candidate_lock::is_reparse(&metadata),
+                metadata.is_file() && !source_projection::checked_path::is_reparse(&metadata),
                 "owned GameTest input became a link or non-file"
             );
             fs::remove_file(path)?;
@@ -301,7 +301,7 @@ impl OwnedSessionInputs {
                 super::build_snapshot_receipt::checked_descendant(&self.session_dir, path)?;
                 let metadata = fs::symlink_metadata(path)?;
                 ensure!(
-                    !source_projection::candidate_lock::is_reparse(&metadata),
+                    !source_projection::checked_path::is_reparse(&metadata),
                     "owned GameTest input contains a link or reparse point"
                 );
                 if metadata.is_dir() {

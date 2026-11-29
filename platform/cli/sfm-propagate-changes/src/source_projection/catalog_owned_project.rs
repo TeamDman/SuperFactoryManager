@@ -6,9 +6,9 @@
 //! the guarded sync transaction; release ownership stays check-only. No build,
 //! cache, JDK or acquisition capability is returned. Historical files are never read.
 
-use super::candidate_lock::checked_directory;
+use super::checked_path::checked_directory;
 #[cfg(not(windows))]
-use super::candidate_lock::checked_file;
+use super::checked_path::checked_file;
 use super::catalog_project_metadata::CatalogProjectMetadata;
 use super::context::ProjectionContext;
 use super::core_catalog::CoreCatalog;
@@ -1162,7 +1162,7 @@ fn inspect_generated_sources(
         }
         let metadata = entry.metadata()?;
         ensure!(
-            !super::candidate_lock::is_reparse(&metadata),
+            !super::checked_path::is_reparse(&metadata),
             "catalog source input is a reparse point: {relative}"
         );
         if !metadata.is_dir() {
@@ -1337,7 +1337,7 @@ fn read_prepared_catalog_input(path: &Path, relative: &str, limit: u64) -> Resul
 fn read_catalog_file(file: &fs::File, relative: &str, limit: u64) -> Result<Vec<u8>> {
     let metadata = file.metadata()?;
     ensure!(
-        metadata.is_file() && !super::candidate_lock::is_reparse(&metadata),
+        metadata.is_file() && !super::checked_path::is_reparse(&metadata),
         "catalog-owned input is a reparse point or non-file: {relative}"
     );
     ensure!(

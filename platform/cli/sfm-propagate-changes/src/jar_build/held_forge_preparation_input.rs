@@ -17,7 +17,7 @@ use super::ForgePreparationCapture;
 use super::ForgePreparationInputRequest;
 use crate::cancellation::CancellationToken;
 use crate::file_identity::FileIdentity;
-use crate::source_projection::candidate_lock::is_reparse;
+use crate::source_projection::checked_path::is_reparse;
 use crate::source_projection::core_input_leases::DirectoryLeases;
 use eyre::Result;
 use eyre::ensure;

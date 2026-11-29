@@ -14,7 +14,7 @@ use crate::source_projection::core_inputs::authored_input_path;
 use crate::source_projection::core_inputs::render_core_input;
 use crate::source_projection::core_inputs::select_core_inputs;
 use crate::source_projection::projection_definitions::CATALOG_PATH;
-use crate::source_projection::promotion::validate_relative_path;
+use crate::source_projection::checked_path::validate_relative_path;
 use crate::source_projection::provenance::sha256;
 use crate::source_projection::render_java_source;
 use eyre::Result;

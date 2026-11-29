@@ -4,7 +4,7 @@ use super::local_dependency_key::LocalDependencyKey;
 use super::local_dependency_key::StoredProducer;
 use super::nfrt_launch_contract::PreparedNfrtInvocationInput;
 use crate::source_projection::nfrt_producer_output_receipt::NfrtProducerOutputReceipt;
-use crate::source_projection::promotion::validate_relative_path;
+use crate::source_projection::checked_path::validate_relative_path;
 use crate::source_projection::provenance::sha256;
 use eyre::Result;
 use eyre::ensure;

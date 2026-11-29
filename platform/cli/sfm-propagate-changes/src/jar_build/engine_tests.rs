@@ -1639,7 +1639,7 @@ fn bundled_dependency(
 #[test]
 fn v3_dependency_projection_preserves_semantic_treatment_and_scope() {
     let lockfile = crate::toolchain_lockfile_schema::read_current(include_str!(
-        "../../../../minecraft/sfm-toolchain.lock.json"
+        "../../tests/fixtures/sample-v4-sfm-toolchain.lock.json"
     ))
     .expect("v3 fixture");
     let projected = super::project_v3_dependencies(&lockfile).expect("v3 projection");
@@ -2880,7 +2880,7 @@ fn cached_artifact_repairs_source_build_provenance_from_the_lock() {
 
 #[test]
 fn artifact_refresh_preserves_v4_features_and_profiles() {
-    let input = include_str!("../../../../minecraft/sfm-toolchain.lock.json");
+    let input = include_str!("../../tests/fixtures/sample-v4-sfm-toolchain.lock.json");
     let before = crate::toolchain_lockfile_schema::parse_document(input)
         .expect("checked-in v4 lockfile")
         .into_v4();
@@ -3633,7 +3633,7 @@ fn artifact_audit_reads_a_catalog_lock_without_flat_gradle_properties() -> eyre:
 #[test]
 fn artifact_audit_reader_accepts_checked_in_schema_v4_lockfile() {
     let lockfile_path =
-        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../minecraft/sfm-toolchain.lock.json");
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/sample-v4-sfm-toolchain.lock.json");
     let lockfile = read_optional_artifact_lockfile(&lockfile_path, None)
         .expect("schema-v4 lockfile should parse")
         .expect("checked-in lockfile should exist");

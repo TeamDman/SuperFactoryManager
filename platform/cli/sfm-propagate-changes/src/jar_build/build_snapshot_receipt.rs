@@ -30,7 +30,7 @@ mod shared_runtime;
 mod source_capture;
 use crate::cancellation::CancellationToken;
 use crate::jdk::ResolvedJava;
-use crate::source_projection::candidate_lock::is_reparse;
+use crate::source_projection::checked_path::is_reparse;
 use eyre::Result;
 use eyre::WrapErr as _;
 use eyre::ensure;

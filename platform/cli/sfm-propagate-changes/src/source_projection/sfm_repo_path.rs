@@ -1,5 +1,5 @@
-use super::candidate_lock::checked_directory;
-use super::candidate_lock::checked_file;
+use super::checked_path::checked_directory;
+use super::checked_path::checked_file;
 use super::projection_definitions::CATALOG_PATH;
 use super::projection_definitions::ProjectionDefinitions;
 use super::projections_document::ProjectionCatalogV1;

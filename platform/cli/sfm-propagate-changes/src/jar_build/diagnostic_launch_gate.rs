@@ -11,8 +11,8 @@
 //! holds remain in scope while the handshake waits.
 use super::runtime_session_receipt::RuntimeSessionReceipt;
 use crate::cancellation::CancellationToken;
-use crate::source_projection::candidate_lock::checked_directory;
-use crate::source_projection::candidate_lock::checked_file;
+use crate::source_projection::checked_path::checked_directory;
+use crate::source_projection::checked_path::checked_file;
 use chrono::DateTime;
 use chrono::Utc;
 use eyre::Context;

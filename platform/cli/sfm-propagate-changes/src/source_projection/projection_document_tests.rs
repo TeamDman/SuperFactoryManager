@@ -48,7 +48,7 @@ fn editing_an_oracle_preserves_the_generation_context() -> Result<()> {
     let before = super::core_catalog::CoreCatalog::load(fixture.path(), fixture.path())?;
     let identity = before.catalog.context_identity(PROJECTION)?;
     let mut changed = before;
-    changed.catalog.0.get_mut(PROJECTION).unwrap().oracle = Some(super::oracle::ProjectionOracle {
+    changed.catalog.0.get_mut(PROJECTION).unwrap().oracle = Some(super::oracle_bindings::ProjectionOracle {
         reference: "refs/tags/fixture".into(),
         commit: "a".repeat(40),
         tree: "b".repeat(40),
@@ -59,7 +59,7 @@ fn editing_an_oracle_preserves_the_generation_context() -> Result<()> {
     fs::write(file, changed.to_document_json()?)?;
     let after = super::core_catalog::CoreCatalog::load(fixture.path(), fixture.path())?;
     assert_eq!(identity, after.catalog.context_identity(PROJECTION)?);
-    let bindings = super::oracle::OracleBindings::from_catalog(&after)?;
+    let bindings = super::oracle_bindings::OracleBindings::from_catalog(&after)?;
     assert_eq!(bindings.bindings.len(), 1);
     assert_eq!(bindings.bindings[0].projection, PROJECTION);
     Ok(())

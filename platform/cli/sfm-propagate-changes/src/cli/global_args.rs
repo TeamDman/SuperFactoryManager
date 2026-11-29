@@ -47,15 +47,6 @@ impl GlobalArgs {
         invocation_dir: &InvocationDirectory<'_>,
         homes: &InvocationHomes,
     ) -> eyre::Result<LoggingConfig> {
-        self.logging_config_with_default_file(invocation_dir, homes, true)
-    }
-
-    pub(crate) fn logging_config_with_default_file(
-        &self,
-        invocation_dir: &InvocationDirectory<'_>,
-        homes: &InvocationHomes,
-        default_file: bool,
-    ) -> eyre::Result<LoggingConfig> {
         let explicit_filter = self.debug || self.log_filter.is_some();
         let level = match (self.debug, &self.log_filter) {
             (true, _) => LevelFilter::DEBUG,
@@ -68,7 +59,7 @@ impl GlobalArgs {
             .map(|path| invocation_dir.resolve(path))
             .transpose()?;
         let (json_log_path, json_log_directory) = match log_file {
-            None if default_file => {
+            None => {
                 // A failed cache selection must leave automatic logging and cache repair available.
                 let directory = homes.available_cache_home().map_or_else(
                     || homes.app_home().file_path("logs"),
@@ -76,7 +67,6 @@ impl GlobalArgs {
                 );
                 (None, Some(invocation_dir.resolve(&directory)?))
             }
-            None => (None, None),
             Some(path) if path.is_dir() => (None, Some(path)),
             Some(path) => (Some(path), None),
         };
@@ -86,7 +76,7 @@ impl GlobalArgs {
             read_env_filter: !explicit_filter,
             json_log_path,
             json_log_directory,
-            private_log_directory: default_file && self.log_file.is_none(),
+            private_log_directory: self.log_file.is_none(),
             json_default_directive: if self.log_file.is_none() && !explicit_filter {
                 LevelFilter::DEBUG
             } else {

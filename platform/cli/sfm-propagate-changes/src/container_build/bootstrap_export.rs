@@ -3,7 +3,7 @@ use super::tooling_file::ToolingFile;
 use super::tooling_receipt::ToolingReceipt;
 use crate::cancellation::CancellationToken;
 use crate::source_projection::core_catalog::read_bounded_input;
-use crate::source_projection::promotion::validate_relative_path;
+use crate::source_projection::checked_path::validate_relative_path;
 use crate::source_projection::provenance::sha256;
 use eyre::{Result, ensure};
 use facet::Facet;

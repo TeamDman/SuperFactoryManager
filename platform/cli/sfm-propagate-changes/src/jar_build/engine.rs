@@ -192,7 +192,7 @@ fn frozen_asset_index_name(id: &str, hash: &ContentHash) -> eyre::Result<String>
         hash.algorithm == ContentHashAlgorithm::Sha1,
         "Minecraft asset index requires a SHA-1 pin"
     );
-    source_projection::promotion::validate_relative_path(id)?;
+    source_projection::checked_path::validate_relative_path(id)?;
     eyre::ensure!(!id.contains('/'), "asset index id must be one component");
     Ok(format!("{id}-{}", hash.hex()))
 }

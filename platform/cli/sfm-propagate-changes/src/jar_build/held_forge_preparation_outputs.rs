@@ -1,7 +1,7 @@
 //! A small exact export set held through a verified dependency-cache copy.
 use super::make_directory;
 use super::project_compilation_cache;
-use crate::source_projection::candidate_lock::checked_directory;
+use crate::source_projection::checked_path::checked_directory;
 use crate::source_projection::core_input_leases::DirectoryLeases;
 use crate::source_projection::core_input_leases::MAX_DIRECTORY_LEASES;
 use eyre::Result;

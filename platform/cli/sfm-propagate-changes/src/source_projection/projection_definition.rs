@@ -1,4 +1,4 @@
-use super::oracle::ProjectionOracle;
+use super::oracle_bindings::ProjectionOracle;
 use super::projection_environment::ProjectionEnvironment;
 use super::sfm_projection_feature_registry::SfmProjectionFeatureRegistry;
 use crate::mod_version::ModVersion;

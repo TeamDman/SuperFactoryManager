@@ -69,8 +69,8 @@ impl ReleaseInputObservation {
 #[cfg(windows)]
 mod platform {
     use super::*;
-    use crate::source_projection::candidate_lock::checked_directory;
-    use crate::source_projection::candidate_lock::is_reparse;
+    use crate::source_projection::checked_path::checked_directory;
+    use crate::source_projection::checked_path::is_reparse;
     use eyre::WrapErr as _;
     use eyre::ensure;
     use std::fs::File;

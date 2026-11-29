@@ -843,7 +843,7 @@ mod tests {
     }
 
     fn fixture(cache_home: CacheHome) -> (DependencyInventory, DecompileSourceProviderV3) {
-        let input = include_str!("../../../minecraft/sfm-toolchain.lock.json");
+        let input = include_str!("../tests/fixtures/sample-v4-sfm-toolchain.lock.json");
         let mut lockfile = read_current(input).expect("v3 fixture");
         lockfile
             .artifacts

@@ -421,7 +421,7 @@ mod named_pinned_sdk_selection_tests {
             &cancellation,
         )?;
         let lockfile = source.join("sfm-toolchain.lock.json");
-        let input = include_str!("../../../../minecraft/sfm-toolchain.lock.json");
+        let input = include_str!("../../tests/fixtures/sample-v4-sfm-toolchain.lock.json");
         fs::write(&lockfile, input)?;
         let pins = crate::toolchain_lockfile_schema::read_jdk_pins(input)?
             .ok_or_else(|| eyre::eyre!("SDK fixture has no pins"))?;

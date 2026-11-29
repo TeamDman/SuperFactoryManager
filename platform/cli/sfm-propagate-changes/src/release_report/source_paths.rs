@@ -14,7 +14,7 @@ impl ReleaseReportSourcePaths {
             "report source paths require a present side"
         );
         for path in self.before.iter().chain(self.after.iter()) {
-            source_projection::promotion::validate_relative_path(path)?;
+            source_projection::checked_path::validate_relative_path(path)?;
         }
         Ok(())
     }

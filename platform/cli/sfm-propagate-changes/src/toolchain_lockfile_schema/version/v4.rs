@@ -600,7 +600,7 @@ mod tests {
     use super::*;
 
     const CHECKED_IN_LOCKFILE: &str =
-        include_str!("../../../../../minecraft/sfm-toolchain.lock.json");
+        include_str!("../../../tests/fixtures/sample-v4-sfm-toolchain.lock.json");
 
     fn fixture_pin(major: u32, version: &str, build: &str) -> JdkPinV4 {
         JdkPinV4 {

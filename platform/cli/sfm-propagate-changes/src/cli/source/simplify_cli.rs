@@ -3,9 +3,9 @@
 use crate::cancellation::CancellationToken;
 use crate::cli::output::CliOutput;
 use crate::java_analysis::syntax::JAVA_PARSER_FINGERPRINT;
-use crate::source_projection::candidate_lock::checked_file;
+use crate::source_projection::checked_path::checked_file;
 use crate::source_projection::core_catalog::CoreCatalog;
-use crate::source_projection::promotion::validate_relative_path;
+use crate::source_projection::checked_path::validate_relative_path;
 use crate::source_projection::provenance::sha256;
 use crate::source_projection::simplify::Comparison;
 use crate::source_projection::simplify::ParsedJava;
