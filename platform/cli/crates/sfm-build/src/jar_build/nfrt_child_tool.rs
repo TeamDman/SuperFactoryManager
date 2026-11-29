@@ -2,6 +2,7 @@
 //! This is not an execution permit. The process host still owns SDK attestation,
 //! immutable input leases, clean environment, child lifetime and result checks.
 
+use super::apply_java4shell_mitigation_to_command;
 use super::nfrt_launch_contract::NfrtInputSnapshotExport;
 use super::nfrt_launch_contract::PreparedNfrtInvocationInput;
 use crate::source_projection;
@@ -236,8 +237,12 @@ pub(crate) fn prepare_child_command(
     if let Some(trust) = prepared.java_trust() {
         trust.apply_java(&mut command)?;
     }
+    for name in &prepared.receipt().required_clean_environment_names {
+        command.env_remove(name);
+    }
     // Validate the original request above before applying our execution budget.
     // Pinned recipes with an explicit heap remain byte-for-byte unchanged.
+    apply_java4shell_mitigation_to_command(&mut command, &request.jvm_args, Some(&prepared.host));
     command.args(bounded_child_jvm_args(&request.jvm_args)?);
     if let Some(main) = &request.main_class {
         ensure!(
@@ -258,9 +263,6 @@ pub(crate) fn prepare_child_command(
     command
         .args(&request.args)
         .current_dir(root.join(&request.workspace_relative_path));
-    for name in &prepared.receipt().required_clean_environment_names {
-        command.env_remove(name);
-    }
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt as _;

@@ -492,12 +492,11 @@ impl<'a> ExecutionContext<'a> {
         }
         fs::create_dir_all(work_dir)?;
         let main_class = read_main_class(&tool.cache_path)?;
-        let classpath = dedup_paths_preserve_order(
+        let classpath_arg = join_classpath(&dedup_paths_preserve_order(
             once(tool.cache_path.clone())
                 .chain(extra_classpath.iter().cloned())
                 .collect(),
-        );
-        let classpath_arg = join_classpath(&classpath);
+        ));
         let java_argfile = work_dir.join(format!("{tool_id}.java.args"));
         let argfile_contents = write_java_tool_argument_file(
             &java_argfile,
@@ -505,6 +504,7 @@ impl<'a> ExecutionContext<'a> {
             &classpath_arg,
             &main_class,
             args,
+            java_tool_option_host(self.plan),
         )?;
         // Retain the original file for inspection. Windows' Java launcher uses
         // a short-path reader even when Java/NIO accepts long output paths.
@@ -593,17 +593,25 @@ impl<'a> ExecutionContext<'a> {
     }
 }
 
+fn java_tool_option_host(plan: &BuildPlan) -> Option<&MinecraftToolchainEnvironment> {
+    plan.java_trust
+        .inherits_java_options(plan.java.major_version)
+        .then_some(&plan.host)
+}
+
 fn write_java_tool_argument_file(
     path: &Path,
     jvm_args: &[&str],
     classpath: &str,
     main_class: &str,
     args: &[String],
+    host: Option<&MinecraftToolchainEnvironment>,
 ) -> eyre::Result<String> {
     let mut java_args = jvm_args
         .iter()
         .map(|arg| (*arg).to_string())
         .collect::<Vec<_>>();
+    java_mitigation::prepend_java4shell_mitigation_args(&mut java_args, host);
     java_args.extend([
         "-cp".to_string(),
         classpath.to_owned(),

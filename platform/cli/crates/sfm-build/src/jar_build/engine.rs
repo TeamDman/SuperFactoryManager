@@ -45,6 +45,7 @@ use crate::file_identity;
 use crate::git_read;
 use crate::jar_build;
 use crate::jar_build::MinecraftToolchainEnvironment;
+use crate::jar_build::java_mitigation;
 use crate::java_source_catalog;
 use crate::java_source_catalog::JAVA_SOURCE_CATALOG;
 use crate::java_source_catalog::JavaBuildSourceGroup;

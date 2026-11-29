@@ -602,14 +602,11 @@ fn acquire_platform_sources(
     cancellation_token: &CancellationToken,
     environment: SourceAcquisitionEnvironment<'_>,
 ) -> eyre::Result<()> {
-    let catalog =
-        provider.and_then(|provider| provider.derived_checks.catalog_projection.as_deref());
-    if let Some(selected_key) = inventory.target.branch.as_str().strip_prefix("project:") {
-        eyre::ensure!(
-            catalog == Some(selected_key),
-            "catalog project `{selected_key}` requires a matching locked catalog platform provider"
-        );
-    }
+    let projection = select_platform_source_projection(
+        inventory.target.worktree_path.as_path(),
+        inventory.target.branch.as_str(),
+        provider.and_then(|provider| provider.derived_checks.catalog_projection.as_deref()),
+    )?;
     if let Some(provider) =
         provider.filter(|provider| provider.derived_checks.source_payload_sha256.is_some())
     {
@@ -625,17 +622,74 @@ fn acquire_platform_sources(
             return Ok(());
         }
     }
-    let (selection, cache_root, java_home) = if let Some(projection) = catalog {
-        let home = java_home.ok_or_else(|| {
-            eyre::eyre!("catalog platform sources require an explicit --java-home")
-        })?;
+    let build =
+        platform_source_build_options(inventory, branch, projection, java_home, environment)?;
+    if let Some(provider) =
+        provider.filter(|provider| provider.derived_checks.catalog_projection.is_some())
+    {
+        acquire_catalog_platform_sources(inventory, provider, &build, cancellation_token)?;
+    } else {
+        SourceOutputCommand::new(
+            SourceOutputOptions {
+                build,
+                layout: SourceOutputLayout::Filetree,
+            },
+            cancellation_token.clone(),
+        )
+        .invoke()?;
+    }
+    Ok(())
+}
+
+/// Select the build projection for a locked platform source provider.
+///
+/// # Errors
+/// Returns an error when a generated project lacks a compatible catalog provider.
+pub fn select_platform_source_projection<'a>(
+    repo_root: &Path,
+    branch: &'a str,
+    locked_projection: Option<&'a str>,
+) -> eyre::Result<Option<&'a str>> {
+    let Some(selected_key) = branch.strip_prefix("project:") else {
+        return Ok(locked_projection);
+    };
+    let selected_suffix = selected_key.split_once('/').map(|(_, target)| target);
+    let Some(locked_key) = locked_projection.filter(|locked_key| {
+        *locked_key == selected_key
+            || (selected_suffix.is_some()
+                && locked_key.split_once('/').map(|(_, target)| target) == selected_suffix)
+    }) else {
+        eyre::bail!(
+            "catalog project `{selected_key}` requires a matching locked catalog platform provider"
+        );
+    };
+    if locked_key != selected_key {
+        let catalog = SfmRepoPath::try_from(repo_root)?.read_projections()?;
+        let selected_target = catalog.entry(selected_key)?.target_id()?;
+        let locked_target = catalog.entry(locked_key)?.target_id()?;
+        eyre::ensure!(
+            locked_target == selected_target,
+            "locked platform projection `{locked_key}` targets Minecraft {locked_target}, but catalog project `{selected_key}` targets {selected_target}"
+        );
+    }
+    Ok(Some(selected_key))
+}
+
+fn platform_source_build_options(
+    inventory: &DependencyInventory,
+    branch: BranchSelector,
+    projection: Option<&str>,
+    java_home: Option<&Path>,
+    environment: SourceAcquisitionEnvironment<'_>,
+) -> eyre::Result<jar_build::BuildOptions> {
+    let (selection, cache_root, java_home) = if let Some(projection) = projection {
         (
             jar_build::BuildSelection::Projection {
                 repo_root: SfmRepoPath::try_from(inventory.target.worktree_path.as_path())?,
                 projections: vec![ProjectionName::parse(projection)?],
             },
             Some(inventory.cache_home.0.clone()),
-            Some(home.to_path_buf()),
+            java_home.map(Path::to_path_buf),
         )
     } else {
         (
@@ -644,7 +698,7 @@ fn acquire_platform_sources(
             None,
         )
     };
-    let build = jar_build::BuildOptions {
+    Ok(jar_build::BuildOptions {
         app_home: environment.app_home.clone(),
         host: environment.host.clone(),
         java_trust: environment.java_trust.clone(),
@@ -665,22 +719,7 @@ fn acquire_platform_sources(
         parallelism: Parallelism::Sequential,
         wait_for_build_lock: false,
         mode: BuildMode::Build,
-    };
-    if let Some(provider) =
-        provider.filter(|provider| provider.derived_checks.catalog_projection.is_some())
-    {
-        acquire_catalog_platform_sources(inventory, provider, &build, cancellation_token)?;
-    } else {
-        SourceOutputCommand::new(
-            SourceOutputOptions {
-                build,
-                layout: SourceOutputLayout::Filetree,
-            },
-            cancellation_token.clone(),
-        )
-        .invoke()?;
-    }
-    Ok(())
+    })
 }
 
 #[must_use]
@@ -765,6 +804,8 @@ mod tests {
     use crate::jar_build::hash::ContentHash;
     use crate::jar_build::hash::ContentHashAlgorithm;
     use crate::paths::CacheHome;
+    use crate::source_projection::core_catalog::fixture_catalog_json;
+    use crate::source_projection::projection_definitions::CATALOG_PATH;
     use crate::toolchain_lockfile_schema::read_current;
     use crate::toolchain_lockfile_schema::version::v3::GitSourceDeclarationV3;
     use crate::toolchain_lockfile_schema::version::v3::GitSourceDerivedChecksV3;
@@ -916,6 +957,88 @@ mod tests {
 
         assert_eq!(platform_calls.load(Ordering::SeqCst), 1);
         assert_eq!(independent_calls.load(Ordering::SeqCst), 0);
+    }
+
+    #[test]
+    fn catalog_platform_build_uses_selected_projection_and_optional_java_home() {
+        let repo = tempfile::tempdir().expect("source repository");
+        write_platform_source_catalog(repo.path());
+        let cache = repo.path().join("cache");
+        let mut inventory = fixture(CacheHome(cache.clone()));
+        inventory.target.worktree_path = WorktreePath::from(repo.path().to_path_buf());
+        inventory.target.branch = BranchName::from("project:sfm-4.35.0/mc-1.21.1");
+        let environment = SourceAcquisitionEnvironment {
+            app_home: &AppHome(repo.path().join("app")),
+            host: &MinecraftToolchainEnvironment::default(),
+            java_trust: &JavaTrustConfig::default(),
+        };
+        let java_override = repo.path().join("jdk");
+
+        let projection = select_platform_source_projection(
+            repo.path(),
+            inventory.target.branch.as_str(),
+            Some("sfm-dev/mc-1.21.1"),
+        )
+        .expect("the locked provider covers this catalog target");
+        for java_home in [None, Some(java_override.as_path())] {
+            let build = platform_source_build_options(
+                &inventory,
+                BranchSelector("project:sfm-4.35.0/mc-1.21.1".to_owned()),
+                projection,
+                java_home,
+                environment,
+            )
+            .expect("catalog platform build options");
+            let jar_build::BuildSelection::Projection { projections, .. } = build.selection else {
+                panic!("expected a catalog projection");
+            };
+            assert_eq!(projections.len(), 1);
+            assert_eq!(projections[0].as_str(), "sfm-4.35.0/mc-1.21.1");
+            assert_eq!(build.cache_root.as_deref(), Some(cache.as_path()));
+            assert_eq!(build.java_home.as_deref(), java_home);
+        }
+    }
+
+    #[test]
+    fn named_platform_sources_require_an_exact_locked_catalog_target_suffix() {
+        let repo = tempfile::tempdir().expect("source repository");
+        let selected_key = "sfm-4.35.0/mc-1.21.1";
+        let branch = "project:sfm-4.35.0/mc-1.21.1";
+        assert_eq!(
+            select_platform_source_projection(repo.path(), branch, Some(selected_key)).unwrap(),
+            Some(selected_key)
+        );
+        for locked_projection in [
+            None,
+            Some("mc-1.21.1"),
+            Some("sfm-dev/mc-1.21.10"),
+            Some("sfm-dev/custom/mc-1.21.1"),
+        ] {
+            let error = select_platform_source_projection(repo.path(), branch, locked_projection)
+                .expect_err("the locked provider must match the exact catalog target suffix");
+            assert!(
+                error
+                    .to_string()
+                    .contains("requires a matching locked catalog platform provider")
+            );
+        }
+    }
+
+    #[test]
+    fn matching_suffixes_must_resolve_to_the_same_catalog_minecraft_target() {
+        let repo = tempfile::tempdir().expect("source repository");
+        write_platform_source_catalog(repo.path());
+        let branch = "project:sfm-4.35.0/mc-1.21.1";
+
+        let different_target =
+            select_platform_source_projection(repo.path(), branch, Some("sfm-other/mc-1.21.1"))
+                .expect_err("the catalog assigns this projection to a different Minecraft target");
+        assert!(different_target.to_string().contains("targets Minecraft"));
+
+        let absent =
+            select_platform_source_projection(repo.path(), branch, Some("sfm-unknown/mc-1.21.1"))
+                .expect_err("the exact locked key must exist in the catalog");
+        assert!(absent.to_string().contains("unknown projection key"));
     }
 
     #[test]
@@ -1139,6 +1262,24 @@ mod tests {
             .expect("checked fixture inventory");
         std::fs::create_dir_all(archive.parent().expect("archive parent")).expect("archive parent");
         std::fs::write(archive, b"stale").expect("stale archive");
+    }
+
+    fn write_platform_source_catalog(repo: &Path) {
+        let catalog = repo.join(CATALOG_PATH);
+        std::fs::create_dir_all(catalog.parent().expect("catalog parent"))
+            .expect("catalog directory");
+        std::fs::write(
+            catalog,
+            fixture_catalog_json(
+                r#"{
+                    "sfm-dev/mc-1.21.1": {"minecraft_version":"1.21.1","mod_version":"4.34.0","environment":"dev","features":[]},
+                    "sfm-4.35.0/mc-1.21.1": {"minecraft_version":"1.21.1","mod_version":"4.35.0","environment":"release","features":[]},
+                    "sfm-other/mc-1.21.1": {"minecraft_version":"1.21","mod_version":"4.34.0","environment":"dev","features":[]}
+                }"#,
+                "{}",
+            ),
+        )
+        .expect("platform source catalog");
     }
 
     fn fixture(cache_home: CacheHome) -> DependencyInventory {

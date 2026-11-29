@@ -78,10 +78,10 @@ impl TestArgs {
         let app_home = homes.app_home();
         match self.command {
             TestCommand::ActionServices(args) => {
-                return args.invoke(invocation_dir, &cancellation_token);
+                return args.invoke(invocation_dir, &cancellation_token, homes.host());
             }
             TestCommand::VoxControl(args) => {
-                return args.invoke(invocation_dir, &cancellation_token);
+                return args.invoke(invocation_dir, &cancellation_token, homes.host());
             }
             TestCommand::RecipeNamespaces(args) => {
                 return args.invoke(invocation_dir, &cancellation_token);

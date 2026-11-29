@@ -1,4 +1,6 @@
 use super::*;
+use crate::jar_build::MinecraftToolchainEnvironment;
+use crate::jar_build::apply_java4shell_mitigation_to_command;
 use std::ffi::OsStr;
 use std::fs;
 use std::iter;
@@ -152,6 +154,7 @@ impl InspectionQualifyArgs {
         mut self,
         cancel: &CancellationToken,
         invocation_dir: &Path,
+        host: &MinecraftToolchainEnvironment,
     ) -> Result<CliOutput> {
         let base = crate::paths::InvocationDirectory::new(invocation_dir)?;
         self.java_home = base.resolve(&self.java_home)?;
@@ -223,6 +226,7 @@ impl InspectionQualifyArgs {
             )?;
             probes(
                 &self.java_home,
+                host,
                 &projection,
                 &out,
                 &classpath,
@@ -288,8 +292,13 @@ fn validate_fixture(workspace: &Workspace) -> Result<()> {
     Ok(())
 }
 
+#[expect(
+    clippy::too_many_arguments,
+    reason = "Pass captured JVM controls with the selected JDK and the existing probe inputs."
+)]
 fn probes(
     jdk: &Path,
+    host: &MinecraftToolchainEnvironment,
     projection: &Path,
     out: &Path,
     dependencies: &OsStr,
@@ -347,6 +356,7 @@ fn probes(
         ("NucleoProjectionProbe", vec![]),
     ] {
         let mut cmd = Command::new(jdk_tool(jdk, "java"));
+        apply_java4shell_mitigation_to_command(&mut cmd, &[], Some(host));
         cmd.args(["-Xmx256m", "-cp"]).arg(&cp).arg(class).args(args);
         fs::write(
             out.join(format!("{class}.log")),

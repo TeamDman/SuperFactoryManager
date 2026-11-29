@@ -1,8 +1,10 @@
 use crate::cancellation::CancellationToken;
 use crate::cli::output::CliOutput;
 use crate::cli::test::java_fixture::execute;
+use crate::cli::test::java_fixture::java_runtime;
 use crate::cli::test::java_fixture::jdk_tool;
 use crate::cli::test::java_fixture::run_fixture;
+use crate::jar_build::MinecraftToolchainEnvironment;
 use crate::source_projection::sfm_repo_path::SfmRepoPath;
 use eyre::Result;
 use eyre::WrapErr;
@@ -66,6 +68,7 @@ impl VoxControlArgs {
         self,
         invocation_dir: &Path,
         token: &CancellationToken,
+        host: &MinecraftToolchainEnvironment,
     ) -> Result<CliOutput> {
         let root = SfmRepoPath::discover(self.repo_root.as_deref(), invocation_dir)?;
         let out = invocation_dir.join(self.output);
@@ -102,7 +105,7 @@ impl VoxControlArgs {
             .await?;
             let log = File::create(out.join("server.log"))?;
             let live = out.join("live");
-            let mut server = jdk_tool(&home, "java")
+            let mut server = java_runtime(&home, host)
                 .args(["-ea", "-cp"])
                 .arg(join_paths([&classes, &jar])?)
                 .arg("ControlServer")

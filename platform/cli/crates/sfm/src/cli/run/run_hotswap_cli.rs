@@ -4,9 +4,11 @@ use crate::cancellation::CancellationToken;
 use crate::cli::InvocationHomes;
 use crate::cli::jar::JarBuildOptionsArgs;
 use crate::jar_build::BuildMode;
+use crate::jar_build::MinecraftToolchainEnvironment;
 use crate::jar_build::RunTestAction;
 use crate::jar_build::RunTestCommand as JarBuildRunTestCommand;
 use crate::jar_build::RunTestOptions;
+use crate::jar_build::apply_java4shell_mitigation_to_command;
 use crate::jar_build::build_snapshot_receipt::BuildSnapshotReceipt;
 use crate::jar_build::runtime_session_receipt::RuntimeSessionReceipt;
 use crate::jdk::ResolvedJava;
@@ -116,6 +118,7 @@ impl RunHotswapArgs {
             .unwrap_or_else(|| DEFAULT_CLASS_PREFIX.to_owned());
         run_hotswap_helper(
             &java,
+            homes.host(),
             &helper_classes,
             port,
             &session,
@@ -330,6 +333,7 @@ fn compile_hotswap_helper(java: &ResolvedJava, helper_classes_dir: &Path) -> eyr
 
 fn run_hotswap_helper(
     java: &ResolvedJava,
+    host: &MinecraftToolchainEnvironment,
     helper_classes_dir: &Path,
     port: u16,
     session: &RuntimeSessionReceipt,
@@ -337,6 +341,7 @@ fn run_hotswap_helper(
     classes_dirs: &[PathBuf],
 ) -> eyre::Result<()> {
     let mut command = Command::new(&java.executable);
+    apply_java4shell_mitigation_to_command(&mut command, &[], Some(host));
     command
         .arg("--add-modules")
         .arg("jdk.jdi")

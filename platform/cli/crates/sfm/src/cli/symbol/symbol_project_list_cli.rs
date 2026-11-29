@@ -1,5 +1,7 @@
+use super::resolve_invocation_path;
 use crate::cancellation::CancellationToken;
 use crate::cli::output::CliOutput;
+use crate::cli::projection_selector::resolve_projection_root;
 use crate::jar_build::MinecraftToolchainEnvironment;
 use crate::jar_build::engine::select_project_source_cache_with_home;
 use crate::java_analysis::JavaSourceWorkspace;
@@ -20,8 +22,14 @@ pub struct SymbolProjectListArgs {
     #[facet(default, args::positional)]
     pub pattern: Option<String>,
     /// Generated standalone Gradle project root.
-    #[facet(args::named)]
-    pub project_root: PathBuf,
+    #[facet(default, args::named)]
+    pub project_root: Option<PathBuf>,
+    /// Catalog key for a generated projection. Choose this or --project-root.
+    #[facet(default, args::named)]
+    pub projection: Option<String>,
+    /// SFM checkout containing the projection catalog. Defaults to the current checkout.
+    #[facet(default, args::named)]
+    pub repo_root: Option<PathBuf>,
     /// Explicit exact-major JDK home, matching source build/run --java-home.
     #[facet(default, args::named)]
     pub java_home: Option<PathBuf>,
@@ -68,18 +76,27 @@ impl SymbolProjectListArgs {
         resolve_workspace: impl FnOnce(&Path, Option<&Path>) -> eyre::Result<JavaSourceWorkspace>,
     ) -> eyre::Result<CliOutput> {
         cancellation_token.bail_if_cancelled()?;
-        let project_root = if self.project_root.is_absolute() {
-            self.project_root
-        } else {
-            invocation_dir.join(self.project_root)
-        };
-        let java_home = self.java_home.map(|home| {
-            if home.is_absolute() {
-                home
-            } else {
-                invocation_dir.join(home)
+        if self.repo_root.is_some() && self.projection.is_none() {
+            eyre::bail!("--repo-root requires --projection");
+        }
+        let project_root = match (self.project_root, self.projection) {
+            (Some(root), None) => {
+                eyre::ensure!(
+                    !root.as_os_str().is_empty(),
+                    "--project-root cannot be empty"
+                );
+                resolve_invocation_path(root, invocation_dir)
             }
-        });
+            (None, Some(projection)) => {
+                resolve_projection_root(&projection, self.repo_root.as_deref(), invocation_dir)?
+            }
+            _ => {
+                eyre::bail!("provide exactly one of --project-root or --projection");
+            }
+        };
+        let java_home = self
+            .java_home
+            .map(|home| resolve_invocation_path(home, invocation_dir));
         let workspace = resolve_workspace(&project_root, java_home.as_deref())?;
         cancellation_token.bail_if_cancelled()?;
         let mut index = JavaSymbolIndex::build_definitions(&workspace)?;
@@ -194,7 +211,9 @@ mod tests {
 
         let output = SymbolProjectListArgs {
             pattern: Some("example.Example".to_owned()),
-            project_root: project_root.clone(),
+            project_root: Some(project_root.clone()),
+            projection: None,
+            repo_root: None,
             java_home: None,
         }
         .invoke_in_with_resolver(
@@ -225,7 +244,9 @@ mod tests {
         let missing_home = temporary.path().join("missing-explicit-jdk");
         let error = SymbolProjectListArgs {
             pattern: Some("example.Example".to_owned()),
-            project_root,
+            project_root: Some(project_root),
+            projection: None,
+            repo_root: None,
             java_home: Some(missing_home),
         }
         .invoke_in_with_resolver(
@@ -254,7 +275,9 @@ mod tests {
         let temporary = tempfile::tempdir().expect("invocation directory");
         let error = SymbolProjectListArgs {
             pattern: None,
-            project_root: PathBuf::from("platform/minecraft/projections/1.19.2"),
+            project_root: Some(PathBuf::from("platform/minecraft/projections/1.19.2")),
+            projection: None,
+            repo_root: None,
             java_home: Some(PathBuf::from("selected-jdk")),
         }
         .invoke_in_with_resolver(
@@ -277,5 +300,76 @@ mod tests {
         )
         .expect_err("test resolver stops after checking paths");
         assert!(error.to_string().contains("verified CLI paths"));
+    }
+
+    #[test]
+    fn project_list_resolves_named_projection_and_relative_java_home() -> eyre::Result<()> {
+        let invocation = tempfile::tempdir()?;
+        let projection = "sfm-4.35.0/mc-1.19.2";
+        let project_root = write_project_catalog_fixture(
+            &invocation.path().join("checkout"),
+            projection,
+            "1.19.2",
+        )?;
+        let expected_root = std::fs::canonicalize(project_root)?;
+        let parsed = figue::from_slice::<SymbolProjectListArgs>(&[
+            "example.Example",
+            "--projection",
+            projection,
+            "--repo-root",
+            "checkout",
+            "--java-home",
+            "selected-jdk",
+        ])
+        .into_result()?
+        .get_silent();
+        let error = parsed
+            .invoke_in_with_resolver(
+                &CancellationToken::new(),
+                invocation.path(),
+                None,
+                |root, java_home| {
+                    assert_eq!(root, expected_root);
+                    assert_eq!(
+                        java_home,
+                        Some(invocation.path().join("selected-jdk").as_path())
+                    );
+                    eyre::bail!("verified CLI paths");
+                },
+            )
+            .expect_err("test resolver stops after checking paths");
+        assert_eq!(error.to_string(), "verified CLI paths");
+        Ok(())
+    }
+
+    #[test]
+    fn project_list_requires_one_workspace_selector() -> eyre::Result<()> {
+        let invocation = tempfile::tempdir()?;
+        let ambiguous_message = "provide exactly one of --project-root or --projection";
+        for (arguments, expected) in [
+            ([].as_slice(), ambiguous_message),
+            (
+                ["--project-root", "root", "--projection", "example"].as_slice(),
+                ambiguous_message,
+            ),
+            (
+                ["--repo-root", "checkout", "--project-root", "root"].as_slice(),
+                "--repo-root requires --projection",
+            ),
+        ] {
+            let parsed = figue::from_slice::<SymbolProjectListArgs>(arguments)
+                .into_result()?
+                .get_silent();
+            let error = parsed
+                .invoke_in_with_resolver(
+                    &CancellationToken::new(),
+                    invocation.path(),
+                    None,
+                    |_, _| panic!("workspace selector should be rejected before resolution"),
+                )
+                .unwrap_err();
+            assert_eq!(error.to_string(), expected);
+        }
+        Ok(())
     }
 }

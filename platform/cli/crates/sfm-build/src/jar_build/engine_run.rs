@@ -1268,8 +1268,14 @@ fn execute_run_with_context(
             .iter()
             .map(|arg| replace_placeholders(arg, &replacements)),
     );
+    if !jvm_args
+        .iter()
+        .any(|arg| arg == java_mitigation::IGNORE_UNRECOGNIZED_VM_OPTIONS)
+    {
+        jvm_args.push(java_mitigation::IGNORE_UNRECOGNIZED_VM_OPTIONS.to_owned());
+    }
+    java_mitigation::append_java4shell_mitigation_args(&mut jvm_args, Some(&plan.host));
     jvm_args.extend([
-        "-XX:+IgnoreUnrecognizedVMOptions".to_string(),
         "-XX:+AllowEnhancedClassRedefinition".to_string(),
         "-XX:+AllowRedefinitionToAddDeleteMethods".to_string(),
     ]);
@@ -1933,14 +1939,15 @@ fn execute_junit_tests_with_context(
         compile_junit_event_runner(context, &console_launcher, prepared_junit.as_ref())?;
     let argfile = run_state_dir.join("junit.java.args");
     let test_source_root = plan.minecraft_dir.join("src").join("test").join("java");
+    let mut command_classpath = vec![runner_classes_dir.clone(), console_launcher.clone()];
+    command_classpath.extend(test_runtime_classpath.iter().cloned());
     write_junit_runner_argfile(
         &argfile,
-        &runner_classes_dir,
-        &console_launcher,
-        &test_runtime_classpath,
+        &command_classpath,
         &test_classes_dir,
         &test_source_root,
         test_options,
+        java_tool_option_host(plan),
     )?;
 
     let fixture = junit_fixture::JunitFixture::prepare(plan, &context.cancellation_token)?;
@@ -2278,24 +2285,20 @@ fn build_junit_runtime_classpath(
 
 fn write_junit_runner_argfile(
     argfile: &Path,
-    runner_classes_dir: &Path,
-    console_launcher: &Path,
-    runtime_classpath: &[PathBuf],
+    command_classpath: &[PathBuf],
     test_classes_dir: &Path,
     test_source_root: &Path,
     test_options: &RunTestOptions,
+    host: Option<&MinecraftToolchainEnvironment>,
 ) -> eyre::Result<()> {
     if let Some(parent) = argfile.parent() {
         fs::create_dir_all(parent)?;
     }
-    let mut command_classpath = vec![
-        runner_classes_dir.to_path_buf(),
-        console_launcher.to_path_buf(),
-    ];
-    command_classpath.extend(runtime_classpath.iter().cloned());
-    let mut args = vec![
+    let mut args = Vec::new();
+    java_mitigation::prepend_java4shell_mitigation_args(&mut args, host);
+    args.extend([
         "-cp".to_string(),
-        join_classpath(&command_classpath),
+        join_classpath(command_classpath),
         JUNIT_EVENT_RUNNER_MAIN_CLASS.to_string(),
         "--mode".to_string(),
         match test_options.action {
@@ -2307,7 +2310,7 @@ fn write_junit_runner_argfile(
         test_classes_dir.display().to_string(),
         "--source-root".to_string(),
         test_source_root.display().to_string(),
-    ];
+    ]);
     if let Some(filter) = test_options
         .filter
         .as_ref()

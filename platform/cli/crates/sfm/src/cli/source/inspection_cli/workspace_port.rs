@@ -1,4 +1,6 @@
 use super::*;
+use crate::jar_build::MinecraftToolchainEnvironment;
+use crate::jar_build::apply_java4shell_mitigation_to_command;
 use std::ffi::OsString;
 use std::fs;
 use std::iter;
@@ -64,6 +66,7 @@ impl InspectionWorkspaceTestsArgs {
         mut self,
         cancellation: &CancellationToken,
         invocation_dir: &Path,
+        host: &MinecraftToolchainEnvironment,
     ) -> Result<CliOutput> {
         let base = crate::paths::InvocationDirectory::new(invocation_dir)?;
         self.projection = base.resolve(&self.projection)?;
@@ -121,6 +124,7 @@ impl InspectionWorkspaceTestsArgs {
         let cp = env::join_paths(iter::once(classes).chain(env::split_paths(&cp)))?;
         let java = jdk_tool(&self.java_home, "java");
         let mut tests = Command::new(&java);
+        apply_java4shell_mitigation_to_command(&mut tests, &[], Some(host));
         tests
             .args(["-Xmx1G", "-cp"])
             .arg(&cp)
@@ -137,6 +141,7 @@ impl InspectionWorkspaceTestsArgs {
         )?;
         if let Some((workspace, worker)) = runtime {
             let mut smoke = Command::new(java);
+            apply_java4shell_mitigation_to_command(&mut smoke, &[], Some(host));
             smoke
                 .args(["-Xmx256m", "-cp"])
                 .arg(cp)

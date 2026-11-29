@@ -23,7 +23,7 @@ $previousInstallerRevision = [Environment]::GetEnvironmentVariable(
 )
 
 try {
-    & cargo install --path "$PSScriptRoot/crates/sfm" --locked --offline --bin sfm
+    & cargo install --path "$PSScriptRoot/crates/sfm" --locked --offline --force --bin sfm
     $installExitCode = $LASTEXITCODE
 } finally {
     [Environment]::SetEnvironmentVariable(

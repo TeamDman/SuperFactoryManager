@@ -1,7 +1,8 @@
-use super::dependency_context::load_inventory;
+use super::DependencySourceSelectionArgs;
+use super::dependency_source_workspace::DependencySourceWorkspace;
 use crate::cancellation::CancellationToken;
-use crate::cli::jar::BranchSelector;
 use crate::dependency_inventory::DependencyInventory;
+use crate::dependency_sources::select_platform_source_projection;
 use crate::jar_build::MinecraftToolchainEnvironment;
 use crate::paths::AppHome;
 use crate::paths::CacheHome;
@@ -34,9 +35,8 @@ pub struct DependencySourceConfigureArgs {
     /// Dependency or dependency/component to configure.
     #[facet(args::positional)]
     pub target: String,
-    /// Branch selector to update. Must match exactly one worktree.
-    #[facet(args::named)]
-    pub branch: BranchSelector,
+    #[facet(default, flatten)]
+    pub selection: DependencySourceSelectionArgs,
     /// Configure the conventional Maven `sources` classifier.
     #[facet(default = false, args::named)]
     pub maven_sources: bool,
@@ -67,16 +67,17 @@ pub struct DependencySourceConfigureArgs {
 }
 
 impl DependencySourceConfigureArgs {
-    pub(crate) fn invoke(
+    pub(super) fn invoke(
         self,
         host: &MinecraftToolchainEnvironment,
         cancellation_token: &CancellationToken,
+        workspace: &DependencySourceWorkspace<'_>,
         cache_home: &CacheHome,
         app_home: &AppHome,
     ) -> eyre::Result<()> {
         let target = self.target.clone();
         let configuration = SourceConfiguration::from_args(self)?;
-        let mut inventory = load_inventory(configuration.branch(), cache_home, app_home)?;
+        let mut inventory = workspace.load_inventory(cache_home, app_home)?;
         let selected = select_configured_component(&inventory, &target)?;
         let prefer = configuration.prefer();
         let provider = configure_source_provider(
@@ -101,24 +102,20 @@ impl DependencySourceConfigureArgs {
 #[derive(Debug)]
 enum SourceConfiguration {
     Maven {
-        branch: BranchSelector,
         coordinate: Option<String>,
         roots: Vec<String>,
         prefer: bool,
     },
     Decompile {
-        branch: BranchSelector,
         decompiler: Option<String>,
         roots: Vec<String>,
         prefer: bool,
     },
     PlatformPipeline {
-        branch: BranchSelector,
         roots: Vec<String>,
         prefer: bool,
     },
     Git {
-        branch: BranchSelector,
         remote: String,
         revision: String,
         roots: Vec<String>,
@@ -129,7 +126,6 @@ enum SourceConfiguration {
 impl SourceConfiguration {
     fn from_args(args: DependencySourceConfigureArgs) -> eyre::Result<Self> {
         let DependencySourceConfigureArgs {
-            branch,
             maven_sources,
             maven_coordinate,
             decompile,
@@ -160,14 +156,12 @@ impl SourceConfiguration {
         }
         if platform_pipeline {
             return Ok(Self::PlatformPipeline {
-                branch,
                 roots: root,
                 prefer,
             });
         }
         if decompile {
             return Ok(Self::Decompile {
-                branch,
                 decompiler,
                 roots: root,
                 prefer,
@@ -181,7 +175,6 @@ impl SourceConfiguration {
             })?;
             validate_requested_git_revision(&revision)?;
             return Ok(Self::Git {
-                branch,
                 remote,
                 revision,
                 roots: root,
@@ -189,20 +182,10 @@ impl SourceConfiguration {
             });
         }
         Ok(Self::Maven {
-            branch,
             coordinate: maven_coordinate,
             roots: root,
             prefer,
         })
-    }
-
-    fn branch(&self) -> BranchSelector {
-        match self {
-            Self::Maven { branch, .. }
-            | Self::Decompile { branch, .. }
-            | Self::PlatformPipeline { branch, .. }
-            | Self::Git { branch, .. } => branch.clone(),
-        }
     }
 
     const fn prefer(&self) -> bool {
@@ -309,6 +292,36 @@ fn configure_platform_pipeline_sources(
             );
         }
     };
+    let id = match kind {
+        ToolchainComponentKindV3::Minecraft => "minecraft-pipeline",
+        ToolchainComponentKindV3::Loader => "loader-pipeline",
+    };
+    let branch = inventory.target.branch.as_str();
+    if let Some(key) = branch.strip_prefix("project:") {
+        let mut provider = selected_dependency.components[selected.component_index]
+            .source_providers
+            .iter()
+            .find_map(|provider| match provider {
+                SourceProviderV3::PlatformPipeline(provider)
+                    if provider.id == id && provider.declaration.kind == kind =>
+                {
+                    Some(provider.clone())
+                }
+                _ => None,
+            })
+            .ok_or_else(|| {
+                eyre::eyre!(
+                    "Catalog project `{key}` requires an existing locked platform provider for `{id}`"
+                )
+            })?;
+        let _projection = select_platform_source_projection(
+            inventory.target.worktree_path.as_path(),
+            branch,
+            provider.derived_checks.catalog_projection.as_deref(),
+        )?;
+        provider.declaration.roots = roots;
+        return Ok(SourceProviderV3::PlatformPipeline(provider));
+    }
     let minecraft_dependency = inventory
         .lockfile
         .dependencies
@@ -339,10 +352,6 @@ fn configure_platform_pipeline_sources(
                 "build/sfm-toolchain/forge/{minecraft_version}/sources/combined-deobfuscated.filetree"
             )),
         )
-    };
-    let id = match kind {
-        ToolchainComponentKindV3::Minecraft => "minecraft-pipeline",
-        ToolchainComponentKindV3::Loader => "loader-pipeline",
     };
     Ok(SourceProviderV3::PlatformPipeline(
         PlatformPipelineSourceProviderV3 {
@@ -470,6 +479,9 @@ fn select_component_index(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::cli::jar::BranchSelector;
+    use crate::source_projection::core_catalog::write_project_catalog_fixture;
+    use std::fs;
 
     #[test]
     fn git_configuration_accepts_explicit_tags_and_retains_preference() {
@@ -498,10 +510,44 @@ mod tests {
         ));
     }
 
+    #[test]
+    fn project_pipeline_configuration_preserves_locked_derived_checks() -> eyre::Result<()> {
+        let checkout = tempfile::tempdir()?;
+        let project =
+            write_project_catalog_fixture(checkout.path(), "sfm-dev/mc-1.19.2", "1.19.2")?;
+        fs::write(
+            project.join("sfm-toolchain.lock.json"),
+            include_str!("../../../../../tests/fixtures/sample-v4-sfm-toolchain.lock.json"),
+        )?;
+        let inventory =
+            DependencyInventory::load_project(&project, CacheHome(checkout.path().join("cache")))?;
+        let selected = select_configured_component(&inventory, "minecraft/main")?;
+        let component = &inventory.lockfile.dependencies[selected.dependency_index].components
+            [selected.component_index];
+        let [SourceProviderV3::PlatformPipeline(original)] = &component.source_providers[..] else {
+            panic!("expected a locked catalog platform provider");
+        };
+        let roots = vec!["net/minecraft".to_owned()];
+
+        let SourceProviderV3::PlatformPipeline(configured) =
+            configure_platform_pipeline_sources(&inventory, selected, roots.clone())?
+        else {
+            panic!("expected a configured platform provider");
+        };
+
+        assert_eq!(configured.id, original.id);
+        assert_eq!(configured.derived_checks, original.derived_checks);
+        assert_eq!(configured.declaration.roots, roots);
+        Ok(())
+    }
+
     fn args(git_revision: Option<&str>) -> DependencySourceConfigureArgs {
         DependencySourceConfigureArgs {
             target: "cc-tweaked".to_owned(),
-            branch: BranchSelector::from("1.19.2".to_owned()),
+            selection: DependencySourceSelectionArgs {
+                branch: Some(BranchSelector("1.19.2".to_owned())),
+                ..DependencySourceSelectionArgs::default()
+            },
             maven_sources: false,
             maven_coordinate: None,
             decompile: false,

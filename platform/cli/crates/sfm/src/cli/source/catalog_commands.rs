@@ -76,8 +76,12 @@ impl SourceArgs {
             SourceCommand::InspectPrepare(args) => args.invoke(cancellation, invocation_dir),
             SourceCommand::InspectReportClasses(args) => args.invoke(cancellation, invocation_dir),
             SourceCommand::InspectRelease(args) => args.invoke(cancellation, invocation_dir),
-            SourceCommand::InspectQualify(args) => args.invoke(cancellation, invocation_dir),
-            SourceCommand::InspectWorkspaceTests(args) => args.invoke(cancellation, invocation_dir),
+            SourceCommand::InspectQualify(args) => {
+                args.invoke(cancellation, invocation_dir, homes.host())
+            }
+            SourceCommand::InspectWorkspaceTests(args) => {
+                args.invoke(cancellation, invocation_dir, homes.host())
+            }
             SourceCommand::ComparePrepare(args) => args.invoke(cancellation, invocation_dir),
             SourceCommand::References(args) => args.invoke(cancellation),
             SourceCommand::ReleaseReport(args) => args.invoke(cancellation),

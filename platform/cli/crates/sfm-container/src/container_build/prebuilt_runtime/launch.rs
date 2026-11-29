@@ -8,6 +8,7 @@ use eyre::Result;
 use eyre::WrapErr as _;
 use eyre::ensure;
 use facet::Facet;
+use sfm_build::jar_build::java_mitigation::append_java4shell_mitigation_to_argfile_text;
 use sha2::Digest as _;
 use sha2::Sha256;
 use std::fs::File;
@@ -129,7 +130,12 @@ impl Markers {
     }
 }
 
-fn launch_args(args: &str, request: &LaunchRequest, game: &Path, old_game: Option<&str>) -> String {
+fn launch_args(
+    args: &str,
+    request: &LaunchRequest,
+    game: &Path,
+    old_game: Option<&str>,
+) -> Result<String> {
     let mut lines = vec![
         format!("-Xmx{}m", request.heap_mib),
         format!(
@@ -162,7 +168,16 @@ fn launch_args(args: &str, request: &LaunchRequest, game: &Path, old_game: Optio
         }
         lines.push(line);
     }
-    lines.join("\n")
+    let args = lines.join("\n");
+    // The native launcher writes one argument per line, with -cp after the JVM options.
+    let (jvm_options, classpath_and_program) = args
+        .split_once("\n-cp\n")
+        .ok_or_eyre("missing classpath in the prebuilt Java argument file")?;
+    let mut prepared = format!("{jvm_options}\n");
+    append_java4shell_mitigation_to_argfile_text(&mut prepared);
+    prepared.push_str("-cp\n");
+    prepared.push_str(classpath_and_program);
+    Ok(prepared)
 }
 
 struct ProcessGroup {
@@ -268,6 +283,20 @@ fn start_launch(request: &LaunchRequest) -> Result<StartedLaunch> {
             "prebuilt launch input changed: {file}"
         );
     }
+    let slot_game = Path::new(&manifest.argfile)
+        .ancestors()
+        .find(|p| {
+            p.parent()
+                .and_then(Path::file_name)
+                .is_some_and(|n| n == "slots")
+        })
+        .map(|slot| slot.join("runGameTestPreview"));
+    let launch_arguments = launch_args(
+        from_utf8(&args)?,
+        request,
+        game,
+        slot_game.as_deref().and_then(Path::to_str),
+    )?;
     fs::create_dir_all(game)?;
     // A packed session supplies immutable code. Forge owns all first-start configs and worlds.
     for name in ["config", "defaultconfigs", "saves", "world", "worlds"] {
@@ -281,23 +310,7 @@ fn start_launch(request: &LaunchRequest) -> Result<StartedLaunch> {
     let out = request.work.join("output");
     fs::create_dir(&out).wrap_err("prebuilt runtime needs a fresh output directory")?;
     let prepared = out.join("launch.java.args");
-    let slot_game = Path::new(&manifest.argfile)
-        .ancestors()
-        .find(|p| {
-            p.parent()
-                .and_then(Path::file_name)
-                .is_some_and(|n| n == "slots")
-        })
-        .map(|slot| slot.join("runGameTestPreview"));
-    fs::write(
-        &prepared,
-        launch_args(
-            from_utf8(&args)?,
-            request,
-            game,
-            slot_game.as_deref().and_then(Path::to_str),
-        ),
-    )?;
+    fs::write(&prepared, launch_arguments)?;
     let log = out.join("console.log");
     let writer = File::create_new(&log)?;
     let reader = File::open(&log)?;
@@ -439,4 +452,47 @@ pub fn launch(request: &LaunchRequest, cancel: &CancellationToken) -> Result<Lau
 fn low_disk(path: &Path) -> Result<bool> {
     let stats = rustix::fs::statvfs(path)?;
     Ok(stats.f_bavail.saturating_mul(stats.f_frsize) < 2 * 1024 * 1024 * 1024)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use sfm_build::jar_build::java_mitigation::DISABLE_BASE64_INTRINSICS;
+    use sfm_build::jar_build::java_mitigation::ENABLE_BASE64_INTRINSICS;
+    use sfm_build::jar_build::java_mitigation::IGNORE_UNRECOGNIZED_VM_OPTIONS;
+
+    #[test]
+    fn prepared_argfile_applies_the_default_only_to_jvm_options() -> Result<()> {
+        let request = LaunchRequest {
+            work: PathBuf::from("work"),
+            projection: "sfm-dev/mc-1.19.2".to_owned(),
+            game_test: "sfm:test".to_owned(),
+            heap_mib: 512,
+            session_seconds: 0,
+            startup_seconds: 30,
+            jvm_options_supplied: false,
+        };
+        let program = format!("classes\nMain\n{ENABLE_BASE64_INTRINSICS}");
+        let mitigation = format!("{IGNORE_UNRECOGNIZED_VM_OPTIONS}\n{DISABLE_BASE64_INTRINSICS}");
+        let opt_out = format!("\"{ENABLE_BASE64_INTRINSICS}\"");
+        for (options, expected) in [
+            (String::new(), &mitigation),
+            (format!("{opt_out}\n"), &opt_out),
+            (format!("{mitigation}\n"), &mitigation),
+        ] {
+            let original = format!("{options}-cp\n{program}");
+            let prepared = launch_args(&original, &request, Path::new("game"), None)?;
+            let (jvm_options, classpath_and_program) = prepared
+                .split_once("\n-cp\n")
+                .ok_or_eyre("missing classpath in prepared arguments")?;
+            assert_eq!(
+                jvm_options,
+                format!(
+                    "-Xmx512m\n-Dsfm.managedSession.seconds=1\n-Dsfm.clientRun.keepOpenSeconds=0\n{expected}"
+                )
+            );
+            assert_eq!(classpath_and_program, program);
+        }
+        Ok(())
+    }
 }

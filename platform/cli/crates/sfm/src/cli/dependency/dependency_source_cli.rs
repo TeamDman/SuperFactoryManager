@@ -3,13 +3,15 @@ use super::DependencySourceCacheArgs;
 use super::DependencySourceConfigureArgs;
 use super::DependencySourceProviderArgs;
 use super::DependencySourceSearchArgs;
+use super::DependencySourceSelectionArgs;
+use super::dependency_source_workspace::DependencySourceWorkspace;
 use crate::cancellation::CancellationToken;
 use crate::cli::InvocationHomes;
-use crate::cli::jar::BranchSelector;
 use crate::jar_build::engine::select_branch_source_cache_with_home;
 use crate::jar_build::engine::select_project_source_cache_with_home;
 use facet::Facet;
 use figue as args;
+use std::path::Path;
 use std::path::PathBuf;
 
 #[derive(Facet, Debug)]
@@ -40,83 +42,85 @@ impl DependencySourceArgs {
     pub(crate) fn invoke(
         self,
         cancellation_token: &CancellationToken,
+        invocation_dir: &Path,
         homes: &InvocationHomes,
     ) -> eyre::Result<()> {
+        let selection = self.command.selection_args().selection()?;
+        let workspace = selection.workspace(invocation_dir)?;
         let app_home = homes.app_home();
         let cache_home = homes.available_cache_home();
-        let selected = if let DependencySourceCommand::Acquire(args) = &self.command {
-            if let Some(project_root) = &args.project_root {
-                eyre::ensure!(
-                    args.branch.is_none(),
-                    "select either --branch or --project-root"
-                );
+        let selected = match &workspace {
+            DependencySourceWorkspace::Branch(branch) => select_branch_source_cache_with_home(
+                branch,
+                self.cache_root.as_deref(),
+                cache_home,
+                cancellation_token,
+                app_home,
+            )?,
+            DependencySourceWorkspace::Project(project_root) => {
                 select_project_source_cache_with_home(
                     project_root,
                     self.cache_root.as_deref(),
                     cache_home,
                     cancellation_token,
                 )?
-            } else {
-                let branch = args.branch.as_ref().ok_or_else(|| {
-                    eyre::eyre!("source acquire requires --branch or --project-root")
-                })?;
-                select_branch_source_cache_with_home(
-                    branch,
-                    self.cache_root.as_deref(),
-                    cache_home,
-                    cancellation_token,
-                    app_home,
-                )?
             }
-        } else {
-            select_branch_source_cache_with_home(
-                self.command
-                    .branch()
-                    .ok_or_else(|| eyre::eyre!("Source command requires a branch"))?,
-                self.cache_root.as_deref(),
-                cache_home,
-                cancellation_token,
-                app_home,
-            )?
         };
         let cache_home = selected.home();
         match self.command {
             DependencySourceCommand::Acquire(args) => {
-                args.invoke(cancellation_token, cache_home, homes)
+                args.invoke(cancellation_token, &workspace, cache_home, homes)
             }
-            DependencySourceCommand::Configure(args) => {
-                args.invoke(homes.host(), cancellation_token, cache_home, app_home)
-            }
+            DependencySourceCommand::Configure(args) => args.invoke(
+                homes.host(),
+                cancellation_token,
+                &workspace,
+                cache_home,
+                app_home,
+            ),
             DependencySourceCommand::Search(args) => {
-                args.invoke(cancellation_token, cache_home, app_home)
+                let project_cache_override = match &workspace {
+                    DependencySourceWorkspace::Branch(_) => None,
+                    DependencySourceWorkspace::Project(_) => self.cache_root.as_deref(),
+                };
+                args.invoke(
+                    cancellation_token,
+                    &workspace,
+                    &selection,
+                    cache_home,
+                    app_home,
+                    project_cache_override,
+                )
             }
             DependencySourceCommand::Provider(args) => {
-                args.invoke(cancellation_token, cache_home, app_home)
+                args.invoke(cancellation_token, &workspace, cache_home, app_home)
             }
-            DependencySourceCommand::Cache(args) => {
-                args.invoke(cancellation_token, cache_home, app_home)
-            }
+            DependencySourceCommand::Cache(args) => args.invoke(&workspace, cache_home, app_home),
         }
     }
 }
 
 impl DependencySourceCommand {
-    fn branch(&self) -> Option<&BranchSelector> {
+    fn selection_args(&self) -> &DependencySourceSelectionArgs {
         match self {
-            Self::Acquire(args) => args.branch.as_ref(),
-            Self::Configure(args) => Some(&args.branch),
-            Self::Search(args) => Some(&args.branch),
+            Self::Acquire(args) => &args.selection,
+            Self::Configure(args) => &args.selection,
+            Self::Search(args) => &args.selection,
             Self::Provider(args) => match &args.command {
-                super::DependencySourceProviderCommand::List(args) => Some(&args.branch),
+                super::DependencySourceProviderCommand::List(args) => &args.selection,
             },
             Self::Cache(args) => match &args.command {
                 super::dependency_source_cache_cli::DependencySourceCacheCommand::Audit(args) => {
-                    Some(&args.branch)
+                    &args.selection
                 }
                 super::dependency_source_cache_cli::DependencySourceCacheCommand::Cleanup(args) => {
-                    Some(&args.branch)
+                    &args.selection
                 }
             },
         }
     }
 }
+
+#[cfg(test)]
+#[path = "dependency_source_cli_tests.rs"]
+mod tests;

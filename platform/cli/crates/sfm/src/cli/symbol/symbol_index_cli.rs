@@ -9,10 +9,12 @@ use crate::cli::dependency::DependencyCommand;
 use crate::cli::dependency::DependencySourceAcquireArgs;
 use crate::cli::dependency::DependencySourceArgs;
 use crate::cli::dependency::DependencySourceCommand;
+use crate::cli::dependency::DependencySourceSelectionArgs;
 use crate::cli::dependency_source_recommendation::SourceAcquisitionRecommendation;
 use crate::cli::global_args::GlobalArgs;
 use crate::cli::jar::BranchSelector;
 use crate::cli::output::CliOutput;
+use crate::cli::projection_selector::resolve_projection_root;
 use crate::dependency_classfile_stubs::LockedMinecraftClassfileStubSource;
 use crate::dependency_classfile_stubs::MINECRAFT_CLASSFILE_STUB_PROVIDER_ID;
 use crate::dependency_classfile_stubs::attach_locked_minecraft_classfile_stub_source;
@@ -139,12 +141,18 @@ pub enum SymbolIndexCommand {
 
 #[derive(Facet, Clone, Debug)]
 pub struct SymbolIndexRefreshArgs {
-    /// Historical branch selector; choose exactly one of this and --project-root.
+    /// Historical branch selector.
     #[facet(default, args::named)]
     pub branch: Option<BranchSelector>,
     /// Exact catalogued generated projection root and its emitted lock.
     #[facet(default, args::named)]
     pub project_root: Option<PathBuf>,
+    /// Catalog key for a generated projection. Choose one workspace selector.
+    #[facet(default, args::named)]
+    pub projection: Option<String>,
+    /// SFM checkout containing the projection catalog. Defaults to the current checkout.
+    #[facet(default, args::named)]
+    pub repo_root: Option<PathBuf>,
     /// Exact JDK for catalog-owned platform source production.
     #[facet(default, args::named)]
     pub java_home: Option<PathBuf>,
@@ -155,12 +163,18 @@ pub struct SymbolIndexRefreshArgs {
 
 #[derive(Facet, Clone, Debug)]
 pub struct SymbolIndexShowArgs {
-    /// Historical branch selector; choose exactly one of this and --project-root.
+    /// Historical branch selector.
     #[facet(default, args::named)]
     pub branch: Option<BranchSelector>,
     /// Exact catalogued generated projection root and its emitted lock.
     #[facet(default, args::named)]
     pub project_root: Option<PathBuf>,
+    /// Catalog key for a generated projection. Choose one workspace selector.
+    #[facet(default, args::named)]
+    pub projection: Option<String>,
+    /// SFM checkout containing the projection catalog. Defaults to the current checkout.
+    #[facet(default, args::named)]
+    pub repo_root: Option<PathBuf>,
 }
 
 #[cfg(test)]
@@ -234,7 +248,7 @@ mod selected_cache_args_tests {
             let mut parsed = figue::from_slice::<SymbolIndexArgs>(&arguments)
                 .into_result()?
                 .get_silent();
-            parsed.resolve_paths_in(invocation.path());
+            parsed.resolve_paths_in(invocation.path())?;
             assert_eq!(
                 parsed.cache_root,
                 Some(invocation.path().join("managed cache"))
@@ -250,6 +264,84 @@ mod selected_cache_args_tests {
                 project_root,
                 Some(invocation.path().join("selected projection"))
             );
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn index_commands_resolve_projection_and_render_project_refresh() -> eyre::Result<()> {
+        let invocation = tempfile::tempdir()?;
+        let projection = "sfm-4.35.0/mc-1.19.2";
+        let project_root = write_project_catalog_fixture(
+            &invocation.path().join("checkout"),
+            projection,
+            "1.19.2",
+        )?;
+        let expected_root = fs::canonicalize(project_root)?;
+        for operation in ["show", "refresh"] {
+            let mut parsed = figue::from_slice::<SymbolIndexArgs>(&[
+                "--cache-root",
+                "managed cache",
+                operation,
+                "--projection",
+                projection,
+                "--repo-root",
+                "checkout",
+            ])
+            .into_result()?
+            .get_silent();
+            parsed.resolve_paths_in(invocation.path())?;
+            let (branch, project_root) = match &parsed.command {
+                SymbolIndexCommand::Refresh(args) => (&args.branch, &args.project_root),
+                SymbolIndexCommand::Show(args) => (&args.branch, &args.project_root),
+            };
+            assert!(branch.is_none());
+            assert_eq!(project_root.as_deref(), Some(expected_root.as_path()));
+
+            let command = render_refresh_command(
+                &BranchSelector(format!("project:{projection}")),
+                project_root.as_deref(),
+                parsed.cache_root.as_deref(),
+            )?;
+            assert!(command.contains("--project-root"));
+            assert!(command.contains("mc-1.19.2"));
+            assert!(command.contains("--cache-root"));
+            assert!(command.contains("managed cache"));
+            assert!(!command.contains("--branch"));
+            assert!(!command.contains("--projection"));
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn index_commands_require_one_workspace_selector() -> eyre::Result<()> {
+        let invocation = tempfile::tempdir()?;
+        let ambiguous_message =
+            "symbol index requires exactly one of --branch, --project-root, or --projection";
+        for operation in ["show", "refresh"] {
+            for (selectors, expected) in [
+                ([].as_slice(), ambiguous_message),
+                (
+                    ["--branch", "1.19.2", "--projection", "example"].as_slice(),
+                    ambiguous_message,
+                ),
+                (
+                    ["--project-root", "root", "--projection", "example"].as_slice(),
+                    ambiguous_message,
+                ),
+                (
+                    ["--repo-root", "checkout", "--project-root", "root"].as_slice(),
+                    "--repo-root requires --projection",
+                ),
+            ] {
+                let mut arguments = vec![operation];
+                arguments.extend_from_slice(selectors);
+                let mut parsed = figue::from_slice::<SymbolIndexArgs>(&arguments)
+                    .into_result()?
+                    .get_silent();
+                let error = parsed.resolve_paths_in(invocation.path()).unwrap_err();
+                assert_eq!(error.to_string(), expected);
+            }
         }
         Ok(())
     }
@@ -452,7 +544,7 @@ mod selected_cache_args_tests {
 }
 
 impl SymbolIndexArgs {
-    fn resolve_paths_in(&mut self, invocation_dir: &Path) {
+    fn resolve_paths_in(&mut self, invocation_dir: &Path) -> eyre::Result<()> {
         let resolve = |path: &mut Option<PathBuf>| {
             if let Some(path) = path
                 && path.is_relative()
@@ -461,13 +553,55 @@ impl SymbolIndexArgs {
             }
         };
         resolve(&mut self.cache_root);
-        match &mut self.command {
+        let (branch, project_root, projection, repo_root) = match &mut self.command {
             SymbolIndexCommand::Refresh(args) => {
-                resolve(&mut args.project_root);
                 resolve(&mut args.java_home);
+                (
+                    &args.branch,
+                    &mut args.project_root,
+                    &mut args.projection,
+                    &mut args.repo_root,
+                )
             }
-            SymbolIndexCommand::Show(args) => resolve(&mut args.project_root),
+            SymbolIndexCommand::Show(args) => (
+                &args.branch,
+                &mut args.project_root,
+                &mut args.projection,
+                &mut args.repo_root,
+            ),
+        };
+        if repo_root.is_some() && projection.is_none() {
+            eyre::bail!("--repo-root requires --projection");
         }
+        match (
+            branch.as_ref(),
+            project_root.as_deref(),
+            projection.as_deref(),
+        ) {
+            (Some(_), None, None) => {}
+            (None, Some(root), None) => {
+                eyre::ensure!(
+                    !root.as_os_str().is_empty(),
+                    "--project-root cannot be empty"
+                );
+                resolve(project_root);
+            }
+            (None, None, Some(key)) => {
+                *project_root = Some(resolve_projection_root(
+                    key,
+                    repo_root.as_deref(),
+                    invocation_dir,
+                )?);
+                *projection = None;
+                *repo_root = None;
+            }
+            _ => {
+                eyre::bail!(
+                    "symbol index requires exactly one of --branch, --project-root, or --projection"
+                );
+            }
+        }
+        Ok(())
     }
 
     /// # Errors
@@ -481,15 +615,11 @@ impl SymbolIndexArgs {
         homes: &InvocationHomes,
     ) -> eyre::Result<CliOutput> {
         let app_home = homes.app_home();
-        self.resolve_paths_in(invocation_dir);
+        self.resolve_paths_in(invocation_dir)?;
         let (branch, project_root) = match &self.command {
             SymbolIndexCommand::Refresh(args) => (&args.branch, &args.project_root),
             SymbolIndexCommand::Show(args) => (&args.branch, &args.project_root),
         };
-        eyre::ensure!(
-            branch.is_some() != project_root.is_some(),
-            "symbol index requires exactly one of --branch and --project-root"
-        );
         let selected = if let Some(project_root) = project_root {
             select_project_source_cache_with_home(
                 project_root,
@@ -499,9 +629,9 @@ impl SymbolIndexArgs {
             )?
         } else {
             select_branch_source_cache_with_home(
-                branch.as_ref().ok_or_else(|| {
-                    eyre::eyre!("symbol index requires exactly one of --branch and --project-root")
-                })?,
+                branch
+                    .as_ref()
+                    .ok_or_else(|| eyre::eyre!("symbol index workspace is required"))?,
                 self.cache_root.as_deref(),
                 homes.available_cache_home(),
                 cancellation_token,
@@ -1908,8 +2038,11 @@ fn acquisition_commands(
                                     provider: None,
                                     provider_id: None,
                                     parallel: None,
-                                    branch: project_root.is_none().then(|| branch.clone()),
-                                    project_root: project_root.map(Path::to_path_buf),
+                                    selection: DependencySourceSelectionArgs {
+                                        branch: project_root.is_none().then(|| branch.clone()),
+                                        project_root: project_root.map(Path::to_path_buf),
+                                        ..DependencySourceSelectionArgs::default()
+                                    },
                                     java_home: None,
                                 },
                             ),
@@ -1948,6 +2081,8 @@ fn render_refresh_command(
                 command: SymbolIndexCommand::Refresh(SymbolIndexRefreshArgs {
                     branch: project_root.is_none().then(|| branch.clone()),
                     project_root: project_root.map(Path::to_path_buf),
+                    projection: None,
+                    repo_root: None,
                     java_home: None,
                     rebuild: false,
                 }),

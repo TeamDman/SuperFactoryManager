@@ -1,8 +1,7 @@
-use super::dependency_context::load_inventory;
+use super::DependencySourceSelectionArgs;
+use super::dependency_source_workspace::DependencySourceWorkspace;
 use crate::branch_targets::WorktreeTarget;
 use crate::branch_targets::discover_worktree_targets;
-use crate::cancellation::CancellationToken;
-use crate::cli::jar::BranchSelector;
 use crate::dependency_inventory::DependencyInventory;
 use crate::paths::AppHome;
 use crate::paths::CacheHome;
@@ -32,54 +31,52 @@ pub enum DependencySourceCacheCommand {
 
 #[derive(Facet, Debug)]
 pub struct DependencySourceCacheAuditArgs {
-    /// Branch selector whose configured providers are shown. Must match exactly one worktree.
-    #[facet(args::named)]
-    pub branch: BranchSelector,
+    #[facet(default, flatten)]
+    pub selection: DependencySourceSelectionArgs,
 }
 
 #[derive(Facet, Debug)]
 pub struct DependencySourceCacheCleanupArgs {
-    /// Branch selector used to verify the current dependency workspace. Must match exactly one worktree.
-    #[facet(args::named)]
-    pub branch: BranchSelector,
+    #[facet(default, flatten)]
+    pub selection: DependencySourceSelectionArgs,
     /// Reserved for a future owner-aware cleanup; currently refuses deletion.
     #[facet(default = false, args::named)]
     pub confirm: bool,
 }
 
 impl DependencySourceCacheArgs {
-    pub(crate) fn invoke(
+    pub(super) fn invoke(
         self,
-        _cancellation_token: &CancellationToken,
+        workspace: &DependencySourceWorkspace<'_>,
         cache_home: &CacheHome,
         app_home: &AppHome,
     ) -> eyre::Result<()> {
-        match self.command {
-            DependencySourceCacheCommand::Audit(args) => args.invoke(cache_home, app_home),
-            DependencySourceCacheCommand::Cleanup(args) => args.invoke(cache_home, app_home),
-        }
-    }
-}
-
-impl DependencySourceCacheAuditArgs {
-    fn invoke(self, cache_home: &CacheHome, app_home: &AppHome) -> eyre::Result<()> {
-        let inventory = load_inventory(self.branch, cache_home, app_home)?;
-        let references = discovered_git_cache_references(cache_home, app_home)?;
-        render_git_cache_audit(&audit_git_cache(&inventory, &references)?)
-    }
-}
-
-impl DependencySourceCacheCleanupArgs {
-    fn invoke(self, cache_home: &CacheHome, app_home: &AppHome) -> eyre::Result<()> {
-        let inventory = load_inventory(self.branch, cache_home, app_home)?;
-        let references = discovered_git_cache_references(cache_home, app_home)?;
+        let inventory = workspace.load_inventory(cache_home, app_home)?;
+        let is_project = matches!(workspace, DependencySourceWorkspace::Project(_));
+        let references = if is_project {
+            DiscoveredGitCacheReferences {
+                references: git_cache_references(&inventory)?,
+                ..DiscoveredGitCacheReferences::default()
+            }
+        } else {
+            discovered_git_cache_references(cache_home, app_home)?
+        };
         let audit = audit_git_cache(&inventory, &references)?;
-        render_git_cache_audit(&audit)?;
+        render_git_cache_audit(&audit, is_project)?;
+        let DependencySourceCacheCommand::Cleanup(args) = self.command else {
+            return Ok(());
+        };
         ensure_cleanup_is_safe(&references)?;
-        refuse_unproven_deletion(self.confirm)?;
-        stdout_line(
-            "No cache entries were removed. Entries absent from discovered lockfiles are candidates only; a shared cache may have other owners.",
-        )?;
+        refuse_unproven_deletion(args.confirm)?;
+        if is_project {
+            stdout_line(
+                "No cache entries were removed. The audit considers the selected project lockfile, and a shared cache may have other owners.",
+            )?;
+        } else {
+            stdout_line(
+                "No cache entries were removed. Entries absent from discovered lockfiles are candidates only; a shared cache may have other owners.",
+            )?;
+        }
         Ok(())
     }
 }
@@ -243,7 +240,7 @@ fn audit_git_cache(
     })
 }
 
-fn render_git_cache_audit(audit: &GitCacheAudit) -> eyre::Result<()> {
+fn render_git_cache_audit(audit: &GitCacheAudit, is_project: bool) -> eyre::Result<()> {
     stdout_line("Git source cache audit:")?;
     for provider in &audit.providers {
         stdout_line(format!(
@@ -255,8 +252,16 @@ fn render_git_cache_audit(audit: &GitCacheAudit) -> eyre::Result<()> {
             status_label(provider.tree_present),
         ))?;
     }
+    let (repository_label, lockfiles) = if is_project {
+        (
+            "repositories referenced by selected project",
+            "the selected project lockfile",
+        )
+    } else {
+        ("globally referenced repositories", "discovered lockfiles")
+    };
     stdout_line(format!(
-        "  globally referenced repositories: {}",
+        "  {repository_label}: {}",
         audit.referenced_repositories
     ))?;
     stdout_line(format!(
@@ -264,11 +269,11 @@ fn render_git_cache_audit(audit: &GitCacheAudit) -> eyre::Result<()> {
         audit.materialized_trees
     ))?;
     stdout_line(format!(
-        "  repository candidates absent from discovered lockfiles: {}",
+        "  repository candidates absent from {lockfiles}: {}",
         audit.unreferenced_repositories
     ))?;
     stdout_line(format!(
-        "  tree candidates absent from discovered lockfiles: {}",
+        "  tree candidates absent from {lockfiles}: {}",
         audit.unreferenced_trees
     ))?;
     if !audit.unverified_lockfiles.is_empty() {

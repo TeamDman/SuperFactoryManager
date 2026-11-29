@@ -5,10 +5,13 @@ use crate::cli::dependency::DependencyCommand;
 use crate::cli::dependency::DependencySourceAcquireArgs;
 use crate::cli::dependency::DependencySourceArgs;
 use crate::cli::dependency::DependencySourceCommand;
+use crate::cli::dependency::DependencySourceSelection;
 use crate::cli::global_args::GlobalArgs;
-use crate::cli::jar::BranchSelector;
 use crate::dependency_sources::SourceProviderFilter;
 use figue::ToArgs;
+use std::path::Path;
+use std::path::PathBuf;
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) enum SourceAcquisitionScope {
     Target(String),
@@ -19,30 +22,42 @@ pub(crate) enum SourceAcquisitionScope {
 pub(crate) struct SourceAcquisitionRecommendation {
     pub(crate) scope: SourceAcquisitionScope,
     pub(crate) filter: SourceProviderFilter,
-    pub(crate) branch: BranchSelector,
+    pub(crate) selection: DependencySourceSelection,
+    cache_root: Option<PathBuf>,
 }
 
 impl SourceAcquisitionRecommendation {
     #[must_use]
     pub(crate) fn target(
         target: impl Into<String>,
-        branch: BranchSelector,
+        selection: impl Into<DependencySourceSelection>,
         filter: SourceProviderFilter,
     ) -> Self {
         Self {
             scope: SourceAcquisitionScope::Target(target.into()),
             filter,
-            branch,
+            selection: selection.into(),
+            cache_root: None,
         }
     }
 
     #[must_use]
-    pub(crate) const fn all(branch: BranchSelector, filter: SourceProviderFilter) -> Self {
+    pub(crate) const fn all(
+        selection: DependencySourceSelection,
+        filter: SourceProviderFilter,
+    ) -> Self {
         Self {
             scope: SourceAcquisitionScope::All,
             filter,
-            branch,
+            selection,
+            cache_root: None,
         }
+    }
+
+    #[must_use]
+    pub(crate) fn with_cache_root(mut self, cache_root: Option<&Path>) -> Self {
+        self.cache_root = cache_root.map(Path::to_path_buf);
+        self
     }
 
     #[must_use]
@@ -56,15 +71,14 @@ impl SourceAcquisitionRecommendation {
             global_args: GlobalArgs::default(),
             command: CliCommand::Dependency(DependencyArgs {
                 command: DependencyCommand::Source(DependencySourceArgs {
-                    cache_root: None,
+                    cache_root: self.cache_root.clone(),
                     command: DependencySourceCommand::Acquire(DependencySourceAcquireArgs {
                         target,
                         all,
                         provider,
                         provider_id,
                         parallel: None,
-                        branch: Some(self.branch.clone()),
-                        project_root: None,
+                        selection: self.selection.to_args(),
                         java_home: None,
                     }),
                 }),
@@ -84,6 +98,7 @@ impl SourceAcquisitionRecommendation {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::cli::jar::BranchSelector;
     use crate::dependency_sources::DependencySourceProviderSelector;
     #[test]
     fn typed_target_and_all_recommendations_roundtrip_through_figue() {
@@ -94,14 +109,14 @@ mod tests {
                 SourceProviderFilter::default(),
             ),
             SourceAcquisitionRecommendation::all(
-                BranchSelector("1.19.2".to_owned()),
+                BranchSelector("1.19.2".to_owned()).into(),
                 SourceProviderFilter {
                     provider: None,
                     provider_id: Some("upstream".to_owned()),
                 },
             ),
             SourceAcquisitionRecommendation::all(
-                BranchSelector("1.19.2".to_owned()),
+                BranchSelector("1.19.2".to_owned()).into(),
                 SourceProviderFilter {
                     provider: Some(DependencySourceProviderSelector::Git),
                     provider_id: None,
@@ -134,7 +149,7 @@ mod tests {
             else {
                 panic!("expected dependency source acquire command");
             };
-            assert_eq!(acquire.branch.as_ref().expect("branch").as_ref(), "1.19.2");
+            assert_eq!(acquire.selection, recommendation.selection.to_args());
             assert_ne!(acquire.provider.is_some(), acquire.provider_id.is_some());
             match index {
                 0 => {

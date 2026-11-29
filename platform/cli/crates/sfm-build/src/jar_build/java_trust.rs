@@ -81,6 +81,10 @@ impl JavaTrustConfig {
         self.select(Some(major))
     }
 
+    pub(super) fn inherits_java_options(&self, major: u32) -> bool {
+        !self.0.contains_key(&Some(major)) && !self.0.contains_key(&None)
+    }
+
     pub(crate) fn shared(&self) -> Result<Option<Arc<JavaTrust>>> {
         self.select(None)
     }

@@ -17,6 +17,9 @@ mod dependency_source_configure_cli;
 mod dependency_source_provider_cli;
 mod dependency_source_provider_list_cli;
 mod dependency_source_search_cli;
+mod dependency_source_selection;
+mod dependency_source_selection_args;
+mod dependency_source_workspace;
 
 pub use crate::dependency_sources::DependencySourceProviderSelector;
 pub use dependency_add_cli::DependencyAddArgs;
@@ -42,3 +45,5 @@ pub use dependency_source_provider_cli::DependencySourceProviderArgs;
 pub use dependency_source_provider_cli::DependencySourceProviderCommand;
 pub use dependency_source_provider_list_cli::DependencySourceProviderListArgs;
 pub use dependency_source_search_cli::DependencySourceSearchArgs;
+pub(crate) use dependency_source_selection::DependencySourceSelection;
+pub use dependency_source_selection_args::DependencySourceSelectionArgs;

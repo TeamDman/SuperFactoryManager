@@ -433,6 +433,7 @@ fn run_antlr(
         false,
         context.plan.java.major_version,
     )?;
+    super::apply_java4shell_mitigation_to_command(&mut command, &[], Some(&context.plan.host));
     command
         .arg("-cp")
         .arg(join_classpath(classpath))

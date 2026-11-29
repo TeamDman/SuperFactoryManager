@@ -34,7 +34,9 @@ impl DependencyArgs {
     ) -> eyre::Result<()> {
         let app_home = homes.app_home();
         match self.command {
-            DependencyCommand::Source(args) => args.invoke(&cancellation_token, homes),
+            DependencyCommand::Source(args) => {
+                args.invoke(&cancellation_token, invocation_dir, homes)
+            }
             DependencyCommand::Artifact(DependencyArtifactArgs {
                 command: super::DependencyArtifactCommand::Import(args),
             }) => args.invoke(
@@ -50,7 +52,7 @@ impl DependencyArgs {
                     &cancellation_token,
                     app_home,
                 )?;
-                other.invoke(cancellation_token, selected.home(), homes)
+                other.invoke(cancellation_token, invocation_dir, selected.home(), homes)
             }
         }
     }
@@ -110,6 +112,7 @@ impl DependencyCommand {
     pub fn invoke(
         self,
         cancellation_token: CancellationToken,
+        invocation_dir: &Path,
         cache_home: &CacheHome,
         homes: &InvocationHomes,
     ) -> eyre::Result<()> {
@@ -126,7 +129,7 @@ impl DependencyCommand {
                 args.invoke(&cancellation_token, cache_home, app_home, homes.discovery())
             }
             Self::Show(args) => args.invoke(cancellation_token, cache_home, app_home),
-            Self::Source(args) => args.invoke(&cancellation_token, homes),
+            Self::Source(args) => args.invoke(&cancellation_token, invocation_dir, homes),
         }
     }
 }

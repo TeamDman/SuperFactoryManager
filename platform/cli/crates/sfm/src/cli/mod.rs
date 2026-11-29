@@ -25,6 +25,7 @@ pub mod loader;
 pub mod modrinth;
 pub mod output;
 pub mod project_catalog;
+mod projection_selector;
 pub mod puppet;
 mod puppet_artifacts;
 mod puppet_matrix;

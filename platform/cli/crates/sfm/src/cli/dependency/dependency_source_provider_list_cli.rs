@@ -1,6 +1,6 @@
-use super::dependency_context::load_inventory;
+use super::DependencySourceSelectionArgs;
+use super::dependency_source_workspace::DependencySourceWorkspace;
 use crate::cancellation::CancellationToken;
-use crate::cli::jar::BranchSelector;
 use crate::paths::AppHome;
 use crate::paths::CacheHome;
 use crate::terminal_output::stdout_line;
@@ -12,20 +12,20 @@ pub struct DependencySourceProviderListArgs {
     /// Optional dependency or dependency/component filter.
     #[facet(default, args::positional)]
     pub target: Option<String>,
-    /// Branch selector to read. Must match exactly one worktree.
-    #[facet(args::named)]
-    pub branch: BranchSelector,
+    #[facet(default, flatten)]
+    pub selection: DependencySourceSelectionArgs,
 }
 
 impl DependencySourceProviderListArgs {
-    pub(crate) fn invoke(
+    pub(super) fn invoke(
         self,
         cancellation_token: &CancellationToken,
+        workspace: &DependencySourceWorkspace<'_>,
         cache_home: &CacheHome,
         app_home: &AppHome,
     ) -> eyre::Result<()> {
         cancellation_token.bail_if_cancelled()?;
-        let inventory = load_inventory(self.branch, cache_home, app_home)?;
+        let inventory = workspace.load_inventory(cache_home, app_home)?;
         let mut rows = 0;
         for dependency in inventory.dependencies() {
             for component in &dependency.components {

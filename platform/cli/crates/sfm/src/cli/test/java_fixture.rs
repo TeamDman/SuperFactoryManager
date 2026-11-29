@@ -1,4 +1,6 @@
 use crate::cancellation::CancellationToken;
+use crate::jar_build::MinecraftToolchainEnvironment;
+use crate::jar_build::apply_java4shell_mitigation_to_command;
 use eyre::Result;
 use eyre::WrapErr;
 use eyre::ensure;
@@ -40,8 +42,15 @@ pub(super) fn jdk_tool(home: &Path, name: &str) -> Command {
     )
 }
 
+pub(super) fn java_runtime(home: &Path, host: &MinecraftToolchainEnvironment) -> Command {
+    let mut command = jdk_tool(home, "java");
+    apply_java4shell_mitigation_to_command(command.as_std_mut(), &[], Some(host));
+    command
+}
+
 pub(super) async fn headless_contract(
     home: &Path,
+    host: &MinecraftToolchainEnvironment,
     sources: impl IntoIterator<Item = PathBuf>,
     main_class: &str,
     fixture: &[u8],
@@ -64,7 +73,7 @@ pub(super) async fn headless_contract(
     )
     .await?;
     let result = execute(
-        jdk_tool(home, "java")
+        java_runtime(home, host)
             .arg("-cp")
             .arg(temp.path())
             .arg(main_class),

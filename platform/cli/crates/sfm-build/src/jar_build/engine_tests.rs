@@ -3,12 +3,64 @@ use super::clean_gametest_server_world;
 use super::game_puppet_preview_source_identity;
 use super::prepare_catalog_identity;
 use crate::jar_build::MinecraftToolchainEnvironment;
+use crate::jar_build::java_mitigation::DISABLE_BASE64_INTRINSICS;
+use crate::jar_build::java_mitigation::ENABLE_BASE64_INTRINSICS;
+use crate::jar_build::java_mitigation::IGNORE_UNRECOGNIZED_VM_OPTIONS;
 use crate::paths::AppHome;
 use crate::paths::CacheHome;
 use crate::source_cache::SourceCacheLayout;
 use crate::source_projection::catalog_owned_project::test_fixture::Fixture;
 use crate::source_projection::core_inputs::CORE_ROOT;
 use crate::source_projection::native_project_target::NATIVE_DEPENDENCY_PROFILE;
+
+#[test]
+fn engine_run_junit_argfile_disables_base64_intrinsics_before_classpath() -> eyre::Result<()> {
+    let dir = tempfile::tempdir()?;
+    let path = dir.path().join("junit.java.args");
+    super::write_junit_runner_argfile(
+        &path,
+        &["runner".into(), "console.jar".into()],
+        dir.path(),
+        dir.path(),
+        &super::RunTestOptions::default(),
+        Some(&MinecraftToolchainEnvironment::default()),
+    )?;
+    let contents = std::fs::read_to_string(&path)?;
+    assert_eq!(
+        contents.lines().take(3).collect::<Vec<_>>(),
+        [IGNORE_UNRECOGNIZED_VM_OPTIONS, DISABLE_BASE64_INTRINSICS, "-cp"],
+    );
+    Ok(())
+}
+
+#[test]
+fn engine_execute_argfile_mitigates_only_the_jvm_arguments() -> eyre::Result<()> {
+    let dir = tempfile::tempdir()?;
+    let path = dir.path().join("tool.java.args");
+    let contents = super::write_java_tool_argument_file(
+        &path,
+        &["-Xmx512m"],
+        "tool.jar",
+        "example.Main",
+        &[ENABLE_BASE64_INTRINSICS.to_owned(), "an argument".to_owned()],
+        Some(&MinecraftToolchainEnvironment::default()),
+    )?;
+    assert_eq!(std::fs::read_to_string(&path)?, contents);
+    assert_eq!(
+        contents.lines().collect::<Vec<_>>(),
+        [
+            IGNORE_UNRECOGNIZED_VM_OPTIONS,
+            DISABLE_BASE64_INTRINSICS,
+            "-Xmx512m",
+            "-cp",
+            "tool.jar",
+            "example.Main",
+            ENABLE_BASE64_INTRINSICS,
+            "\"an argument\"",
+        ],
+    );
+    Ok(())
+}
 
 #[test]
 fn legacy_dependency_remap_rejects_truncated_and_corrupt_cached_jars() -> eyre::Result<()> {

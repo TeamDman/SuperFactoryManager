@@ -1,4 +1,5 @@
 use super::DependencySourceProviderListArgs;
+use super::dependency_source_workspace::DependencySourceWorkspace;
 use crate::cancellation::CancellationToken;
 use crate::paths::AppHome;
 use crate::paths::CacheHome;
@@ -19,15 +20,16 @@ pub enum DependencySourceProviderCommand {
 }
 
 impl DependencySourceProviderArgs {
-    pub(crate) fn invoke(
+    pub(super) fn invoke(
         self,
         cancellation_token: &CancellationToken,
+        workspace: &DependencySourceWorkspace<'_>,
         cache_home: &CacheHome,
         app_home: &AppHome,
     ) -> eyre::Result<()> {
         match self.command {
             DependencySourceProviderCommand::List(args) => {
-                args.invoke(cancellation_token, cache_home, app_home)
+                args.invoke(cancellation_token, workspace, cache_home, app_home)
             }
         }
     }

@@ -1,4 +1,5 @@
 use crate::jar_build::MinecraftToolchainEnvironment;
+use crate::jar_build::apply_java4shell_mitigation_to_command;
 use crate::jdk_artifact_cache;
 use crate::paths::CacheHome;
 use crate::toolchain_lockfile_schema;
@@ -549,6 +550,7 @@ impl JdkInstallation {
     ) -> eyre::Result<Self> {
         let mut command = Command::new(&runtime_executable);
         host.configure_java_process(&mut command);
+        apply_java4shell_mitigation_to_command(&mut command, &[], Some(host));
         let output = command
             .arg("-version")
             .output()

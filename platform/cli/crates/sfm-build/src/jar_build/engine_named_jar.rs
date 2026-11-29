@@ -1021,13 +1021,11 @@ impl ExecutionContext<'_> {
                 .collect(),
         );
         let classpath_arg = join_classpath(&full_classpath);
-        let mut java_args = vec!["-cp".to_owned(), classpath_arg.clone(), main.clone()];
+        let mut java_args = Vec::new();
+        java_mitigation::prepend_java4shell_mitigation_args(&mut java_args, Some(&self.plan.host));
+        java_args.extend(["-cp".to_owned(), classpath_arg.clone(), main.clone()]);
         java_args.extend_from_slice(args);
-        let contents = java_args
-            .into_iter()
-            .map(escape_argfile_arg)
-            .collect::<Vec<_>>()
-            .join("\n");
+        let contents = encoded_java_argfile(java_args);
         eyre::ensure!(
             contents.len() <= NAMED_JAR_MAX_ARGFILE_BYTES,
             "named Jar argument file exceeds bound"

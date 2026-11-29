@@ -10,6 +10,7 @@ use crate::cancellation::CancellationToken;
 use crate::cli::InvocationHomes;
 use crate::cli::jar::BranchSelector;
 use crate::cli::output::CliOutput;
+use crate::cli::projection_selector::resolve_projection_root;
 use crate::jar_build::MinecraftToolchainEnvironment;
 use crate::jar_build::engine::select_project_source_cache_with_home;
 use crate::java_analysis::JavaAnalysisDiagnosticOutput;
@@ -191,6 +192,12 @@ pub struct SymbolQueryWorkspaceArgs {
     /// Generated standalone Gradle project root, without branch resolution.
     #[facet(default, args::named)]
     pub project_root: Option<PathBuf>,
+    /// Catalog key for a generated projection. Choose one workspace selector.
+    #[facet(default, args::named)]
+    pub projection: Option<String>,
+    /// SFM checkout containing the projection catalog. Defaults to the current checkout.
+    #[facet(default, args::named)]
+    pub repo_root: Option<PathBuf>,
     /// Override a branch Java source root. Repeat for multiple roots.
     #[facet(default, args::named)]
     pub source_root: Vec<PathBuf>,
@@ -246,10 +253,13 @@ impl SymbolQueryWorkspaceArgs {
     ///
     /// Returns an error for ambiguous or incompatible workspace selectors.
     pub fn validate(&self) -> eyre::Result<()> {
-        match (&self.branch, &self.project_root) {
-            (Some(_), None) => {
+        if self.repo_root.is_some() && self.projection.is_none() {
+            eyre::bail!("--repo-root requires --projection");
+        }
+        match (&self.branch, &self.project_root, &self.projection) {
+            (Some(_), None, None) => {
                 if self.java_home.is_some() {
-                    eyre::bail!("--java-home requires --project-root");
+                    eyre::bail!("--java-home requires --project-root or --projection");
                 }
                 if !self.source_root.is_empty() && self.classpath_mode.is_none() {
                     eyre::bail!("--source-root requires explicit --classpath-mode branch|isolated");
@@ -260,21 +270,20 @@ impl SymbolQueryWorkspaceArgs {
                     eyre::bail!("--classpath-mode isolated requires at least one --source-root");
                 }
             }
-            (None, Some(project_root)) => {
-                if project_root.as_os_str().is_empty() {
+            (None, Some(_), None) | (None, None, Some(_)) => {
+                if self
+                    .project_root
+                    .as_ref()
+                    .is_some_and(|path| path.as_os_str().is_empty())
+                {
                     eyre::bail!("--project-root cannot be empty");
                 }
                 if !self.source_root.is_empty() || self.classpath_mode.is_some() {
-                    eyre::bail!(
-                        "--project-root cannot be combined with --source-root or --classpath-mode"
-                    );
+                    eyre::bail!("--source-root and --classpath-mode require --branch");
                 }
             }
-            (Some(_), Some(_)) => {
-                eyre::bail!("choose exactly one of --branch or --project-root");
-            }
-            (None, None) => {
-                eyre::bail!("provide exactly one of --branch or --project-root");
+            _ => {
+                eyre::bail!("provide exactly one of --branch, --project-root, or --projection");
             }
         }
         Ok(())
@@ -315,10 +324,14 @@ impl SymbolQueryWorkspaceArgs {
                 cache_home: cache_home.cloned(),
             });
         }
-        let project_root = self
-            .project_root
-            .ok_or_else(|| eyre::eyre!("--project-root is required"))?;
-        let project_root = resolve_invocation_path(project_root, invocation_dir);
+        let project_root = if let Some(projection) = self.projection {
+            resolve_projection_root(&projection, self.repo_root.as_deref(), invocation_dir)?
+        } else {
+            let project_root = self
+                .project_root
+                .ok_or_else(|| eyre::eyre!("--project-root or --projection is required"))?;
+            resolve_invocation_path(project_root, invocation_dir)
+        };
         let java_home = self
             .java_home
             .map(|home| resolve_invocation_path(home, invocation_dir));
@@ -352,7 +365,7 @@ impl SymbolQueryWorkspaceArgs {
     }
 }
 
-fn resolve_invocation_path(path: PathBuf, invocation_dir: &Path) -> PathBuf {
+pub(super) fn resolve_invocation_path(path: PathBuf, invocation_dir: &Path) -> PathBuf {
     if path.is_absolute() {
         path
     } else {
@@ -546,6 +559,8 @@ mod tests {
         let mut workspace = SymbolQueryWorkspaceArgs {
             branch: None,
             project_root: None,
+            projection: None,
+            repo_root: None,
             source_root: Vec::new(),
             classpath_mode: None,
             java_home: None,
@@ -558,6 +573,19 @@ mod tests {
         assert!(workspace.validate().is_err());
         workspace.project_root = None;
         workspace.validate().unwrap();
+        workspace.projection = Some("sfm-4.35.0/mc-1.19.2".to_owned());
+        assert!(workspace.validate().is_err());
+        workspace.branch = None;
+        workspace.validate().unwrap();
+        workspace.project_root = Some(PathBuf::from("generated-project"));
+        assert!(workspace.validate().is_err());
+
+        workspace.projection = None;
+        workspace.repo_root = Some(PathBuf::from("checkout"));
+        assert_eq!(
+            workspace.validate().unwrap_err().to_string(),
+            "--repo-root requires --projection"
+        );
     }
 
     #[test]
@@ -565,6 +593,8 @@ mod tests {
         let base = SymbolQueryWorkspaceArgs {
             branch: None,
             project_root: Some(PathBuf::from("generated-project")),
+            projection: None,
+            repo_root: None,
             source_root: Vec::new(),
             classpath_mode: None,
             java_home: Some(PathBuf::from("selected-jdk")),
@@ -584,5 +614,46 @@ mod tests {
             conflicting.validate().is_err(),
             "--java-home is project-only"
         );
+
+        conflicting.branch = None;
+        conflicting.projection = Some("sfm-4.35.0/mc-1.19.2".to_owned());
+        conflicting.validate().unwrap();
+        conflicting.classpath_mode = Some(JavaClasspathMode::Branch);
+        assert!(conflicting.validate().is_err());
+        conflicting.classpath_mode = None;
+        conflicting.source_root.push(PathBuf::from("custom-source"));
+        assert!(conflicting.validate().is_err());
+    }
+
+    #[test]
+    fn parses_projection_options_on_all_read_only_queries() {
+        let projection = "sfm-4.35.0/mc-1.19.2";
+        for command in ["list", "show-definition", "list-usages", "serve"] {
+            let mut arguments = vec!["symbol", command];
+            if command != "serve" {
+                arguments.push("example.A");
+            }
+            arguments.extend([
+                "--projection",
+                projection,
+                "--repo-root",
+                "checkout",
+                "--java-home",
+                "selected-jdk",
+            ]);
+            let CliCommand::Symbol(symbol) = parse(&arguments).command else {
+                panic!("expected symbol command");
+            };
+            let workspace = match symbol.command {
+                SymbolCommand::List(args) => args.workspace,
+                SymbolCommand::ShowDefinition(args) => args.workspace,
+                SymbolCommand::ListUsages(args) => args.workspace,
+                SymbolCommand::Serve(args) => args.workspace,
+                _ => panic!("expected read-only symbol query"),
+            };
+            assert_eq!(workspace.projection.as_deref(), Some(projection));
+            assert_eq!(workspace.repo_root.as_deref(), Some(Path::new("checkout")));
+            workspace.validate().expect("generated-project options");
+        }
     }
 }

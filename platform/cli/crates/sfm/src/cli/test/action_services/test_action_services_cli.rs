@@ -2,6 +2,7 @@ use crate::cancellation::CancellationToken;
 use crate::cli::output::CliOutput;
 use crate::cli::test::java_fixture::headless_contract;
 use crate::cli::test::java_fixture::run_fixture;
+use crate::jar_build::MinecraftToolchainEnvironment;
 use crate::source_projection::action_services;
 use crate::source_projection::core_catalog::CoreCatalog;
 use facet::Facet;
@@ -30,6 +31,7 @@ impl ActionServicesArgs {
         self,
         invocation_dir: &Path,
         token: &CancellationToken,
+        host: &MinecraftToolchainEnvironment,
     ) -> eyre::Result<CliOutput> {
         let catalog = CoreCatalog::load_for_invocation(self.repo_root.as_deref(), invocation_dir)?;
         let projections = action_services::check(&catalog, token)?;
@@ -48,6 +50,7 @@ impl ActionServicesArgs {
             token,
             headless_contract(
                 &invocation_dir.join(self.java_home),
+                host,
                 sources,
                 "ca.teamdman.sfm.client.control.SFMActionServicesContractTest",
                 include_bytes!(

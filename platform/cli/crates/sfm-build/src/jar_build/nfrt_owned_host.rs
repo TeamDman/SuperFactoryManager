@@ -2,6 +2,7 @@
 //! No fixture classpath, arbitrary adapter path or inherited output is accepted.
 //! The source/recipe acquisition and public CLI route are separate callers.
 
+use super::apply_java4shell_mitigation_to_command;
 use super::derived_toolchain_cache::ProfileKey;
 use super::nfrt_child_process::OwnedChild;
 use super::nfrt_host_protocol::NfrtHostOperation;
@@ -221,6 +222,8 @@ pub(crate) fn with_owned_compiler_inputs<T>(
     if let Some(trust) = prepared.java_trust() {
         trust.apply_java(&mut command)?;
     }
+    clean_jvm_environment(&mut command, prepared);
+    apply_java4shell_mitigation_to_command(&mut command, &[], Some(&prepared.host));
     command
         .args(["-Xmx4g", "-cp"])
         .arg(classpath)
@@ -228,7 +231,6 @@ pub(crate) fn with_owned_compiler_inputs<T>(
         .arg(store.root())
         .arg(store.contract_identity())
         .arg("minecraft-compile-proof");
-    clean_jvm_environment(&mut command, prepared);
     let log = OpenOptions::new()
         .write(true)
         .create_new(true)

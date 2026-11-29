@@ -1,14 +1,14 @@
 use super::DependencySourceProviderSelector;
-use super::dependency_context::load_inventory;
+use super::DependencySourceSelection;
+use super::DependencySourceSelectionArgs;
+use super::dependency_source_workspace::DependencySourceWorkspace;
 use crate::cancellation::CancellationToken;
 use crate::cli::dependency_source_recommendation::SourceAcquisitionRecommendation;
-use crate::cli::jar::BranchSelector;
 use crate::dependency_inventory::DependencyInventory;
 use crate::dependency_sources::SearchableSourceRoot;
 use crate::dependency_sources::SourcePreflight;
 use crate::dependency_sources::SourceProviderFilter;
 use crate::dependency_sources::SourceProviderSelection;
-use crate::dependency_sources::UnavailableSource;
 use crate::dependency_sources::preflight_sources;
 use crate::paths::AppHome;
 use crate::paths::CacheHome;
@@ -36,24 +36,25 @@ pub struct DependencySourceSearchArgs {
     /// Fail without searching if any selected source root is unavailable.
     #[facet(default = false, args::named)]
     pub require_complete: bool,
-    /// Branch selector to read. Must match exactly one worktree.
-    #[facet(args::named)]
-    pub branch: BranchSelector,
+    #[facet(default, flatten)]
+    pub selection: DependencySourceSelectionArgs,
 }
 
 impl DependencySourceSearchArgs {
-    pub(crate) fn invoke(
+    pub(super) fn invoke(
         self,
         cancellation_token: &CancellationToken,
+        workspace: &DependencySourceWorkspace<'_>,
+        selection: &DependencySourceSelection,
         cache_home: &CacheHome,
         app_home: &AppHome,
+        cache_override: Option<&Path>,
     ) -> eyre::Result<()> {
         cancellation_token.bail_if_cancelled()?;
         if self.provider.is_some() && self.provider_id.is_some() {
             eyre::bail!("Use either --provider or --provider-id, not both.");
         }
-        let branch = self.branch.clone();
-        let inventory = load_inventory(self.branch, cache_home, app_home)?;
+        let inventory = workspace.load_inventory(cache_home, app_home)?;
         let preflight = preflight(
             &inventory,
             &self.dependency,
@@ -63,9 +64,10 @@ impl DependencySourceSearchArgs {
         if !preflight.missing.is_empty() {
             warn_incomplete_sources(
                 &preflight,
-                &branch,
+                selection,
                 self.provider,
                 self.provider_id.as_deref(),
+                cache_override,
             )?;
             require_complete_sources(&preflight, self.require_complete)?;
         }
@@ -79,11 +81,18 @@ impl DependencySourceSearchArgs {
 
 fn warn_incomplete_sources(
     preflight: &SearchPreflight,
-    branch: &BranchSelector,
+    selection: &DependencySourceSelection,
     provider: Option<DependencySourceProviderSelector>,
     provider_id: Option<&str>,
+    cache_override: Option<&Path>,
 ) -> eyre::Result<()> {
-    for line in incomplete_source_warning_lines(preflight, branch, provider, provider_id)? {
+    for line in incomplete_source_warning_lines(
+        preflight,
+        selection,
+        provider,
+        provider_id,
+        cache_override,
+    )? {
         stderr_line(line)?;
     }
     Ok(())
@@ -91,15 +100,17 @@ fn warn_incomplete_sources(
 
 fn incomplete_source_warning_lines(
     preflight: &SearchPreflight,
-    branch: &BranchSelector,
+    selection: &DependencySourceSelection,
     provider: Option<DependencySourceProviderSelector>,
     provider_id: Option<&str>,
+    cache_override: Option<&Path>,
 ) -> eyre::Result<Vec<String>> {
     if preflight.missing.is_empty() {
         return Ok(Vec::new());
     }
     let mut lines =
         vec!["Warning: source search results are incomplete. Missing source roots:".to_owned()];
+    let filter = SourceProviderFilter::new(provider, provider_id.map(ToOwned::to_owned))?;
     let recommend_all = preflight.all_dependencies_selected
         && preflight.roots.is_empty()
         && preflight.missing.iter().all(|missing| missing.acquirable);
@@ -108,43 +119,25 @@ fn incomplete_source_warning_lines(
         if missing.acquirable && !recommend_all {
             lines.push(format!(
                 "    Acquire with: {}",
-                acquisition_recommendation(missing, branch, provider, provider_id)?
+                SourceAcquisitionRecommendation::target(
+                    &missing.target,
+                    selection.clone(),
+                    filter.clone(),
+                )
+                .with_cache_root(cache_override)
+                .render()?
             ));
         }
     }
     if recommend_all {
         lines.push(format!(
             "Acquire all with: {}",
-            all_acquisition_recommendation(branch, provider, provider_id)?
+            SourceAcquisitionRecommendation::all(selection.clone(), filter)
+                .with_cache_root(cache_override)
+                .render()?
         ));
     }
     Ok(lines)
-}
-
-fn acquisition_recommendation(
-    missing: &MissingSource,
-    branch: &BranchSelector,
-    provider: Option<DependencySourceProviderSelector>,
-    provider_id: Option<&str>,
-) -> eyre::Result<String> {
-    SourceAcquisitionRecommendation::target(
-        &missing.target,
-        branch.clone(),
-        SourceProviderFilter::new(provider, provider_id.map(ToOwned::to_owned))?,
-    )
-    .render()
-}
-
-fn all_acquisition_recommendation(
-    branch: &BranchSelector,
-    provider: Option<DependencySourceProviderSelector>,
-    provider_id: Option<&str>,
-) -> eyre::Result<String> {
-    SourceAcquisitionRecommendation::all(
-        branch.clone(),
-        SourceProviderFilter::new(provider, provider_id.map(ToOwned::to_owned))?,
-    )
-    .render()
 }
 
 fn require_complete_sources(
@@ -161,7 +154,6 @@ fn require_complete_sources(
 
 type SearchPreflight = SourcePreflight;
 type SearchRoot = SearchableSourceRoot;
-type MissingSource = UnavailableSource;
 
 fn preflight(
     inventory: &DependencyInventory,
@@ -224,6 +216,8 @@ mod tests {
     use crate::branch_targets::BranchName;
     use crate::branch_targets::WorktreePath;
     use crate::branch_targets::WorktreeTarget;
+    use crate::cli::jar::BranchSelector;
+    use crate::dependency_sources::UnavailableSource as MissingSource;
     use crate::toolchain_lockfile_schema::read_current;
     use crate::toolchain_lockfile_schema::version::v3::GitSourceDeclarationV3;
     use crate::toolchain_lockfile_schema::version::v3::GitSourceDerivedChecksV3;
@@ -344,7 +338,8 @@ mod tests {
 
         let lines = incomplete_source_warning_lines(
             &preflight,
-            &BranchSelector("1.19.2".to_owned()),
+            &DependencySourceSelection::Branch(BranchSelector("1.19.2".to_owned())),
+            None,
             None,
             None,
         )
@@ -376,7 +371,8 @@ mod tests {
 
         let lines = incomplete_source_warning_lines(
             &preflight,
-            &BranchSelector("1.19.2".to_owned()),
+            &DependencySourceSelection::Branch(BranchSelector("1.19.2".to_owned())),
+            None,
             None,
             None,
         )
@@ -388,6 +384,55 @@ mod tests {
             )
         );
         assert!(!lines[2].contains("--all"));
+    }
+
+    #[test]
+    fn incomplete_warnings_preserve_project_and_projection_arguments() {
+        let preflight = SearchPreflight {
+            all_dependencies_selected: true,
+            components: Vec::new(),
+            roots: Vec::new(),
+            missing: vec![MissingSource {
+                target: "cc-tweaked/main".to_owned(),
+                identity: "cc-tweaked/main/maven-sources".to_owned(),
+                reason: "missing".to_owned(),
+                acquirable: true,
+            }],
+        };
+        let cases = [
+            (
+                DependencySourceSelection::ProjectRoot("project".into()),
+                "--project-root project",
+            ),
+            (
+                DependencySourceSelection::Projection {
+                    key: "sfm-dev/mc-1.19.2".to_owned(),
+                    repo_root: None,
+                },
+                "--projection sfm-dev/mc-1.19.2",
+            ),
+            (
+                DependencySourceSelection::Projection {
+                    key: "sfm-dev/mc-1.19.2".to_owned(),
+                    repo_root: Some("checkout".into()),
+                },
+                "--projection sfm-dev/mc-1.19.2 --repo-root checkout",
+            ),
+        ];
+
+        for (selection, expected_flags) in cases {
+            let lines = incomplete_source_warning_lines(
+                &preflight,
+                &selection,
+                None,
+                None,
+                Some(Path::new("cache")),
+            )
+            .expect("warning rendering");
+            let recommendation = &lines[2];
+            assert!(recommendation.contains("dependency source --cache-root cache acquire"));
+            assert!(recommendation.ends_with(&format!("--all --provider any {expected_flags}")));
+        }
     }
 
     #[test]

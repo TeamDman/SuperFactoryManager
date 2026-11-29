@@ -33,6 +33,8 @@ pub use sfm_lockfile::hash;
 mod minecraft_toolchain_environment;
 pub use minecraft_toolchain_environment::MinecraftToolchainEnvironment;
 mod java_max_heap_mib;
+pub mod java_mitigation;
+pub use java_mitigation::apply_java4shell_mitigation_to_command;
 pub mod java_trust;
 pub use java_trust::JavaTrustConfig;
 mod json_branch_name;

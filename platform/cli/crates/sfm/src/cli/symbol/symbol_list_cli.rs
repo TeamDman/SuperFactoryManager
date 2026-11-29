@@ -114,6 +114,8 @@ mod tests {
         let workspace = SymbolQueryWorkspaceArgs {
             branch: None,
             project_root: Some(PathBuf::from("platform/minecraft/projections/1.19.2")),
+            projection: None,
+            repo_root: None,
             source_root: Vec::new(),
             classpath_mode: None,
             java_home: None,
@@ -126,10 +128,13 @@ mod tests {
     fn generated_project_queries_use_only_project_sources_and_no_dependency_index() {
         let app_home_directory = tempfile::tempdir().expect("isolated application home");
         let app_home = &AppHome(app_home_directory.path().to_path_buf());
-        let (temporary, workspace) = generated_project_fixture();
+        let (temporary, mut workspace) = generated_project_fixture();
         let project_root = temporary
             .path()
             .join("platform/minecraft/projections/1.19.2");
+        workspace.project_root = None;
+        workspace.projection = Some("1.19.2".to_owned());
+        workspace.repo_root = Some(PathBuf::from("."));
         let resolved = workspace
             .clone()
             .resolve(&Default::default(), temporary.path(), app_home, None)
@@ -137,6 +142,10 @@ mod tests {
         assert_eq!(resolved.workspace.context.branch, "project:1.19.2");
         assert!(resolved.generated_project);
         assert!(resolved.workspace.classpath_entries.is_empty());
+        assert_eq!(
+            resolved.project_root,
+            Some(fs::canonicalize(&project_root).unwrap())
+        );
 
         let list = SymbolListArgs {
             pattern: Some("example.Example".to_owned()),

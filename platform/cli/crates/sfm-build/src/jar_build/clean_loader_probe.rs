@@ -1,6 +1,8 @@
 use crate::cancellation::CancellationToken;
 use crate::git_read;
 use crate::jar_build::MinecraftToolchainEnvironment;
+use crate::jar_build::apply_java4shell_mitigation_to_command;
+use crate::jar_build::java_mitigation::append_java4shell_mitigation_to_argfile_text;
 use crate::jdk::resolve_java;
 use crate::paths::InvocationDirectory;
 use crate::terminal_output::stdout_line;
@@ -228,6 +230,7 @@ impl CleanLoaderProbeCommand {
         let install_log = logs_dir.join("installer.log");
         report.install_log = Some(install_log.display().to_string());
         let mut install = Command::new(&java.executable);
+        apply_java4shell_mitigation_to_command(&mut install, &[], Some(host));
         install
             .current_dir(&options.instance_dir)
             .args(["-jar"])
@@ -798,6 +801,7 @@ fn loose_nested_artifact_copies(
 fn enable_class_load_diagnostics(user_jvm_args: &Path) -> eyre::Result<()> {
     let mut contents = fs::read_to_string(user_jvm_args)
         .wrap_err_with(|| format!("Failed to read {}", user_jvm_args.display()))?;
+    append_java4shell_mitigation_to_argfile_text(&mut contents);
     if !contents.ends_with('\n') {
         contents.push('\n');
     }
@@ -1309,6 +1313,25 @@ mod tests {
         let names = BTreeSet::from(["vox-java-1.0.jar".to_string()]);
         let hits = direct_nested_classpath_entries(&[args], &names).expect("scan");
         assert!(hits.is_empty());
+    }
+
+    #[test]
+    fn class_load_diagnostics_also_mitigates_the_probe_runtime() -> eyre::Result<()> {
+        let temp = tempfile::tempdir()?;
+        let args = temp.path().join("user_jvm_args.txt");
+        fs::write(&args, "-Xmx512m")?;
+        enable_class_load_diagnostics(&args)?;
+        assert_eq!(
+            fs::read_to_string(&args)?,
+            concat!(
+                "-Xmx512m\n",
+                "-XX:+IgnoreUnrecognizedVMOptions\n",
+                "-XX:-UseBASE64Intrinsics\n",
+                "-Xlog:class+load=trace\n",
+                "-Dforge.logging.console.level=debug\n",
+            ),
+        );
+        Ok(())
     }
 
     #[test]

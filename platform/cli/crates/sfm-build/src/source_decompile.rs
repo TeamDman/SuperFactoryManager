@@ -3,6 +3,7 @@ use crate::cancellation::CancellationToken;
 use crate::dependency_inventory::AcquisitionStatus;
 use crate::dependency_inventory::DependencyInventory;
 use crate::jar_build::MinecraftToolchainEnvironment;
+use crate::jar_build::apply_java4shell_mitigation_to_command;
 use crate::jar_build::hash::ContentHash;
 use crate::jar_build::hash::ContentHashAlgorithm;
 use crate::jdk::ResolvedJava;
@@ -468,6 +469,18 @@ trait DecompileRunner {
 
 struct VineflowerRunner<'a>(&'a MinecraftToolchainEnvironment);
 
+fn select_decompiler_java_major(
+    pins: Option<&[toolchain_lockfile_schema::version::v4::JdkPinV4]>,
+) -> u32 {
+    pins.and_then(|pins| {
+        pins.iter()
+            .map(|pin| pin.major)
+            .filter(|&major| major >= REQUIRED_JAVA_MAJOR)
+            .min()
+    })
+    .unwrap_or(REQUIRED_JAVA_MAJOR)
+}
+
 impl DecompileRunner for VineflowerRunner<'_> {
     fn prepare(&self, inventory: &DependencyInventory) -> eyre::Result<PreparedDecompiler> {
         let pins = read_jdk_pins(&inventory.original_input).wrap_err_with(|| {
@@ -476,6 +489,7 @@ impl DecompileRunner for VineflowerRunner<'_> {
                 inventory.lockfile_path.display()
             )
         })?;
+        let required_major = select_decompiler_java_major(pins.as_deref());
         let cache_root = inventory
             .cache_home
             .0
@@ -485,7 +499,7 @@ impl DecompileRunner for VineflowerRunner<'_> {
             self.0,
             None,
             pins.as_deref(),
-            REQUIRED_JAVA_MAJOR,
+            required_major,
             &cache_root,
             false,
         )?;
@@ -507,6 +521,7 @@ impl DecompileRunner for VineflowerRunner<'_> {
         cancellation_token.bail_if_cancelled()?;
         let mut command = Command::new(&prepared.executable);
         self.0.configure_java_process(&mut command);
+        apply_java4shell_mitigation_to_command(&mut command, &[], Some(self.0));
         let mut child = command
             .arg("-jar")
             .arg(decompiler)
@@ -658,14 +673,14 @@ mod tests {
             read_current(&inventory.original_input).expect("v3 fixture"),
         );
         document.jdk_pins = Some(vec![JdkPinV4 {
-            major: 21,
+            major: 11,
             vendor: "JetBrains".to_owned(),
-            version: "21.0.11".to_owned(),
-            build: "b1163.116".to_owned(),
+            version: "11.0.16".to_owned(),
+            build: "b2043.64".to_owned(),
             flavor: "jbrsdk".to_owned(),
             artifacts: vec![JdkArtifactV4 {
                 platform: "windows-x64".to_owned(),
-                url: "https://cache-redirector.jetbrains.com/intellij-jbr/jbrsdk-21.0.11-windows-x64-b1163.116.zip".to_owned(),
+                url: "https://cache-redirector.jetbrains.com/intellij-jbr/jbrsdk-11.0.16-windows-x64-b2043.64.zip".to_owned(),
                 sha512: "a".repeat(128),
             }],
         }]);
@@ -674,7 +689,7 @@ mod tests {
         let error = VineflowerRunner(&Default::default())
             .prepare(&inventory)
             .err()
-            .expect("a v4 catalog without Java 17 must fail closed");
+            .expect("a v4 catalog without Java 17+ must fail closed");
         assert!(
             error
                 .to_string()
@@ -842,6 +857,25 @@ mod tests {
             fs::create_dir_all(path.parent().expect("artifact parent")).unwrap();
             fs::write(path, bytes).unwrap();
         }
+    }
+
+    #[test]
+    fn select_decompiler_java_major_prefers_lowest_pinned_major_at_least_17() {
+        let pin = |major: u32| toolchain_lockfile_schema::version::v4::JdkPinV4 {
+            major,
+            vendor: "JetBrains".to_owned(),
+            version: format!("{major}.0.0"),
+            build: "b1".to_owned(),
+            flavor: "jbrsdk".to_owned(),
+            artifacts: Vec::new(),
+        };
+        assert_eq!(select_decompiler_java_major(None), 17);
+        assert_eq!(select_decompiler_java_major(Some(&[])), 17);
+        assert_eq!(select_decompiler_java_major(Some(&[pin(17)])), 17);
+        assert_eq!(select_decompiler_java_major(Some(&[pin(21)])), 21);
+        assert_eq!(select_decompiler_java_major(Some(&[pin(25)])), 25);
+        assert_eq!(select_decompiler_java_major(Some(&[pin(25), pin(21)])), 21);
+        assert_eq!(select_decompiler_java_major(Some(&[pin(11)])), 17);
     }
 
     fn fixture(cache_home: CacheHome) -> (DependencyInventory, DecompileSourceProviderV3) {
