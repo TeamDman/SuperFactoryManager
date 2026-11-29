@@ -1,0 +1,47 @@
+[package]
+name = "sfm-control"
+version = "0.1.0"
+edition.workspace = true
+authors.workspace = true
+description = "Control live Super Factory Manager Minecraft clients"
+license.workspace = true
+repository.workspace = true
+readme = "README.md"
+keywords = ["minecraft", "super-factory-manager", "cli", "vox"]
+categories = ["command-line-utilities", "development-tools"]
+autobins = false
+
+[dependencies]
+directories-next.workspace = true
+eyre.workspace = true
+facet.workspace = true
+facet-csv.workspace = true
+facet-json.workspace = true
+facet-pretty.workspace = true
+figue.workspace = true
+tokio.workspace = true
+vox.workspace = true
+vox-codegen = { workspace = true, optional = true }
+
+[target.'cfg(windows)'.dependencies]
+windows.workspace = true
+
+[build-dependencies]
+eyre.workspace = true
+proc-macro2.workspace = true
+vox-macros-core.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[features]
+default = []
+codegen = ["dep:vox-codegen"]
+
+[[bin]]
+name = "sfm-codegen"
+path = "src/bin/sfm_codegen.rs"
+required-features = ["codegen"]
+
+[lints]
+workspace = true

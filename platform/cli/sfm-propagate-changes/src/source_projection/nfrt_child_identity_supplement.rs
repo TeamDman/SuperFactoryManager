@@ -126,7 +126,8 @@ impl NfrtChildIdentitySupplement {
         }
         let owner = original.receipt();
         let recipe = format!("sfm:development-native-inputs/{}@1", owner.target_id);
-        let receipt = locked.receipt(
+        let receipt = toolchain_receipt(
+            locked,
             &owner.target_id,
             &owner.minecraft_version,
             &recipe,
@@ -160,7 +161,7 @@ impl NfrtChildIdentitySupplement {
             .iter()
             .find(|a| a.coordinate == coordinate)
             .ok_or_else(|| eyre::eyre!("unknown NeoForm artifact: {coordinate}"))?;
-        Ok(artifact.request(&self.receipt.supplement_identity))
+        Ok(child_request(artifact, &self.receipt.supplement_identity))
     }
 
     /// # Errors
@@ -174,7 +175,7 @@ impl NfrtChildIdentitySupplement {
             .iter()
             .find(|a| a.url == url)
             .ok_or_else(|| eyre::eyre!("unknown NeoForm artifact URL: {url}"))?;
-        Ok(artifact.request(&self.receipt.supplement_identity))
+        Ok(child_request(artifact, &self.receipt.supplement_identity))
     }
 
     /// # Errors
@@ -291,81 +292,71 @@ impl NfrtChildIdentitySupplement {
     }
 }
 
-impl NeoformArtifact {
-    fn request(&self, identity: &str) -> NfrtChildRequest {
-        NfrtChildRequest::new(
-            identity,
-            &self.coordinate,
-            &self.url,
-            &self.sha256,
-            self.bytes,
-        )
-    }
+fn child_request(pin: &NeoformArtifact, identity: &str) -> NfrtChildRequest {
+    NfrtChildRequest::new(identity, &pin.coordinate, &pin.url, &pin.sha256, pin.bytes)
 }
 
-impl NeoformToolchain {
-    fn receipt(
-        &self,
-        target_id: &str,
-        minecraft_version: &str,
-        recipe_id: &str,
-        lock_sha: &str,
-        catalog: &str,
-    ) -> Result<NfrtChildSupplementReceipt> {
-        // Preserve the producer input identities recorded by existing receipts.
-        let pin_tuple = |key: &String| {
-            let pin = self
-                .artifacts
-                .iter()
-                .find(|p| p.coordinate == *key)
-                .ok_or_else(|| eyre::eyre!("absent NeoForm pin: {key}"))?;
-            Ok::<_, eyre::Report>((&pin.coordinate, &pin.url, &pin.sha256, pin.bytes))
-        };
-        let mut tools = self
-            .tools
+fn toolchain_receipt(
+    pin: &NeoformToolchain,
+    target_id: &str,
+    minecraft_version: &str,
+    recipe_id: &str,
+    lock_sha: &str,
+    catalog: &str,
+) -> Result<NfrtChildSupplementReceipt> {
+    // Preserve the producer input identities recorded by existing receipts.
+    let pin_tuple = |key: &String| {
+        let pin = pin
+            .artifacts
             .iter()
-            .map(pin_tuple)
-            .collect::<Result<Vec<_>>>()?;
-        tools.sort_by_key(|(coordinate, ..)| *coordinate);
-        let libraries = self
-            .libraries
-            .iter()
-            .map(pin_tuple)
-            .collect::<Result<Vec<_>>>()?;
-        let tool_digest = sha256(
-            facet_json::to_vec(&(
-                (&self.parents, &self.tools, &self.function_classpaths),
-                (self.compiler_release, self.minimum_tool_jvm),
-                tools,
-            ))?
-            .as_slice(),
-        );
-        let library_digest = sha256(&facet_json::to_vec(&libraries)?);
-        let identity = sha256(&facet_json::to_vec(&[
-            "sfm:nfrt_child_supplement_identity@2",
-            catalog,
-            recipe_id,
-            &tool_digest,
-            &library_digest,
-        ])?);
-        Ok(NfrtChildSupplementReceipt {
-            schema: "sfm:nfrt_child_supplement_receipt@3".into(),
-            target_id: target_id.into(),
-            minecraft_version: minecraft_version.into(),
-            recipe_id: recipe_id.into(),
-            source_lock_sha256: lock_sha.into(),
-            original_request_catalog_identity: catalog.into(),
-            supplement_sha256: tool_digest,
-            source_library_supplement_sha256: library_digest,
-            supplement_identity: identity,
-            source_tool_coordinates: self.tools.clone(),
-            compiler_release: self.compiler_release,
-            minimum_tool_jvm: self.minimum_tool_jvm,
-            original_lock_immutable: true,
-            parent_bytes_verification: "required_at_consumption_not_construction".into(),
-            native_execution_enabled: false,
-        })
-    }
+            .find(|p| p.coordinate == *key)
+            .ok_or_else(|| eyre::eyre!("absent NeoForm pin: {key}"))?;
+        Ok::<_, eyre::Report>((&pin.coordinate, &pin.url, &pin.sha256, pin.bytes))
+    };
+    let mut tools = pin
+        .tools
+        .iter()
+        .map(pin_tuple)
+        .collect::<Result<Vec<_>>>()?;
+    tools.sort_by_key(|(coordinate, ..)| *coordinate);
+    let libraries = pin
+        .libraries
+        .iter()
+        .map(pin_tuple)
+        .collect::<Result<Vec<_>>>()?;
+    let tool_digest = sha256(
+        facet_json::to_vec(&(
+            (&pin.parents, &pin.tools, &pin.function_classpaths),
+            (pin.compiler_release, pin.minimum_tool_jvm),
+            tools,
+        ))?
+        .as_slice(),
+    );
+    let library_digest = sha256(&facet_json::to_vec(&libraries)?);
+    let identity = sha256(&facet_json::to_vec(&[
+        "sfm:nfrt_child_supplement_identity@2",
+        catalog,
+        recipe_id,
+        &tool_digest,
+        &library_digest,
+    ])?);
+    Ok(NfrtChildSupplementReceipt {
+        schema: "sfm:nfrt_child_supplement_receipt@3".into(),
+        target_id: target_id.into(),
+        minecraft_version: minecraft_version.into(),
+        recipe_id: recipe_id.into(),
+        source_lock_sha256: lock_sha.into(),
+        original_request_catalog_identity: catalog.into(),
+        supplement_sha256: tool_digest,
+        source_library_supplement_sha256: library_digest,
+        supplement_identity: identity,
+        source_tool_coordinates: pin.tools.clone(),
+        compiler_release: pin.compiler_release,
+        minimum_tool_jvm: pin.minimum_tool_jvm,
+        original_lock_immutable: true,
+        parent_bytes_verification: "required_at_consumption_not_construction".into(),
+        native_execution_enabled: false,
+    })
 }
 
 fn verify_exact_bytes(
@@ -420,7 +411,7 @@ fn refuse_refresh(refresh: bool) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::source_projection::catalog_owned_project::tests::Fixture;
+    use crate::source_projection::catalog_owned_project::test_fixture::Fixture;
     use crate::source_projection::core_release_project_role_fixtures::projected_test_lock;
     use crate::source_projection::native_project_target::NATIVE_DEPENDENCY_PROFILE;
     use crate::source_projection::nfrt_project_owner::DevelopmentNfrtSourceOwner;

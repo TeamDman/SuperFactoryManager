@@ -1,5 +1,4 @@
 // todo(2026-06-16) file very large
-
 use super::ArtifactAuditOptions;
 use super::ArtifactId;
 use super::ArtifactPurpose;
@@ -68,7 +67,6 @@ use crate::source_projection::catalog_owned_project::CatalogOwnedProject;
 use crate::source_projection::projection_definitions::CATALOG_PATH;
 use crate::terminal_output::stdout_line;
 use crate::toolchain_lockfile_schema;
-use crate::toolchain_lockfile_schema::neoform::NeoformToolchain;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
 use chrono::Local;
@@ -78,6 +76,16 @@ use facet::Facet;
 use rayon::prelude::*;
 use reqwest::StatusCode;
 use reqwest::blocking::Client;
+pub(crate) use sfm_lockfile::ArtifactLockEntry;
+pub(crate) use sfm_lockfile::ArtifactLockfile;
+pub(crate) use sfm_lockfile::ArtifactSource;
+pub(crate) use sfm_lockfile::DependencyLockEntry;
+pub(crate) use sfm_lockfile::DependencySource;
+pub(crate) use sfm_lockfile::Repository;
+pub(crate) use sfm_lockfile::SourceBuildProvenance;
+pub(crate) use sfm_lockfile::SourceBuildSystem;
+pub(crate) use sfm_lockfile::SourceGitProvenance;
+pub(crate) use sfm_lockfile::WeakArtifactValidation;
 use std::cmp::Ordering;
 use std::cmp::Reverse;
 use std::collections::BTreeMap;

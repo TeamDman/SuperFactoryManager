@@ -246,10 +246,10 @@ fn historical_junit_fixture_refuses_source_and_output_links() -> Result<()> {
 }
 
 fn source_plan() -> Result<(
-    crate::source_projection::catalog_owned_project::tests::Fixture,
+    crate::source_projection::catalog_owned_project::test_fixture::Fixture,
     BuildPlan,
 )> {
-    use crate::source_projection::catalog_owned_project::tests::Fixture;
+    use crate::source_projection::catalog_owned_project::test_fixture::Fixture;
     use crate::source_projection::native_project_target::NATIVE_DEPENDENCY_PROFILE;
     let mut fixture = Fixture::new_for_target("1.19.2");
     fixture.set_project_file_for(

@@ -92,7 +92,7 @@ impl NfrtProjectOwner for DevelopmentNfrtSourceOwner<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::source_projection::catalog_owned_project::tests::Fixture;
+    use crate::source_projection::catalog_owned_project::test_fixture::Fixture;
     use std::fs;
 
     #[test]

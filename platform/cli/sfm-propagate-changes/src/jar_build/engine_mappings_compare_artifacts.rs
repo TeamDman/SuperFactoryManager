@@ -1478,15 +1478,6 @@ fn push_artifact_lock_entry(artifacts: &mut Vec<ArtifactLockEntry>, entry: Artif
     artifacts.push(entry);
 }
 
-impl ArtifactLockEntry {
-    fn same_locked_artifact(&self, other: &Self) -> bool {
-        if self.coordinate.is_some() || other.coordinate.is_some() {
-            return self.coordinate == other.coordinate;
-        }
-        self.cache_path == other.cache_path
-    }
-}
-
 fn portable_cache_path(plan: &BuildPlan, path: &Path) -> PathBuf {
     if let Ok(relative) = path.strip_prefix(&plan.common_cache_dir) {
         return PathBuf::from("$sfm-cache").join(relative);

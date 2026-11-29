@@ -241,7 +241,7 @@ fn linux_elf_rejects_windows_exe_and_wrong_architecture() {
 }
 #[test]
 fn missing_contract_is_a_typed_plan_error_and_creates_no_context() {
-    use crate::source_projection::catalog_owned_project::tests::Fixture;
+    use crate::source_projection::catalog_owned_project::test_fixture::Fixture;
     let fixture = Fixture::new_for_target("1.19.2");
     let key = Fixture::key(0, "release");
     fixture.publish(&key);
@@ -263,7 +263,7 @@ fn missing_contract_is_a_typed_plan_error_and_creates_no_context() {
 
 #[test]
 fn snapshot_uses_checked_catalog_receipt_without_obsolete_owner_manifest() {
-    use crate::source_projection::catalog_owned_project::tests::Fixture;
+    use crate::source_projection::catalog_owned_project::test_fixture::Fixture;
     let fixture = Fixture::new_for_target("1.19.2");
     let key = Fixture::key(0, "release");
     let project_root = fixture.publish(&key);

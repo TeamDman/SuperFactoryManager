@@ -13,6 +13,7 @@ use crate::cli::output::OutputFormat;
 use crate::curseforge::CurseforgeGameVersion;
 use crate::curseforge::CurseforgeGameVersionId;
 use crate::curseforge::CurseforgeGameVersionTypeId;
+use crate::git_fixture;
 use crate::paths::AppHome;
 use crate::paths::CacheHome;
 use crate::source_projection::projection_definition::SUPPORTED_TARGETS;
@@ -44,41 +45,12 @@ fn provider_bytes(fixture: &CatalogReleaseFixture) -> Result<Vec<u8>> {
     Ok(facet_json::to_string(&rows)?.into_bytes())
 }
 
-fn initialize_git(root: &std::path::Path) -> Result<()> {
-    let init = std::process::Command::new("git")
-        .arg("init")
-        .current_dir(root)
-        .output()?;
-    assert!(init.status.success());
-    let commit = std::process::Command::new("git")
-        .args([
-            "-c",
-            "user.name=SFM fixture",
-            "-c",
-            "user.email=fixture@example.invalid",
-            "-c",
-            "commit.gpgsign=false",
-            "commit",
-            "--allow-empty",
-            "-m",
-            "Fixture",
-        ])
-        .current_dir(root)
-        .output()?;
-    assert!(
-        commit.status.success(),
-        "{}",
-        String::from_utf8_lossy(&commit.stderr)
-    );
-    Ok(())
-}
-
 #[test]
 fn every_target_prepares_verified_artifact_and_provider_payloads_without_writes() -> Result<()> {
     for (target, upstream) in SUPPORTED_TARGETS {
         let fixture = CatalogReleaseFixture::new(target)?;
         fixture.publish();
-        initialize_git(fixture.repository())?;
+        git_fixture::commit(fixture.repository(), "Fixture");
         let jar = "build/libs/review.jar".to_owned();
         write_fixture_artifact(&fixture, &jar)?;
         let providers = CatalogReleaseProviderRequest::from_bytes(
@@ -117,7 +89,7 @@ fn amendment_targets_are_explicit_and_create_and_amend_payloads_stay_distinct() 
     assert!(CatalogReleaseAmendTargets::new("version42".to_owned(), 0).is_err());
     let fixture = CatalogReleaseFixture::new("1.21.0")?;
     fixture.publish();
-    initialize_git(fixture.repository())?;
+    git_fixture::commit(fixture.repository(), "Fixture");
     let jar = "build/libs/review.jar".to_owned();
     write_fixture_artifact(&fixture, &jar)?;
     let action = CatalogReleaseAction::Amend(CatalogReleaseAmendTargets::new(
@@ -194,7 +166,7 @@ fn provider_catalog_rejects_duplicate_ids_and_missing_exact_metadata() -> Result
 fn cli_prepare_reaches_verified_payload_operation_with_explicit_inputs() -> Result<()> {
     let fixture = CatalogReleaseFixture::new("1.19.2")?;
     fixture.publish();
-    initialize_git(fixture.repository())?;
+    git_fixture::commit(fixture.repository(), "Fixture");
     let jar = "build/libs/review.jar".to_owned();
     write_fixture_artifact(&fixture, &jar)?;
     fs::write(
@@ -235,7 +207,7 @@ fn cli_prepare_reaches_verified_payload_operation_with_explicit_inputs() -> Resu
 fn tag_plan_observes_clean_and_annotated_tag_states_without_changing_refs() -> Result<()> {
     let fixture = CatalogReleaseFixture::new("1.19.2")?;
     fixture.publish();
-    initialize_git(fixture.repository())?;
+    git_fixture::commit(fixture.repository(), "Fixture");
     let jar = "build/libs/review.jar";
     write_fixture_artifact(&fixture, jar)?;
     let providers = CatalogReleaseProviderRequest::from_bytes(
@@ -268,8 +240,8 @@ fn tag_plan_observes_clean_and_annotated_tag_states_without_changing_refs() -> R
         );
         Ok(output.stdout)
     };
-    git(&["add", "--all"])?;
-    git(&["commit", "--allow-empty", "-m", "Reviewed fixture inputs"])?;
+    git_fixture::stage(fixture.repository(), ".");
+    git_fixture::commit(fixture.repository(), "Reviewed fixture inputs");
     let before = inventory(fixture.repository())?;
     let prepare = || {
         CatalogReleasePreparation::prepare(

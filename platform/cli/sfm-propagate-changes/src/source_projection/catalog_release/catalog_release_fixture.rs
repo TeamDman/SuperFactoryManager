@@ -4,7 +4,7 @@ use super::CatalogReleaseVersion;
 use super::catalog_release_plan::CHANGELOG;
 use crate::cancellation::CancellationToken;
 use crate::gradle_dot_properties_file_content::test_content;
-use crate::source_projection::catalog_owned_project::tests::Fixture;
+use crate::source_projection::catalog_owned_project::test_fixture::Fixture;
 use crate::source_projection::core_features::CoreFeatureDefinition;
 use crate::source_projection::core_inputs::CORE_ROOT;
 use crate::source_projection::projection_definition::SUPPORTED_TARGETS;
@@ -81,7 +81,7 @@ impl CatalogReleaseFixture {
             ),
         )?;
         let mut loaded = fixture.owned.load_catalog()?;
-        loaded.feature_registry.0.insert(
+        loaded.feature_registry.insert_fixture_feature(
             BEHAVIOR.to_owned(),
             CoreFeatureDefinition {
                 supported_targets: vec![target.to_owned()],

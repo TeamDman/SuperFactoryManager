@@ -1513,7 +1513,7 @@ mod tests {
             }],
         };
         let mut lockfile: ArtifactLockfileV4 = facet_json::from_str(include_str!(
-            "../../tests/fixtures/sample-v4-sfm-toolchain.lock.json"
+            "../../../tests/fixtures/sample-v4-sfm-toolchain.lock.json"
         ))
         .expect("checked-in v4 lockfile");
         lockfile.jdk_pins = Some(vec![pin]);

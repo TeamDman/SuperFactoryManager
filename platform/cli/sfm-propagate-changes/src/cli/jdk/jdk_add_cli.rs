@@ -1,4 +1,5 @@
 use crate::jar_build::MinecraftToolchainEnvironment;
+use crate::jdk::resolve_java;
 use crate::jdk_preferences::JdkPreferenceRegistry;
 use crate::paths::AppHome;
 use crate::paths::InvocationDirectory;
@@ -28,7 +29,10 @@ impl JdkAddArgs {
         app_home: &AppHome,
     ) -> eyre::Result<()> {
         let home = invocation_dir.resolve(&self.home)?;
-        let record = JdkPreferenceRegistry::new(app_home).add(host, &self.id, &home)?;
+        let record = JdkPreferenceRegistry::new(app_home).add(&self.id, &home, |home| {
+            let runtime = resolve_java(host, Some(home), 1)?;
+            Ok((runtime.version_output, runtime.major_version))
+        })?;
         stdout_line(format!(
             "{} -> {} ({} {} {}; locator only, not a lockfile pin)",
             record.id, record.home, record.vendor, record.version, record.build

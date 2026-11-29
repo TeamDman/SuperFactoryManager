@@ -5,7 +5,7 @@ use crate::cli::jdk::JdkCommand;
 use crate::paths::AppHome;
 use crate::paths::CacheHome;
 use crate::paths::InvocationDirectory;
-use crate::source_projection::catalog_owned_project::tests::Fixture;
+use crate::source_projection::catalog_owned_project::test_fixture::Fixture;
 use crate::source_projection::core_catalog::CoreCatalog;
 use crate::source_projection::projection_environment::ProjectionEnvironment;
 use sha2::Digest as _;

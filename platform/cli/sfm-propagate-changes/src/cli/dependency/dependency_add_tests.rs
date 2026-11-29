@@ -45,7 +45,7 @@ fn add_resolves_into_injected_cache_and_writes_complete_v3_declaration() {
     let directory = tempfile::tempdir().expect("temp directory");
     let cache_home = CacheHome(directory.path().join("isolated-cache"));
     let mut lockfile = read_current(include_str!(
-        "../../../tests/fixtures/sample-v4-sfm-toolchain.lock.json"
+        "../../../../tests/fixtures/sample-v4-sfm-toolchain.lock.json"
     ))
     .expect("v3 fixture");
     lockfile
@@ -150,7 +150,7 @@ fn add_adopts_matching_unowned_migrated_artifact_without_fetching() {
     let directory = tempfile::tempdir().expect("temp directory");
     let cache_home = CacheHome(directory.path().join("isolated-cache"));
     let mut lockfile = read_current(include_str!(
-        "../../../tests/fixtures/sample-v4-sfm-toolchain.lock.json"
+        "../../../../tests/fixtures/sample-v4-sfm-toolchain.lock.json"
     ))
     .expect("v3 fixture");
     let coordinate = "com.github.javaparser:javaparser-symbol-solver-core:3.26.4";
@@ -282,7 +282,7 @@ fn add_curseforge_locks_validated_exact_project_and_file() {
     let directory = tempfile::tempdir().expect("temp directory");
     let cache_home = CacheHome(directory.path().join("isolated-cache"));
     let mut lockfile = read_current(include_str!(
-        "../../../tests/fixtures/sample-v4-sfm-toolchain.lock.json"
+        "../../../../tests/fixtures/sample-v4-sfm-toolchain.lock.json"
     ))
     .expect("v3 fixture");
     lockfile

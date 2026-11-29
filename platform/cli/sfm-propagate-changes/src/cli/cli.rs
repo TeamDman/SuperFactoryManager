@@ -16,7 +16,18 @@ use crate::paths::InvocationDirectory;
 use facet::Facet;
 use figue::FigueBuiltins;
 use figue::{self as args};
+use sfm_control::cli::ActionArgs;
+use sfm_control::cli::Command as ControlCommand;
+use sfm_control::cli::ExplorerArgs;
+use sfm_control::cli::InstanceArgs;
+use sfm_control::cli::InvokeArgs;
+use sfm_control::cli::LogsArgs;
+use sfm_control::cli::ManagerArgs;
+use sfm_control::cli::PacketArgs;
+use sfm_control::cli::SpatialArgs;
+use sfm_control::cli::TerminalArgs;
 use std::path::Path;
+use tokio::runtime::Builder as RuntimeBuilder;
 
 /// Build, verify, and review SFM Minecraft projections.
 #[derive(Facet, Debug)]
@@ -127,6 +138,24 @@ pub enum Command {
     Review(super::review::ReviewArgs),
     /// Repo root related commands
     RepoRoot(super::repo_root::RepoRootArgs),
+    /// Discover and inspect live SFM Minecraft instances.
+    Instance(InstanceArgs),
+    /// Query and mutate generic explorer sessions in a selected game.
+    Explorer(ExplorerArgs),
+    /// Observe and send bounded packet values in a private integrated world.
+    Packet(PacketArgs),
+    /// Run spatial analysis and coverage operations in a selected game.
+    Spatial(SpatialArgs),
+    /// Invoke one registered SFM client action in a selected game.
+    Invoke(InvokeArgs),
+    /// Use the canonical action command family.
+    Action(ActionArgs),
+    /// Read recent Java SFM log records from a selected game.
+    Logs(LogsArgs),
+    /// Read an exact manager through the operator-authorized server query.
+    Manager(ManagerArgs),
+    /// Run a bounded structured terminal worker without opening a window.
+    Terminal(TerminalArgs),
 }
 
 impl Command {
@@ -150,6 +179,15 @@ impl Command {
             None
         };
         let result = match self {
+            Command::Instance(args) => invoke_control(ControlCommand::Instance(args)),
+            Command::Explorer(args) => invoke_control(ControlCommand::Explorer(args)),
+            Command::Packet(args) => invoke_control(ControlCommand::Packet(args)),
+            Command::Spatial(args) => invoke_control(ControlCommand::Spatial(args)),
+            Command::Invoke(args) => invoke_control(ControlCommand::Invoke(args)),
+            Command::Action(args) => invoke_control(ControlCommand::Action(args)),
+            Command::Logs(args) => invoke_control(ControlCommand::Logs(args)),
+            Command::Manager(args) => invoke_control(ControlCommand::Manager(args)),
+            Command::Terminal(args) => invoke_control(ControlCommand::Terminal(args)),
             Command::Audit(args) => legacy_output(args.invoke_in(invocation_dir, homes.app_home())),
             Command::Dev(args) => args.invoke(invocation_dir, &cancellation_token),
             Command::CheckEverything(args) | Command::Matrix(args) => {
@@ -345,4 +383,11 @@ mod tests {
         }
         Ok(())
     }
+}
+
+fn invoke_control(command: ControlCommand) -> eyre::Result<CliOutput> {
+    let runtime = RuntimeBuilder::new_multi_thread().enable_all().build()?;
+    runtime
+        .block_on(sfm_control::invoke_command(command))
+        .map(CliOutput::from_control)
 }

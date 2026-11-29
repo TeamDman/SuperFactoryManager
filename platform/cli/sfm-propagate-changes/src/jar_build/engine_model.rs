@@ -77,12 +77,6 @@ struct BuildPlan {
     java_trust: super::JavaTrustConfig,
 }
 
-#[derive(Clone, Debug, Facet)]
-pub(crate) struct Repository {
-    pub(crate) name: String,
-    pub(crate) url: String,
-}
-
 #[derive(Clone, Debug, Eq, Facet, PartialEq)]
 #[facet(rename_all = "kebab-case")]
 #[repr(u8)]
@@ -144,90 +138,6 @@ struct ArtifactProvenance {
     hash: ContentHash,
 }
 
-#[derive(Clone, Debug, Facet)]
-pub(crate) struct ArtifactLockfile {
-    pub(crate) schema_version: u32,
-    #[facet(default, skip_serializing_if = Option::is_none)]
-    pub(crate) neoform: Option<NeoformToolchain>,
-    pub(crate) minecraft_version: String,
-    #[facet(proxy = JsonPath)]
-    pub(crate) maven_cache_dir: PathBuf,
-    pub(crate) allow_local_artifact_cache: bool,
-    pub(crate) repositories: Vec<Repository>,
-    pub(crate) dependencies: Vec<DependencyLockEntry>,
-    pub(crate) artifacts: Vec<ArtifactLockEntry>,
-}
-
-#[derive(Clone, Debug, Facet)]
-pub(crate) struct DependencyLockEntry {
-    pub(crate) configuration: String,
-    pub(crate) notation: String,
-    pub(crate) resolved_notation: String,
-    pub(crate) source: DependencySource,
-    pub(crate) dynamic_version: bool,
-    #[facet(proxy = JsonPath)]
-    pub(crate) cache_path: PathBuf,
-}
-
-#[derive(Clone, Debug, Facet)]
-pub(crate) struct ArtifactLockEntry {
-    pub(crate) coordinate: Option<String>,
-    pub(crate) source: ArtifactSource,
-    pub(crate) repository: Option<String>,
-    pub(crate) url: Option<String>,
-    #[facet(proxy = JsonPath)]
-    pub(crate) cache_path: PathBuf,
-    #[facet(proxy = JsonOptionalPath)]
-    pub(crate) original_path: Option<PathBuf>,
-    #[facet(default)]
-    #[facet(proxy = JsonOptionalPath)]
-    pub(crate) source_relative_path: Option<PathBuf>,
-    #[facet(default)]
-    pub(crate) source_git: Option<SourceGitProvenance>,
-    #[facet(default)]
-    pub(crate) source_build: Option<SourceBuildProvenance>,
-    #[facet(alias = "sha1")]
-    pub(crate) hash: ContentHash,
-    #[facet(default)]
-    pub(crate) weak: Option<WeakArtifactValidation>,
-}
-
-#[derive(Clone, Debug, Eq, Facet, PartialEq)]
-pub(crate) struct WeakArtifactValidation {
-    #[facet(proxy = JsonPath)]
-    pub(crate) metadata_path: PathBuf,
-    pub(crate) mod_id: String,
-    pub(crate) version: String,
-}
-
-#[derive(Clone, Debug, Eq, Facet, PartialEq)]
-pub(crate) struct SourceGitProvenance {
-    #[facet(proxy = JsonPath)]
-    pub(crate) root: PathBuf,
-    pub(crate) commit: String,
-    pub(crate) branch: String,
-    pub(crate) dirty: bool,
-    #[facet(default)]
-    pub(crate) remote_url: Option<String>,
-}
-
-#[derive(Clone, Debug, Eq, Facet, PartialEq)]
-pub(crate) struct SourceBuildProvenance {
-    pub(crate) build_system: SourceBuildSystem,
-    pub(crate) tasks: Vec<String>,
-    pub(crate) environment: BTreeMap<String, String>,
-    #[facet(proxy = JsonPath)]
-    pub(crate) output_path: PathBuf,
-}
-
-#[derive(Clone, Debug, Eq, Facet, PartialEq)]
-#[facet(rename_all = "kebab-case")]
-#[repr(u8)]
-pub(crate) enum SourceBuildSystem {
-    GradleWrapper,
-    CargoCommand,
-}
-
 #[derive(Clone, Debug, Default, Facet)]
 struct ArtifactPortabilityAudit {
     fresh_slate_portable: bool,
@@ -268,48 +178,6 @@ struct ArtifactPortabilityInput {
     source_relative_path: Option<PathBuf>,
     source_git: Option<SourceGitProvenance>,
     source_build: Option<SourceBuildProvenance>,
-}
-
-#[derive(Clone, Debug, Eq, Facet, PartialEq)]
-#[facet(rename_all = "kebab-case")]
-#[repr(u8)]
-pub(crate) enum ArtifactSource {
-    RemoteMaven,
-    RemoteHttp,
-    ExplicitSource,
-    SourceBuild,
-    LocalM2Cache,
-    LocalGradleModuleCache,
-    ExistingSfmCacheUnknown,
-}
-
-impl ArtifactSource {
-    pub(super) fn is_fresh_slate_portable(&self) -> bool {
-        matches!(
-            self,
-            Self::RemoteMaven | Self::RemoteHttp | Self::SourceBuild
-        )
-    }
-
-    fn is_local_cache(&self) -> bool {
-        matches!(self, Self::LocalM2Cache | Self::LocalGradleModuleCache)
-    }
-
-    fn can_be_materialized_from_source(&self) -> bool {
-        matches!(self, Self::ExplicitSource | Self::SourceBuild)
-    }
-
-    pub(super) fn label(&self) -> &'static str {
-        match self {
-            Self::RemoteMaven => "remote-maven",
-            Self::RemoteHttp => "remote-http",
-            Self::ExplicitSource => "explicit-artifact-source",
-            Self::SourceBuild => "source-build",
-            Self::LocalM2Cache => "local-m2-cache",
-            Self::LocalGradleModuleCache => "local-gradle-module-cache",
-            Self::ExistingSfmCacheUnknown => "existing-sfm-cache-unknown",
-        }
-    }
 }
 
 #[derive(Debug, Facet)]
@@ -371,13 +239,6 @@ struct DependencyPlan {
     cache_path: PathBuf,
     url: Option<String>,
     dynamic_version: bool,
-}
-
-#[derive(Clone, Debug, Eq, Facet, PartialEq)]
-#[repr(u8)]
-pub(crate) enum DependencySource {
-    CurseMaven,
-    Maven,
 }
 
 #[derive(Debug, Facet)]

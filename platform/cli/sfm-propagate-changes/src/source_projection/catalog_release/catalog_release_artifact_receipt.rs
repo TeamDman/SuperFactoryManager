@@ -198,7 +198,7 @@ impl CatalogReleaseArtifactReceipt {
                 .get("sfm-toolchain.lock.json")
                 .is_some_and(|lock| self.source_lock_sha256 == lock.output_sha256)
                 && self.dependency_profile == NATIVE_DEPENDENCY_PROFILE
-                && self.effective_dependencies_sha256 == profile.dependencies_sha256,
+                && self.effective_dependencies_sha256 == profile.dependencies_sha256(),
             "native release receipt source lock or dependency profile changed"
         );
         ensure!(
@@ -392,7 +392,7 @@ impl CatalogReleaseArtifactReceipt {
             ("manifest", include_bytes!("../../../Cargo.toml").as_slice()),
             (
                 "dependency_lock",
-                include_bytes!("../../../Cargo.lock").as_slice(),
+                include_bytes!("../../../../Cargo.lock").as_slice(),
             ),
         ] {
             digest.update(name.as_bytes());
@@ -510,7 +510,7 @@ impl CatalogReleaseArtifactReceipt {
                 .output_sha256()
                 .to_owned(),
             dependency_profile: NATIVE_DEPENDENCY_PROFILE.to_owned(),
-            effective_dependencies_sha256: profile.dependencies_sha256.clone(),
+            effective_dependencies_sha256: profile.dependencies_sha256().to_owned(),
             package_input_identity: ContentHash::parse(
                 "blake3:0123456789012345678901234567890123456789",
             )

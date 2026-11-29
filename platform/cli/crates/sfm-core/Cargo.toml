@@ -1,0 +1,55 @@
+[package]
+name = "sfm-core"
+version = "0.1.0"
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Shared foundations for Super Factory Manager tools"
+readme = false
+keywords = ["minecraft", "super-factory-manager"]
+categories = ["development-tools"]
+
+[dependencies]
+arborium-groovy.workspace = true
+arborium-highlight.workspace = true
+arborium-java.workspace = true
+arborium-json.workspace = true
+arborium-markdown.workspace = true
+arborium-powershell.workspace = true
+arborium-rust.workspace = true
+arborium-toml.workspace = true
+arborium-typescript.workspace = true
+blake3.workspace = true
+chrono.workspace = true
+color-eyre.workspace = true
+ctrlc.workspace = true
+dunce.workspace = true
+eyre.workspace = true
+facet.workspace = true
+facet-json.workspace = true
+facet-value.workspace = true
+gix.workspace = true
+glob.workspace = true
+humantime.workspace = true
+regex.workspace = true
+reqwest.workspace = true
+semver.workspace = true
+sha2.workspace = true
+streaming-iterator.workspace = true
+tempfile.workspace = true
+tracing.workspace = true
+tree-sitter-patched-arborium.workspace = true
+walkdir.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows = { workspace = true, features = ["Win32_Storage_FileSystem"] }
+
+[dev-dependencies]
+arbitrary.workspace = true
+
+[features]
+test-fixtures = []
+
+[lints]
+workspace = true

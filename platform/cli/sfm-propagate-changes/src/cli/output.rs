@@ -5,6 +5,8 @@ use eyre::Context as _;
 use facet::Facet;
 use facet_pretty::ColorMode;
 use facet_pretty::PrettyPrinter;
+use sfm_control::output::CliOutput as ControlOutput;
+use sfm_control::output::OutputFormat as ControlFormat;
 use std::io::IsTerminal as _;
 use std::io::Write;
 use std::io::stdout as io_stdout;
@@ -48,6 +50,13 @@ struct FacetCliOutput<T> {
 }
 
 impl CliOutput {
+    pub(crate) fn from_control(output: ControlOutput) -> Self {
+        Self {
+            exit_code: output.exit_code(),
+            value: Some(Box::new(output)),
+        }
+    }
+
     /// Return a result for a legacy command that already owns its output.
     #[must_use]
     pub const fn none() -> Self {
@@ -158,6 +167,9 @@ impl CliOutput {
         let Some(rendered) = self.render(requested_format, stdout_is_terminal)? else {
             return Ok(());
         };
+        if rendered.is_empty() {
+            return Ok(());
+        }
         writer
             .write_all(rendered.as_bytes())
             .wrap_err("failed to write command output")?;
@@ -267,5 +279,16 @@ mod tests {
                 .expect("typed")
                 .contains("missing")
         );
+    }
+}
+
+impl CliOutputValue for ControlOutput {
+    fn render(&self, format: OutputFormat, stdout_is_terminal: bool) -> eyre::Result<String> {
+        let format = match format {
+            OutputFormat::Text => ControlFormat::Text,
+            OutputFormat::Json => ControlFormat::Json,
+            OutputFormat::Csv => ControlFormat::Csv,
+        };
+        self.render(format, stdout_is_terminal)
     }
 }

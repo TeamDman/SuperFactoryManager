@@ -1,0 +1,54 @@
+[package]
+name = "sfm-projection"
+version = "0.1.0"
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Source projection engine for Super Factory Manager"
+readme = false
+keywords = ["minecraft", "super-factory-manager"]
+categories = ["development-tools"]
+
+[dependencies]
+base64.workspace = true
+humansize.workspace = true
+humantime.workspace = true
+sfm-core = { path = "../sfm-core" }
+sfm-lockfile = { path = "../sfm-lockfile" }
+arborium-java.workspace = true
+blake3.workspace = true
+color-eyre.workspace = true
+dunce.workspace = true
+eyre.workspace = true
+facet.workspace = true
+facet-format.workspace = true
+facet-json.workspace = true
+facet-pretty.workspace = true
+facet-value.workspace = true
+gix.workspace = true
+glob.workspace = true
+rayon.workspace = true
+sha2.workspace = true
+tempfile.workspace = true
+tracing.workspace = true
+tree-sitter-patched-arborium.workspace = true
+walkdir.workspace = true
+zip.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+rustix.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows = { workspace = true, features = ["Win32_Storage_FileSystem"] }
+
+[dev-dependencies]
+sfm-core = { path = "../sfm-core", features = ["test-fixtures"] }
+tracing-subscriber.workspace = true
+
+[features]
+test-fixtures = []
+tracy = []
+
+[lints]
+workspace = true

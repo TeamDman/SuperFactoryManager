@@ -3172,7 +3172,12 @@ fn apply_game_puppet_viewport_selection_property(
 }
 
 fn game_puppet_control_cli_paths(worktree_path: &Path) -> (PathBuf, PathBuf, PathBuf) {
-    let crate_dir = worktree_path.join("platform").join("cli").join("sfm");
+    let cli_root = worktree_path.join("platform/cli");
+    let crate_dir = if cli_root.join("Cargo.toml").is_file() {
+        cli_root
+    } else {
+        cli_root.join("sfm")
+    };
     let manifest = crate_dir.join("Cargo.toml");
     let target_dir = crate_dir.join("target");
     let executable = target_dir
@@ -5842,6 +5847,14 @@ fn game_puppet_preview_source_identity(
             .join("platform/cli/sfm-propagate-changes/Cargo.lock"),
         plan.lockfile_path.clone(),
     ];
+    let workspace = plan.repository_root().join("platform/cli");
+    if workspace.join("Cargo.toml").is_file() {
+        source_inputs.extend([
+            workspace.join("Cargo.toml"),
+            workspace.join("Cargo.lock"),
+            workspace.join("crates"),
+        ]);
+    }
     let mut fingerprint_input = b"sfm-game-puppet-source-identity-v2\n".to_vec();
     let selected_project = match &plan.identity {
         BuildProjectIdentity::Worktree { root, .. } => {

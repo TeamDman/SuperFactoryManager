@@ -22,14 +22,16 @@ use gix::status::UntrackedFiles;
 use gix::traverse::commit::topo::Builder;
 use gix::traverse::commit::topo::Sorting;
 use gix::worktree::stack::state::attributes::Source;
+pub use sfm_core::git_read::AmbientGitPathWitness;
+pub use sfm_core::git_read::GitDomainError;
+pub use sfm_core::git_read::GitPath;
+pub use sfm_core::git_read::WorkingTreeChange;
+pub use sfm_core::git_read::parse_working_tree_status;
+pub use sfm_core::git_read::path_witness;
 use std::cmp::Ordering;
 use std::collections::BTreeSet;
 use std::convert::Infallible;
-use std::error::Error;
 use std::fmt::Display;
-use std::fmt::Formatter;
-use std::fmt::{self};
-use std::io::Error as IoError;
 use std::ops::ControlFlow;
 use std::path::Path;
 use std::path::PathBuf;
@@ -46,6 +48,9 @@ fn similarity_percent(similarity: f32) -> u8 {
     (similarity.clamp(0.0, 1.0) * 100.0) as u8
 }
 
+///
+/// # Errors
+/// Returns an error if a Git repository cannot be discovered from the supplied root.
 pub(crate) fn open_review_repository(root: &Path) -> Result<gix::Repository, Box<DiscoverError>> {
     let mut repository = gix::discover(root)?;
     // Release review must read the object named by each pinned ID even when
@@ -54,6 +59,9 @@ pub(crate) fn open_review_repository(root: &Path) -> Result<gix::Repository, Box
     Ok(repository)
 }
 
+///
+/// # Errors
+/// Returns an error if the pinned Git object cannot be read or exceeds the byte limit.
 pub(crate) fn read_pinned_blob(
     tree: &gix::Tree<'_>,
     path: &[u8],
@@ -99,7 +107,7 @@ pub struct GitReviewDomain {
 
 impl GitReviewDomain {
     /// Keep complete change records and rebuild all dependent reconciliation evidence.
-    pub(crate) fn retain_changes(&mut self, keep: impl FnMut(&GitDomainChange) -> bool) {
+    pub fn retain_changes(&mut self, keep: impl FnMut(&GitDomainChange) -> bool) {
         self.changes.retain(keep);
         let retained: BTreeSet<_> = self
             .changes
@@ -117,39 +125,6 @@ pub struct ResolvedGitRevision {
     pub requested: String,
     pub commit_id: String,
     pub tree_id: String,
-}
-
-#[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
-pub struct GitPath {
-    bytes: Vec<u8>,
-}
-
-impl GitPath {
-    #[must_use]
-    pub fn from_bytes(bytes: Vec<u8>) -> Self {
-        Self { bytes }
-    }
-
-    #[must_use]
-    pub fn as_bytes(&self) -> &[u8] {
-        &self.bytes
-    }
-
-    #[must_use]
-    pub fn as_utf8(&self) -> Option<&str> {
-        from_utf8(&self.bytes).ok()
-    }
-
-    #[must_use]
-    pub fn display_lossy(&self) -> String {
-        String::from_utf8_lossy(&self.bytes).into_owned()
-    }
-}
-
-impl Display for GitPath {
-    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.display_lossy())
-    }
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -268,18 +243,6 @@ pub enum AmbientRepositoryRelationshipKind {
     SourceAffectingDivergence,
 }
 
-/// A deterministic path witness emitted by ambient-repository classification.
-///
-/// Git paths are byte strings.  The hexadecimal form is authoritative even
-/// when a path cannot be represented as UTF-8; the display form exists for
-/// human diagnostics only.
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct AmbientGitPathWitness {
-    pub utf8: Option<String>,
-    pub display: String,
-    pub bytes_hex: String,
-}
-
 /// One stable diagnostic explaining the ambient relationship decision.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct AmbientRepositoryDiagnostic {
@@ -314,15 +277,6 @@ pub struct WorkingTreeEvidence {
     pub source_dirty: Option<bool>,
     pub changes: Vec<WorkingTreeChange>,
     pub diagnostics: Vec<AmbientRepositoryDiagnostic>,
-}
-
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct WorkingTreeChange {
-    pub index_status: char,
-    pub worktree_status: char,
-    pub path: AmbientGitPathWitness,
-    pub previous_path: Option<AmbientGitPathWitness>,
-    pub review_evidence_only: bool,
 }
 
 /// Read-only status, preserving byte-addressed paths and rename endpoints.
@@ -368,116 +322,6 @@ pub fn inspect_working_tree(
         })
     };
     inspect().unwrap_or_else(|error| failed(error.to_string()))
-}
-
-/// Porcelain v1 -z has an XY prefix, an unquoted destination, then the old
-/// path for rename/copy entries. Whitespace and newlines belong to the path.
-/// # Errors
-/// Rejects malformed or truncated porcelain status records instead of reporting a clean tree.
-pub fn parse_working_tree_status(
-    bytes: &[u8],
-    review_evidence_paths: &[String],
-) -> Result<Vec<WorkingTreeChange>, GitDomainError> {
-    let mut cursor = NulCursor::new(bytes);
-    let mut changes = Vec::new();
-    let permitted = |path: &[u8]| {
-        review_evidence_paths
-            .iter()
-            .any(|value| value.as_bytes() == path)
-    };
-    while let Some(record) = cursor.next("working-tree status")? {
-        if record.len() < 4
-            || record[2] != b' '
-            || !b" MTADRCU?!".contains(&record[0])
-            || !b" MTADRCU?!".contains(&record[1])
-        {
-            return Err(GitDomainError::Parse {
-                stream: "working-tree status",
-                detail: "invalid XY/path record".to_owned(),
-            });
-        }
-        if changes.len() >= 100_000 {
-            return Err(GitDomainError::Invariant {
-                detail: "working-tree status exceeds 100000 paths".to_owned(),
-            });
-        }
-        let path = &record[3..];
-        let previous = if record[..2].iter().any(|value| matches!(value, b'R' | b'C')) {
-            Some(
-                cursor
-                    .next("working-tree rename source")?
-                    .filter(|path| !path.is_empty())
-                    .ok_or_else(|| GitDomainError::Parse {
-                        stream: "working-tree status",
-                        detail: "rename source is missing".to_owned(),
-                    })?,
-            )
-        } else {
-            None
-        };
-        changes.push(WorkingTreeChange {
-            index_status: char::from(record[0]),
-            worktree_status: char::from(record[1]),
-            path: path_witness(&GitPath::from_bytes(path.to_vec())),
-            previous_path: previous.map(|path| path_witness(&GitPath::from_bytes(path.to_vec()))),
-            review_evidence_only: permitted(path) && previous.is_none_or(permitted),
-        });
-    }
-    changes.sort_by(|left, right| left.path.bytes_hex.cmp(&right.path.bytes_hex));
-    Ok(changes)
-}
-
-#[derive(Debug)]
-pub enum GitDomainError {
-    Io {
-        operation: String,
-        source: IoError,
-    },
-    Git {
-        operation: String,
-        status_code: Option<i32>,
-        stderr: String,
-    },
-    Parse {
-        stream: &'static str,
-        detail: String,
-    },
-    Invariant {
-        detail: String,
-    },
-}
-
-impl Display for GitDomainError {
-    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Io { operation, source } => {
-                write!(f, "{operation} failed: {source}")
-            }
-            Self::Git {
-                operation,
-                status_code: Some(code),
-                stderr,
-            } => write!(f, "{operation} failed with status {code}: {stderr}"),
-            Self::Git {
-                operation,
-                status_code: None,
-                stderr,
-            } => write!(f, "{operation} failed: {stderr}"),
-            Self::Parse { stream, detail } => {
-                write!(f, "could not parse Git {stream}: {detail}")
-            }
-            Self::Invariant { detail } => f.write_str(detail),
-        }
-    }
-}
-
-impl Error for GitDomainError {
-    fn source(&self) -> Option<&(dyn Error + 'static)> {
-        match self {
-            Self::Io { source, .. } => Some(source),
-            Self::Git { .. } | Self::Parse { .. } | Self::Invariant { .. } => None,
-        }
-    }
 }
 
 /// Classify ambient `HEAD` against a release-review candidate using committed
@@ -748,24 +592,6 @@ fn paths_touched_by_commits(
         }
     }
     Ok(paths.into_iter().collect())
-}
-
-pub(crate) fn path_witness(path: &GitPath) -> AmbientGitPathWitness {
-    AmbientGitPathWitness {
-        utf8: path.as_utf8().map(str::to_owned),
-        display: path.display_lossy(),
-        bytes_hex: hex_bytes(path.as_bytes()),
-    }
-}
-
-fn hex_bytes(bytes: &[u8]) -> String {
-    const HEX: &[u8; 16] = b"0123456789abcdef";
-    let mut output = String::with_capacity(bytes.len() * 2);
-    for byte in bytes {
-        output.push(char::from(HEX[usize::from(byte >> 4)]));
-        output.push(char::from(HEX[usize::from(byte & 0x0f)]));
-    }
-    output
 }
 
 /// Produce a deterministic, read-only review domain for two explicit Git
@@ -1348,36 +1174,6 @@ impl StableHasher {
 
     fn finish(self) -> String {
         self.inner.finalize().to_hex().to_string()
-    }
-}
-
-struct NulCursor<'a> {
-    bytes: &'a [u8],
-    position: usize,
-}
-
-impl<'a> NulCursor<'a> {
-    fn new(bytes: &'a [u8]) -> Self {
-        Self { bytes, position: 0 }
-    }
-
-    fn next(&mut self, description: &'static str) -> Result<Option<&'a [u8]>, GitDomainError> {
-        if self.position == self.bytes.len() {
-            return Ok(None);
-        }
-        let Some(relative_end) = self.bytes[self.position..]
-            .iter()
-            .position(|byte| *byte == 0)
-        else {
-            return Err(GitDomainError::Parse {
-                stream: "NUL-delimited output",
-                detail: format!("unterminated {description}"),
-            });
-        };
-        let start = self.position;
-        let end = start + relative_end;
-        self.position = end + 1;
-        Ok(Some(&self.bytes[start..end]))
     }
 }
 

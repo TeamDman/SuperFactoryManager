@@ -2062,7 +2062,7 @@ fn isolated_project_cache_key_is_stable_and_separate() -> eyre::Result<()> {
 
 #[test]
 fn per_projection_native_cache_survives_sfm_edits_and_supports_isolation() -> eyre::Result<()> {
-    use crate::source_projection::catalog_owned_project::tests::Fixture;
+    use crate::source_projection::catalog_owned_project::test_fixture::Fixture;
     use crate::source_projection::core_inputs::CORE_ROOT;
     use crate::source_projection::native_project_target::NATIVE_DEPENDENCY_PROFILE;
 
@@ -2126,7 +2126,7 @@ fn per_projection_native_cache_survives_sfm_edits_and_supports_isolation() -> ey
 #[test]
 fn per_projection_native_caches_separate_two_projections_of_the_same_minecraft_version()
 -> eyre::Result<()> {
-    use crate::source_projection::catalog_owned_project::tests::Fixture;
+    use crate::source_projection::catalog_owned_project::test_fixture::Fixture;
     use crate::source_projection::core_catalog::CoreCatalog;
     use crate::source_projection::native_project_target::NATIVE_DEPENDENCY_PROFILE;
     use crate::source_projection::projection_definitions::CATALOG_PATH;

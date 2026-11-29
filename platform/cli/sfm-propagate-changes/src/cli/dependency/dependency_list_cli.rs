@@ -184,7 +184,7 @@ mod tests {
     }
 
     fn fixture() -> DependencyInventory {
-        let input = include_str!("../../../tests/fixtures/sample-v4-sfm-toolchain.lock.json");
+        let input = include_str!("../../../../tests/fixtures/sample-v4-sfm-toolchain.lock.json");
         DependencyInventory {
             target: WorktreeTarget {
                 branch: BranchName::from("1.19.2"),

@@ -160,12 +160,12 @@ fn list_report(args: &SourceListArgs, invocation_dir: &Path) -> Result<SourceLis
         .catalog
         .0
         .keys()
-        .map(|key| loaded.summary(key))
+        .map(|key| projection_summary(&loaded, key))
         .collect::<Result<_>>()?;
     Ok(SourceListReport {
         schema: "sfm:source_projection_list@1".to_owned(),
         scope: CATALOG_SCOPE.to_owned(),
-        inputs: loaded.inputs_report(),
+        inputs: inputs_report(&loaded),
         projections,
     })
 }
@@ -175,8 +175,8 @@ fn show_report(args: &SourceShowArgs, invocation_dir: &Path) -> Result<SourceSho
     Ok(SourceShowReport {
         schema: "sfm:source_projection_show@1".to_owned(),
         scope: CATALOG_SCOPE.to_owned(),
-        inputs: loaded.inputs_report(),
-        projection: loaded.summary(&args.projection)?,
+        inputs: inputs_report(&loaded),
+        projection: projection_summary(&loaded, &args.projection)?,
         template_context: loaded.context(&args.projection)?,
     })
 }
@@ -224,8 +224,8 @@ fn render_report(args: &SourceRenderArgs, invocation_dir: &Path) -> Result<Sourc
             TEXT_RENDER_SCOPE
         }
         .to_owned(),
-        inputs: loaded.inputs_report(),
-        projection: loaded.summary(&args.projection)?,
+        inputs: inputs_report(&loaded),
+        projection: projection_summary(&loaded, &args.projection)?,
         template_context: context,
         core_relative_file: args.file.clone(),
         selected_output_path: output.clone(),
@@ -239,35 +239,33 @@ fn render_report(args: &SourceRenderArgs, invocation_dir: &Path) -> Result<Sourc
     })
 }
 
-impl LoadedCatalog {
-    fn inputs_report(&self) -> CatalogInputsReport {
-        CatalogInputsReport {
-            catalog_path: CATALOG_PATH.to_owned(),
-            catalog_sha256: self.catalog_sha256().to_owned(),
-            feature_definitions_sha256: self.feature_definitions_sha256().to_owned(),
-        }
+fn inputs_report(catalog: &LoadedCatalog) -> CatalogInputsReport {
+    CatalogInputsReport {
+        catalog_path: CATALOG_PATH.to_owned(),
+        catalog_sha256: catalog.catalog_sha256().to_owned(),
+        feature_definitions_sha256: catalog.feature_definitions_sha256().to_owned(),
     }
+}
 
-    fn summary(&self, key: &str) -> Result<ProjectionSummary> {
-        let entry = self.catalog.entry(key)?;
-        let mut enabled_features = entry.features.clone();
-        enabled_features.sort();
-        Ok(ProjectionSummary {
-            projection_key: key.to_owned(),
-            target_id: entry.target_id()?.to_owned(),
-            minecraft_version: entry.minecraft_version.clone(),
-            mod_version: entry.mod_version.to_string(),
-            environment: entry.environment.as_str().to_owned(),
-            enabled_features,
-            feature_flags: entry.feature_flags(&self.feature_registry)?,
-            context_identity: self.catalog.context_identity(key)?,
-            project_dir: self
-                .catalog
-                .project_dir(key)?
-                .to_string_lossy()
-                .replace('\\', "/"),
-        })
-    }
+fn projection_summary(catalog: &LoadedCatalog, key: &str) -> Result<ProjectionSummary> {
+    let entry = catalog.catalog.entry(key)?;
+    let mut enabled_features = entry.features.clone();
+    enabled_features.sort();
+    Ok(ProjectionSummary {
+        projection_key: key.to_owned(),
+        target_id: entry.target_id()?.to_owned(),
+        minecraft_version: entry.minecraft_version.clone(),
+        mod_version: entry.mod_version.to_string(),
+        environment: entry.environment.as_str().to_owned(),
+        enabled_features,
+        feature_flags: entry.feature_flags(&catalog.feature_registry)?,
+        context_identity: catalog.catalog.context_identity(key)?,
+        project_dir: catalog
+            .catalog
+            .project_dir(key)?
+            .to_string_lossy()
+            .replace('\\', "/"),
+    })
 }
 
 fn load_catalog(repo_root: &Path, invocation_dir: &Path) -> Result<LoadedCatalog> {

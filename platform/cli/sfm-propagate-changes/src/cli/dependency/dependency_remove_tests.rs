@@ -55,7 +55,7 @@ fn removal_refuses_platform_and_last_component_targets() {
 
 fn fixture() -> (DependencyInventory, PathBuf) {
     let directory = tempfile::tempdir().expect("temp directory").keep();
-    let input = include_str!("../../../tests/fixtures/sample-v4-sfm-toolchain.lock.json");
+    let input = include_str!("../../../../tests/fixtures/sample-v4-sfm-toolchain.lock.json");
     let lockfile_path = directory.join("sfm-toolchain.lock.json");
     std::fs::write(&lockfile_path, input).expect("fixture lockfile");
     (

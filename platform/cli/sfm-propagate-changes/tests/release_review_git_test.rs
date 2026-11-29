@@ -6,12 +6,11 @@ use release_review_git::GitReconciliationDisposition;
 use release_review_git::GitReviewUnitKind;
 use release_review_git::classify_ambient_repository_relationship;
 use release_review_git::produce_git_review_domain;
+#[allow(dead_code)]
+use sfm_core::git_fixture;
 use sfm_propagate_changes::release_review_git;
 use std::fs;
 use std::path::Path;
-#[allow(dead_code)]
-#[path = "../src/git_fixture.rs"]
-mod git_fixture;
 #[path = "common/git_worktree.rs"]
 mod git_worktree;
 

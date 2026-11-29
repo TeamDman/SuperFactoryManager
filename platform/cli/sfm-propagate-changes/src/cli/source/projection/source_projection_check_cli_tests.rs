@@ -5,7 +5,7 @@ use crate::cli::output::CliOutput;
 use crate::cli::output::OutputFormat;
 use crate::paths::AppHome;
 use crate::source_projection::catalog_owned_project::source_check_observation;
-use crate::source_projection::catalog_owned_project::tests::Fixture;
+use crate::source_projection::catalog_owned_project::test_fixture::Fixture;
 use crate::source_projection::projection_definitions::CATALOG_PATH;
 use eyre::Result;
 use facet_value::Value;

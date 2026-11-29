@@ -6,7 +6,7 @@ use crate::jar_build::MinecraftToolchainEnvironment;
 use crate::paths::AppHome;
 use crate::paths::CacheHome;
 use crate::source_cache::SourceCacheLayout;
-use crate::source_projection::catalog_owned_project::tests::Fixture;
+use crate::source_projection::catalog_owned_project::test_fixture::Fixture;
 use crate::source_projection::core_inputs::CORE_ROOT;
 use crate::source_projection::native_project_target::NATIVE_DEPENDENCY_PROFILE;
 
@@ -1639,7 +1639,7 @@ fn bundled_dependency(
 #[test]
 fn v3_dependency_projection_preserves_semantic_treatment_and_scope() {
     let lockfile = crate::toolchain_lockfile_schema::read_current(include_str!(
-        "../../tests/fixtures/sample-v4-sfm-toolchain.lock.json"
+        "../../../tests/fixtures/sample-v4-sfm-toolchain.lock.json"
     ))
     .expect("v3 fixture");
     let projected = super::project_v3_dependencies(&lockfile).expect("v3 projection");
@@ -2284,7 +2284,7 @@ fn resolver_imports_from_explicit_project_artifact_source() {
         ],
     );
     run_git(&source_root, ["add", "."]);
-    run_git(&source_root, ["commit", "-m", "initial artifact"]);
+    crate::git_fixture::commit(&source_root, "initial artifact");
 
     let resolver = Resolver::new(
         test_dir.path.join("maven-cache"),
@@ -2352,7 +2352,7 @@ fn resolver_prefers_explicit_artifact_source_over_locked_source_build() {
         ["config", "user.email", "sfm-test@example.test"],
     );
     run_git(&source_root, ["add", "."]);
-    run_git(&source_root, ["commit", "-m", "explicit source artifact"]);
+    crate::git_fixture::commit(&source_root, "explicit source artifact");
     let commit = git_stdout_test(&source_root, ["rev-parse", "HEAD"]);
     let source_build = SourceBuildProvenance {
         build_system: SourceBuildSystem::GradleWrapper,
@@ -2454,7 +2454,7 @@ fn explicit_source_mekanism_artifacts_record_source_build_commands() {
         ],
     );
     run_git(&source_root, ["add", "."]);
-    run_git(&source_root, ["commit", "-m", "initial mekanism artifacts"]);
+    crate::git_fixture::commit(&source_root, "initial mekanism artifacts");
 
     let resolver = Resolver::new(
         test_dir.path.join("maven-cache"),
@@ -2548,7 +2548,7 @@ fn explicit_source_vox_artifacts_record_cargo_source_build_commands() {
         ],
     );
     run_git(&source_root, ["add", "."]);
-    run_git(&source_root, ["commit", "-m", "initial Vox artifact"]);
+    crate::git_fixture::commit(&source_root, "initial Vox artifact");
     let source_git = source_git_provenance(&source_root.join(&artifact_path))
         .expect("Vox source Git provenance should be available");
 
@@ -2622,7 +2622,7 @@ fn resolver_materializes_locked_artifact_from_source_build() {
         ["config", "user.email", "sfm-test@example.test"],
     );
     run_git(&source_root, ["add", "."]);
-    run_git(&source_root, ["commit", "-m", "fake source build"]);
+    crate::git_fixture::commit(&source_root, "fake source build");
     let commit = git_stdout_test(&source_root, ["rev-parse", "HEAD"]);
     let remote_url = "https://example.test/sfm-source-build-fixture".to_string();
     let repository = SourceCacheLayout::git(&remote_url, &commit).repository;
@@ -2880,7 +2880,7 @@ fn cached_artifact_repairs_source_build_provenance_from_the_lock() {
 
 #[test]
 fn artifact_refresh_preserves_v4_features_and_profiles() {
-    let input = include_str!("../../tests/fixtures/sample-v4-sfm-toolchain.lock.json");
+    let input = include_str!("../../../tests/fixtures/sample-v4-sfm-toolchain.lock.json");
     let before = crate::toolchain_lockfile_schema::parse_document(input)
         .expect("checked-in v4 lockfile")
         .into_v4();
@@ -2991,7 +2991,7 @@ fn source_git_provenance_records_checkout_state() {
         .expect("artifact parent should be created");
     fs::write(&artifact, b"artifact").expect("artifact should be written");
     run_git(&repo, ["add", "."]);
-    run_git(&repo, ["commit", "-m", "initial artifact"]);
+    crate::git_fixture::commit(&repo, "initial artifact");
 
     let clean = source_git_provenance(&artifact).expect("clean provenance should be available");
     assert_eq!(
@@ -3633,7 +3633,7 @@ fn artifact_audit_reads_a_catalog_lock_without_flat_gradle_properties() -> eyre:
 #[test]
 fn artifact_audit_reader_accepts_checked_in_schema_v4_lockfile() {
     let lockfile_path =
-        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/sample-v4-sfm-toolchain.lock.json");
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../tests/fixtures/sample-v4-sfm-toolchain.lock.json");
     let lockfile = read_optional_artifact_lockfile(&lockfile_path, None)
         .expect("schema-v4 lockfile should parse")
         .expect("checked-in lockfile should exist");
@@ -5147,10 +5147,10 @@ fn catalog_release_packaging_fixture_plan(
     target: &str,
     environment: &str,
 ) -> eyre::Result<(
-    crate::source_projection::catalog_owned_project::tests::Fixture,
+    crate::source_projection::catalog_owned_project::test_fixture::Fixture,
     BuildPlan,
 )> {
-    use crate::source_projection::catalog_owned_project::tests::Fixture;
+    use crate::source_projection::catalog_owned_project::test_fixture::Fixture;
     use crate::source_projection::native_project_target::NATIVE_DEPENDENCY_PROFILE;
     use crate::source_projection::projection_definition::SUPPORTED_TARGETS;
     let mut fixture = Fixture::new_for_target(target);
@@ -5228,7 +5228,7 @@ fn catalog_release_packaging_resource_context(plan: &BuildPlan) -> ExecutionCont
 
 #[test]
 fn catalog_release_packaging_rejects_two_sources_for_one_owned_resource() -> eyre::Result<()> {
-    use crate::source_projection::catalog_owned_project::tests::Fixture;
+    use crate::source_projection::catalog_owned_project::test_fixture::Fixture;
     use crate::source_projection::core_inputs::CORE_ROOT;
     use crate::source_projection::projection_definition::SUPPORTED_TARGETS;
     let mut fixture = Fixture::new_for_target("1.20");

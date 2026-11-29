@@ -186,7 +186,7 @@ pub(crate) fn invoke_development_project(
 #[cfg(test)]
 mod development_project_tests {
     use super::*;
-    use crate::source_projection::catalog_owned_project::tests::Fixture;
+    use crate::source_projection::catalog_owned_project::test_fixture::Fixture;
     use crate::source_projection::native_project_target::NATIVE_DEPENDENCY_PROFILE;
 
     #[cfg(windows)]

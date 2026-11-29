@@ -1221,7 +1221,7 @@ fn validate_invocation_id(value: &str) -> Result<()> {
 pub(super) mod tests {
     use super::*;
     use crate::source_projection::catalog_owned_project::CatalogOwnedProject;
-    use crate::source_projection::catalog_owned_project::tests::Fixture;
+    use crate::source_projection::catalog_owned_project::test_fixture::Fixture;
     use crate::source_projection::core_release_project_role_fixtures::projected_test_lock;
     use crate::source_projection::development_nfrt_dependencies::DevelopmentNfrtDependencies;
     use crate::source_projection::native_project_target::NATIVE_DEPENDENCY_PROFILE;

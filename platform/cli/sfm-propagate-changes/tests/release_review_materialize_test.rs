@@ -27,6 +27,8 @@ use release_review_v1::SelectorProposalV1;
 use release_review_v1::SurfaceKindV1;
 use review_session_v1::ProvenanceV1;
 use review_session_v2::CommentTargetV2;
+#[allow(dead_code)]
+use sfm_core::git_fixture;
 use sfm_propagate_changes::release_review_git;
 use sfm_propagate_changes::release_review_materialize;
 use sfm_propagate_changes::release_review_v1;
@@ -35,9 +37,6 @@ use sfm_propagate_changes::review_session_v2;
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::Path;
-#[allow(dead_code)]
-#[path = "../src/git_fixture.rs"]
-mod git_fixture;
 #[path = "common/git_worktree.rs"]
 mod git_worktree;
 

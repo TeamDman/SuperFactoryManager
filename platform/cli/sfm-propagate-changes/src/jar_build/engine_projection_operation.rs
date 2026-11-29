@@ -641,7 +641,7 @@ fn preflight_projection_source_checks(
 #[cfg(test)]
 mod invocation_source_policy_tests {
     use super::*;
-    use crate::source_projection::catalog_owned_project::tests::Fixture;
+    use crate::source_projection::catalog_owned_project::test_fixture::Fixture;
     use crate::source_projection::sfm_repo_path::SfmRepoPath;
 
     #[test]

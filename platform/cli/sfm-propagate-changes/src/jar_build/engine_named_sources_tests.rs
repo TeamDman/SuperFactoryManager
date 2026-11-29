@@ -1,7 +1,7 @@
 //! Parser/admission and synthetic consumer mechanics, not public real-game receipts.
 use super::*;
 use crate::source_projection::catalog_owned_project::CatalogOwnedProject;
-use crate::source_projection::catalog_owned_project::tests::Fixture;
+use crate::source_projection::catalog_owned_project::test_fixture::Fixture;
 use crate::source_projection::native_project_target::NATIVE_DEPENDENCY_PROFILE;
 use crate::source_projection::projection_definition::SUPPORTED_TARGETS;
 

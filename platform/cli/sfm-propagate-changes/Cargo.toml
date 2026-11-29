@@ -1,104 +1,111 @@
 [package]
 name = "sfm-propagate-changes"
 version = "0.1.1"
-edition = "2024"
+edition.workspace = true
 default-run = "sfm-propagate-changes"
-authors = ["TeamDman"]
+authors.workspace = true
 description = "Build, verify, and review Super Factory Manager Minecraft projections"
-license = "MPL-2.0"
+license.workspace = true
 readme = "README.md"
-repository = "https://github.com/TeamDman/SuperFactoryManager"
+repository.workspace = true
 keywords = ["cli", "git", "minecraft", "worktree"]
 categories = ["command-line-utilities", "development-tools"]
 
 [dependencies]
-arborium-highlight = { version = "=2.18.1", default-features = false }
-arborium-java = "=2.18.1"
-arborium-rust = "=2.18.1"
-arborium-json = "=2.18.1"
-arborium-groovy = "=2.18.1"
-arborium-markdown = { version = "=2.18.1", default-features = false }
-arborium-powershell = "=2.18.1"
-arborium-typescript = "=2.18.1"
-arborium-toml = "=2.18.1"
-base64 = "0.22.1"
-blake3 = "1.8.5"
-chrono = "0.4.43"
-color-eyre = "0.6.5"
-ctrlc = { version = "3.5.1", features = ["termination"] }
-shlex = "1.3.0"
-directories-next = "2.0.0"
-dunce = "1.0.5"
-eyre = "0.6.12"
-flate2 = "1.1"
-tar = { version = "0.4.46", default-features = false }
-toml_edit = { version = "0.25", default-features = false, features = ["parse"] }
-facet = { package = "teamy-facet", version = "=0.50.0-rc.7", features = ["reflect"] }
-facet-csv = { git = "https://github.com/TeamDman/facet-format.git", rev = "1bd90d49eb0d9f78d00b14ba85d79612dd78c927", package = "facet-csv" }
-facet-format = { package = "teamy-facet-format", version = "=0.50.0-rc.7" }
-facet-json = { package = "teamy-facet-json", version = "=0.50.0-rc.7" }
-facet-pretty = { package = "teamy-facet-pretty", version = "=0.50.0-rc.7" }
-facet-value = { package = "teamy-facet-value", version = "=0.50.0-rc.7" }
-figue = { package = "teamy-figue", version = "=6.0.0-rc.2", features = ["arbitrary"] }
-glob = "0.3.3"
-gix = { version = "0.84.0", default-features = false, features = ["blob-diff", "blocking-http-transport-reqwest-rust-tls", "index", "parallel", "revision", "sha1", "status", "tree-editor", "worktree-stream"] }
-humansize = "2.1.3"
-humantime = "2.1.0"
-bytes = "=1.12.0"
-futures-util = { version = "=0.3.32", default-features = false, features = ["std"] }
-http-body-util = "=0.1.3"
-hyper = { version = "=1.8.1", features = ["client", "http1"] }
-hyper-util = { version = "=0.1.20", features = ["tokio"] }
-mimalloc = "=0.1.52"
-open = { version = "5.3.3", features = ["shellexecute-on-windows"] }
-rand = "0.9.2"
-rayon = "1.12.0"
-regex = "=1.12.2"
-reqwest = { version = "0.12.24", default-features = false, features = ["blocking", "multipart", "rustls-tls-native-roots"] }
-semver = "=1.0.27"
-sha1 = "0.10.6"
-sha2 = "0.10.9"
-streaming-iterator = "0.1.9"
-tempfile = "3.27.0"
-tokio = { version = "1.49.0", features = ["full"] }
-tree-sitter-patched-arborium = "=0.25.10"
-tracing = "0.1.44"
-tracing-error = "0.2.1"
-tracing-subscriber = { version = "0.3.22", features = ["env-filter", "json"] }
-tracing-tracy = { version = "0.11.4", optional = true, default-features = false, features = ["enable", "system-tracing", "context-switch-tracing", "sampling", "code-transfer", "callstack-inlines", "only-localhost"] }
-tracy-client = { version = "0.18.4", optional = true, default-features = false }
-unicode-normalization = "0.1.24"
-walkdir = "2.5.0"
-zip = { version = "2.4.2", default-features = false, features = ["deflate"] }
+sfm-core = { path = "../crates/sfm-core" }
+sfm-lockfile = { path = "../crates/sfm-lockfile" }
+sfm-projection = { path = "../crates/sfm-projection" }
+sfm-control = { path = "../crates/sfm-control" }
+arborium-highlight.workspace = true
+arborium-java.workspace = true
+arborium-rust.workspace = true
+arborium-json.workspace = true
+arborium-groovy.workspace = true
+arborium-markdown.workspace = true
+arborium-powershell.workspace = true
+arborium-typescript.workspace = true
+arborium-toml.workspace = true
+base64.workspace = true
+blake3.workspace = true
+chrono.workspace = true
+color-eyre.workspace = true
+ctrlc.workspace = true
+shlex.workspace = true
+directories-next.workspace = true
+dunce.workspace = true
+eyre.workspace = true
+flate2.workspace = true
+tar.workspace = true
+toml_edit.workspace = true
+facet.workspace = true
+facet-csv.workspace = true
+facet-format.workspace = true
+facet-json.workspace = true
+facet-pretty.workspace = true
+facet-value.workspace = true
+figue.workspace = true
+glob.workspace = true
+gix.workspace = true
+humansize.workspace = true
+humantime.workspace = true
+bytes.workspace = true
+futures-util.workspace = true
+http-body-util.workspace = true
+hyper.workspace = true
+hyper-util.workspace = true
+mimalloc.workspace = true
+open.workspace = true
+rand.workspace = true
+rayon.workspace = true
+regex.workspace = true
+reqwest.workspace = true
+semver.workspace = true
+sha1.workspace = true
+sha2.workspace = true
+streaming-iterator.workspace = true
+tempfile.workspace = true
+tokio.workspace = true
+tree-sitter-patched-arborium.workspace = true
+tracing.workspace = true
+tracing-error.workspace = true
+tracing-subscriber.workspace = true
+tracing-tracy = { workspace = true, optional = true }
+tracy-client = { workspace = true, optional = true }
+unicode-normalization.workspace = true
+walkdir.workspace = true
+zip.workspace = true
 
 [target.'cfg(unix)'.dependencies]
-rustix = { version = "1.1.4", features = ["fs", "event", "process"] }
+rustix.workspace = true
 
 [target.'cfg(windows)'.dependencies]
-teamy-windows = "0.9.0"
-windows = { version = "0.62.2", features = ["Win32_Foundation", "Win32_Security", "Win32_Security_Authorization", "Win32_Security_Cryptography", "Win32_System_Com", "Win32_System_JobObjects", "Win32_System_TaskScheduler", "Win32_System_Threading", "Win32_System_Variant"] }
+teamy-windows.workspace = true
+windows.workspace = true
 
 [dev-dependencies]
-gix-pack = { version = "0.71.0", default-features = false, features = ["generate", "streaming-input"] }
-arbitrary = { version = "1.4.2", features = ["derive"] }
+sfm-lockfile = { path = "../crates/sfm-lockfile", features = ["test-fixtures"] }
+sfm-core = { path = "../crates/sfm-core", features = ["test-fixtures"] }
+sfm-projection = { path = "../crates/sfm-projection", features = ["test-fixtures"] }
+gix-pack.workspace = true
+arbitrary.workspace = true
 
 [features]
 default = []
-tracy = ["dep:tracing-tracy", "dep:tracy-client"]
+tracy = ["dep:tracing-tracy", "dep:tracy-client", "sfm-projection/tracy"]
 tracing_detailed = []
 tracy_memory = ["tracy"]
 
 [build-dependencies]
 gix = { version = "0.84.0", default-features = false, features = ["sha1"] }
-embed-resource = "3.0.6"
+embed-resource.workspace = true
 
-# The unpublished CSV adapter uses sibling paths in its source workspace. Resolve
-# its reflection and format dependencies to the same published Teamy baseline.
-[patch."https://github.com/TeamDman/facet-format.git"]
-teamy-facet = { version = "=0.50.0-rc.7" }
-teamy-facet-core = { version = "=0.50.0-rc.7" }
-teamy-facet-reflect = { version = "=0.50.0-rc.7" }
-teamy-facet-format = { version = "=0.50.0-rc.7" }
+[[bin]]
+name = "sfm"
+path = "src/main.rs"
+
+[[bin]]
+name = "sfm-propagate-changes"
+path = "src/main.rs"
 
 [[bin]]
 name = "source-jar-absence"
@@ -108,58 +115,5 @@ path = "src/source_jar_absence_bin.rs"
 name = "java_analysis_scenarios"
 path = "tests/java_analysis/java_analysis_scenario_test.rs"
 
-# Keep source-line/module information without full type and variable metadata.
-# Tests inherit dev; this shrinks the monolithic debug rlib and avoids Windows
-# paging-file exhaustion when compiling downstream test/bin targets in parallel.
-[profile.dev]
-debug = 1
-
-[lints.rust]
-ambiguous_negative_literals = "warn"
-# missing_debug_implementations = "warn"
-redundant_imports = "warn"
-redundant_lifetimes = "warn"
-trivial_numeric_casts = "warn"
-unsafe_op_in_unsafe_fn = "warn"
-unused_lifetimes = "warn"
-
-[lints.clippy]
-# Production failures are returned; test-only assertions are configured in clippy.toml.
-expect_used = "deny"
-unwrap_used = "deny"
-absolute_paths = "warn"
-cargo = { level = "warn", priority = -1 }
-complexity = { level = "warn", priority = -1 }
-correctness = { level = "warn", priority = -1 }
-pedantic = { level = "warn", priority = -1 }
-perf = { level = "warn", priority = -1 }
-style = { level = "warn", priority = -1 }
-suspicious = { level = "warn", priority = -1 }
-multiple_crate_versions = "allow" # turn this off periodically to see how bad it has gotten :P
-# nursery = { level = "warn", priority = -1 }  # optional, might cause more false positives
-multiple_unsafe_ops_per_block = "deny"
-module_inception = "allow"
-allow_attributes = "deny"
-# allow_attributes_without_reason = "warn"
-as_pointer_underscore = "warn"
-assertions_on_result_states = "warn"
-clone_on_ref_ptr = "warn"
-deref_by_slicing = "warn"
-disallowed_script_idents = "allow" # facet macros use Unicode identifiers
-disallowed_methods = "forbid"
-disallowed_types = "forbid"
-disallowed_macros = "forbid"
-empty_drop = "warn"
-empty_enum_variants_with_brackets = "warn"
-empty_structs_with_brackets = "warn"
-fn_to_numeric_cast_any = "warn"
-if_then_some_else_none = "warn"
-map_err_ignore = "warn"
-redundant_type_annotations = "warn"
-renamed_function_params = "warn"
-semicolon_outside_block = "warn"
-undocumented_unsafe_blocks = "warn"
-unnecessary_safety_comment = "warn"
-unnecessary_safety_doc = "warn"
-unneeded_field_pattern = "warn"
-unused_result_ok = "warn"
+[lints]
+workspace = true

@@ -76,7 +76,7 @@ impl DevelopmentNfrtDependencies {
             !effective.policy.allow_local_artifact_cache,
             "development NeoForm requests require portable locked dependencies"
         );
-        let effective_profile_sha256 = profile.dependencies_sha256.clone();
+        let effective_profile_sha256 = profile.dependencies_sha256().to_owned();
         ensure!(
             effective_profile_sha256 == target.effective_dependencies_sha256,
             "development NeoForm request profile differs from its checked source owner"

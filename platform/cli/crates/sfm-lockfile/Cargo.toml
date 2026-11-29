@@ -1,0 +1,29 @@
+[package]
+name = "sfm-lockfile"
+version = "0.1.0"
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Super Factory Manager toolchain lockfile schemas and persistence"
+readme = false
+keywords = ["minecraft", "super-factory-manager"]
+categories = ["development-tools"]
+
+[dependencies]
+sfm-core = { path = "../sfm-core" }
+blake3.workspace = true
+eyre.workspace = true
+facet.workspace = true
+facet-json.workspace = true
+reqwest.workspace = true
+sha1.workspace = true
+tempfile.workspace = true
+tracing.workspace = true
+
+
+[features]
+test-fixtures = []
+
+[lints]
+workspace = true
