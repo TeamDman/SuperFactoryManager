@@ -34,9 +34,7 @@ fn read_repo_root(app_home: &AppHome) -> eyre::Result<PathBuf> {
     let repo_root_file = app_home.file_path(REPO_ROOT_FILE);
 
     if !repo_root_file.exists() {
-        eyre::bail!(
-            "Repo root not set. Use `sfm-propagate-changes repo-root set <path>` to set it."
-        );
+        eyre::bail!("Repo root not set. Use `sfm repo-root set <path>` to set it.");
     }
 
     let content = read_to_string(&repo_root_file).wrap_err("Failed to read repo root file")?;
@@ -47,11 +45,11 @@ fn read_repo_root(app_home: &AppHome) -> eyre::Result<PathBuf> {
 fn require_existing_repo_root(path: PathBuf) -> eyre::Result<PathBuf> {
     eyre::ensure!(
         path.is_absolute(),
-        "Configured repo root must be absolute. Use `sfm-propagate-changes repo-root set <path>` to update it."
+        "Configured repo root must be absolute. Use `sfm repo-root set <path>` to update it."
     );
     if !path.exists() {
         eyre::bail!(
-            "Configured repo root does not exist: {}. Use `sfm-propagate-changes repo-root set <path>` to update it.",
+            "Configured repo root does not exist: {}. Use `sfm repo-root set <path>` to update it.",
             path.display()
         );
     }

@@ -11,7 +11,7 @@ use std::fmt;
 use std::path::Path;
 
 const BASELINE_BRANCH: &str = "1.19.2";
-const CLI_SOURCE_ROOT: &str = "platform/cli/sfm-propagate-changes";
+const CLI_SOURCE_ROOT: &str = "platform/cli";
 const JAVA_SOURCE_ROOT: &str = "platform/minecraft/src/main/java";
 const VERSION_ANNOTATION: &str = "@MCVersionDependentBehaviour";
 
@@ -588,10 +588,10 @@ mod tests {
     fn reports_later_cli_commits_and_only_unbounded_java_hunks() -> eyre::Result<()> {
         let directory = tempfile::tempdir()?;
         let root = directory.path();
-        fs::create_dir_all(root.join("platform/cli/sfm-propagate-changes/src"))?;
+        fs::create_dir_all(root.join("platform/cli/crates/sfm/src"))?;
         fs::create_dir_all(root.join("platform/minecraft/src/main/java/example"))?;
         fs::write(
-            root.join("platform/cli/sfm-propagate-changes/src/lib.rs"),
+            root.join("platform/cli/crates/sfm/src/lib.rs"),
             "pub fn original() {}\n",
         )?;
         fs::write(
@@ -605,7 +605,7 @@ mod tests {
         run_git(root, &["checkout", "-b", "1.20.1"])?;
 
         fs::write(
-            root.join("platform/cli/sfm-propagate-changes/src/lib.rs"),
+            root.join("platform/cli/crates/sfm/src/lib.rs"),
             "pub fn changed_later() {}\n",
         )?;
         fs::write(
@@ -638,9 +638,9 @@ mod tests {
     fn accepts_cli_changes_that_arrive_via_propagation_merge() -> eyre::Result<()> {
         let directory = tempfile::tempdir()?;
         let root = directory.path();
-        fs::create_dir_all(root.join("platform/cli/sfm-propagate-changes/src"))?;
+        fs::create_dir_all(root.join("platform/cli/crates/sfm/src"))?;
         fs::write(
-            root.join("platform/cli/sfm-propagate-changes/src/lib.rs"),
+            root.join("platform/cli/crates/sfm/src/lib.rs"),
             "pub fn baseline() {}\n",
         )?;
         git_fixture::init(root);
@@ -651,7 +651,7 @@ mod tests {
 
         run_git(root, &["checkout", "1.19.2"])?;
         fs::write(
-            root.join("platform/cli/sfm-propagate-changes/src/lib.rs"),
+            root.join("platform/cli/crates/sfm/src/lib.rs"),
             "pub fn propagated_from_baseline() {}\n",
         )?;
         git_fixture::stage(root, ".");
@@ -677,8 +677,8 @@ mod tests {
     fn reports_a_cli_change_made_while_resolving_a_merge() -> eyre::Result<()> {
         let directory = tempfile::tempdir()?;
         let root = directory.path();
-        fs::create_dir_all(root.join("platform/cli/sfm-propagate-changes/src"))?;
-        let cli_source = root.join("platform/cli/sfm-propagate-changes/src/lib.rs");
+        fs::create_dir_all(root.join("platform/cli/crates/sfm/src"))?;
+        let cli_source = root.join("platform/cli/crates/sfm/src/lib.rs");
         fs::write(&cli_source, "pub fn baseline() {}\n")?;
         git_fixture::init(root);
         git_fixture::stage(root, ".");

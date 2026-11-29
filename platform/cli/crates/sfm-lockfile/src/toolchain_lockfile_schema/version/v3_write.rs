@@ -386,8 +386,10 @@ mod tests {
     use crate::toolchain_lockfile_schema::version::v4::ArtifactLockfileV4;
     use std::path::PathBuf;
 
-    const V3_LOCKFILE: &str =
-        include_str!("../../../../../tests/fixtures/sample-v4-sfm-toolchain.lock.json");
+    const V3_LOCKFILE: &str = include_str!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../tests/fixtures/sample-v4-sfm-toolchain.lock.json"
+    ));
 
     #[test]
     fn canonical_json_is_stable_across_input_ordering() {

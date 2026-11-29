@@ -2,9 +2,13 @@
 # eclipse
 bin
 # Keep authored Rust binary entry points visible under the Eclipse rule.
-!/platform/cli/sfm-propagate-changes/src/bin/
-!/platform/cli/sfm-propagate-changes/src/bin/**
+!/platform/cli/crates/sfm-projection/src/bin/
+!/platform/cli/crates/sfm-projection/src/bin/**
+!/platform/cli/crates/sfm-control/src/bin/
+!/platform/cli/crates/sfm-control/src/bin/**
 logs/
+!/platform/cli/crates/sfm-control/src/cli/logs/
+!/platform/cli/crates/sfm-control/src/cli/logs/**
 *.log
 log*.ndjson
 *.launch
@@ -37,7 +41,7 @@ build
 target/
 # Checkout-local shared toolchain data; generated projections use this logical root.
 /sfm-toolchain-data/
-platform/cli/sfm-propagate-changes/tracy/
+platform/cli/tracy/
 
 # other
 eclipse

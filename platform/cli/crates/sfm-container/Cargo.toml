@@ -1,0 +1,54 @@
+[package]
+name = "sfm-container"
+version = "0.1.1"
+edition.workspace = true
+authors.workspace = true
+description = "Build and manage isolated Super Factory Manager container sessions"
+license.workspace = true
+repository.workspace = true
+readme = false
+keywords = ["minecraft", "super-factory-manager"]
+categories = ["development-tools"]
+
+[dependencies]
+sfm-core = { path = "../sfm-core" }
+sfm-lockfile = { path = "../sfm-lockfile" }
+sfm-projection = { path = "../sfm-projection" }
+sfm-build = { path = "../sfm-build" }
+base64.workspace = true
+blake3.workspace = true
+bytes.workspace = true
+dunce.workspace = true
+eyre.workspace = true
+facet.workspace = true
+facet-json.workspace = true
+futures-util.workspace = true
+gix.workspace = true
+http-body-util.workspace = true
+hyper.workspace = true
+hyper-util.workspace = true
+rand.workspace = true
+reqwest.workspace = true
+sha1.workspace = true
+sha2.workspace = true
+shlex.workspace = true
+tempfile.workspace = true
+tokio.workspace = true
+toml_edit.workspace = true
+tracing.workspace = true
+walkdir.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+rustix.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows.workspace = true
+
+[dev-dependencies]
+sfm-core = { path = "../sfm-core", features = ["test-fixtures"] }
+sfm-lockfile = { path = "../sfm-lockfile", features = ["test-fixtures"] }
+sfm-projection = { path = "../sfm-projection", features = ["test-fixtures"] }
+arbitrary.workspace = true
+
+[lints]
+workspace = true

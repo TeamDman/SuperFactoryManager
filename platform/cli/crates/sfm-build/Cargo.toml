@@ -1,0 +1,66 @@
+[package]
+name = "sfm-build"
+version = "0.1.1"
+edition.workspace = true
+authors.workspace = true
+description = "Build Minecraft projections and acquire locked toolchains and sources"
+license.workspace = true
+repository.workspace = true
+readme = false
+keywords = ["minecraft", "super-factory-manager"]
+categories = ["development-tools"]
+
+[dependencies]
+sfm-core = { path = "../sfm-core" }
+sfm-lockfile = { path = "../sfm-lockfile" }
+sfm-projection = { path = "../sfm-projection" }
+arborium-java.workspace = true
+base64.workspace = true
+blake3.workspace = true
+chrono.workspace = true
+color-eyre.workspace = true
+dunce.workspace = true
+eyre.workspace = true
+facet.workspace = true
+facet-json.workspace = true
+facet-value.workspace = true
+flate2.workspace = true
+gix.workspace = true
+humantime.workspace = true
+rand.workspace = true
+rayon.workspace = true
+reqwest.workspace = true
+sha1.workspace = true
+sha2.workspace = true
+tar.workspace = true
+tempfile.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+tree-sitter-patched-arborium.workspace = true
+walkdir.workspace = true
+zip.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+rustix.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows.workspace = true
+
+[dev-dependencies]
+directories-next.workspace = true
+gix-pack.workspace = true
+tracing-subscriber.workspace = true
+sfm-core = { path = "../sfm-core", features = ["test-fixtures"] }
+sfm-lockfile = { path = "../sfm-lockfile", features = ["test-fixtures"] }
+sfm-projection = { path = "../sfm-projection", features = ["test-fixtures"] }
+arbitrary.workspace = true
+
+[features]
+tracing_detailed = []
+test-fixtures = ["sfm-core/test-fixtures", "sfm-projection/test-fixtures"]
+
+[build-dependencies]
+gix = { version = "0.84.0", default-features = false, features = ["sha1"] }
+
+[lints]
+workspace = true

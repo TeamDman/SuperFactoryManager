@@ -1,0 +1,90 @@
+[package]
+name = "sfm"
+version = "0.1.1"
+edition.workspace = true
+default-run = "sfm"
+authors.workspace = true
+description = "Build, verify, and review Super Factory Manager Minecraft projections"
+license.workspace = true
+readme = "README.md"
+repository.workspace = true
+keywords = ["cli", "git", "minecraft", "worktree"]
+categories = ["command-line-utilities", "development-tools"]
+
+[dependencies]
+sfm-core = { path = "../sfm-core" }
+sfm-lockfile = { path = "../sfm-lockfile" }
+sfm-projection = { path = "../sfm-projection" }
+sfm-control = { path = "../sfm-control" }
+sfm-build = { path = "../sfm-build" }
+sfm-java-analysis = { path = "../sfm-java-analysis" }
+sfm-container = { path = "../sfm-container" }
+sfm-release-review = { path = "../sfm-release-review" }
+base64.workspace = true
+blake3.workspace = true
+chrono.workspace = true
+color-eyre.workspace = true
+directories-next.workspace = true
+dunce.workspace = true
+eyre.workspace = true
+facet.workspace = true
+facet-csv.workspace = true
+facet-json.workspace = true
+facet-pretty.workspace = true
+facet-value.workspace = true
+figue.workspace = true
+gix.workspace = true
+glob.workspace = true
+humantime.workspace = true
+mimalloc.workspace = true
+open.workspace = true
+rand.workspace = true
+rayon.workspace = true
+regex.workspace = true
+reqwest.workspace = true
+sha1.workspace = true
+sha2.workspace = true
+tempfile.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+tracing-error.workspace = true
+tracing-subscriber.workspace = true
+walkdir.workspace = true
+zip.workspace = true
+tracing-tracy = { workspace = true, optional = true }
+tracy-client = { workspace = true, optional = true }
+
+[target.'cfg(unix)'.dependencies]
+rustix.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+teamy-windows.workspace = true
+windows.workspace = true
+
+[dev-dependencies]
+sfm-release-review = { path = "../sfm-release-review", features = ["test-fixtures"] }
+sfm-core = { path = "../sfm-core", features = ["test-fixtures"] }
+sfm-lockfile = { path = "../sfm-lockfile", features = ["test-fixtures"] }
+sfm-projection = { path = "../sfm-projection", features = ["test-fixtures"] }
+arbitrary.workspace = true
+sfm-build = { path = "../sfm-build", features = ["test-fixtures"] }
+
+[features]
+default = []
+tracy = ["dep:tracing-tracy", "dep:tracy-client", "sfm-projection/tracy"]
+tracing_detailed = ["sfm-build/tracing_detailed"]
+tracy_memory = ["tracy"]
+
+[build-dependencies]
+embed-resource.workspace = true
+
+[[bin]]
+name = "sfm"
+path = "src/main.rs"
+
+[[bin]]
+name = "source-jar-absence"
+path = "src/source_jar_absence_bin.rs"
+
+[lints]
+workspace = true

@@ -1,0 +1,47 @@
+[package]
+name = "sfm-release-review"
+version = "0.1.1"
+edition.workspace = true
+authors.workspace = true
+description = "Capture, compare, and materialize Super Factory Manager release reviews"
+license.workspace = true
+repository.workspace = true
+readme = false
+keywords = ["minecraft", "super-factory-manager"]
+categories = ["development-tools"]
+
+[dependencies]
+sfm-core = { path = "../sfm-core" }
+sfm-lockfile = { path = "../sfm-lockfile" }
+sfm-projection = { path = "../sfm-projection" }
+sfm-build = { path = "../sfm-build" }
+sfm-java-analysis = { path = "../sfm-java-analysis" }
+base64.workspace = true
+blake3.workspace = true
+chrono.workspace = true
+directories-next.workspace = true
+dunce.workspace = true
+eyre.workspace = true
+facet.workspace = true
+facet-json.workspace = true
+facet-value.workspace = true
+gix.workspace = true
+sha1.workspace = true
+sha2.workspace = true
+tempfile.workspace = true
+tracing.workspace = true
+tree-sitter-patched-arborium.workspace = true
+unicode-normalization.workspace = true
+walkdir.workspace = true
+zip.workspace = true
+
+[dev-dependencies]
+sfm-core = { path = "../sfm-core", features = ["test-fixtures"] }
+sfm-lockfile = { path = "../sfm-lockfile", features = ["test-fixtures"] }
+sfm-projection = { path = "../sfm-projection", features = ["test-fixtures"] }
+
+[features]
+test-fixtures = []
+
+[lints]
+workspace = true

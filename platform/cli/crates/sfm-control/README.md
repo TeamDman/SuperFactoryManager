@@ -62,7 +62,7 @@ mirror), then synchronize the selected projection:
 cargo run --locked --offline -p sfm-control --features codegen --bin sfm-codegen -- --write
 cargo run --locked --offline -p sfm-control --features codegen --bin sfm-codegen -- --check
 # From repository root:
-sfm-propagate-changes source project sync --repo-root . --projection sfm-dev/mc-1.19.2
+sfm source project sync --repo-root . --projection sfm-dev/mc-1.19.2
 ```
 
 The control server currently projects into Minecraft 1.19.2 and 1.19.4.

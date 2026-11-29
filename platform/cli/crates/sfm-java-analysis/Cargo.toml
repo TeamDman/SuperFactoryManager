@@ -1,0 +1,52 @@
+[package]
+name = "sfm-java-analysis"
+version = "0.1.1"
+edition.workspace = true
+authors.workspace = true
+description = "Analyze and index Java sources for Super Factory Manager"
+license.workspace = true
+repository.workspace = true
+readme = false
+keywords = ["minecraft", "super-factory-manager"]
+categories = ["development-tools"]
+
+[dependencies]
+sfm-core = { path = "../sfm-core" }
+sfm-lockfile = { path = "../sfm-lockfile" }
+sfm-projection = { path = "../sfm-projection" }
+sfm-build = { path = "../sfm-build" }
+arborium-java.workspace = true
+blake3.workspace = true
+dunce.workspace = true
+eyre.workspace = true
+facet.workspace = true
+facet-csv.workspace = true
+facet-json.workspace = true
+gix.workspace = true
+glob.workspace = true
+rayon.workspace = true
+sha1.workspace = true
+sha2.workspace = true
+tempfile.workspace = true
+tracing.workspace = true
+tree-sitter-patched-arborium.workspace = true
+walkdir.workspace = true
+zip.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows.workspace = true
+
+[dev-dependencies]
+figue.workspace = true
+sfm-core = { path = "../sfm-core", features = ["test-fixtures"] }
+sfm-lockfile = { path = "../sfm-lockfile", features = ["test-fixtures"] }
+sfm-projection = { path = "../sfm-projection", features = ["test-fixtures"] }
+arbitrary.workspace = true
+sfm = { path = "../sfm" }
+
+[[test]]
+name = "java_analysis_scenarios"
+path = "tests/java_analysis/java_analysis_scenario_test.rs"
+
+[lints]
+workspace = true

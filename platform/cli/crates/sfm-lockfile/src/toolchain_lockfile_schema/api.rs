@@ -131,7 +131,10 @@ mod tests {
 
     #[test]
     fn jdk_reader_preserves_v4_pins_and_allows_an_absent_catalog() {
-        let input = include_str!("../../../../tests/fixtures/sample-v4-sfm-toolchain.lock.json");
+        let input = include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../tests/fixtures/sample-v4-sfm-toolchain.lock.json"
+        ));
         let mut lockfile = parse_document(input).unwrap().into_v4();
         assert_eq!(read_jdk_pins(input).unwrap(), lockfile.jdk_pins);
         lockfile.jdk_pins = None;
@@ -141,7 +144,10 @@ mod tests {
 
     #[test]
     fn jdk_reader_rejects_invalid_v4_pin_checksums_without_legacy_fallback() {
-        let input = include_str!("../../../../tests/fixtures/sample-v4-sfm-toolchain.lock.json");
+        let input = include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../tests/fixtures/sample-v4-sfm-toolchain.lock.json"
+        ));
         let mut lockfile = parse_document(input).unwrap().into_v4();
         lockfile.jdk_pins.as_mut().unwrap()[0].artifacts[0].sha512 = "invalid".to_owned();
         let invalid = facet_json::to_string(&lockfile).unwrap();
@@ -169,7 +175,10 @@ mod tests {
 
     #[test]
     fn checked_in_v4_defaults_rust_commands_to_the_full_profile() {
-        let input = include_str!("../../../../tests/fixtures/sample-v4-sfm-toolchain.lock.json");
+        let input = include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../tests/fixtures/sample-v4-sfm-toolchain.lock.json"
+        ));
         let lockfile = read_current(input).expect("checked-in v4 lockfile should project");
         let pins = read_jdk_pins(input).unwrap().expect("1.19.2 pins JBRSDK17");
         assert_eq!(pins.len(), 1);

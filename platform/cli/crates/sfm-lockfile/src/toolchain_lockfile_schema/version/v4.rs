@@ -613,8 +613,10 @@ fn validate_jdk_artifact_url(pin: &JdkPinV4, artifact: &JdkArtifactV4) -> eyre::
 mod tests {
     use super::*;
 
-    const CHECKED_IN_LOCKFILE: &str =
-        include_str!("../../../../../tests/fixtures/sample-v4-sfm-toolchain.lock.json");
+    const CHECKED_IN_LOCKFILE: &str = include_str!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../tests/fixtures/sample-v4-sfm-toolchain.lock.json"
+    ));
 
     fn fixture_pin(major: u32, version: &str, build: &str) -> JdkPinV4 {
         JdkPinV4 {
