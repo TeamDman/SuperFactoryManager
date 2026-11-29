@@ -1196,6 +1196,7 @@ fn invoke_stage(
                 .output_name
                 .as_ref()
                 .ok_or_else(|| eyre::eyre!("missing candidate JAR name"))?;
+            fs::create_dir_all(project.join("build/libs"))?;
             native(ProjectionOperation::Build, Some(name))?;
             let artifact = project.join("build/libs").join(name);
             ensure!(

@@ -1,6 +1,7 @@
 //! Persisted process identities for one owner of a persistent runtime slot.
 
 use super::runtime_owner_identity::RuntimeOwnerIdentity;
+use super::runtime_owner_identity::is_permission_denied;
 use eyre::Result;
 use facet::Facet;
 
@@ -30,16 +31,36 @@ impl RuntimeSlotOwner {
             return Ok(true);
         }
         let launcher = if self.active {
-            RuntimeOwnerIdentity::capture(self.launcher.pid)?
+            match RuntimeOwnerIdentity::capture(self.launcher.pid) {
+                Ok(observed) => observed,
+                Err(error) if is_permission_denied(&error) => {
+                    tracing::warn!(
+                        pid = self.launcher.pid,
+                        error = %error,
+                        "Cannot inspect runtime launcher PID due to access denied; conservatively treating slot as occupied"
+                    );
+                    return Ok(true);
+                }
+                Err(error) => return Err(error),
+            }
         } else {
             None
         };
-        let child = self
-            .child
-            .as_ref()
-            .map(|identity| RuntimeOwnerIdentity::capture(identity.pid))
-            .transpose()?
-            .flatten();
+        let child = match &self.child {
+            Some(identity) => match RuntimeOwnerIdentity::capture(identity.pid) {
+                Ok(observed) => observed,
+                Err(error) if is_permission_denied(&error) => {
+                    tracing::warn!(
+                        pid = identity.pid,
+                        error = %error,
+                        "Cannot inspect runtime child PID due to access denied; conservatively treating slot as occupied"
+                    );
+                    return Ok(true);
+                }
+                Err(error) => return Err(error),
+            },
+            None => None,
+        };
         Ok(self.matches_observed(launcher.as_ref(), child.as_ref()))
     }
 

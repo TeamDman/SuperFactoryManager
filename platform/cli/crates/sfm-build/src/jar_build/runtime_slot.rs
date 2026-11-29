@@ -193,6 +193,22 @@ impl RuntimeSlot {
         write_owner(&self.minecraft_dir, &self.data_dir, &owner)
     }
 
+    /// Clear the recorded child once this launcher has observed its exit.
+    ///
+    /// # Errors
+    /// Rejects changed owner metadata or an unresolved pending spawn.
+    pub(crate) fn record_child_exited(&self) -> Result<()> {
+        let _allocation = allocation_lock(&self.minecraft_dir)?;
+        ensure_owned_directory(&self.minecraft_dir, &self.data_dir)?;
+        let mut owner = read_owner(&self.data_dir, &self.owner_id, self.number)?;
+        ensure!(
+            owner.active && owner.launcher == self.launcher && !owner.spawn_pending,
+            "runtime slot owner identity changed before child exit could be recorded"
+        );
+        owner.child = None;
+        write_owner(&self.minecraft_dir, &self.data_dir, &owner)
+    }
+
     #[must_use]
     pub(crate) fn lease_path(&self) -> PathBuf {
         self.data_dir
@@ -649,6 +665,20 @@ mod tests {
         assert!(slot.record_spawn_pending().is_err());
         drop(slot);
         assert_eq!(RuntimeSlot::claim(project.path(), None, false)?.number, 2);
+        Ok(())
+    }
+
+    #[test]
+    fn recording_child_exit_clears_child_so_slot_reuses_cleanly() -> Result<()> {
+        let project = tempfile::tempdir()?;
+        let slot = RuntimeSlot::claim(project.path(), Some(1), false)?;
+        slot.record_spawn_pending()?;
+        slot.record_child(std::process::id())?;
+        slot.record_child_exited()?;
+        let owner = read_owner(&slot.data_dir, &slot.owner_id, slot.number)?;
+        assert!(owner.child.is_none());
+        drop(slot);
+        assert_eq!(RuntimeSlot::claim(project.path(), None, false)?.number, 1);
         Ok(())
     }
 

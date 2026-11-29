@@ -31,6 +31,30 @@ impl RuntimeOwnerIdentity {
     }
 }
 
+pub(crate) fn is_permission_denied(error: &eyre::Report) -> bool {
+    use std::io::Error as IoError;
+    use std::io::ErrorKind;
+    #[cfg(windows)]
+    use windows::Win32::Foundation::ERROR_ACCESS_DENIED;
+    #[cfg(windows)]
+    use windows::core::Error as WindowsError;
+
+    for cause in error.chain() {
+        if let Some(io_error) = cause.downcast_ref::<IoError>()
+            && io_error.kind() == ErrorKind::PermissionDenied
+        {
+            return true;
+        }
+        #[cfg(windows)]
+        if let Some(win_error) = cause.downcast_ref::<WindowsError>()
+            && win_error.code() == ERROR_ACCESS_DENIED.to_hresult()
+        {
+            return true;
+        }
+    }
+    false
+}
+
 #[cfg(windows)]
 fn capture_platform(pid: u32) -> eyre::Result<Option<RuntimeOwnerIdentity>> {
     use windows::Win32::Foundation::ERROR_INVALID_PARAMETER;

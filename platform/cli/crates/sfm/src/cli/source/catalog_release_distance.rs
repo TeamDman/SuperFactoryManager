@@ -218,7 +218,9 @@ impl JarDistanceArgs {
         ensure!(
             matches!(
                 receipt.schema.as_str(),
-                "sfm:catalog_release_artifact@1" | "sfm:catalog_release_artifact@2"
+                "sfm:catalog_release_artifact@1"
+                    | "sfm:catalog_release_artifact@2"
+                    | "sfm:catalog_release_artifact@3"
             ) && receipt.projection_key == key
                 && receipt.target_id == target
                 && receipt.mod_version == entry.mod_version.to_string()

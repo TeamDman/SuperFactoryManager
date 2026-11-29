@@ -647,7 +647,17 @@ impl ExecutionContext<'_> {
             self.recheck_compiler_image()?;
             return Ok(());
         }
-        require_named_jar_output_path(&self.plan.cache_dir, &paths.reobf_mapping)?;
+        let shared_forge_preparation = self
+            .plan
+            .derived_cache_root
+            .as_deref()
+            .or_else(|| self.plan.common_cache_dir.parent())
+            .map(|root| root.join("forge-preparation-v1"));
+        let reobf_owner = shared_forge_preparation
+            .as_deref()
+            .filter(|root| paths.reobf_mapping.starts_with(root))
+            .unwrap_or(&self.plan.cache_dir);
+        require_named_jar_output_path(reobf_owner, &paths.reobf_mapping)?;
         Ok(())
     }
 

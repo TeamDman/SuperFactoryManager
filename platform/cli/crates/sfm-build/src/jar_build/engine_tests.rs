@@ -6260,6 +6260,58 @@ fn runtime_launch_cache_parser_rejects_unc_aliases_and_unrewritable_embeddings()
     Ok(())
 }
 
+#[cfg(windows)]
+#[test]
+fn runtime_launch_exempts_held_shared_roots_in_mod_classes_and_classpath() -> eyre::Result<()> {
+    let fixture = tempfile::tempdir()?;
+    let root = dunce::canonicalize(fixture.path())?;
+    let plan = launch_input_fixture_plan(&root)?;
+    let shared_classes = plan
+        .cache_dir
+        .join("build-snapshots/snapshot-1/project/classes");
+    let shared_resources = plan
+        .cache_dir
+        .join("build-snapshots/snapshot-1/project/staged-resources");
+    let mutable_jar = plan.cache_dir.join("project/extra.jar");
+    fs::create_dir_all(&shared_classes)?;
+    fs::create_dir_all(&shared_resources)?;
+    fs::create_dir_all(mutable_jar.parent().unwrap())?;
+    fs::write(&mutable_jar, b"mutable jar")?;
+    let shared_classes = dunce::canonicalize(&shared_classes)?;
+    let shared_resources = dunce::canonicalize(&shared_resources)?;
+    let exempt = vec![shared_resources.clone(), shared_classes.clone()];
+    let context = ExecutionContext::new(&plan, CancellationToken::new())?;
+    let session = root.join("session");
+    fs::create_dir(&session)?;
+    let mut captured = BTreeMap::new();
+    let mut budget = (0, 0);
+    let mod_classes = format!(
+        "sfm%%{};sfm%%{}",
+        shared_resources.display(),
+        shared_classes.display()
+    );
+    let mut env = BTreeMap::from([("MOD_CLASSES".to_owned(), mod_classes.clone())]);
+    let mut args = vec![format!(
+        "{};{}",
+        shared_classes.display(),
+        mutable_jar.display()
+    )];
+    super::rewrite_owned_launch_values_with_shared_roots(
+        &context,
+        &session,
+        &mut args,
+        &mut env,
+        &mut captured,
+        &mut budget,
+        &exempt,
+    )?;
+    assert_eq!(env["MOD_CLASSES"], mod_classes);
+    assert!(args[0].starts_with(&format!("{};", shared_classes.display())));
+    assert!(!args[0].contains(&mutable_jar.display().to_string()));
+    assert_eq!(captured.len(), 1);
+    Ok(())
+}
+
 #[test]
 fn fresh_jar_output_does_not_read_or_update_the_default_package_marker() -> eyre::Result<()> {
     let temporary = tempfile::tempdir()?;

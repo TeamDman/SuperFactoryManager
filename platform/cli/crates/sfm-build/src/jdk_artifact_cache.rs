@@ -34,6 +34,7 @@ use std::io::Write;
 use std::io::{self};
 use std::path::Path;
 use std::path::PathBuf;
+use std::thread;
 use std::time::Duration;
 use std::time::Instant;
 #[cfg(windows)]
@@ -215,7 +216,7 @@ impl JdkCachePaths {
                 );
             }
         }
-        fs::rename(&tree, publish_destination(&self.home)?)?;
+        rename_directory_with_windows_retry(&tree, &publish_destination(&self.home)?)?;
         write_seal(&self.seal, &expected_seal)?;
         Ok(())
     }
@@ -730,12 +731,13 @@ fn acquire_with_control(
             let home = locate_jdk_home(&payload, artifact)?;
             write_receipt(&home, &expected_receipt)?;
             verify_installed_home(&home, artifact, &expected_receipt, &mut verified_zip)?;
-            fs::rename(&home, publish_destination(&installed)?).wrap_err_with(|| {
-                format!(
-                    "Failed to publish JBRSDK installation {}",
-                    installed.display()
-                )
-            })?;
+            rename_directory_with_windows_retry(&home, &publish_destination(&installed)?)
+                .wrap_err_with(|| {
+                    format!(
+                        "Failed to publish JBRSDK installation {}",
+                        installed.display()
+                    )
+                })?;
         }
         Err(error) => return Err(error).wrap_err("Failed to inspect cached JBRSDK installation"),
     }
@@ -760,6 +762,39 @@ fn acquire_with_control(
 
 fn is_linux_tar(artifact: &JdkArtifactV4) -> bool {
     artifact.platform.starts_with("linux-") && artifact.url.ends_with(".tar.gz")
+}
+
+/// On Windows, freshly unpacked executables/DLLs are briefly scanned by antivirus,
+/// causing directory `fs::rename` to fail transiently with `ERROR_SHARING_VIOLATION` (32)
+/// or `ERROR_ACCESS_DENIED` (5). Retry briefly with backoff before giving up.
+fn rename_directory_with_windows_retry(from: &Path, to: &Path) -> io::Result<()> {
+    let deadline = Instant::now() + Duration::from_secs(60);
+    let mut attempt = 0_u32;
+    loop {
+        match fs::rename(from, to) {
+            Ok(()) => return Ok(()),
+            Err(error)
+                if cfg!(windows)
+                    && matches!(error.raw_os_error(), Some(5 | 32))
+                    && Instant::now() < deadline =>
+            {
+                attempt += 1;
+                let delay =
+                    Duration::from_millis(100_u64.saturating_mul(u64::from(attempt)).min(500));
+                if attempt == 1 || attempt.is_multiple_of(5) {
+                    tracing::warn!(
+                        from = %from.display(),
+                        to = %to.display(),
+                        attempt,
+                        os_error = ?error.raw_os_error(),
+                        "Transient Windows sharing violation publishing JBRSDK directory; retrying"
+                    );
+                }
+                thread::sleep(delay);
+            }
+            Err(error) => return Err(error),
+        }
+    }
 }
 
 fn archive_name(slot: &str, artifact: &JdkArtifactV4) -> String {
@@ -827,7 +862,7 @@ fn acquire_tar_install(
             write_receipt(&payload, expected_receipt)?;
             check_installed_receipt(&payload, artifact, expected_receipt)?;
             control.checkpoint()?;
-            fs::rename(&payload, publish_destination(installed)?)?;
+            rename_directory_with_windows_retry(&payload, &publish_destination(installed)?)?;
         }
         Err(error) if error.kind() == io::ErrorKind::NotFound => {
             eyre::bail!("JBRSDK completion seal exists without its installation");

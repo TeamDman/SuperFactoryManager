@@ -1332,13 +1332,18 @@ fn execute_run_with_context(
     java_args.extend(program_args);
 
     let rewrite_started = Instant::now();
-    rewrite_owned_launch_values(
+    #[cfg(windows)]
+    let held_shared_roots = session.shared_roots().unwrap_or(&[]);
+    #[cfg(not(windows))]
+    let held_shared_roots: &[PathBuf] = &[];
+    rewrite_owned_launch_values_with_shared_roots(
         context,
         &session.receipt.session_dir,
         &mut java_args,
         &mut env,
         &mut captured_inputs,
         &mut copy_budget,
+        held_shared_roots,
     )?;
     tracing::info!(
         phase = "warm_run_value_rewrite",
@@ -4011,6 +4016,13 @@ fn run_launch_command(
         }
         thread::sleep(Duration::from_millis(250));
     };
+    if let Err(error) = session.slot.record_child_exited() {
+        tracing::warn!(
+            owner_id = %session.slot.owner_id,
+            error = %error,
+            "Cannot clear exited child from runtime slot owner metadata"
+        );
+    }
     let stdout_text = join_launch_stream(stdout_thread, "stdout")?;
     let stderr_text = join_launch_stream(stderr_thread, "stderr")?;
     let combined = format!("{stdout_text}{stderr_text}");
@@ -7705,17 +7717,38 @@ fn capture_mutable_launch_input(
     let source = checked_launch_input(source)?;
     let cache = dunce::canonicalize(&context.plan.cache_dir)?;
     if !force && super::build_snapshot_receipt::checked_descendant(&cache, &source).is_err() {
-        let pinned_roots = [
+        let pinned_file_roots = [
             &context.plan.maven_cache_dir,
             &context.plan.minecraft_libraries_dir,
             &context.plan.minecraft_version_cache_dir,
         ];
-        let shared = source.is_file()
-            && pinned_roots.iter().any(|root| {
+        let shared_data_root = context
+            .plan
+            .derived_cache_root
+            .as_deref()
+            .or_else(|| context.plan.common_cache_dir.parent());
+        let mut shared_runtime_roots = vec![
+            context.plan.common_cache_dir.join("forge-runtime"),
+            context.plan.common_cache_dir.join("neoforge-runtime"),
+            context.plan.common_cache_dir.join("local-dependencies-v1"),
+        ];
+        if let Some(root) = shared_data_root {
+            shared_runtime_roots.push(root.join("forge-preparation-v1"));
+            shared_runtime_roots.push(root.join("nfrt"));
+            shared_runtime_roots.push(root.join("local-dependencies-v1"));
+        }
+        let shared = (source.is_file()
+            && pinned_file_roots.iter().any(|root| {
                 dunce::canonicalize(root).is_ok_and(|root| {
                     super::build_snapshot_receipt::checked_descendant(&root, &source).is_ok()
                 })
-            });
+            }))
+            || ((source.is_file() || source.is_dir())
+                && shared_runtime_roots.iter().any(|root| {
+                    dunce::canonicalize(root).is_ok_and(|root| {
+                        super::build_snapshot_receipt::checked_descendant(&root, &source).is_ok()
+                    })
+                }));
         eyre::ensure!(
             shared,
             "launch input outside owned staging or pinned artifact caches: {}",
@@ -8020,14 +8053,60 @@ fn replace_launch_path(value: &str, source: &Path, target: &Path) -> String {
     output
 }
 
+fn matches_exempt_launch_root(value: &str, start: usize, exempt_roots: &[PathBuf]) -> bool {
+    if exempt_roots.is_empty() {
+        return false;
+    }
+    let before_ok = value[..start]
+        .chars()
+        .next_back()
+        .is_none_or(launch_path_delimiter)
+        || value[..start].ends_with("%%");
+    if !before_ok {
+        return false;
+    }
+    let portable = value[start..].replace('\\', "/");
+    let searchable = if cfg!(windows) {
+        portable.to_ascii_lowercase()
+    } else {
+        portable
+    };
+    for root in exempt_roots {
+        for spelling in launch_path_spellings(root) {
+            let needle = if cfg!(windows) {
+                spelling.to_ascii_lowercase()
+            } else {
+                spelling
+            };
+            if searchable.starts_with(&needle) {
+                let end = start + needle.len();
+                let after_ok = value[end..].chars().next().is_none_or(launch_path_delimiter);
+                if after_ok && launch_authority_matches(root, &value[start..end]) {
+                    return true;
+                }
+            }
+        }
+    }
+    false
+}
+
+#[cfg(all(test, windows))]
 fn cache_path_in_launch_value(value: &str, cache: &Path) -> eyre::Result<Option<PathBuf>> {
+    cache_path_in_launch_value_with_exemptions(value, cache, &[])
+}
+
+fn cache_path_in_launch_value_with_exemptions(
+    value: &str,
+    cache: &Path,
+    exempt_roots: &[PathBuf],
+) -> eyre::Result<Option<PathBuf>> {
     eyre::ensure!(
         value.len() <= 1024 * 1024,
         "launch argument/environment value exceeds limit"
     );
     let Some((start, root_end)) = launch_path_matches(value, cache, true, false)
         .into_iter()
-        .next()
+        .find(|(start, _)| !matches_exempt_launch_root(value, *start, exempt_roots))
     else {
         return Ok(None);
     };
@@ -8067,6 +8146,7 @@ fn cache_path_in_launch_value(value: &str, cache: &Path) -> eyre::Result<Option<
     eyre::bail!("unresolved mutable cache path in launch argument/environment: {value}");
 }
 
+#[cfg(all(test, windows))]
 fn rewrite_owned_launch_values(
     context: &ExecutionContext<'_>,
     session: &Path,
@@ -8075,13 +8155,27 @@ fn rewrite_owned_launch_values(
     captured: &mut BTreeMap<PathBuf, PathBuf>,
     budget: &mut (usize, u64),
 ) -> eyre::Result<()> {
+    rewrite_owned_launch_values_with_shared_roots(context, session, args, env, captured, budget, &[])
+}
+
+fn rewrite_owned_launch_values_with_shared_roots(
+    context: &ExecutionContext<'_>,
+    session: &Path,
+    args: &mut [String],
+    env: &mut BTreeMap<String, String>,
+    captured: &mut BTreeMap<PathBuf, PathBuf>,
+    budget: &mut (usize, u64),
+    held_shared_roots: &[PathBuf],
+) -> eyre::Result<()> {
     let cache = dunce::canonicalize(&context.plan.cache_dir)?;
     for value in args.iter_mut().chain(env.values_mut()) {
         *value = rewrite_captured_launch_value(value, captured);
         // Also admit path-valued properties, native-library directories and agents
         // supplied by the loader config, not only the explicit classpath vectors.
         for _ in 0..4096 {
-            let Some(input) = cache_path_in_launch_value(value, &cache)? else {
+            let Some(input) =
+                cache_path_in_launch_value_with_exemptions(value, &cache, held_shared_roots)?
+            else {
                 break;
             };
             capture_mutable_launch_input(context, session, &input, captured, false, budget)?;
@@ -8093,7 +8187,7 @@ fn rewrite_owned_launch_values(
             *value = rewritten;
         }
         eyre::ensure!(
-            cache_path_in_launch_value(value, &cache)?.is_none(),
+            cache_path_in_launch_value_with_exemptions(value, &cache, held_shared_roots)?.is_none(),
             "unowned mutable cache input remains in launch argument/environment"
         );
     }
