@@ -1395,7 +1395,7 @@ mod tests {
 
         let error = store
             .publish_with_precommit(&replacement_manifest, &replacement_payload, |_| {
-                eyre::bail!("synthetic cancellation after staging")
+                eyre::bail!("synthetic cancellation after staging");
             })
             .expect_err("publication must fail");
         assert!(error.to_string().contains("synthetic cancellation"));

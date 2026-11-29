@@ -32,7 +32,7 @@ pub(super) fn expand(value: &str, properties: &BTreeMap<String, String>) -> eyre
             "POM property expansion byte budget exceeded"
         );
     }
-    eyre::bail!("cyclic or excessive POM property expansion: {value}")
+    eyre::bail!("cyclic or excessive POM property expansion: {value}");
 }
 fn aliases(properties: &mut BTreeMap<String, String>, coordinate: &MavenCoordinate) {
     for (key, value) in [

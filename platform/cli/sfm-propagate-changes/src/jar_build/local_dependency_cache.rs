@@ -366,7 +366,9 @@ impl LocalDependencyCache {
         let slot = self.key.directory_name();
         if !manifest.matches_inputs(&slot, Some(&self.key))? {
             if search_earlier {
-                let root = directory.parent().expect("named dependency directory");
+                let root = directory
+                    .parent()
+                    .ok_or_else(|| eyre::eyre!("named dependency directory"))?;
                 for name in
                     super::neoform_cache_maintenance::earlier_generation_names(directory, &slot)?
                 {

@@ -1,5 +1,6 @@
 use super::ContainerBuildRequest;
-use super::bootstrap_export::{CargoGraph, prepare};
+use super::bootstrap_export::CargoGraph;
+use super::bootstrap_export::prepare;
 use super::context_file::ContextFile;
 use super::context_manifest::ContextManifest;
 use super::linux_toolchain_lock::LinuxToolchainLock;
@@ -145,8 +146,18 @@ pub(super) fn build(
     }
     let context = work.path().join("context");
     let base = "localhost/sfm-graphics@sha256:9f7f1c4b8cbb7452c3fa5bb30822ee112f6ea446e2f391e7e45ee20b13217b84";
-    let receipt = prepare(&request.repo_root, cargo_home, &context, &graphs, base, token)?;
-    eyre::ensure!(receipt.cli_source_identity == main_identity, "bootstrap source changed before capture");
+    let receipt = prepare(
+        &request.repo_root,
+        cargo_home,
+        &context,
+        &graphs,
+        base,
+        token,
+    )?;
+    eyre::ensure!(
+        receipt.cli_source_identity == main_identity,
+        "bootstrap source changed before capture"
+    );
     let receipt_bytes = facet_json::to_vec(&receipt)?;
     fs::write(context.join("tooling-context.json"), &receipt_bytes)?;
     for (path, expected) in &receipt.source_files {

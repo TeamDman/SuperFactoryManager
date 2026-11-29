@@ -2,6 +2,7 @@ use crate::cli::jar::BranchSelector;
 use crate::paths::AppHome;
 use facet::Facet;
 use figue as args;
+use std::path::Path;
 
 /// Arguments for creating or updating a GitHub release.
 #[derive(Facet, Debug)]
@@ -27,7 +28,7 @@ impl GithubReleaseNowArgs {
     /// # Errors
     ///
     /// Returns an error if the release plan cannot be resolved or applied.
-    pub fn invoke(self, app_home: &AppHome, notes_directory: &std::path::Path) -> eyre::Result<()> {
+    pub fn invoke(self, app_home: &AppHome, notes_directory: &Path) -> eyre::Result<()> {
         super::github_cli::release_now(
             self.branch,
             self.repo,

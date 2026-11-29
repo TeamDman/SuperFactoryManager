@@ -5,7 +5,6 @@ use std::fs;
 #[cfg(windows)]
 use std::os::windows::fs::MetadataExt as _;
 use std::path::Component;
-use std::path::MAIN_SEPARATOR;
 use std::path::Path;
 use std::path::PathBuf;
 
@@ -82,13 +81,6 @@ pub(crate) fn is_reparse(metadata: &fs::Metadata) -> bool {
     {
         false
     }
-}
-
-/// Compare canonical paths at directory-component boundaries.
-pub(crate) fn is_within(path: &Path, parent: &Path) -> bool {
-    let path = path.to_string_lossy().to_lowercase();
-    let parent = parent.to_string_lossy().to_lowercase();
-    path == parent || path.starts_with(&format!("{parent}{MAIN_SEPARATOR}"))
 }
 
 pub(crate) fn validate_relative_path(path: &str) -> Result<()> {

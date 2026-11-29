@@ -1064,7 +1064,7 @@ fn insert_side_document(
             blob_id,
             limitation.is_some(),
             &mut limitation,
-        )?
+        )
     } else {
         append_limitation(
             &mut limitation,
@@ -1120,18 +1120,18 @@ fn materialize_blob(
     blob_id: &str,
     path_is_limited: bool,
     limitation: &mut Option<String>,
-) -> eyre::Result<(String, Option<String>, MaterializationV1, String)> {
+) -> (String, Option<String>, MaterializationV1, String) {
     let Some(bytes) = bytes else {
         append_limitation(
             limitation,
             "Git object could not be read as a blob and is retained as missing evidence",
         );
-        return Ok((
+        return (
             sha256(&[]),
             None,
             MaterializationV1::Missing,
             blob_id.to_owned(),
-        ));
+        );
     };
     let raw_sha256 = sha256(&bytes);
     let Ok(text) = String::from_utf8(bytes) else {
@@ -1139,14 +1139,14 @@ fn materialize_blob(
             limitation,
             "Git blob is not valid UTF-8 and is retained as hash-only evidence",
         );
-        return Ok((
+        return (
             raw_sha256,
             None,
             MaterializationV1::Partial,
             blob_id.to_owned(),
-        ));
+        );
     };
-    Ok(if path_is_limited {
+    if path_is_limited {
         (
             raw_sha256,
             None,
@@ -1160,7 +1160,7 @@ fn materialize_blob(
             MaterializationV1::Complete,
             blob_id.to_owned(),
         )
-    })
+    }
 }
 
 fn materialize_unit(
@@ -1448,13 +1448,12 @@ fn text_hunk_range(
 fn whole_document_range(document: Option<&SideDocument>) -> Vec<Utf8RangeV1> {
     document
         .and_then(|document| document.text.as_ref())
-        .map(|text| {
+        .map_or_default(|text| {
             vec![Utf8RangeV1 {
                 start_byte: 0,
                 end_byte: text.len(),
             }]
         })
-        .unwrap_or_default()
 }
 
 fn line_starts(text: &str) -> Vec<usize> {

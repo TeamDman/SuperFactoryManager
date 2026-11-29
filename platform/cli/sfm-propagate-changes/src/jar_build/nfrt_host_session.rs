@@ -12,6 +12,7 @@ use super::nfrt_preparation_phase::NfrtPreparationPhase;
 use crate::cancellation::CancellationToken;
 use crate::jar_build::nfrt_launch_contract::PreparedNfrtInvocationInput;
 use crate::source_projection;
+use crate::source_projection::checked_path::validate_relative_path;
 use crate::source_projection::nfrt_held_producer::NfrtHeldProducer;
 use crate::source_projection::nfrt_input_store::NfrtInputStore;
 use crate::source_projection::nfrt_producer_output_receipt::NfrtProducerDeclaration;
@@ -21,7 +22,6 @@ use crate::source_projection::nfrt_producer_output_receipt::NfrtProducerPlan;
 use crate::source_projection::nfrt_producer_output_receipt::NfrtProducerScope;
 use crate::source_projection::nfrt_producer_output_receipt::SealedNfrtProducerOutput;
 use crate::source_projection::nfrt_project_owner::NfrtProjectOwner;
-use crate::source_projection::checked_path::validate_relative_path;
 use crate::source_projection::provenance::sha256;
 use eyre::Result;
 use eyre::ensure;
@@ -241,7 +241,9 @@ impl<'a> NfrtHostSession<'a> {
                 self.finished = true;
                 Ok(reply)
             }
-            NfrtHostOperation::Tool => eyre::bail!("Host operation has no integrated handler"),
+            NfrtHostOperation::Tool => {
+                eyre::bail!("Host operation has no integrated handler");
+            }
         };
         phase.finish(result)
     }
@@ -433,7 +435,9 @@ impl<'a> NfrtHostSession<'a> {
                     "JSON" => ".json",
                     "TSRG" => ".tsrg",
                     "SRG" => ".srg",
-                    _ => eyre::bail!("Unreviewed graph output type"),
+                    _ => {
+                        eyre::bail!("Unreviewed graph output type");
+                    }
                 };
                 let path = format!("work/{}/{}{extension}", node.id, output.id);
                 validate_relative_path(&path)?;

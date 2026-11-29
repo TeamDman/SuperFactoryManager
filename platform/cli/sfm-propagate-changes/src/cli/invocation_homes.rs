@@ -15,6 +15,7 @@ use eyre::eyre;
 use std::ffi::OsStr;
 use std::ffi::OsString;
 use std::fmt;
+use std::num::NonZeroUsize;
 use std::path::Path;
 use std::path::PathBuf;
 
@@ -35,7 +36,7 @@ impl fmt::Debug for ProcessArguments {
 /// only need application settings can still run. Accessors perform no discovery.
 #[derive(Debug)]
 pub struct InvocationHomes {
-    available_parallelism: std::num::NonZeroUsize,
+    available_parallelism: NonZeroUsize,
     container_cargo_home: Option<PathBuf>,
     arguments: ProcessArguments,
     discovery: CurseforgeDiscovery,
@@ -49,7 +50,7 @@ pub struct InvocationHomes {
 }
 
 impl InvocationHomes {
-    pub(crate) fn with_available_parallelism(mut self, available: std::num::NonZeroUsize) -> Self {
+    pub(crate) fn with_available_parallelism(mut self, available: NonZeroUsize) -> Self {
         self.available_parallelism = available;
         self
     }
@@ -81,14 +82,14 @@ impl InvocationHomes {
     #[must_use]
     pub fn new_selected(app_home: AppHome, cache_home: Result<SelectedCacheHome>) -> Self {
         Self {
-            available_parallelism: std::num::NonZeroUsize::MIN,
+            available_parallelism: NonZeroUsize::MIN,
             arguments: ProcessArguments::default(),
-            discovery: Default::default(),
+            discovery: CurseforgeDiscovery::default(),
             github_notes_directory: None,
             container_cargo_home: None,
             app_home,
             cache_home,
-            host: Default::default(),
+            host: MinecraftToolchainEnvironment::default(),
             java_trust: JavaTrustConfig::default(),
             search_path: OsString::new(),
             legacy_definition_pipeline: false,
@@ -125,12 +126,7 @@ impl InvocationHomes {
     }
 
     pub(crate) fn with_executable(mut self, path: PathBuf) -> Self {
-        self.host.sfm_executable = InvocationExecutable::at(
-            path,
-            cfg!(target_os = "linux")
-                && (self.host.present("SFM_CONTAINER_CONTROL_CLI_MANIFEST")
-                    || self.host.present("SFM_AGENT_DERIVED_EXPORT_ROOT")),
-        );
+        self.host.sfm_executable = InvocationExecutable::at(path);
         self
     }
 

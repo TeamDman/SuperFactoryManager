@@ -92,7 +92,10 @@ impl CatalogReleaseFixture {
             loaded.catalog.0.get_mut(key).unwrap().mod_version =
                 crate::mod_version::ModVersion::parse("4.35.0")?;
         }
-        fs::write(fixture.repository().join(CATALOG_PATH), loaded.to_document_json()?)?;
+        fs::write(
+            fixture.repository().join(CATALOG_PATH),
+            loaded.to_document_json()?,
+        )?;
         Ok(fixture)
     }
 
@@ -121,7 +124,10 @@ impl CatalogReleaseFixture {
         let mut loaded = self.owned.load_catalog()?;
         let entry = loaded.catalog.0.get_mut(key).unwrap();
         entry.mod_version = crate::mod_version::ModVersion::parse(version)?;
-        fs::write(self.repository().join(CATALOG_PATH), loaded.to_document_json()?)?;
+        fs::write(
+            self.repository().join(CATALOG_PATH),
+            loaded.to_document_json()?,
+        )?;
         Ok(())
     }
 

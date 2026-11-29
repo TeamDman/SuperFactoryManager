@@ -68,12 +68,12 @@ use crate::source_projection::catalog_owned_project::CatalogOwnedProject;
 use crate::source_projection::projection_definitions::CATALOG_PATH;
 use crate::terminal_output::stdout_line;
 use crate::toolchain_lockfile_schema;
+use crate::toolchain_lockfile_schema::neoform::NeoformToolchain;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
 use chrono::Local;
 use color_eyre::owo_colors::OwoColorize;
 use eyre::Context;
-use crate::toolchain_lockfile_schema::neoform::NeoformToolchain;
 use facet::Facet;
 use rayon::prelude::*;
 use reqwest::StatusCode;
@@ -1113,8 +1113,7 @@ fn emit_target_report_matrix(action_name: &str, reports: &[TargetExecutionReport
         let message = report
             .bail_message
             .as_deref()
-            .map(report_message)
-            .unwrap_or_default();
+            .map_or_default(report_message);
         tracing::info!(
             "{}",
             format!(
@@ -1615,7 +1614,7 @@ fn invoke_single_target_compare(
     if matches {
         Ok(())
     } else {
-        eyre::bail!("Jar comparison found normalized differences.")
+        eyre::bail!("Jar comparison found normalized differences.");
     }
 }
 
@@ -1717,7 +1716,7 @@ fn current_locked_artifact_path(
     eyre::bail!(
         "Locked artifact {} is missing and no source-build output is available",
         artifact_label(artifact)
-    )
+    );
 }
 
 fn execute_artifact_audit_targets(
@@ -2201,7 +2200,7 @@ fn validate_locked_artifact_content(
         locked.coordinate.as_deref().unwrap_or("<unknown>"),
         actual_hash,
         locked.hash
-    )
+    );
 }
 
 fn validate_weak_mod_metadata(path: &Path, weak: &WeakArtifactValidation) -> eyre::Result<()> {

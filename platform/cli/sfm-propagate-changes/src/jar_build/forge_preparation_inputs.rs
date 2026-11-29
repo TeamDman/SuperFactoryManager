@@ -251,7 +251,7 @@ impl ForgePreparationInputs {
             }
         }
         owner.recheck(context)?;
-        owner.fingerprint = fingerprint.to_owned();
+        fingerprint.clone_into(&mut owner.fingerprint);
         Ok(Some(owner))
     }
 

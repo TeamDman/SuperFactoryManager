@@ -29,8 +29,10 @@ use rayon::prelude::*;
 use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
+use std::collections::HashMap;
 use std::collections::HashSet;
 use std::fs;
+use std::io;
 use std::io::Read as _;
 #[cfg(target_os = "linux")]
 use std::os::unix::fs::OpenOptionsExt as _;
@@ -42,6 +44,7 @@ use std::path::PathBuf;
 use std::str::from_utf8;
 use std::sync::Arc;
 use std::sync::OnceLock;
+use std::sync::RwLock;
 use walkdir::WalkDir;
 #[cfg(windows)]
 use windows::Win32::Storage::FileSystem::FILE_FLAG_OPEN_REPARSE_POINT;
@@ -410,7 +413,7 @@ pub(super) struct SnapshotInput {
     prepared: OnceLock<Result<Arc<PreparedSource>, String>>,
     plain_java_output: OnceLock<Option<Vec<u8>>>,
     static_text_output: OnceLock<Option<Vec<u8>>>,
-    rendered_variants: std::sync::RwLock<std::collections::HashMap<Vec<u8>, Arc<[u8]>>>,
+    rendered_variants: RwLock<HashMap<Vec<u8>, Arc<[u8]>>>,
     header: Vec<super::directive_scanner::ProjectFileDirective>,
 }
 
@@ -422,7 +425,7 @@ impl SnapshotInput {
             prepared: OnceLock::new(),
             plain_java_output: OnceLock::new(),
             static_text_output: OnceLock::new(),
-            rendered_variants: std::sync::RwLock::new(std::collections::HashMap::new()),
+            rendered_variants: RwLock::new(HashMap::new()),
             header: Vec::new(),
         }
     }
@@ -514,6 +517,7 @@ impl CoreInputSnapshot {
         Ok(self.load_file(root, relative)?.bytes.clone())
     }
 
+    #[cfg(test)]
     pub(super) fn read_with_identity(
         &mut self,
         root: &Path,
@@ -546,6 +550,7 @@ impl CoreInputSnapshot {
     }
 }
 
+#[cfg(test)]
 pub(super) fn collect_core_artifacts_with_snapshot(
     core_root: &Path,
     selection: &CoreSelection,
@@ -559,10 +564,10 @@ fn collect_core_artifacts_impl(
     core_root: &Path,
     selection: &CoreSelection,
     context: &ProjectionContext,
-    mut snapshot: Option<&mut CoreInputSnapshot>,
+    snapshot: Option<&mut CoreInputSnapshot>,
 ) -> Result<BTreeMap<String, ProjectedArtifact>> {
     validate_collection_selection(selection, context)?;
-    if let Some(snapshot) = snapshot.as_deref_mut() {
+    if let Some(snapshot) = snapshot {
         snapshot.preload(core_root, selection)?;
         return collect_core_artifacts_from_files(selection, context, &snapshot.files);
     }
@@ -587,8 +592,6 @@ fn collect_core_artifacts_impl(
             context,
             &bindings,
             &context_identity,
-            None,
-            |source| PreparedSource::parse(source).map(Arc::new),
         )?;
         total_bytes = add_to_budget(total_bytes, artifact.output_bytes.len() as u64)?;
         ensure!(
@@ -753,20 +756,16 @@ pub(crate) fn render_core_input(
         context,
         &context.bindings()?,
         &sha256(facet_json::to_string(context)?.as_bytes()),
-        None,
-        |source| PreparedSource::parse(source).map(Arc::new),
     )
 }
 
-pub(super) fn render_core_input_with(
+fn render_core_input_with(
     output: &str,
     selected: &SelectedCoreInput,
     bytes: Vec<u8>,
     context: &ProjectionContext,
     bindings: &Bindings,
     context_identity: &str,
-    source_identity: Option<&str>,
-    prepare: impl FnOnce(&str) -> Result<Arc<PreparedSource>>,
 ) -> Result<ProjectedArtifact> {
     validate_output_path(output)?;
     validate_output_path(&selected.input)?;
@@ -785,7 +784,9 @@ pub(super) fn render_core_input_with(
             selected.input
         );
     }
-    let prepared = prepare_core_template(output, selected, &bytes, prepare)?;
+    let prepared = prepare_core_template(output, selected, &bytes, |source| {
+        PreparedSource::parse(source).map(Arc::new)
+    })?;
     let output_bytes = render_output_bytes(
         output,
         selected,
@@ -797,10 +798,7 @@ pub(super) fn render_core_input_with(
     .into_owned();
     let source_path = authored_input_path(&selected.input);
     let related_references = if let Some(prepared) = prepared {
-        let source_identity = match source_identity {
-            Some(identity) => Cow::Borrowed(identity),
-            None => Cow::Owned(sha256(&bytes)),
-        };
+        let source_identity = sha256(&bytes);
         Some(super::reference_annotations::from_prepared(
             &prepared,
             &source_path,
@@ -972,9 +970,7 @@ fn render_output_bytes<'a>(
             return Ok(Cow::Borrowed(cached));
         }
 
-        if !base64_output
-            && let Some(mut memo_key) = prepared.body_memoization_key(bindings)
-        {
+        if !base64_output && let Some(mut memo_key) = prepared.body_memoization_key(bindings) {
             memo_key.push(u8::from(java));
             if let Ok(variants) = cache.rendered_variants.read()
                 && let Some(cached) = variants.get(&memo_key)
@@ -1241,7 +1237,7 @@ fn read_selected_input(root: &Path, relative: &str) -> Result<Vec<u8>> {
     read_open_core_input(&path, relative)
 }
 
-pub(super) fn open_nofollow(path: &Path) -> std::io::Result<fs::File> {
+pub(super) fn open_nofollow(path: &Path) -> io::Result<fs::File> {
     let mut options = fs::OpenOptions::new();
     options.read(true);
     #[cfg(target_os = "linux")]

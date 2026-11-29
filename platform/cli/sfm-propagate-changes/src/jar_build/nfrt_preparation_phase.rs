@@ -111,9 +111,10 @@ mod tests {
                 NfrtPreparationPhase::run("fixture.success", || Ok(37)).unwrap(),
                 37
             );
-            let error =
-                NfrtPreparationPhase::run::<()>("fixture.error", || eyre::bail!("original error"))
-                    .unwrap_err();
+            let error = NfrtPreparationPhase::run::<()>("fixture.error", || {
+                eyre::bail!("original error");
+            })
+            .unwrap_err();
             assert_eq!(error.to_string(), "original error");
             let mut counted = NfrtPreparationPhase::start("fixture.counts");
             counted.work(4, 29);

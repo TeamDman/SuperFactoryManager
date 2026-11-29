@@ -6,10 +6,10 @@
 //! the guarded sync transaction; release ownership stays check-only. No build,
 //! cache, JDK or acquisition capability is returned. Historical files are never read.
 
+use super::catalog_project_metadata::CatalogProjectMetadata;
 use super::checked_path::checked_directory;
 #[cfg(not(windows))]
 use super::checked_path::checked_file;
-use super::catalog_project_metadata::CatalogProjectMetadata;
 use super::context::ProjectionContext;
 use super::core_catalog::CoreCatalog;
 use super::core_catalog::MAX_CATALOG_INPUT_BYTES;
@@ -22,6 +22,9 @@ use super::core_inputs::MAX_CORE_PROJECTION_BYTES;
 use super::core_inputs::discover_core_source_files;
 use super::named_root::catalog_projection_root;
 use super::named_root::catalog_selection_root;
+use super::native_project_target::NATIVE_DEPENDENCY_PROFILE;
+use super::native_project_target::NativeProfileInputs;
+use super::native_project_target::native_profile_inputs;
 pub(crate) use super::preparation_progress::ProjectionPreparationPhase;
 use super::projection_definitions::CATALOG_PATH;
 use super::projection_environment::ProjectionEnvironment;
@@ -51,7 +54,6 @@ use std::path::Path;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::OnceLock;
-use super::native_project_target::{native_profile_inputs, NativeProfileInputs, NATIVE_DEPENDENCY_PROFILE};
 #[cfg(windows)]
 use windows::Win32::Storage::FileSystem::FILE_FLAG_OPEN_REPARSE_POINT;
 
@@ -198,10 +200,13 @@ impl<'a> CatalogOwnedInput<'a> {
 
 impl CollectedCatalogProject {
     pub(crate) fn native_profile(&self) -> Result<&NativeProfileInputs> {
-        self.native_profile.get_or_init(|| {
-            native_profile_inputs(self.artifacts(), self.identity(), NATIVE_DEPENDENCY_PROFILE)
-                .map_err(|error| format!("{error:#}"))
-        }).as_ref().map_err(|error| eyre::eyre!("{error}"))
+        self.native_profile
+            .get_or_init(|| {
+                native_profile_inputs(self.artifacts(), self.identity(), NATIVE_DEPENDENCY_PROFILE)
+                    .map_err(|error| format!("{error:#}"))
+            })
+            .as_ref()
+            .map_err(|error| eyre::eyre!("{error}"))
     }
 
     pub(crate) fn environment(&self) -> ProjectionEnvironment {
@@ -695,61 +700,6 @@ impl CatalogOwnedProject {
             .collect()
     }
 
-    /// Fresh authority checks for an already admitted all-hit compile snapshot.
-    /// Source bodies and membership remain the retained immutable admission;
-    /// this method does not grant authority to compile changed current files.
-    pub(crate) fn recheck_retained_inputs(&self, outputs: &BTreeSet<&str>) -> Result<()> {
-        let mut reader = CheckedInputReader::default();
-        self.recheck_retained_context(&mut reader)?;
-        let mut total = 0;
-        for output in outputs {
-            let input = self.selected_input(output)?;
-            let authored =
-                reader.read(self.repo_root(), input.source_path(), MAX_CORE_FILE_BYTES)?;
-            add_budget(&mut total, authored.len())?;
-            ensure!(
-                authored == input.source_bytes(),
-                "retained authority selected authored input changed: {}",
-                input.source_path()
-            );
-            let generated = reader.read(self.project_root(), output, MAX_CORE_FILE_BYTES)?;
-            add_budget(&mut total, generated.len())?;
-            ensure!(
-                generated == input.output_bytes(),
-                "retained authority selected generated input changed: {output}"
-            );
-        }
-        Ok(())
-    }
-
-    fn recheck_retained_context(&self, reader: &mut CheckedInputReader) -> Result<()> {
-        ensure!(
-            checked_directory(self.repo_root())? == self.repo_root()
-                && checked_directory(&self.collected.core)? == self.collected.core,
-            "retained authority repository or core root changed"
-        );
-        ensure!(
-            reader
-                .read(self.repo_root(), CATALOG_PATH, MAX_CATALOG_INPUT_BYTES)?
-                .as_slice()
-                == self.collected.loaded.catalog_bytes(),
-            "retained authority catalog context metadata changed"
-        );
-        // Keep the existing current destination and Git ownership policy. It
-        // inspects selected path policy, not source membership or body bytes.
-        let root = catalog_projection_root(
-            self.repo_root(),
-            &self.collected.loaded.catalog,
-            &self.receipt.projection_key,
-            &self.collected.artifacts,
-        )?;
-        ensure!(
-            checked_directory(&root)? == self.project_root,
-            "retained authority checked catalog project root changed"
-        );
-        Ok(())
-    }
-
     /// Resolve a reviewed authored role only through its selected output.
     ///
     /// # Errors
@@ -838,7 +788,7 @@ impl CatalogOwnedProject {
         {
             self.release_observation
                 .as_ref()
-                .map(|observation| observation.check())
+                .map(super::release_input_observation::ReleaseInputObservation::check)
         }
         #[cfg(not(any(windows, target_os = "linux")))]
         {
@@ -1592,44 +1542,6 @@ pub(crate) mod tests {
         pub(crate) fn repository(&self) -> &Path {
             self.temp.path()
         }
-        /// Render imported original roles with their real registered feature context.
-        /// Toy sources retain `review_toggle`; neither imported bytes nor template
-        /// modes are replaced by pre-rendered copies.
-        pub(crate) fn import_feature_context(
-            &self,
-            original: &CoreCatalog,
-            original_key: &str,
-            fixture_key: &str,
-        ) -> Result<()> {
-            let mut loaded = self.load_catalog()?;
-            let definitions = &mut loaded.feature_registry;
-            for (name, definition) in &original.feature_registry.0 {
-                ensure!(
-                    !definitions.0.contains_key(name),
-                    "fixture feature collision: {name}"
-                );
-                definitions.0.insert(name.clone(), definition.clone());
-            }
-            definitions.validate()?;
-            let original_entry = original
-                .catalog
-                .0
-                .get(original_key)
-                .ok_or_else(|| eyre::eyre!("original fixture context missing"))?;
-            let entry = loaded.catalog
-                .0
-                .get_mut(fixture_key)
-                .ok_or_else(|| eyre::eyre!("destination fixture context missing"))?;
-            ensure!(
-                entry.minecraft_version == original_entry.minecraft_version,
-                "fixture feature context belongs to another Minecraft version"
-            );
-            entry.mod_version.clone_from(&original_entry.mod_version);
-            entry.features.clone_from(&original_entry.features);
-            definitions.validate_entry(entry)?;
-            fs::write(self.repository().join(CATALOG_PATH), loaded.to_document_json()?)?;
-            Ok(())
-        }
         pub(crate) fn load_catalog(&self) -> Result<CoreCatalog> {
             CoreCatalog::load(self.repository(), self.repository())
         }
@@ -1785,8 +1697,7 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn initial_development_check_detects_catalog_edit_while_explicit_skip_omits_it() -> Result<()>
-    {
+    fn initial_development_check_detects_catalog_edit_while_explicit_skip_omits_it() -> Result<()> {
         for skip in [false, true] {
             let fixture = Fixture::new_for_target("1.19.2");
             let key = Fixture::key(0, "dev");

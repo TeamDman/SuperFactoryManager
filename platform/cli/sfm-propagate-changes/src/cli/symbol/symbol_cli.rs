@@ -1,6 +1,4 @@
 use super::SymbolIndexArgs;
-#[cfg(test)]
-use super::SymbolIndexCommand;
 use super::SymbolListArgs;
 use super::SymbolListUsagesArgs;
 use super::SymbolMoveArgs;

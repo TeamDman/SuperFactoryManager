@@ -249,7 +249,9 @@ pub(crate) fn publish(
     }
     let n = match selected {
         Some(n) if n > 0 => n,
-        Some(_) => eyre::bail!("Generation zero is invalid"),
+        Some(_) => {
+            eyre::bail!("Generation zero is invalid");
+        }
         None => generations
             .last()
             .copied()

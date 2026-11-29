@@ -413,7 +413,9 @@ fn class_constant_pool(bytes: &[u8]) -> eyre::Result<ClassConstantPool<'_>> {
             }
             8 | 16 | 19 | 20 => 2,
             15 => 3,
-            _ => eyre::bail!("unknown classfile constant tag {tag}"),
+            _ => {
+                eyre::bail!("unknown classfile constant tag {tag}");
+            }
         };
         offset = offset
             .checked_add(skip)

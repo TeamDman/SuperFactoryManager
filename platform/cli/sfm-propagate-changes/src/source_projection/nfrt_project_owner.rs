@@ -29,7 +29,7 @@ pub(crate) struct DevelopmentNfrtSourceOwner<'a> {
 }
 
 impl<'a> DevelopmentNfrtSourceOwner<'a> {
-    /// Bind a checked NeoForge catalog projection (release or dev) and its
+    /// Bind a checked `NeoForge` catalog projection (release or dev) and its
     /// explicit schema-4 native profile.
     pub(crate) fn from_checked(project: &'a CatalogOwnedProject, profile: &str) -> Result<Self> {
         let receipt = project.receipt();
@@ -44,7 +44,9 @@ impl<'a> DevelopmentNfrtSourceOwner<'a> {
             "1.21.0" => ("1.21", 21),
             "1.21.1" => ("1.21.1", 21),
             "26.1.2" => ("26.1.2", 25),
-            _ => eyre::bail!("NeoForm source has no captured target"),
+            _ => {
+                eyre::bail!("NeoForm source has no captured target");
+            }
         };
         ensure!(
             receipt.minecraft_version == expected.0 && receipt.java_major == expected.1,

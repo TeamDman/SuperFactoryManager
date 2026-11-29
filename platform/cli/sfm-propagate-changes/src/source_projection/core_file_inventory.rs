@@ -61,17 +61,6 @@ impl CoreFileInventory {
         ))
     }
 
-    /// Inspect an in-memory proposal using the same rules as file discovery.
-    pub(super) fn with_template(&self, path: &str, bytes: &[u8]) -> Result<Self> {
-        super::core_inputs::validate_output_path(path)?;
-        let mut inventory = self.clone();
-        inventory.file_directives.remove(path);
-        inventory.text_templates.remove(path);
-        inventory.path_owners.retain(|_, owner| owner != path);
-        inventory.discover_file(path.to_owned(), bytes)?;
-        Ok(inventory)
-    }
-
     pub(crate) fn discover_file(&mut self, path: String, file: impl Read) -> Result<()> {
         let mut reader = BufReader::new(file.take(MAX_CORE_FILE_BYTES + 1));
         let mut directives = Vec::new();

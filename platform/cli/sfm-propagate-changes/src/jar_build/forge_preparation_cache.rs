@@ -689,7 +689,7 @@ fn output_paths(
                 ("dev_compile.jar", root.join("classes/dev-compile.jar")),
             ]
         }
-        _ => eyre::bail!("Unsupported preparation kind"),
+        _ => { eyre::bail!("Unsupported preparation kind"); },
     })
 }
 

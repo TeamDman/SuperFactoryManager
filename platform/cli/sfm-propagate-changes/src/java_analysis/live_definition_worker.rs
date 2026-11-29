@@ -330,10 +330,7 @@ pub(crate) fn build_live_definition_index_in_process(
         linker.ingest(extract_java_file_facts(
             file,
             u64::try_from(sequence).wrap_err("live source sequence does not fit u64")?,
-            visible
-                .get(&file.source_set)
-                .map(Vec::as_slice)
-                .unwrap_or_default(),
+            visible.get(&file.source_set).map_or_default(Vec::as_slice),
             None,
         )?)?;
     }
@@ -363,10 +360,7 @@ pub(crate) fn build_live_definition_index_in_process(
                     .wrap_err("live JDK source sequence does not fit u64")?,
                 report_path: &file.report_path,
                 source_set: &file.source_set,
-                visible_source_sets: visible
-                    .get(&file.source_set)
-                    .map(Vec::as_slice)
-                    .unwrap_or_default(),
+                visible_source_sets: visible.get(&file.source_set).map_or_default(Vec::as_slice),
             },
             source,
             Some(16),

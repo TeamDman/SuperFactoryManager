@@ -153,7 +153,7 @@ fn protected(path: &Path, file: bool) -> Result<()> {
 }
 #[cfg(not(target_os = "linux"))]
 fn protected(_: &Path, _: bool) -> Result<()> {
-    eyre::bail!("Immutable profile is Linux-only")
+    eyre::bail!("Immutable profile is Linux-only");
 }
 
 fn verified(path: &Path, expected: Option<&Output>, bound: u64) -> Result<(fs::File, Vec<u8>)> {
@@ -311,7 +311,7 @@ pub(super) fn export(
     validate_manifest(&manifest, &key.producer)?;
     let key = &key.directory;
     publish(&staging, &root.join(key))?;
-    fs::File::open(&root)?.sync_all()?;
+    fs::File::open(root)?.sync_all()?;
     eprintln!(
         "SFM_DERIVED_EXPORT_COMMIT key={key} manifest_sha256={}",
         digest(manifest_text.as_bytes())

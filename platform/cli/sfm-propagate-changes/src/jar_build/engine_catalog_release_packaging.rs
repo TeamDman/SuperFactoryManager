@@ -22,7 +22,7 @@ fn catalog_release_implementation_title(target: &str) -> eyre::Result<&'static s
         "1.21.0" => "sfm-1.21.0",
         "1.21.1" => "sfm-1.21.1",
         "26.1.2" => "sfm-26.1.2",
-        _ => eyre::bail!("catalog release packaging has no admitted exact Jar title"),
+        _ => { eyre::bail!("catalog release packaging has no admitted exact Jar title"); },
     })
 }
 

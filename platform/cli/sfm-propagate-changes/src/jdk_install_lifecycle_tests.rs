@@ -123,10 +123,20 @@ fn cancelled_extraction_drops_the_stage_and_warm_recheck_honours_cancellation() 
         std::thread::sleep(std::time::Duration::from_millis(150));
         request.request_cancel("cancel extraction");
     });
-    let result = install_verified_pinned_jbrsdk(&pin, artifact, root.path(), true,
-        InstallControl { extraction_bytes_per_second: Some(1), cancellation: Some(&cancel) });
+    let result = install_verified_pinned_jbrsdk(
+        &pin,
+        artifact,
+        root.path(),
+        true,
+        InstallControl {
+            extraction_bytes_per_second: Some(1),
+            cancellation: Some(&cancel),
+        },
+    );
     worker.join().expect("cancel worker");
-    assert!(format!("{:#}", result.expect_err("cancelled extraction")).contains("cancel extraction"));
+    assert!(
+        format!("{:#}", result.expect_err("cancelled extraction")).contains("cancel extraction")
+    );
     assert_eq!(fs::read_dir(root.path().join("installs"))?.count(), 0);
     assert_eq!(
         fs::read(tests::fixture_paths(root.path(), &pin).archive)?,

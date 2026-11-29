@@ -55,7 +55,9 @@ fn extract(raw: &[u8]) -> eyre::Result<Vec<u8>> {
             b'x' => {
                 eyre::ensure!(size < 16384, "oversized archive metadata");
             }
-            _ => eyre::bail!("CLI archive contains unapproved links or entries"),
+            _ => {
+                eyre::bail!("CLI archive contains unapproved links or entries");
+            }
         }
         at += size.div_ceil(512) * 512;
     }

@@ -69,9 +69,9 @@ impl JavaTrustConfig {
             };
             let store = stores.entry(major).or_default();
             if is_path {
-                store.path = Some(value)
+                store.path = Some(value);
             } else {
-                store.digest = Some(value)
+                store.digest = Some(value);
             }
         }
         Self(Arc::new(stores))
@@ -120,9 +120,9 @@ impl JavaTrustConfig {
         let selected = self.for_major(major)?;
         if let Some(trust) = &selected {
             if compiler {
-                trust.apply_javac(command)?
+                trust.apply_javac(command)?;
             } else {
-                trust.apply_java(command)?
+                trust.apply_java(command)?;
             }
             tracing::info!(trust_store_sha256 = %trust.identity(), "selected explicit Java trust store");
         }
@@ -178,8 +178,8 @@ impl JavaTrust {
             use windows::Win32::Storage::FileSystem::FILE_SHARE_READ;
             options
                 .share_mode(FILE_SHARE_READ.0)
-                .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT.0);
-        }
+                .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT.0)
+        };
         let held = options.open(&path)?;
         let identity = file_identity::file_identity(&held)?;
         let trust = Self {

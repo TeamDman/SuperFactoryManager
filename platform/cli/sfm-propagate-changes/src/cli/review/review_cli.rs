@@ -3,6 +3,7 @@ use crate::cli::output::CliOutput;
 use crate::release_review_capture::WorkingTreeCaptureV1;
 use crate::release_review_capture_io::CaptureBudget;
 use crate::release_review_git;
+use crate::release_review_git::open_review_repository;
 use crate::release_review_java_diff::produce_java_structured_diff;
 use crate::release_review_ledger::ReviewLedger;
 use crate::release_review_ledger::SCHEMA;
@@ -28,6 +29,7 @@ use crate::review_session_v1::sha256;
 use eyre::Context as _;
 use facet::Facet;
 use figue::{self as args};
+use gix::objs::Kind;
 use std::collections::BTreeMap;
 use std::fmt::Display;
 use std::fmt::Formatter;
@@ -384,7 +386,7 @@ impl ReviewSessionCreateArgs {
         let cancellation = CancellationToken::new();
         let budget = CaptureBudget::with_timeout(&cancellation, Duration::from_secs(10));
         budget.check()?;
-        let repo = crate::release_review_git::open_review_repository(&requested)?;
+        let repo = open_review_repository(&requested)?;
         let root = canonicalize(
             repo.workdir()
                 .ok_or_else(|| eyre::eyre!("review requires a working tree"))?,
@@ -394,7 +396,7 @@ impl ReviewSessionCreateArgs {
             let id = repo
                 .rev_parse_single(revision)?
                 .object()?
-                .peel_to_kind(gix::objs::Kind::Commit)?
+                .peel_to_kind(Kind::Commit)?
                 .id;
             budget.check()?;
             Ok(id.to_string())
@@ -1512,7 +1514,7 @@ fn resolve_bound_repository_root(
 }
 
 fn review_repository_root(hint: &Path) -> eyre::Result<PathBuf> {
-    let repo = crate::release_review_git::open_review_repository(hint)?;
+    let repo = open_review_repository(hint)?;
     Ok(canonicalize(repo.workdir().ok_or_else(|| {
         eyre::eyre!("review requires a working tree")
     })?)?)
@@ -1594,18 +1596,9 @@ fn write_new_atomically(path: &Path, bytes: &[u8]) -> eyre::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::cli::Cli;
-    use crate::cli::Command;
     use crate::cli::output::OutputFormat;
     use crate::git_fixture;
     use crate::release_review_v1::test_support;
-
-    fn parse(arguments: &[&str]) -> Cli {
-        figue::from_slice::<Cli>(arguments)
-            .into_result()
-            .expect("review CLI should parse")
-            .get_silent()
-    }
 
     #[test]
     fn freshness_schema_is_shared_with_java_without_requiring_the_completion_corpus() {

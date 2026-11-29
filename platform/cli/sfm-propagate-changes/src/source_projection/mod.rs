@@ -85,6 +85,8 @@ pub(crate) mod core_release_project_role_fixtures;
 mod core_slice_test_support;
 
 use crate::sfm_template::Bindings;
+use crate::sfm_template::INTERPOLATION_PREFIX;
+use std::borrow::Cow;
 pub(crate) mod action_services;
 use context::ProjectionContext;
 use directive_scanner::ScannedSource;
@@ -129,12 +131,12 @@ impl PreparedSource {
         }
     }
 
-    fn static_body(&self) -> Option<std::borrow::Cow<'_, str>> {
+    fn static_body(&self) -> Option<Cow<'_, str>> {
         match self {
-            Self::Identity(text) if !text.contains(crate::sfm_template::INTERPOLATION_PREFIX) => {
-                Some(std::borrow::Cow::Borrowed(text))
+            Self::Identity(text) if !text.contains(INTERPOLATION_PREFIX) => {
+                Some(Cow::Borrowed(text))
             }
-            Self::Template(template) => template.static_body_text().map(std::borrow::Cow::Owned),
+            Self::Template(template) => template.static_body_text().map(Cow::Owned),
             Self::Identity(_) => None,
         }
     }

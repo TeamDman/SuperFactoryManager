@@ -225,14 +225,8 @@ fn unbounded_java_changes(
         }
         let baseline_source = java_source(repository, baseline_blob)?;
         let target_source = java_source(repository, target_blob)?;
-        let baseline_regions = baseline_source
-            .as_deref()
-            .map(annotated_regions)
-            .unwrap_or_default();
-        let target_regions = target_source
-            .as_deref()
-            .map(annotated_regions)
-            .unwrap_or_default();
+        let baseline_regions = baseline_source.as_deref().map_or_default(annotated_regions);
+        let target_regions = target_source.as_deref().map_or_default(annotated_regions);
         let baseline_source = baseline_source.as_deref().unwrap_or_default();
         let target_source = target_source.as_deref().unwrap_or_default();
         for hunk in java_diff_hunks(baseline_source, target_source) {
@@ -336,8 +330,7 @@ fn commit_subject(commit: &gix::Commit<'_>) -> eyre::Result<String> {
         .message_raw()?
         .lines()
         .next()
-        .map(|line| line.to_str_lossy().into_owned())
-        .unwrap_or_default())
+        .map_or_default(|line| line.to_str_lossy().into_owned()))
 }
 
 fn java_blob_ids(

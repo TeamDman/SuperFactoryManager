@@ -859,7 +859,9 @@ fn validate_hash_shape(value: &str) -> eyre::Result<()> {
         .ok_or_else(|| eyre::eyre!("content hash must include an algorithm prefix"))?;
     let expected_length = match algorithm {
         "blake3" | "sha256" => 64,
-        _ => eyre::bail!("unsupported content-hash algorithm `{algorithm}`"),
+        _ => {
+            eyre::bail!("unsupported content-hash algorithm `{algorithm}`");
+        }
     };
     if digest.len() != expected_length
         || !digest

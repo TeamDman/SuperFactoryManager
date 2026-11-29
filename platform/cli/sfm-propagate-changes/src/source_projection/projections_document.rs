@@ -27,7 +27,7 @@ fn has_current_version(value: &Value) -> Result<bool> {
     let version = version
         .as_number()
         .filter(|number| number.is_integer())
-        .and_then(|number| number.to_u64())
+        .and_then(facet_value::VNumber::to_u64)
         .and_then(|number| u32::try_from(number).ok())
         .ok_or_else(|| {
             eyre::eyre!("projections.json schema_version must be an unsigned integer")

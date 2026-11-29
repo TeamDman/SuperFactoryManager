@@ -5,6 +5,7 @@ use eyre::Result;
 use facet::Facet;
 use figue as args;
 use std::path::PathBuf;
+use std::slice::from_ref;
 
 #[derive(Facet, Debug)]
 pub struct CacheDoctorArgs {
@@ -44,7 +45,7 @@ impl CacheDoctorArgs {
         for &kind in self
             .kind
             .as_ref()
-            .map_or(DependencyCacheKind::ALL.as_slice(), std::slice::from_ref)
+            .map_or(DependencyCacheKind::ALL.as_slice(), from_ref)
         {
             let store = root.join(kind.store());
             if self.kind.is_none() && !store.try_exists()? {

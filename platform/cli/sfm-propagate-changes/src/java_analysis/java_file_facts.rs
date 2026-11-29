@@ -489,8 +489,7 @@ fn collect_raw_callable(
     };
     let raw_parameter_types = node
         .child_by_field_name("parameters")
-        .map(named_children)
-        .unwrap_or_default()
+        .map_or_default(named_children)
         .into_iter()
         .filter_map(|parameter| raw_parameter_type(file, parameter))
         .collect::<Vec<_>>();

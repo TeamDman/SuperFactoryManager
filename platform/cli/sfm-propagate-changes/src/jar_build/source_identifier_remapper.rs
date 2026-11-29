@@ -184,7 +184,7 @@ fn unique_sibling_path(path: &Path, kind: &str) -> eyre::Result<PathBuf> {
             return Ok(candidate);
         }
     }
-    eyre::bail!("Could not allocate temporary path for {}", path.display())
+    eyre::bail!("Could not allocate temporary path for {}", path.display());
 }
 
 fn replace_file(temporary_path: &Path, path: &Path) -> eyre::Result<()> {

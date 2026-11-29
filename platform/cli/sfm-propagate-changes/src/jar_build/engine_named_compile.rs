@@ -283,6 +283,10 @@ pub(crate) enum SdkAvailability<'a> {
     ExistingOnly(Option<&'a [JdkPinV4]>),
 }
 
+fn trace_warm_sdk_stage(phase: &str, started: Instant) {
+    tracing::info!(phase, elapsed_ms = started.elapsed().as_millis(), "warm_run_stage");
+}
+
 pub(crate) fn select_named_pinned_sdk(
     host: &MinecraftToolchainEnvironment,
     root: &Path,
@@ -337,11 +341,7 @@ pub(crate) fn select_named_pinned_sdk(
         #[cfg(not(windows))]
         SdkAvailability::ExistingOnly(_) => eyre::bail!("Checking installed Forge SDKs requires Windows"),
     };
-    tracing::info!(
-        phase = "warm_sdk_acquire_image",
-        elapsed_ms = image_started.elapsed().as_millis(),
-        "warm_run_stage"
-    );
+    trace_warm_sdk_stage("warm_sdk_acquire_image", image_started);
     let preflight_started = Instant::now();
     native_cache_root::NativeCacheRoot::preflight_for_verified_pinned_sdk(
         root,
@@ -351,11 +351,7 @@ pub(crate) fn select_named_pinned_sdk(
         pin,
         artifact,
     )?;
-    tracing::info!(
-        phase = "warm_sdk_root_preflight",
-        elapsed_ms = preflight_started.elapsed().as_millis(),
-        "warm_run_stage"
-    );
+    trace_warm_sdk_stage("warm_sdk_root_preflight", preflight_started);
     let home = image.home().to_path_buf();
     let owner_started = Instant::now();
     let owner = native_cache_root::NativeCacheRoot::acquire_for_verified_pinned_sdk(
@@ -367,11 +363,7 @@ pub(crate) fn select_named_pinned_sdk(
         artifact,
         cancellation,
     )?;
-    tracing::info!(
-        phase = "warm_sdk_owner_capture",
-        elapsed_ms = owner_started.elapsed().as_millis(),
-        "warm_run_stage"
-    );
+    trace_warm_sdk_stage("warm_sdk_owner_capture", owner_started);
     refuse_named_sdk_jvm_overrides(|name| host.value(name))?;
     let resolved = jdk::resolve_pinned_java_from_verified_home(host, &home, pin, artifact)?;
     eyre::ensure!(
@@ -394,11 +386,7 @@ pub(crate) fn select_named_pinned_sdk(
             cancellation,
         )?;
     }
-    tracing::info!(
-        phase = "warm_sdk_selection_recheck",
-        elapsed_ms = final_started.elapsed().as_millis(),
-        "warm_run_stage"
-    );
+    trace_warm_sdk_stage("warm_sdk_selection_recheck", final_started);
     Ok(Some(selected))
 }
 
@@ -594,6 +582,10 @@ impl TryFrom<JsonOptionalBranchName> for Option<BranchName> {
 }
 
 #[derive(Clone, Debug)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "Each independent planning flag is copied directly from the caller's build options."
+)]
 struct NativePlanningOptions {
     host: MinecraftToolchainEnvironment,
     java_trust: super::JavaTrustConfig,
@@ -637,12 +629,6 @@ impl BuildPlan {
         &self,
     ) -> Option<&source_projection::catalog_owned_project::CatalogOwnedProject> {
         self.identity.catalog_project()
-    }
-
-    fn catalog_target(
-        &self,
-    ) -> Option<&source_projection::native_project_target::NativeProjectTarget> {
-        self.identity.catalog_target()
     }
 
     fn catalog_owner(
@@ -1474,7 +1460,7 @@ mod named_compile_wire_tests {
                     &expected,
                     64,
                     Some(9),
-                    || eyre::bail!("fixture forbids missing-file acquisition effects"),
+                    || { eyre::bail!("fixture forbids missing-file acquisition effects"); },
                 )
                 .is_err()
             );
@@ -1513,7 +1499,7 @@ mod named_compile_wire_tests {
             &hash,
             64,
             Some(u64::try_from(bytes.len())?),
-            || eyre::bail!("fixture forbids missing-file acquisition effects"),
+            || { eyre::bail!("fixture forbids missing-file acquisition effects"); },
         )?;
         assert_eq!(actual, bytes);
         assert_eq!(fs::read(&path)?, bytes);

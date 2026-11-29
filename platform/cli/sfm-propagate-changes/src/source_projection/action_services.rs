@@ -28,7 +28,12 @@ pub(crate) fn check(catalog: &CoreCatalog, token: &CancellationToken) -> Result<
         .catalog
         .matching_glob_names("sfm-dev/*")?
         .into_iter()
-        .filter(|key| catalog.catalog.0[key].features.iter().any(|f| f == "dev_119"))
+        .filter(|key| {
+            catalog.catalog.0[key]
+                .features
+                .iter()
+                .any(|f| f == "dev_119")
+        })
         .collect();
     ensure!(
         !keys.is_empty(),

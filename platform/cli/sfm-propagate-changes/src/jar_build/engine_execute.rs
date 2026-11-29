@@ -104,10 +104,6 @@ fn encoded_java_argfile(arguments: Vec<String>) -> String {
 }
 
 impl<'a> ExecutionContext<'a> {
-    fn require_all_hit_compilation_binding(&self) -> eyre::Result<()> {
-        Ok(())
-    }
-
     fn new(plan: &'a BuildPlan, cancellation_token: CancellationToken) -> eyre::Result<Self> {
         cancellation_token.bail_if_cancelled()?;
         if let Some(root) = &plan.derived_cache_root {
@@ -267,7 +263,7 @@ impl<'a> ExecutionContext<'a> {
             "patch/joined-patched-sources.jar" => "patched_sources.jar",
             "mergeMappings/output.tsrg" => "merged_mappings.tsrg",
             "rename/output.jar" => "renamed.jar",
-            _ => eyre::bail!("Unsupported MCP output role: {relative}"),
+            _ => { eyre::bail!("Unsupported MCP output role: {relative}"); },
         };
         let local = self
             .plan
@@ -1730,7 +1726,6 @@ fn remove_stale_dependency_outputs(output: &Path) -> eyre::Result<()> {
 )]
 fn execute_project_compile(context: &ExecutionContext<'_>) -> eyre::Result<()> {
     context.bail_if_cancelled()?;
-    context.require_all_hit_compilation_binding()?;
     let (
         project_root,
         generated_sources,
@@ -2402,7 +2397,6 @@ fn compile_optional_java_source_set(
     let _source_set_span =
         tracing::debug_span!("compile_optional_java_source_set", source_set).entered();
     context.bail_if_cancelled()?;
-    context.require_all_hit_compilation_binding()?;
     let project_root = context.plan.cache_dir.join("project");
     let source_root = context
         .plan
@@ -2511,8 +2505,8 @@ fn compile_optional_java_source_set(
         }
     };
     if cache_hit {
-        if let Some(prepared) = prepared_junit {
-            prepared.recheck(context.plan, &context.cancellation_token)?;
+        if prepared_junit.is_some() {
+            junit_inputs::PreparedJunitInputs::recheck(context.plan, &context.cancellation_token)?;
         }
         tracing::info!(
             "javac {source_set}: reused cached outputs in {} ms",
@@ -2557,11 +2551,10 @@ fn compile_optional_java_source_set(
             run_command_capture_output(&context.cancellation_token, &mut command, &source)
                 .wrap_err_with(|| format!("Failed to run javac for {source_set}"))
         };
-        if let Some(prepared) = prepared_junit {
-            prepared.with_rechecked(context.plan, &context.cancellation_token, launch)?
-        } else {
-            launch()?
+        if prepared_junit.is_some() {
+            junit_inputs::PreparedJunitInputs::recheck(context.plan, &context.cancellation_token)?;
         }
+        launch()?
     };
     super::java_trust::JavaTrust::recheck_optional(java_trust.as_deref())?;
     context.bail_if_cancelled()?;

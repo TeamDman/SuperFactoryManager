@@ -14,6 +14,7 @@ use std::path::Path;
 use std::path::PathBuf;
 use std::process::Command;
 use std::process::Stdio;
+use std::thread;
 use std::time::Duration;
 use std::time::Instant;
 
@@ -237,7 +238,7 @@ fn run_stage(
             cancel.bail_if_cancelled()?;
             eyre::bail!("{stage} exceeded {} seconds", limit.as_secs());
         }
-        std::thread::sleep(Duration::from_millis(50));
+        thread::sleep(Duration::from_millis(50));
     };
     if !status.success() {
         eyre::bail!(

@@ -8,6 +8,7 @@ use std::io::Read;
 use std::io::Seek;
 use std::process::Command;
 use std::process::Stdio;
+use std::thread;
 use std::time::Duration;
 use std::time::Instant;
 
@@ -46,7 +47,7 @@ pub(super) fn run_jdk(
                 command.get_program().to_string_lossy()
             );
         }
-        std::thread::sleep(Duration::from_millis(20));
+        thread::sleep(Duration::from_millis(20));
     };
     ensure!(
         bounded(&stdout)? && bounded(&stderr)?,

@@ -181,13 +181,18 @@ fn json_equal(left: &Value, right: &Value) -> bool {
     }
 }
 
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "The float must be integral, and each branch checks its sign and integer range before converting."
+)]
 fn exact_integer_eq_float(integer: &VNumber, float: f64) -> bool {
     // Casting an integer greater than 2^53 to f64 can round it onto a neighbor.
     if float.fract() != 0.0 {
         return false;
     }
     if float < 0.0 {
-        float >= i128::MIN as f64 && integer.to_i128() == Some(float as i128)
+        float >= (-2f64).powi(127) && integer.to_i128() == Some(float as i128)
     } else {
         float < 2f64.powi(128) && integer.to_u128() == Some(float as u128)
     }

@@ -179,13 +179,15 @@ fn references_reject_unsafe_scopes_invalid_kinds_and_duplicate_metadata() {
         "{% discussion \"owner/repo?query\" 1 %}\n",
         "{% reference 1 %}\n",
     ] {
-        associations(
-            source,
-            "src/Fixture.java",
-            source.as_bytes(),
-            &context(true),
-        )
-        .unwrap_err();
+        assert!(
+            associations(
+                source,
+                "src/Fixture.java",
+                source.as_bytes(),
+                &context(true)
+            )
+            .is_err()
+        );
     }
     let source = "{% issue 610 %}\n";
     let mut metadata = associations(
@@ -196,10 +198,10 @@ fn references_reject_unsafe_scopes_invalid_kinds_and_duplicate_metadata() {
     )
     .unwrap();
     metadata.references.push(metadata.references[0].clone());
-    metadata.validate().unwrap_err();
+    assert!(metadata.validate().is_err());
     metadata.references.pop();
     metadata.context_sha256 = "unsafe".into();
-    metadata.validate().unwrap_err();
+    assert!(metadata.validate().is_err());
     facet_json::from_str::<super::source_reference_kind::SourceReferenceKind>("\"commit\"")
         .unwrap_err();
 }

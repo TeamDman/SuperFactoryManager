@@ -3,8 +3,8 @@
 use super::local_dependency_key::LocalDependencyKey;
 use super::local_dependency_key::StoredProducer;
 use super::nfrt_launch_contract::PreparedNfrtInvocationInput;
-use crate::source_projection::nfrt_producer_output_receipt::NfrtProducerOutputReceipt;
 use crate::source_projection::checked_path::validate_relative_path;
+use crate::source_projection::nfrt_producer_output_receipt::NfrtProducerOutputReceipt;
 use crate::source_projection::provenance::sha256;
 use eyre::Result;
 use eyre::ensure;
@@ -207,7 +207,6 @@ pub(super) fn fixture_manifest(
 ) -> LocalDependencyManifest {
     use crate::source_projection::nfrt_producer_output_receipt::NfrtProducerDeclaration;
     use crate::source_projection::nfrt_producer_output_receipt::NfrtProducerScope;
-    use crate::source_projection::provenance::sha256;
     let (recipe, lock, sdk) = key.producer_binding();
     let scope = NfrtProducerScope {
         invocation_id: "fixture-completed-owner".to_owned(),
@@ -259,7 +258,6 @@ pub(super) fn fixture_manifest(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::source_projection::provenance::sha256;
 
     #[test]
     fn manifest_retains_exact_historical_pair_and_roundtrips() {

@@ -359,8 +359,12 @@ fn spawn_engine_worker(
         })?;
     match startup_rx.recv() {
         Ok(Ok(())) => Ok(commands_tx),
-        Ok(Err(message)) => eyre::bail!("syntax-server engine startup failed: {message}"),
-        Err(error) => eyre::bail!("syntax-server engine startup channel failed: {error}"),
+        Ok(Err(message)) => {
+            eyre::bail!("syntax-server engine startup failed: {message}");
+        }
+        Err(error) => {
+            eyre::bail!("syntax-server engine startup channel failed: {error}");
+        }
     }
 }
 

@@ -47,12 +47,14 @@ impl LegacyReleaseAdmission {
     fn reject_catalog(root: &Path, origin: &str) -> Result<()> {
         let marker = root.join("platform/minecraft/projections.json");
         match fs::symlink_metadata(&marker) {
-            Ok(_) => bail!(
-                "legacy branch/global-JAR release commands are unavailable in the {origin} '{}': \
+            Ok(_) => {
+                bail!(
+                    "legacy branch/global-JAR release commands are unavailable in the {origin} '{}': \
                  this checkout uses projections; use `source release plan --projection <key> \
                  --expected-mod-version <version>` for catalog preparation; nothing was published or tagged",
-                root.display()
-            ),
+                    root.display()
+                );
+            }
             Err(error) if error.kind() == ErrorKind::NotFound => Ok(()),
             Err(error) => Err(error)
                 .wrap_err_with(|| format!("cannot inspect catalog marker '{}'", marker.display())),

@@ -73,7 +73,7 @@ fn resolve_typed_description(expression: &[JavaToken], inventory: &KeyInventory)
     if !tail.len().is_multiple_of(2) {
         return None;
     }
-    for pair in tail.chunks_exact(2) {
+    for pair in tail.as_chunks::<2>().0 {
         if pair[0].text != "+" || !pair[1].literal {
             return None;
         }

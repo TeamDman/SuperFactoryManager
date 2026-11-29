@@ -1,4 +1,4 @@
-//! Unified schema-4 request authority for NeoForm input export.
+//! Unified schema-4 request authority for `NeoForm` input export.
 
 use super::authenticated_minecraft_inputs::AuthenticatedMinecraftInputs;
 use super::authenticated_minecraft_inputs::authenticate_pinned_version_json;
@@ -43,18 +43,12 @@ impl NfrtArtifactRequest {
         self.index
     }
 
-    pub(crate) fn origin(&self) -> &'static str {
-        "captured_schema4_pin"
-    }
+    pub(crate) const ORIGIN: &'static str = "captured_schema4_pin";
 }
 
 impl NfrtRequestCatalog {
     pub(crate) fn new(dependencies: Arc<DevelopmentNfrtDependencies>) -> Self {
         Self(dependencies)
-    }
-
-    pub(crate) fn source_pin_origin(&self) -> &'static str {
-        "captured_schema4_pin"
     }
 
     /// Retain exact pin authority when the engine selects a cache/transport path.
@@ -111,7 +105,8 @@ impl NfrtRequestCatalog {
                 && request.request.artifact_index() == request.index,
             "NeoForm request metadata lost its catalog binding"
         );
-        self.0.verify_artifact_bytes(&request.request, bytes, refresh)
+        self.0
+            .verify_artifact_bytes(&request.request, bytes, refresh)
     }
 
     pub(crate) fn recheck_source(&self, project: &dyn NfrtProjectOwner) -> Result<()> {

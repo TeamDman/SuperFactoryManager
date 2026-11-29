@@ -16,6 +16,7 @@ use eyre::ensure;
 use gix::AttributeStack;
 use gix::bstr::ByteSlice as _;
 use gix::index::State;
+use gix::index::entry::Mode;
 use gix::open::Options;
 use gix::open::Permissions;
 use gix::open::permissions as open_permissions;
@@ -30,6 +31,7 @@ use std::fs;
 use std::io::ErrorKind;
 #[cfg(test)]
 use std::io::Write as _;
+use std::iter;
 #[cfg(windows)]
 use std::os::windows::fs::MetadataExt as _;
 use std::path::Component;
@@ -191,15 +193,16 @@ fn check_catalog_root(
     ProjectionName::validate(&relative)?;
     let development = entry.environment == ProjectionEnvironment::Dev;
     if development {
-        let index = index.expect("development projections requested the Git index");
+        let index =
+            index.ok_or_else(|| eyre::eyre!("development projections requested the Git index"))?;
         let entries = index.entries();
         let first = entries.partition_point(|e| e.path(index).as_bytes() < relative.as_bytes());
         let folder = format!("{relative}/");
         let first_child = entries.partition_point(|e| e.path(index).as_bytes() < folder.as_bytes());
         ensure!(
-            !entries
+            entries
                 .get(first)
-                .is_some_and(|e| e.path(index).as_bytes() == relative.as_bytes())
+                .is_none_or(|e| e.path(index).as_bytes() != relative.as_bytes())
                 && !entries
                     .get(first_child)
                     .is_some_and(|e| e.path(index).as_bytes().starts_with(folder.as_bytes())),
@@ -212,7 +215,7 @@ fn check_catalog_root(
     };
     if development
         && excludes
-            .at_entry(relative.as_str(), Some(gix::index::entry::Mode::DIR))?
+            .at_entry(relative.as_str(), Some(Mode::DIR))?
             .is_excluded()
         && !repo_has_ignore_negations(root, &destination)
     {
@@ -226,7 +229,7 @@ fn check_catalog_root(
         .iter()
         .copied()
         .chain(removals.iter().map(String::as_str))
-        .chain(std::iter::once("sfm-projection-ignore-probe"))
+        .chain(iter::once("sfm-projection-ignore-probe"))
     {
         path.truncate(prefix_len);
         path.push_str(output);
@@ -259,9 +262,7 @@ fn check_catalog_root(
 fn repo_has_ignore_negations(repo_root: &Path, destination: &Path) -> bool {
     let has_bang = |file: &Path| -> bool {
         match fs::read_to_string(file) {
-            Ok(text) => text
-                .lines()
-                .any(|line| line.trim_start().starts_with('!')),
+            Ok(text) => text.lines().any(|line| line.trim_start().starts_with('!')),
             Err(error) if error.kind() == ErrorKind::NotFound => false,
             Err(_) => true,
         }

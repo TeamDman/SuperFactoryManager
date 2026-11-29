@@ -34,7 +34,9 @@ impl FromStr for ErrorAction {
         match input.trim().to_ascii_lowercase().as_str() {
             "bail" => Ok(Self::Bail),
             "continue" => Ok(Self::Continue),
-            _ => eyre::bail!("Invalid --error-action '{input}'. Expected 'bail' or 'continue'."),
+            _ => {
+                eyre::bail!("Invalid --error-action '{input}'. Expected 'bail' or 'continue'.");
+            }
         }
     }
 }

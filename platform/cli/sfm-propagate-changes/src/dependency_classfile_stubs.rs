@@ -789,7 +789,9 @@ impl ConstantPool {
                     cursor = cursor.saturating_add(3);
                     entries.push(Constant::Other);
                 }
-                _ => eyre::bail!("unsupported class constant-pool tag {tag}"),
+                _ => {
+                    eyre::bail!("unsupported class constant-pool tag {tag}");
+                }
             }
             if cursor > bytes.len() {
                 eyre::bail!("class constant pool extends past classfile");

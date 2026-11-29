@@ -8,6 +8,7 @@
 mod tests;
 
 use super::ArtifactPlan;
+use crate::jar_build::forge_cache_recipe::remap_fingerprint;
 use super::DirectoryLeases;
 use super::ExecutionContext;
 use super::ForgePreparationInputRequest;
@@ -73,7 +74,7 @@ impl DependencyRemapArtifactInputs {
         context.assert_allowed_input(path)?;
         ensure!(valid_shared_key(shared_key), "Invalid common remap recipe");
         Ok(Some(Self {
-            fingerprint: crate::jar_build::forge_cache_recipe::remap_fingerprint(
+            fingerprint: remap_fingerprint(
                 shared_key,
                 coordinate,
                 &pin.to_string(),

@@ -4,6 +4,7 @@
 //! Callers hold the project producer lock. Interrupted manifest writes are misses.
 
 use crate::file_identity;
+use std::collections::BTreeSet;
 use std::collections::BTreeMap;
 #[cfg(windows)]
 use std::os::windows::io::AsRawHandle as _;
@@ -58,7 +59,7 @@ pub(super) fn rekey_inventory(verified: &[u8], previous: &str, current: &str) ->
             && manifest.input_fingerprint == previous,
         "Verified Forge inventory does not belong to its previous recipe"
     );
-    manifest.input_fingerprint = current.to_owned();
+    current.clone_into(&mut manifest.input_fingerprint);
     Ok(facet_json::to_string(&manifest)?.into_bytes())
 }
 
@@ -185,7 +186,7 @@ pub(super) fn completed_payload(entry: &Path, fingerprint: &str) -> Result<bool>
     {
         return Ok(false);
     }
-    let mut roles = std::collections::BTreeSet::new();
+    let mut roles = BTreeSet::new();
     let payload = entry.join("payload");
     for output in &manifest.outputs {
         let Some(role) = output.relative_path.strip_prefix("payload/") else {

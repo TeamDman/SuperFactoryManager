@@ -3,6 +3,7 @@ use crate::cancellation::CancellationToken;
 use crate::cli::output::CliOutput;
 use crate::source_projection::core_catalog::CoreCatalog;
 use crate::source_projection::projection_definition::SUPPORTED_TARGETS;
+use crate::source_projection::projection_environment::ProjectionEnvironment;
 use eyre::Result;
 use eyre::WrapErr;
 use eyre::ensure;
@@ -66,7 +67,7 @@ impl RecipeNamespacesArgs {
             for (version, tree, enabled) in [("4.34.0", &old, false), ("4.35.0", &new, true)] {
                 let entry = catalog.catalog.entry(&format!("sfm-{version}/mc-{target}"))?;
                 ensure!(entry.minecraft_version == *upstream && entry.mod_version.to_string() == version
-                    && entry.environment == crate::source_projection::projection_environment::ProjectionEnvironment::Release
+                    && entry.environment == ProjectionEnvironment::Release
                     && entry.features.iter().any(|f| f == "recipe_namespace") == enabled, "{target}: release catalog mismatch");
                 let props = fs::read_to_string(tree.join("gradle.properties"))?;
                 ensure!(props.lines().filter_map(|l| l.strip_prefix("mod_version=")).eq([version]), "{target}: mod_version mismatch");
@@ -143,6 +144,56 @@ fn field<'a>(value: &'a Value, parts: &[&str]) -> Result<&'a Value> {
     })
 }
 
+fn compare_advancement(
+    name: &str,
+    path: &str,
+    dest: &str,
+    before: &[u8],
+    after: &[u8],
+) -> Result<()> {
+    let old_id = format!("minecraft:{name}");
+    let id = format!("sfm:{name}");
+    let mut baseline: Value = facet_json::from_slice(before)?;
+    let candidate: Value = facet_json::from_slice(after)?;
+    let criterion = ["criteria", "has_the_recipe", "conditions", "recipe"];
+    ensure!(
+        field(&baseline, &criterion)?
+            .as_string()
+            .is_some_and(|s| s.as_str() == old_id),
+        "unexpected baseline criterion in {path}"
+    );
+    let mut field_mut = &mut baseline;
+    for k in criterion {
+        field_mut = field_mut
+            .as_object_mut()
+            .and_then(|o| o.get_mut(k))
+            .ok_or_else(|| eyre::eyre!("missing {k} in {path}"))?;
+    }
+    *field_mut = id.clone().into();
+    let rewards = baseline
+        .as_object_mut()
+        .and_then(|o| o.get_mut("rewards"))
+        .and_then(Value::as_object_mut)
+        .and_then(|o| o.get_mut("recipes"))
+        .and_then(Value::as_array_mut)
+        .ok_or_else(|| eyre::eyre!("missing rewards in {path}"))?;
+    ensure!(
+        rewards.as_slice() == [Value::from(old_id)],
+        "unexpected baseline rewards in {path}"
+    );
+    *rewards
+        .get_mut(0)
+        .ok_or_else(|| eyre::eyre!("empty rewards"))? = id.into();
+    ensure!(
+        baseline == candidate
+            && field(&candidate, &["parent"])? == &Value::from("minecraft:recipes/root")
+            && field(&candidate, &["criteria", "has_the_recipe", "trigger"])?
+                == &Value::from("minecraft:recipe_unlocked"),
+        "unexpected advancement change in {dest}"
+    );
+    Ok(())
+}
+
 fn compare_resources(target: &str, old: &Path, new: &Path) -> Result<usize> {
     let (recipes, advancements) = if matches!(target, "1.21.0" | "1.21.1" | "26.1.2") {
         ("recipe", "advancement")
@@ -187,47 +238,7 @@ fn compare_resources(target: &str, old: &Path, new: &Path) -> Result<usize> {
         let b = fs::read(new.join(&dest))?;
         match moves.get(path) {
             Some((name, true)) => {
-                let old_id = format!("minecraft:{name}");
-                let id = format!("sfm:{name}");
-                let mut baseline: Value = facet_json::from_slice(&a)?;
-                let candidate: Value = facet_json::from_slice(&b)?;
-                let criterion = ["criteria", "has_the_recipe", "conditions", "recipe"];
-                ensure!(
-                    field(&baseline, &criterion)?
-                        .as_string()
-                        .is_some_and(|s| s.as_str() == old_id),
-                    "unexpected baseline criterion in {path}"
-                );
-                let mut field_mut = &mut baseline;
-                for k in criterion {
-                    field_mut = field_mut
-                        .as_object_mut()
-                        .and_then(|o| o.get_mut(k))
-                        .ok_or_else(|| eyre::eyre!("missing {k} in {path}"))?;
-                }
-                *field_mut = id.clone().into();
-                let rewards = baseline
-                    .as_object_mut()
-                    .and_then(|o| o.get_mut("rewards"))
-                    .and_then(Value::as_object_mut)
-                    .and_then(|o| o.get_mut("recipes"))
-                    .and_then(Value::as_array_mut)
-                    .ok_or_else(|| eyre::eyre!("missing rewards in {path}"))?;
-                ensure!(
-                    rewards.as_slice() == [Value::from(old_id)],
-                    "unexpected baseline rewards in {path}"
-                );
-                *rewards
-                    .get_mut(0)
-                    .ok_or_else(|| eyre::eyre!("empty rewards"))? = id.into();
-                ensure!(
-                    baseline == candidate
-                        && field(&candidate, &["parent"])?
-                            == &Value::from("minecraft:recipes/root")
-                        && field(&candidate, &["criteria", "has_the_recipe", "trigger"])?
-                            == &Value::from("minecraft:recipe_unlocked"),
-                    "unexpected advancement change in {dest}"
-                );
+                compare_advancement(name, path, &dest, &a, &b)?;
             }
             other => {
                 ensure!(a == b, "resource bytes changed: {dest}");
@@ -253,7 +264,7 @@ fn compare_resources(target: &str, old: &Path, new: &Path) -> Result<usize> {
     ensure!(
         !after.iter().any(|p| p
             .strip_prefix(&format!("{DATA}/minecraft/{recipes}/"))
-            .is_some_and(|s| !s.contains('/') && s.ends_with(".json"))),
+            .is_some_and(|s| !s.contains('/') && s.strip_suffix(".json").is_some())),
         "stale recipe in minecraft namespace"
     );
     Ok(before.len())

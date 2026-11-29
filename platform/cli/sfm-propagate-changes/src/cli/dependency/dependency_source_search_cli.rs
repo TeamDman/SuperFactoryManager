@@ -208,11 +208,13 @@ fn ripgrep_output(pattern: &str, root: &Path) -> eyre::Result<Option<String>> {
     match output.status.code() {
         Some(0) => Ok(Some(String::from_utf8_lossy(&output.stdout).into_owned())),
         Some(1) => Ok(None),
-        _ => eyre::bail!(
-            "ripgrep failed for {}: {}",
-            root.display(),
-            String::from_utf8_lossy(&output.stderr).trim()
-        ),
+        _ => {
+            eyre::bail!(
+                "ripgrep failed for {}: {}",
+                root.display(),
+                String::from_utf8_lossy(&output.stderr).trim()
+            );
+        }
     }
 }
 

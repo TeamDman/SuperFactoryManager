@@ -3,13 +3,13 @@ use super::identity::InputIdentity;
 use super::input::ComparisonInput;
 use super::snapshot::ComparisonSnapshot;
 use crate::cancellation::CancellationToken;
+use crate::source_projection::catalog_project_metadata::CatalogProjectMetadata;
 use crate::source_projection::checked_path::checked_directory;
 use crate::source_projection::checked_path::checked_file;
 use crate::source_projection::checked_path::is_reparse;
-use crate::source_projection::catalog_project_metadata::CatalogProjectMetadata;
+use crate::source_projection::checked_path::validate_relative_path;
 use crate::source_projection::core_catalog::CoreCatalog;
 use crate::source_projection::oracle_git::OracleGitRepository;
-use crate::source_projection::checked_path::validate_relative_path;
 use crate::source_projection::provenance::sha256;
 use eyre::Result;
 use eyre::WrapErr;
@@ -133,12 +133,11 @@ fn snapshot_with_limits(
         }
         ComparisonInput::Projection { projection, .. } => {
             let owned;
-            let inputs = match projection_inputs {
-                Some(shared) => shared,
-                None => {
-                    owned = ProjectionInputs::load(root)?;
-                    &owned
-                }
+            let inputs = if let Some(shared) = projection_inputs {
+                shared
+            } else {
+                owned = ProjectionInputs::load(root)?;
+                &owned
             };
             projection_files(inputs, projection, &mut evidence)?
         }

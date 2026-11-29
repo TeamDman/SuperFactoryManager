@@ -3,6 +3,7 @@ mod run_launch_policy;
 #[path = "run_launch_state.rs"]
 mod run_launch_state;
 use run_launch_policy::RunLaunchPolicy;
+use gix::status::UntrackedFiles;
 use run_launch_state::RunLaunchState;
 
 fn ensure_forge_gradle_execution_supported(plan: &BuildPlan) -> eyre::Result<()> {
@@ -1829,15 +1830,13 @@ fn execute_junit_tests_with_context(
     let antlr_classpath = resolve_antlr_classpath(context, &locked_resolver)?;
     let base_classpath =
         resolve_project_compile_classpath(context, &locked_resolver, &antlr_classpath)?;
-    if let Some(prepared) = &prepared_junit {
-        prepared.verify_base_classpath(&base_classpath)?;
-    }
+
     let test_compile_dependencies = if let Some(prepared) = &prepared_junit {
         fs::write(
             run_state_dir.join("prepared-junit-inputs.json"),
             facet_json::to_string_pretty(prepared)?,
         )?;
-        prepared.classpath(true)?
+        prepared.classpath(true)
     } else {
         resolve_test_dependency_classpath(context, &test_resolver, TestClasspathKind::Compile)?
     };
@@ -1862,8 +1861,8 @@ fn execute_junit_tests_with_context(
 
     let started = Instant::now();
     tracing::info!("Build node compile-test: start");
-    if let Some(prepared) = &prepared_junit {
-        prepared.recheck(plan, &context.cancellation_token)?;
+    if prepared_junit.is_some() {
+        junit_inputs::PreparedJunitInputs::recheck(plan, &context.cancellation_token)?;
     }
     compile_optional_java_source_set(
         context,
@@ -1898,8 +1897,8 @@ fn execute_junit_tests_with_context(
     }
 
     let (test_runtime_dependencies, console_launcher) = if let Some(prepared) = &prepared_junit {
-        prepared.recheck(plan, &context.cancellation_token)?;
-        (prepared.classpath(false)?, prepared.console()?)
+        junit_inputs::PreparedJunitInputs::recheck(plan, &context.cancellation_token)?;
+        (prepared.classpath(false), prepared.console())
     } else {
         (
             resolve_test_dependency_classpath(context, &test_resolver, TestClasspathKind::Runtime)?,
@@ -2003,8 +2002,8 @@ fn execute_junit_tests_with_context(
         return Ok(());
     }
 
-    if let Some(prepared) = &prepared_junit {
-        prepared.recheck(plan, &context.cancellation_token)?;
+    if prepared_junit.is_some() {
+        junit_inputs::PreparedJunitInputs::recheck(plan, &context.cancellation_token)?;
     }
     if let Some(launch_inputs) = &junit_launch_inputs {
         launch_inputs.recheck(&run_state_dir)?;
@@ -2054,7 +2053,7 @@ fn execute_junit_tests_with_context(
         started.elapsed().as_millis(),
     )?;
     if let Some(prepared) = &prepared_junit {
-        prepared.recheck(plan, &context.cancellation_token)?;
+        junit_inputs::PreparedJunitInputs::recheck(plan, &context.cancellation_token)?;
         let launch_inputs = junit_launch_inputs
             .as_ref()
             .ok_or_else(|| eyre::eyre!("Prepared JUnit execution has no captured launch inputs"))?;
@@ -2122,9 +2121,9 @@ fn prepare_junit_runner_compilation(
     prepared_junit: Option<&junit_inputs::PreparedJunitInputs>,
 ) -> eyre::Result<junit_runner_compile::JunitRunnerCompile> {
     if let Some(prepared) = prepared_junit {
-        prepared.recheck(context.plan, &context.cancellation_token)?;
+        junit_inputs::PreparedJunitInputs::recheck(context.plan, &context.cancellation_token)?;
         eyre::ensure!(
-            prepared.console()? == console,
+            prepared.console() == console,
             "JUnit runner console differs from its checked selection"
         );
     }
@@ -2187,8 +2186,8 @@ fn compile_junit_event_runner(
     }
 
     reset_cache_directory(&context.plan.cache_dir, &classes_dir)?;
-    if let Some(prepared) = prepared_junit {
-        prepared.recheck(context.plan, &context.cancellation_token)?;
+    if prepared_junit.is_some() {
+        junit_inputs::PreparedJunitInputs::recheck(context.plan, &context.cancellation_token)?;
     }
     compilation.recheck()?;
     let mut command = Command::new(javac_executable(&context.plan.java));
@@ -2733,7 +2732,7 @@ fn parse_junit_protocol_event(rest: &str) -> eyre::Result<JunitProtocolEvent> {
                 stack_trace: fields[1].clone(),
             })
         }
-        _ => eyre::bail!("Unknown JUnit protocol event: {event}"),
+        _ => { eyre::bail!("Unknown JUnit protocol event: {event}"); },
     }
 }
 
@@ -3017,7 +3016,7 @@ fn junit_platform_version(dependencies: &[ParsedDependency]) -> eyre::Result<Str
     }) {
         return platform_version_from_jupiter_version(&dependency.coordinate.version);
     }
-    eyre::bail!("Could not infer a JUnit Platform version from test dependencies")
+    eyre::bail!("Could not infer a JUnit Platform version from test dependencies");
 }
 
 fn platform_version_from_jupiter_version(version: &str) -> eyre::Result<String> {
@@ -3722,7 +3721,7 @@ fn clean_client_automation_world(
     let expected_working_dir = match kind {
         RunKind::ClientPuppet => "runClientPuppet",
         RunKind::GameTestPreview => "runGameTestPreview",
-        _ => eyre::bail!("Refusing to clean world for non-client-automation run kind"),
+        _ => { eyre::bail!("Refusing to clean world for non-client-automation run kind"); },
     };
     if working_dir.file_name().and_then(|name| name.to_str()) != Some(expected_working_dir)
         || !working_dir.starts_with(minecraft_dir)
@@ -5295,7 +5294,7 @@ fn allocate_game_puppet_preview_run_root(
     eyre::bail!(
         "Could not allocate a unique game-puppet preview run directory under {}",
         run_parent.display()
-    )
+    );
 }
 
 fn safe_game_puppet_preview_run_name(value: &str) -> String {
@@ -5591,7 +5590,7 @@ fn game_puppet_data_artifact_format(format: &str) -> eyre::Result<(&'static str,
     match format {
         "utf8" => Ok(("txt", "text/plain; charset=utf-8")),
         "json" => Ok(("json", "application/json")),
-        _ => eyre::bail!("Unsupported game puppet artifact format {format}"),
+        _ => { eyre::bail!("Unsupported game puppet artifact format {format}"); },
     }
 }
 
@@ -5654,7 +5653,7 @@ fn game_puppet_preview_terminal_artifact_file_name(
         "terminal-content" => Ok(format!("terminal_{artifact_name}.txt")),
         "push-evidence" => Ok(format!("terminal_{artifact_name}__push-evidence.txt")),
         "terminal-properties" => Ok(format!("terminal_{artifact_name}__properties.txt")),
-        _ => eyre::bail!("Unsupported terminal artifact kind {kind}"),
+        _ => { eyre::bail!("Unsupported terminal artifact kind {kind}"); },
     }
 }
 
@@ -5828,7 +5827,7 @@ fn game_puppet_preview_source_identity(
         .and_then(|repo| repo.head_id().ok())
         .map_or_else(|| "unavailable".to_owned(), |id| id.to_string());
     let working_tree_dirty = repository.as_ref().is_none_or(|repo| {
-        git_read::working_tree_dirty(repo, Some(gix::status::UntrackedFiles::Files)).unwrap_or(true)
+        git_read::working_tree_dirty(repo, Some(UntrackedFiles::Files)).unwrap_or(true)
     });
 
     let mut source_inputs = vec![
@@ -6957,6 +6956,62 @@ fn concurrent_same_version_projections_share_runtime_artifacts_without_lock_cont
     Ok(())
 }
 
+fn build_split_neoforge_runtime(
+    context: &ExecutionContext<'_>,
+    input: &Path,
+    universal: &Path,
+    neoforge_version: &str,
+    shared_runtime_dir: &Path,
+) -> eyre::Result<Vec<PathBuf>> {
+    let minecraft_input_state = {
+        let _span = tracing::debug_span!(
+            "ensure_run_neoforge_hash_split_runtime_inputs",
+            input = %input.display(),
+            universal = %universal.display()
+        )
+        .entered();
+        format!(
+            "{}\n{}\nsplit-minecraft-v3\n{}",
+            ContentHash::from_path(input, ContentHashAlgorithm::Blake3)?,
+            ContentHash::from_path(universal, ContentHashAlgorithm::Blake3)?,
+            run_jar_platform_identity(context)
+        )
+    };
+    let state_key = short_runtime_cache_key(&minecraft_input_state);
+    let minecraft_output =
+        shared_runtime_dir.join(format!("minecraft-{neoforge_version}-{state_key}.jar"));
+    if !run_jar_current(
+        &minecraft_output,
+        &minecraft_input_state,
+        context.plan.refresh,
+    )? {
+        let _ancestry = native_cache_root::NativeCacheRoot::guard_artifact_parent_if_owned(
+            context.plan.cache_owner.as_deref(),
+            &minecraft_output,
+            &context.cancellation_token,
+        )?;
+        let _lock = ArtifactLock::acquire_with_cancellation(
+            minecraft_output.with_extension("jar.lock"),
+            format!("NeoForge split runtime jar {}", minecraft_output.display()),
+            context.cancellation_token.clone(),
+        )?;
+        if !run_jar_current(
+            &minecraft_output,
+            &minecraft_input_state,
+            context.plan.refresh,
+        )? {
+            let _span = tracing::debug_span!(
+                "ensure_run_neoforge_write_split_minecraft_jar",
+                output = %minecraft_output.display()
+            )
+            .entered();
+            write_run_neoforge_minecraft_dev_jar(input, universal, &minecraft_output)?;
+            record_run_jar(&minecraft_output, &minecraft_input_state)?;
+        }
+    }
+    Ok(vec![minecraft_output, universal.to_owned()])
+}
+
 fn ensure_run_neoforge_dev_jars(
     context: &ExecutionContext<'_>,
     kind: RunKind,
@@ -6989,63 +7044,9 @@ fn ensure_run_neoforge_dev_jars(
         .join("neoforge-runtime")
         .join(format!("{}-{neoforge_version}", context.plan.minecraft_version));
     if requires_split_runtime {
-        let minecraft_input_state = {
-            let _span = tracing::debug_span!(
-                "ensure_run_neoforge_hash_split_runtime_inputs",
-                input = %input.display(),
-                universal = %neoforge_universal.cache_path.display()
-            )
-            .entered();
-            format!(
-                "{}\n{}\nsplit-minecraft-v3\n{}",
-                ContentHash::from_path(&input, ContentHashAlgorithm::Blake3)?,
-                ContentHash::from_path(
-                    &neoforge_universal.cache_path,
-                    ContentHashAlgorithm::Blake3
-                )?,
-                run_jar_platform_identity(context)
-            )
-        };
-        let state_key = short_runtime_cache_key(&minecraft_input_state);
-        let minecraft_output = shared_runtime_dir
-            .join(format!("minecraft-{neoforge_version}-{state_key}.jar"));
-        if !run_jar_current(
-            &minecraft_output,
-            &minecraft_input_state,
-            context.plan.refresh,
-        )? {
-            let _ancestry = native_cache_root::NativeCacheRoot::guard_artifact_parent_if_owned(
-                context.plan.cache_owner.as_deref(),
-                &minecraft_output,
-                &context.cancellation_token,
-            )?;
-            let _lock = ArtifactLock::acquire_with_cancellation(
-                minecraft_output.with_extension("jar.lock"),
-                format!("NeoForge split runtime jar {}", minecraft_output.display()),
-                context.cancellation_token.clone(),
-            )?;
-            if !run_jar_current(
-                &minecraft_output,
-                &minecraft_input_state,
-                context.plan.refresh,
-            )? {
-                let _span = tracing::debug_span!(
-                    "ensure_run_neoforge_write_split_minecraft_jar",
-                    output = %minecraft_output.display()
-                )
-                .entered();
-                write_run_neoforge_minecraft_dev_jar(
-                    &input,
-                    &neoforge_universal.cache_path,
-                    &minecraft_output,
-                )?;
-                record_run_jar(&minecraft_output, &minecraft_input_state)?;
-            }
-        }
-        return Ok(vec![
-            minecraft_output,
-            neoforge_universal.cache_path.clone(),
-        ]);
+        return build_split_neoforge_runtime(
+            context, &input, &neoforge_universal.cache_path, neoforge_version, &shared_runtime_dir,
+        );
     }
 
     let input_state = {
@@ -7437,7 +7438,7 @@ fn resolve_run_deobf_dependencies(
         return Ok((linux_forge_cache::remaps(context, &rows, true)?, Vec::new()));
     }
     #[cfg(windows)]
-    let admitted_hash = remap_authority.as_ref().map(|owner| owner.mapping_hash()).transpose()?;
+    let admitted_hash = remap_authority.as_ref().map(forge_preparation_cache::ForgePreparationInputs::mapping_hash).transpose()?;
     #[cfg(not(windows))]
     let admitted_hash = None;
     let mapping_hash = match admitted_hash {
@@ -8060,7 +8061,7 @@ fn cache_path_in_launch_value(value: &str, cache: &Path) -> eyre::Result<Option<
             return Ok(Some(path));
         }
     }
-    eyre::bail!("unresolved mutable cache path in launch argument/environment: {value}")
+    eyre::bail!("unresolved mutable cache path in launch argument/environment: {value}");
 }
 
 fn rewrite_owned_launch_values(
@@ -8397,7 +8398,7 @@ mod asset_index_cache_tests {
             &path,
             &index.sha1,
             index.size,
-            || eyre::bail!("valid cache hit unexpectedly attempted a download"),
+            || { eyre::bail!("valid cache hit unexpectedly attempted a download"); },
         )?;
         assert!(parsed.objects.is_empty());
         let wrong_algorithm = ContentHash::from_bytes(raw, ContentHashAlgorithm::Blake3);
@@ -8423,7 +8424,7 @@ mod asset_index_cache_tests {
                 &path,
                 &index.sha1,
                 index.size + 1,
-                || eyre::bail!("size mismatch unexpectedly attempted a download"),
+                || { eyre::bail!("size mismatch unexpectedly attempted a download"); },
             )
             .is_err()
         );
@@ -8440,7 +8441,7 @@ mod asset_index_cache_tests {
                 &path,
                 &index.sha1,
                 index.size,
-                || eyre::bail!("corrupt cache unexpectedly attempted a download"),
+                || { eyre::bail!("corrupt cache unexpectedly attempted a download"); },
             )
             .is_err()
         );
@@ -8454,7 +8455,7 @@ mod asset_index_cache_tests {
             &path,
             &index.sha1,
             index.size,
-            || eyre::bail!("simulated interruption before download"),
+            || { eyre::bail!("simulated interruption before download"); },
         )
         .expect_err("missing index must not be admitted");
         assert!(interrupted.to_string().contains("simulated interruption"));
@@ -8469,7 +8470,7 @@ mod asset_index_cache_tests {
             &path,
             &index.sha1,
             index.size,
-            || eyre::bail!("partial index requires a verified download"),
+            || { eyre::bail!("partial index requires a verified download"); },
         )
         .expect_err("partial index must not be admitted");
         assert!(

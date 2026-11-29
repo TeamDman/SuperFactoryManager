@@ -357,7 +357,9 @@ pub(crate) fn acquisition_targets<'a>(
                     .map(move |component| (dependency, component))
             })
             .collect(),
-        None => eyre::bail!("Provide a dependency target or use --all."),
+        None => {
+            eyre::bail!("Provide a dependency target or use --all.");
+        }
     };
     let mut selected = Vec::new();
     for (dependency, component) in components {
@@ -551,6 +553,39 @@ fn execute_acquisition_tasks<T: Sync>(
     })
 }
 
+fn acquire_catalog_platform_sources(
+    inventory: &DependencyInventory,
+    provider: &toolchain_lockfile_schema::version::v3::PlatformPipelineSourceProviderV3,
+    build: &jar_build::BuildOptions,
+    cancellation_token: &CancellationToken,
+) -> eyre::Result<()> {
+    let identity = if let Some(hash) = &provider.derived_checks.source_jar_sha256 {
+        hash.clone()
+    } else if let Some(hash) = &provider.derived_checks.source_payload_sha256 {
+        format!("payload-{hash}")
+    } else {
+        eyre::bail!("catalog platform source is missing its locked source identity");
+    };
+    let tree = inventory.local_path(&provider.derived_checks.tree_cache_path)?;
+    jar_build::engine::invoke_catalog_platform_source_output(
+        build,
+        &tree,
+        &identity,
+        cancellation_token,
+    )?;
+    eyre::ensure!(
+        SourceProviderView::new(
+            inventory,
+            &SourceProviderV3::PlatformPipeline(provider.clone()),
+            0,
+        )
+        .status()?
+            == SourceStatus::Acquired,
+        "catalog platform output differs from the exact locked source JAR or filetree"
+    );
+    Ok(())
+}
+
 fn acquire_platform_sources(
     inventory: &DependencyInventory,
     branch: BranchSelector,
@@ -626,30 +661,7 @@ fn acquire_platform_sources(
     if let Some(provider) =
         provider.filter(|provider| provider.derived_checks.catalog_projection.is_some())
     {
-        let identity = if let Some(hash) = &provider.derived_checks.source_jar_sha256 {
-            hash.clone()
-        } else if let Some(hash) = &provider.derived_checks.source_payload_sha256 {
-            format!("payload-{hash}")
-        } else {
-            eyre::bail!("catalog platform source is missing its locked source identity");
-        };
-        let tree = inventory.local_path(&provider.derived_checks.tree_cache_path)?;
-        jar_build::engine::invoke_catalog_platform_source_output(
-            &build,
-            &tree,
-            &identity,
-            cancellation_token,
-        )?;
-        eyre::ensure!(
-            crate::source_provider::SourceProviderView::new(
-                inventory,
-                &SourceProviderV3::PlatformPipeline(provider.clone()),
-                0,
-            )
-            .status()?
-                == SourceStatus::Acquired,
-            "catalog platform output differs from the exact locked source JAR or filetree"
-        );
+        acquire_catalog_platform_sources(inventory, provider, &build, cancellation_token)?;
     } else {
         SourceOutputCommand::new(
             SourceOutputOptions {
@@ -799,9 +811,11 @@ fn select_component<'a>(
             .find(|component| component.id == component_id)
             .ok_or_else(|| eyre::eyre!("Unknown component '{target}'."))?,
         None if dependency.components.len() == 1 => &dependency.components[0],
-        None => eyre::bail!(
-            "Dependency '{dependency_id}' has multiple components; select dependency/component explicitly."
-        ),
+        None => {
+            eyre::bail!(
+                "Dependency '{dependency_id}' has multiple components; select dependency/component explicitly."
+            );
+        }
     };
     Ok((dependency, component))
 }

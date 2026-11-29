@@ -19,6 +19,7 @@ use crate::source_comparison::DirectoryLimits;
 use crate::source_comparison::compare_with_limits;
 use crate::source_comparison::file::ComparisonFile;
 use crate::source_comparison::input::ComparisonInput;
+use crate::source_comparison::report::ComparisonReport;
 use crate::source_comparison::request::ComparisonRequest;
 use crate::source_projection::provenance::sha256;
 use crate::source_projection::reference_associations::ReferenceAssociations;
@@ -28,8 +29,13 @@ use eyre::Result;
 use eyre::ensure;
 use facet::Facet;
 use figue as args;
+use gix::diff::blob::Algorithm;
+use gix::diff::blob::InternedInput;
+use gix::diff::blob::diff_with_slider_heuristics;
+use gix::diff::blob::unified_diff::ContextSize;
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
+use std::env;
 use std::fs::File;
 use std::fs::symlink_metadata;
 use std::io::BufWriter;
@@ -47,7 +53,7 @@ mod process;
 use process::run_jdk;
 fn jdk_tool(home: &Path, name: &str) -> PathBuf {
     home.join("bin")
-        .join(format!("{name}{}", std::env::consts::EXE_SUFFIX))
+        .join(format!("{name}{}", env::consts::EXE_SUFFIX))
 }
 mod release;
 mod report;
@@ -243,7 +249,7 @@ fn write_workspace(output_path: &Path, workspace: &Workspace) -> Result<CliOutpu
         };
         facet_json::to_writer_std(&mut writer, workspace)?;
         writer.flush()?;
-    }
+    };
     output.as_file().sync_all()?;
     output.persist_noclobber(output_path)?;
     Ok(CliOutput::facet((
@@ -344,6 +350,25 @@ fn prepare(
         roots,
     })
 }
+fn validate_source_inspection_limits(report: &ComparisonReport) -> Result<()> {
+    ensure!(
+        report.differences.len() <= 20000,
+        "Inspection exceeds 20000 pairs"
+    );
+    for snapshot in [&report.left, &report.right] {
+        ensure!(
+            snapshot
+                .files
+                .values()
+                .map(|f| f.bytes.len())
+                .sum::<usize>()
+                <= 32 * 1024 * 1024,
+            "Inspection source side exceeds 32 MiB"
+        );
+    }
+    Ok(())
+}
+
 fn source(
     label: &str,
     request: &ComparisonRequest,
@@ -360,21 +385,7 @@ fn source(
         },
     )?;
     let mut pairs = Vec::new();
-    ensure!(
-        report.differences.len() <= 20000,
-        "Inspection exceeds 20000 pairs"
-    );
-    for snapshot in [&report.left, &report.right] {
-        ensure!(
-            snapshot
-                .files
-                .values()
-                .map(|f| f.bytes.len())
-                .sum::<usize>()
-                <= 32 * 1024 * 1024,
-            "Inspection source side exceeds 32 MiB"
-        );
-    }
+    validate_source_inspection_limits(&report)?;
     for diff in &report.differences {
         cancellation.bail_if_cancelled()?;
         let old = diff
@@ -785,8 +796,7 @@ fn checked_class_evidence(
         for (files, digest) in [(a, &row.before_sha256), (b, &row.after_sha256)] {
             let actual = files
                 .get(&row.path)
-                .map(|bytes| sha256(bytes).trim_start_matches("sha256:").to_owned())
-                .unwrap_or_default();
+                .map_or_default(|bytes| sha256(bytes).trim_start_matches("sha256:").to_owned());
             ensure!(
                 actual == *digest,
                 "Class member evidence mismatch: {}",
@@ -858,14 +868,11 @@ fn class_evidence_views(
                     y.as_str(),
                 ));
             }
-            let input = gix::diff::blob::InternedInput::new(x.as_str(), y.as_str());
-            let diff = gix::diff::blob::diff_with_slider_heuristics(
-                gix::diff::blob::Algorithm::Histogram,
-                &input,
-            );
+            let input = InternedInput::new(x.as_str(), y.as_str());
+            let diff = diff_with_slider_heuristics(Algorithm::Histogram, &input);
             let writer = gix::diff::blob::unified_diff::ConsumeBinaryHunk::new(String::new(), "\n");
             let patch =
-                gix::diff::blob::UnifiedDiff::new(&diff, &input, writer, Default::default())
+                gix::diff::blob::UnifiedDiff::new(&diff, &input, writer, ContextSize::default())
                     .consume()?;
             representations.push(Representation::new(
                 "Text diff · Histogram",
@@ -893,6 +900,30 @@ fn member_classification(before: Option<&[u8]>, after: Option<&[u8]>) -> &'stati
     }
 }
 
+fn load_class_evidence(
+    evidence_bytes: Option<&[u8]>,
+    javap: Option<&Path>,
+    old_hash: &str,
+    new_hash: &str,
+    a: &BTreeMap<String, Vec<u8>>,
+    b: &BTreeMap<String, Vec<u8>>,
+    cancellation: &CancellationToken,
+) -> Result<Option<ClassEvidence>> {
+    let evidence = match (evidence_bytes, javap) {
+        (Some(bytes), _) => Some(checked_class_evidence(bytes, old_hash, new_hash, a, b)?),
+        (None, Some(tool)) => Some(javap::capture(
+            tool,
+            old_hash,
+            new_hash,
+            a,
+            b,
+            cancellation,
+        )?),
+        (None, None) => None,
+    };
+    Ok(evidence)
+}
+
 fn jar(
     label: &str,
     old: &str,
@@ -916,24 +947,18 @@ fn jar(
         .map(|p| read(Path::new(p), 32 * 1024 * 1024))
         .transpose()?;
     let evidence_hash = evidence_bytes.as_ref().map(|bytes| sha256(bytes));
-    let evidence = match (evidence_bytes, javap) {
-        (Some(bytes), _) => Some(checked_class_evidence(
-            &bytes, &old_hash, &new_hash, &a, &b,
-        )?),
-        (None, Some(tool)) => Some(javap::capture(
-            tool,
-            &old_hash,
-            &new_hash,
-            &a,
-            &b,
-            cancellation,
-        )?),
-        (None, None) => None,
-    };
+    let evidence = load_class_evidence(
+        evidence_bytes.as_deref(),
+        javap,
+        &old_hash,
+        &new_hash,
+        &a,
+        &b,
+        cancellation,
+    )?;
     let class_rows: BTreeMap<_, _> = evidence
         .as_ref()
-        .map(|e| e.classes.iter().map(|r| (r.path.as_str(), r)).collect())
-        .unwrap_or_default();
+        .map_or_default(|e| e.classes.iter().map(|r| (r.path.as_str(), r)).collect());
     let mut pairs = Vec::new();
     let paths: BTreeSet<_> = a.keys().chain(b.keys()).collect();
     for path in paths {

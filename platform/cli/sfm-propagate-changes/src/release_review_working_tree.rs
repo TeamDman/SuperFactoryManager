@@ -14,13 +14,25 @@ use crate::review_session_v1::sha256;
 use eyre::Context as _;
 use eyre::eyre;
 use gix::bstr::BString;
+use gix::dir::EntryRef;
+use gix::dir::entry::Status;
+use gix::dir::walk::Action;
+use gix::dir::walk::Delegate;
+use gix::dir::walk::EmissionMode;
+use gix::hash::Kind;
 use gix::hash::ObjectId;
+use gix::index::File;
+use gix::index::State;
+use gix::index::entry::Stage;
 use gix::objs;
+use gix::objs::tree::EntryMode;
 use gix::open;
 use sha1::Digest as _;
 use sha1::Sha1;
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
+use std::collections::btree_map::Entry;
+use std::ops::ControlFlow;
 use std::path::Path;
 use std::path::PathBuf;
 use std::str::from_utf8;
@@ -286,7 +298,7 @@ fn resolve(
         .peel_to_kind(target)?
         .id;
     eyre::ensure!(
-        id.kind() == gix::hash::Kind::Sha1,
+        id.kind() == Kind::Sha1,
         "capture requires a SHA-1 Git {kind}"
     );
     budget.check()?;
@@ -303,23 +315,22 @@ fn tree_entries(
     let mut pending = Vec::new();
     let mut entries = BTreeMap::new();
     let mut size = 0;
-    let mut record =
-        |path: String, mode: gix::objs::tree::EntryMode, id: ObjectId| -> eyre::Result<()> {
-            release_review_capture::validate_path(&path, false)?;
-            size += path.len() as u64 + 55;
-            eyre::ensure!(
-                size <= LIST_LIMIT && entries.len() < PATH_LIMIT,
-                "capture Git tree listing exceeds limit"
-            );
-            entries.insert(
-                path,
-                GitEntry {
-                    mode: format!("{:06o}", mode.value()),
-                    object: id.to_string(),
-                },
-            );
-            Ok(())
-        };
+    let mut record = |path: String, mode: EntryMode, id: ObjectId| -> eyre::Result<()> {
+        release_review_capture::validate_path(&path, false)?;
+        size += path.len() as u64 + 55;
+        eyre::ensure!(
+            size <= LIST_LIMIT && entries.len() < PATH_LIMIT,
+            "capture Git tree listing exceeds limit"
+        );
+        entries.insert(
+            path,
+            GitEntry {
+                mode: format!("{:06o}", mode.value()),
+                object: id.to_string(),
+            },
+        );
+        Ok(())
+    };
     for scope in scopes {
         budget.check()?;
         if scope == "." {
@@ -374,10 +385,7 @@ fn read_index(
     let index = if repo.index_path().try_exists()? {
         repo.open_index()?
     } else {
-        gix::index::File::from_state(
-            gix::index::State::new(repo.object_hash()),
-            repo.index_path(),
-        )
+        File::from_state(State::new(repo.object_hash()), repo.index_path())
     };
     let prefixes: BTreeSet<&[u8]> = scopes.iter().map(String::as_bytes).collect();
     let mut entries = BTreeMap::new();
@@ -397,7 +405,7 @@ fn read_index(
         let path = from_utf8(path).wrap_err("capture cannot represent non-UTF-8 Git paths")?;
         release_review_capture::validate_path(path, false)?;
         eyre::ensure!(
-            entry.stage() == gix::index::entry::Stage::Unconflicted,
+            entry.stage() == Stage::Unconflicted,
             "working-tree capture refuses unmerged/conflicted index entries"
         );
         let mode = format!("{:06o}", entry.mode.bits());
@@ -424,7 +432,7 @@ fn read_index(
 
 fn untracked_paths(
     repo: &gix::Repository,
-    index: &gix::index::State,
+    index: &State,
     budget: &CaptureBudget,
     scopes: &[String],
 ) -> eyre::Result<BTreeSet<String>> {
@@ -433,13 +441,9 @@ fn untracked_paths(
         size: usize,
         error: Option<eyre::Report>,
     }
-    impl gix::dir::walk::Delegate for Paths {
-        fn emit(
-            &mut self,
-            entry: gix::dir::EntryRef<'_>,
-            _: Option<gix::dir::entry::Status>,
-        ) -> gix::dir::walk::Action {
-            if entry.status == gix::dir::entry::Status::Untracked {
+    impl Delegate for Paths {
+        fn emit(&mut self, entry: EntryRef<'_>, _: Option<Status>) -> Action {
+            if entry.status == Status::Untracked {
                 let result = (|| -> eyre::Result<()> {
                     self.size += entry.rela_path.len() + 1;
                     eyre::ensure!(
@@ -454,10 +458,10 @@ fn untracked_paths(
                 })();
                 if let Err(error) = result {
                     self.error = Some(error);
-                    return std::ops::ControlFlow::Break(());
+                    return ControlFlow::Break(());
                 }
             }
-            std::ops::ControlFlow::Continue(())
+            ControlFlow::Continue(())
         }
     }
     let mut paths = Paths {
@@ -472,7 +476,7 @@ fn untracked_paths(
     let options = repo
         .dirwalk_options()?
         .empty_patterns_match_prefix(false)
-        .emit_untracked(gix::dir::walk::EmissionMode::Matching);
+        .emit_untracked(EmissionMode::Matching);
     budget.interruptible(|interrupt| {
         repo.dirwalk(index, patterns, interrupt, options, &mut paths)?;
         Ok(())
@@ -641,8 +645,8 @@ fn read_blobs(
         budget.check()?;
         let id = ObjectId::from_hex(entry.object.as_bytes())?;
         let bytes = match bodies.entry(id) {
-            std::collections::btree_map::Entry::Occupied(found) => found.into_mut(),
-            std::collections::btree_map::Entry::Vacant(vacant) => {
+            Entry::Occupied(found) => found.into_mut(),
+            Entry::Vacant(vacant) => {
                 let header = repo.find_header(id)?;
                 eyre::ensure!(
                     header.kind() == objs::Kind::Blob,

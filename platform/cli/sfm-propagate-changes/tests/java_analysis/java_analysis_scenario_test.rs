@@ -1215,7 +1215,9 @@ fn tokenize_restricted_powershell_command(command: &str) -> eyre::Result<Vec<Str
             }
             Quote::Double => match character {
                 '"' => quote = Quote::None,
-                '$' | '`' => bail!("double-quoted interpolation and escapes are forbidden"),
+                '$' | '`' => {
+                    bail!("double-quoted interpolation and escapes are forbidden");
+                }
                 character if character.is_control() => {
                     bail!("control characters are forbidden");
                 }
@@ -1548,7 +1550,9 @@ fn expected_public_status(input: &str) -> eyre::Result<u8> {
         "no-definition" => DefinitionAtPositionOutcome::NoDefinition.exit_code(),
         "ambiguous" => SymbolCommandOutcome::Ambiguous.exit_code(),
         "unsupported" => SymbolCommandOutcome::Unsupported.exit_code(),
-        other => bail!("unknown public command outcome {other:?}"),
+        other => {
+            bail!("unknown public command outcome {other:?}");
+        }
     };
     Ok(status)
 }
@@ -1659,8 +1663,12 @@ impl<'a> JsonParser<'a> {
             Some(b'[') => self.parse_array(),
             Some(b'{') => self.parse_object(),
             Some(b'-' | b'0'..=b'9') => self.parse_number().map(CanonicalJson::Number),
-            Some(byte) => bail!("unexpected JSON byte {byte:?} at byte {}", self.position),
-            None => bail!("unexpected end of JSON input"),
+            Some(byte) => {
+                bail!("unexpected JSON byte {byte:?} at byte {}", self.position);
+            }
+            None => {
+                bail!("unexpected end of JSON input");
+            }
         }
     }
 
@@ -1737,11 +1745,15 @@ impl<'a> JsonParser<'a> {
                         b'r' => output.push('\r'),
                         b't' => output.push('\t'),
                         b'u' => output.push(self.parse_unicode_escape()?),
-                        _ => bail!("invalid JSON escape at byte {}", self.position - 1),
+                        _ => {
+                            bail!("invalid JSON escape at byte {}", self.position - 1);
+                        }
                     }
                     raw_start = self.position;
                 }
-                0x00..=0x1F => bail!("unescaped control character in JSON string"),
+                0x00..=0x1F => {
+                    bail!("unescaped control character in JSON string");
+                }
                 _ => self.position += 1,
             }
         }
@@ -1773,7 +1785,9 @@ impl<'a> JsonParser<'a> {
                 b'0'..=b'9' => u16::from(byte - b'0'),
                 b'a'..=b'f' => u16::from(byte - b'a' + 10),
                 b'A'..=b'F' => u16::from(byte - b'A' + 10),
-                _ => bail!("invalid hex digit in JSON Unicode escape"),
+                _ => {
+                    bail!("invalid hex digit in JSON Unicode escape");
+                }
             };
             value = value * 16 + digit;
         }
@@ -1791,7 +1805,9 @@ impl<'a> JsonParser<'a> {
                     self.position += 1;
                 }
             }
-            _ => bail!("invalid JSON number at byte {start}"),
+            _ => {
+                bail!("invalid JSON number at byte {start}");
+            }
         }
         if self.consume_byte(b'.') {
             self.require_digit("fraction")?;
@@ -1842,7 +1858,7 @@ impl<'a> JsonParser<'a> {
             self.position += expected.len();
             Ok(())
         } else {
-            bail!("expected JSON token at byte {}", self.position)
+            bail!("expected JSON token at byte {}", self.position);
         }
     }
 
@@ -1851,7 +1867,7 @@ impl<'a> JsonParser<'a> {
         if self.consume_byte(expected) {
             Ok(())
         } else {
-            bail!("expected JSON byte {expected:?} at byte {}", self.position)
+            bail!("expected JSON byte {expected:?} at byte {}", self.position);
         }
     }
 

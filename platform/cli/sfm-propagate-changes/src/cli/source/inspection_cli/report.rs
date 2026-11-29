@@ -4,6 +4,7 @@ use crate::release_report::archive_tree::unpack_entries;
 use crate::release_report::document::ReleaseReportDocument;
 use crate::source_projection::checked_path::validate_relative_path;
 use std::fs;
+use std::process;
 use std::time::Duration;
 
 #[derive(Debug, Facet)]
@@ -20,6 +21,46 @@ pub struct InspectionReportClassesArgs {
     pub output_manifest: PathBuf,
     #[facet(args::named)]
     pub javap: PathBuf,
+}
+
+fn validate_jar_ids(document: &ReleaseReportDocument) -> Result<()> {
+    let mut ids = BTreeSet::new();
+    for pair in &document.jars {
+        ensure!(
+            pair.id.len() <= 128
+                && !pair.id.is_empty()
+                && pair
+                    .id
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+                && ids.insert(&pair.id),
+            "Unsafe or duplicate report JAR ID: {}",
+            pair.id
+        );
+    }
+    Ok(())
+}
+
+fn publish_evidence(
+    document: &ReleaseReportDocument,
+    scratch: &Path,
+    assets: &Path,
+    output: &Path,
+) -> Result<()> {
+    let mut manifest = tempfile::NamedTempFile::new_in(
+        output
+            .parent()
+            .ok_or_else(|| eyre::eyre!("Invalid manifest path"))?,
+    )?;
+    facet_json::to_writer_std(&mut manifest, document)?;
+    fs::create_dir(assets)?;
+    // Keep the completed asset set if a competing writer claims the manifest.
+    for entry in fs::read_dir(scratch)? {
+        let entry = entry?;
+        fs::rename(entry.path(), assets.join(entry.file_name()))?;
+    }
+    manifest.persist_noclobber(output)?;
+    Ok(())
 }
 
 impl InspectionReportClassesArgs {
@@ -48,26 +89,13 @@ impl InspectionReportClassesArgs {
             document.schema == "sfm:release-report-input@1",
             "Unsupported report input"
         );
-        let mut ids = BTreeSet::new();
-        for pair in &document.jars {
-            ensure!(
-                pair.id.len() <= 128
-                    && !pair.id.is_empty()
-                    && pair
-                        .id
-                        .bytes()
-                        .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
-                    && ids.insert(&pair.id),
-                "Unsafe or duplicate report JAR ID: {}",
-                pair.id
-            );
-        }
+        validate_jar_ids(&document)?;
         let version = run_jdk(
-            std::process::Command::new(&javap).arg("-version"),
+            process::Command::new(&javap).arg("-version"),
             cancel,
             Duration::from_secs(30),
         )?;
-        let version = std::str::from_utf8(&version)?.trim();
+        let version = from_utf8(&version)?.trim();
         let scratch = tempfile::tempdir_in(&asset_root)?;
         for pair in &mut document.jars {
             cancel.bail_if_cancelled()?;
@@ -90,14 +118,8 @@ impl InspectionReportClassesArgs {
             let mut evidence = javap::capture(&javap, &old_hash, &new_hash, &a, &b, cancel)?;
             for row in &mut evidence.classes {
                 if row.before != row.after {
-                    let input = gix::diff::blob::InternedInput::new(
-                        row.before.as_str(),
-                        row.after.as_str(),
-                    );
-                    let diff = gix::diff::blob::diff_with_slider_heuristics(
-                        gix::diff::blob::Algorithm::Histogram,
-                        &input,
-                    );
+                    let input = InternedInput::new(row.before.as_str(), row.after.as_str());
+                    let diff = diff_with_slider_heuristics(Algorithm::Histogram, &input);
                     (row.added, row.removed) = diff
                         .hunks()
                         .fold((0, 0), |(a, r), h| (a + h.after.len(), r + h.before.len()));
@@ -138,19 +160,7 @@ impl InspectionReportClassesArgs {
             pair.class_evidence_path = Some(format!("{}/{file}", self.asset_prefix));
             fs::write(scratch.path().join(file), bytes)?;
         }
-        let mut manifest = tempfile::NamedTempFile::new_in(
-            output
-                .parent()
-                .ok_or_else(|| eyre::eyre!("Invalid manifest path"))?,
-        )?;
-        facet_json::to_writer_std(&mut manifest, &document)?;
-        fs::create_dir(&assets)?;
-        // Keep the completed asset set if a competing writer claims the manifest.
-        for entry in fs::read_dir(scratch.path())? {
-            let entry = entry?;
-            fs::rename(entry.path(), assets.join(entry.file_name()))?;
-        }
-        manifest.persist_noclobber(&output)?;
+        publish_evidence(&document, scratch.path(), &assets, &output)?;
         Ok(CliOutput::facet((
             "class evidence prepared",
             document.jars.len(),

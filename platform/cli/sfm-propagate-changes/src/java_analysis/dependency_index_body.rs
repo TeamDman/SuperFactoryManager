@@ -201,9 +201,11 @@ where
                     body.diagnostics.push(facet_json::from_str(record)?);
                 }
             }
-            _ => eyre::bail!(
-                "dependency Java symbol stream line {line_index} has unknown record tag `{record_kind}`"
-            ),
+            _ => {
+                eyre::bail!(
+                    "dependency Java symbol stream line {line_index} has unknown record tag `{record_kind}`"
+                );
+            }
         }
     }
     finish_dependency_scan(body, resolution, &observed, expected_counts)
@@ -360,7 +362,9 @@ fn parse_route_kind(value: &str) -> eyre::Result<JavaSymbolKind> {
         "constructor" => Ok(JavaSymbolKind::Constructor),
         "local-variable" => Ok(JavaSymbolKind::LocalVariable),
         "parameter" => Ok(JavaSymbolKind::Parameter),
-        _ => eyre::bail!("unknown dependency Java symbol route kind `{value}`"),
+        _ => {
+            eyre::bail!("unknown dependency Java symbol route kind `{value}`");
+        }
     }
 }
 

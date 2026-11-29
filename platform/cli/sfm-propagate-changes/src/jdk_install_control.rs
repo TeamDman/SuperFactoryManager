@@ -35,13 +35,23 @@ impl InstallControl<'_> {
     }
 
     pub(super) fn pace(self, bytes: usize, started: Instant) -> eyre::Result<()> {
-        let Some(rate) = self.extraction_bytes_per_second else { return Ok(()); };
-        let until = Instant::now() + Duration::from_secs_f64(bytes as f64 / rate as f64);
+        let Some(rate) = self.extraction_bytes_per_second else {
+            return Ok(());
+        };
+        let bytes = u64::try_from(bytes)?;
+        let seconds = bytes / rate;
+        let nanos = (u128::from(bytes % rate) * 1_000_000_000).div_ceil(u128::from(rate));
+        let until = Instant::now() + Duration::new(seconds, u32::try_from(nanos)?);
         loop {
             self.checkpoint()?;
-            eyre::ensure!(started.elapsed() < Duration::from_secs(3600), "SDK archive processing timed out");
+            eyre::ensure!(
+                started.elapsed() < Duration::from_secs(3600),
+                "SDK archive processing timed out"
+            );
             let wait = until.saturating_duration_since(Instant::now());
-            if wait.is_zero() { return Ok(()); }
+            if wait.is_zero() {
+                return Ok(());
+            }
             sleep(wait.min(Duration::from_millis(25)));
         }
     }
@@ -80,5 +90,4 @@ mod tests {
         assert!(control.checkpoint().is_err());
         Ok(())
     }
-
 }

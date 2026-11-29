@@ -2,6 +2,7 @@ use crate::cancellation::CancellationToken;
 use eyre::Result;
 use std::sync::Condvar;
 use std::sync::Mutex;
+use std::sync::PoisonError;
 use std::time::Duration;
 
 /// A cold build can request 4 GiB each for its host and its decompiler.
@@ -16,7 +17,7 @@ const MAX_COLD_PRODUCERS: usize = 2;
 
 impl NfrtProducerSlots {
     pub(super) fn acquire(&self, cancellation: &CancellationToken) -> Result<NfrtProducerSlot<'_>> {
-        let mut active = self.active.lock().unwrap_or_else(|e| e.into_inner());
+        let mut active = self.active.lock().unwrap_or_else(PoisonError::into_inner);
         loop {
             cancellation.bail_if_cancelled()?;
             if *active < MAX_COLD_PRODUCERS {
@@ -26,7 +27,7 @@ impl NfrtProducerSlots {
             (active, _) = self
                 .released
                 .wait_timeout(active, Duration::from_millis(50))
-                .unwrap_or_else(|e| e.into_inner());
+                .unwrap_or_else(PoisonError::into_inner);
         }
     }
 }
@@ -35,7 +36,7 @@ pub(super) struct NfrtProducerSlot<'a>(&'a NfrtProducerSlots);
 
 impl Drop for NfrtProducerSlot<'_> {
     fn drop(&mut self) {
-        let mut active = self.0.active.lock().unwrap_or_else(|e| e.into_inner());
+        let mut active = self.0.active.lock().unwrap_or_else(PoisonError::into_inner);
         *active -= 1;
         self.0.released.notify_one();
     }

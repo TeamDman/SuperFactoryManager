@@ -48,14 +48,15 @@ fn editing_an_oracle_preserves_the_generation_context() -> Result<()> {
     let before = super::core_catalog::CoreCatalog::load(fixture.path(), fixture.path())?;
     let identity = before.catalog.context_identity(PROJECTION)?;
     let mut changed = before;
-    changed.catalog.0.get_mut(PROJECTION).unwrap().oracle = Some(super::oracle_bindings::ProjectionOracle {
-        reference: "refs/tags/fixture".into(),
-        commit: "a".repeat(40),
-        tree: "b".repeat(40),
-        source_prefix: "platform/minecraft".into(),
-        expected_files: 1,
-        inventory_identity: format!("sha256:{}", "c".repeat(64)),
-    });
+    changed.catalog.0.get_mut(PROJECTION).unwrap().oracle =
+        Some(super::oracle_bindings::ProjectionOracle {
+            reference: "refs/tags/fixture".into(),
+            commit: "a".repeat(40),
+            tree: "b".repeat(40),
+            source_prefix: "platform/minecraft".into(),
+            expected_files: 1,
+            inventory_identity: format!("sha256:{}", "c".repeat(64)),
+        });
     fs::write(file, changed.to_document_json()?)?;
     let after = super::core_catalog::CoreCatalog::load(fixture.path(), fixture.path())?;
     assert_eq!(identity, after.catalog.context_identity(PROJECTION)?);

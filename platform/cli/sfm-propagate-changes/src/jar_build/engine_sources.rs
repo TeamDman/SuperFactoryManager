@@ -245,7 +245,7 @@ fn antlr_classpath_coordinates(version: &str) -> eyre::Result<Vec<String>> {
             "org.abego.treelayout:org.abego.treelayout.core:1.0.3".to_string(),
             "com.ibm.icu:icu4j:72.1".to_string(),
         ]),
-        _ => eyre::bail!("Unsupported ANTLR tool version: {version}"),
+        _ => { eyre::bail!("Unsupported ANTLR tool version: {version}"); },
     }
 }
 
@@ -383,7 +383,6 @@ fn run_antlr(
     output_dir: &Path,
 ) -> eyre::Result<()> {
     context.bail_if_cancelled()?;
-    context.require_all_hit_compilation_binding()?;
     let grammars = antlr_grammars(context)?;
 
     let mut fingerprint_paths = classpath.to_vec();
@@ -2103,7 +2102,7 @@ fn parse_class_constant_pool(bytes: &[u8]) -> eyre::Result<ParsedClassConstantPo
                 cursor += 3;
                 entries.push(ClassConstant::Other);
             }
-            _ => eyre::bail!("Unsupported class constant pool tag {tag}"),
+            _ => { eyre::bail!("Unsupported class constant pool tag {tag}"); },
         }
         if cursor > bytes.len() {
             eyre::bail!("Class constant pool extends past end of file");

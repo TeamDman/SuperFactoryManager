@@ -169,7 +169,8 @@ fn later_release_retains_the_same_behavior_and_renders_its_own_version() -> Resu
     let mut fixture = CatalogReleaseFixture::new("1.19.2")?;
     let catalog_path = fixture.repository().join(CATALOG_PATH);
     let mut loaded = fixture.owned.load_catalog()?;
-    loaded.catalog
+    loaded
+        .catalog
         .0
         .get_mut(&fixture.key)
         .unwrap()

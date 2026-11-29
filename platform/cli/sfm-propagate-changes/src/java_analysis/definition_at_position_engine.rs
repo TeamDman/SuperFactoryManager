@@ -1689,12 +1689,14 @@ impl DefinitionAtPositionEngine {
                 return Ok((*file).clone());
             }
             [] => {}
-            matches => eyre::bail!(
-                "definition document `{}`:`{}` matched {} editable workspace files",
-                request.document.root_id,
-                request.document.root_relative_path,
-                matches.len()
-            ),
+            matches => {
+                eyre::bail!(
+                    "definition document `{}`:`{}` matched {} editable workspace files",
+                    request.document.root_id,
+                    request.document.root_relative_path,
+                    matches.len()
+                );
+            }
         }
 
         if let Some(file) = self.workspace.jdk_sources.addressed_source_file(
@@ -1719,16 +1721,20 @@ impl DefinitionAtPositionEngine {
             .collect::<Vec<_>>();
         let root = match dependency_roots.as_slice() {
             [root] => *root,
-            [] => eyre::bail!(
-                "definition document `{}`:`{}` has no editable, managed-JDK, or acquired-dependency source authority",
-                request.document.root_id,
-                request.document.root_relative_path
-            ),
-            roots => eyre::bail!(
-                "definition document root `{}` matched {} acquired dependency source authorities",
-                request.document.root_id,
-                roots.len()
-            ),
+            [] => {
+                eyre::bail!(
+                    "definition document `{}`:`{}` has no editable, managed-JDK, or acquired-dependency source authority",
+                    request.document.root_id,
+                    request.document.root_relative_path
+                );
+            }
+            roots => {
+                eyre::bail!(
+                    "definition document root `{}` matched {} acquired dependency source authorities",
+                    request.document.root_id,
+                    roots.len()
+                );
+            }
         };
         if request.document.root_relative_path.is_empty()
             || request.document.root_relative_path.contains('\\')

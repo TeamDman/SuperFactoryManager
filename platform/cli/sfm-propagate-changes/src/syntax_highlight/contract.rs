@@ -367,7 +367,9 @@ fn validate_diagnostics(
         match (diagnostic.start_byte, diagnostic.end_byte) {
             (None, None) => {}
             (Some(start), Some(end)) => validate_source_range(source, start, end)?,
-            _ => eyre::bail!("syntax diagnostic range must provide both endpoints"),
+            _ => {
+                eyre::bail!("syntax diagnostic range must provide both endpoints");
+            }
         }
     }
     Ok(())

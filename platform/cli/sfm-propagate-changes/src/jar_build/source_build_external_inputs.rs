@@ -335,7 +335,9 @@ impl ExternalInputManifest {
             let (group, name, version, classifier) = match parts.as_slice() {
                 [group, name, version] => (*group, *name, *version, None),
                 [group, name, version, classifier] => (*group, *name, *version, Some(*classifier)),
-                _ => eyre::bail!("Gradle input has invalid Maven coordinate"),
+                _ => {
+                    eyre::bail!("Gradle input has invalid Maven coordinate");
+                }
             };
             ensure!(
                 [group, name, version].into_iter().all(safe_maven_part)

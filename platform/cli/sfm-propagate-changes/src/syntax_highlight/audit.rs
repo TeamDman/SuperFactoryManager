@@ -7,10 +7,18 @@ use super::SyntaxHighlightLimits;
 use super::SyntaxHighlightRequest;
 use crate::cancellation::CancellationToken;
 use facet::Facet;
+use gix::bstr::BStr;
+use gix::dir::entry::Status;
+use gix::dir::walk::EmissionMode;
+use gix::dir::walk::delegate::Collect;
 use std::collections::BTreeMap;
+use std::collections::BTreeSet;
 use std::fs::File;
 use std::io::Read;
+use std::iter;
 use std::path::Path;
+use std::str::from_utf8;
+use std::sync::atomic::AtomicBool;
 
 #[derive(Debug, Facet)]
 pub struct SyntaxCoverageReport {
@@ -82,22 +90,22 @@ pub fn audit_repository(
     let mut paths = index
         .entries()
         .iter()
-        .map(|entry| std::str::from_utf8(entry.path(&index)).map(str::to_owned))
-        .collect::<Result<std::collections::BTreeSet<_>, _>>()?;
-    let mut untracked = gix::dir::walk::delegate::Collect::default();
+        .map(|entry| from_utf8(entry.path(&index)).map(str::to_owned))
+        .collect::<Result<BTreeSet<_>, _>>()?;
+    let mut untracked = Collect::default();
     repository.dirwalk(
         &index,
-        std::iter::empty::<&gix::bstr::BStr>(),
-        &std::sync::atomic::AtomicBool::new(false),
+        iter::empty::<&BStr>(),
+        &AtomicBool::new(false),
         repository
             .dirwalk_options()?
             .empty_patterns_match_prefix(false)
-            .emit_untracked(gix::dir::walk::EmissionMode::Matching),
+            .emit_untracked(EmissionMode::Matching),
         &mut untracked,
     )?;
     for (entry, _) in untracked.unorded_entries {
-        if entry.status == gix::dir::entry::Status::Untracked {
-            paths.insert(std::str::from_utf8(&entry.rela_path)?.to_owned());
+        if entry.status == Status::Untracked {
+            paths.insert(from_utf8(&entry.rela_path)?.to_owned());
         }
     }
     let mut groups: BTreeMap<String, SyntaxExtensionCoverage> = BTreeMap::new();

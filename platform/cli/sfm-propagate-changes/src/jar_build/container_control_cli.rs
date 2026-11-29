@@ -2,9 +2,10 @@
 //! The fixed root-owned pin is an image build receipt, never a download recipe.
 #[cfg(target_os = "linux")]
 use eyre::ensure;
+use std::path::Path;
 use std::path::PathBuf;
 
-pub(crate) fn selected(requested: &std::path::Path) -> eyre::Result<PathBuf> {
+pub(crate) fn selected(requested: &Path) -> eyre::Result<PathBuf> {
     #[cfg(not(target_os = "linux"))]
     {
         let _ = requested;
@@ -32,8 +33,10 @@ pub(crate) fn selected(requested: &std::path::Path) -> eyre::Result<PathBuf> {
         )?;
         let pin: Pin = facet_json::from_slice(&bytes)?;
         ensure!(
-            matches!(pin.schema.as_str(), "sfm:container_control_cli@1" | "sfm:container_control_cli@2")
-                && pin.executable == "/opt/sfm/cargo/bin/sfm",
+            matches!(
+                pin.schema.as_str(),
+                "sfm:container_control_cli@1" | "sfm:container_control_cli@2"
+            ) && pin.executable == "/opt/sfm/cargo/bin/sfm",
             "invalid container control artifact receipt"
         );
         let path = crate::source_projection::checked_path::checked_file(

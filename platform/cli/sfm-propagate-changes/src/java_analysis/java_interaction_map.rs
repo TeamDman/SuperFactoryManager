@@ -1292,7 +1292,7 @@ fn refresh_encoded_bytes(result: &mut JavaInteractionMapResult) -> eyre::Result<
         }
         result.page.encoded_bytes = encoded_bytes;
     }
-    eyre::bail!("Java interaction-map encoded size did not converge")
+    eyre::bail!("Java interaction-map encoded size did not converge");
 }
 
 fn install_page_relations(

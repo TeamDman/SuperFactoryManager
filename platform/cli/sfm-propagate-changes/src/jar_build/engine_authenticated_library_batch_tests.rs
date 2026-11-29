@@ -12,8 +12,6 @@ mod authenticated_library_batch_integration_tests {
     use std::net::TcpListener;
     use std::rc::Rc;
 
-    const ORIGINAL_LOCK_SHA256: &str =
-        "sha256:4e25ec4540fb6feecba27836c90ec7eab6a0109bc21f193ef358c64f558567ae";
 
     // Keep an unserved loopback proxy bound for this test. A regression cannot
     // contact an official host; any attempted connection also fails the test.

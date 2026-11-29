@@ -16,9 +16,12 @@ use eyre::Result;
 use eyre::WrapErr;
 use eyre::bail;
 use eyre::ensure;
+use rayon::prelude::*;
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
+use std::collections::HashSet;
 use std::fs;
+use std::io;
 use std::io::ErrorKind;
 use std::io::Read as _;
 use std::iter::once;
@@ -240,7 +243,7 @@ pub(crate) fn sync_catalog_selection(
     identity.validate()?;
     let destination_root = absolute_root(destination_root)?;
     inspect_root(&destination_root)?;
-    let mut checked_parents = std::collections::HashSet::new();
+    let mut checked_parents = HashSet::new();
     for path in artifacts.keys() {
         if let Some((parent, _)) = path.rsplit_once('/')
             && checked_parents.insert(parent)
@@ -248,7 +251,6 @@ pub(crate) fn sync_catalog_selection(
             inspect_output_parents(&destination_root, path)?;
         }
     }
-    use rayon::prelude::*;
     let entries: Vec<(&String, &ProjectedArtifact)> = artifacts.iter().collect();
     let comparisons = entries
         .par_iter()
@@ -353,10 +355,10 @@ pub(super) fn stale_catalog_java(
 
 pub(super) fn has_generated_banner(path: &Path) -> Result<bool> {
     let mut prefix = [0_u8; super::inputs::GENERATED_BANNER.len() + 3];
-    let length = std::io::copy(
+    let length = usize::try_from(io::copy(
         &mut super::core_inputs::open_nofollow(path)?.take(prefix.len() as u64),
         &mut prefix.as_mut_slice(),
-    )? as usize;
+    )?)?;
     let prefix = &prefix[..length];
     Ok(prefix
         .strip_prefix(b"\xef\xbb\xbf")
@@ -598,11 +600,13 @@ fn inspect(
         let destination = root.join(path);
         let actual = read_regular_file_if_present(&destination)?;
         match (actual, previous.as_ref().and_then(|p| p.files.get(path))) {
-            (Some(_), None) => bail!(
-                "generated output '{path}' collides with an unowned file; reconcile before sync"
-            ),
+            (Some(_), None) => {
+                bail!(
+                    "generated output '{path}' collides with an unowned file; reconcile before sync"
+                );
+            }
             (None, Some(_)) => {
-                bail!("previously generated file '{path}' is missing; reconcile before sync")
+                bail!("previously generated file '{path}' is missing; reconcile before sync");
             }
             (None, None) => report.created.push(path.clone()),
             (Some(actual), Some(_)) if actual == artifact.output_bytes => {
@@ -719,7 +723,9 @@ fn write_one(
     match (actual.as_deref(), expected_old_hash) {
         (Some(bytes), Some(expected)) if sha256(bytes) == expected => {}
         (None, None) => {}
-        _ => bail!("generated output '{relative_path}' changed during apply"),
+        _ => {
+            bail!("generated output '{relative_path}' changed during apply");
+        }
     }
     fs::create_dir_all(
         destination
@@ -1102,7 +1108,9 @@ fn nearest_existing_parent(root: &Path) -> Result<&Path> {
             Ok(metadata) if metadata.is_dir() && !is_reparse(&metadata) => {
                 return Ok(current);
             }
-            Ok(_) => bail!("source projection staging parent is a reparse point or non-directory"),
+            Ok(_) => {
+                bail!("source projection staging parent is a reparse point or non-directory");
+            }
             Err(error) if error.kind() == ErrorKind::NotFound => {
                 current = current
                     .parent()

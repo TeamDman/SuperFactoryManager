@@ -10,9 +10,13 @@ use crate::cli::source::CoreProjectArgs;
 use crate::cli::source::CoreProjectCommand;
 use crate::cli::source::CoreProjectCompileArgs;
 use crate::cli::source::CoreProjectSelectionArgs;
+use crate::duration_watchdog::DurationWatchdogGuard;
+use crate::duration_watchdog::expected_duration_for_stage;
 use crate::jar_build::BuildMode;
 use crate::jar_build::BuildOptions;
 use crate::jar_build::BuildSelection;
+use crate::jar_build::ErrorAction;
+use crate::jar_build::Parallelism;
 use crate::jar_build::RunKind;
 use crate::jar_build::RunOptions;
 use crate::jar_build::RunTestAction;
@@ -21,6 +25,8 @@ use crate::jar_build::engine::CompiledProjection;
 use crate::jar_build::engine::JunitAuthority;
 use crate::jar_build::engine::PreparedProjection;
 use crate::jar_build::engine::ProjectionOperation;
+use crate::jar_build::engine::preflight_named_jar_output_name;
+use crate::jar_build::engine::resolve_native_cache_path;
 use crate::source_projection::ProjectionName;
 use crate::source_projection::catalog_project_metadata::CatalogProjectMetadata;
 use crate::source_projection::core_catalog::CoreCatalog;
@@ -35,8 +41,8 @@ use facet::Facet;
 use figue as args;
 use std::cell::OnceCell;
 use std::collections::BTreeMap;
+use std::fs;
 use std::fs::OpenOptions;
-use std::fs::{self};
 use std::io::Write;
 #[cfg(windows)]
 use std::os::windows::ffi::OsStrExt;
@@ -49,7 +55,9 @@ use std::sync::Arc;
 use std::sync::OnceLock;
 use std::sync::atomic::AtomicUsize;
 use std::sync::atomic::Ordering;
+use std::thread;
 use std::time::Duration;
+use std::time::Instant;
 
 const SCHEMA: &str = "sfm:check_everything_native@2";
 
@@ -76,7 +84,7 @@ pub struct CheckEverythingArgs {
     /// Maximum number of independent projections building or testing at once in matrix mode.
     #[facet(default = 1, args::named)]
     pub build_workers: usize,
-    /// Explicit JUnit test selector for the optional junit stage.
+    /// Explicit `JUnit` test selector for the optional junit stage.
     #[facet(default, args::named)]
     pub junit_filter: Option<String>,
     /// Candidate JAR basename in each projection's build/libs. Release builds may reuse a verified match. Use --fresh to require an unused name.
@@ -91,10 +99,10 @@ pub struct CheckEverythingArgs {
     /// Minimum free bytes on the projection drive before a mutable stage.
     #[facet(default = 2_000_000_000, args::named)]
     pub min_free_bytes: u64,
-    /// Explicit native cache root for compile, package and GameTest stages.
+    /// Explicit native cache root for compile, package and `GameTest` stages.
     #[facet(default, args::named)]
     pub cache_root: Option<PathBuf>,
-    /// Explicit JDK home for compile, package and GameTest stages.
+    /// Explicit JDK home for compile, package and `GameTest` stages.
     #[facet(default, args::named)]
     pub java_home: Option<PathBuf>,
     /// Print the selected manifest without executing or writing receipts.
@@ -124,9 +132,11 @@ impl Stage {
             "jar" => Ok(Self::Jar),
             "junit" => Ok(Self::Junit),
             "headless" => Ok(Self::Headless),
-            _ => eyre::bail!(
-                "unknown stage {text:?}; use sync, check, compile, jar, junit, headless"
-            ),
+            _ => {
+                eyre::bail!(
+                    "unknown stage {text:?}; use sync, check, compile, jar, junit, headless"
+                );
+            }
         }
     }
     const fn label(self) -> &'static str {
@@ -347,7 +357,7 @@ impl CheckEverythingArgs {
         );
         let read_workers = self.read_workers.unwrap_or(homes.available_parallelism());
         ensure!(read_workers > 0, "--read-workers must be positive");
-        let started = std::time::Instant::now();
+        let started = Instant::now();
         ensure!(
             self.max_seconds
                 .is_none_or(|limit| mode == RunMode::Matrix && limit > 0),
@@ -417,12 +427,8 @@ impl CheckEverythingArgs {
             self.output_name.is_none() || stages.contains(&Stage::Jar),
             "--output-name requires the jar stage"
         );
-        crate::jar_build::engine::preflight_named_jar_output_name(self.output_name.as_deref())?;
-        let cache_root = crate::jar_build::engine::resolve_native_cache_path(
-            root,
-            None,
-            homes.available_cache_home(),
-        );
+        preflight_named_jar_output_name(self.output_name.as_deref())?;
+        let cache_root = resolve_native_cache_path(root, None, homes.available_cache_home());
         let state_root = cache_root.join("check-everything-native");
         ensure!(
             !self.check_all_projections
@@ -535,10 +541,7 @@ impl CheckEverythingArgs {
                         key,
                         Stage::Check,
                         "passed",
-                        &format!(
-                            "selected={}, omitted={}",
-                            counts.selected, counts.omitted
-                        ),
+                        &format!("selected={}, omitted={}", counts.selected, counts.omitted),
                         None,
                         Some(ctx.run_id.clone()),
                     ),
@@ -574,7 +577,7 @@ impl CheckEverythingArgs {
             // A build can enter Rayon itself. Dedicated lanes keep the bound on
             // live build contexts and JVMs even when a nested Rayon job yields.
             let next = AtomicUsize::new(0);
-            let mut indexed = std::thread::scope(|scope| -> Result<Vec<_>> {
+            let mut indexed = thread::scope(|scope| -> Result<Vec<_>> {
                 let mut lanes = Vec::new();
                 for _ in 0..build_workers {
                     lanes.push(scope.spawn(|| {
@@ -589,10 +592,16 @@ impl CheckEverythingArgs {
                 }
                 let mut completed = Vec::with_capacity(selected.len());
                 for lane in lanes {
-                    completed.extend(
-                        lane.join()
-                            .map_err(|_| eyre::eyre!("matrix worker panicked"))?,
-                    );
+                    completed.extend(lane.join().map_err(|payload| {
+                        let message = payload
+                            .downcast_ref::<String>()
+                            .map(String::as_str)
+                            .or_else(|| payload.downcast_ref::<&str>().copied());
+                        message.map_or_else(
+                            || eyre::eyre!("matrix worker panicked"),
+                            |message| eyre::eyre!("matrix worker panicked: {message}"),
+                        )
+                    })?);
                 }
                 Ok(completed)
             })?;
@@ -632,7 +641,7 @@ impl CheckEverythingArgs {
             .max_seconds
             .is_some_and(|limit| elapsed > Duration::from_secs(limit));
         let mut summary = Summary {
-            elapsed_ms: elapsed.as_millis() as u64,
+            elapsed_ms: u64::try_from(elapsed.as_millis()).unwrap_or(u64::MAX),
             max_seconds: self.max_seconds,
             time_limit_exceeded,
             jar_distance,
@@ -855,7 +864,7 @@ fn run_target_stages(
         }
         let result = first
             .take()
-            .expect("unconsumed first matrix stage")
+            .unwrap_or_else(|| Err(eyre::eyre!("missing first-stage admission for {key}")))
             .and_then(|started| execute_one(ctx, target, stage, cancellation, started, None));
         let row = finish_stage(key, stage, result, None);
         if stage == Stage::Compile && !is_success(&row) {
@@ -924,7 +933,7 @@ struct StartedStage {
     terminal: PathBuf,
     started: String,
     log_path: PathBuf,
-    log: std::fs::File,
+    log: fs::File,
     preflight: Result<()>,
 }
 
@@ -973,9 +982,9 @@ fn execute_one(
     compiled: Option<&mut CompiledProjection<'_, '_>>,
 ) -> Result<(PathBuf, Receipt)> {
     let key = target.key;
-    let _watchdog = crate::duration_watchdog::DurationWatchdogGuard::start(
+    let _watchdog = DurationWatchdogGuard::start(
         format!("matrix {} ({key})", stage.label()),
-        crate::duration_watchdog::expected_duration_for_stage(stage.label()),
+        expected_duration_for_stage(stage.label()),
     );
     let StartedStage {
         project,
@@ -1102,8 +1111,8 @@ fn build_options(ctx: &ContextState<'_>, key: &str) -> Result<BuildOptions> {
         allow_local_artifact_cache: false,
         artifact_sources: Vec::new(),
         require_portable_artifacts: false,
-        error_action: Default::default(),
-        parallelism: Default::default(),
+        error_action: ErrorAction::default(),
+        parallelism: Parallelism::default(),
         wait_for_build_lock: false,
         mode: BuildMode::Build,
     })
@@ -1119,10 +1128,6 @@ fn invoke_stage(
 ) -> Result<(CliOutput, Option<PathBuf>)> {
     let key = target.key;
     cancellation.bail_if_cancelled()?;
-    let selection = CoreProjectSelectionArgs {
-        repo_root: Some(ctx.catalog.repo_root.as_path().to_owned()),
-        projection: key.to_owned(),
-    };
     let mut native = |operation: ProjectionOperation<'_>, output_name: Option<&str>| match compiled
         .as_deref_mut()
     {
@@ -1131,7 +1136,7 @@ fn invoke_stage(
             .native(ctx, cancellation)?
             .invoke(operation, output_name, cancellation),
     };
-    let command = match stage {
+    match stage {
         Stage::Check => {
             let counts = ctx
                 .checks
@@ -1139,13 +1144,13 @@ fn invoke_stage(
                 .ok_or_else(|| eyre::eyre!("matrix result missing for {key}"))?
                 .as_ref()
                 .map_err(|error| eyre::eyre!("{error:#}"))?;
-            return Ok((
+            Ok((
                 CliOutput::facet(BTreeMap::from([
                     ("selected", counts.selected),
                     ("omitted", counts.omitted),
                 ])),
                 None,
-            ));
+            ))
         }
         Stage::Headless => {
             native(
@@ -1158,7 +1163,7 @@ fn invoke_stage(
                 ),
                 None,
             )?;
-            return Ok((CliOutput::facet("GameTest server passed"), None));
+            Ok((CliOutput::facet("GameTest server passed"), None))
         }
         Stage::Junit => {
             let filter = ctx.junit_filter.clone();
@@ -1172,7 +1177,7 @@ fn invoke_stage(
                 }),
                 None,
             )?;
-            return Ok((CliOutput::facet("JUnit passed"), None));
+            Ok((CliOutput::facet("JUnit passed"), None))
         }
         Stage::Compile if ctx.output_name.is_some() => {
             native(
@@ -1184,7 +1189,7 @@ fn invoke_stage(
                 }),
                 None,
             )?;
-            return Ok((CliOutput::facet("Compilation passed"), None));
+            Ok((CliOutput::facet("Compilation passed"), None))
         }
         Stage::Jar if ctx.output_name.is_some() => {
             let name = ctx
@@ -1198,8 +1203,26 @@ fn invoke_stage(
                 "candidate JAR missing after packaging: {}",
                 artifact.display()
             );
-            return Ok((CliOutput::facet("Candidate JAR built"), Some(artifact)));
+            Ok((CliOutput::facet("Candidate JAR built"), Some(artifact)))
         }
+        Stage::Sync | Stage::Compile | Stage::Jar => {
+            invoke_source_stage(ctx, project, stage, key, cancellation)
+        }
+    }
+}
+
+fn invoke_source_stage(
+    ctx: &ContextState<'_>,
+    project: &Path,
+    stage: Stage,
+    key: &str,
+    cancellation: &CancellationToken,
+) -> Result<(CliOutput, Option<PathBuf>)> {
+    let selection = CoreProjectSelectionArgs {
+        repo_root: Some(ctx.catalog.repo_root.as_path().to_owned()),
+        projection: key.to_owned(),
+    };
+    let command = match stage {
         Stage::Sync => CoreProjectCommand::Sync(selection),
         Stage::Compile | Stage::Jar => {
             let args = CoreProjectCompileArgs {
@@ -1230,6 +1253,7 @@ fn invoke_stage(
                 CoreProjectCommand::Jar(args)
             }
         }
+        Stage::Check | Stage::Junit | Stage::Headless => unreachable!("source stage dispatch"),
     };
     let output = CoreProjectArgs { command }.invoke_in(cancellation, project, ctx.homes)?;
     let artifact = if stage == Stage::Jar && output.exit_code() == 0 {
@@ -1240,7 +1264,7 @@ fn invoke_stage(
             generated_jars(&libs)?
         };
         let [jar] = jars.as_slice() else {
-            eyre::bail!("expected one generated JAR in {}", project.display())
+            eyre::bail!("expected one generated JAR in {}", project.display());
         };
         ensure!(jar.is_file(), "generated JAR is missing: {}", jar.display());
         Some(jar.clone())

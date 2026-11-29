@@ -38,9 +38,9 @@ pub use container_engine::ContainerEngine;
 pub use container_transport::ContainerTransport;
 pub use context_manifest::ContextManifest;
 pub(crate) use planner::execute;
+pub(crate) mod prebuilt_runtime;
 #[cfg(test)]
 mod profile_tests;
-pub(crate) mod prebuilt_runtime;
 #[cfg(test)]
 mod tests;
 

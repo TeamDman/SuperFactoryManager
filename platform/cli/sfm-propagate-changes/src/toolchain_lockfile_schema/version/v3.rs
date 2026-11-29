@@ -1,9 +1,9 @@
-use crate::toolchain_lockfile_schema::neoform::NeoformToolchain;
 use crate::jar_build::SourceBuildProvenance;
 use crate::jar_build::SourceGitProvenance;
 use crate::jar_build::hash::ContentHash;
 use crate::jar_build::json_path::JsonPath;
 use crate::paths;
+use crate::toolchain_lockfile_schema::neoform::NeoformToolchain;
 use facet::Facet;
 use std::cmp::Ordering;
 use std::collections::BTreeSet;
@@ -594,14 +594,18 @@ fn validate_component(
     }
     let has_bundle_scope = unique_scopes.contains(&DependencyScopeV3::Bundle);
     match (&component.declaration.bundle, has_bundle_scope) {
-        (None, true) => eyre::bail!(
-            "component `{}` has bundle scope but no bundle policy",
-            component.id
-        ),
-        (Some(_), false) => eyre::bail!(
-            "component `{}` has bundle policy without bundle scope",
-            component.id
-        ),
+        (None, true) => {
+            eyre::bail!(
+                "component `{}` has bundle scope but no bundle policy",
+                component.id
+            );
+        }
+        (Some(_), false) => {
+            eyre::bail!(
+                "component `{}` has bundle policy without bundle scope",
+                component.id
+            );
+        }
         _ => {}
     }
 
@@ -748,7 +752,9 @@ fn coordinate_version(coordinate: &str) -> eyre::Result<&str> {
     let parts = notation.split(':').collect::<Vec<_>>();
     match parts.as_slice() {
         [_, _, version] | [_, _, version, _] if !version.is_empty() => Ok(version),
-        _ => eyre::bail!("invalid resolved Maven coordinate `{coordinate}`"),
+        _ => {
+            eyre::bail!("invalid resolved Maven coordinate `{coordinate}`");
+        }
     }
 }
 
@@ -762,7 +768,9 @@ fn nested_jar_path(coordinate: &str) -> eyre::Result<String> {
         [_, artifact, version, classifier] => {
             format!("{artifact}-{version}-{classifier}.{extension}")
         }
-        _ => eyre::bail!("invalid resolved Maven coordinate `{coordinate}`"),
+        _ => {
+            eyre::bail!("invalid resolved Maven coordinate `{coordinate}`");
+        }
     };
     Ok(format!("META-INF/jarjar/{file_name}"))
 }
@@ -975,9 +983,11 @@ impl PlatformPipelineSourceProviderV3 {
                     "catalog platform source tree must live in the selected shared cache"
                 );
             }
-            _ => eyre::bail!(
-                "catalog platform source requires projection and exactly one source identity"
-            ),
+            _ => {
+                eyre::bail!(
+                    "catalog platform source requires projection and exactly one source identity"
+                );
+            }
         }
         Ok(())
     }
@@ -1054,7 +1064,6 @@ fn portable_paths_equal(left: &Path, right: &Path) -> bool {
 mod tests {
     use super::*;
     use crate::jar_build::hash::ContentHashAlgorithm;
-    use crate::toolchain_lockfile_schema::api::ToolchainLockfileDocument;
     use crate::toolchain_lockfile_schema::api::parse_document;
 
     fn hash(seed: u8) -> ContentHash {

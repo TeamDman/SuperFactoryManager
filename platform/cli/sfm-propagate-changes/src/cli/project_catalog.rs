@@ -35,9 +35,11 @@ impl ProjectCatalogArgs {
             "test" => SourceCatalogCategory::Test,
             "game-test" => SourceCatalogCategory::GameTest,
             "puppet" => SourceCatalogCategory::Puppet,
-            other => eyre::bail!(
-                "Unknown project catalog category `{other}`; expected test, game-test, or puppet"
-            ),
+            other => {
+                eyre::bail!(
+                    "Unknown project catalog category `{other}`; expected test, game-test, or puppet"
+                );
+            }
         };
         let project_root = if self.project_root.is_absolute() {
             self.project_root

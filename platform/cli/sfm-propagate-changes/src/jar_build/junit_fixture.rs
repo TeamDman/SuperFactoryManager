@@ -1,6 +1,7 @@
 //! Owned data layout for historical `JUnit` filesystem fixtures.
 //! Selected source bytes remain test data, never new product dependencies.
 use super::BuildPlan;
+use crate::jar_build::build_snapshot_receipt::open_read;
 use crate::cancellation::CancellationToken;
 use crate::jar_build::build_snapshot_receipt::checked_descendant;
 use crate::jar_build::build_snapshot_receipt::ensure_owned_directory;
@@ -75,14 +76,14 @@ impl FixtureObservation {
         Ok(())
     }
 
-    fn read(&mut self, file: fs::File) -> Result<Vec<u8>> {
+    fn read(file: &fs::File) -> Result<Vec<u8>> {
         let metadata = file.metadata()?;
         ensure!(
             metadata.is_file() && !is_reparse(&metadata) && metadata.len() <= MAX_FILE,
             "JUnit fixture input is not a bounded regular file"
         );
         let mut bytes = Vec::with_capacity(usize::try_from(metadata.len())?);
-        (&file).take(MAX_FILE + 1).read_to_end(&mut bytes)?;
+        file.take(MAX_FILE + 1).read_to_end(&mut bytes)?;
         ensure!(
             bytes.len() as u64 == metadata.len(),
             "JUnit fixture file changed while being read"
@@ -104,7 +105,7 @@ impl FixtureObservation {
             );
             for parent in path.ancestors().skip(1) {
                 match fs::symlink_metadata(parent) {
-                    Err(error) if error.kind() == ErrorKind::NotFound => continue,
+                    Err(error) if error.kind() == ErrorKind::NotFound => {},
                     result => {
                         result?;
                         checked_directory(parent)?;
@@ -248,11 +249,7 @@ impl Snapshot {
                     metadata.is_file(),
                     "JUnit fixture source is not a regular file"
                 );
-                let bytes =
-                    self.sources
-                        .read(crate::jar_build::build_snapshot_receipt::open_read(
-                            entry.path(),
-                        )?)?;
+                let bytes = FixtureObservation::read(&open_read(entry.path())?)?;
                 self.file(&relative, bytes)?;
             }
         }
@@ -582,7 +579,7 @@ fn verify(
     {
         observation.ancestors.prepare(&root, MANIFEST)?;
         observation.trees.push(source_projection::release_input_observation::ReleaseInputObservation::begin_held_output_tree(&root)?);
-    }
+    };
     #[cfg(target_os = "linux")]
     observation.observe_tree(&root)?;
     let mut saw_manifest = false;
@@ -624,7 +621,7 @@ fn verify(
                 "JUnit fixture manifest is not a regular file"
             );
             ensure!(
-                observation.read(super::project_compilation_cache::open_read(entry.path())?)?
+                FixtureObservation::read(&super::project_compilation_cache::open_read(entry.path())?)?
                     == text.as_bytes(),
                 "JUnit fixture manifest changed"
             );
@@ -635,7 +632,7 @@ fn verify(
                 .get(&relative)
                 .ok_or_else(|| eyre::eyre!("JUnit fixture contains an unexpected file"))?;
             let bytes =
-                observation.read(super::project_compilation_cache::open_read(entry.path())?)?;
+                FixtureObservation::read(&super::project_compilation_cache::open_read(entry.path())?)?;
             ensure!(
                 bytes.len() as u64 == expected.bytes && sha256(&bytes) == expected.sha256,
                 "JUnit fixture output bytes changed"

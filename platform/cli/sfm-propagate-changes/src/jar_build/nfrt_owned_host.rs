@@ -307,7 +307,7 @@ pub(crate) fn with_owned_compiler_inputs<T>(
                             eprintln!("Owned NFRT host active: {}s", started.elapsed().as_secs());
                         }
                         Err(mpsc::RecvTimeoutError::Disconnected) => {
-                            eyre::bail!("Owned host pipe closed before completion")
+                            eyre::bail!("Owned host pipe closed before completion");
                         }
                     }
                 };
@@ -334,7 +334,7 @@ pub(crate) fn with_owned_compiler_inputs<T>(
                     return Ok(());
                 }
             }
-            eyre::bail!("Owned host exceeded request bound")
+            eyre::bail!("Owned host exceeded request bound");
         })();
         drop(writer);
         drop(receiver);
@@ -348,7 +348,7 @@ pub(crate) fn with_owned_compiler_inputs<T>(
     let export_root = prepared
         .host
         .value("SFM_AGENT_DERIVED_EXPORT_ROOT")
-        .map(std::path::PathBuf::from);
+        .map(PathBuf::from);
     let export_key = if export_root.is_none() || profile_key.is_some() {
         profile_key
     } else {

@@ -54,7 +54,7 @@ fn invoke_projection_operation(
         eyre::bail!("projection operation requires projection selection");
     };
     let label = match projections.as_slice() {
-        [] => eyre::bail!("specify at least one projection"),
+        [] => { eyre::bail!("specify at least one projection"); },
         [projection] => projection.as_str(),
         _ => "multiple projections",
     };
@@ -365,7 +365,7 @@ fn prepare_projection_planning(
                     target.receipt.java_major,
                 )?
             } else {
-                eyre::bail!("selected projection has no checked Java toolchain requirement")
+                eyre::bail!("selected projection has no checked Java toolchain requirement");
             };
             if let Some(selected) = select_named_pinned_sdk(
                 &options.host,

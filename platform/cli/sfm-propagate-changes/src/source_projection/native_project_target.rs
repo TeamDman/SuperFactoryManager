@@ -7,9 +7,9 @@
 //! release check-only policy and guarded development preparation; do not copy
 //! that policy here or disguise a projection as a Git branch.
 
-use super::checked_path::checked_directory;
 use super::catalog_owned_project::CatalogOwnedProject;
 use super::catalog_owned_project::collect_catalog_project;
+use super::checked_path::checked_directory;
 use super::projection_environment::ProjectionEnvironment;
 use super::projection_name::ProjectionName;
 use super::provenance::sha256;
@@ -46,9 +46,11 @@ pub(crate) fn development_forge_loader(target: &str, minecraft: &str) -> Result<
     match target {
         "1.19.2" | "1.19.4" | "1.20" => Ok("forge"),
         "1.20.1" => Ok("neoforge"),
-        _ => eyre::bail!(
-            "development native admission requires a captured Forge-family target: 1.19.2, 1.19.4, 1.20 or 1.20.1"
-        ),
+        _ => {
+            eyre::bail!(
+                "development native admission requires a captured Forge-family target: 1.19.2, 1.19.4, 1.20 or 1.20.1"
+            );
+        }
     }
 }
 
@@ -60,7 +62,9 @@ pub(crate) fn development_native_loader(target: &str, minecraft: &str) -> Result
     let expected = match target {
         "1.20.2" | "1.20.3" | "1.20.4" | "1.21.1" | "26.1.2" => target,
         "1.21.0" => "1.21",
-        _ => eyre::bail!("development target has no captured native adapter"),
+        _ => {
+            eyre::bail!("development target has no captured native adapter");
+        }
     };
     ensure!(
         cfg!(any(windows, target_os = "linux")) && minecraft == expected,
@@ -81,7 +85,9 @@ pub(crate) fn native_tool_java_major(
         "1.19.2" | "1.19.4" | "1.20" | "1.20.1" | "1.20.2" | "1.20.3" | "1.20.4" => 17,
         "1.21.0" | "1.21.1" => 21,
         "26.1.2" => 25,
-        _ => eyre::bail!("development target has no captured native tool JVM"),
+        _ => {
+            eyre::bail!("development target has no captured native tool JVM");
+        }
     };
     ensure!(
         compiler_major == expected_compiler,
@@ -411,7 +417,9 @@ fn validate_platform_inputs(
                         format!("{}-{neo_version}", identity.minecraft_version)
                     }
                     ("net.neoforged", "neoforge") => neo_version.to_owned(),
-                    _ => eyre::bail!("native loader coordinate is not a supported platform"),
+                    _ => {
+                        eyre::bail!("native loader coordinate is not a supported platform");
+                    }
                 };
                 ensure!(
                     parts[2] == expected,
@@ -864,7 +872,10 @@ mod tests {
             }
             assert_ne!(changed.cache_identity().unwrap(), original);
         }
-        assert_eq!(target.cache_dir, target.minecraft_dir.join("build/sfm-native"));
+        assert_eq!(
+            target.cache_dir,
+            target.minecraft_dir.join("build/sfm-native")
+        );
     }
 
     #[cfg(unix)]

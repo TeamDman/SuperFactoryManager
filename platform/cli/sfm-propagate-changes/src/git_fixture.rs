@@ -10,7 +10,7 @@ pub fn init(root: &Path) {
     gix::init(root).expect("initialize fixture repository");
 }
 
-fn open(root: &Path) -> gix::Repository {
+pub(super) fn open(root: &Path) -> gix::Repository {
     gix::open_opts(
         root,
         gix::open::Options::isolated().config_overrides([
@@ -154,14 +154,6 @@ fn file_kind(path: &Path) -> EntryKind {
     EntryKind::Blob
 }
 
-pub fn stage_object(root: &Path, path: &str, kind: EntryKind, oid: ObjectId) {
-    let repo = open(root);
-    let mut editor = index_tree(&repo);
-    editor.upsert(path, kind, oid).unwrap();
-    let tree = editor.write().unwrap().detach();
-    write_index(&repo, tree);
-}
-
 pub fn commit(root: &Path, message: &str) -> String {
     let repo = open(root);
     let tree = index_tree(&repo).write().unwrap().detach();
@@ -192,52 +184,6 @@ pub fn point_ref(root: &Path, name: &str, oid: &str) {
             "fixture reference",
         )
         .unwrap();
-}
-
-pub fn annotated_tag(root: &Path, name: &str, target: &str, message: &str) {
-    open(root)
-        .tag(
-            name,
-            ObjectId::from_hex(target.as_bytes()).unwrap(),
-            gix::objs::Kind::Commit,
-            Some(signature()),
-            message,
-            PreviousValue::MustNotExist,
-        )
-        .unwrap();
-}
-
-pub fn reference(root: &Path, name: &str) -> String {
-    open(root).find_reference(name).unwrap().id().to_string()
-}
-
-pub fn clean(root: &Path) -> bool {
-    let repo = open(root);
-    repo.status(gix::progress::Discard)
-        .unwrap()
-        .into_iter([])
-        .unwrap()
-        .next()
-        .transpose()
-        .unwrap()
-        .is_none()
-}
-
-pub fn set_index_flag(root: &Path, path: &str, flag: gix::index::entry::Flags, enabled: bool) {
-    let mut index = open(root).open_index().unwrap();
-    let entry = index
-        .entry_mut_by_path_and_stage(
-            path.as_bytes().as_bstr(),
-            gix::index::entry::Stage::Unconflicted,
-        )
-        .unwrap();
-    use gix::index::entry::Flags;
-    entry.flags.set(flag, enabled);
-    let extended = entry
-        .flags
-        .intersects(Flags::SKIP_WORKTREE | Flags::INTENT_TO_ADD);
-    entry.flags.set(Flags::EXTENDED, extended);
-    index.write(Default::default()).unwrap();
 }
 
 pub fn object_at(root: &Path, commit: &str, path: &str) -> ObjectId {

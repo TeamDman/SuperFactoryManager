@@ -64,9 +64,11 @@ impl FromStr for ClientTitleScreen {
                 Ok(Self::InputDiag)
             }
             "draw-canvas" | "draw_canvas" | "draw" | "canvas" => Ok(Self::DrawCanvas),
-            _ => eyre::bail!(
-                "Invalid --title-screen '{input}'. Expected 'text-editor', 'input-diag', or 'draw-canvas'."
-            ),
+            _ => {
+                eyre::bail!(
+                    "Invalid --title-screen '{input}'. Expected 'text-editor', 'input-diag', or 'draw-canvas'."
+                );
+            }
         }
     }
 }

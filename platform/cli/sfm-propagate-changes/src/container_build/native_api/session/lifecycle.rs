@@ -25,6 +25,7 @@ use super::url;
 use super::write_new;
 use crate::container_build::SessionStartRequest;
 use crate::container_build::SessionStopRequest;
+use crate::container_build::prebuilt_runtime::ENTRYPOINT;
 use crate::source_projection;
 use std::collections::BTreeMap;
 use std::fs::create_dir;
@@ -53,8 +54,7 @@ pub(super) async fn start(
         "session requires an existing local Linux/amd64 image"
     );
     eyre::ensure!(
-        image.config.entrypoint.as_deref()
-            == Some(crate::container_build::prebuilt_runtime::ENTRYPOINT.map(str::to_owned).as_slice())
+        image.config.entrypoint.as_deref() == Some(ENTRYPOINT.map(str::to_owned).as_slice())
             && image.config.command.as_deref()
                 == Some(&[request.projection.clone(), "sfm:move_1_stack_direct".into()])
             && image.config.user.as_deref() == Some("10001:10001"),

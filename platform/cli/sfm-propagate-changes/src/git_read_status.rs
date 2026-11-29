@@ -1,7 +1,11 @@
 use crate::release_review_git::GitPath;
 use crate::release_review_git::WorkingTreeChange;
 use crate::release_review_git::path_witness;
+use gix::diff::Rewrites;
 use gix::diff::index::ChangeRef;
+use gix::dir::entry::Kind;
+use gix::dir::entry::Status;
+use gix::progress::Discard;
 use gix::status::Item;
 use gix::status::UntrackedFiles;
 use gix::status::index_worktree::Item as WorktreeItem;
@@ -25,7 +29,7 @@ pub(crate) fn working_tree_status(
         untracked,
         &[],
         evidence_paths,
-        Arc::default(),
+        &Arc::default(),
         (100_000, usize::MAX),
         false,
     )
@@ -35,7 +39,7 @@ pub(crate) fn working_tree_status_interruptible(
     repo: &gix::Repository,
     untracked: UntrackedFiles,
     literal_paths: &[String],
-    interrupt: Arc<AtomicBool>,
+    interrupt: &Arc<AtomicBool>,
     max_records: usize,
     max_path_bytes: usize,
     ignore_submodules: bool,
@@ -69,12 +73,109 @@ impl Default for StatusColumns {
     }
 }
 
+type StatusRecords = BTreeMap<(Vec<u8>, bool), StatusColumns>;
+
+fn record_status(records: &mut StatusRecords, path: Vec<u8>, item: Item) -> eyre::Result<()> {
+    match item {
+        Item::TreeIndex(change) => {
+            let columns = records.entry((path, false)).or_default();
+            if columns.preserve_index_status {
+                return Ok(());
+            }
+            columns.index = match change {
+                ChangeRef::Addition { .. } => 'A',
+                ChangeRef::Deletion { .. } => 'D',
+                ChangeRef::Modification {
+                    previous_entry_mode,
+                    entry_mode,
+                    ..
+                } => {
+                    if (previous_entry_mode.bits() ^ entry_mode.bits()) & 0o170_000 == 0 {
+                        'M'
+                    } else {
+                        'T'
+                    }
+                }
+                ChangeRef::Rewrite {
+                    source_location,
+                    copy,
+                    ..
+                } => {
+                    columns.previous = Some(source_location.to_vec());
+                    if copy { 'C' } else { 'R' }
+                }
+            };
+        }
+        Item::IndexWorktree(change) => {
+            let Some(summary) = change.summary() else {
+                return Ok(());
+            };
+            if let WorktreeItem::DirectoryContents { entry, .. } = &change {
+                if entry.status != Status::Untracked {
+                    return Ok(());
+                }
+                let mut path = path;
+                if entry.disk_kind == Some(Kind::Directory) {
+                    path.push(b'/');
+                }
+                records.insert(
+                    (path, true),
+                    StatusColumns {
+                        index: '?',
+                        worktree: '?',
+                        ..StatusColumns::default()
+                    },
+                );
+            } else {
+                let columns = records.entry((path, false)).or_default();
+                if let WorktreeItem::Modification {
+                    status: EntryStatus::Conflict { summary, .. },
+                    ..
+                } = change
+                {
+                    (columns.index, columns.worktree) = match summary {
+                        Conflict::BothDeleted => ('D', 'D'),
+                        Conflict::AddedByUs => ('A', 'U'),
+                        Conflict::DeletedByThem => ('U', 'D'),
+                        Conflict::AddedByThem => ('U', 'A'),
+                        Conflict::DeletedByUs => ('D', 'U'),
+                        Conflict::BothAdded => ('A', 'A'),
+                        Conflict::BothModified => ('U', 'U'),
+                    };
+                    columns.preserve_index_status = true;
+                    columns.previous = None;
+                } else {
+                    columns.worktree = match summary {
+                        Summary::Removed => 'D',
+                        Summary::Modified => 'M',
+                        Summary::TypeChange => 'T',
+                        Summary::Added | Summary::IntentToAdd => 'A',
+                        Summary::Renamed => 'R',
+                        Summary::Copied => 'C',
+                        Summary::Conflict => {
+                            return Err(eyre::eyre!("missing Git conflict stages"));
+                        }
+                    };
+                    if let WorktreeItem::Rewrite { source, .. } = change {
+                        columns.previous = Some(source.rela_path().to_vec());
+                    }
+                    if summary == Summary::IntentToAdd {
+                        columns.index = ' ';
+                        columns.preserve_index_status = true;
+                    }
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
 fn collect_status(
     repo: &gix::Repository,
     untracked: UntrackedFiles,
     literal_paths: &[String],
     evidence_paths: &[String],
-    interrupt: Arc<AtomicBool>,
+    interrupt: &Arc<AtomicBool>,
     limits: (usize, usize),
     ignore_submodules: bool,
 ) -> eyre::Result<Vec<WorkingTreeChange>> {
@@ -82,10 +183,10 @@ fn collect_status(
     let patterns = literal_paths
         .iter()
         .map(|p| format!(":(top,literal){p}").into());
-    let mut records = BTreeMap::<(Vec<u8>, bool), StatusColumns>::new();
+    let mut records = StatusRecords::new();
     let mut bytes = 0usize;
     super::validate_index_length(repo)?;
-    let mut platform = repo.status(gix::progress::Discard)?;
+    let mut platform = repo.status(Discard)?;
     if ignore_submodules {
         platform = platform.index_worktree_submodules(None);
     }
@@ -93,9 +194,9 @@ fn collect_status(
     let iter = platform
         .index_worktree_options_mut(|options| options.thread_limit = Some(1))
         .untracked_files(untracked)
-        .tree_index_track_renames(TrackRenames::Given(Default::default()))
+        .tree_index_track_renames(TrackRenames::Given(Rewrites::default()))
         .index_worktree_rewrites(None)
-        .should_interrupt_owned(Arc::clone(&interrupt))
+        .should_interrupt_owned(Arc::clone(interrupt))
         .into_iter(patterns)?;
     for item in iter {
         eyre::ensure!(
@@ -118,97 +219,7 @@ fn collect_status(
             bytes <= limits.1,
             "working tree status exceeds path byte limit"
         );
-        match item {
-            Item::TreeIndex(change) => {
-                let columns = records.entry((path, false)).or_default();
-                if columns.preserve_index_status {
-                    continue;
-                }
-                columns.index = match change {
-                    ChangeRef::Addition { .. } => 'A',
-                    ChangeRef::Deletion { .. } => 'D',
-                    ChangeRef::Modification {
-                        previous_entry_mode,
-                        entry_mode,
-                        ..
-                    } => {
-                        if (previous_entry_mode.bits() ^ entry_mode.bits()) & 0o170000 == 0 {
-                            'M'
-                        } else {
-                            'T'
-                        }
-                    }
-                    ChangeRef::Rewrite {
-                        source_location,
-                        copy,
-                        ..
-                    } => {
-                        columns.previous = Some(source_location.to_vec());
-                        if copy { 'C' } else { 'R' }
-                    }
-                };
-            }
-            Item::IndexWorktree(change) => {
-                let Some(summary) = change.summary() else {
-                    continue;
-                };
-                if let WorktreeItem::DirectoryContents { entry, .. } = &change {
-                    if entry.status != gix::dir::entry::Status::Untracked {
-                        continue;
-                    }
-                    let mut path = path;
-                    if entry.disk_kind == Some(gix::dir::entry::Kind::Directory) {
-                        path.push(b'/');
-                    }
-                    records.insert(
-                        (path, true),
-                        StatusColumns {
-                            index: '?',
-                            worktree: '?',
-                            ..Default::default()
-                        },
-                    );
-                } else {
-                    let columns = records.entry((path, false)).or_default();
-                    if let WorktreeItem::Modification {
-                        status: EntryStatus::Conflict { summary, .. },
-                        ..
-                    } = change
-                    {
-                        (columns.index, columns.worktree) = match summary {
-                            Conflict::BothDeleted => ('D', 'D'),
-                            Conflict::AddedByUs => ('A', 'U'),
-                            Conflict::DeletedByThem => ('U', 'D'),
-                            Conflict::AddedByThem => ('U', 'A'),
-                            Conflict::DeletedByUs => ('D', 'U'),
-                            Conflict::BothAdded => ('A', 'A'),
-                            Conflict::BothModified => ('U', 'U'),
-                        };
-                        columns.preserve_index_status = true;
-                        columns.previous = None;
-                    } else {
-                        columns.worktree = match summary {
-                            Summary::Removed => 'D',
-                            Summary::Modified => 'M',
-                            Summary::TypeChange => 'T',
-                            Summary::Added | Summary::IntentToAdd => 'A',
-                            Summary::Renamed => 'R',
-                            Summary::Copied => 'C',
-                            Summary::Conflict => {
-                                return Err(eyre::eyre!("missing Git conflict stages"));
-                            }
-                        };
-                        if let WorktreeItem::Rewrite { source, .. } = change {
-                            columns.previous = Some(source.rela_path().to_vec());
-                        }
-                        if summary == Summary::IntentToAdd {
-                            columns.index = ' ';
-                            columns.preserve_index_status = true;
-                        }
-                    }
-                }
-            }
-        }
+        record_status(&mut records, path, item)?;
         eyre::ensure!(
             records.len() <= limits.0,
             "working tree status exceeds {} paths",
@@ -294,7 +305,7 @@ mod tests {
             &repo,
             UntrackedFiles::Files,
             &[],
-            Arc::default(),
+            &Arc::default(),
             1,
             1000,
             false,

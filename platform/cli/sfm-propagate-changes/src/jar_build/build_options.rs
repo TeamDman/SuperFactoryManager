@@ -72,7 +72,7 @@ impl BuildOptions {
         match &self.selection {
             BuildSelection::Worktree(query) => Ok(query),
             BuildSelection::Projection { .. } => {
-                eyre::bail!("projection cannot be resolved as a Git branch")
+                eyre::bail!("projection cannot be resolved as a Git branch");
             }
         }
     }

@@ -184,12 +184,16 @@ fn selected_add_source(args: &DependencyAddArgs) -> eyre::Result<DependencyAddSo
     ) {
         (Some(_), None, None) => Ok(DependencyAddSource::Maven),
         (None, Some(project), Some(file)) => Ok(DependencyAddSource::Curseforge { project, file }),
-        (None, None, None) => eyre::bail!(
-            "Specify either --maven or both --curseforge-project and --curseforge-file."
-        ),
-        _ => eyre::bail!(
-            "Use exactly one source: --maven or both --curseforge-project and --curseforge-file."
-        ),
+        (None, None, None) => {
+            eyre::bail!(
+                "Specify either --maven or both --curseforge-project and --curseforge-file."
+            );
+        }
+        _ => {
+            eyre::bail!(
+                "Use exactly one source: --maven or both --curseforge-project and --curseforge-file."
+            );
+        }
     }
 }
 
@@ -745,7 +749,9 @@ fn curseforge_target_context(
     let loader = match inventory.lockfile.platform.loader_dependency.as_str() {
         "forge" => CurseforgeModLoader::Forge,
         "neoforge" => CurseforgeModLoader::Neoforge,
-        loader => eyre::bail!("Unsupported CurseForge loader '{loader}'."),
+        loader => {
+            eyre::bail!("Unsupported CurseForge loader '{loader}'.");
+        }
     };
     Ok((acquisition.requested_version.clone(), loader))
 }
@@ -820,7 +826,7 @@ fn resolve_artifact(
         "Could not resolve '{}'. Tried:\n{}",
         coordinate.canonical,
         attempted.join("\n")
-    )
+    );
 }
 
 fn repository_candidates<'a>(
@@ -924,7 +930,9 @@ impl MavenCoordinate {
             [group, artifact, version, classifier] => {
                 (*group, *artifact, *version, Some((*classifier).to_owned()))
             }
-            _ => eyre::bail!("Invalid Maven coordinate '{input}'."),
+            _ => {
+                eyre::bail!("Invalid Maven coordinate '{input}'.");
+            }
         };
         if [group, artifact, version, extension]
             .iter()

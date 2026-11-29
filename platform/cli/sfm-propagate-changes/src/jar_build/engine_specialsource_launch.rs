@@ -1,13 +1,21 @@
 // Reviewed adapter for four original named Compile dependency-remap recipes.
 // This is not a general Java cwd rewrite or an OS network sandbox.
 
+#[cfg(test)]
 const SPECIALSOURCE_RELEASE_1192_KEY: &str = "sfm-4.34.0/mc-1.19.2";
+#[cfg(test)]
 const SPECIALSOURCE_RELEASE_1192_RECIPE: &str = "sfm:released-native-inputs/4.34.0/1.19.2@1";
+#[cfg(test)]
 const SPECIALSOURCE_RELEASE_1194_KEY: &str = "sfm-4.34.0/mc-1.19.4";
+#[cfg(test)]
 const SPECIALSOURCE_RELEASE_1194_RECIPE: &str = "sfm:released-native-inputs/4.34.0/1.19.4@1";
+#[cfg(test)]
 const SPECIALSOURCE_RELEASE_120_KEY: &str = "sfm-4.34.0/mc-1.20";
+#[cfg(test)]
 const SPECIALSOURCE_RELEASE_120_RECIPE: &str = "sfm:released-native-inputs/4.34.0/1.20@1";
+#[cfg(test)]
 const SPECIALSOURCE_RELEASE_1201_KEY: &str = "sfm-4.34.0/mc-1.20.1";
+#[cfg(test)]
 const SPECIALSOURCE_RELEASE_1201_RECIPE: &str = "sfm:released-native-inputs/4.34.0/1.20.1@1";
 // The release recipe selects this shaded CLI. Its lock supplies the artifact checksum.
 const SPECIALSOURCE_REVIEWED_COORDINATE: &str = "net.md-5:SpecialSource:1.11.0:shaded";
@@ -17,6 +25,7 @@ const SPECIALSOURCE_LOCAL_FILE_LIMIT: u64 = 512 * 1024 * 1024;
 const SPECIALSOURCE_JVM_OVERRIDE_NAMES: [&str; 3] =
     ["JAVA_TOOL_OPTIONS", "JDK_JAVA_OPTIONS", "_JAVA_OPTIONS"];
 
+#[cfg(test)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 struct ReviewedSpecialSourceRecipe {
     projection_key: &'static str,
@@ -25,6 +34,7 @@ struct ReviewedSpecialSourceRecipe {
     failure_context: &'static str,
 }
 
+#[cfg(test)]
 impl ReviewedSpecialSourceRecipe {
     fn loader_kind(self) -> LoaderToolchainKind {
         if self.projection_key == SPECIALSOURCE_RELEASE_1201_KEY {
@@ -42,6 +52,7 @@ impl ReviewedSpecialSourceRecipe {
     }
 }
 
+#[cfg(test)]
 fn reviewed_specialsource_recipe(key: &str) -> Option<ReviewedSpecialSourceRecipe> {
     match key {
         SPECIALSOURCE_RELEASE_1192_KEY => Some(ReviewedSpecialSourceRecipe {
@@ -72,6 +83,7 @@ fn reviewed_specialsource_recipe(key: &str) -> Option<ReviewedSpecialSourceRecip
     }
 }
 
+#[cfg(test)]
 fn reviewed_specialsource_project_recipe(
     ownership: &source_projection::catalog_owned_project::CatalogOwnedProjectReceipt,
 ) -> Option<ReviewedSpecialSourceRecipe> {
@@ -92,6 +104,7 @@ fn reviewed_specialsource_project_recipe(
     reviewed_specialsource_recipe(key)
 }
 
+#[cfg(test)]
 fn require_reviewed_specialsource_identity(
     recipe: ReviewedSpecialSourceRecipe,
     ownership: &source_projection::catalog_owned_project::CatalogOwnedProjectReceipt,
@@ -390,6 +403,7 @@ struct SpecialSourceLaunchReceipt {
 }
 
 impl SpecialSourceLaunchReceipt {
+    #[cfg(test)]
     fn spawn_event(&self, report: &ProcessSpawnReport) -> Self {
         let mut receipt = self.clone();
         if report.child_pid.is_some() {
@@ -405,6 +419,7 @@ impl SpecialSourceLaunchReceipt {
         receipt
     }
 
+    #[cfg(test)]
     fn persist(&self) -> eyre::Result<PathBuf> {
         let bytes = facet_json::to_string_pretty(self)?;
         // tempfile::keep uses a direct Win32 attribute call; retain the
@@ -425,13 +440,6 @@ impl SpecialSourceLaunchReceipt {
         Ok(path)
     }
 
-    fn persist_secondary(&self) -> Option<eyre::Report> {
-        self.persist().err().inspect(|error| {
-            tracing::error!(phase = %self.phase, raw_os_error = self.raw_os_error,
-                child_pid = self.child_pid, scratch = %self.launch_cwd,
-                error = %error, "specialsource_launch_receipt_write_failed");
-        })
-    }
 }
 
 /// A private fresh remap destination anchored to its retained new-generation
@@ -476,18 +484,9 @@ impl OwnedDependencyRemapOutput<'_> {
             match self.unavailable {}
         }
     }
-    fn root(&self) -> &Path {
-        #[cfg(target_os = "linux")]
-        {
-            &self.directory.path
-        }
-        #[cfg(not(target_os = "linux"))]
-        {
-            match self.unavailable {}
-        }
-    }
 }
 
+#[derive(Clone, Copy)]
 enum SpecialSourceOutput<'a> {
     Direct(&'a Path),
     Pending(&'a PendingDependencyJar<'a>),
@@ -516,7 +515,6 @@ impl ExecutionContext<'_> {
 
     #[expect(
         clippy::too_many_arguments,
-        clippy::too_many_lines,
         reason = "Keep the original exact recipe/launch receipt and the typed owned destination in one admission lifecycle."
     )]
     fn run_dependency_specialsource_selected(

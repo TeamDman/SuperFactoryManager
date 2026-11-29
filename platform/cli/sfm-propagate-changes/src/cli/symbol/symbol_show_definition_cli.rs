@@ -59,10 +59,6 @@ impl SymbolShowDefinitionArgs {
     ///
     /// Returns an error when selector parsing, workspace resolution, parsing,
     /// or indexing fails.
-    #[expect(
-        clippy::too_many_lines,
-        reason = "selector and location queries share a fail-closed generated-project workspace"
-    )]
     pub fn invoke_in(
         self,
         host: &MinecraftToolchainEnvironment,
@@ -93,45 +89,23 @@ impl SymbolShowDefinitionArgs {
         let resolved = self
             .workspace
             .resolve(host, invocation_dir, app_home, cache_home)?;
-        let project_diagnostics = super::project_jdk_diagnostics(&resolved);
         let workspace = &resolved.workspace;
         match input {
-            SymbolShowDefinitionInput::Selector(selector) => {
-                let result = super::build_query_index(
-                    host,
-                    &resolved,
-                    false,
-                    super::DependencySymbolQuery::Definition(&selector),
-                    cancellation_token,
-                    app_home,
-                    legacy_definition_pipeline,
-                )?;
-                let mut report = result.index.definition(&selector);
-                if let Some(dependency_index) = result.dependency_index {
-                    report = report.with_dependency_index(dependency_index);
-                }
-                super::append_project_jdk_diagnostics(&mut report.diagnostics, project_diagnostics);
-                super::append_project_jdk_diagnostics(
-                    &mut report.diagnostics,
-                    result.project_diagnostics,
-                );
-                let exit_code = if result.project_incomplete {
-                    5
-                } else {
-                    report.status()
-                };
-                Ok(CliOutput::facet_with_csv_and_status(
-                    report,
-                    SymbolDefinitionOutput::to_csv,
-                    exit_code,
-                ))
-            }
+            SymbolShowDefinitionInput::Selector(selector) => query_definition_selector(
+                host,
+                &resolved,
+                &selector,
+                cancellation_token,
+                app_home,
+                legacy_definition_pipeline,
+            ),
             SymbolShowDefinitionInput::Location {
                 source_path,
                 source_root_id,
                 line,
                 column,
             } => {
+                let project_diagnostics = super::project_jdk_diagnostics(&resolved);
                 let source_file = workspace
                     .source_file_at(source_root_id.as_deref(), &source_path)?
                     .clone();
@@ -342,4 +316,40 @@ mod tests {
         ]);
         let _ = zero.input().expect_err("zero line must fail");
     }
+}
+
+fn query_definition_selector(
+    host: &MinecraftToolchainEnvironment,
+    resolved: &super::ResolvedSymbolQueryWorkspace,
+    selector: &JavaSymbolSelector,
+    cancellation_token: &CancellationToken,
+    app_home: &AppHome,
+    legacy_definition_pipeline: bool,
+) -> eyre::Result<CliOutput> {
+    let project_diagnostics = super::project_jdk_diagnostics(resolved);
+    let result = super::build_query_index(
+        host,
+        resolved,
+        false,
+        super::DependencySymbolQuery::Definition(selector),
+        cancellation_token,
+        app_home,
+        legacy_definition_pipeline,
+    )?;
+    let mut report = result.index.definition(selector);
+    if let Some(dependency_index) = result.dependency_index {
+        report = report.with_dependency_index(dependency_index);
+    }
+    super::append_project_jdk_diagnostics(&mut report.diagnostics, project_diagnostics);
+    super::append_project_jdk_diagnostics(&mut report.diagnostics, result.project_diagnostics);
+    let exit_code = if result.project_incomplete {
+        5
+    } else {
+        report.status()
+    };
+    Ok(CliOutput::facet_with_csv_and_status(
+        report,
+        SymbolDefinitionOutput::to_csv,
+        exit_code,
+    ))
 }

@@ -5,6 +5,7 @@
 //! project generation, release-compatibility proof, or compilation operation.
 
 use crate::cli::output::CliOutput;
+use crate::source_projection::checked_path::validate_relative_path;
 use crate::source_projection::context::ProjectionContext;
 use crate::source_projection::core_catalog::CoreCatalog as LoadedCatalog;
 use crate::source_projection::core_catalog::read_bounded_catalog_input;
@@ -14,7 +15,6 @@ use crate::source_projection::core_inputs::authored_input_path;
 use crate::source_projection::core_inputs::render_core_input;
 use crate::source_projection::core_inputs::select_core_inputs;
 use crate::source_projection::projection_definitions::CATALOG_PATH;
-use crate::source_projection::checked_path::validate_relative_path;
 use crate::source_projection::provenance::sha256;
 use crate::source_projection::render_java_source;
 use eyre::Result;
@@ -278,8 +278,8 @@ fn load_catalog(repo_root: &Path, invocation_dir: &Path) -> Result<LoadedCatalog
 mod tests {
     use super::*;
     use crate::cli::output::OutputFormat;
-    use crate::source_projection::core_catalog::fixture_catalog_json;
     use crate::source_projection::core_catalog::MAX_CATALOG_INPUT_BYTES as MAX_INPUT_BYTES;
+    use crate::source_projection::core_catalog::fixture_catalog_json;
     use std::collections::BTreeSet;
     use std::fs;
     #[cfg(unix)]
@@ -311,7 +311,10 @@ mod tests {
         }
 
         fn write_catalog(&self, projections: &str, features: &str) {
-            self.write(CATALOG_PATH, fixture_catalog_json(projections, features).as_bytes());
+            self.write(
+                CATALOG_PATH,
+                fixture_catalog_json(projections, features).as_bytes(),
+            );
         }
 
         fn write(&self, relative: &str, bytes: &[u8]) {
@@ -712,10 +715,7 @@ mod tests {
         let fixture = Fixture::new();
         let external = fixture.temp.path().join("external");
         fs::write(&external, TEMPLATE).unwrap();
-        for path in [
-            CATALOG_PATH,
-            &format!("{CORE_ROOT}/{JAVA_PATH}"),
-        ] {
+        for path in [CATALOG_PATH, &format!("{CORE_ROOT}/{JAVA_PATH}")] {
             let local = fixture.repo.join(path);
             let old = fs::read(&local).unwrap();
             fs::remove_file(&local).unwrap();

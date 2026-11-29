@@ -31,12 +31,12 @@ use crate::jdk::resolve_exact_java_for_minecraft_dir;
 #[cfg(test)]
 use crate::paths::AppHome;
 use crate::paths::CacheHome;
-use crate::source_projection::checked_path::checked_directory;
-use crate::source_projection::checked_path::checked_file;
 use crate::source_projection::catalog_owned_project::CatalogOwnedProject;
 use crate::source_projection::catalog_owned_project::CollectedCatalogProject;
 use crate::source_projection::catalog_owned_project::collect_catalog_project_from_metadata;
 use crate::source_projection::catalog_project_metadata::CatalogProjectMetadata;
+use crate::source_projection::checked_path::checked_directory;
+use crate::source_projection::checked_path::checked_file;
 use crate::source_projection::core_catalog::CoreCatalog;
 use crate::source_projection::core_inputs::CORE_ROOT;
 use crate::source_projection::core_inputs::CoreProjectInputs;
@@ -53,6 +53,7 @@ use crate::source_projection::sync::ProjectedArtifact;
 use crate::source_projection::sync::SyncMode;
 use crate::source_projection::sync::SyncReport;
 use crate::source_projection::sync::sync_catalog_selection;
+use crate::source_projection::verify_matrix::verify;
 use eyre::Result;
 use eyre::WrapErr;
 use eyre::ensure;
@@ -290,14 +291,12 @@ impl CoreProjectArgs {
         }
         let (args, policy, operation) = match command {
             CoreProjectCommand::Verify(args) => {
-                return Ok(CliOutput::facet(
-                    crate::source_projection::verify_matrix::verify(
-                        &args.repo_root,
-                        invocation_dir,
-                        args.jobs.unwrap_or(homes.available_parallelism()),
-                        cancellation,
-                    )?,
-                ));
+                return Ok(CliOutput::facet(verify(
+                    &args.repo_root,
+                    invocation_dir,
+                    args.jobs.unwrap_or(homes.available_parallelism()),
+                    cancellation,
+                )?));
             }
             CoreProjectCommand::Manifest(args) => {
                 let (root, inventory, rendered) = render_selected(
@@ -406,26 +405,30 @@ fn invoke_native_catalog(
             );
             let checked = collected.admit_release_invocation()?;
             let sdk = select_native_sdk(
-                homes.host(),
+                NativeSdkEnvironment {
+                    host: homes.host(),
+                    cache_home,
+                    invocation_dir,
+                },
                 args,
                 &metadata.catalog,
                 compiler_major,
                 SdkAvailability::InstallIfMissing,
-                cache_home,
-                invocation_dir,
                 cancellation,
             )?;
             (checked, sdk)
         }
         ProjectionEnvironment::Dev => {
             let sdk = select_native_sdk(
-                homes.host(),
+                NativeSdkEnvironment {
+                    host: homes.host(),
+                    cache_home,
+                    invocation_dir,
+                },
                 args,
                 &metadata.catalog,
                 compiler_major,
                 SdkAvailability::InstallIfMissing,
-                cache_home,
-                invocation_dir,
                 cancellation,
             )?;
             cancellation.bail_if_cancelled()?;
@@ -469,13 +472,15 @@ pub(crate) fn check_development_forge_cache(
     let checked = collected.check_current_development_invocation()?;
     let profile = checked.native_profile()?;
     let sdk = select_native_sdk(
-        homes.host(),
+        NativeSdkEnvironment {
+            host: homes.host(),
+            cache_home: homes.available_cache_home(),
+            invocation_dir,
+        },
         args,
         &metadata.catalog,
         checked.receipt().java_major,
         SdkAvailability::ExistingOnly(profile.pins.as_deref()),
-        homes.available_cache_home(),
-        invocation_dir,
         cancellation,
     )?;
     let options = sdk.compile_options(homes, args);
@@ -547,26 +552,30 @@ fn admit_named_project(
         ProjectionEnvironment::Release => {
             let checked = collected.admit_release_invocation()?;
             let sdk = select_native_sdk(
-                host,
+                NativeSdkEnvironment {
+                    host,
+                    cache_home,
+                    invocation_dir,
+                },
                 args,
                 &metadata.catalog,
                 compiler_major,
                 SdkAvailability::InstallIfMissing,
-                cache_home,
-                invocation_dir,
                 cancellation,
             )?;
             (checked, sdk)
         }
         ProjectionEnvironment::Dev => {
             let sdk = select_native_sdk(
-                host,
+                NativeSdkEnvironment {
+                    host,
+                    cache_home,
+                    invocation_dir,
+                },
                 args,
                 &metadata.catalog,
                 compiler_major,
                 SdkAvailability::InstallIfMissing,
-                cache_home,
-                invocation_dir,
                 cancellation,
             )?;
             let checked = collected.prepare_development_invocation(false)?;
@@ -650,14 +659,22 @@ impl NativeSdkSelection {
     }
 }
 
+struct NativeSdkEnvironment<'a> {
+    host: &'a MinecraftToolchainEnvironment,
+    cache_home: Option<&'a CacheHome>,
+    invocation_dir: &'a Path,
+}
+
 fn select_native_sdk(
-    host: &MinecraftToolchainEnvironment,
+    NativeSdkEnvironment {
+        host,
+        cache_home,
+        invocation_dir,
+    }: NativeSdkEnvironment<'_>,
     args: &CoreProjectCompileArgs,
     selected: &CoreCatalog,
     compiler_major: u16,
     availability: SdkAvailability<'_>,
-    cache_home: Option<&CacheHome>,
-    invocation_dir: &Path,
     cancellation: &CancellationToken,
 ) -> Result<NativeSdkSelection> {
     let entry = selected.catalog.entry(&args.project.projection)?;
@@ -1220,13 +1237,15 @@ mod tests {
         .to_string();
         assert!(error.contains("synchronize its lock"), "{error}");
         let missing = select_native_sdk(
-            &Default::default(),
+            NativeSdkEnvironment {
+                host: &Default::default(),
+                cache_home: None,
+                invocation_dir: temp.path(),
+            },
             &args,
             &selected,
             17,
             SdkAvailability::InstallIfMissing,
-            None,
-            temp.path(),
             &CancellationToken::new(),
         )
         .err()
@@ -1268,13 +1287,15 @@ mod tests {
             .ends_with("jdk")
         );
         let explicit = select_native_sdk(
-            &Default::default(),
+            NativeSdkEnvironment {
+                host: &Default::default(),
+                cache_home: None,
+                invocation_dir: temp.path(),
+            },
             &args,
             &selected,
             17,
             SdkAvailability::InstallIfMissing,
-            None,
-            temp.path(),
             &CancellationToken::new(),
         )
         .unwrap();
@@ -1297,13 +1318,15 @@ mod tests {
         .unwrap();
         let cache_home = CacheHome(configured.clone());
         let sdk = select_native_sdk(
-            &Default::default(),
+            NativeSdkEnvironment {
+                host: &Default::default(),
+                cache_home: Some(&cache_home),
+                invocation_dir: temp.path(),
+            },
             &args,
             &selected,
             17,
             SdkAvailability::InstallIfMissing,
-            Some(&cache_home),
-            temp.path(),
             &CancellationToken::new(),
         )
         .unwrap();

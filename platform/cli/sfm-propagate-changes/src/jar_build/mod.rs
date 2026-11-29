@@ -74,9 +74,9 @@ mod nfrt_host_session;
 pub(crate) mod nfrt_launch_contract;
 #[cfg(any(windows, target_os = "linux"))]
 mod nfrt_owned_host;
+pub(crate) mod nfrt_preparation_phase;
 #[cfg(any(windows, target_os = "linux"))]
 mod nfrt_producer_slots;
-pub(crate) mod nfrt_preparation_phase;
 #[cfg(any(windows, target_os = "linux"))]
 mod nfrt_requests;
 mod parallelism;

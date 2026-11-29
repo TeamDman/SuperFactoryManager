@@ -37,10 +37,9 @@ pub(crate) fn expected_duration_for_phase(phase: &str) -> Duration {
         | "development_preparation"
         | "prepare_projection_identity"
         | "warm_sdk_acquire_image" => Duration::from_secs(10),
-        "resolve_native_build_plan"
-        | "prepare_native_operation"
-        | "manifest"
-        | "verify_matrix" => Duration::from_secs(15),
+        "resolve_native_build_plan" | "prepare_native_operation" | "manifest" | "verify_matrix" => {
+            Duration::from_secs(15)
+        }
         "projection_operation" => Duration::from_secs(60),
         _ => Duration::from_secs(30),
     }
@@ -52,7 +51,6 @@ pub(crate) fn expected_duration_for_stage(stage: &str) -> Duration {
     match stage {
         "check" => Duration::from_secs(10),
         "sync" => Duration::from_secs(15),
-        "compile" => Duration::from_secs(120),
         "jar" => Duration::from_secs(180),
         "junit" => Duration::from_secs(240),
         "headless" => Duration::from_secs(360),
@@ -92,13 +90,10 @@ struct WatchdogRegistry {
 impl WatchdogRegistry {
     fn global() -> &'static Self {
         static INSTANCE: OnceLock<WatchdogRegistry> = OnceLock::new();
-        INSTANCE.get_or_init(|| {
-            let registry = Self {
-                state: Mutex::new(RegistryState::default()),
-                wakeup: Condvar::new(),
-                next_id: AtomicU64::new(1),
-            };
-            registry
+        INSTANCE.get_or_init(|| Self {
+            state: Mutex::new(RegistryState::default()),
+            wakeup: Condvar::new(),
+            next_id: AtomicU64::new(1),
         })
     }
 
@@ -172,8 +167,10 @@ impl WatchdogRegistry {
                 guard = waited;
             } else {
                 let sleep_for = next_deadline
-                    .map(|deadline| deadline.saturating_duration_since(Instant::now()))
-                    .unwrap_or_else(|| Duration::from_secs(1))
+                    .map_or_else(
+                        || Duration::from_secs(1),
+                        |deadline| deadline.saturating_duration_since(Instant::now()),
+                    )
                     .clamp(Duration::from_millis(20), Duration::from_secs(5));
                 let Ok((waited, _)) = self.wakeup.wait_timeout(guard, sleep_for) else {
                     return;
@@ -332,7 +329,9 @@ impl Drop for DurationWatchdogGuard {
         if let Ok(mut guard) = registry.state.lock() {
             guard.active.remove(&self.id);
         }
-        if !self.expected.is_zero() && elapsed >= self.expected.saturating_mul(INITIAL_ELAPSED_MULTIPLIER) {
+        if !self.expected.is_zero()
+            && elapsed >= self.expected.saturating_mul(INITIAL_ELAPSED_MULTIPLIER)
+        {
             let multiplier = elapsed.as_secs_f64() / self.expected.as_secs_f64();
             emit_overrun_warning(
                 &OverrunEvent {

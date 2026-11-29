@@ -4,8 +4,8 @@ use crate::cancellation::CancellationToken;
 use crate::cli::output::CliOutput;
 use crate::java_analysis::syntax::JAVA_PARSER_FINGERPRINT;
 use crate::source_projection::checked_path::checked_file;
-use crate::source_projection::core_catalog::CoreCatalog;
 use crate::source_projection::checked_path::validate_relative_path;
+use crate::source_projection::core_catalog::CoreCatalog;
 use crate::source_projection::provenance::sha256;
 use crate::source_projection::simplify::Comparison;
 use crate::source_projection::simplify::ParsedJava;
@@ -313,7 +313,11 @@ mod tests {
         let root = temp.path();
         fs::create_dir_all(root.join(CATALOG_PATH).parent().unwrap()).unwrap();
         let projections = r#"{"a":{"minecraft_version":"1.19.2","mod_version":"4.34.0","environment":"release","features":[]},"b":{"minecraft_version":"1.19.2","mod_version":"4.34.0","environment":"release","features":[]}}"#;
-        fs::write(root.join(CATALOG_PATH), fixture_catalog_json(projections, "{}")).unwrap();
+        fs::write(
+            root.join(CATALOG_PATH),
+            fixture_catalog_json(projections, "{}"),
+        )
+        .unwrap();
         let catalog = CoreCatalog::load(root, root).unwrap();
         for (key, text) in [
             ("a", "class A { A() {\n\n run(); } }"),

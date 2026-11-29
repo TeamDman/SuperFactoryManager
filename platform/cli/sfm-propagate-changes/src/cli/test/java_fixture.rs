@@ -2,7 +2,10 @@ use crate::cancellation::CancellationToken;
 use eyre::Result;
 use eyre::WrapErr;
 use eyre::ensure;
+use std::env;
+use std::fs;
 use std::path::Path;
+use std::path::PathBuf;
 use std::process::Output;
 use std::time::Duration;
 use tokio::process::Command;
@@ -33,20 +36,20 @@ pub(super) fn run_fixture<T>(
 pub(super) fn jdk_tool(home: &Path, name: &str) -> Command {
     Command::new(
         home.join("bin")
-            .join(format!("{name}{}", std::env::consts::EXE_SUFFIX)),
+            .join(format!("{name}{}", env::consts::EXE_SUFFIX)),
     )
 }
 
 pub(super) async fn headless_contract(
     home: &Path,
-    sources: impl IntoIterator<Item = std::path::PathBuf>,
+    sources: impl IntoIterator<Item = PathBuf>,
     main_class: &str,
     fixture: &[u8],
 ) -> Result<String> {
     let temp = tempfile::tempdir()?;
     let class_name = main_class.rsplit('.').next().unwrap_or(main_class);
     let source = temp.path().join(format!("{class_name}.java"));
-    std::fs::write(&source, fixture)?;
+    fs::write(&source, fixture)?;
     execute(
         jdk_tool(home, "javac")
             .args(["--release", "17", "-proc:none", "-d"])
@@ -78,8 +81,18 @@ pub(super) async fn execute(command: &mut Command, seconds: u64) -> Result<Outpu
         command.kill_on_drop(true).output(),
     )
     .await
-    .wrap_err_with(|| format!("{:?} exceeded {seconds}s", command.as_std().get_program()))?
-    .wrap_err_with(|| format!("starting {:?}", command.as_std().get_program()))?;
+    .wrap_err_with(|| {
+        format!(
+            "{} exceeded {seconds}s",
+            command.as_std().get_program().to_string_lossy()
+        )
+    })?
+    .wrap_err_with(|| {
+        format!(
+            "starting {}",
+            command.as_std().get_program().to_string_lossy()
+        )
+    })?;
     ensure!(
         output.status.success(),
         "{:?} exited {}\n{}\n{}",

@@ -1,4 +1,4 @@
-//! Resolve NeoForm requests from the toolchain declared by the selected project lock.
+//! Resolve `NeoForm` requests from the toolchain declared by the selected project lock.
 
 use super::development_nfrt_dependencies::DevelopmentNfrtDependencies;
 use super::provenance::sha256;
@@ -15,7 +15,7 @@ const MAX_PARENT_BYTES: usize = 128 * 1024 * 1024;
 const MAX_PARENT_ENTRY_BYTES: u64 = 1024 * 1024;
 const MAX_CHILD_BYTES: usize = 64 * 1024 * 1024;
 
-/// Records the selected project, tools and libraries for a NeoForm invocation.
+/// Records the selected project, tools and libraries for a `NeoForm` invocation.
 #[derive(Clone, Debug, Eq, Facet, PartialEq)]
 pub struct NfrtChildSupplementReceipt {
     pub schema: String,
@@ -59,11 +59,17 @@ impl NfrtChildRequest {
     }
 
     #[must_use]
+    /// # Errors
+    ///
+    /// Returns an error if refresh was requested or the coordinate has no pin.
     pub fn coordinate(&self) -> &str {
         &self.coordinate
     }
 
     #[must_use]
+    /// # Errors
+    ///
+    /// Returns an error if refresh was requested or the exact URL has no pin.
     pub fn exact_url(&self) -> &str {
         &self.exact_url
     }
@@ -143,6 +149,9 @@ impl NfrtChildIdentitySupplement {
         &self.receipt
     }
 
+    /// # Errors
+    ///
+    /// Returns an error if refresh was requested or the coordinate has no pin.
     pub fn coordinate(&self, coordinate: &str, refresh: bool) -> Result<NfrtChildRequest> {
         refuse_refresh(refresh)?;
         let artifact = self
@@ -154,6 +163,9 @@ impl NfrtChildIdentitySupplement {
         Ok(artifact.request(&self.receipt.supplement_identity))
     }
 
+    /// # Errors
+    ///
+    /// Returns an error if refresh was requested or the exact URL has no pin.
     pub fn exact_url(&self, url: &str, refresh: bool) -> Result<NfrtChildRequest> {
         refuse_refresh(refresh)?;
         let artifact = self
@@ -165,6 +177,9 @@ impl NfrtChildIdentitySupplement {
         Ok(artifact.request(&self.receipt.supplement_identity))
     }
 
+    /// # Errors
+    ///
+    /// Returns an error if refresh was requested or a configured source tool has no pin.
     pub fn source_requests(&self, refresh: bool) -> Result<Vec<NfrtChildRequest>> {
         refuse_refresh(refresh)?;
         self.toolchain
@@ -174,6 +189,9 @@ impl NfrtChildIdentitySupplement {
             .collect()
     }
 
+    /// # Errors
+    ///
+    /// Returns an error if refresh was requested or a configured source library has no pin.
     pub fn source_library_requests(&self, refresh: bool) -> Result<Vec<NfrtChildRequest>> {
         refuse_refresh(refresh)?;
         self.toolchain
@@ -183,6 +201,9 @@ impl NfrtChildIdentitySupplement {
             .collect()
     }
 
+    /// # Errors
+    ///
+    /// Returns an error if refresh was requested, the function or a pin is absent, or the classpath differs from the parent request.
     pub fn function_requests(
         &self,
         node: &str,

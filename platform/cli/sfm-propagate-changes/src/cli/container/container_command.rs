@@ -20,7 +20,7 @@ pub enum ContainerCommand {
     SupportAgent(super::support_agent::SupportAgent),
     /// Publish a typed operation to a running managed game.
     SessionController(super::session_controller::SessionController),
-    /// Execute the admitted JUnit workload inside the test image.
+    /// Execute the admitted `JUnit` workload inside the test image.
     JunitJob(super::junit_job::JunitJob),
     /// Record the memory capacity of the Linux container host.
     MemoryProbe(super::memory_probe::MemoryProbe),

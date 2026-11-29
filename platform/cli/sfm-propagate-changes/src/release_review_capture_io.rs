@@ -14,6 +14,9 @@ use std::path::Path;
 use std::process::Command;
 use std::sync::atomic::AtomicBool;
 use std::sync::atomic::Ordering;
+use std::sync::mpsc::RecvTimeoutError;
+use std::sync::mpsc::channel;
+use std::thread;
 use std::time::Duration;
 use std::time::Instant;
 
@@ -58,13 +61,13 @@ impl CaptureBudget {
     ) -> eyre::Result<T> {
         self.check()?;
         let interrupt = AtomicBool::new(false);
-        let result = std::thread::scope(|scope| {
-            let (done, stop) = std::sync::mpsc::channel::<()>();
+        let result = thread::scope(|scope| {
+            let (done, stop) = channel::<()>();
             let flag = &interrupt;
             scope.spawn(move || {
                 while self.check().is_ok() {
                     if stop.recv_timeout(self.time_left().min(Duration::from_millis(25)))
-                        != Err(std::sync::mpsc::RecvTimeoutError::Timeout)
+                        != Err(RecvTimeoutError::Timeout)
                     {
                         return;
                     }

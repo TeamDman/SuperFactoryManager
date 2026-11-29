@@ -9,9 +9,15 @@ use std::time::Instant;
 const OWNER: &str = "sfm-live-memory-probe-v1";
 
 fn entrypoint() -> Vec<String> {
-    ["/usr/bin/setpriv", "--no-new-privs", "/usr/bin/timeout", "10s", "/opt/sfm/cargo/bin/sfm-propagate-changes"]
-        .map(str::to_owned)
-        .to_vec()
+    [
+        "/usr/bin/setpriv",
+        "--no-new-privs",
+        "/usr/bin/timeout",
+        "10s",
+        "/opt/sfm/cargo/bin/sfm-propagate-changes",
+    ]
+    .map(str::to_owned)
+    .to_vec()
 }
 fn command() -> Vec<String> {
     vec!["container".into(), "memory-probe".into()]

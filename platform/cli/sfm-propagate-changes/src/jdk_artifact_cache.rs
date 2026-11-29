@@ -9,13 +9,15 @@ pub(crate) fn sdk_tar_test_fixture() -> Vec<u8> {
     linux_tar::fixture(true)
 }
 
-use linux_tar::Operation as TarOperation;
 use crate::artifact_lock::ArtifactLock;
+use crate::duration_watchdog::DurationWatchdogGuard;
+use crate::duration_watchdog::expected_duration_for_phase;
 use crate::file_identity;
 use crate::jdk_install_control::InstallControl;
 use crate::toolchain_lockfile_schema::version::v4::JdkArtifactV4;
 use crate::toolchain_lockfile_schema::version::v4::JdkPinV4;
 use eyre::Context;
+use linux_tar::Operation as TarOperation;
 use reqwest::blocking;
 use sha2::Digest;
 use sha2::Sha512;
@@ -43,7 +45,7 @@ const MAX_EXTRACTED_BYTES: u64 = 8 * 1024 * 1024 * 1024;
 const MAX_ZIP_ENTRIES: usize = 100_000;
 const RECEIPT_NAME: &str = ".sfm-jbrsdk-receipt";
 const SEALED_RECEIPT_SCHEMA: &str = "sfm-jbrsdk-sealed-v2\n";
-/// Paths for one validated JetBrains distribution. Its checksum authenticates the download.
+/// Paths for one validated `JetBrains` distribution. Its checksum authenticates the download.
 pub(crate) struct JdkCachePaths {
     pub(crate) archive: PathBuf,
     pub(crate) home: PathBuf,
@@ -105,6 +107,36 @@ impl JdkCachePaths {
         }
     }
 
+    fn adopt_archive(&self, old_archive: &Path) -> eyre::Result<()> {
+        if !self.archive.try_exists()? {
+            eyre::ensure!(
+                is_real_file(old_archive),
+                "Legacy SDK archive is not a regular file"
+            );
+            let destination = publish_destination(&self.archive)?;
+            match fs::hard_link(old_archive, &destination) {
+                Ok(()) => (),
+                #[cfg(windows)]
+                Err(error) if error.raw_os_error() == Some(32) => {
+                    let mut copy = tempfile::NamedTempFile::new_in(
+                        destination
+                            .parent()
+                            .ok_or_else(|| eyre::eyre!("archive directory"))?,
+                    )?;
+                    io::copy(&mut open_held_archive(old_archive)?, copy.as_file_mut())?;
+                    copy.as_file_mut().sync_all()?;
+                    copy.persist_noclobber(destination)?;
+                }
+                Err(error) => {
+                    return Err(error).wrap_err_with(|| {
+                        format!("Failed to adopt SDK archive {}", old_archive.display())
+                    });
+                }
+            }
+        }
+        Ok(())
+    }
+
     /// Give old cache entries their named locations without redownloading or moving a running JDK.
     fn adopt(&self, cache: &Path, pin: &JdkPinV4, artifact: &JdkArtifactV4) -> eyre::Result<()> {
         if self.archive.try_exists()? && self.home.try_exists()? {
@@ -116,30 +148,7 @@ impl JdkCachePaths {
         }
         let _old_lock =
             ArtifactLock::acquire(&old.lock, format!("existing JBRSDK {}", pin.version))?;
-        if !self.archive.try_exists()? {
-            eyre::ensure!(
-                is_real_file(&old.archive),
-                "Legacy SDK archive is not a regular file"
-            );
-            let destination = publish_destination(&self.archive)?;
-            match fs::hard_link(&old.archive, &destination) {
-                Ok(()) => (),
-                #[cfg(windows)]
-                Err(error) if error.raw_os_error() == Some(32) => {
-                    let mut copy = tempfile::NamedTempFile::new_in(
-                        destination.parent().expect("archive directory"),
-                    )?;
-                    io::copy(&mut open_held_archive(&old.archive)?, copy.as_file_mut())?;
-                    copy.as_file_mut().sync_all()?;
-                    copy.persist_noclobber(destination)?;
-                }
-                Err(error) => {
-                    return Err(error).wrap_err_with(|| {
-                        format!("Failed to adopt SDK archive {}", old.archive.display())
-                    });
-                }
-            }
-        }
+        self.adopt_archive(&old.archive)?;
         if self.home.try_exists()? || !old.home.try_exists()? {
             return Ok(());
         }
@@ -161,7 +170,11 @@ impl JdkCachePaths {
         let original_tree = old.home.canonicalize()?;
         let stage = tempfile::Builder::new()
             .prefix(".sfm-jbrsdk-adopt.")
-            .tempdir_in(self.home.parent().expect("install slot has a parent"))?;
+            .tempdir_in(
+                self.home
+                    .parent()
+                    .ok_or_else(|| eyre::eyre!("install slot has a parent"))?,
+            )?;
         let tree = stage.path().join("home");
         fs::create_dir(&tree)?;
         for entry in walkdir::WalkDir::new(&old.home)
@@ -608,9 +621,9 @@ fn acquire_with_control(
     {
         return Ok(sdk);
     }
-    let _watchdog = crate::duration_watchdog::DurationWatchdogGuard::start(
+    let _watchdog = DurationWatchdogGuard::start(
         format!("acquire {label}"),
-        crate::duration_watchdog::expected_duration_for_phase("warm_sdk_acquire_image"),
+        expected_duration_for_phase("warm_sdk_acquire_image"),
     );
     let _lock = if let Some(cancel) = control.cancellation {
         ArtifactLock::acquire_with_cancellation(lock_path, label, cancel.clone())?
@@ -623,10 +636,12 @@ fn acquire_with_control(
     let archive = paths.archive;
     match fs::symlink_metadata(&archive) {
         Ok(metadata) if metadata.file_type().is_file() && !is_reparse_point(&metadata) => (),
-        Ok(_) => eyre::bail!(
-            "JBRSDK cache archive is not a regular file: {}",
-            archive.display()
-        ),
+        Ok(_) => {
+            eyre::bail!(
+                "JBRSDK cache archive is not a regular file: {}",
+                archive.display()
+            );
+        }
         Err(error) if error.kind() == io::ErrorKind::NotFound => {
             if offline {
                 eyre::bail!(
@@ -1164,7 +1179,7 @@ fn locate_jdk_home(payload: &Path, artifact: &JdkArtifactV4) -> eyre::Result<Pat
             return Ok(home);
         }
     }
-    eyre::bail!("JBRSDK ZIP does not contain a single SDK home with java and javac")
+    eyre::bail!("JBRSDK ZIP does not contain a single SDK home with java and javac");
 }
 
 fn has_jdk_executables(home: &Path, artifact: &JdkArtifactV4) -> bool {
@@ -1313,7 +1328,13 @@ pub(crate) fn audit_pinned_jbrsdk_zip(
         let mut archive = open_held_archive(&archive)?;
         require_existing_safe_cache_dir(&home)?;
         check_installed_receipt(&home, artifact, &receipt(pin, artifact))?;
-        return linux_tar::process(&mut archive, TarOperation::Verify, &home, &sha, InstallControl::default());
+        return linux_tar::process(
+            &mut archive,
+            TarOperation::Verify,
+            &home,
+            &sha,
+            InstallControl::default(),
+        );
     }
     let mut zip = open_verified_archive(&archive, &sha)?;
     require_existing_safe_cache_dir(&home)?;
@@ -1434,7 +1455,9 @@ fn record_expected_path(
 ) -> eyre::Result<()> {
     match expected.get(relative) {
         Some(false) if !file => (), // An implicit parent may precede a ZIP directory entry.
-        Some(_) => eyre::bail!("JBRSDK ZIP contains a duplicate installed path"),
+        Some(_) => {
+            eyre::bail!("JBRSDK ZIP contains a duplicate installed path");
+        }
         None => {
             expected.insert(relative.to_path_buf(), file);
         }

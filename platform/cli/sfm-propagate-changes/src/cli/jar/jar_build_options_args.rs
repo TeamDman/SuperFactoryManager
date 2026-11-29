@@ -2,6 +2,8 @@ use crate::jar_build::BuildMode;
 use crate::jar_build::BuildOptions;
 use crate::jar_build::BuildSelection;
 use crate::jar_build::ErrorAction;
+use crate::jar_build::JavaTrustConfig;
+use crate::jar_build::MinecraftToolchainEnvironment;
 use crate::jar_build::Parallelism;
 use crate::paths::AppHome;
 use crate::paths::InvocationDirectory;
@@ -146,8 +148,8 @@ impl JarBuildOptionsArgs {
     ) -> eyre::Result<BuildOptions> {
         let directory = InvocationDirectory::new(invocation_dir)?;
         Ok(BuildOptions {
-            host: Default::default(),
-            java_trust: Default::default(),
+            host: MinecraftToolchainEnvironment::default(),
+            java_trust: JavaTrustConfig::default(),
             app_home: app_home.clone(),
             cache_home: None,
             selection: BuildSelection::Projection {
@@ -187,8 +189,7 @@ mod tests {
     use crate::source_projection::core_catalog::write_project_catalog_fixture;
 
     #[test]
-    fn projection_options_resolve_paths_and_expand_glob()
-    -> eyre::Result<()> {
+    fn projection_options_resolve_paths_and_expand_glob() -> eyre::Result<()> {
         let app_home = AppHome(PathBuf::from("fixture-app-home"));
         let base_directory = tempfile::tempdir()?;
         let invocation_dir = base_directory.path();

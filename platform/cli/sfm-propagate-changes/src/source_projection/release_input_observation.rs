@@ -4,34 +4,12 @@
 //! edits that restore the original size, timestamp or contents.
 
 use eyre::Result;
-use std::collections::BTreeSet;
 use std::path::Path;
 
 #[derive(Debug)]
 pub(crate) struct ReleaseInputObservation(platform::Observation);
 
 impl ReleaseInputObservation {
-    pub(super) fn start<'a>(
-        root: &Path,
-        selected: impl Iterator<Item = &'a String>,
-    ) -> Result<Self> {
-        let mut trees = BTreeSet::new();
-        let mut leaves = Vec::new();
-        for output in selected {
-            if let Some((first, _)) = output.split_once('/') {
-                trees.insert(first);
-            } else {
-                leaves.push(output.as_str());
-            }
-        }
-        let tree_paths: Vec<_> = trees.into_iter().map(|name| root.join(name)).collect();
-        Ok(Self(platform::Observation::start(
-            root,
-            &tree_paths,
-            &leaves,
-        )?))
-    }
-
     /// Register each tree entry before reading it or descending into it.
     pub(crate) fn begin_tree(root: &Path) -> Result<Self> {
         #[cfg(windows)]
@@ -58,25 +36,22 @@ impl ReleaseInputObservation {
     pub(crate) fn check(&self) -> Result<()> {
         self.0.check()
     }
-
-    #[cfg(windows)]
-    pub(super) fn with_files(mut self, files: Vec<std::fs::File>) -> Self {
-        self.0.hold_files(files);
-        self
-    }
 }
 
 #[cfg(windows)]
 mod platform {
-    use super::*;
+    use super::Path;
+    use super::Result;
     use crate::source_projection::checked_path::checked_directory;
     use crate::source_projection::checked_path::is_reparse;
     use eyre::WrapErr as _;
     use eyre::ensure;
     use std::fs::File;
     use std::fs::OpenOptions;
+    use std::io;
     use std::os::windows::ffi::OsStrExt as _;
     use std::os::windows::fs::OpenOptionsExt as _;
+    use std::path::PathBuf;
     use windows::Win32::Foundation::HANDLE;
     use windows::Win32::Foundation::WAIT_FAILED;
     use windows::Win32::Foundation::WAIT_TIMEOUT;
@@ -97,9 +72,10 @@ mod platform {
     #[derive(Debug)]
     struct ChangeNotification(HANDLE);
 
-    // Win32 notification handles support concurrent zero-time waits from any
-    // thread. Only the owner closes the handle, after all borrows have ended.
+    // SAFETY: Win32 notification handles can be waited on and closed by any thread.
     unsafe impl Send for ChangeNotification {}
+    // SAFETY: Shared access only waits on the notification, and its owner closes
+    // the handle after all borrows have ended.
     unsafe impl Sync for ChangeNotification {}
 
     impl Drop for ChangeNotification {
@@ -127,15 +103,11 @@ mod platform {
     #[derive(Debug)]
     pub(super) struct Observation {
         notifications: Vec<ChangeNotification>,
-        leases: Vec<File>,
+        _directory_leases: Vec<File>,
     }
 
     impl Observation {
-        pub(super) fn start(
-            root: &Path,
-            trees: &[std::path::PathBuf],
-            _leaves: &[&str],
-        ) -> Result<Self> {
+        pub(super) fn start(root: &Path, trees: &[PathBuf], _leaves: &[&str]) -> Result<Self> {
             Self::start_with_filters(
                 root,
                 trees,
@@ -163,7 +135,7 @@ mod platform {
 
         fn start_with_filters(
             root: &Path,
-            trees: &[std::path::PathBuf],
+            trees: &[PathBuf],
             filters: FILE_NOTIFY_CHANGE,
         ) -> Result<Self> {
             let mut leases = Vec::new();
@@ -200,12 +172,8 @@ mod platform {
             }
             Ok(Self {
                 notifications,
-                leases,
+                _directory_leases: leases,
             })
-        }
-
-        pub(super) fn hold_files(&mut self, files: Vec<File>) {
-            self.leases.extend(files);
         }
 
         pub(super) fn check(&self) -> Result<()> {
@@ -214,7 +182,7 @@ mod platform {
                 // it, so a change remains visible to all subsequent consumers.
                 let status = unsafe { WaitForSingleObject(watch.0, 0) };
                 if status == WAIT_FAILED {
-                    return Err(std::io::Error::last_os_error().into());
+                    return Err(io::Error::last_os_error().into());
                 }
                 ensure!(
                     status == WAIT_TIMEOUT,
@@ -272,26 +240,6 @@ mod platform {
             add_watch(&self.0, path, changes)
                 .wrap_err_with(|| format!("cannot observe release input {}", path.display()))?;
             Ok(())
-        }
-
-        pub(super) fn start(
-            root: &Path,
-            trees: &[std::path::PathBuf],
-            leaves: &[&str],
-        ) -> Result<Self> {
-            let observed = Self::root(root)?;
-            for &leaf in leaves {
-                observed.entry(&root.join(leaf), false)?;
-            }
-            for tree in trees {
-                for entry in walkdir::WalkDir::new(tree).follow_links(false) {
-                    let entry = entry?;
-                    if entry.file_type().is_file() || entry.file_type().is_dir() {
-                        observed.entry(entry.path(), entry.file_type().is_dir())?;
-                    }
-                }
-            }
-            Ok(observed)
         }
 
         pub(super) fn check(&self) -> Result<()> {

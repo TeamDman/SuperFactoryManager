@@ -1,4 +1,17 @@
-use super::*;
+use super::CancellationToken;
+use super::CliOutput;
+use super::ComparisonInput;
+use super::ComparisonRequest;
+use super::Facet;
+use super::Input;
+use super::Path;
+use super::PathBuf;
+use super::Request;
+use super::Result;
+use super::args;
+use super::ensure;
+use super::prepare;
+use super::write_workspace;
 use crate::source_projection::oracle_compare::ComparisonPolicy;
 
 #[derive(Debug, Facet)]

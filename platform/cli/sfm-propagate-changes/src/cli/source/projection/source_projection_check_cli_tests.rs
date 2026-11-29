@@ -136,9 +136,7 @@ fn check_reports_failure_when_the_catalog_changes_after_capture() -> Result<()> 
     assert_eq!(report.len(), 1);
     assert_eq!(text(&report[0], "status"), "failed", "{CATALOG_PATH}");
     assert_eq!(text(&report[0], "projection"), projection);
-    assert!(
-        text(&report[0], "error").contains("authored metadata or source inventory changed")
-    );
+    assert!(text(&report[0], "error").contains("authored metadata or source inventory changed"));
     assert_eq!(fs::read(&path)?, changed, "{CATALOG_PATH}");
 
     Ok(())

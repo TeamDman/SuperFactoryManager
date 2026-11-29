@@ -1,6 +1,5 @@
 use crate::jar_build::hash::ContentHash;
 use crate::jar_build::hash::ContentHashAlgorithm;
-use std::fmt::Write as _;
 use std::path::Path;
 use std::path::PathBuf;
 
@@ -142,10 +141,17 @@ fn jdk_component(value: impl AsRef<[u8]>) -> String {
         if byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.') {
             component.push(char::from(byte));
         } else {
-            write!(component, "%{byte:02x}").expect("format into String");
+            push_percent_encoded(&mut component, byte);
         }
     }
     component
+}
+
+fn push_percent_encoded(output: &mut String, byte: u8) {
+    const HEX: &[u8; 16] = b"0123456789abcdef";
+    output.push('%');
+    output.push(char::from(HEX[usize::from(byte >> 4)]));
+    output.push(char::from(HEX[usize::from(byte & 0x0f)]));
 }
 
 fn named_segments<'a>(parts: impl Iterator<Item = &'a str>) -> PathBuf {
@@ -170,7 +176,7 @@ fn named_key(value: &str) -> PathBuf {
             && device.as_bytes()[3].is_ascii_digit());
     for (index, byte) in value.bytes().enumerate() {
         if index == 0 && reserved {
-            write!(encoded, "%{byte:02x}").expect("format into String");
+            push_percent_encoded(&mut encoded, byte);
         } else if byte.is_ascii_uppercase() {
             encoded.push('~');
             encoded.push(char::from(byte));
@@ -181,7 +187,7 @@ fn named_key(value: &str) -> PathBuf {
         {
             encoded.push(char::from(byte));
         } else {
-            write!(encoded, "%{byte:02x}").expect("format into String");
+            push_percent_encoded(&mut encoded, byte);
         }
     }
     if encoded.is_empty() {
@@ -231,7 +237,7 @@ fn decode_key(encoded: &str) -> Option<String> {
 fn legacy_cache_path(relative: &Path) -> Option<PathBuf> {
     let mut parts = Vec::new();
     let mut key = String::new();
-    for part in relative.iter() {
+    for part in relative {
         let segment = part.to_str()?;
         if let Some(continued) = segment.strip_prefix('!') {
             key.push_str(continued);

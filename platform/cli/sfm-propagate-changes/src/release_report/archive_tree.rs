@@ -64,7 +64,7 @@ pub(crate) fn unpack_entries(
             .get(next_header..end)
             .ok_or_else(|| eyre::eyre!("Truncated archive metadata"))?;
         if let Some(meta) = class_metadata.as_deref_mut()
-            && name.ends_with(".class")
+            && name.strip_suffix(".class").is_some()
         {
             // Bytes 42..46 locate the member. Moving an entry in the archive
             // does not change its timestamps, flags, compression or attributes.

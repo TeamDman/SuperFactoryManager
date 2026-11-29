@@ -171,10 +171,10 @@ impl ReviewFilePairV1 {
         }
         match self.operation {
             ChangeOperationV1::Added if self.before.is_some() || self.after.is_none() => {
-                eyre::bail!("added file-pair must have only an after source")
+                eyre::bail!("added file-pair must have only an after source");
             }
             ChangeOperationV1::Deleted if self.before.is_none() || self.after.is_some() => {
-                eyre::bail!("deleted file-pair must have only a before source")
+                eyre::bail!("deleted file-pair must have only a before source");
             }
             ChangeOperationV1::Modified
             | ChangeOperationV1::Renamed
@@ -182,7 +182,7 @@ impl ReviewFilePairV1 {
             | ChangeOperationV1::TypeChanged
                 if self.before.is_none() || self.after.is_none() =>
             {
-                eyre::bail!("non-add/delete file-pair must have before and after sources")
+                eyre::bail!("non-add/delete file-pair must have before and after sources");
             }
             _ => {}
         }
@@ -715,7 +715,9 @@ fn validate_diagnostics(
                     .ok_or_else(|| eyre::eyre!("diagnostic references absent {side:?} side"))?;
                 validate_text_range(&source.text, range)?;
             }
-            _ => eyre::bail!("diagnostic source range must include side and both endpoints"),
+            _ => {
+                eyre::bail!("diagnostic source range must include side and both endpoints");
+            }
         }
     }
     Ok(())

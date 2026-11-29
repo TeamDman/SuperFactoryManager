@@ -39,6 +39,7 @@ pub(crate) struct NfrtToolSdk {
 }
 
 impl NfrtToolSdk {
+    #[cfg(target_os = "linux")]
     pub(crate) fn capture(
         selected: &ResolvedJava,
         prepared: &PreparedNfrtInvocationInput,
@@ -325,7 +326,9 @@ mod tests {
             .share_mode(7)
             .open(home.join("lib/modules"))?;
         let error = match held_fixture(&home) {
-            Ok(_) => eyre::bail!("preexisting writable SDK handle was admitted"),
+            Ok(_) => {
+                eyre::bail!("preexisting writable SDK handle was admitted");
+            }
             Err(error) => error,
         };
         assert_eq!(

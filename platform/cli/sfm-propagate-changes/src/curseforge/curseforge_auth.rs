@@ -7,6 +7,7 @@ use crate::one_password::OnePasswordSecretReference;
 use chrono::Utc;
 use eyre::Context;
 use facet::Facet;
+use std::ffi::OsStr;
 use std::fs::read_dir;
 use std::io::ErrorKind;
 use std::path::Path;
@@ -108,10 +109,10 @@ pub struct CurseforgeDiscovery {
 
 impl CurseforgeDiscovery {
     #[must_use]
-    pub fn new(key: Option<&std::ffi::OsStr>, local_data: Option<&Path>) -> Self {
+    pub fn new(key: Option<&OsStr>, local_data: Option<&Path>) -> Self {
         Self {
             inherited_key: key
-                .and_then(std::ffi::OsStr::to_str)
+                .and_then(OsStr::to_str)
                 .and_then(|value| CurseforgeApiSecret::new(value).ok()),
             directory: local_data.map(|path| path.join("credentials").join("curseforge-discovery")),
         }

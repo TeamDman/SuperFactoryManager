@@ -2,6 +2,8 @@
 //! Windows directory/file guards remain live through the returned owner.
 
 use super::super::build_snapshot_receipt::ensure_owned_directory;
+use crate::paths::CACHE_ROOT_MARKER;
+use crate::paths::CACHE_ROOT_MARKER_CONTENT;
 use super::super::build_snapshot_receipt::same_path_spelling;
 #[cfg(any(windows, target_os = "linux"))]
 use super::super::local_dependency_cache::lease_ancestors;
@@ -384,7 +386,7 @@ impl NativeCacheRoot {
         );
         for part in &parts {
             let Component::Normal(value) = part else {
-                eyre::bail!("Managed cache artifact contains dot or traversal components")
+                eyre::bail!("Managed cache artifact contains dot or traversal components");
             };
             validate_component(
                 value.to_str().ok_or_else(|| {
@@ -576,7 +578,7 @@ fn validate_absolute_spelling(path: &Path) -> Result<()> {
                     "Native cache root rejects verbatim and device namespace aliases"
                 );
             }
-            _ => eyre::bail!("Native cache root rejects dot and traversal components"),
+            _ => { eyre::bail!("Native cache root rejects dot and traversal components"); },
         }
     }
     Ok(())
@@ -631,7 +633,7 @@ fn overlaps(first: &Path, second: &Path) -> bool {
 }
 
 fn has_cli_cache_root_marker(root: &Path) -> Result<bool> {
-    let marker = root.join(crate::paths::CACHE_ROOT_MARKER);
+    let marker = root.join(CACHE_ROOT_MARKER);
     let mut file = match open_read(&marker) {
         Ok(file) => file,
         Err(error)
@@ -643,7 +645,7 @@ fn has_cli_cache_root_marker(root: &Path) -> Result<bool> {
         }
         Err(error) => return Err(error),
     };
-    let expected = crate::paths::CACHE_ROOT_MARKER_CONTENT.as_bytes();
+    let expected = CACHE_ROOT_MARKER_CONTENT.as_bytes();
     let mut raw = Vec::new();
     (&mut file)
         .take(expected.len() as u64 + 1)

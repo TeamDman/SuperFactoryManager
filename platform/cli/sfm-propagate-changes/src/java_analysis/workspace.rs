@@ -351,7 +351,9 @@ impl JavaSourceWorkspace {
         match exact.as_slice() {
             [file] => return Ok(file),
             [] => {}
-            _ => eyre::bail!("Java source path `{source_path}` matched multiple report paths"),
+            _ => {
+                eyre::bail!("Java source path `{source_path}` matched multiple report paths");
+            }
         }
 
         let relative = self
@@ -361,7 +363,9 @@ impl JavaSourceWorkspace {
             .collect::<Vec<_>>();
         match relative.as_slice() {
             [file] => Ok(file),
-            [] => eyre::bail!("Java source path `{source_path}` is not in the selected workspace"),
+            [] => {
+                eyre::bail!("Java source path `{source_path}` is not in the selected workspace");
+            }
             files => {
                 let matches = files
                     .iter()
@@ -375,7 +379,7 @@ impl JavaSourceWorkspace {
                     .join(", ");
                 eyre::bail!(
                     "Java source path `{source_path}` is ambiguous across roots: {matches}. Pass an exact report path or a single --source-root"
-                )
+                );
             }
         }
     }
@@ -409,7 +413,7 @@ impl JavaSourceWorkspace {
                         "Java source `{root_id}:{relative}` is not in the selected workspace"
                     );
                 }
-                eyre::bail!("Java source path `{relative}` is not in the selected workspace")
+                eyre::bail!("Java source path `{relative}` is not in the selected workspace");
             }
             files => {
                 let roots = files
@@ -419,7 +423,7 @@ impl JavaSourceWorkspace {
                     .join(", ");
                 eyre::bail!(
                     "Java source path `{relative}` is ambiguous across roots [{roots}]; pass --source-root-id"
-                )
+                );
             }
         }
     }
@@ -912,12 +916,14 @@ fn deduplicate_files(files: &mut Vec<JavaSourceFile>) -> eyre::Result<()> {
     let mut unique = BTreeMap::<PathBuf, JavaSourceFile>::new();
     for file in take(files) {
         match unique.get_mut(&file.absolute_path) {
-            Some(existing) if existing.source_set != file.source_set => eyre::bail!(
-                "Java source {} was assigned to conflicting source sets `{}` and `{}`",
-                file.absolute_path.display(),
-                existing.source_set,
-                file.source_set
-            ),
+            Some(existing) if existing.source_set != file.source_set => {
+                eyre::bail!(
+                    "Java source {} was assigned to conflicting source sets `{}` and `{}`",
+                    file.absolute_path.display(),
+                    existing.source_set,
+                    file.source_set
+                );
+            }
             Some(existing) if file.report_path < existing.report_path => *existing = file,
             Some(_) => {}
             None => {
@@ -1008,7 +1014,7 @@ fn normalize_source_set_id(value: &str) -> eyre::Result<String> {
     if JAVA_SOURCE_CATALOG.source_set(value).is_some() {
         Ok(value.to_owned())
     } else {
-        eyre::bail!("lockfile feature references unknown Java source set `{value}`")
+        eyre::bail!("lockfile feature references unknown Java source set `{value}`");
     }
 }
 

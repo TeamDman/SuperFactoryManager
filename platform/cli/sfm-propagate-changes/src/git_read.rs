@@ -1,6 +1,8 @@
 //! Read repository objects and working tree state with gix.
 #[path = "git_read_status.rs"]
 mod status;
+use gix::progress::Discard;
+use gix::status::UntrackedFiles;
 pub(crate) use status::working_tree_status;
 pub(crate) use status::working_tree_status_interruptible;
 use std::fs;
@@ -14,16 +16,17 @@ pub(crate) fn head_revision(path: &Path) -> eyre::Result<String> {
 
 pub(crate) fn working_tree_dirty(
     repository: &gix::Repository,
-    untracked: Option<gix::status::UntrackedFiles>,
+    untracked: Option<UntrackedFiles>,
 ) -> eyre::Result<bool> {
     validate_index_length(repository)?;
-    let mut status = repository.status(gix::progress::Discard)?;
+    let mut status = repository.status(Discard)?;
     if let Some(untracked) = untracked {
         status = status.untracked_files(untracked);
     }
     Ok(status.into_iter([])?.next().transpose()?.is_some())
 }
 
+#[cfg(test)]
 pub(crate) fn is_merging(repository: &gix::Repository) -> eyre::Result<bool> {
     Ok(repository.git_dir().join("MERGE_HEAD").try_exists()?)
 }

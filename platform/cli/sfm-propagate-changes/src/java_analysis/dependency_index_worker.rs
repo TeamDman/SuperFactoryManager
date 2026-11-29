@@ -312,7 +312,9 @@ fn parse_worker_pass(value: &str) -> eyre::Result<WorkerPass> {
         "types" => Ok(WorkerPass::Types),
         "members" => Ok(WorkerPass::Members),
         "usages" => Ok(WorkerPass::Usages),
-        _ => eyre::bail!("unknown dependency symbol worker pass `{value}`"),
+        _ => {
+            eyre::bail!("unknown dependency symbol worker pass `{value}`");
+        }
     }
 }
 
@@ -1180,10 +1182,12 @@ fn read_body(path: impl AsRef<Path>) -> eyre::Result<DependencyJavaSymbolIndexBo
                 usages.push(facet_json::from_str(json)?);
             }
             "diagnostic" => diagnostics.push(facet_json::from_str(record)?),
-            _ => eyre::bail!(
-                "dependency symbol worker output line {} has unknown record tag `{record_kind}`",
-                line_index + 2
-            ),
+            _ => {
+                eyre::bail!(
+                    "dependency symbol worker output line {} has unknown record tag `{record_kind}`",
+                    line_index + 2
+                );
+            }
         }
     }
     Ok(DependencyJavaSymbolIndexBody::new(
@@ -1491,7 +1495,9 @@ fn parse_resolution_kind(value: &str) -> eyre::Result<JavaSymbolKind> {
         "constructor" => Ok(JavaSymbolKind::Constructor),
         "local-variable" => Ok(JavaSymbolKind::LocalVariable),
         "parameter" => Ok(JavaSymbolKind::Parameter),
-        _ => eyre::bail!("unknown dependency symbol resolution kind `{value}`"),
+        _ => {
+            eyre::bail!("unknown dependency symbol resolution kind `{value}`");
+        }
     }
 }
 

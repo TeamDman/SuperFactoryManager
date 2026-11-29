@@ -22,7 +22,10 @@ fn retired_commands_are_rejected() {
         &["source", "legacy", "import-release", "--repo-root", "."],
         &["source", "oracle", "status"],
     ] {
-        assert!(figue::from_slice::<Cli>(args).into_result().is_err(), "{args:?}");
+        assert!(
+            figue::from_slice::<Cli>(args).into_result().is_err(),
+            "{args:?}"
+        );
     }
 }
 

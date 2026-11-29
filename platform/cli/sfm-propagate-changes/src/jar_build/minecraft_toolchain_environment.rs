@@ -23,7 +23,7 @@ use std::sync::OnceLock;
 /// Child processes receive the same Java controls that dependency preparation checked.
 #[derive(Clone, Default)]
 pub struct MinecraftToolchainEnvironment {
-    /// Each cold NeoForm build runs a host JVM and a tool JVM together.
+    /// Each cold `NeoForm` build runs a host JVM and a tool JVM together.
     #[cfg(any(windows, target_os = "linux"))]
     pub(super) nfrt_producer_slots: Arc<NfrtProducerSlots>,
     #[cfg(windows)]

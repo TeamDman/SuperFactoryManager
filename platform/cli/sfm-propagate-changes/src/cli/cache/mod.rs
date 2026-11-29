@@ -23,5 +23,5 @@ pub use doctor::CacheDoctorArgs;
 pub use invalidate::CacheInvalidateArgs;
 mod migrate_forge;
 mod migrate_neoform;
-pub use migrate_neoform::CacheMigrateNeoformArgs;
 pub use migrate_forge::CacheMigrateForgeArgs;
+pub use migrate_neoform::CacheMigrateNeoformArgs;

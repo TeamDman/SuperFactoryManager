@@ -121,11 +121,30 @@ pub(super) fn execute<'a>(
         &consumer_outputs,
         &check,
     )?;
+    observe_fresh_remap(producer, key, &key_root, entry.as_deref(), current, direct);
+    Ok(if direct {
+        entry.map(|entry| SelectedDependencyRemapEntry {
+            entry,
+            fingerprint: fingerprint.to_owned(),
+        })
+    } else {
+        None
+    })
+}
+
+fn observe_fresh_remap(
+    producer: &DependencyDeobfProducer,
+    key: &str,
+    key_root: &Path,
+    entry: Option<&Path>,
+    current: bool,
+    direct: bool,
+) {
     observe(
         producer,
         key,
-        &key_root,
-        entry.as_deref(),
+        key_root,
+        entry,
         "fresh",
         entry.is_some(),
         if direct {
@@ -136,14 +155,6 @@ pub(super) fn execute<'a>(
             "copied"
         },
     );
-    Ok(if direct {
-        entry.map(|entry| SelectedDependencyRemapEntry {
-            entry,
-            fingerprint: fingerprint.to_owned(),
-        })
-    } else {
-        None
-    })
 }
 
 // The caller retains store/key directory leases and the producer lock through

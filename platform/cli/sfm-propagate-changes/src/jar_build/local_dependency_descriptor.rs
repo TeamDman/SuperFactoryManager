@@ -1,4 +1,4 @@
-//! Wire format of the local NeoForm dependency producer key.
+//! Wire format of the local `NeoForm` dependency producer key.
 
 use super::super::nfrt_launch_contract::NamedNfrtInvocationInput;
 use facet::Facet;

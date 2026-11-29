@@ -1,6 +1,11 @@
 use crate::jar_build::MinecraftToolchainEnvironment;
 use std::env;
+use std::io;
+use std::num::NonZeroUsize;
+use std::path::Path;
+use std::path::PathBuf;
 use std::process::ExitCode;
+use std::thread;
 #[cfg(windows)]
 use teamy_windows::console;
 #[cfg(windows)]
@@ -12,11 +17,11 @@ pub mod cli;
 pub mod colour;
 pub mod container_build;
 pub mod curseforge;
-pub(crate) mod duration_watchdog;
 pub(crate) mod dependency_classfile_stubs;
 pub(crate) mod dependency_inventory;
 pub(crate) mod dependency_locked_sources;
 pub(crate) mod dependency_sources;
+pub(crate) mod duration_watchdog;
 mod file_identity;
 #[cfg(test)]
 pub(crate) mod git_fixture;
@@ -142,55 +147,23 @@ fn version() -> String {
     )
 }
 
-/// Entrypoint for the program.
-///
-/// # Errors
-///
-/// This function will return an error if `color_eyre` installation, CLI parsing, logging initialization, or command execution fails.
-pub fn main() -> eyre::Result<ExitCode> {
-    if java_analysis::run_live_definition_worker_from_env()? {
-        return Ok(ExitCode::SUCCESS);
-    }
-    if java_analysis::run_dependency_index_worker_from_env()? {
-        return Ok(ExitCode::SUCCESS);
-    }
-    // Install color_eyre for better error reports
-    color_eyre::install()?;
-    let cancellation_token = cancellation::install_ctrlc_handler()?;
-
-    let arguments = startup_argv::unicode_arguments(env::args_os())?;
-    let parse_arguments = arguments.iter().skip(1).cloned().collect::<Vec<_>>();
-    let version = version();
-
-    // Parse command line arguments using figue.
-    let parsed = figue::Driver::new(
-        figue::builder::<Cli>()
-            .map_err(|error| eyre::eyre!("invalid CLI schema: {error}"))?
-            .cli(move |c| c.args(parse_arguments))
-            .help(|h| h.version(version))
-            .build(),
-    )
-    .run();
-    let mut cli: Cli = match startup_argv::finish_parse(parsed)? {
-        ControlFlow::Continue(cli) => cli,
-        ControlFlow::Break(exit_code) => return Ok(exit_code),
-    };
-
-    let cwd = env::current_dir()?;
-    let invocation_dir = InvocationDirectory::new(&cwd)?;
+fn select_invocation_homes(
+    cli: &mut Cli,
+    invocation_dir: &InvocationDirectory,
+) -> eyre::Result<cli::InvocationHomes> {
     let platform_dirs =
         directories_next::ProjectDirs::from("", "teamdman", paths::APP_HOME_DIR_NAME);
     let app_override = env::var_os(paths::APP_HOME_ENV_VAR);
     let app_home = paths::AppHome::resolve(
-        &invocation_dir,
-        app_override.as_deref().map(std::path::Path::new),
+        invocation_dir,
+        app_override.as_deref().map(Path::new),
         platform_dirs
             .as_ref()
             .map(directories_next::ProjectDirs::config_dir),
     )?;
     let cache_home = paths::CacheHome::resolve(
         &app_home,
-        env::var_os(paths::APP_CACHE_ENV_VAR).map(std::path::PathBuf::from),
+        env::var_os(paths::APP_CACHE_ENV_VAR).map(PathBuf::from),
         platform_dirs
             .as_ref()
             .map(directories_next::ProjectDirs::cache_dir),
@@ -205,9 +178,7 @@ pub fn main() -> eyre::Result<ExitCode> {
     let legacy_definition_pipeline = env::var_os("SFM_JAVA_DEFINITION_PIPELINE")
         .is_some_and(|value| value.eq_ignore_ascii_case("legacy"));
     let homes = cli::InvocationHomes::new_selected(app_home, cache_home)
-        .with_available_parallelism(
-            std::thread::available_parallelism().unwrap_or(std::num::NonZeroUsize::MIN),
-        )
+        .with_available_parallelism(thread::available_parallelism().unwrap_or(NonZeroUsize::MIN))
         .with_build_environment(host, java_trust)
         .with_executable(env::current_exe()?)
         .with_process_options(search_path, legacy_definition_pipeline);
@@ -256,10 +227,50 @@ pub fn main() -> eyre::Result<ExitCode> {
         _ => homes,
     };
 
+    Ok(homes)
+}
+
+/// Entrypoint for the program.
+///
+/// # Errors
+///
+/// This function will return an error if `color_eyre` installation, CLI parsing, logging initialization, or command execution fails.
+pub fn main() -> eyre::Result<ExitCode> {
+    if java_analysis::run_live_definition_worker_from_env()? {
+        return Ok(ExitCode::SUCCESS);
+    }
+    if java_analysis::run_dependency_index_worker_from_env()? {
+        return Ok(ExitCode::SUCCESS);
+    }
+    // Install color_eyre for better error reports
+    color_eyre::install()?;
+    let cancellation_token = cancellation::install_ctrlc_handler()?;
+
+    let arguments = startup_argv::unicode_arguments(env::args_os())?;
+    let parse_arguments = arguments.iter().skip(1).cloned().collect::<Vec<_>>();
+    let version = version();
+
+    // Parse command line arguments using figue.
+    let parsed = figue::Driver::new(
+        figue::builder::<Cli>()
+            .map_err(|error| eyre::eyre!("invalid CLI schema: {error}"))?
+            .cli(move |c| c.args(parse_arguments))
+            .help(|h| h.version(version))
+            .build(),
+    )
+    .run();
+    let mut cli: Cli = match startup_argv::finish_parse(parsed)? {
+        ControlFlow::Continue(cli) => cli,
+        ControlFlow::Break(exit_code) => return Ok(exit_code),
+    };
+
+    let cwd = env::current_dir()?;
+    let invocation_dir = InvocationDirectory::new(&cwd)?;
+    let homes = select_invocation_homes(&mut cli, &invocation_dir)?;
     let mut logging = cli.logging_config(&invocation_dir, &homes)?;
     logging.environment = logging::LoggingEnvironment {
         rust_log: env::var("RUST_LOG").ok(),
-        terminal_color: std::io::IsTerminal::is_terminal(&std::io::stderr())
+        terminal_color: io::IsTerminal::is_terminal(&io::stderr())
             && env::var_os("NO_COLOR").is_none(),
         tracy_requested: env::var("SFM_ENABLE_TRACY_LAYER").is_ok_and(|value| {
             matches!(

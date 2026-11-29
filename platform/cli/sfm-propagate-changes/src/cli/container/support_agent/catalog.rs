@@ -1,13 +1,17 @@
-use super::super::guest_io::{json, read};
+use super::super::guest_io::json;
+use super::super::guest_io::read;
 use crate::source_projection::native_project_target::development_native_loader;
 use crate::source_projection::projection_definition::ProjectionDefinition;
 use crate::source_projection::projection_definition::SUPPORTED_TARGETS;
 use crate::source_projection::projections_document::ProjectionCatalogV1;
-use eyre::{Result, ensure, eyre};
+use eyre::Result;
+use eyre::ensure;
+use eyre::eyre;
 use facet::Facet;
 use facet_value::Value;
 use std::collections::BTreeMap;
 use std::path::Path;
+use std::str::from_utf8;
 
 pub(super) const CATALOG: &str = "platform/minecraft/projections.json";
 pub(super) const TEMPLATE: &str = "platform/minecraft/core-liquid-template";
@@ -19,7 +23,7 @@ pub(super) struct Platform {
     kind: String,
 }
 #[derive(Facet)]
-pub(super) struct Target {
+pub(super) struct TargetRecipe {
     pub target: String,
     minecraft_version: String,
     pub platform: Platform,
@@ -44,7 +48,7 @@ struct CatalogRow {
 
 pub(super) struct Catalog {
     pub document: ProjectionCatalogV1,
-    targets: BTreeMap<String, Target>,
+    targets: BTreeMap<String, TargetRecipe>,
     pub readiness: BTreeMap<String, Value>,
 }
 
@@ -67,13 +71,13 @@ fn target_platform_kind(target: &str) -> &'static str {
 impl Catalog {
     pub fn load(source: &Path) -> Result<Self> {
         let bytes = read(&source.join(CATALOG), 4 * 1024 * 1024)?;
-        let (document, _) = ProjectionCatalogV1::parse(std::str::from_utf8(&bytes)?)?;
+        let (document, _) = ProjectionCatalogV1::parse(from_utf8(&bytes)?)?;
         let targets = SUPPORTED_TARGETS
             .iter()
             .map(|(target, minecraft)| {
                 (
                     (*minecraft).to_owned(),
-                    Target {
+                    TargetRecipe {
                         target: (*target).to_owned(),
                         minecraft_version: (*minecraft).to_owned(),
                         platform: Platform {
@@ -107,7 +111,7 @@ impl Catalog {
             readiness,
         })
     }
-    pub fn target(&self, def: &ProjectionDefinition) -> Result<&Target> {
+    pub fn target(&self, def: &ProjectionDefinition) -> Result<&TargetRecipe> {
         let target = self
             .targets
             .get(&def.minecraft_version)

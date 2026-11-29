@@ -1,5 +1,6 @@
 use super::engine::JunitAuthority;
 use crate::cli::invocation_executable::InvocationExecutable;
+use std::path::PathBuf;
 use std::sync::Arc;
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -17,5 +18,5 @@ pub struct RunTestOptions {
     pub action: RunTestAction,
     pub filter: Option<String>,
     pub no_capture: bool,
-    pub icon_coverage: Option<(std::path::PathBuf, String)>,
+    pub icon_coverage: Option<(PathBuf, String)>,
 }

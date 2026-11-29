@@ -22,6 +22,7 @@ use sha1::Digest as _;
 use sha1::Sha1;
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
+use std::collections::btree_map::Entry;
 use std::iter::once;
 use std::path::Path;
 use std::path::PathBuf;
@@ -340,10 +341,8 @@ fn hydrate_history(
             };
             let bytes = (|| {
                 let repo = match repositories.entry(root) {
-                    std::collections::btree_map::Entry::Occupied(entry) => entry.into_mut(),
-                    std::collections::btree_map::Entry::Vacant(entry) => {
-                        entry.insert(open_review_repository(root)?)
-                    }
+                    Entry::Occupied(entry) => entry.into_mut(),
+                    Entry::Vacant(entry) => entry.insert(open_review_repository(root)?),
                 };
                 read_historical_git(&budget, repo, storage_path, reference)
             })();

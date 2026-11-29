@@ -131,6 +131,7 @@ impl CoreCatalog {
         &self.catalog_bytes
     }
 
+    #[cfg(test)]
     pub(crate) fn to_document_json(&self) -> Result<String> {
         let document = ProjectionCatalogV1 {
             schema_version: 1,

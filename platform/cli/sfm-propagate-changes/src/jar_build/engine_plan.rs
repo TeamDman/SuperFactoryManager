@@ -138,7 +138,7 @@ mod selected_common_cache_tests {
                 );
                 verify_named_download_bytes(actual, &expected, Some(bytes.len() as u64))
             },
-            || eyre::bail!("second owner unexpectedly attempted a missing download"),
+            || { eyre::bail!("second owner unexpectedly attempted a missing download"); },
         )?;
         assert_eq!(first, bytes);
         assert_eq!(second, bytes);
@@ -162,7 +162,7 @@ mod selected_common_cache_tests {
                 &expected,
                 bytes.len() as u64,
                 Some(bytes.len() as u64),
-                || eyre::bail!("unsafe parent unexpectedly reached acquisition"),
+                || { eyre::bail!("unsafe parent unexpectedly reached acquisition"); },
             )
             .is_err()
         );
@@ -976,7 +976,7 @@ fn enforce_portable_artifacts(plan: &BuildPlan) -> eyre::Result<()> {
             plan.artifact_portability.issues.len() - 10
         )?;
     }
-    eyre::bail!(message)
+    eyre::bail!(message);
 }
 
 fn core_coordinates(

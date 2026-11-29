@@ -54,9 +54,11 @@ impl CatalogReleasePrepareArgs {
             (CatalogReleaseOperation::Amend, Some(version), Some(file)) => {
                 CatalogReleaseAction::Amend(CatalogReleaseAmendTargets::new(version, file)?)
             }
-            _ => eyre::bail!(
-                "create rejects amendment IDs; amend requires both --modrinth-version-id and --curseforge-file-id"
-            ),
+            _ => {
+                eyre::bail!(
+                    "create rejects amendment IDs; amend requires both --modrinth-version-id and --curseforge-file-id"
+                );
+            }
         };
         let catalog = if self.curseforge_game_versions.is_absolute() {
             self.curseforge_game_versions

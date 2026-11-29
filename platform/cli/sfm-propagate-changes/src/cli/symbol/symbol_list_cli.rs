@@ -76,7 +76,6 @@ mod tests {
     use crate::jar_build::hash::ContentHashAlgorithm;
     use crate::java_analysis::JavaAnalysisScenarioFixture;
     use crate::java_analysis::with_java_analysis_scenario_fixture;
-    use crate::paths::CacheHome;
     use crate::source_projection::core_catalog::write_project_catalog_fixture;
     use std::fs;
     use std::io::Cursor;

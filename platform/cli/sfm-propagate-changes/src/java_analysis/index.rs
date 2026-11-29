@@ -668,18 +668,15 @@ impl JavaDefinitionResolutionSurface {
                     .type_lookup
                     .by_name
                     .get(&symbol.qualified_name)
-                    .map(Vec::as_slice)
-                    .unwrap_or_default(),
+                    .map_or_default(Vec::as_slice),
                 JavaSymbolKind::Field => self
                     .field_lookup
                     .get(&(symbol.owner.clone(), symbol.name.clone()))
-                    .map(Vec::as_slice)
-                    .unwrap_or_default(),
+                    .map_or_default(Vec::as_slice),
                 JavaSymbolKind::Method | JavaSymbolKind::Constructor => self
                     .method_lookup
                     .get(&(symbol.owner.clone(), symbol.name.clone()))
-                    .map(Vec::as_slice)
-                    .unwrap_or_default(),
+                    .map_or_default(Vec::as_slice),
                 JavaSymbolKind::LocalVariable | JavaSymbolKind::Parameter => &[],
             };
             match symbol.kind {
@@ -2683,8 +2680,7 @@ fn collect_raw_method(
     };
     let raw_parameter_types = node
         .child_by_field_name("parameters")
-        .map(named_children)
-        .unwrap_or_default()
+        .map_or_default(named_children)
         .into_iter()
         .filter_map(|parameter| raw_parameter_type(file, parameter))
         .collect();
@@ -3578,8 +3574,7 @@ impl UsageCollector<'_> {
                 let owner = resolved.qualified_name;
                 let arguments = node
                     .child_by_field_name("arguments")
-                    .map(named_children)
-                    .unwrap_or_default();
+                    .map_or_default(named_children);
                 let argument_types = arguments
                     .iter()
                     .map(|argument| self.expression_type(*argument))
@@ -4142,8 +4137,7 @@ impl UsageCollector<'_> {
 
         let arguments = node
             .child_by_field_name("arguments")
-            .map(named_children)
-            .unwrap_or_default();
+            .map_or_default(named_children);
         let argument_types = arguments
             .iter()
             .map(|argument| self.expression_type(*argument))

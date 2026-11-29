@@ -12,6 +12,7 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::path::Path;
 use std::process::Command;
+use std::str::from_utf8;
 use std::time::Duration;
 
 type Members = BTreeMap<String, Vec<u8>>;
@@ -55,8 +56,7 @@ pub(super) fn capture(
         let digest = |members: &Members| {
             members
                 .get(path)
-                .map(|v| sha256(v).trim_start_matches("sha256:").to_owned())
-                .unwrap_or_default()
+                .map_or_default(|v| sha256(v).trim_start_matches("sha256:").to_owned())
         };
         // Exact member bytes remain available. Equal printed views have an explicit
         // Explorer representation, so retain the differing views just once per side.
@@ -124,7 +124,7 @@ fn disassemble(
             cmd.arg(path);
         }
         let output = super::run_jdk(&mut cmd, cancellation, Duration::from_secs(90))?;
-        let text = std::str::from_utf8(&output).wrap_err("javap did not emit UTF-8")?;
+        let text = from_utf8(&output).wrap_err("javap did not emit UTF-8")?;
         let mut classes = text.split_inclusive('\n').peekable();
         for (name, _) in batch {
             let mut view = String::new();

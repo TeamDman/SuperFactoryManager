@@ -407,7 +407,9 @@ fn parse_directive(line: &str, line_number: usize) -> eyre::Result<Directive<'_>
                 .trim(),
             line_number,
         )?)),
-        _ => eyre::bail!("line {line_number}: unsupported template directive: {body}"),
+        _ => {
+            eyre::bail!("line {line_number}: unsupported template directive: {body}");
+        }
     }
 }
 

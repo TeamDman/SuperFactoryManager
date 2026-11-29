@@ -31,6 +31,7 @@ use crate::jdk_artifact_cache::acquire_pinned_jbrsdk_zip;
 use crate::source_archive::extract_zip_atomically;
 use crate::source_cache::JdkSourcePaths;
 use crate::source_cache::SourceCacheLayout;
+use crate::source_projection::checked_path::is_reparse;
 use crate::toolchain_lockfile_schema::parse_document;
 use crate::toolchain_lockfile_schema::version::v4::JdkPinV4;
 use eyre::Context as _;
@@ -40,6 +41,7 @@ use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 use std::fs;
 use std::fs::File;
+use std::io;
 use std::io::BufWriter;
 use std::io::Write;
 use std::path::Path;
@@ -535,7 +537,7 @@ impl JdkSourceDomain {
         if !published_jdk_source_tree(&canonical_tree)? {
             let parent = canonical_tree
                 .parent()
-                .expect("JDK source cache tree has a parent");
+                .ok_or_else(|| eyre::eyre!("JDK source cache tree has a parent"))?;
             fs::create_dir_all(parent)?;
             let _lock = ArtifactLock::acquire(
                 parent.join("extract.lock"),
@@ -1023,14 +1025,13 @@ fn published_jdk_source_tree(path: &Path) -> eyre::Result<bool> {
     match fs::symlink_metadata(path) {
         Ok(metadata) => {
             eyre::ensure!(
-                metadata.is_dir()
-                    && !crate::source_projection::checked_path::is_reparse(&metadata),
+                metadata.is_dir() && !is_reparse(&metadata),
                 "JDK source tree is not a regular directory: {}",
                 path.display()
             );
             Ok(true)
         }
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(false),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(false),
         Err(error) => Err(error.into()),
     }
 }

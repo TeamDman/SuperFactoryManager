@@ -57,10 +57,11 @@ fn add_resolves_into_injected_cache_and_writes_complete_v3_declaration() {
             .as_ref()
             .is_none_or(|owner| owner.dependency_id != "cc-tweaked")
     });
-    let input =
-        crate::toolchain_lockfile_schema::version::v4::ArtifactLockfileV4::from_v3(lockfile.clone())
-            .to_canonical_json()
-            .expect("fixture JSON");
+    let input = crate::toolchain_lockfile_schema::version::v4::ArtifactLockfileV4::from_v3(
+        lockfile.clone(),
+    )
+    .to_canonical_json()
+    .expect("fixture JSON");
     let lockfile_path = directory.path().join("sfm-toolchain.lock.json");
     std::fs::write(&lockfile_path, &input).expect("fixture lockfile");
     let inventory = DependencyInventory {
@@ -170,10 +171,11 @@ fn add_adopts_matching_unowned_migrated_artifact_without_fetching() {
             .as_ref()
             .is_none_or(|owner| owner.dependency_id != "javaparser")
     });
-    let input =
-        crate::toolchain_lockfile_schema::version::v4::ArtifactLockfileV4::from_v3(lockfile.clone())
-            .to_canonical_json()
-            .expect("fixture JSON");
+    let input = crate::toolchain_lockfile_schema::version::v4::ArtifactLockfileV4::from_v3(
+        lockfile.clone(),
+    )
+    .to_canonical_json()
+    .expect("fixture JSON");
     let lockfile_path = directory.path().join("sfm-toolchain.lock.json");
     std::fs::write(&lockfile_path, &input).expect("fixture lockfile");
     let inventory = DependencyInventory {
@@ -292,10 +294,11 @@ fn add_curseforge_locks_validated_exact_project_and_file() {
             .as_ref()
             .is_none_or(|owner| owner.dependency_id != "mekanism")
     });
-    let input =
-        crate::toolchain_lockfile_schema::version::v4::ArtifactLockfileV4::from_v3(lockfile.clone())
-            .to_canonical_json()
-            .expect("fixture JSON");
+    let input = crate::toolchain_lockfile_schema::version::v4::ArtifactLockfileV4::from_v3(
+        lockfile.clone(),
+    )
+    .to_canonical_json()
+    .expect("fixture JSON");
     let lockfile_path = directory.path().join("sfm-toolchain.lock.json");
     std::fs::write(&lockfile_path, &input).expect("fixture lockfile");
     let inventory = DependencyInventory {

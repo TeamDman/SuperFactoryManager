@@ -44,7 +44,7 @@ impl GithubArgs {
     /// # Errors
     ///
     /// Returns an error if the selected GitHub command fails.
-    pub fn invoke(self, app_home: &AppHome, notes_directory: &std::path::Path) -> eyre::Result<()> {
+    pub fn invoke(self, app_home: &AppHome, notes_directory: &Path) -> eyre::Result<()> {
         self.command.invoke(app_home, notes_directory)
     }
 }
@@ -69,7 +69,7 @@ impl GithubCommand {
     /// # Errors
     ///
     /// This function will return an error if the subcommand fails.
-    pub fn invoke(self, app_home: &AppHome, notes_directory: &std::path::Path) -> eyre::Result<()> {
+    pub fn invoke(self, app_home: &AppHome, notes_directory: &Path) -> eyre::Result<()> {
         match self {
             Self::Release(args) => args.invoke(app_home, notes_directory),
         }
@@ -80,7 +80,7 @@ impl GithubReleaseCommand {
     /// # Errors
     ///
     /// This function will return an error if the subcommand fails.
-    pub fn invoke(self, app_home: &AppHome, notes_directory: &std::path::Path) -> eyre::Result<()> {
+    pub fn invoke(self, app_home: &AppHome, notes_directory: &Path) -> eyre::Result<()> {
         match self {
             Self::Now(args) => args.invoke(app_home, notes_directory),
             Self::Amend(args) => args.invoke(app_home, notes_directory),

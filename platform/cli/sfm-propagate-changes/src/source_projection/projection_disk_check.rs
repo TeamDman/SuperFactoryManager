@@ -18,6 +18,32 @@ use std::io::Read;
 use std::path::Path;
 use std::path::PathBuf;
 
+fn compare_output_bytes(
+    to_verify: &[(PathBuf, &str, &[u8])],
+    cancel: &CancellationToken,
+) -> Result<Vec<Option<String>>> {
+    to_verify
+        .par_iter()
+        .map_init(
+            Vec::new,
+            |actual, (absolute, key, expected)| -> Result<Option<String>> {
+                cancel.bail_if_cancelled()?;
+                actual.clear();
+                let limit = expected.len() as u64 + 1;
+                open_nofollow(absolute)?
+                    .take(limit)
+                    .read_to_end(actual)
+                    .wrap_err_with(|| format!("cannot read generated output {key}"))?;
+                if actual.as_slice() == *expected {
+                    Ok(None)
+                } else {
+                    Ok(Some((*key).to_owned()))
+                }
+            },
+        )
+        .collect()
+}
+
 pub(super) struct OutputTree {
     directories: HashSet<String>,
     #[cfg(windows)]
@@ -145,23 +171,7 @@ impl OutputTree {
                 }
             }
         }
-        let mismatched = to_verify
-            .par_iter()
-            .map_init(Vec::new, |actual, (absolute, key, expected)| -> Result<Option<String>> {
-                cancel.bail_if_cancelled()?;
-                actual.clear();
-                let limit = expected.len() as u64 + 1;
-                open_nofollow(absolute)?
-                    .take(limit)
-                    .read_to_end(actual)
-                    .wrap_err_with(|| format!("cannot read generated output {key}"))?;
-                if actual.as_slice() != *expected {
-                    Ok(Some((*key).to_owned()))
-                } else {
-                    Ok(None)
-                }
-            })
-            .collect::<Result<Vec<_>>>()?;
+        let mismatched = compare_output_bytes(&to_verify, cancel)?;
         differences.extend(mismatched.into_iter().flatten());
         differences.extend(
             artifacts

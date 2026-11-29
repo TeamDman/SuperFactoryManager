@@ -22,15 +22,12 @@ struct Side {
 
 impl Side {
     fn ranges(&self) -> Vec<review::Utf8RangeV1> {
-        self.document
-            .as_ref()
-            .map(|doc| {
-                vec![review::Utf8RangeV1 {
-                    start_byte: 0,
-                    end_byte: doc.text.len(),
-                }]
-            })
-            .unwrap_or_default()
+        self.document.as_ref().map_or_default(|doc| {
+            vec![review::Utf8RangeV1 {
+                start_byte: 0,
+                end_byte: doc.text.len(),
+            }]
+        })
     }
 
     fn rule(&self) -> session::SelectionRuleV1 {

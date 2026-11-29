@@ -2,6 +2,8 @@
 mod source_build_checkout;
 #[cfg(test)]
 use crate::jar_build::source_build_external_inputs::StagedGradleInputs;
+use crate::git_read::working_tree_dirty;
+use gix::remote::Direction;
 use source_build_checkout::SourceBuildCheckout;
 
 #[derive(Clone, Debug)]
@@ -1814,14 +1816,14 @@ fn source_git_provenance(path: &Path) -> Option<SourceGitProvenance> {
         .head_name()
         .ok()?
         .map_or_else(|| "HEAD".to_owned(), |name| name.shorten().to_string());
-    let dirty = crate::git_read::working_tree_dirty(&repository, None).ok()?;
+    let dirty = working_tree_dirty(&repository, None).ok()?;
     let remote_url = repository
         .try_find_remote("origin")
         .and_then(Result::ok)
         .and_then(|remote| {
             String::from_utf8(
                 remote
-                    .url(gix::remote::Direction::Fetch)?
+                    .url(Direction::Fetch)?
                     .to_bstring()
                     .to_vec(),
             )

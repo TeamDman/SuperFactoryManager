@@ -76,7 +76,9 @@ impl SourceReference {
             "issue" => SourceReferenceKind::Issue,
             "pr" => SourceReferenceKind::PullRequest,
             "discussion" => SourceReferenceKind::Discussion,
-            _ => eyre::bail!("unknown reference kind"),
+            _ => {
+                eyre::bail!("unknown reference kind");
+            }
         };
         let mut reference = Self::sfm(kind, number.parse()?);
         if let Some(scope) = scope {

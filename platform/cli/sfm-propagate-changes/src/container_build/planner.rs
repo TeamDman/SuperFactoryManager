@@ -12,10 +12,10 @@ use crate::jar_build;
 use crate::jar_build::hash::ContentHash;
 use crate::jar_build::hash::ContentHashAlgorithm;
 use crate::source_projection;
-use crate::source_projection::checked_path::checked_directory;
 use crate::source_projection::catalog_owned_project::collect_catalog_project;
 use crate::source_projection::catalog_owned_project::collect_catalog_project_from_metadata;
 use crate::source_projection::catalog_project_metadata::CatalogProjectMetadata;
+use crate::source_projection::checked_path::checked_directory;
 use crate::source_projection::core_catalog::read_bounded_input;
 use crate::source_projection::provenance::sha256;
 use crate::toolchain_lockfile_schema::parse_document;
@@ -343,13 +343,7 @@ pub(crate) fn execute(
     )?;
     // Reserve a fresh directory without replacing even an empty existing output.
     fs::create_dir(&request.context)?;
-    for name in [
-        "snapshot",
-        "sdks",
-        "cache",
-        "tools",
-        "Dockerfile",
-    ] {
+    for name in ["snapshot", "sdks", "cache", "tools", "Dockerfile"] {
         checked_directory(&request.context)?;
         if stage.path().join(name).exists() {
             fs::rename(stage.path().join(name), request.context.join(name))?;
@@ -724,14 +718,15 @@ fn export_supported_catalog_cache(
             let effective = document.effective_lockfile("rust-toolchain")?;
             for artifact in &effective.artifacts {
                 use crate::toolchain_lockfile_schema::version::v3::ArtifactProvenanceV3;
-                let portable = matches!(
-                    artifact.provenance,
-                    ArtifactProvenanceV3::RemoteHttp | ArtifactProvenanceV3::RemoteMaven
-                ) || matches!(artifact.provenance, ArtifactProvenanceV3::SourceBuild)
-                    && artifact
-                        .source_git
-                        .as_ref()
-                        .is_some_and(|git| !git.dirty && git.remote_url.is_some());
+                let portable =
+                    matches!(
+                        artifact.provenance,
+                        ArtifactProvenanceV3::RemoteHttp | ArtifactProvenanceV3::RemoteMaven
+                    ) || matches!(artifact.provenance, ArtifactProvenanceV3::SourceBuild)
+                        && artifact
+                            .source_git
+                            .as_ref()
+                            .is_some_and(|git| !git.dirty && git.remote_url.is_some());
                 let source_ready = export_source_producer(
                     &cache,
                     stage,
@@ -795,10 +790,7 @@ fn export_supported_catalog_cache(
             projection: key.clone(),
             source_lock_sha256: identity,
             java_major: project.build_target().java_major,
-            puppet_features_present: entry
-                .features
-                .iter()
-                .any(|feature| feature == "dev_core"),
+            puppet_features_present: entry.features.iter().any(|feature| feature == "dev_core"),
             cache_ready: gaps.is_empty(),
             runtime_validated: false,
             missing: gaps,

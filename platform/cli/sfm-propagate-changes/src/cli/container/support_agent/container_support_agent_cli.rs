@@ -1,22 +1,36 @@
-use super::super::guest_io::{BINARY, WORK};
+use super::super::guest_io::BINARY;
+use super::super::guest_io::WORK;
 use super::super::session_controller::Operation;
 use super::catalog::Catalog;
-use super::game::{Active, Game, GameResult};
+use super::game::Active;
+use super::game::Game;
+use super::game::GameResult;
 use super::producers;
-use super::session::{self, History, State};
+use super::session::History;
+use super::session::State;
+use super::session::{self};
 use crate::cancellation::CancellationToken;
 use crate::cli::InvocationHomes;
 use crate::cli::output::CliOutput;
 use crate::container_build::disk;
 use crate::source_projection::native_project_target::development_native_loader;
-use eyre::{Result, ensure, eyre};
+use eyre::Result;
+use eyre::ensure;
+use eyre::eyre;
 use facet::Facet;
 use figue as args;
-use std::fs::{self, File};
-use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::f64::consts::TAU;
+use std::fs::File;
+use std::fs::{self};
+use std::iter;
+use std::path::Path;
+use std::path::PathBuf;
+use std::process;
+use std::process::Command;
+use std::process::Stdio;
 use std::thread;
-use std::time::{Duration, Instant};
+use std::time::Duration;
+use std::time::Instant;
 
 const DEFAULT_SOURCE: &str = "/opt/sfm/catalog";
 const DEFAULT_SESSIONS: &str = "/work/agent-sessions";
@@ -24,7 +38,7 @@ const DEFAULT_GAME_TEST: &str = "sfm:move_1_stack_direct";
 
 #[derive(Debug, Facet)]
 pub struct SupportAgent {
-    /// Catalog source directory. Defaults to SFM_SUPPORT_SOURCE_ROOT or /opt/sfm/catalog.
+    /// Catalog source directory. Defaults to `SFM_SUPPORT_SOURCE_ROOT` or /opt/sfm/catalog.
     #[facet(default, args::named)]
     pub source: Option<PathBuf>,
     /// Root directory for isolated support-agent sessions. Defaults to /work/agent-sessions.
@@ -51,15 +65,15 @@ pub enum SupportAgentCommand {
     Status(SessionIdArgs),
     /// Compile and dry-run prepare the session's projection.
     Build(RunSessionArgs),
-    /// Run a one-shot GameTest orbit capture in Xvfb.
+    /// Run a one-shot `GameTest` orbit capture in Xvfb.
     Launch(RunSessionArgs),
-    /// Start a managed superflat GameTest session in Xvfb.
+    /// Start a managed superflat `GameTest` session in Xvfb.
     Start(StartSessionArgs),
     /// Request a camera orbit capture from an active managed session.
     Capture(CaptureArgs),
     /// Stop an active managed session cleanly.
     Stop(SessionIdArgs),
-    /// Run a named GameTest inside an active managed session.
+    /// Run a named `GameTest` inside an active managed session.
     RunGameTest(RunGameTestArgs),
 }
 
@@ -154,23 +168,7 @@ impl SupportAgent {
         token: &CancellationToken,
         homes: &InvocationHomes,
     ) -> Result<CliOutput> {
-        for key in ["JAVA_TOOL_OPTIONS", "JDK_JAVA_OPTIONS", "_JAVA_OPTIONS"] {
-            ensure!(
-                homes.host().value(key).is_none_or(|value| value.is_empty()),
-                "JVM environment override refused: {key}"
-            );
-        }
-
-        let source = self
-            .source
-            .or_else(|| {
-                homes
-                    .host()
-                    .value("SFM_SUPPORT_SOURCE_ROOT")
-                    .filter(|value| !value.is_empty())
-                    .map(PathBuf::from)
-            })
-            .unwrap_or_else(|| PathBuf::from(DEFAULT_SOURCE));
+        let source = support_source(self.source, homes)?;
         let sessions = self
             .sessions
             .unwrap_or_else(|| PathBuf::from(DEFAULT_SESSIONS));
@@ -199,19 +197,18 @@ impl SupportAgent {
         session::directory(&operations)?;
         let _session_lock = DirLock::acquire(operations.join(&session_id))?;
 
-        let root = sessions.join(&session_id);
-        if root.try_exists()? {
-            ensure!(
-                !fs::symlink_metadata(&root)?.file_type().is_symlink(),
-                "session symlink refused"
-            );
-        }
-
+        let root = session_root(&sessions, &session_id)?;
         match self.command {
             SupportAgentCommand::List => unreachable!("handled above"),
-            SupportAgentCommand::Select(args) => {
-                session::select(&source, &root, catalog, &args.projection, None, token, homes)
-            }
+            SupportAgentCommand::Select(args) => session::select(
+                &source,
+                &root,
+                catalog,
+                &args.projection,
+                None,
+                token,
+                homes,
+            ),
             SupportAgentCommand::Generate(args) => session::select(
                 &source,
                 &root,
@@ -228,53 +225,10 @@ impl SupportAgent {
                 let generated = state.generated;
                 Ok(state.output(generated))
             }
-            SupportAgentCommand::Capture(args) => {
-                let active = require_active(active, &session_id)?;
-                ensure!(
-                    args.angle.is_finite() && args.angle.abs() <= std::f64::consts::TAU,
-                    "camera angle outside finite +/-2pi"
-                );
-                let result = active.request(
-                    &Operation {
-                        op: "capture".into(),
-                        game_test: None,
-                        angle: Some(args.angle),
-                    },
-                    token,
-                )?;
-                Ok(CliOutput::facet(result))
-            }
-            SupportAgentCommand::Stop(_) => {
-                let active = require_active(active, &session_id)?;
-                let result = active.request(
-                    &Operation {
-                        op: "stop".into(),
-                        game_test: None,
-                        angle: None,
-                    },
-                    token,
-                )?;
-                Ok(CliOutput::facet(result))
-            }
-            SupportAgentCommand::RunGameTest(args) => {
-                let active = require_active(active, &session_id)?;
-                let test = args
-                    .game_test
-                    .strip_prefix("sfm:")
-                    .unwrap_or(&args.game_test);
-                ensure!(
-                    !test.is_empty() && test.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_'),
-                    "invalid game test id"
-                );
-                let result = active.request(
-                    &Operation {
-                        op: "run_game_test".into(),
-                        game_test: Some(test.to_owned()),
-                        angle: None,
-                    },
-                    token,
-                )?;
-                Ok(CliOutput::facet(result))
+            command @ (SupportAgentCommand::Capture(_)
+            | SupportAgentCommand::Stop(_)
+            | SupportAgentCommand::RunGameTest(_)) => {
+                request_game_operation(command, active, &session_id, token)
             }
             SupportAgentCommand::Build(args) => run_session_build(
                 &cli,
@@ -318,6 +272,97 @@ impl SupportAgent {
                 )
             }
         }
+    }
+}
+
+fn support_source(source: Option<PathBuf>, homes: &InvocationHomes) -> Result<PathBuf> {
+    for key in ["JAVA_TOOL_OPTIONS", "JDK_JAVA_OPTIONS", "_JAVA_OPTIONS"] {
+        ensure!(
+            homes.host().value(key).is_none_or(|value| value.is_empty()),
+            "JVM environment override refused: {key}"
+        );
+    }
+
+    let source = source
+        .or_else(|| {
+            homes
+                .host()
+                .value("SFM_SUPPORT_SOURCE_ROOT")
+                .filter(|value| !value.is_empty())
+                .map(PathBuf::from)
+        })
+        .unwrap_or_else(|| PathBuf::from(DEFAULT_SOURCE));
+    Ok(source)
+}
+
+fn session_root(sessions: &Path, session_id: &str) -> Result<PathBuf> {
+    let root = sessions.join(session_id);
+    if root.try_exists()? {
+        ensure!(
+            !fs::symlink_metadata(&root)?.file_type().is_symlink(),
+            "session symlink refused"
+        );
+    }
+
+    Ok(root)
+}
+
+fn request_game_operation(
+    command: SupportAgentCommand,
+    active: Option<Active>,
+    session_id: &str,
+    token: &CancellationToken,
+) -> Result<CliOutput> {
+    match command {
+        SupportAgentCommand::Capture(args) => {
+            let active = require_active(active, session_id)?;
+            ensure!(
+                args.angle.is_finite() && args.angle.abs() <= TAU,
+                "camera angle outside finite +/-2pi"
+            );
+            let result = active.request(
+                &Operation {
+                    op: "capture".into(),
+                    game_test: None,
+                    angle: Some(args.angle),
+                },
+                token,
+            )?;
+            Ok(CliOutput::facet(result))
+        }
+        SupportAgentCommand::Stop(_) => {
+            let active = require_active(active, session_id)?;
+            let result = active.request(
+                &Operation {
+                    op: "stop".into(),
+                    game_test: None,
+                    angle: None,
+                },
+                token,
+            )?;
+            Ok(CliOutput::facet(result))
+        }
+        SupportAgentCommand::RunGameTest(args) => {
+            let active = require_active(active, session_id)?;
+            let test = args
+                .game_test
+                .strip_prefix("sfm:")
+                .unwrap_or(&args.game_test);
+            ensure!(
+                !test.is_empty() && test.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_'),
+                "invalid game test id"
+            );
+            let result = active.request(
+                &Operation {
+                    op: "run_game_test".into(),
+                    game_test: Some(test.to_owned()),
+                    angle: None,
+                },
+                token,
+            )?;
+            Ok(CliOutput::facet(result))
+        }
+        _ => unreachable!("managed game operation dispatch"),
     }
 }
 
@@ -382,20 +427,26 @@ fn prepare_build_or_launch(
 
     let tool_major = if state.tool_java_major > 0 {
         state.tool_java_major
-    } else if matches!(state.target.as_str(), "1.19.2" | "1.19.4" | "1.20" | "1.20.1") {
+    } else if matches!(
+        state.target.as_str(),
+        "1.19.2" | "1.19.4" | "1.20" | "1.20.1"
+    ) {
         17
     } else if state.target == "26.1.2" {
         25
     } else {
         21
     };
-    let java_home = explicit_java_home.map(Path::to_path_buf).unwrap_or_else(|| {
-        if tool_major == 17 {
-            PathBuf::from("/usr/lib/jvm/java-17-openjdk-amd64")
-        } else {
-            PathBuf::from("/opt/sfm/jdks").join(tool_major.to_string())
-        }
-    });
+    let java_home = explicit_java_home.map_or_else(
+        || {
+            if tool_major == 17 {
+                PathBuf::from("/usr/lib/jvm/java-17-openjdk-amd64")
+            } else {
+                PathBuf::from("/opt/sfm/jdks").join(tool_major.to_string())
+            }
+        },
+        Path::to_path_buf,
+    );
     let javac = java_home.join(if cfg!(windows) {
         "bin/javac.exe"
     } else {
@@ -480,14 +531,14 @@ fn run_session_build(
         use std::os::unix::process::CommandExt as _;
         command.process_group(0);
     }
-    let argv = std::iter::once(command.get_program())
+    let argv = iter::once(command.get_program())
         .chain(command.get_args())
         .map(|arg| arg.to_string_lossy().into_owned())
         .collect();
     let started = Instant::now();
     let mut child = command.spawn()?;
     let exit_code = loop {
-        if token.is_cancelled() || started.elapsed() >= Duration::from_secs(900) {
+        if token.is_cancelled() || started.elapsed() >= Duration::from_mins(15) {
             terminate_child(&mut child);
             token.bail_if_cancelled()?;
             eyre::bail!("support-agent build timed out after 900s");
@@ -556,10 +607,12 @@ fn run_session_game(
     }
 }
 
-fn terminate_child(child: &mut std::process::Child) {
+fn terminate_child(child: &mut process::Child) {
     #[cfg(unix)]
     {
-        use rustix::process::{Pid, Signal, kill_process_group};
+        use rustix::process::Pid;
+        use rustix::process::Signal;
+        use rustix::process::kill_process_group;
         let pid = Pid::from_child(child);
         let _ = kill_process_group(pid, Signal::TERM);
         let deadline = Instant::now() + Duration::from_secs(15);

@@ -3,6 +3,7 @@
 use crate::cancellation::CancellationToken;
 use crate::cli::output::CliOutput;
 use crate::sfm_gradle_dot_properties_file_content::SfmGradleDotPropertiesFileContent;
+use crate::source_projection::checked_path::validate_relative_path;
 use crate::source_projection::core_catalog::CoreCatalog;
 use crate::source_projection::core_catalog::read_bounded_catalog_input;
 use crate::source_projection::core_inputs::CORE_ROOT;
@@ -14,7 +15,6 @@ use crate::source_projection::oracle_bindings::OracleBindings;
 use crate::source_projection::oracle_git::OracleGitRepository;
 use crate::source_projection::projection_definitions::CATALOG_PATH;
 use crate::source_projection::projections_document::pinned_catalog_context_identity;
-use crate::source_projection::checked_path::validate_relative_path;
 use crate::source_projection::provenance::sha256;
 use crate::source_projection::render_java_source;
 use crate::source_projection::simplify::Comparison;
@@ -400,8 +400,11 @@ fn oracle_location(
             from_utf8(&pinned.bytes)?,
             key,
             || {
-                let registry = git.file_at_commit(commit, "platform/minecraft/feature-definitions.json")?
-                    .ok_or_else(|| eyre::eyre!("unversioned pinned catalog has no feature definitions"))?;
+                let registry = git
+                    .file_at_commit(commit, "platform/minecraft/feature-definitions.json")?
+                    .ok_or_else(|| {
+                        eyre::eyre!("unversioned pinned catalog has no feature definitions")
+                    })?;
                 Ok(String::from_utf8(registry.bytes)?)
             },
             || {
@@ -634,7 +637,9 @@ mod tests {
         let reader = OracleGitRepository::open(root).unwrap();
         let tree = reader.resolve_commit(&commit).unwrap().tree;
         let inventory = sha256(b"fixture");
-        let catalog = format!(r#"{{"schema_version":1,"features":{{}},"projections":{{"a":{{"minecraft_version":"1.19.2","mod_version":"4.34.0","environment":"release","features":[],"oracle":{{"reference":"refs/heads/main","commit":"{commit}","tree":"{tree}","source_prefix":"platform/minecraft","expected_files":1,"inventory_identity":"{inventory}"}}}}}}}}"#);
+        let catalog = format!(
+            r#"{{"schema_version":1,"features":{{}},"projections":{{"a":{{"minecraft_version":"1.19.2","mod_version":"4.34.0","environment":"release","features":[],"oracle":{{"reference":"refs/heads/main","commit":"{commit}","tree":"{tree}","source_prefix":"platform/minecraft","expected_files":1,"inventory_identity":"{inventory}"}}}}}}}}"#
+        );
         write(root, CATALOG_PATH, catalog.as_bytes());
         let mut historical = args;
         historical.baseline_commit = None;

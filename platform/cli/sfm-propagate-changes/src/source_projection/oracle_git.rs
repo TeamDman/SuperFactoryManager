@@ -93,6 +93,7 @@ impl ValidatedGitInventory {
         &self.descriptor
     }
 
+    #[cfg(test)]
     /// Sharing retains the seal's owner; `Arc::make_mut` on the returned handle
     /// can only create a detached copy, never change the sealed descriptor.
     pub(super) fn shared_descriptor(&self) -> Arc<GitInventoryDescriptor> {
@@ -264,10 +265,12 @@ impl OracleGitRepository {
                         .wrap_err("Cannot decode oracle tag target")?
                         .detach();
                 }
-                kind => bail!("Oracle reference {full_ref} targets {kind:?}, not a commit"),
+                kind => {
+                    bail!("Oracle reference {full_ref} targets {kind:?}, not a commit");
+                }
             }
         }
-        bail!("Oracle tag chain for {full_ref} exceeds {MAX_TAG_DEPTH} objects")
+        bail!("Oracle tag chain for {full_ref} exceeds {MAX_TAG_DEPTH} objects");
     }
 
     /// Resolve only a full commit object ID. Tags and arbitrary revision syntax

@@ -17,10 +17,10 @@ use crate::source_projection::projection_environment::ProjectionEnvironment;
 use crate::source_projection::render_java_source;
 use crate::source_projection::sfm_repo_path::SfmRepoPath;
 use crate::terminal_output::stdout_line;
-use crate::toolchain_lockfile_schema::ToolchainLockfileDocument;
 use crate::toolchain_lockfile_schema::parse_document;
 use crate::toolchain_lockfile_schema::version::v3::ArtifactProvenanceV3;
 use crate::toolchain_lockfile_schema::version::v3::ArtifactV3;
+use crate::toolchain_lockfile_schema::version::v3::DependencyComponentV3;
 use crate::toolchain_lockfile_schema::version::v3::DependencyV3;
 use crate::toolchain_lockfile_write::write_lockfile_atomically;
 use eyre::Context;
@@ -204,18 +204,7 @@ fn repin_source_build(
         .file_name()
         .ok_or_else(|| eyre::eyre!("locked producer output has no filename"))?
         .to_string_lossy();
-    source_build_receipt::verify_supplied(
-        &receipt,
-        artifact.coordinate.as_deref(),
-        new_hash,
-        artifact.source_git.as_ref().expect("checked source Git"),
-        artifact
-            .source_build
-            .as_ref()
-            .expect("checked source build"),
-        jar.len(),
-        &expected_sha256,
-    )?;
+    verify_producer_receipt(artifact, &receipt, new_hash, jar.len(), &expected_sha256)?;
     let coordinate = artifact
         .coordinate
         .as_deref()
@@ -461,20 +450,71 @@ fn admit_exact_source_build(
         sha256(&receipt) == *pin,
         "producer receipt SHA-256 mismatch"
     );
-    source_build_receipt::verify_supplied(
-        &receipt,
-        artifact.coordinate.as_deref(),
-        artifact.hash,
-        artifact.source_git.as_ref().expect("checked source Git"),
-        artifact
-            .source_build
-            .as_ref()
-            .expect("checked source build"),
-        jar.len(),
-        &jar_sha256,
-    )?;
+    verify_producer_receipt(artifact, &receipt, artifact.hash, jar.len(), &jar_sha256)?;
     cancellation.bail_if_cancelled()?;
     let cache = inventory.cache_home.join("minecraft-toolchain");
+    let destination = exact_producer_destination(inventory, artifact, component, &cache)?;
+    let filename = destination
+        .file_name()
+        .and_then(|f| f.to_str())
+        .ok_or_else(|| eyre::eyre!("Invalid producer output name"))?;
+    if let Some(n) = source_build_generation::number_for(
+        destination.strip_prefix(&cache)?,
+        artifact.coordinate.as_deref(),
+    )? {
+        let coordinate = artifact
+            .coordinate
+            .as_deref()
+            .ok_or_else(|| eyre::eyre!("validated producer coordinate"))?;
+        source_build_generation::publish(
+            &cache,
+            coordinate,
+            filename,
+            Some(n),
+            &receipt,
+            &jar,
+            cancellation,
+        )?;
+    } else {
+        fs::create_dir_all(destination.parent().ok_or_else(|| {
+            eyre::eyre!("Producer artifact destination has no parent directory")
+        })?)?;
+        let lock = destination.with_file_name(format!("{filename}.lock"));
+        let _writer = ArtifactLock::acquire_with_cancellation(
+            &lock,
+            format!("manual source-build admission for {dependency_id}/{component_id}"),
+            cancellation.clone(),
+        )?;
+        let receipt_destination = cache.join(format!("producer-receipts/{pin}.json"));
+        check_existing_ancestors(&receipt_destination, &cache)?;
+        publish_exact(&receipt_destination, &receipt)?;
+        cancellation.bail_if_cancelled()?;
+        publish_exact(&destination, &jar)?;
+        source_build_receipt::verify(
+            &cache,
+            &destination,
+            artifact.coordinate.as_deref(),
+            artifact.hash,
+            artifact.source_git.as_ref(),
+            artifact.source_build.as_ref(),
+        )?
+        .ok_or_else(|| eyre::eyre!("admitted output lacks verified provenance"))?;
+        cancellation.bail_if_cancelled()?;
+    }
+    Ok(AdmissionReport {
+        dependency: dependency_id.to_owned(),
+        component: component_id.to_owned(),
+        sha256: jar_sha256,
+        destination,
+    })
+}
+
+fn exact_producer_destination(
+    inventory: &DependencyInventory,
+    artifact: &ArtifactV3,
+    component: &DependencyComponentV3,
+    cache: &Path,
+) -> eyre::Result<PathBuf> {
     ensure!(
         artifact
             .cache_path
@@ -488,74 +528,38 @@ fn admit_exact_source_build(
     );
     let destination = inventory.local_path(&artifact.cache_path)?;
     ensure!(
-        destination.starts_with(&cache),
+        destination.starts_with(cache),
         "producer destination escapes managed cache"
     );
-    check_existing_ancestors(&destination, &cache)?;
-    let filename = destination
-        .file_name()
-        .and_then(|f| f.to_str())
-        .ok_or_else(|| eyre::eyre!("Invalid producer output name"))?;
-    if let Some(n) = source_build_generation::number_for(
-        destination.strip_prefix(&cache)?,
+    check_existing_ancestors(&destination, cache)?;
+    Ok(destination)
+}
+
+fn verify_producer_receipt(
+    artifact: &ArtifactV3,
+    receipt: &[u8],
+    hash: ContentHash,
+    jar_len: usize,
+    jar_sha256: &str,
+) -> eyre::Result<()> {
+    let git = artifact
+        .source_git
+        .as_ref()
+        .ok_or_else(|| eyre::eyre!("source-built artifact has no Git pin"))?;
+    let build = artifact
+        .source_build
+        .as_ref()
+        .ok_or_else(|| eyre::eyre!("source-built artifact has no build recipe"))?;
+    source_build_receipt::verify_supplied(
+        receipt,
         artifact.coordinate.as_deref(),
-    )? {
-        let coordinate = artifact
-            .coordinate
-            .as_deref()
-            .expect("validated producer coordinate");
-        source_build_generation::publish(
-            &cache,
-            coordinate,
-            filename,
-            Some(n),
-            &receipt,
-            &jar,
-            cancellation,
-        )?;
-        return Ok(AdmissionReport {
-            dependency: dependency_id.to_owned(),
-            component: component_id.to_owned(),
-            sha256: jar_sha256,
-            destination,
-        });
-    }
-    fs::create_dir_all(
-        destination
-            .parent()
-            .ok_or_else(|| eyre::eyre!("Producer artifact destination has no parent directory"))?,
+        hash,
+        git,
+        build,
+        jar_len,
+        jar_sha256,
     )?;
-    let name = destination
-        .file_name()
-        .ok_or_else(|| eyre::eyre!("Producer artifact destination has no filename"))?
-        .to_string_lossy();
-    let lock = destination.with_file_name(format!("{name}.lock"));
-    let _writer = ArtifactLock::acquire_with_cancellation(
-        &lock,
-        format!("manual source-build admission for {dependency_id}/{component_id}"),
-        cancellation.clone(),
-    )?;
-    let receipt_destination = cache.join(format!("producer-receipts/{pin}.json"));
-    check_existing_ancestors(&receipt_destination, &cache)?;
-    publish_exact(&receipt_destination, &receipt)?;
-    cancellation.bail_if_cancelled()?;
-    publish_exact(&destination, &jar)?;
-    source_build_receipt::verify(
-        &cache,
-        &destination,
-        artifact.coordinate.as_deref(),
-        artifact.hash,
-        artifact.source_git.as_ref(),
-        artifact.source_build.as_ref(),
-    )?
-    .ok_or_else(|| eyre::eyre!("admitted output lacks verified provenance"))?;
-    cancellation.bail_if_cancelled()?;
-    Ok(AdmissionReport {
-        dependency: dependency_id.to_owned(),
-        component: component_id.to_owned(),
-        sha256: jar_sha256,
-        destination,
-    })
+    Ok(())
 }
 
 fn read_regular_bounded(path: &Path, limit: u64) -> eyre::Result<Vec<u8>> {

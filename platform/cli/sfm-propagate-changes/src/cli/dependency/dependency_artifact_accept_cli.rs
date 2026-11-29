@@ -247,7 +247,7 @@ fn detect_metadata_path(artifact_path: &Path) -> eyre::Result<PathBuf> {
     eyre::bail!(
         "Could not find Forge or NeoForge mod metadata in {}",
         artifact_path.display()
-    )
+    );
 }
 
 fn read_zip_text_entry(path: &Path, entry_name: &Path) -> eyre::Result<String> {

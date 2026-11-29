@@ -37,9 +37,8 @@ pub(crate) fn projected_test_lock(target: &str, _schema: u8) -> &'static [u8] {
             let context = catalog
                 .context(&format!("sfm-4.35.0/mc-{target}"))
                 .expect("resolve fixture projection");
-            let selection =
-                super::core_inputs::select_core_inputs(&metadata, &context, &inventory)
-                    .expect("select canonical lock");
+            let selection = super::core_inputs::select_core_inputs(&metadata, &context, &inventory)
+                .expect("select canonical lock");
             let artifact =
                 render_core_input(output, &selection.inputs[output], source.clone(), &context)
                     .expect("render target lock");

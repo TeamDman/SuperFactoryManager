@@ -77,7 +77,9 @@ fn pax(bytes: &[u8], expected: &str) -> eyre::Result<()> {
                 value.trim_start_matches("./") == expected,
                 "PAX path does not match requested artifact"
             ),
-            "linkpath" => eyre::bail!("PAX links refused"),
+            "linkpath" => {
+                eyre::bail!("PAX links refused");
+            }
             "size" => {
                 eyre::bail!("PAX size override refused");
             }
@@ -150,7 +152,9 @@ pub(super) fn single_file(raw: &[u8], expected: &str, budget: usize) -> eyre::Re
                 );
                 result = Some(body.to_vec());
             }
-            _ => eyre::bail!("links/directories/other tar entry types refused"),
+            _ => {
+                eyre::bail!("links/directories/other tar entry types refused");
+            }
         }
     }
     eyre::ensure!(

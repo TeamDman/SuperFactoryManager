@@ -60,7 +60,7 @@ pub enum CacheCommand {
     Invalidate(CacheInvalidateArgs),
     /// Adopt completed Windows Forge dependencies from a previous native build.
     MigrateForge(CacheMigrateForgeArgs),
-    /// Name existing NeoForm cache generations by recipe, platform and JDK.
+    /// Name existing `NeoForm` cache generations by recipe, platform and JDK.
     MigrateNeoform(CacheMigrateNeoformArgs),
     /// Open the cache directory in the file explorer
     Open(CacheOpenArgs),

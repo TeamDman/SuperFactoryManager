@@ -156,10 +156,12 @@ impl ProjectionProvenance {
                 })?;
                 owner.validate(&self.target_id, &self.minecraft_version)?;
             }
-            _ => eyre::bail!(
-                "unsupported source projection manifest schema '{}'",
-                self.schema
-            ),
+            _ => {
+                eyre::bail!(
+                    "unsupported source projection manifest schema '{}'",
+                    self.schema
+                );
+            }
         }
         for file in self.files.values() {
             if let Some(references) = &file.related_references {

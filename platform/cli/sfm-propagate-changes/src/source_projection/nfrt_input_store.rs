@@ -656,7 +656,9 @@ impl NfrtInputStore {
             match fs::symlink_metadata(&path) {
                 Err(error) if error.kind() == io::ErrorKind::NotFound => (),
                 Err(error) => return Err(error.into()),
-                Ok(_) => eyre::bail!("Workspace path already exists"),
+                Ok(_) => {
+                    eyre::bail!("Workspace path already exists");
+                }
             }
             paths.push(path);
         }
@@ -1528,7 +1530,9 @@ mod tests {
             "with:colon",
         ] {
             let error = match create_overridden_root(&derived, token) {
-                Ok(_) => eyre::bail!("Unsafe override token was accepted: {token:?}"),
+                Ok(_) => {
+                    eyre::bail!("Unsafe override token was accepted: {token:?}");
+                }
                 Err(error) => error,
             };
             ensure!(

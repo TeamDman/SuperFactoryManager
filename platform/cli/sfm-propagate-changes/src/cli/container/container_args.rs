@@ -1,4 +1,6 @@
 use super::ContainerCommand;
+use super::memory_probe::MemoryProbe;
+use super::pin_control_cli::PinControlCli;
 use crate::cancellation::CancellationToken;
 use crate::cli::InvocationHomes;
 use crate::cli::output::CliOutput;
@@ -28,10 +30,22 @@ impl ContainerArgs {
     ) -> eyre::Result<CliOutput> {
         match self.command {
             ContainerCommand::SupportAgent(args) => args.invoke(cancellation, homes),
-            ContainerCommand::SessionController(args) => {args.invoke()?; Ok(CliOutput::none())},
-            ContainerCommand::JunitJob(args) => {args.invoke(cancellation,homes)?; Ok(CliOutput::none())},
-            ContainerCommand::MemoryProbe(args) => {args.invoke()?; Ok(CliOutput::none())},
-            ContainerCommand::PinControlCli(args) => {args.invoke()?; Ok(CliOutput::none())},
+            ContainerCommand::SessionController(args) => {
+                args.invoke()?;
+                Ok(CliOutput::none())
+            }
+            ContainerCommand::JunitJob(args) => {
+                args.invoke(cancellation, homes)?;
+                Ok(CliOutput::none())
+            }
+            ContainerCommand::MemoryProbe(_) => {
+                MemoryProbe::invoke()?;
+                Ok(CliOutput::none())
+            }
+            ContainerCommand::PinControlCli(_) => {
+                PinControlCli::invoke()?;
+                Ok(CliOutput::none())
+            }
             ContainerCommand::Session(args) => {
                 let request = args.into_request(invocation)?;
                 Ok(CliOutput::facet(execute_session(&request, cancellation)?))

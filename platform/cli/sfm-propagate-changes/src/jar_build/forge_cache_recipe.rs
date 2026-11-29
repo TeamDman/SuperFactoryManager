@@ -6,6 +6,7 @@ use eyre::ensure;
 use facet::Facet;
 use sha2::Digest as _;
 use sha2::Sha256;
+use std::env;
 
 #[derive(Facet)]
 pub(crate) struct ForgeCacheRecipePlan {
@@ -66,9 +67,9 @@ pub(crate) const FORGE_ARTIFACTS: &[&str] = &[
 
 /// Maven coordinates identify an artifact across worktrees and projected SFM releases.
 pub(crate) fn forge_slot(minecraft: &str, coordinate: &str) -> String {
-    use std::fmt::Write as _;
+    const HEX: &[u8; 16] = b"0123456789ABCDEF";
     let mut name = String::from("mc-");
-    let parts = [minecraft, std::env::consts::ARCH, coordinate];
+    let parts = [minecraft, env::consts::ARCH, coordinate];
     for (i, part) in parts.into_iter().enumerate() {
         if i > 0 {
             name.push('-');
@@ -77,9 +78,13 @@ pub(crate) fn forge_slot(minecraft: &str, coordinate: &str) -> String {
             match byte {
                 b':' => name.push('+'),
                 b'a'..=b'z' | b'A'..=b'Z' | b'0'..=b'9' | b'.' | b'-' | b'_' => {
-                    name.push(char::from(byte))
+                    name.push(char::from(byte));
                 }
-                _ => write!(name, "%{byte:02X}").expect("String writes are infallible"),
+                _ => {
+                    name.push('%');
+                    name.push(char::from(HEX[usize::from(byte >> 4)]));
+                    name.push(char::from(HEX[usize::from(byte & 0x0f)]));
+                }
             }
         }
     }
@@ -141,8 +146,8 @@ impl ForgeCacheRecipePlan {
         for value in [
             "sfm:forge-recipe@2",
             kind,
-            std::env::consts::OS,
-            std::env::consts::ARCH,
+            env::consts::OS,
+            env::consts::ARCH,
             self.java.identity()?,
         ] {
             field(&mut hash, value.as_bytes());

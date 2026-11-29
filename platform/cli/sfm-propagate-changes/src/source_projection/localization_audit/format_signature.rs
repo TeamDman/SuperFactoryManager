@@ -83,7 +83,9 @@ impl FormatSignature {
                     'd' | 'o' | 'x' | 'X' => "integer",
                     'e' | 'E' | 'f' | 'g' | 'G' => "float",
                     'a' | 'A' => "float_hex",
-                    _ => eyre::bail!("unsupported conversion %{conversion}"),
+                    _ => {
+                        eyre::bail!("unsupported conversion %{conversion}");
+                    }
                 }
             };
             ensure!(

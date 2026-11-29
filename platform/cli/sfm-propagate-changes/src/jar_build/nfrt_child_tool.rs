@@ -834,10 +834,7 @@ fn coordinate_artifact_path(coordinate: &str) -> Result<String> {
             }),
         "Malformed parser Maven coordinate"
     );
-    let classifier = parts
-        .get(3)
-        .map(|part| format!("-{part}"))
-        .unwrap_or_default();
+    let classifier = parts.get(3).map_or_default(|part| format!("-{part}"));
     let path = format!(
         "{}/{}/{}/{}-{}{}.{}",
         parts[0].replace('.', "/"),

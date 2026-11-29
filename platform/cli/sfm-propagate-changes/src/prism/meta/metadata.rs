@@ -215,6 +215,8 @@ fn loader_coordinate(coordinate: &str) -> eyre::Result<LoaderCoordinate> {
             uid: "net.neoforged",
             version: version.to_string(),
         }),
-        _ => eyre::bail!("Unsupported loader coordinate: {coordinate}"),
+        _ => {
+            eyre::bail!("Unsupported loader coordinate: {coordinate}");
+        }
     }
 }

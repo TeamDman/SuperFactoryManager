@@ -1,6 +1,7 @@
 //! Bounded, read-only reachability report. This is not a garbage collector.
 
 use crate::dependency_inventory::DependencyInventory;
+use crate::git_read::head_revision;
 use crate::jar_build::engine::resolve_native_cache_path;
 use crate::paths::CACHE_ROOT_MARKER;
 use crate::paths::CACHE_ROOT_MARKER_CONTENT;
@@ -13,6 +14,7 @@ use crate::source_projection::provenance::sha256;
 use crate::terminal_output::stdout_line;
 use crate::toolchain_lockfile_schema::parse_document;
 use crate::toolchain_lockfile_schema::version::v3::SourceProviderV3;
+use crate::toolchain_lockfile_schema::version::v4::SCHEMA_VERSION;
 use eyre::Context as _;
 use eyre::ensure;
 use facet::Facet;
@@ -69,7 +71,7 @@ impl CacheReportArgs {
         let owners = CacheOwnerClaims::collect(&catalog, &selected_key, &physical, &cache)?;
         let revision = checkout_revision(&catalog.repo_root)?;
         let _ = parse_document(&selected.original_input)?;
-        let schema = crate::toolchain_lockfile_schema::version::v4::SCHEMA_VERSION;
+        let schema = SCHEMA_VERSION;
         stdout_line("Read-only SFM cache reachability report; candidates are NOT global orphans")?;
         stdout_line(format!(
             "  checkout: {} @ {revision}",
@@ -272,7 +274,7 @@ pub(super) fn checked_existing_root(logical: &Path) -> eyre::Result<PathBuf> {
 }
 
 fn checkout_revision(root: &Path) -> eyre::Result<String> {
-    crate::git_read::head_revision(root).wrap_err("cannot read selected checkout HEAD")
+    head_revision(root).wrap_err("cannot read selected checkout HEAD")
 }
 
 fn unavailable_lock_reason(error: &eyre::Report) -> String {

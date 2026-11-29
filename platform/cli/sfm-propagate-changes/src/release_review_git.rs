@@ -3,20 +3,50 @@
 //! Resolve both revisions before comparing their trees and blobs through gix.
 //! The candidate tree supplies file attributes even when the worktree is on a different revision.
 
+use crate::git_read::working_tree_status;
+use gix::attrs::StateRef;
+use gix::bstr::BStr;
+use gix::diff::Options;
+use gix::diff::Rewrites;
+use gix::diff::blob::pipeline::Mode;
+use gix::diff::blob::pipeline::WorktreeRoots;
+use gix::diff::resource_cache;
+use gix::diff::tree::State;
+use gix::diff::tree_with_rewrites;
+use gix::discover::Error as DiscoverError;
+use gix::object::tree::EntryKind;
+use gix::object::tree::EntryMode;
+use gix::object::tree::diff::ChangeDetached;
+use gix::path::try_from_byte_slice;
+use gix::status::UntrackedFiles;
+use gix::traverse::commit::topo::Builder;
+use gix::traverse::commit::topo::Sorting;
+use gix::worktree::stack::state::attributes::Source;
 use std::cmp::Ordering;
 use std::collections::BTreeSet;
+use std::convert::Infallible;
 use std::error::Error;
 use std::fmt::Display;
 use std::fmt::Formatter;
 use std::fmt::{self};
 use std::io::Error as IoError;
+use std::ops::ControlFlow;
 use std::path::Path;
 use std::path::PathBuf;
 use std::str::from_utf8;
 use std::time::SystemTime;
 use std::time::UNIX_EPOCH;
 
-pub(crate) fn open_review_repository(root: &Path) -> Result<gix::Repository, gix::discover::Error> {
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "Git similarity scores are whole percentages, and the clamped fraction gives a value in 0..=100."
+)]
+fn similarity_percent(similarity: f32) -> u8 {
+    (similarity.clamp(0.0, 1.0) * 100.0) as u8
+}
+
+pub(crate) fn open_review_repository(root: &Path) -> Result<gix::Repository, Box<DiscoverError>> {
     let mut repository = gix::discover(root)?;
     // Release review must read the object named by each pinned ID even when
     // the local repository has a refs/replace override.
@@ -320,12 +350,8 @@ pub fn inspect_working_tree(
         let repo = open_review_repository(repository_root)
             .map_err(|error| git_error("opening working tree", error))?;
         let before = resolve_revision(&repo, "HEAD")?;
-        let changes = crate::git_read::working_tree_status(
-            &repo,
-            gix::status::UntrackedFiles::Files,
-            review_evidence_paths,
-        )
-        .map_err(|error| git_error("inspecting staged, unstaged and untracked paths", error))?;
+        let changes = working_tree_status(&repo, UntrackedFiles::Files, review_evidence_paths)
+            .map_err(|error| git_error("inspecting staged, unstaged and untracked paths", error))?;
         let after = resolve_revision(&repo, "HEAD")?;
         if before.commit_id != after.commit_id {
             return Err(GitDomainError::Invariant {
@@ -686,10 +712,9 @@ fn intervening_commits(
 ) -> eyre::Result<Vec<String>> {
     let candidate = gix::ObjectId::from_hex(candidate.as_bytes())?;
     let head = gix::ObjectId::from_hex(head.as_bytes())?;
-    let walk =
-        gix::traverse::commit::topo::Builder::from_iters(&repo.objects, [head], Some([candidate]))
-            .sorting(gix::traverse::commit::topo::Sorting::TopoOrder)
-            .build()?;
+    let walk = Builder::from_iters(&repo.objects, [head], Some([candidate]))
+        .sorting(Sorting::TopoOrder)
+        .build()?;
     let mut commits = walk
         .map(|entry| entry.map(|info| info.id.to_string()))
         .collect::<Result<Vec<_>, _>>()?;
@@ -702,7 +727,7 @@ fn paths_touched_by_commits(
     commits: &[String],
 ) -> eyre::Result<Vec<GitPath>> {
     let mut paths = BTreeSet::new();
-    let mut options = gix::diff::Options::default();
+    let mut options = Options::default();
     options.track_path().track_rewrites(None);
     for id in commits {
         let commit = repo.find_commit(gix::ObjectId::from_hex(id.as_bytes())?)?;
@@ -842,38 +867,33 @@ fn tree_changes(
     let before = repo.find_tree(gix::ObjectId::from_hex(before.as_bytes())?)?;
     let candidate = repo.find_tree(gix::ObjectId::from_hex(candidate.as_bytes())?)?;
     let candidate_index = repo.index_from_tree(&candidate.id)?;
-    let attributes = repo.attributes_only(
-        &candidate_index,
-        gix::worktree::stack::state::attributes::Source::IdMapping,
-    )?;
-    let mut cache = gix::diff::resource_cache(
+    let attributes = repo.attributes_only(&candidate_index, Source::IdMapping)?;
+    let mut cache = resource_cache(
         repo,
-        gix::diff::blob::pipeline::Mode::ToGit,
+        Mode::ToGit,
         attributes.detach(),
-        Default::default(),
+        WorktreeRoots::default(),
     )?;
-    let mut options = gix::diff::Options::default();
-    options
-        .track_path()
-        .track_rewrites(Some(gix::diff::Rewrites {
+    let mut options = Options::default();
+    options.track_path().track_rewrites(Some(Rewrites {
+        percentage: Some(0.5),
+        copies: Some(Copies {
+            source: CopySource::FromSetOfModifiedFilesAndAllSources,
             percentage: Some(0.5),
-            copies: Some(Copies {
-                source: CopySource::FromSetOfModifiedFilesAndAllSources,
-                percentage: Some(0.5),
-            }),
-            limit: 0,
-            track_empty: true,
-        }));
+        }),
+        limit: 0,
+        track_empty: true,
+    }));
     let mut native_changes = Vec::new();
-    gix::diff::tree_with_rewrites(
+    tree_with_rewrites(
         gix::objs::TreeRefIter::from_bytes(&before.data, before.id.kind()),
         gix::objs::TreeRefIter::from_bytes(&candidate.data, candidate.id.kind()),
         &mut cache,
-        &mut Default::default(),
+        &mut State::default(),
         &repo.objects,
-        |change| -> Result<_, std::convert::Infallible> {
+        |change| -> Result<_, Infallible> {
             native_changes.push(change.into_owned());
-            Ok(std::ops::ControlFlow::Continue(()))
+            Ok(ControlFlow::Continue(()))
         },
         options.into(),
     )?;
@@ -886,7 +906,7 @@ fn tree_changes(
         }
         // The attribute stack requires a native filesystem path. Git objects can also
         // name files that the host cannot represent. Retain those bytes as an unsupported path.
-        if gix::path::try_from_byte_slice(change.location()).is_err() {
+        if try_from_byte_slice(change.location()).is_err() {
             changes.push(blob_change(repo, &change, None)?);
             continue;
         }
@@ -898,29 +918,55 @@ fn tree_changes(
                 .iter_selected()
                 .next()
                 .and_then(|matched| match matched.assignment.state {
-                    gix::attrs::StateRef::Set => Some(false),
-                    gix::attrs::StateRef::Unset => Some(true),
-                    gix::attrs::StateRef::Value(driver) => {
+                    StateRef::Set => Some(false),
+                    StateRef::Unset => Some(true),
+                    StateRef::Value(driver) => {
                         let driver = from_utf8(driver.as_bstr()).ok()?;
                         repo.config_snapshot()
                             .boolean(format!("diff.{driver}.binary").as_str())
                     }
-                    gix::attrs::StateRef::Unspecified => None,
+                    StateRef::Unspecified => None,
                 });
         changes.push(blob_change(repo, &change, binary)?);
     }
     Ok(changes)
 }
 
-type TreeEntry<'a> = (
-    &'a gix::bstr::BStr,
-    gix::object::tree::EntryMode,
-    gix::ObjectId,
-);
+type TreeEntry<'a> = (&'a BStr, EntryMode, gix::ObjectId);
+
+fn diff_tree_entries(
+    repo: &gix::Repository,
+    old: Option<TreeEntry<'_>>,
+    new: Option<TreeEntry<'_>>,
+    binary: Option<bool>,
+) -> eyre::Result<(GitNumstat, Vec<GitHunkRange>)> {
+    let (numstat, hunks) = if old.zip(new).is_some_and(|(old, new)| old.2 == new.2) {
+        (
+            GitNumstat {
+                additions: Some(0),
+                deletions: Some(0),
+                binary: false,
+            },
+            Vec::new(),
+        )
+    } else {
+        let contents = |entry: Option<TreeEntry<'_>>| -> eyre::Result<Vec<u8>> {
+            match entry {
+                None => Ok(Vec::new()),
+                Some((_, mode, id)) if mode.kind() == EntryKind::Commit => {
+                    Ok(format!("Subproject commit {id}\n").into_bytes())
+                }
+                Some((_, _, id)) => Ok(repo.find_blob(id)?.take_data()),
+            }
+        };
+        diff_blob_bytes(&contents(old)?, &contents(new)?, binary)
+    };
+    Ok((numstat, hunks))
+}
 
 fn blob_change(
     repo: &gix::Repository,
-    change: &gix::object::tree::diff::ChangeDetached,
+    change: &ChangeDetached,
     binary: Option<bool>,
 ) -> eyre::Result<RawChange> {
     use gix::object::tree::diff::ChangeDetached as Change;
@@ -963,7 +1009,7 @@ fn blob_change(
             id,
         } => {
             let (code, kind) =
-                if previous_entry_mode.value() & 0o170000 == entry_mode.value() & 0o170000 {
+                if previous_entry_mode.value() & 0o170_000 == entry_mode.value() & 0o170_000 {
                     ('M', GitChangeKind::Modified)
                 } else {
                     ('T', GitChangeKind::TypeChanged)
@@ -992,9 +1038,7 @@ fn blob_change(
             } else {
                 ('R', GitChangeKind::Renamed)
             };
-            let score = diff.map_or(100, |stats| {
-                (stats.similarity.clamp(0.0, 1.0) * 100.0) as u8
-            });
+            let score = diff.map_or(100, |stats| similarity_percent(stats.similarity));
             (
                 code,
                 kind,
@@ -1004,27 +1048,7 @@ fn blob_change(
             )
         }
     };
-    let (numstat, hunks) = if old.zip(new).is_some_and(|(old, new)| old.2 == new.2) {
-        (
-            GitNumstat {
-                additions: Some(0),
-                deletions: Some(0),
-                binary: false,
-            },
-            Vec::new(),
-        )
-    } else {
-        let contents = |entry: Option<TreeEntry<'_>>| -> eyre::Result<Vec<u8>> {
-            match entry {
-                None => Ok(Vec::new()),
-                Some((_, mode, id)) if mode.kind() == gix::object::tree::EntryKind::Commit => {
-                    Ok(format!("Subproject commit {id}\n").into_bytes())
-                }
-                Some((_, _, id)) => Ok(repo.find_blob(id)?.take_data()),
-            }
-        };
-        diff_blob_bytes(&contents(old)?, &contents(new)?, binary)
-    };
+    let (numstat, hunks) = diff_tree_entries(repo, old, new, binary)?;
     Ok(RawChange {
         status: GitChangeStatus {
             kind,

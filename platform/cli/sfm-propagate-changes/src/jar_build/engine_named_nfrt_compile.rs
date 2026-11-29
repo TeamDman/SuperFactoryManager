@@ -1,5 +1,6 @@
 #[cfg(windows)]
 use super::local_dependency_cache::LocalDependencyCache as NamedDependencyCache;
+use sha2::digest::Output;
 #[cfg(target_os = "linux")]
 use super::local_dependency_cache::linux::LocalDependencyCache as NamedDependencyCache;
 #[cfg(any(windows, target_os = "linux"))]
@@ -181,7 +182,7 @@ impl<'a> NeoformCompileSource<'a> {
                 development_neoform_source(project, &target.receipt.dependency_profile)?,
             )),
             BuildProjectIdentity::Worktree { .. } => {
-                eyre::bail!("retained NeoForm host requires a checked catalog owner")
+                eyre::bail!("retained NeoForm host requires a checked catalog owner");
             }
         }
     }
@@ -342,7 +343,7 @@ fn acquire_named_neoform_inputs(
                 } else if Some(request.url()) == minecraft.server_mappings_url.as_deref() {
                     "server.txt"
                 } else {
-                    eyre::bail!("NFRT Minecraft request has no exact compile role")
+                    eyre::bail!("NFRT Minecraft request has no exact compile role");
                 };
                 context.plan.minecraft_version_cache_dir.join(name)
             };
@@ -447,7 +448,7 @@ fn with_named_neoform_context<T>(
                         inventory.digest(path, file, bytes, &context.cancellation_token)?;
                     Ok(format!(
                         "sha256:{:x}",
-                        sha2::digest::Output::<sha2::Sha256>::from(digest)
+                        Output::<sha2::Sha256>::from(digest)
                     ))
                 },
             )
@@ -736,7 +737,7 @@ mod named_neoform_compile_tests {
                 &path,
                 3,
                 |bytes| verify_named_supplement_bytes(bytes, digest, 3),
-                || eyre::bail!("fixture forbids missing-file acquisition effects"),
+                || { eyre::bail!("fixture forbids missing-file acquisition effects"); },
             )
         };
         assert_eq!(acquire(SHA256)?, b"abc");

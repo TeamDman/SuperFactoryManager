@@ -46,7 +46,9 @@ impl FromStr for SourceLanguage {
         match value {
             "rust" | "rs" => Ok(Self::Rust),
             "java" => Ok(Self::Java),
-            _ => eyre::bail!("Unsupported source language '{value}'. Expected rust or java."),
+            _ => {
+                eyre::bail!("Unsupported source language '{value}'. Expected rust or java.");
+            }
         }
     }
 }

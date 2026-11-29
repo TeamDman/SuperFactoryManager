@@ -1,4 +1,4 @@
-//! Lockfile-driven JUnit dependency resolution and preflight.
+//! Lockfile-driven `JUnit` dependency resolution and preflight.
 //!
 //! Reads test classpath pins directly from each projection's unified schema-4
 //! `sfm-toolchain.lock.json` and verifies them against the shared Maven cache.
@@ -14,17 +14,19 @@ use crate::paths::CacheHome;
 use crate::source_projection;
 use crate::source_projection::core_catalog::read_bounded_input;
 use crate::source_projection::projection_definition::SUPPORTED_TARGETS;
+use crate::source_projection::projection_name::ProjectionName;
 use crate::toolchain_lockfile_schema;
+use crate::toolchain_lockfile_schema::version::v3::ArtifactLockfileV3;
 use facet::Facet;
 use std::collections::BTreeSet;
 use std::fs;
+use std::iter;
 use std::path::Path;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Instant;
 
-const JUNIT_CONSOLE_COORDINATE: &str =
-    "org.junit.platform:junit-platform-console-standalone:1.8.1";
+const JUNIT_CONSOLE_COORDINATE: &str = "org.junit.platform:junit-platform-console-standalone:1.8.1";
 
 const JUNIT_COMPILE_TRANSITIVES: &[&str] = &[
     "com.github.javaparser:javaparser-core:3.26.4",
@@ -124,7 +126,7 @@ pub(crate) struct PreflightReport {
     pub elapsed_ms: u64,
 }
 
-/// Lightweight handle capturing preflighted JUnit cache root for a command.
+/// Lightweight handle capturing preflighted `JUnit` cache root for a command.
 #[derive(Debug)]
 pub(crate) struct JunitAuthority {
     _cache: PathBuf,
@@ -154,47 +156,26 @@ pub(super) struct PreparedJunitInputs {
 }
 
 impl PreparedJunitInputs {
-    pub(in crate::jar_build::engine) fn verify_base_classpath(
-        &self,
-        _base: &[PathBuf],
-    ) -> eyre::Result<()> {
-        Ok(())
-    }
-
-    pub(in crate::jar_build::engine) fn classpath(
-        &self,
-        compile: bool,
-    ) -> eyre::Result<Vec<PathBuf>> {
+    pub(in crate::jar_build::engine) fn classpath(&self, compile: bool) -> Vec<PathBuf> {
         let list = if compile {
             &self.compile_classpath
         } else {
             &self.runtime_classpath
         };
-        Ok(list.iter().map(PathBuf::from).collect())
+        list.iter().map(PathBuf::from).collect()
     }
 
-    pub(in crate::jar_build::engine) fn console(&self) -> eyre::Result<PathBuf> {
-        Ok(PathBuf::from(&self.console_jar))
-    }
-
-    pub(in crate::jar_build::engine) fn with_rechecked<T>(
-        &self,
-        plan: &BuildPlan,
-        cancel: &CancellationToken,
-        effect: impl FnOnce() -> eyre::Result<T>,
-    ) -> eyre::Result<T> {
-        cancel.bail_if_cancelled()?;
-        plan.recheck_named_inputs()?;
-        plan.recheck_named_sdk()?;
-        effect()
+    pub(in crate::jar_build::engine) fn console(&self) -> PathBuf {
+        PathBuf::from(&self.console_jar)
     }
 
     pub(in crate::jar_build::engine) fn recheck(
-        &self,
         plan: &BuildPlan,
         cancel: &CancellationToken,
     ) -> eyre::Result<()> {
-        self.with_rechecked(plan, cancel, || Ok(()))
+        cancel.bail_if_cancelled()?;
+        plan.recheck_named_inputs()?;
+        plan.recheck_named_sdk()
     }
 }
 
@@ -294,9 +275,7 @@ pub(crate) fn preflight(
     })
 }
 
-fn collect_test_coordinates(
-    lock: &crate::toolchain_lockfile_schema::version::v3::ArtifactLockfileV3,
-) -> eyre::Result<Vec<String>> {
+fn collect_test_coordinates(lock: &ArtifactLockfileV3) -> eyre::Result<Vec<String>> {
     let mut seen = BTreeSet::new();
     let mut result = Vec::new();
     for dep in super::project_v3_dependencies(lock)? {
@@ -310,7 +289,7 @@ fn collect_test_coordinates(
     for coord in JUNIT_COMPILE_TRANSITIVES
         .iter()
         .chain(JUNIT_RUNTIME_TRANSITIVES.iter())
-        .chain(std::iter::once(&JUNIT_CONSOLE_COORDINATE))
+        .chain(iter::once(&JUNIT_CONSOLE_COORDINATE))
     {
         if lock
             .artifacts
@@ -337,7 +316,7 @@ pub(in crate::jar_build::engine) fn enforce_selected(
     };
     JunitAuthority::capture(
         repo_root.as_path(),
-        projections.iter().map(|projection| projection.as_str()),
+        projections.iter().map(ProjectionName::as_str),
         options.cache_root.as_deref(),
         cancel,
     )
@@ -384,8 +363,14 @@ fn prepare_lockfile_junit_inputs(
             if !dep.loader_managed() && configs.contains(&dep.configuration.as_str()) {
                 let coord = dep.coordinate.to_string();
                 if seen.insert(coord.clone()) {
-                    let resolved = resolver.resolve_dependency(&dep.configuration, &dep.coordinate)?;
-                    paths.push(resolved.cache_path.to_string_lossy().into_owned());
+                    let resolved_dependency =
+                        resolver.resolve_dependency(&dep.configuration, &dep.coordinate)?;
+                    paths.push(
+                        resolved_dependency
+                            .cache_path
+                            .to_string_lossy()
+                            .into_owned(),
+                    );
                 }
             }
         }
@@ -408,10 +393,14 @@ fn prepare_lockfile_junit_inputs(
         Ok(paths)
     };
 
-    let compile_classpath =
-        resolve_list(&["testImplementation", "testCompileOnly"], JUNIT_COMPILE_TRANSITIVES)?;
-    let runtime_classpath =
-        resolve_list(&["testImplementation", "testRuntimeOnly"], JUNIT_RUNTIME_TRANSITIVES)?;
+    let compile_classpath = resolve_list(
+        &["testImplementation", "testCompileOnly"],
+        JUNIT_COMPILE_TRANSITIVES,
+    )?;
+    let runtime_classpath = resolve_list(
+        &["testImplementation", "testRuntimeOnly"],
+        JUNIT_RUNTIME_TRANSITIVES,
+    )?;
     let console_coord = MavenCoordinate::parse(JUNIT_CONSOLE_COORDINATE)?;
     let console_jar = resolver
         .resolve_artifact(

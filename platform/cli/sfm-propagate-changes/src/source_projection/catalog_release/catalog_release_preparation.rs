@@ -13,6 +13,7 @@ use super::catalog_release_compatibility::CatalogReleaseCompatibility;
 use crate::cancellation::CancellationToken;
 use crate::curseforge::CurseforgeAmendFilePayload;
 use crate::curseforge::UploadMetadata;
+use crate::git_read::working_tree_status;
 use crate::modrinth::ModrinthAmendVersionPayload;
 use crate::modrinth::ModrinthCreateVersionPayload;
 use crate::sfm_mod_name::SfmModName;
@@ -20,6 +21,7 @@ use eyre::Result;
 use eyre::ensure;
 use facet::Facet;
 use gix::open::Options;
+use gix::status::UntrackedFiles;
 use std::fs;
 use std::path::Path;
 
@@ -166,12 +168,8 @@ impl CatalogReleasePreparation {
             .try_find_reference(reference.as_str())?
             .map(|mut tag| tag.follow_to_object().map(|id| id.to_string()))
             .transpose()?;
-        let working_tree_clean = crate::git_read::working_tree_status(
-            &repository,
-            gix::status::UntrackedFiles::Files,
-            &[],
-        )?
-        .is_empty();
+        let working_tree_clean =
+            working_tree_status(&repository, UntrackedFiles::Files, &[])?.is_empty();
         Ok(CatalogReleaseTagPlan {
             name,
             commit,

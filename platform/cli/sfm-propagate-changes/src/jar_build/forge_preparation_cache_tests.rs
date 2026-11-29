@@ -339,7 +339,7 @@ fn forge_preparation_store_cancelled_check_is_an_error_before_any_entry_write() 
     let temp = tempfile::tempdir()?;
     let original = fixture_outputs(&temp.path().join("original"), 3)?;
     let key = make_directory(&temp.path().join("store/key"))?;
-    assert!(publish(&key, "key", &original, || eyre::bail!("cancelled")).is_err());
+    assert!(publish(&key, "key", &original, || { eyre::bail!("cancelled"); }).is_err());
     assert!(entry_directories(&key)?.unwrap().is_empty());
     Ok(())
 }

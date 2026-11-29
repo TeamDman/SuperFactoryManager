@@ -518,7 +518,11 @@ fn demo_instrumentation_and_project_search_require_explicit_features() -> Result
         }
         assert_eq!(dev_core, entry.features.contains(&"dev_core".to_owned()));
         let rendered = super::render_java_source(std::str::from_utf8(&search)?, &context)?;
-        assert_eq!(rendered.contains("while (cwd != null) {"), dev_core, "{key}");
+        assert_eq!(
+            rendered.contains("while (cwd != null) {"),
+            dev_core,
+            "{key}"
+        );
         assert_eq!(
             rendered.contains("for (int i = 0; i < 5; i++) {"),
             !dev_core,
@@ -526,7 +530,11 @@ fn demo_instrumentation_and_project_search_require_explicit_features() -> Result
         );
         let selection = fixture.selection_for_assertion(&context, &inventory)?;
         for path in managed {
-            assert_eq!(selection.inputs.contains_key(path), dev_core, "{key}: {path}");
+            assert_eq!(
+                selection.inputs.contains_key(path),
+                dev_core,
+                "{key}: {path}"
+            );
             if dev_core {
                 let source = fixture.read_source(path)?;
                 let rendered = super::render_java_source(std::str::from_utf8(&source)?, &context)?;
@@ -538,16 +546,6 @@ fn demo_instrumentation_and_project_search_require_explicit_features() -> Result
         }
     }
     Ok(())
-}
-
-fn strip_neoform_section(rendered: &str) -> String {
-    let Some(start) = rendered.find("  \"neoform\": {") else {
-        return rendered.to_owned();
-    };
-    let Some(schema_rel) = rendered[start..].find("  \"schema_version\":") else {
-        return rendered.to_owned();
-    };
-    format!("{}{}", &rendered[..start], &rendered[start + schema_rel..])
 }
 
 #[test]

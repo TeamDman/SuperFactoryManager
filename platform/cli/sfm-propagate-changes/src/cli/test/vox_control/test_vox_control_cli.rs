@@ -12,6 +12,7 @@ use figue as args;
 use std::env::join_paths;
 use std::fs::File;
 use std::fs::{self};
+use std::io;
 use std::path::Path;
 use std::path::PathBuf;
 use std::time::Duration;
@@ -42,11 +43,11 @@ pub struct VoxControlArgs {
 struct InstanceList {
     live_count: usize,
     descriptor_dir: String,
-    instances: Vec<Instance>,
+    instances: Vec<InstanceStatus>,
 }
 
 #[derive(Facet)]
-struct Instance {
+struct InstanceStatus {
     instance_id: String,
     minecraft_version: String,
     health: String,
@@ -83,7 +84,7 @@ impl VoxControlArgs {
         let generated = root.join("platform/minecraft/projections/sfm-dev/mc-1.19.2/src/main/java/ca/teamdman/sfm/client/control/generated");
         let mut sources = fs::read_dir(generated)?
             .map(|entry| Ok(entry?.path()))
-            .collect::<std::io::Result<Vec<_>>>()?;
+            .collect::<io::Result<Vec<_>>>()?;
         sources.retain(|p| p.extension().is_some_and(|ext| ext == "java"));
         sources.sort();
         ensure!(!sources.is_empty(), "generated control sources are missing");
@@ -165,7 +166,7 @@ async fn check_wire(sfm: &Path, out: &Path) -> Result<CliOutput> {
             "sfm discovery used another descriptor directory"
         );
         let [fixture] = result.instances.as_slice() else {
-            eyre::bail!("{label} expected exactly one fixture instance")
+            eyre::bail!("{label} expected exactly one fixture instance");
         };
         let valid = match mode {
             "live" => {

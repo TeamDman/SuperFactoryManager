@@ -72,6 +72,33 @@ pub(crate) fn matches_receipt(
     }
 }
 
+fn payload_matches_manifest(entry: &Path, manifest: &Manifest) -> Result<bool> {
+    let mut found = BTreeSet::new();
+    for output in &manifest.outputs {
+        if !matches!(
+            output.relative_path.as_str(),
+            "payload/remapped.jar" | "payload/specialsource.jar"
+        ) || !found.insert(output.relative_path.as_str())
+            || output.bytes > MAX_OUTPUT_BYTES
+            || output.sha256.len() != 64
+            || !output
+                .sha256
+                .bytes()
+                .all(|byte| byte.is_ascii_hexdigit() && !byte.is_ascii_uppercase())
+        {
+            return Ok(false);
+        }
+        let Some(leaf) = output.relative_path.strip_prefix("payload/") else {
+            return Ok(false);
+        };
+        let payload = project_compilation_cache::open_read(&entry.join("payload").join(leaf))?;
+        if payload.metadata()?.len() != output.bytes {
+            return Ok(false);
+        }
+    }
+    Ok(found.len() == 2)
+}
+
 fn checked_match_or_seal(
     entry: &Path,
     fingerprint: &str,
@@ -109,30 +136,7 @@ fn checked_match_or_seal(
     {
         return Ok(false);
     }
-    let mut found = BTreeSet::new();
-    for output in &manifest.outputs {
-        if !matches!(
-            output.relative_path.as_str(),
-            "payload/remapped.jar" | "payload/specialsource.jar"
-        ) || !found.insert(output.relative_path.as_str())
-            || output.bytes > MAX_OUTPUT_BYTES
-            || output.sha256.len() != 64
-            || !output
-                .sha256
-                .bytes()
-                .all(|byte| byte.is_ascii_hexdigit() && !byte.is_ascii_uppercase())
-        {
-            return Ok(false);
-        }
-        let Some(leaf) = output.relative_path.strip_prefix("payload/") else {
-            return Ok(false);
-        };
-        let payload = project_compilation_cache::open_read(&entry.join("payload").join(leaf))?;
-        if payload.metadata()?.len() != output.bytes {
-            return Ok(false);
-        }
-    }
-    if found.len() != 2 {
+    if !payload_matches_manifest(entry, &manifest)? {
         return Ok(false);
     }
     let seal = entry.join("managed-remap.sealed");

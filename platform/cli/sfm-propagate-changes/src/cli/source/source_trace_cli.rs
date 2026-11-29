@@ -2,10 +2,10 @@
 
 use crate::cli::output::CliOutput;
 use crate::source_projection::checked_path::checked_directory;
+use crate::source_projection::checked_path::validate_relative_path;
 use crate::source_projection::core_catalog::CoreCatalog;
 use crate::source_projection::manifestation::read_output;
 use crate::source_projection::manifestation::render_output;
-use crate::source_projection::checked_path::validate_relative_path;
 use crate::source_projection::provenance::sha256;
 use eyre::Result;
 use facet::Facet;

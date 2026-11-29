@@ -253,22 +253,6 @@ impl PreparedNfrtInvocationInput {
     pub fn contract_identity(&self) -> String {
         sha256(self.serialized.as_bytes())
     }
-
-    /// # Errors
-    /// Always refuses: input export is not an OS/JVM launch capability.
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "Explicit refusal surface retained for input-transfer contract audits."
-        )
-    )]
-    pub fn require_native_execution(&self) -> Result<()> {
-        eyre::bail!(
-            "named NFRT input export cannot enable native execution: {}",
-            self.receipt.unresolved_execution_gates.join(", ")
-        )
-    }
 }
 
 #[cfg(test)]
@@ -324,7 +308,7 @@ fn external_java_trust_is_bound_to_contract_and_rechecked() -> Result<()> {
 }
 
 impl NfrtExportPlan {
-    /// Prepare a unified schema-4 NeoForm transfer for either release or dev projections.
+    /// Prepare a unified schema-4 `NeoForm` transfer for either release or dev projections.
     #[expect(
         clippy::too_many_lines,
         reason = "Bind every source, profile, tool and dependency role before publishing a transfer."
@@ -813,7 +797,7 @@ impl NfrtExportPlan {
                 key,
                 request.resolved_coordinate().map(str::to_owned),
                 request.exact_transport_url().map(str::to_owned),
-                request.origin(),
+                NfrtArtifactRequest::ORIGIN,
                 request.original_content_hash(),
                 &supplied[key],
             )?;
@@ -856,8 +840,8 @@ impl NfrtExportPlan {
             receipt,
             snapshots,
             serialized,
-            source_pin_origin: self.original.source_pin_origin(),
-            host: Default::default(),
+            source_pin_origin: NfrtArtifactRequest::ORIGIN,
+            host: MinecraftToolchainEnvironment::default(),
             java_trust: None,
         })
     }
@@ -1193,7 +1177,9 @@ fn function_exports(
             let classpath = match (&function.version, &function.classpath) {
                 (Some(version), None) => vec![version.clone()],
                 (None, Some(classpath)) => classpath.clone(),
-                _ => eyre::bail!("ambiguous NeoForm function classpath"),
+                _ => {
+                    eyre::bail!("ambiguous NeoForm function classpath");
+                }
             };
             supplement.function_requests(&entry.node, &classpath, false)?;
             ensure!(
@@ -1286,7 +1272,10 @@ pub(super) mod tests {
         let config_json = include_bytes!("../../tests/fixtures/neoform/26.1.2-1-config.json");
         let (functions, joined_steps) = parse_neoform_recipe_config(config_json, &supplement)?;
         assert_eq!(
-            functions.iter().map(|f| f.node.as_str()).collect::<Vec<_>>(),
+            functions
+                .iter()
+                .map(|f| f.node.as_str())
+                .collect::<Vec<_>>(),
             ["preProcessJar", "decompile"]
         );
         let decompile = &functions[1];

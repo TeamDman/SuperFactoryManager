@@ -27,7 +27,9 @@ impl FromStr for SourceOutputLayout {
         match input.trim().to_ascii_lowercase().as_str() {
             "jar" => Ok(Self::Jar),
             "filetree" => Ok(Self::Filetree),
-            _ => eyre::bail!("Invalid --layout '{input}'. Expected 'jar' or 'filetree'."),
+            _ => {
+                eyre::bail!("Invalid --layout '{input}'. Expected 'jar' or 'filetree'.");
+            }
         }
     }
 }

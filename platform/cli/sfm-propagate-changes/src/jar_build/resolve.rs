@@ -3,14 +3,6 @@
 //! Legacy constructors retain existing behavior. Named native planner and
 //! external-tool integration remain separate gates, not implied by this API.
 
-use crate::jar_build;
-use crate::jar_build::JavaTrustConfig;
-use crate::jar_build::MinecraftToolchainEnvironment;
-use crate::source_git::canonical_https_remote;
-use crate::source_projection;
-use crate::toolchain_lockfile_schema;
-use std::io::ErrorKind;
-
 use super::ArtifactId;
 use super::ArtifactLockEntry;
 use super::ArtifactLockfile;
@@ -40,14 +32,21 @@ use super::remote_exists;
 use super::source_git_provenance;
 use super::write_artifact_provenance;
 use crate::cancellation::CancellationToken;
+use crate::jar_build;
+use crate::jar_build::JavaTrustConfig;
+use crate::jar_build::MinecraftToolchainEnvironment;
 use crate::jar_build::hash::ContentHash;
 use crate::jar_build::hash::ContentHashAlgorithm;
 use crate::source_cache::SourceCacheLayout;
 use crate::source_cache::local_cache_path;
+use crate::source_git::canonical_https_remote;
+use crate::source_projection;
+use crate::toolchain_lockfile_schema;
 use eyre::Context;
 use rayon::prelude::*;
 use reqwest::blocking::Client;
 use std::fs;
+use std::io::ErrorKind;
 use std::path::Path;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -167,8 +166,8 @@ impl Resolver {
 
         Ok(Self {
             cache_owner: None,
-            host: Default::default(),
-            java_trust: Default::default(),
+            host: MinecraftToolchainEnvironment::default(),
+            java_trust: JavaTrustConfig::default(),
             client,
             cache_dir,
             repositories: Arc::from(repositories),
@@ -552,7 +551,10 @@ impl Resolver {
             Path::new("$sfm-cache").join(checkout_relative)
         };
         let checkout = if matches!(build_system, SourceBuildSystem::CargoCommand) {
-            local_cache_path(&self.host.source_build_root()?, &Path::new("sfm-source-builds").join(key))?
+            local_cache_path(
+                self.host.source_build_root()?,
+                &Path::new("sfm-source-builds").join(key),
+            )?
         } else {
             local_cache_path(common_cache_dir, portable.strip_prefix("$sfm-cache")?)?
         };

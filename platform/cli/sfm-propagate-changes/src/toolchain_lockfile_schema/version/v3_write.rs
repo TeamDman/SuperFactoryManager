@@ -6,12 +6,15 @@ use crate::toolchain_lockfile_schema::version::v3::ArtifactLockfileV3;
 use crate::toolchain_lockfile_schema::version::v3::ArtifactProvenanceV3;
 use crate::toolchain_lockfile_schema::version::v3::ArtifactPurposeV3;
 use crate::toolchain_lockfile_schema::version::v3::ArtifactV3;
+#[cfg(test)]
 use crate::toolchain_lockfile_schema::version::v3::DependencyComponentV3;
 use crate::toolchain_lockfile_schema::version::v3::SourceProviderV3;
+#[cfg(test)]
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 
 impl ArtifactLockfileV3 {
+    #[cfg(test)]
     pub(crate) fn to_canonical_json(&self) -> eyre::Result<String> {
         let mut canonical = self.clone();
         canonical.canonicalize();
@@ -21,6 +24,7 @@ impl ArtifactLockfileV3 {
         Ok(output)
     }
 
+    #[cfg(test)]
     pub(crate) fn refresh_derived_state(&self, resolved: &Self) -> eyre::Result<Self> {
         self.validate()?;
         resolved.validate()?;
@@ -280,6 +284,7 @@ fn unique_id(base: &str, used_ids: &mut BTreeSet<String>) -> String {
     unreachable!("unbounded numeric suffixes must yield a unique ID")
 }
 
+#[cfg(test)]
 fn refresh_component_derived_state(
     maintained: &mut DependencyComponentV3,
     resolved: &DependencyComponentV3,
@@ -329,6 +334,7 @@ fn canonicalize_provider(provider: &mut SourceProviderV3) {
     roots.dedup();
 }
 
+#[cfg(test)]
 fn replace_provider_derived_checks(
     maintained: &mut SourceProviderV3,
     resolved: &SourceProviderV3,
@@ -357,7 +363,9 @@ fn replace_provider_derived_checks(
                 .derived_checks
                 .clone_from(&resolved.derived_checks);
         }
-        _ => eyre::bail!("source provider kind changed during resolution"),
+        _ => {
+            eyre::bail!("source provider kind changed during resolution");
+        }
     }
     Ok(())
 }
@@ -378,7 +386,8 @@ mod tests {
     use crate::toolchain_lockfile_schema::version::v4::ArtifactLockfileV4;
     use std::path::PathBuf;
 
-    const V3_LOCKFILE: &str = include_str!("../../../tests/fixtures/sample-v4-sfm-toolchain.lock.json");
+    const V3_LOCKFILE: &str =
+        include_str!("../../../tests/fixtures/sample-v4-sfm-toolchain.lock.json");
 
     #[test]
     fn canonical_json_is_stable_across_input_ordering() {

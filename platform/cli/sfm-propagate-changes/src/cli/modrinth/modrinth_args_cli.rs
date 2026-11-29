@@ -2,6 +2,7 @@ use super::ModrinthReleaseArgs;
 use crate::paths::AppHome;
 use facet::Facet;
 use figue as args;
+use std::ffi::OsString;
 
 /// Arguments for Modrinth release-related commands.
 #[derive(Facet, Debug)]
@@ -12,7 +13,7 @@ pub struct ModrinthArgs {
 }
 
 impl ModrinthArgs {
-    pub(crate) fn supply_token(&mut self, inherited: impl FnOnce() -> Option<std::ffi::OsString>) {
+    pub(crate) fn supply_token(&mut self, inherited: impl FnOnce() -> Option<OsString>) {
         let ModrinthCommand::Release(release) = &mut self.command;
         let token = match &mut release.command {
             super::ModrinthReleaseCommand::Now(args) => &mut args.token,

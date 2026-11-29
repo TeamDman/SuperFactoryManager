@@ -1,4 +1,4 @@
-//! Content digests for the selected JDK files used by NeoForm on Windows.
+//! Content digests for the selected JDK files used by `NeoForm` on Windows.
 
 use super::build_snapshot_receipt::ensure_owned_directory;
 use super::local_dependency_cache::lease_artifact_ancestors;
@@ -73,12 +73,12 @@ impl SdkDigestInventories {
             let mut entries = self
                 .entries
                 .lock()
-                .map_err(|_| eyre::eyre!("JDK inventory registry poisoned"))?;
+                .map_err(|error| eyre::eyre!("JDK inventory registry: {error}"))?;
             Arc::clone(entries.entry(file.clone()).or_default())
         };
         let mut guard = slot
             .lock()
-            .map_err(|_| eyre::eyre!("JDK inventory poisoned"))?;
+            .map_err(|error| eyre::eyre!("JDK inventory: {error}"))?;
         let _lock = ArtifactLock::acquire_with_cancellation(
             store.join(format!("jdk-{major}.lock")),
             "JDK digest inventory",

@@ -247,9 +247,11 @@ impl PuppetMatrixArgs {
 fn validate_calibrated_parallelism(parallel: Parallelism) -> eyre::Result<()> {
     match parallel {
         Parallelism::Sequential | Parallelism::Parallel { limit: 1 } => Ok(()),
-        Parallelism::Parallel { limit } => eyre::bail!(
-            "puppet matrix --parallel {limit} is not enabled until Phase 3.2 records two-client calibration evidence; use --parallel 1"
-        ),
+        Parallelism::Parallel { limit } => {
+            eyre::bail!(
+                "puppet matrix --parallel {limit} is not enabled until Phase 3.2 records two-client calibration evidence; use --parallel 1"
+            );
+        }
     }
 }
 
@@ -604,7 +606,7 @@ fn create_matrix_root(
     eyre::bail!(
         "Could not allocate a unique matrix directory under {}",
         matrix_parent.display()
-    )
+    );
 }
 
 fn write_matrix_outputs(

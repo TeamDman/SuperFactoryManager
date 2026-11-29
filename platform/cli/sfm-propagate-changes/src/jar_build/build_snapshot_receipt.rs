@@ -1144,7 +1144,7 @@ fn portable_relative(path: &Path) -> Result<String> {
     let mut names = Vec::new();
     for component in path.components() {
         let Component::Normal(name) = component else {
-            eyre::bail!("unsafe snapshot path component")
+            eyre::bail!("unsafe snapshot path component");
         };
         names.push(
             name.to_str()

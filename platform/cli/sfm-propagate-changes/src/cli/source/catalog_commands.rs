@@ -35,7 +35,7 @@ pub enum SourceCommand {
     InspectRelease(super::inspection_cli::InspectionReleaseArgs),
     /// Exercise the native inspection pipeline and headless Java probes.
     InspectQualify(super::inspection_cli::InspectionQualifyArgs),
-    /// Run focused JUnit workspace tests against a native Java build.
+    /// Run focused `JUnit` workspace tests against a native Java build.
     InspectWorkspaceTests(super::inspection_cli::InspectionWorkspaceTestsArgs),
     /// Prepare reusable comparison evidence, captured sides and the HTML viewer.
     ComparePrepare(SourceComparisonArgs),

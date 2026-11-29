@@ -1,6 +1,7 @@
 use eyre::Result;
 use std::os::windows::io::AsRawHandle;
 use std::process::Child;
+use std::ptr::from_ref;
 use windows::Win32::Foundation::HANDLE;
 use windows::Win32::System::JobObjects::AssignProcessToJobObject;
 use windows::Win32::System::JobObjects::CreateJobObjectW;
@@ -36,7 +37,7 @@ fn new_job() -> Result<Owned<HANDLE>> {
         SetInformationJobObject(
             *job,
             JobObjectExtendedLimitInformation,
-            std::ptr::from_ref(&limits).cast(),
+            from_ref(&limits).cast(),
             size,
         )
     }?;

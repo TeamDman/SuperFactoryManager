@@ -165,7 +165,9 @@ impl FreshJarOutput {
         self.recheck_parent()?;
         match fs::symlink_metadata(&self.output) {
             Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
-            Ok(_) => eyre::bail!("fresh JAR refuses an existing output of any kind"),
+            Ok(_) => {
+                eyre::bail!("fresh JAR refuses an existing output of any kind");
+            }
             Err(error) => Err(error).wrap_err("cannot inspect fresh JAR output"),
         }
     }

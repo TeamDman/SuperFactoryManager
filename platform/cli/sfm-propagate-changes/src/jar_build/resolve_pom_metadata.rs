@@ -105,7 +105,7 @@ impl Resolver {
             "offline Maven metadata missing: {coordinate}; expected hash-pinned POM at {} and origin entry in {}; provision authoritative public metadata separately",
             path.display(),
             catalog_path.display()
-        )
+        );
     }
     fn read_frozen_embedded_pom(
         &self,

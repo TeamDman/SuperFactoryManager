@@ -33,7 +33,7 @@ mod authenticated_library_batch_cache_tests {
                     Some(bytes.len() as u64),
                     || {
                         checks.set(checks.get() + 1);
-                        eyre::bail!("cached hit must not request a missing-file effect")
+                        eyre::bail!("cached hit must not request a missing-file effect");
                     },
                 )?,
                 bytes,
@@ -65,7 +65,7 @@ mod authenticated_library_batch_cache_tests {
             Some(8),
             || {
                 checks.set(checks.get() + 1);
-                eyre::bail!("owner callback must not run for a corrupt hit")
+                eyre::bail!("owner callback must not run for a corrupt hit");
             },
         )
         .unwrap_err();
@@ -97,7 +97,7 @@ mod authenticated_library_batch_cache_tests {
             Some(9),
             || {
                 checks.set(checks.get() + 1);
-                eyre::bail!("size mismatch must not acquire")
+                eyre::bail!("size mismatch must not acquire");
             },
         )
         .unwrap_err();
@@ -126,7 +126,7 @@ mod authenticated_library_batch_cache_tests {
             Some(8),
             || {
                 checks.set(checks.get() + 1);
-                eyre::bail!("exact project changed before acquisition")
+                eyre::bail!("exact project changed before acquisition");
             },
         )
         .unwrap_err();
@@ -157,7 +157,7 @@ mod authenticated_library_batch_cache_tests {
             Some(8),
             || {
                 checks.set(checks.get() + 1);
-                eyre::bail!("cancelled request must not reach owner callback")
+                eyre::bail!("cancelled request must not reach owner callback");
             },
         )
         .unwrap_err();
@@ -185,7 +185,7 @@ mod authenticated_library_batch_cache_tests {
             Some(8),
             || {
                 checks.set(checks.get() + 1);
-                eyre::bail!("nonregular hit must not acquire")
+                eyre::bail!("nonregular hit must not acquire");
             },
         )
         .unwrap_err();

@@ -1,17 +1,25 @@
-use crate::source_projection::checked_path::{checked_directory, checked_file};
-use crate::source_projection::core_catalog::read_bounded_input;
+use crate::source_projection::checked_path::checked_directory;
+use crate::source_projection::checked_path::checked_file;
 use crate::source_projection::checked_path::validate_relative_path;
-use eyre::{Result, ensure};
+use crate::source_projection::core_catalog::read_bounded_input;
+use eyre::Result;
+use eyre::ensure;
 use facet::Facet;
 use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
+use std::path::Path;
+use std::path::PathBuf;
 
 mod launch;
 mod pack;
-pub(crate) use launch::{LaunchRequest, launch};
+pub(crate) use launch::LaunchRequest;
+pub(crate) use launch::launch;
 pub(crate) use pack::pack;
 
-pub(super) const ENTRYPOINT: [&str; 3] = ["/opt/sfm/cargo/bin/sfm-propagate-changes", "container", "launch-runtime"];
+pub(super) const ENTRYPOINT: [&str; 3] = [
+    "/opt/sfm/cargo/bin/sfm-propagate-changes",
+    "container",
+    "launch-runtime",
+];
 const CONTROL: &str = "/opt/sfm/cargo/bin/sfm";
 const JDK: &str = "/usr/lib/jvm/java-17-openjdk-amd64";
 
@@ -35,12 +43,22 @@ struct RuntimeManifest {
 
 fn project_dir(work: &Path, projection: &str) -> Result<PathBuf> {
     validate_relative_path(projection)?;
-    ensure!(projection.split('/').count()==2, "expected a named Minecraft projection");
+    ensure!(
+        projection.split('/').count() == 2,
+        "expected a named Minecraft projection"
+    );
     Ok(work.join("platform/minecraft/projections").join(projection))
 }
 
 fn validate_environment(environment: &BTreeMap<String, String>) -> Result<()> {
-    ensure!(environment.iter().all(|(key, value)| matches!(key.as_str(), "MCP_MAPPINGS" | "MOD_CLASSES") && value.len()<=1024*1024 && !value.contains('\0')), "unexpected Java launch environment");
+    ensure!(
+        environment.iter().all(|(key, value)| matches!(
+            key.as_str(),
+            "MCP_MAPPINGS" | "MOD_CLASSES"
+        ) && value.len() <= 1024 * 1024
+            && !value.contains('\0')),
+        "unexpected Java launch environment"
+    );
     Ok(())
 }
 
@@ -50,11 +68,27 @@ impl RuntimeManifest {
         let bytes = read_bounded_input(&work, "runtime-manifest.json", 64 * 1024 * 1024)?;
         let manifest: Self = facet_json::from_slice(&bytes)?;
         let project = project_dir(&work, projection)?;
-        ensure!(manifest.schema == "sfm:prebuilt_runtime@1" && !manifest.compilation_at_launch
-            && manifest.projection == projection && Path::new(&manifest.game_directory) == project.join("runGameTestPreview"), "runtime manifest does not match selected projection");
+        ensure!(
+            manifest.schema == "sfm:prebuilt_runtime@1"
+                && !manifest.compilation_at_launch
+                && manifest.projection == projection
+                && Path::new(&manifest.game_directory) == project.join("runGameTestPreview"),
+            "runtime manifest does not match selected projection"
+        );
         let arg = Path::new(&manifest.argfile);
-        ensure!(arg.starts_with(project.join("build/sfm-runtime/slots")) && arg.file_name().is_some_and(|name|name=="launch.java.args"), "unexpected Java argument file");
-        checked_file(&work, arg.strip_prefix(&work)?.to_str().ok_or_else(||eyre::eyre!("non-Unicode argument file"))?)?;
+        ensure!(
+            arg.starts_with(project.join("build/sfm-runtime/slots"))
+                && arg
+                    .file_name()
+                    .is_some_and(|name| name == "launch.java.args"),
+            "unexpected Java argument file"
+        );
+        checked_file(
+            &work,
+            arg.strip_prefix(&work)?
+                .to_str()
+                .ok_or_else(|| eyre::eyre!("non-Unicode argument file"))?,
+        )?;
         validate_environment(&manifest.launch_environment)?;
         Ok(manifest)
     }

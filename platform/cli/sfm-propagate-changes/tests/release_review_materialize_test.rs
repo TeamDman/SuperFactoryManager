@@ -38,6 +38,8 @@ use std::path::Path;
 #[allow(dead_code)]
 #[path = "../src/git_fixture.rs"]
 mod git_fixture;
+#[path = "common/git_worktree.rs"]
+mod git_worktree;
 
 fn references(root: &Path) -> std::collections::BTreeMap<String, String> {
     gix::open(root)
@@ -75,7 +77,7 @@ fn materializes_complete_real_git_domain_canonically_and_without_mutation() {
     let head_before = git_fixture::head(fixture.root());
     let branch_before = current_branch(fixture.root());
     let refs_before = references(fixture.root());
-    let status_before = git_fixture::clean(fixture.root());
+    let status_before = git_worktree::clean(fixture.root());
 
     let first = materialize_release_review(&domain, &config).expect("materialization should work");
     let second = materialize_release_review(&domain, &config).expect("rerun should be stable");
@@ -289,7 +291,7 @@ fn materializes_complete_real_git_domain_canonically_and_without_mutation() {
     assert_eq!(git_fixture::head(fixture.root()), head_before);
     assert_eq!(current_branch(fixture.root()), branch_before);
     assert_eq!(references(fixture.root()), refs_before);
-    assert_eq!(git_fixture::clean(fixture.root()), status_before);
+    assert_eq!(git_worktree::clean(fixture.root()), status_before);
 }
 
 #[test]

@@ -123,7 +123,7 @@ impl JarDistanceArgs {
         ensure!(
             !self.family.contains('/')
                 && !self.output_name.contains('/')
-                && self.output_name.ends_with(".jar"),
+                && self.output_name.strip_suffix(".jar").is_some(),
             "expected a projection family and a JAR basename"
         );
 

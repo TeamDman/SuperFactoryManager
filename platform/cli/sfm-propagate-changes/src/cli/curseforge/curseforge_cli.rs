@@ -367,9 +367,11 @@ pub(super) fn parse_safety_age(value: &str) -> eyre::Result<Duration> {
             .checked_mul(60)
             .and_then(|mins| mins.checked_mul(60))
             .ok_or_else(|| eyre::eyre!("--safety-age is too large"))?,
-        _ => eyre::bail!(
-            "Invalid --safety-age unit '{unit}'. Supported units: s, m, h (example: 30m)."
-        ),
+        _ => {
+            eyre::bail!(
+                "Invalid --safety-age unit '{unit}'. Supported units: s, m, h (example: 30m)."
+            );
+        }
     };
 
     Ok(Duration::from_secs(seconds))
@@ -579,8 +581,7 @@ pub(super) fn get_ordered_release_jars(
             let name = path
                 .file_name()
                 .and_then(OsStr::to_str)
-                .map(ToString::to_string)
-                .unwrap_or_default();
+                .map_or_default(ToString::to_string);
             let version = parse_mc_version_from_jar_name(&path)
                 .ok()
                 .and_then(|value| parse_version(&value))

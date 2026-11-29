@@ -1,6 +1,7 @@
 //! Explicit integrity checks and retirement of derived Forge dependency entries.
 
 use super::managed_remap_receipt;
+use std::io::Read as _;
 use super::project_compilation_cache;
 use crate::artifact_lock::ArtifactLock;
 use crate::cancellation::CancellationToken;
@@ -45,13 +46,12 @@ pub(crate) fn audit_managed_remaps(root: &Path, key: Option<&str>) -> Result<Rem
     )
 }
 
-pub(crate) fn audit_forge_cache(
+fn audit_recipe_keys(
     root: &Path,
     kind: DependencyCacheKind,
     key: Option<&str>,
     cancel: &CancellationToken,
-) -> Result<RemapAuditSummary> {
-    checked_directory(root)?;
+) -> Result<(Vec<String>, usize)> {
     let mut keys = Vec::new();
     let mut scratch_roots = 0;
     if let Some(key) = key {
@@ -92,6 +92,17 @@ pub(crate) fn audit_forge_cache(
         }
         keys.sort();
     }
+    Ok((keys, scratch_roots))
+}
+
+pub(crate) fn audit_forge_cache(
+    root: &Path,
+    kind: DependencyCacheKind,
+    key: Option<&str>,
+    cancel: &CancellationToken,
+) -> Result<RemapAuditSummary> {
+    checked_directory(root)?;
+    let (keys, scratch_roots) = audit_recipe_keys(root, kind, key, cancel)?;
     let mut summary = RemapAuditSummary {
         scratch_roots,
         ..RemapAuditSummary::default()
@@ -131,7 +142,6 @@ pub(crate) fn audit_forge_cache(
             }
             let fingerprint = if key.starts_with("mc-") {
                 let mut marker = String::new();
-                use std::io::Read as _;
                 project_compilation_cache::open_read(&path.join("inputs.sha256"))?
                     .take(129)
                     .read_to_string(&mut marker)?;
@@ -152,7 +162,7 @@ pub(crate) fn audit_forge_cache(
                     })
                 }
                 DependencyCacheKind::Neoform => {
-                    eyre::bail!("NeoForm entries have a separate receipt format")
+                    eyre::bail!("NeoForm entries have a separate receipt format");
                 }
                 DependencyCacheKind::Forge | DependencyCacheKind::Mcp => {
                     project_compilation_cache::matches(

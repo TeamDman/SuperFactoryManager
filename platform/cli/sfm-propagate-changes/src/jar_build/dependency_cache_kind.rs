@@ -12,7 +12,7 @@ pub enum DependencyCacheKind {
     Forge,
     /// Mod dependencies remapped for a development classpath.
     Remap,
-    /// Compiled Minecraft classes and sources prepared by NeoForm.
+    /// Compiled Minecraft classes and sources prepared by `NeoForm`.
     Neoform,
 }
 

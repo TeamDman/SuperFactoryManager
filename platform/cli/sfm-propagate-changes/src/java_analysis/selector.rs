@@ -55,8 +55,12 @@ impl JavaSymbolSelector {
                     })
                 }
             }
-            [] => bail!("symbol selector requires a class name"),
-            _ => bail!("symbol selector accepts '<class>' or '<class> <field|method(descriptor)>'"),
+            [] => {
+                bail!("symbol selector requires a class name");
+            }
+            _ => {
+                bail!("symbol selector accepts '<class>' or '<class> <field|method(descriptor)>'");
+            }
         }
     }
 
@@ -302,8 +306,12 @@ fn parse_field_descriptor(bytes: &[u8], start: usize, allow_void: bool) -> eyre:
             }
             Ok(end + 1)
         }
-        b'V' => bail!("void is only valid as a method return type"),
-        _ => bail!("invalid JVM descriptor type code '{}'", char::from(kind)),
+        b'V' => {
+            bail!("void is only valid as a method return type");
+        }
+        _ => {
+            bail!("invalid JVM descriptor type code '{}'", char::from(kind));
+        }
     }
 }
 

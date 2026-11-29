@@ -302,10 +302,12 @@ fn configure_platform_pipeline_sources(
     let kind = match selected_dependency.kind {
         DependencyKindV3::Minecraft => ToolchainComponentKindV3::Minecraft,
         DependencyKindV3::Loader => ToolchainComponentKindV3::Loader,
-        _ => eyre::bail!(
-            "Platform pipelines may only be configured for the Minecraft or loader dependency, not '{}'.",
-            selected_dependency.id
-        ),
+        _ => {
+            eyre::bail!(
+                "Platform pipelines may only be configured for the Minecraft or loader dependency, not '{}'.",
+                selected_dependency.id
+            );
+        }
     };
     let minecraft_dependency = inventory
         .lockfile

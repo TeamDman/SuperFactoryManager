@@ -18,7 +18,9 @@ impl CatalogReleaseCompatibility {
             "1.20.2" | "1.20.3" | "1.20.4" | "1.21.0" | "1.21.1" | "26.1.2" => {
                 &[("neoforge", "NeoForge")]
             }
-            other => eyre::bail!("no reviewed provider compatibility policy for {other}"),
+            other => {
+                eyre::bail!("no reviewed provider compatibility policy for {other}");
+            }
         };
         ensure!(
             loaders

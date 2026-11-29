@@ -82,7 +82,6 @@ use crate::paths::CacheHome;
 use crate::payload_fetcher::http_fetcher;
 use crate::source_projection::core_input_leases::DirectoryLeases;
 use crate::source_provider::SourceProviderKind;
-use crate::toolchain_lockfile_schema::ToolchainLockfileDocument;
 use crate::toolchain_lockfile_schema::parse_document;
 use crate::toolchain_lockfile_schema::version::v3::DependencyKindV3;
 use crate::toolchain_lockfile_schema::version::v3::DependencyRoleV3;
@@ -596,13 +595,12 @@ impl SymbolIndexRefreshArgs {
             }
         }
         let artifacts = self.build_selected_sources(
-            homes.host(),
+            homes,
             &resolved,
             &preflight,
             &branch,
             invocation_dir,
             cancellation_token,
-            app_home,
         )?;
         cancellation_token.bail_if_cancelled()?;
         held_platform_roots.recheck()?;
@@ -676,14 +674,14 @@ impl SymbolIndexRefreshArgs {
 
     fn build_selected_sources(
         &self,
-        host: &MinecraftToolchainEnvironment,
+        homes: &InvocationHomes,
         resolved: &ResolvedIndexContext,
         preflight: &SourcePreflight,
         branch: &BranchSelector,
         invocation_dir: &Path,
         cancellation_token: &CancellationToken,
-        app_home: &AppHome,
     ) -> eyre::Result<DependencyIndexBuildArtifacts> {
+        let host = homes.host();
         let roots = preflight
             .roots
             .iter()
@@ -717,7 +715,7 @@ impl SymbolIndexRefreshArgs {
                     &roots,
                     JavaClasspathMode::Branch,
                     invocation_dir,
-                    app_home,
+                    homes.app_home(),
                 )?
             };
             apply_portable_origins(&mut workspace, &origins);

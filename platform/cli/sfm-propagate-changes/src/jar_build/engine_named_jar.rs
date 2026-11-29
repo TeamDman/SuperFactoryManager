@@ -173,7 +173,7 @@ fn require_named_jar_output_absent(project: &Path, output: &Path) -> eyre::Resul
     match fs::symlink_metadata(output) {
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
         Ok(_) => {
-            eyre::bail!("named Jar refuses existing output of any kind; prior evidence is retained")
+            eyre::bail!("named Jar refuses existing output of any kind; prior evidence is retained");
         }
         Err(error) => Err(error.into()),
     }
@@ -314,7 +314,7 @@ impl NamedPackageDiagnosticFile {
         let (prefix, suffix) = match role {
             "argfile" => ("tool-specialsource-package-", ".java.args"),
             "console_log" => ("console-package-", ".log"),
-            _ => eyre::bail!("unreviewed named Jar diagnostic role"),
+            _ => { eyre::bail!("unreviewed named Jar diagnostic role"); },
         };
         create_specialsource_diagnostic_directory(root, directory)?;
         let canonical_directory = source_projection::checked_path::checked_directory(directory)?;
@@ -519,7 +519,7 @@ fn project_package_writer_output<'a>(
             output.recheck_absent()?;
             output.private_output_path()
         }
-        _ => eyre::bail!("fresh Jar writer lost its output admission"),
+        _ => { eyre::bail!("fresh Jar writer lost its output admission"); },
     }
 }
 

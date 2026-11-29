@@ -2,7 +2,6 @@
 
 use super::*;
 use crate::artifact_lock::ArtifactLockWaitPolicy;
-use crate::jar_build::MinecraftToolchainEnvironment;
 use crate::jar_build::neoform_cache_maintenance::NEOFORM_CACHE_DIRECTORY;
 use crate::jar_build::neoform_cache_maintenance::doctor_neoform_cache;
 use crate::jar_build::neoform_cache_maintenance::invalidate_neoform_cache;

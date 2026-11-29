@@ -6,7 +6,7 @@ use std::path::PathBuf;
 
 #[derive(Facet, Debug)]
 pub struct CacheMigrateNeoformArgs {
-    /// Toolchain cache directory containing the NeoForm dependency store.
+    /// Toolchain cache directory containing the `NeoForm` dependency store.
     #[facet(args::named)]
     pub cache_root: PathBuf,
 }

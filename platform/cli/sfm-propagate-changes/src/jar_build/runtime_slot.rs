@@ -88,7 +88,7 @@ impl RuntimeSlot {
         }
         eyre::bail!(
             "no free runtime slot among 1..={MAX_DEFAULT_SLOTS}; select an explicit positive --runtime-slot N"
-        )
+        );
     }
 
     fn create_owner(

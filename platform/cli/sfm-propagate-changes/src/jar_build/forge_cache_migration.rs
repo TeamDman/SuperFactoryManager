@@ -3,6 +3,7 @@
 #[path = "forge_cache_migration_tests.rs"]
 mod tests;
 use super::ArtifactLock;
+use std::io;
 use super::NodeState;
 use super::forge_preparation_cache::make_held_directory;
 use super::forge_preparation_cache::managed_remap_receipt;
@@ -91,7 +92,7 @@ const FORGE: &[(&str, &str)] = &[
 fn sha256_file(path: &Path) -> Result<String> {
     let mut file = project_compilation_cache::open_read(path)?;
     let mut hash = Sha256::new();
-    std::io::copy(&mut file, &mut hash)?;
+    io::copy(&mut file, &mut hash)?;
     Ok(format!("{:x}", hash.finalize()))
 }
 fn state(generation: &Path, node: &str) -> Result<NodeState> {
@@ -208,7 +209,7 @@ fn archive_members(path: &Path) -> Result<BTreeMap<String, [u8; 32]>> {
     for index in 0..archive.len() {
         let mut member = archive.by_index(index)?;
         let mut hash = Sha256::new();
-        std::io::copy(&mut member, &mut hash)?;
+        io::copy(&mut member, &mut hash)?;
         ensure!(
             files
                 .insert(member.name().to_owned(), hash.finalize().into())
@@ -241,7 +242,7 @@ fn require_equivalent_outputs(previous: &Path, current: &Path) -> Result<()> {
             continue;
         }
         ensure!(
-            role.ends_with(".jar")
+            role.strip_suffix(".jar").is_some()
                 && archive_members(&previous.join(&role))?
                     == archive_members(&current.join(&role))?,
             "Same Forge recipe produced different contents for {role} at {} and {}",
@@ -254,6 +255,98 @@ fn require_equivalent_outputs(previous: &Path, current: &Path) -> Result<()> {
         );
     }
     Ok(())
+}
+
+struct AdoptionTarget<'a> {
+    key: &'a str,
+    dir: &'a Path,
+    moved: &'a Path,
+    origin: &'a str,
+    proof: &'a str,
+}
+
+fn adopt_legacy_entry(
+    store: &Path,
+    key_id: &str,
+    entry: &Path,
+    &AdoptionTarget {
+        key,
+        dir,
+        moved,
+        origin,
+        proof,
+    }: &AdoptionTarget<'_>,
+    cancel: &CancellationToken,
+) -> Result<Option<PathBuf>> {
+    let parent = entry.parent().ok_or_eyre("Missing source recipe")?;
+    ensure!(
+        parent.parent() == Some(store)
+            || dunce::canonicalize(parent.parent().ok_or_eyre("Missing store")?)?
+                == dunce::canonicalize(store)?,
+        "Legacy entry belongs to a different store"
+    );
+    let old = parent
+        .file_name()
+        .and_then(|s| s.to_str())
+        .ok_or_eyre("Invalid source recipe")?;
+    ensure!(
+        old != key_id && old.len() == 64 && old.bytes().all(|b| b.is_ascii_hexdigit()),
+        "Expected a legacy recipe"
+    );
+    let _source_lock = ArtifactLock::acquire_with_cancellation(
+        store.join(format!("{old}.lock")),
+        format!("adopt legacy Forge recipe {old}"),
+        cancel.clone(),
+    )?;
+    let old = format!("sha256:{old}");
+    ensure!(
+        project_compilation_cache::matches(
+            entry,
+            &entry.join("inputs.sha256"),
+            &old,
+            &[("payload", &entry.join("payload"))],
+            || cancel.bail_if_cancelled()
+        )?,
+        "Legacy payload failed its inventory at {}",
+        entry.display()
+    );
+    for existing in fs::read_dir(dir)? {
+        let existing = checked_directory(&existing?.path())?;
+        if project_compilation_cache::completed_payload(&existing, key)? {
+            ensure!(
+                project_compilation_cache::matches(
+                    &existing,
+                    &existing.join("inputs.sha256"),
+                    key,
+                    &[("payload", &existing.join("payload"))],
+                    || cancel.bail_if_cancelled()
+                )?,
+                "Existing adopted payload is damaged"
+            );
+            require_equivalent_outputs(entry, &existing)?;
+            project_compilation_cache::write_record(
+                &existing,
+                &existing.join(origin),
+                proof.as_bytes(),
+            )?;
+            return Ok(Some(existing));
+        }
+    }
+    project_compilation_cache::write_record(
+        entry,
+        &entry.join("legacy.outputs.json"),
+        &fs::read(entry.join("inputs.outputs.json"))?,
+    )?;
+    project_compilation_cache::write_record(entry, &entry.join("legacy.sha256"), old.as_bytes())?;
+    cancel.bail_if_cancelled()?;
+    fs::rename(entry, moved).wrap_err_with(|| {
+        format!(
+            "Moving {} to {} on the cache volume",
+            entry.display(),
+            moved.display()
+        )
+    })?;
+    Ok(None)
 }
 
 /// Moves the completed entry on its existing volume. A copy of its original inventory
@@ -324,75 +417,18 @@ fn import(
             moved.display()
         );
     } else {
-        let entry = select_legacy()?;
-        let parent = entry.parent().ok_or_eyre("Missing source recipe")?;
-        ensure!(
-            parent.parent() == Some(store)
-                || dunce::canonicalize(parent.parent().ok_or_eyre("Missing store")?)?
-                    == dunce::canonicalize(store)?,
-            "Legacy entry belongs to a different store"
-        );
-        let old = parent
-            .file_name()
-            .and_then(|s| s.to_str())
-            .ok_or_eyre("Invalid source recipe")?;
-        ensure!(
-            old != key_id && old.len() == 64 && old.bytes().all(|b| b.is_ascii_hexdigit()),
-            "Expected a legacy recipe"
-        );
-        let _source_lock = ArtifactLock::acquire_with_cancellation(
-            store.join(format!("{old}.lock")),
-            format!("adopt legacy Forge recipe {old}"),
-            cancel.clone(),
-        )?;
-        let old = format!("sha256:{old}");
-        ensure!(
-            project_compilation_cache::matches(
-                &entry,
-                &entry.join("inputs.sha256"),
-                &old,
-                &[("payload", &entry.join("payload"))],
-                || cancel.bail_if_cancelled()
-            )?,
-            "Legacy payload failed its inventory at {}",
-            entry.display()
-        );
-        for existing in fs::read_dir(&dest)? {
-            let existing = checked_directory(&existing?.path())?;
-            if project_compilation_cache::completed_payload(&existing, key)? {
-                ensure!(
-                    project_compilation_cache::matches(
-                        &existing,
-                        &existing.join("inputs.sha256"),
-                        key,
-                        &[("payload", &existing.join("payload"))],
-                        || cancel.bail_if_cancelled()
-                    )?,
-                    "Existing adopted payload is damaged"
-                );
-                require_equivalent_outputs(&entry, &existing)?;
-                project_compilation_cache::write_record(
-                    &existing,
-                    &existing.join(&origin),
-                    proof.as_bytes(),
-                )?;
-                return Ok((false, existing));
-            }
+        let target = AdoptionTarget {
+            key,
+            dir: &dest,
+            moved: &moved,
+            origin: &origin,
+            proof: &proof,
+        };
+        if let Some(existing) =
+            adopt_legacy_entry(store, key_id, &select_legacy()?, &target, cancel)?
+        {
+            return Ok((false, existing));
         }
-        project_compilation_cache::write_record(
-            &entry,
-            &entry.join("legacy.outputs.json"),
-            &fs::read(entry.join("inputs.outputs.json"))?,
-        )?;
-        project_compilation_cache::write_record(&entry, &entry.join(backup), old.as_bytes())?;
-        cancel.bail_if_cancelled()?;
-        fs::rename(&entry, &moved).wrap_err_with(|| {
-            format!(
-                "Moving {} to {} on the cache volume",
-                entry.display(),
-                moved.display()
-            )
-        })?;
     }
     let previous = fs::read_to_string(moved.join(backup))?;
     let manifest = project_compilation_cache::rekey_inventory(
@@ -414,46 +450,7 @@ fn import(
     Ok((true, moved))
 }
 
-pub(crate) fn migrate_forge_cache(
-    project: &Path,
-    plan_path: &Path,
-    pinned_jdk: Option<&Path>,
-    maven_cache: Option<&Path>,
-    destination_root: Option<&Path>,
-    cancel: &CancellationToken,
-) -> Result<(usize, usize)> {
-    let (repo, _) = SfmRepoPath::for_projection(project)?;
-    let destination =
-        checked_directory(&super::catalog_native_cache_path(&repo, destination_root))?;
-    let project = checked_directory(project)?;
-    let root = checked_directory(&project.join("build/sfm-toolchain"))?;
-    let generation = checked_directory(
-        plan_path
-            .parent()
-            .and_then(Path::parent)
-            .ok_or_eyre("Missing generation")?,
-    )?;
-    ensure!(
-        generation.parent() == Some(checked_directory(&root.join("native-project"))?.as_path())
-            && dunce::canonicalize(plan_path)?
-                == dunce::canonicalize(generation.join("state/last-plan.json"))?,
-        "Select this projection's native-project generation plan"
-    );
-    let generation_id = generation
-        .file_name()
-        .and_then(|s| s.to_str())
-        .ok_or_eyre("Invalid generation ID")?;
-    let raw = fs::read(plan_path)?;
-    let paths: RetainedPlan = facet_json::from_slice(&raw)?;
-    let mut recipe = paths.recipe;
-    ensure!(
-        checked_directory(Path::new(&paths.minecraft_dir))? == project
-            && checked_directory(Path::new(&paths.cache_dir))? == generation,
-        "Retained plan belongs to a different projection or generation"
-    );
-    if let Some(jdk) = pinned_jdk {
-        verify_equivalent_sdk(&mut recipe, jdk, cancel)?;
-    }
+fn verify_historical_access_transformer(project: &Path, generation: &Path) -> Result<Vec<u8>> {
     let old_at = fs::read(generation.join("project/staged-resources").join(AT))?;
     let snapshot: SuccessfulSnapshot = facet_json::from_slice(&fs::read(
         generation.join("state/latest-successful-build.json"),
@@ -470,39 +467,52 @@ pub(crate) fn migrate_forge_cache(
         old_at == fs::read(project.join("src/main/resources").join(AT))?,
         "The projection's access transformer differs from this generation"
     );
-    let mut added = 0;
-    let mut existing = 0;
-    let mut counted = |changed: bool| {
-        if changed { added += 1 } else { existing += 1 }
-    };
-    let mut selected_forge = None;
-    for (kind, node, roles) in [
-        ("mcp", "execute-mcp-config-joined", MCP),
-        ("forge", "execute-forge-userdev", FORGE),
-    ] {
-        let store = root.join("forge-preparation-v1").join(kind);
-        cancel.bail_if_cancelled()?;
-        let outputs = state(&generation, node)?;
-        let key = recipe.fingerprint(kind, Some(&old_at))?;
-        let (changed, entry) = import(
-            &store,
-            &destination.join("forge-preparation-v1").join(kind),
-            generation_id,
-            &forge_slot(
-                &recipe.minecraft_version,
-                &recipe.loader_toolchain.base_coordinate,
-            ),
-            &key,
-            || find_entry(&store, &outputs, roles),
-            cancel,
-        )?;
-        counted(changed);
-        if kind == "forge" {
-            selected_forge = Some(entry);
+    Ok(old_at)
+}
+
+struct RemapMigration<'a> {
+    project: &'a Path,
+    generation_id: &'a str,
+    maven_cache: Option<&'a Path>,
+    cancel: &'a CancellationToken,
+}
+
+fn find_recorded_remap(
+    store: &Path,
+    old_key: &str,
+    expected: Option<ContentHash>,
+    notation: &str,
+) -> Result<PathBuf> {
+    let legacy = checked_directory(&store.join(old_key))?;
+    let expected = expected.ok_or_eyre("Missing historical remap output hash")?;
+    for item in fs::read_dir(legacy)? {
+        let candidate = checked_directory(&item?.path())?;
+        let jar = candidate.join("payload/remapped.jar");
+        if jar.is_file() && ContentHash::from_path(&jar, expected.algorithm)? == expected {
+            return Ok(candidate);
         }
     }
+    eyre::bail!("Recorded remap for {notation} is absent from {}", store.display());
+}
+
+fn migrate_dependency_remaps(
+    paths: &RetainedPlan,
+    root: &Path,
+    generation: &Path,
+    destination: &Path,
+    forge: &Path,
+    RemapMigration {
+        project,
+        generation_id,
+        maven_cache,
+        cancel,
+    }: RemapMigration<'_>,
+    counted: &mut impl FnMut(bool),
+) -> Result<()> {
+    let recipe = &paths.recipe;
+
     let lock: Pins = facet_json::from_slice(&fs::read(project.join("sfm-toolchain.lock.json"))?)?;
-    let remaps = state(&generation, "deobfuscate-mod-dependencies")?;
+    let remaps = state(generation, "deobfuscate-mod-dependencies")?;
     let dependencies = paths
         .dependencies
         .iter()
@@ -519,13 +529,11 @@ pub(crate) fn migrate_forge_cache(
         .join("mappings/srg_to_official.tsrg");
     let mapping = dunce::canonicalize(mapping)?;
     let digest = ContentHash::from_path(&mapping, ContentHashAlgorithm::Blake3)?;
-    let published_mapping = selected_forge
-        .ok_or_eyre("Missing migrated Forge mapping")?
-        .join("payload/srg_to_official.tsrg");
+    let published_mapping = forge.join("payload/srg_to_official.tsrg");
     verify_node_output(&published_mapping, digest)?;
     let common = recipe.remap_recipe(&digest)?;
     let mut completed = BTreeSet::new();
-    let attempts = remap_attempts(&generation, &mapping)?;
+    let attempts = remap_attempts(generation, &mapping)?;
     for (dep, output) in dependencies.into_iter().zip(&remaps.outputs) {
         cancel.bail_if_cancelled()?;
         if !completed.insert(&dep.resolved_notation) {
@@ -573,34 +581,102 @@ pub(crate) fn migrate_forge_cache(
             generation_id,
             &forge_slot(&recipe.minecraft_version, &dep.resolved_notation),
             &key,
-            || {
-                let legacy = checked_directory(&store.join(old_key))?;
-                let expected = output
-                    .sha1
-                    .ok_or_eyre("Missing historical remap output hash")?;
-                let mut entry = None;
-                for item in fs::read_dir(legacy)? {
-                    let candidate = checked_directory(&item?.path())?;
-                    let jar = candidate.join("payload/remapped.jar");
-                    if jar.is_file()
-                        && ContentHash::from_path(&jar, expected.algorithm)? == expected
-                    {
-                        entry = Some(candidate);
-                        break;
-                    }
-                }
-                entry.ok_or_else(|| {
-                    eyre::eyre!(
-                        "Recorded remap for {} is absent from {}",
-                        dep.resolved_notation,
-                        store.display()
-                    )
-                })
-            },
+            || find_recorded_remap(&store, old_key, output.sha1, &dep.resolved_notation),
             cancel,
         )?;
         counted(changed);
     }
+    Ok(())
+}
+
+pub(crate) fn migrate_forge_cache(
+    project: &Path,
+    plan_path: &Path,
+    pinned_jdk: Option<&Path>,
+    maven_cache: Option<&Path>,
+    destination_root: Option<&Path>,
+    cancel: &CancellationToken,
+) -> Result<(usize, usize)> {
+    let (repo, _) = SfmRepoPath::for_projection(project)?;
+    let destination =
+        checked_directory(&super::catalog_native_cache_path(&repo, destination_root))?;
+    let project = checked_directory(project)?;
+    let root = checked_directory(&project.join("build/sfm-toolchain"))?;
+    let generation = checked_directory(
+        plan_path
+            .parent()
+            .and_then(Path::parent)
+            .ok_or_eyre("Missing generation")?,
+    )?;
+    ensure!(
+        generation.parent() == Some(checked_directory(&root.join("native-project"))?.as_path())
+            && dunce::canonicalize(plan_path)?
+                == dunce::canonicalize(generation.join("state/last-plan.json"))?,
+        "Select this projection's native-project generation plan"
+    );
+    let generation_id = generation
+        .file_name()
+        .and_then(|s| s.to_str())
+        .ok_or_eyre("Invalid generation ID")?;
+    let raw = fs::read(plan_path)?;
+    let mut paths: RetainedPlan = facet_json::from_slice(&raw)?;
+    let recipe = &mut paths.recipe;
+    ensure!(
+        checked_directory(Path::new(&paths.minecraft_dir))? == project
+            && checked_directory(Path::new(&paths.cache_dir))? == generation,
+        "Retained plan belongs to a different projection or generation"
+    );
+    if let Some(jdk) = pinned_jdk {
+        verify_equivalent_sdk(recipe, jdk, cancel)?;
+    }
+    let old_at = verify_historical_access_transformer(&project, &generation)?;
+    let mut added = 0;
+    let mut existing = 0;
+    let mut counted = |changed: bool| {
+        if changed { added += 1 } else { existing += 1 }
+    };
+    let mut selected_forge = None;
+    for (kind, node, roles) in [
+        ("mcp", "execute-mcp-config-joined", MCP),
+        ("forge", "execute-forge-userdev", FORGE),
+    ] {
+        let store = root.join("forge-preparation-v1").join(kind);
+        cancel.bail_if_cancelled()?;
+        let outputs = state(&generation, node)?;
+        let key = recipe.fingerprint(kind, Some(&old_at))?;
+        let (changed, entry) = import(
+            &store,
+            &destination.join("forge-preparation-v1").join(kind),
+            generation_id,
+            &forge_slot(
+                &recipe.minecraft_version,
+                &recipe.loader_toolchain.base_coordinate,
+            ),
+            &key,
+            || find_entry(&store, &outputs, roles),
+            cancel,
+        )?;
+        counted(changed);
+        if kind == "forge" {
+            selected_forge = Some(entry);
+        }
+    }
+    migrate_dependency_remaps(
+        &paths,
+        &root,
+        &generation,
+        &destination,
+        selected_forge
+            .as_deref()
+            .ok_or_eyre("Missing migrated Forge mapping")?,
+        RemapMigration {
+            project: &project,
+            generation_id,
+            maven_cache,
+            cancel,
+        },
+        &mut counted,
+    )?;
     Ok((added, existing))
 }
 

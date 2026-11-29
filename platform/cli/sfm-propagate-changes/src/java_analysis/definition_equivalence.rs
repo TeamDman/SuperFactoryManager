@@ -98,7 +98,7 @@ fn mismatch<T: std::fmt::Debug>(
     eyre::bail!(
         "definition-index equivalence mismatch for `{}` at {field}: legacy={legacy:#?}; candidate={candidate:#?}",
         selector.canonical()
-    )
+    );
 }
 
 #[cfg(test)]

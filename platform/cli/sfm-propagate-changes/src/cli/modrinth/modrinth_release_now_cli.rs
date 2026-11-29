@@ -17,6 +17,7 @@ use color_eyre::owo_colors::OwoColorize;
 use facet::Facet;
 use figue as args;
 use std::ffi::OsStr;
+use std::fmt;
 use tracing::info;
 
 /// Arguments for creating new Modrinth versions for each release jar.
@@ -43,10 +44,9 @@ pub struct ModrinthReleaseNowArgs {
     pub dry_run: bool,
 }
 
-impl std::fmt::Debug for ModrinthReleaseNowArgs {
-    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        formatter
-            .debug_struct("ModrinthReleaseNowArgs")
+impl fmt::Debug for ModrinthReleaseNowArgs {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("ModrinthReleaseNowArgs")
             .field("branch", &self.branch)
             .field("project", &self.project)
             .field("dry_run", &self.dry_run)

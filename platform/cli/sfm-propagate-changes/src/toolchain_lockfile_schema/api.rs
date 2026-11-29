@@ -38,12 +38,16 @@ pub(crate) fn parse_document(input: &str) -> eyre::Result<ToolchainLockfileDocum
             lockfile.validate()?;
             ToolchainLockfileDocument::V4(lockfile)
         }
-        version if version > LATEST_SCHEMA_VERSION => eyre::bail!(
-            "toolchain lockfile schema_version {version} is newer than supported schema_version {LATEST_SCHEMA_VERSION}"
-        ),
-        version => eyre::bail!(
-            "toolchain lockfile schema_version {version} is unsupported; schema_version {V4_SCHEMA_VERSION} is required"
-        ),
+        version if version > LATEST_SCHEMA_VERSION => {
+            eyre::bail!(
+                "toolchain lockfile schema_version {version} is newer than supported schema_version {LATEST_SCHEMA_VERSION}"
+            );
+        }
+        version => {
+            eyre::bail!(
+                "toolchain lockfile schema_version {version} is unsupported; schema_version {V4_SCHEMA_VERSION} is required"
+            );
+        }
     };
     if let Some(toolchain) = document.neoform() {
         toolchain.validate()?;

@@ -426,8 +426,7 @@ pub(super) fn get_ordered_release_jars(
             let name = path
                 .file_name()
                 .and_then(OsStr::to_str)
-                .map(ToString::to_string)
-                .unwrap_or_default();
+                .map_or_default(ToString::to_string);
             let version = parse_mc_version_from_jar_name(&path)
                 .ok()
                 .and_then(|value| parse_version(&value))

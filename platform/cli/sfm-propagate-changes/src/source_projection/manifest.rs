@@ -1201,9 +1201,11 @@ fn validate_post_baseline_canonical_sources(baseline: &ReleaseBaselineBinding) -
                 );
             }
             (None, None) => {}
-            _ => eyre::bail!(
-                "changed canonical selection requires both imported output SHA-256 and required feature"
-            ),
+            _ => {
+                eyre::bail!(
+                    "changed canonical selection requires both imported output SHA-256 and required feature"
+                );
+            }
         }
     }
     Ok(())
@@ -1261,7 +1263,9 @@ fn validate_post_baseline_version_sources(baseline: &ReleaseBaselineBinding) -> 
             (None, Some(feature)) => {
                 validate_template_key(feature, "required feature")?;
             }
-            (None, None) => eyre::bail!("new version output `{path}` requires a feature gate"),
+            (None, None) => {
+                eyre::bail!("new version output `{path}` requires a feature gate");
+            }
         }
     }
     Ok(())
@@ -1393,11 +1397,13 @@ fn validate_effect(effect: &PathEffect, feature_id: &str) -> eyre::Result<()> {
         (PathEffectKind::Include | PathEffectKind::Replace, Some(source)) => {
             validate_path(source, "input path")?;
         }
-        _ => eyre::bail!(
-            "feature `{feature_id}` effect `{}` has an invalid input path for {}",
-            effect.output_path,
-            effect.kind.as_str()
-        ),
+        _ => {
+            eyre::bail!(
+                "feature `{feature_id}` effect `{}` has an invalid input path for {}",
+                effect.output_path,
+                effect.kind.as_str()
+            );
+        }
     }
     Ok(())
 }

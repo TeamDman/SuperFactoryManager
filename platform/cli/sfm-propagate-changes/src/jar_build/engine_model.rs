@@ -1,4 +1,8 @@
 #[derive(Debug, Facet)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "Independent build policy flags are serialized as fields in the build plan schema."
+)]
 struct BuildPlan {
     schema_version: u32,
     mode: String,
@@ -749,7 +753,7 @@ impl MavenCoordinate {
                 classifier: Some((*classifier).to_string()),
                 extension: extension.to_string(),
             }),
-            _ => eyre::bail!("Invalid Maven coordinate: {input}"),
+            _ => { eyre::bail!("Invalid Maven coordinate: {input}"); },
         }
     }
 

@@ -1,6 +1,7 @@
 use super::*;
-use std::ffi::OsString;
+use std::ffi::OsStr;
 use std::fs;
+use std::iter;
 use std::process::Command;
 use std::time::Duration;
 use zip::write::SimpleFileOptions;
@@ -21,17 +22,9 @@ pub struct InspectionQualifyArgs {
     pub classpath: Vec<PathBuf>,
 }
 
-fn fixture(
-    root: &Path,
-    name: &str,
-    java_home: &Path,
-    cancel: &CancellationToken,
-) -> Result<(PathBuf, PathBuf)> {
-    let dir = root.join(name);
-    fs::create_dir(&dir)?;
-    let old = name == "old";
+fn fixture_declarations(old: bool) -> [(&'static str, &'static str); 10] {
     let membership = if old { "Removed" } else { "Added" };
-    let declarations = [
+    [
         (
             "A",
             if old {
@@ -105,7 +98,19 @@ fn fixture(
                 "class Added {}"
             },
         ),
-    ];
+    ]
+}
+
+fn fixture(
+    root: &Path,
+    name: &str,
+    java_home: &Path,
+    cancel: &CancellationToken,
+) -> Result<(PathBuf, PathBuf)> {
+    let dir = root.join(name);
+    fs::create_dir(&dir)?;
+    let old = name == "old";
+    let declarations = fixture_declarations(old);
     let mut cmd = Command::new(jdk_tool(java_home, "javac"));
     cmd.arg("-g");
     for (class, data) in &declarations {
@@ -190,53 +195,7 @@ impl InspectionQualifyArgs {
         for r in &workspace.roots {
             ensure!(r.error.is_none(), "{}: {:?}", r.label, r.error);
         }
-        let find = |i: usize, path: &str| {
-            workspace.roots[i]
-                .pairs
-                .iter()
-                .find(|p| p.path == path)
-                .ok_or_else(|| eyre::eyre!("Missing fixture pair {path}"))
-        };
-        for (name, expected) in [
-            ("A", "instruction-view-changed"),
-            ("Debug", "printed-debug-only"),
-            ("Same", "exact"),
-            ("Signature", "class-view-changed"),
-            ("Order", "class-view-changed"),
-            ("Swap", "instruction-view-changed"),
-            ("Descriptor", "class-view-changed"),
-            ("Lookup", "instruction-view-changed"),
-            ("Table", "instruction-view-changed"),
-            ("Removed", "removed"),
-            ("Added", "added"),
-        ] {
-            let pair = find(0, &format!("{name}.class"))?;
-            ensure!(
-                pair.classification == expected,
-                "{name}: expected {expected}, got {}",
-                pair.classification
-            );
-        }
-        ensure!(
-            find(1, "Debug.java")?.classification == "source-whitespace",
-            "Source whitespace fixture failed"
-        );
-        ensure!(
-            find(1, "A.java")?
-                .representations
-                .iter()
-                .any(|r| r.label == "Java structured diff" && r.surface_json.is_some()),
-            "Missing Java source map"
-        );
-        for (side, name) in [(0, "binary.dat"), (0, "mixed.dat"), (1, "mixed.txt")] {
-            ensure!(
-                find(side, name)?
-                    .representations
-                    .iter()
-                    .all(|r| r.filename != "view.diff"),
-                "Text diff for binary member {name}"
-            );
-        }
+        validate_fixture(&workspace)?;
         let fixture_file = out.join("fixture.sfm-inspection.json");
         write_workspace(&fixture_file, &workspace)?;
         ensure!(
@@ -256,7 +215,7 @@ impl InspectionQualifyArgs {
         );
         write_workspace(&missing_file, &missing)?;
         if let Some(projection) = self.projection {
-            let classpath = std::env::join_paths(
+            let classpath = env::join_paths(
                 self.classpath
                     .iter()
                     .map(|p| base.resolve(p))
@@ -266,7 +225,7 @@ impl InspectionQualifyArgs {
                 &self.java_home,
                 &projection,
                 &out,
-                classpath,
+                &classpath,
                 &fixture_file,
                 &missing_file,
                 cancel,
@@ -278,11 +237,62 @@ impl InspectionQualifyArgs {
         )))
     }
 }
+fn validate_fixture(workspace: &Workspace) -> Result<()> {
+    let find = |i: usize, path: &str| {
+        workspace.roots[i]
+            .pairs
+            .iter()
+            .find(|p| p.path == path)
+            .ok_or_else(|| eyre::eyre!("Missing fixture pair {path}"))
+    };
+    for (name, expected) in [
+        ("A", "instruction-view-changed"),
+        ("Debug", "printed-debug-only"),
+        ("Same", "exact"),
+        ("Signature", "class-view-changed"),
+        ("Order", "class-view-changed"),
+        ("Swap", "instruction-view-changed"),
+        ("Descriptor", "class-view-changed"),
+        ("Lookup", "instruction-view-changed"),
+        ("Table", "instruction-view-changed"),
+        ("Removed", "removed"),
+        ("Added", "added"),
+    ] {
+        let pair = find(0, &format!("{name}.class"))?;
+        ensure!(
+            pair.classification == expected,
+            "{name}: expected {expected}, got {}",
+            pair.classification
+        );
+    }
+    ensure!(
+        find(1, "Debug.java")?.classification == "source-whitespace",
+        "Source whitespace fixture failed"
+    );
+    ensure!(
+        find(1, "A.java")?
+            .representations
+            .iter()
+            .any(|r| r.label == "Java structured diff" && r.surface_json.is_some()),
+        "Missing Java source map"
+    );
+    for (side, name) in [(0, "binary.dat"), (0, "mixed.dat"), (1, "mixed.txt")] {
+        ensure!(
+            find(side, name)?
+                .representations
+                .iter()
+                .all(|r| r.filename != "view.diff"),
+            "Text diff for binary member {name}"
+        );
+    }
+    Ok(())
+}
+
 fn probes(
     jdk: &Path,
     projection: &Path,
     out: &Path,
-    dependencies: OsString,
+    dependencies: &OsStr,
     fixture: &Path,
     missing: &Path,
     cancel: &CancellationToken,
@@ -293,7 +303,7 @@ fn probes(
     let mut compile = Command::new(javac);
     compile
         .args(["-proc:none", "-cp"])
-        .arg(&dependencies)
+        .arg(dependencies)
         .arg("-sourcepath")
         .arg(projection.join("src/main/java"))
         .arg("-d")
@@ -322,8 +332,7 @@ fn probes(
     probe!("NucleoProjectionProbe");
     probe!("CoreChecks");
     run_jdk(&mut compile, cancel, Duration::from_secs(120))?;
-    let cp =
-        std::env::join_paths(std::iter::once(classes).chain(std::env::split_paths(&dependencies)))?;
+    let cp = env::join_paths(iter::once(classes).chain(env::split_paths(dependencies)))?;
     for (class, args) in [
         ("InspectionProbe", vec![fixture, missing]),
         ("QualificationProbe", vec![fixture]),

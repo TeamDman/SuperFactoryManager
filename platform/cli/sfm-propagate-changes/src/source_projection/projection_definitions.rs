@@ -28,7 +28,7 @@ impl ProjectionDefinitions {
                 return Ok(key);
             }
         }
-        eyre::bail!("project is not an exact root in the containing projections catalog")
+        eyre::bail!("project is not an exact root in the containing projections catalog");
     }
 
     /// Match a native build or run glob against the configured projection names.

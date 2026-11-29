@@ -12,6 +12,8 @@ use std::path::Path;
 #[allow(dead_code)]
 #[path = "../src/git_fixture.rs"]
 mod git_fixture;
+#[path = "common/git_worktree.rs"]
+mod git_worktree;
 
 fn current_branch(root: &Path) -> String {
     gix::open(root)
@@ -414,7 +416,7 @@ fn assert_repository_was_not_mutated(root: &Path, candidate_commit: &str, branch
         branch_before,
         "producer must not change the checked-out branch"
     );
-    assert!(git_fixture::clean(root));
+    assert!(git_worktree::clean(root));
 }
 
 fn assert_change_shapes(domain: &release_review_git::GitReviewDomain) {

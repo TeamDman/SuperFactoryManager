@@ -2,6 +2,7 @@ use crate::cancellation::CancellationToken;
 use crate::cli::InvocationHomes;
 use crate::cli::jar::JarBuildOptionsArgs;
 use crate::jar_build::BuildMode;
+use crate::jar_build::BuildSelection;
 use crate::jar_build::RunTestAction;
 use crate::jar_build::RunTestCommand as JarBuildRunTestCommand;
 use crate::jar_build::RunTestOptions;
@@ -24,7 +25,7 @@ pub struct RunTestArgs {
     #[facet(default, args::named)]
     pub filter: Option<String>,
 
-    /// Audit ItemStack icon coverage in this checkout and save the named report.
+    /// Audit `ItemStack` icon coverage in this checkout and save the named report.
     #[facet(default, args::named)]
     pub icon_coverage_run: Option<String>,
 
@@ -89,7 +90,7 @@ impl RunTestArgs {
                         .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-')),
                 "invalid report label"
             );
-            let crate::jar_build::BuildSelection::Projection {
+            let BuildSelection::Projection {
                 repo_root,
                 projections,
             } = &options.selection

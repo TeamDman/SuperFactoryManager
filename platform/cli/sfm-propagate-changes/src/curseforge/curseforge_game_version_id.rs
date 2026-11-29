@@ -46,12 +46,14 @@ impl CurseforgeGameVersionId {
 
         match matches.as_slice() {
             [single] => Ok(single.id),
-            [] => eyre::bail!(
-                "Could not resolve required game version '{}' with type id {}. Candidates: {}",
-                name,
-                required_type_id,
-                Self::format_candidates(candidates)
-            ),
+            [] => {
+                eyre::bail!(
+                    "Could not resolve required game version '{}' with type id {}. Candidates: {}",
+                    name,
+                    required_type_id,
+                    Self::format_candidates(candidates)
+                );
+            }
             _ => {
                 let summary = matches
                     .iter()
@@ -63,7 +65,7 @@ impl CurseforgeGameVersionId {
                     name,
                     required_type_id,
                     summary
-                )
+                );
             }
         }
     }
@@ -93,11 +95,13 @@ impl CurseforgeGameVersionId {
 
         match matches.as_slice() {
             [single] => Ok(single.id),
-            [] => eyre::bail!(
-                "Could not resolve required Minecraft version '{}'. Candidates: {}",
-                minecraft_version,
-                Self::format_candidates(candidates)
-            ),
+            [] => {
+                eyre::bail!(
+                    "Could not resolve required Minecraft version '{}'. Candidates: {}",
+                    minecraft_version,
+                    Self::format_candidates(candidates)
+                );
+            }
             _ => {
                 let summary = matches
                     .iter()
@@ -113,7 +117,7 @@ impl CurseforgeGameVersionId {
                     "Ambiguous Minecraft version '{}'. Matching IDs: {}",
                     minecraft_version,
                     summary
-                )
+                );
             }
         }
     }
@@ -166,7 +170,9 @@ impl CurseforgeGameVersionId {
                 minecraft if parse_version(minecraft).is_some() => {
                     Self::resolve_minecraft_version_id(game_version_index, minecraft)?
                 }
-                _ => eyre::bail!("Unsupported release metadata name '{name}'"),
+                _ => {
+                    eyre::bail!("Unsupported release metadata name '{name}'");
+                }
             };
 
             if !output.contains(&id) {

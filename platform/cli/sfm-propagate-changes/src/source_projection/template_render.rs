@@ -93,22 +93,21 @@ impl ScannedTemplate {
             match instruction {
                 Instruction::JsonPatch => return None,
                 Instruction::Text(chunk) if chunk.contains(INTERPOLATION_PREFIX) => return None,
-                Instruction::Case(selector) => {
-                    if !case_selectors.contains(&selector.as_str()) {
-                        case_selectors.push(selector.as_str());
-                    }
+                Instruction::Case(selector) if !case_selectors.contains(&selector.as_str()) => {
+                    case_selectors.push(selector.as_str());
                 }
                 _ => {}
             }
         }
-        let mut key = Vec::with_capacity(self.referenced_conditions.len() + case_selectors.len() * 16);
+        let mut key =
+            Vec::with_capacity(self.referenced_conditions.len() + case_selectors.len() * 16);
         for condition in self.referenced_conditions.keys() {
             let value = bindings.boolean(condition).ok()?;
             key.push(u8::from(value));
         }
         for selector in case_selectors {
             let value = bindings.string(selector).ok()?;
-            key.extend_from_slice(&(value.len() as u32).to_le_bytes());
+            key.extend_from_slice(&u32::try_from(value.len()).ok()?.to_le_bytes());
             key.extend_from_slice(value.as_bytes());
         }
         Some(key)
@@ -286,7 +285,8 @@ mod tests {
     }
 
     #[test]
-    fn body_memoization_key_distinguishes_all_referenced_conditions_and_cases_and_bypasses_dynamic_templates() {
+    fn body_memoization_key_distinguishes_all_referenced_conditions_and_cases_and_bypasses_dynamic_templates()
+     {
         let source = "{% if targets.forge %}\nF\n{% elsif features.extra %}\nE\n{% endif %}\n{% case minecraft_version %}\n{% when \"1.19.2\" %}\n192\n{% else %}\nother\n{% endcase %}\n";
         let prepared = PreparedSource::parse(source).unwrap();
         let mut seen = BTreeMap::new();

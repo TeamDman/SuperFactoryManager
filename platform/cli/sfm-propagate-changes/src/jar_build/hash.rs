@@ -91,7 +91,7 @@ impl ContentHash {
         }
 
         let mut value = [0u8; 20];
-        for (index, chunk) in input.as_bytes().chunks_exact(2).enumerate() {
+        for (index, chunk) in input.as_bytes().as_chunks::<2>().0.iter().enumerate() {
             let text = from_utf8(chunk)
                 .map_err(|_error| format!("Content hash contains invalid UTF-8: {input}"))?;
             value[index] = u8::from_str_radix(text, 16)

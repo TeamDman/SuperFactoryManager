@@ -25,7 +25,9 @@ impl Parallelism {
             Some(None) => Ok(Self::Parallel {
                 limit: Self::DEFAULT_LIMIT,
             }),
-            Some(Some(0)) => eyre::bail!("--parallel must be greater than zero"),
+            Some(Some(0)) => {
+                eyre::bail!("--parallel must be greater than zero");
+            }
             Some(Some(limit)) => Ok(Self::Parallel { limit }),
         }
     }

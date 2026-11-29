@@ -272,7 +272,7 @@ mod tests {
                     java_home,
                     Some(temporary.path().join("selected-jdk").as_path())
                 );
-                eyre::bail!("verified CLI paths")
+                eyre::bail!("verified CLI paths");
             },
         )
         .expect_err("test resolver stops after checking paths");

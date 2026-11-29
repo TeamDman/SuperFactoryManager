@@ -1,4 +1,3 @@
-use crate::toolchain_lockfile_schema::neoform::NeoformToolchain;
 use super::v3::ArtifactLockfileV3;
 use super::v3::ArtifactV3;
 use super::v3::DependencyV3;
@@ -6,6 +5,7 @@ use super::v3::LockfilePolicyV3;
 use super::v3::PlatformV3;
 use super::v3::RepositoryV3;
 use crate::jar_build::ArtifactLockfile;
+use crate::toolchain_lockfile_schema::neoform::NeoformToolchain;
 use facet::Facet;
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
@@ -83,6 +83,7 @@ pub(crate) struct JdkArtifactV4 {
 }
 
 impl ArtifactLockfileV4 {
+    #[cfg(test)]
     pub(crate) fn from_v3(lockfile: ArtifactLockfileV3) -> Self {
         Self {
             neoform: lockfile.neoform,

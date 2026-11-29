@@ -33,11 +33,9 @@ impl ActionServicesArgs {
     ) -> eyre::Result<CliOutput> {
         let catalog = CoreCatalog::load_for_invocation(self.repo_root.as_deref(), invocation_dir)?;
         let projections = action_services::check(&catalog, token)?;
-        let project = catalog.repo_root.join(
-            catalog
-                .catalog
-                .project_dir("sfm-dev/mc-1.19.2")?,
-        );
+        let project = catalog
+            .repo_root
+            .join(catalog.catalog.project_dir("sfm-dev/mc-1.19.2")?);
         let control = project.join(action_services::CONTROL);
         let sources = [
             "SFMActionServiceSettings",

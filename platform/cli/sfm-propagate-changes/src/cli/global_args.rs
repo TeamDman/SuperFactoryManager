@@ -1,6 +1,7 @@
 use super::InvocationHomes;
 use crate::cli::output::OutputFormat;
 use crate::logging::LoggingConfig;
+use crate::logging::LoggingEnvironment;
 use crate::paths::InvocationDirectory;
 use facet::Facet;
 use figue::{self as args};
@@ -71,7 +72,7 @@ impl GlobalArgs {
             Some(path) => (Some(path), None),
         };
         Ok(LoggingConfig {
-            environment: Default::default(),
+            environment: LoggingEnvironment::default(),
             default_directive: level.into(),
             read_env_filter: !explicit_filter,
             json_log_path,

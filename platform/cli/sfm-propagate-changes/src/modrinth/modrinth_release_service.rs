@@ -286,7 +286,7 @@ mod tests {
         let mut calls = 0;
         let error = create_version_with(&client(), upload(), |_| {
             calls += 1;
-            eyre::bail!("injected transport failure")
+            eyre::bail!("injected transport failure");
         })
         .unwrap_err();
         assert!(error.to_string().contains("injected transport failure"));

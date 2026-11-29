@@ -5,6 +5,8 @@ use super::named_root::CatalogPaths;
 use super::named_root::check_catalog_roots;
 use super::projection_disk_check::OutputTree;
 use crate::cancellation::CancellationToken;
+use crate::duration_watchdog::DurationWatchdogGuard;
+use crate::duration_watchdog::expected_duration_for_phase;
 use eyre::Result;
 use eyre::ensure;
 use facet::Facet;
@@ -27,15 +29,19 @@ pub(crate) struct MatrixReport {
     elapsed_ms: u64,
 }
 
+fn elapsed_millis(started: Instant) -> u64 {
+    u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX)
+}
+
 pub(crate) fn verify(
     repo: &Path,
     invocation: &Path,
     jobs: usize,
     cancel: &CancellationToken,
 ) -> Result<MatrixReport> {
-    let _watchdog = crate::duration_watchdog::DurationWatchdogGuard::start(
+    let _watchdog = DurationWatchdogGuard::start(
         "source project verify",
-        crate::duration_watchdog::expected_duration_for_phase("verify_matrix"),
+        expected_duration_for_phase("verify_matrix"),
     );
     let start = Instant::now();
     let catalog = CoreCatalog::load(repo, invocation)?;
@@ -46,7 +52,7 @@ pub(crate) fn verify(
         projections: results.len(),
         selected_outputs: 0,
         omitted_outputs: 0,
-        elapsed_ms: start.elapsed().as_millis() as u64,
+        elapsed_ms: elapsed_millis(start),
     };
     let mut failures = Vec::new();
     for (key, result) in results {
@@ -105,7 +111,7 @@ pub(crate) fn verify_selected(
     tracing::info!(
         workers = workers.current_num_threads(),
         authored_files = inventory.paths.len(),
-        elapsed_ms = started.elapsed().as_millis() as u64,
+        elapsed_ms = elapsed_millis(started),
         "selected projection inputs"
     );
     let paths = projects
@@ -120,13 +126,15 @@ pub(crate) fn verify_selected(
     let mut roots =
         check_catalog_roots(&catalog.repo_root, &catalog.catalog, &paths, Some(&workers))?;
     tracing::info!(
-        elapsed_ms = policy_start.elapsed().as_millis() as u64,
+        elapsed_ms = elapsed_millis(policy_start),
         "checked projection Git policy"
     );
     let projects = projects
         .into_iter()
         .map(|(key, context, selection)| {
-            let root = roots.remove(key).expect("one result per requested root");
+            let root = roots
+                .remove(key)
+                .unwrap_or_else(|| Err(eyre::eyre!("missing verification root for {key}")));
             (key, context, selection, root)
         })
         .collect::<Vec<_>>();
@@ -138,13 +146,13 @@ pub(crate) fn verify_selected(
             cancel.bail_if_cancelled()?;
             let root = root?;
             let artifacts = metadata.render_output_bytes(&context, &selection)?;
-            let render_ms = start.elapsed().as_millis() as u64;
+            let render_ms = elapsed_millis(start);
             let io_start = Instant::now();
             tree.check(&root, &artifacts, &selection.omitted_paths, cancel)?;
-            tracing::info!(render_ms, compare_ms = io_start.elapsed().as_millis() as u64, "compared projection files");
+            tracing::info!(render_ms, compare_ms = elapsed_millis(io_start), "compared projection files");
             Ok(ProjectionCounts { selected: artifacts.len(), omitted: selection.omitted_paths.len() })
         })();
-        tracing::info!(projection = %key, selected = selection.inputs.len(), omitted = selection.omitted_paths.len(), elapsed_ms = start.elapsed().as_millis() as u64, passed = result.is_ok(), "checked projection");
+        tracing::info!(projection = %key, selected = selection.inputs.len(), omitted = selection.omitted_paths.len(), elapsed_ms = elapsed_millis(start), passed = result.is_ok(), "checked projection");
         (key.clone(), result)
     }).collect()))
 }
