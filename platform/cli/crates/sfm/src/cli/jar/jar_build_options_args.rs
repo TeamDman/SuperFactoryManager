@@ -25,7 +25,7 @@ pub struct JarBuildOptionsArgs {
     #[facet(args::named)]
     pub projection: String,
 
-    /// Repository containing the core templates; defaults to the current Git root.
+    /// Repository containing the core templates; defaults to the current SFM Git checkout or configured `sfm repo-root`.
     #[facet(default, args::named)]
     pub repo_root: Option<PathBuf>,
 
@@ -90,7 +90,7 @@ impl JarBuildOptionsArgs {
         invocation_dir: &Path,
     ) -> eyre::Result<BuildOptions> {
         let parallelism = Parallelism::from_cli(self.parallel)?;
-        let (repo_root, projections) = self.projection_targets(invocation_dir)?;
+        let (repo_root, projections) = self.projection_targets(invocation_dir, app_home)?;
         self.build_options(
             mode,
             app_home,
@@ -104,8 +104,13 @@ impl JarBuildOptionsArgs {
     pub(crate) fn projection_targets(
         &self,
         invocation_dir: &Path,
+        app_home: &AppHome,
     ) -> eyre::Result<(SfmRepoPath, Vec<ProjectionName>)> {
-        let repo_root = SfmRepoPath::discover(self.repo_root.as_deref(), invocation_dir)?;
+        let repo_root = SfmRepoPath::discover_for_app_home(
+            self.repo_root.as_deref(),
+            invocation_dir,
+            app_home,
+        )?;
         let projections = repo_root
             .read_projections()?
             .matching_glob_projections(&self.projection)?;
@@ -187,6 +192,7 @@ impl JarBuildOptionsArgs {
 mod tests {
     use super::*;
     use crate::source_projection::core_catalog::write_project_catalog_fixture;
+    use sfm_core::repo_root::REPO_ROOT_FILE;
 
     #[test]
     fn projection_options_resolve_paths_and_expand_glob() -> eyre::Result<()> {
@@ -237,6 +243,59 @@ mod tests {
                 .collect::<Vec<_>>(),
             [projection]
         );
+        Ok(())
+    }
+
+    #[test]
+    fn projection_options_fall_back_to_configured_repo_root_and_list_projections_on_mismatch()
+    -> eyre::Result<()> {
+        let root = tempfile::tempdir()?;
+        let unrelated_git = root.path().join("kriegsspiel");
+        gix::init(&unrelated_git)?;
+        let sfm_repo = root.path().join("sfm-checkout");
+        let projection = "sfm-4.35.0/mc-1.19.2";
+        write_project_catalog_fixture(&sfm_repo, projection, "1.19.2")?;
+
+        let app_home = AppHome(root.path().join("app-home"));
+        app_home.ensure_dir()?;
+        std::fs::write(
+            app_home.file_path(REPO_ROOT_FILE),
+            dunce::canonicalize(&sfm_repo)?.display().to_string(),
+        )?;
+
+        let options = JarBuildOptionsArgs {
+            projection: "sfm-4.35.0/mc1.19.2".to_owned(),
+            repo_root: None,
+            cache_root: None,
+            refresh: false,
+            skip_source_checks: false,
+            explain_rebuild: false,
+            plan_json: None,
+            java_home: None,
+            dry_run: false,
+            allow_local_artifact_cache: false,
+            artifact_sources: Vec::new(),
+            require_portable_artifacts: false,
+            error_action: ErrorAction::Bail,
+            parallel: None,
+            wait_for_build_lock: false,
+        };
+        let error = options
+            .projection_targets(&unrelated_git, &app_home)
+            .expect_err("typo in projection selector should fail")
+            .to_string();
+        assert!(error.contains("no projections match"), "{error}");
+        assert!(error.contains("Available projections:"), "{error}");
+        assert!(error.contains(projection), "{error}");
+
+        let matched = JarBuildOptionsArgs {
+            projection: projection.to_owned(),
+            ..options
+        }
+        .projection_targets(&unrelated_git, &app_home)?;
+        assert_eq!(matched.0, SfmRepoPath::try_from(sfm_repo.as_path())?);
+        assert_eq!(matched.1.len(), 1);
+        assert_eq!(matched.1[0].as_str(), projection);
         Ok(())
     }
 }

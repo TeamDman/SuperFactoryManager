@@ -1,6 +1,7 @@
 use super::SourceProjectionCommand;
 use crate::cancellation::CancellationToken;
 use crate::cli::output::CliOutput;
+use crate::paths::AppHome;
 use eyre::Result;
 use facet::Facet;
 use figue as args;
@@ -17,10 +18,13 @@ impl SourceProjectionArgs {
     pub(in crate::cli::source) fn invoke_in(
         self,
         invocation_dir: &Path,
+        app_home: &AppHome,
         cancellation: &CancellationToken,
     ) -> Result<CliOutput> {
         match self.command {
-            SourceProjectionCommand::Check(args) => args.invoke_in(invocation_dir, cancellation),
+            SourceProjectionCommand::Check(args) => {
+                args.invoke_in(invocation_dir, app_home, cancellation)
+            }
         }
     }
 }

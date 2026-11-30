@@ -1,11 +1,15 @@
 use crate::paths::AppHome;
 use crate::paths::InvocationDirectory;
+use crate::source_projection::projection_definitions::CATALOG_PATH;
+use crate::terminal_output::stdout_line;
 use eyre::Context;
+use eyre::ensure;
 use facet::Facet;
 use figue as args;
-use std::fs::write;
+use std::io::Write;
 use std::path::PathBuf;
 use tracing::info;
+use tracing::warn;
 
 /// Arguments for setting the configured repo root.
 #[derive(Facet, Debug)]
@@ -27,15 +31,32 @@ impl RepoRootSetArgs {
         let requested = invocation_dir.resolve(&self.path)?;
         let canonical = dunce::canonicalize(&requested)
             .wrap_err_with(|| format!("Failed to canonicalize path: {}", requested.display()))?;
+        ensure!(
+            canonical.is_dir(),
+            "Repo root must be an existing directory: {}",
+            canonical.display()
+        );
+        if !canonical.join(CATALOG_PATH).is_file() {
+            warn!(
+                repo_root = %canonical.display(),
+                catalog_path = CATALOG_PATH,
+                "Configured repo root does not contain a projection catalog; projection commands expect an SFM checkout containing platform/minecraft/projections.json"
+            );
+        }
         let repo_root_file = app_home.file_path(super::repo_root_cli::REPO_ROOT_FILE);
 
         app_home.ensure_dir()?;
 
-        write(&repo_root_file, canonical.display().to_string())
+        let mut staged = tempfile::NamedTempFile::new_in(&app_home.0)?;
+        writeln!(staged, "{}", canonical.display())?;
+        staged.as_file_mut().sync_all()?;
+        staged
+            .persist(&repo_root_file)
+            .map_err(|error| error.error)
             .wrap_err("Failed to write repo root file")?;
 
         info!("Set repo root to: {}", canonical.display());
-        Ok(())
+        stdout_line(canonical.display())
     }
 }
 

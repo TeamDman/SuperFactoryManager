@@ -234,6 +234,7 @@ mod selected_cache_args_tests {
     #[test]
     fn index_paths_resolve_against_the_supplied_invocation_directory() -> eyre::Result<()> {
         let invocation = tempfile::tempdir()?;
+        let app_home = AppHome(invocation.path().join("unused-app-home"));
         for operation in ["show", "refresh"] {
             let mut arguments = vec![
                 "--cache-root",
@@ -248,7 +249,7 @@ mod selected_cache_args_tests {
             let mut parsed = figue::from_slice::<SymbolIndexArgs>(&arguments)
                 .into_result()?
                 .get_silent();
-            parsed.resolve_paths_in(invocation.path())?;
+            parsed.resolve_paths_in(invocation.path(), &app_home)?;
             assert_eq!(
                 parsed.cache_root,
                 Some(invocation.path().join("managed cache"))
@@ -271,6 +272,7 @@ mod selected_cache_args_tests {
     #[test]
     fn index_commands_resolve_projection_and_render_project_refresh() -> eyre::Result<()> {
         let invocation = tempfile::tempdir()?;
+        let app_home = AppHome(invocation.path().join("unused-app-home"));
         let projection = "sfm-4.35.0/mc-1.19.2";
         let project_root = write_project_catalog_fixture(
             &invocation.path().join("checkout"),
@@ -290,7 +292,7 @@ mod selected_cache_args_tests {
             ])
             .into_result()?
             .get_silent();
-            parsed.resolve_paths_in(invocation.path())?;
+            parsed.resolve_paths_in(invocation.path(), &app_home)?;
             let (branch, project_root) = match &parsed.command {
                 SymbolIndexCommand::Refresh(args) => (&args.branch, &args.project_root),
                 SymbolIndexCommand::Show(args) => (&args.branch, &args.project_root),
@@ -316,6 +318,7 @@ mod selected_cache_args_tests {
     #[test]
     fn index_commands_require_one_workspace_selector() -> eyre::Result<()> {
         let invocation = tempfile::tempdir()?;
+        let app_home = AppHome(invocation.path().join("unused-app-home"));
         let ambiguous_message =
             "symbol index requires exactly one of --branch, --project-root, or --projection";
         for operation in ["show", "refresh"] {
@@ -339,7 +342,9 @@ mod selected_cache_args_tests {
                 let mut parsed = figue::from_slice::<SymbolIndexArgs>(&arguments)
                     .into_result()?
                     .get_silent();
-                let error = parsed.resolve_paths_in(invocation.path()).unwrap_err();
+                let error = parsed
+                    .resolve_paths_in(invocation.path(), &app_home)
+                    .unwrap_err();
                 assert_eq!(error.to_string(), expected);
             }
         }
@@ -544,7 +549,7 @@ mod selected_cache_args_tests {
 }
 
 impl SymbolIndexArgs {
-    fn resolve_paths_in(&mut self, invocation_dir: &Path) -> eyre::Result<()> {
+    fn resolve_paths_in(&mut self, invocation_dir: &Path, app_home: &AppHome) -> eyre::Result<()> {
         let resolve = |path: &mut Option<PathBuf>| {
             if let Some(path) = path
                 && path.is_relative()
@@ -591,6 +596,7 @@ impl SymbolIndexArgs {
                     key,
                     repo_root.as_deref(),
                     invocation_dir,
+                    app_home,
                 )?);
                 *projection = None;
                 *repo_root = None;
@@ -615,7 +621,7 @@ impl SymbolIndexArgs {
         homes: &InvocationHomes,
     ) -> eyre::Result<CliOutput> {
         let app_home = homes.app_home();
-        self.resolve_paths_in(invocation_dir)?;
+        self.resolve_paths_in(invocation_dir, app_home)?;
         let (branch, project_root) = match &self.command {
             SymbolIndexCommand::Refresh(args) => (&args.branch, &args.project_root),
             SymbolIndexCommand::Show(args) => (&args.branch, &args.project_root),

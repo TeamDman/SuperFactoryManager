@@ -87,10 +87,12 @@ impl SourceArgs {
             SourceCommand::ReleaseReport(args) => args.invoke(cancellation),
             SourceCommand::Release(args) => args.invoke_in(cancellation, invocation_dir),
             SourceCommand::Project(args) => args.invoke_in(cancellation, invocation_dir, homes),
-            SourceCommand::Projection(args) => args.invoke_in(invocation_dir, cancellation),
-            SourceCommand::List(args) => args.invoke_in(invocation_dir),
-            SourceCommand::Show(args) => args.invoke_in(invocation_dir),
-            SourceCommand::Render(args) => args.invoke_in(invocation_dir),
+            SourceCommand::Projection(args) => {
+                args.invoke_in(invocation_dir, homes.app_home(), cancellation)
+            }
+            SourceCommand::List(args) => args.invoke_in(invocation_dir, homes.app_home()),
+            SourceCommand::Show(args) => args.invoke_in(invocation_dir, homes.app_home()),
+            SourceCommand::Render(args) => args.invoke_in(invocation_dir, homes.app_home()),
             SourceCommand::Trace(args) => args.invoke_in(),
             SourceCommand::Simplify(args) => args.invoke_in(cancellation, invocation_dir),
         }

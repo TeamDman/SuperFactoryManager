@@ -209,6 +209,26 @@ impl ProjectionDefinitions {
         Ok(())
     }
 
+    /// Render every configured projection key as an indented list for error messages.
+    #[must_use]
+    pub fn format_available_keys<'a>(keys: impl IntoIterator<Item = &'a str>) -> String {
+        let lines = keys
+            .into_iter()
+            .map(|name| format!("  {name}"))
+            .collect::<Vec<_>>();
+        if lines.is_empty() {
+            "  (none defined)".to_owned()
+        } else {
+            lines.join("\n")
+        }
+    }
+
+    /// Render every projection key in this catalog as an indented list for error messages.
+    #[must_use]
+    pub fn format_available(&self) -> String {
+        Self::format_available_keys(self.0.keys().map(String::as_str))
+    }
+
     /// Resolve an exact catalog identity; no aliases or case folding apply.
     ///
     /// # Errors
@@ -216,9 +236,12 @@ impl ProjectionDefinitions {
     /// Returns an error if the key is unsafe or absent from the catalog.
     pub fn entry(&self, key: &str) -> eyre::Result<&ProjectionDefinition> {
         ProjectionName::validate(key)?;
-        self.0
-            .get(key)
-            .ok_or_else(|| eyre::eyre!("unknown projection key `{key}`"))
+        self.0.get(key).ok_or_else(|| {
+            eyre::eyre!(
+                "unknown projection key `{key}`\n\nAvailable projections:\n{}",
+                self.format_available()
+            )
+        })
     }
 
     /// Repository-relative project directory under the single projections root.
@@ -570,6 +593,19 @@ mod tests {
         assert_eq!(
             definitions.matching_names(bracket_name).unwrap()[0].as_str(),
             bracket_name
+        );
+    }
+
+    #[test]
+    fn unknown_exact_projection_key_lists_all_available_projections() {
+        let definitions = catalog(&["sfm-4.35.0/mc-1.19.2", "sfm-dev/mc-1.21.1"]);
+        let error = definitions
+            .entry("sfm-4.35.0/mc1.19.2")
+            .expect_err("typo should fail")
+            .to_string();
+        assert!(error.contains("unknown projection key `sfm-4.35.0/mc1.19.2`"));
+        assert!(
+            error.contains("Available projections:\n  sfm-4.35.0/mc-1.19.2\n  sfm-dev/mc-1.21.1")
         );
     }
 }

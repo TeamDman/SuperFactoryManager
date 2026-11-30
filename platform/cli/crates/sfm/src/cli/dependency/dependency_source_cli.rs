@@ -46,8 +46,8 @@ impl DependencySourceArgs {
         homes: &InvocationHomes,
     ) -> eyre::Result<()> {
         let selection = self.command.selection_args().selection()?;
-        let workspace = selection.workspace(invocation_dir)?;
         let app_home = homes.app_home();
+        let workspace = selection.workspace(invocation_dir, app_home)?;
         let cache_home = homes.available_cache_home();
         let selected = match &workspace {
             DependencySourceWorkspace::Branch(branch) => select_branch_source_cache_with_home(

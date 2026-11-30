@@ -22,6 +22,7 @@ pub use super::sfm_repo_path::read_bounded_input;
 use crate::mod_version::ModVersion;
 use eyre::Result;
 use eyre::ensure;
+use sfm_core::paths::AppHome;
 use std::collections::BTreeMap;
 #[cfg(any(test, feature = "test-fixtures"))]
 use std::fs;
@@ -66,6 +67,23 @@ impl CoreCatalog {
     /// Returns an error if discovery fails or the checkout's catalog is invalid.
     pub fn load_for_invocation(repo_root: Option<&Path>, invocation_dir: &Path) -> Result<Self> {
         Self::load_path(SfmRepoPath::discover(repo_root, invocation_dir)?)
+    }
+
+    /// Load an explicit checkout, discover the containing SFM Git worktree, or
+    /// fall back to the configured default repo root in [`AppHome`].
+    ///
+    /// # Errors
+    /// Returns an error if discovery fails or the checkout's catalog is invalid.
+    pub fn load_for_invocation_with_app_home(
+        repo_root: Option<&Path>,
+        invocation_dir: &Path,
+        app_home: &AppHome,
+    ) -> Result<Self> {
+        Self::load_path(SfmRepoPath::discover_for_app_home(
+            repo_root,
+            invocation_dir,
+            app_home,
+        )?)
     }
 
     /// Resolve an existing projection through its containing checkout's catalog.

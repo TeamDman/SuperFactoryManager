@@ -633,11 +633,12 @@ fn preflight_projection_source_checks(
     }
     for projection in projections {
         let key = projection.as_str();
-        let entry = loaded
-            .catalog
-            .0
-            .get(key)
-            .ok_or_else(|| eyre::eyre!("projection not found: {key}"))?;
+        let entry = loaded.catalog.0.get(key).ok_or_else(|| {
+            eyre::eyre!(
+                "projection not found: {key}\n\nAvailable projections:\n{}",
+                loaded.catalog.format_available()
+            )
+        })?;
         eyre::ensure!(
             entry.environment == ProjectionEnvironment::Dev,
             "--skip-source-checks requires development projections only; selected release projection: {key}"

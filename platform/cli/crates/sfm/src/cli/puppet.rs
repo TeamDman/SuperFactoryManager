@@ -153,7 +153,7 @@ impl PuppetArgs {
                 cancellation_token,
             )
             .invoke(),
-            PuppetCommand::Artifacts(args) => args.invoke(invocation_dir),
+            PuppetCommand::Artifacts(args) => args.invoke(invocation_dir, app_home),
             PuppetCommand::Matrix(args) => args.invoke(&cancellation_token, invocation_dir, homes),
         }
     }

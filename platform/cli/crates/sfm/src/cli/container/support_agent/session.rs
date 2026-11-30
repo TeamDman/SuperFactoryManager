@@ -167,7 +167,12 @@ pub(super) fn select(
         .0
         .get(base)
         .cloned()
-        .ok_or_else(|| eyre!("unknown projection {base}"))?;
+        .ok_or_else(|| {
+            eyre!(
+                "unknown projection {base}\n\nAvailable projections:\n{}",
+                catalog.document.projections.format_available()
+            )
+        })?;
     let recipe = catalog.target(&definition)?;
     let target = recipe.target.clone();
     let java_major = recipe.platform.java_major;

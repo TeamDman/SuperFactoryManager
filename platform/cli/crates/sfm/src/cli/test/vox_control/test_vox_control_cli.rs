@@ -5,6 +5,7 @@ use crate::cli::test::java_fixture::java_runtime;
 use crate::cli::test::java_fixture::jdk_tool;
 use crate::cli::test::java_fixture::run_fixture;
 use crate::jar_build::MinecraftToolchainEnvironment;
+use crate::paths::AppHome;
 use crate::source_projection::sfm_repo_path::SfmRepoPath;
 use eyre::Result;
 use eyre::WrapErr;
@@ -67,10 +68,15 @@ impl VoxControlArgs {
     pub(in crate::cli::test) fn invoke(
         self,
         invocation_dir: &Path,
+        app_home: &AppHome,
         token: &CancellationToken,
         host: &MinecraftToolchainEnvironment,
     ) -> Result<CliOutput> {
-        let root = SfmRepoPath::discover(self.repo_root.as_deref(), invocation_dir)?;
+        let root = SfmRepoPath::discover_for_app_home(
+            self.repo_root.as_deref(),
+            invocation_dir,
+            app_home,
+        )?;
         let out = invocation_dir.join(self.output);
         fs::create_dir(&out)
             .wrap_err_with(|| format!("creating fresh output directory {}", out.display()))?;

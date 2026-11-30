@@ -189,7 +189,9 @@ impl Command {
             Command::Manager(args) => invoke_control(ControlCommand::Manager(args)),
             Command::Terminal(args) => invoke_control(ControlCommand::Terminal(args)),
             Command::Audit(args) => legacy_output(args.invoke_in(invocation_dir, homes.app_home())),
-            Command::Dev(args) => args.invoke(invocation_dir, &cancellation_token),
+            Command::Dev(args) => {
+                args.invoke(invocation_dir, homes.app_home(), &cancellation_token)
+            }
             Command::CheckEverything(args) | Command::Matrix(args) => {
                 args.invoke_in(&cancellation_token, invocation_dir, homes)
             }

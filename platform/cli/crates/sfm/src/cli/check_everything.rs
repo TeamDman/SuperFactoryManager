@@ -31,6 +31,7 @@ use crate::source_projection::ProjectionName;
 use crate::source_projection::catalog_project_metadata::CatalogProjectMetadata;
 use crate::source_projection::core_catalog::CoreCatalog;
 use crate::source_projection::projection_definition::ProjectionDefinition;
+use crate::source_projection::projection_definitions::ProjectionDefinitions;
 use crate::source_projection::provenance::sha256;
 use crate::source_projection::verify_matrix::ProjectionCounts;
 use crate::source_projection::verify_matrix::verify_selected;
@@ -364,9 +365,10 @@ impl CheckEverythingArgs {
             "--max-seconds requires a matrix and a positive time limit"
         );
         let inputs = MatrixInputs {
-            catalog: Arc::new(CoreCatalog::load_for_invocation(
+            catalog: Arc::new(CoreCatalog::load_for_invocation_with_app_home(
                 self.repo_root.as_deref(),
                 invocation_dir,
+                homes.app_home(),
             )?),
             snapshot: OnceLock::new(),
         };
@@ -690,7 +692,8 @@ fn select_keys(
         .collect::<Vec<_>>();
     ensure!(
         !keys.is_empty(),
-        "no catalog projection or Minecraft version matches {selector:?}"
+        "no catalog projection or Minecraft version matches {selector:?}\n\nAvailable projections:\n{}",
+        ProjectionDefinitions::format_available_keys(catalog.keys().map(String::as_str))
     );
     Ok(keys)
 }
@@ -1548,7 +1551,13 @@ mod resume_tests {
             ["sfm-dev/mc-1.21.0"]
         );
         assert_eq!(select_keys(&entries, "sfm-dev").unwrap().len(), 3);
-        assert!(select_keys(&entries, "../*").is_err());
+        let missing = select_keys(&entries, "../*")
+            .expect_err("unmatched selector should fail")
+            .to_string();
+        assert!(missing.contains("Available projections:"), "{missing}");
+        assert!(missing.contains("  sfm-dev/mc-1.20.4"), "{missing}");
+        assert!(missing.contains("  sfm-dev/mc-1.21.0"), "{missing}");
+        assert!(missing.contains("  sfm-dev/mc-1.21.1"), "{missing}");
     }
 
     #[test]

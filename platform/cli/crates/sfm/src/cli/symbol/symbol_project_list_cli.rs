@@ -9,6 +9,7 @@ use crate::java_analysis::JavaSymbolGlob;
 use crate::java_analysis::JavaSymbolIndex;
 use crate::java_analysis::SymbolListOutput;
 use crate::java_analysis::scan_generated_dependency_type;
+use crate::paths::AppHome;
 use crate::paths::CacheHome;
 use facet::Facet;
 use figue::{self as args};
@@ -44,11 +45,13 @@ impl SymbolProjectListArgs {
         host: &MinecraftToolchainEnvironment,
         cancellation_token: &CancellationToken,
         invocation_dir: &Path,
+        app_home: &AppHome,
         cache_home: Option<&CacheHome>,
     ) -> eyre::Result<CliOutput> {
         self.invoke_in_with_resolver(
             cancellation_token,
             invocation_dir,
+            app_home,
             cache_home,
             |root, home| {
                 let selected = select_project_source_cache_with_home(
@@ -72,6 +75,7 @@ impl SymbolProjectListArgs {
         self,
         cancellation_token: &CancellationToken,
         invocation_dir: &Path,
+        app_home: &AppHome,
         cache_home: Option<&CacheHome>,
         resolve_workspace: impl FnOnce(&Path, Option<&Path>) -> eyre::Result<JavaSourceWorkspace>,
     ) -> eyre::Result<CliOutput> {
@@ -87,9 +91,12 @@ impl SymbolProjectListArgs {
                 );
                 resolve_invocation_path(root, invocation_dir)
             }
-            (None, Some(projection)) => {
-                resolve_projection_root(&projection, self.repo_root.as_deref(), invocation_dir)?
-            }
+            (None, Some(projection)) => resolve_projection_root(
+                &projection,
+                self.repo_root.as_deref(),
+                invocation_dir,
+                app_home,
+            )?,
             _ => {
                 eyre::bail!("provide exactly one of --project-root or --projection");
             }
@@ -209,6 +216,7 @@ mod tests {
         )
         .expect("project lockfile");
 
+        let app_home = AppHome(temporary.path().join("unused-app-home"));
         let output = SymbolProjectListArgs {
             pattern: Some("example.Example".to_owned()),
             project_root: Some(project_root.clone()),
@@ -219,6 +227,7 @@ mod tests {
         .invoke_in_with_resolver(
             &CancellationToken::new(),
             temporary.path(),
+            &app_home,
             None,
             |root, java_home| {
                 assert!(java_home.is_none());
@@ -252,6 +261,7 @@ mod tests {
         .invoke_in_with_resolver(
             &CancellationToken::new(),
             temporary.path(),
+            &app_home,
             None,
             |root, java_home| {
                 JavaSourceWorkspace::resolve_generated_project_with_cache(
@@ -273,6 +283,7 @@ mod tests {
     #[test]
     fn project_list_resolves_relative_java_home_from_invocation_directory() {
         let temporary = tempfile::tempdir().expect("invocation directory");
+        let app_home = AppHome(temporary.path().join("unused-app-home"));
         let error = SymbolProjectListArgs {
             pattern: None,
             project_root: Some(PathBuf::from("platform/minecraft/projections/1.19.2")),
@@ -283,6 +294,7 @@ mod tests {
         .invoke_in_with_resolver(
             &CancellationToken::new(),
             temporary.path(),
+            &app_home,
             None,
             |root, java_home| {
                 assert_eq!(
@@ -305,6 +317,7 @@ mod tests {
     #[test]
     fn project_list_resolves_named_projection_and_relative_java_home() -> eyre::Result<()> {
         let invocation = tempfile::tempdir()?;
+        let app_home = AppHome(invocation.path().join("unused-app-home"));
         let projection = "sfm-4.35.0/mc-1.19.2";
         let project_root = write_project_catalog_fixture(
             &invocation.path().join("checkout"),
@@ -327,6 +340,7 @@ mod tests {
             .invoke_in_with_resolver(
                 &CancellationToken::new(),
                 invocation.path(),
+                &app_home,
                 None,
                 |root, java_home| {
                     assert_eq!(root, expected_root);
@@ -345,6 +359,7 @@ mod tests {
     #[test]
     fn project_list_requires_one_workspace_selector() -> eyre::Result<()> {
         let invocation = tempfile::tempdir()?;
+        let app_home = AppHome(invocation.path().join("unused-app-home"));
         let ambiguous_message = "provide exactly one of --project-root or --projection";
         for (arguments, expected) in [
             ([].as_slice(), ambiguous_message),
@@ -364,6 +379,7 @@ mod tests {
                 .invoke_in_with_resolver(
                     &CancellationToken::new(),
                     invocation.path(),
+                    &app_home,
                     None,
                     |_, _| panic!("workspace selector should be rejected before resolution"),
                 )

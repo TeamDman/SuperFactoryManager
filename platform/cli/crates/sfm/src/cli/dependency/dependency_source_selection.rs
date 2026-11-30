@@ -2,6 +2,7 @@ use super::DependencySourceSelectionArgs;
 use super::dependency_source_workspace::DependencySourceWorkspace;
 use crate::cli::jar::BranchSelector;
 use crate::cli::projection_selector::resolve_projection_root;
+use crate::paths::AppHome;
 use std::path::Path;
 use std::path::PathBuf;
 
@@ -19,6 +20,7 @@ impl DependencySourceSelection {
     pub(super) fn workspace(
         &self,
         invocation_dir: &Path,
+        app_home: &AppHome,
     ) -> eyre::Result<DependencySourceWorkspace<'_>> {
         match self {
             Self::Branch(branch) => Ok(DependencySourceWorkspace::Branch(branch)),
@@ -26,7 +28,7 @@ impl DependencySourceSelection {
                 invocation_dir.join(root),
             )),
             Self::Projection { key, repo_root } => Ok(DependencySourceWorkspace::Project(
-                resolve_projection_root(key, repo_root.as_deref(), invocation_dir)?,
+                resolve_projection_root(key, repo_root.as_deref(), invocation_dir, app_home)?,
             )),
         }
     }

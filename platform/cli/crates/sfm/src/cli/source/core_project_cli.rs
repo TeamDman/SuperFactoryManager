@@ -28,7 +28,6 @@ use crate::jar_build::engine::select_named_pinned_sdk;
 use crate::jar_build::invoke_development_project;
 use crate::jdk::resolve_exact_java;
 use crate::jdk::resolve_exact_java_for_minecraft_dir;
-#[cfg(test)]
 use crate::paths::AppHome;
 use crate::paths::CacheHome;
 use crate::source_projection::catalog_owned_project::CatalogOwnedProject;
@@ -49,6 +48,7 @@ use crate::source_projection::native_project_target::development_native_loader;
 use crate::source_projection::native_project_target::native_tool_java_major;
 use crate::source_projection::projection_environment::ProjectionEnvironment;
 use crate::source_projection::provenance::sha256;
+use crate::source_projection::sfm_repo_path::SfmRepoPath;
 use crate::source_projection::sync::ProjectedArtifact;
 use crate::source_projection::sync::SyncMode;
 use crate::source_projection::sync::SyncReport;
@@ -103,8 +103,9 @@ pub enum CoreProjectCommand {
 
 #[derive(Debug, Facet)]
 pub struct CoreVerifyArgs {
-    #[facet(args::named)]
-    pub repo_root: PathBuf,
+    /// Repository root containing projections.json; defaults to the containing SFM checkout or configured `sfm repo-root`.
+    #[facet(default, args::named)]
+    pub repo_root: Option<PathBuf>,
     /// Maximum simultaneous projections. Defaults to eight.
     #[facet(default, args::named)]
     pub jobs: Option<usize>,
@@ -112,8 +113,9 @@ pub struct CoreVerifyArgs {
 
 #[derive(Debug, Facet)]
 pub struct CoreManifestArgs {
-    #[facet(args::named)]
-    pub repo_root: PathBuf,
+    /// Repository root containing projections.json; defaults to the containing SFM checkout or configured `sfm repo-root`.
+    #[facet(default, args::named)]
+    pub repo_root: Option<PathBuf>,
     /// Repeat for paths relative to the core template. Omit or use * for all files.
     #[facet(default, args::named)]
     pub file: Vec<String>,
@@ -134,7 +136,7 @@ pub struct CoreManifestArgs {
 #[derive(Debug, Facet)]
 pub struct CoreProjectSelectionArgs {
     /// Repository root containing projections.json and the core template tree.
-    /// Omitted only when the invocation is inside a discoverable SFM checkout.
+    /// Defaults to the containing SFM checkout or configured `sfm repo-root`.
     #[facet(default, args::named)]
     pub repo_root: Option<PathBuf>,
     /// Exact catalog key; its values, not its spelling, select the context.
@@ -143,9 +145,9 @@ pub struct CoreProjectSelectionArgs {
 }
 
 impl CoreProjectSelectionArgs {
-    pub(crate) fn resolve_root(&mut self, invocation_dir: &Path) -> Result<()> {
+    pub(crate) fn resolve_root(&mut self, invocation_dir: &Path, app_home: &AppHome) -> Result<()> {
         if self.repo_root.is_none() {
-            self.repo_root = Some(discover_source_repo_root(invocation_dir)?);
+            self.repo_root = Some(discover_source_repo_root(invocation_dir, app_home)?);
         }
         Ok(())
     }
@@ -157,14 +159,11 @@ impl CoreProjectSelectionArgs {
     }
 }
 
-pub(super) fn discover_source_repo_root(invocation_dir: &Path) -> Result<PathBuf> {
-    let repository = gix::discover(invocation_dir)
-        .wrap_err("cannot discover the SFM checkout from this directory; pass --repo-root")?;
-    let root = repository
-        .workdir()
-        .ok_or_else(|| eyre::eyre!("SFM checkout requires a worktree; pass --repo-root"))?;
-    let loaded = CoreCatalog::load(root, invocation_dir)
-        .wrap_err("discovered Git root is not a valid SFM checkout; pass --repo-root")?;
+pub(super) fn discover_source_repo_root(
+    invocation_dir: &Path,
+    app_home: &AppHome,
+) -> Result<PathBuf> {
+    let loaded = CoreCatalog::load_for_invocation_with_app_home(None, invocation_dir, app_home)?;
     Ok(loaded.repo_root.into())
 }
 
@@ -287,20 +286,30 @@ impl CoreProjectArgs {
             CoreProjectCommand::Sources(args) => Some(&mut args.project),
         };
         if let Some(selected) = selected {
-            selected.resolve_root(invocation_dir)?;
+            selected.resolve_root(invocation_dir, homes.app_home())?;
         }
         let (args, policy, operation) = match command {
             CoreProjectCommand::Verify(args) => {
+                let repo_root = SfmRepoPath::discover_for_app_home(
+                    args.repo_root.as_deref(),
+                    invocation_dir,
+                    homes.app_home(),
+                )?;
                 return Ok(CliOutput::facet(verify(
-                    &args.repo_root,
+                    repo_root.as_path(),
                     invocation_dir,
                     args.jobs.unwrap_or(homes.available_parallelism()),
                     cancellation,
                 )?));
             }
             CoreProjectCommand::Manifest(args) => {
+                let repo_root = SfmRepoPath::discover_for_app_home(
+                    args.repo_root.as_deref(),
+                    invocation_dir,
+                    homes.app_home(),
+                )?;
                 let (root, inventory, rendered) = render_selected(
-                    &args.repo_root,
+                    repo_root.as_path(),
                     invocation_dir,
                     &args.file,
                     &args.projection,
@@ -1050,19 +1059,20 @@ mod tests {
             repo_root: None,
             projection: "ignored/nested".to_owned(),
         };
-        project.resolve_root(&nested)?;
+        let unused_home = AppHome(fixture.path().join("unused-app-home"));
+        project.resolve_root(&nested, &unused_home)?;
         let loaded = CoreCatalog::load(fixture.path(), &nested)?;
         assert_eq!(project.root()?, loaded.repo_root.as_path());
 
         let outside = tempfile::tempdir()?;
-        let error = discover_source_repo_root(outside.path()).unwrap_err();
+        let error = discover_source_repo_root(outside.path(), &unused_home).unwrap_err();
         assert!(error.to_string().contains("--repo-root"), "{error:?}");
 
         let other_git = tempfile::tempdir()?;
         crate::git_fixture::init(other_git.path());
-        let error = discover_source_repo_root(other_git.path()).unwrap_err();
+        let error = discover_source_repo_root(other_git.path(), &unused_home).unwrap_err();
         assert!(
-            error.to_string().contains("valid SFM checkout"),
+            error.to_string().contains("not an SFM checkout"),
             "{error:?}"
         );
         Ok(())
@@ -1072,11 +1082,12 @@ mod tests {
     fn explicit_project_root_is_not_discovered_again() -> Result<()> {
         let (fixture, _) = fixture();
         let outside = tempfile::tempdir()?;
+        let unused_home = AppHome(outside.path().join("unused-app-home"));
         let mut project = CoreProjectSelectionArgs {
             repo_root: Some(fixture.path().to_path_buf()),
             projection: "ignored/nested".to_owned(),
         };
-        project.resolve_root(outside.path())?;
+        project.resolve_root(outside.path(), &unused_home)?;
         assert_eq!(project.root()?, fixture.path());
         Ok(())
     }

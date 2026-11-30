@@ -106,9 +106,13 @@ impl SymbolCommand {
                 homes.app_home(),
                 cache_home,
             ),
-            Self::ProjectList(args) => {
-                args.invoke_in(homes.host(), cancellation_token, invocation_dir, cache_home)
-            }
+            Self::ProjectList(args) => args.invoke_in(
+                homes.host(),
+                cancellation_token,
+                invocation_dir,
+                homes.app_home(),
+                cache_home,
+            ),
             Self::Index(args) => args.invoke_in(cancellation_token, invocation_dir, homes),
             Self::Serve(args) => args.invoke_in(
                 homes.host(),
@@ -325,7 +329,12 @@ impl SymbolQueryWorkspaceArgs {
             });
         }
         let project_root = if let Some(projection) = self.projection {
-            resolve_projection_root(&projection, self.repo_root.as_deref(), invocation_dir)?
+            resolve_projection_root(
+                &projection,
+                self.repo_root.as_deref(),
+                invocation_dir,
+                app_home,
+            )?
         } else {
             let project_root = self
                 .project_root

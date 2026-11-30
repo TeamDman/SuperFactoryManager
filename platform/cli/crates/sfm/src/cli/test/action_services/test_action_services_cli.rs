@@ -3,6 +3,7 @@ use crate::cli::output::CliOutput;
 use crate::cli::test::java_fixture::headless_contract;
 use crate::cli::test::java_fixture::run_fixture;
 use crate::jar_build::MinecraftToolchainEnvironment;
+use crate::paths::AppHome;
 use crate::source_projection::action_services;
 use crate::source_projection::core_catalog::CoreCatalog;
 use facet::Facet;
@@ -30,10 +31,15 @@ impl ActionServicesArgs {
     pub(in crate::cli::test) fn invoke(
         self,
         invocation_dir: &Path,
+        app_home: &AppHome,
         token: &CancellationToken,
         host: &MinecraftToolchainEnvironment,
     ) -> eyre::Result<CliOutput> {
-        let catalog = CoreCatalog::load_for_invocation(self.repo_root.as_deref(), invocation_dir)?;
+        let catalog = CoreCatalog::load_for_invocation_with_app_home(
+            self.repo_root.as_deref(),
+            invocation_dir,
+            app_home,
+        )?;
         let projections = action_services::check(&catalog, token)?;
         let project = catalog
             .repo_root

@@ -1,3 +1,4 @@
+use crate::paths::AppHome;
 use crate::source_projection::checked_path::checked_directory;
 use crate::source_projection::core_catalog::CoreCatalog;
 use eyre::Result;
@@ -9,8 +10,10 @@ pub(super) fn resolve_projection_root(
     projection: &str,
     repo_root: Option<&Path>,
     invocation_dir: &Path,
+    app_home: &AppHome,
 ) -> Result<PathBuf> {
-    let catalog = CoreCatalog::load_for_invocation(repo_root, invocation_dir)?;
+    let catalog =
+        CoreCatalog::load_for_invocation_with_app_home(repo_root, invocation_dir, app_home)?;
     let project_dir = catalog.catalog.project_dir(projection)?;
     checked_directory(&catalog.repo_root.join(project_dir))
         .wrap_err_with(|| format!("cannot resolve project root for projection `{projection}`"))
@@ -20,6 +23,7 @@ pub(super) fn resolve_projection_root(
 mod tests {
     use super::*;
     use crate::source_projection::core_catalog::write_project_catalog_fixture;
+    use sfm_core::repo_root::REPO_ROOT_FILE;
     use std::fs;
 
     #[test]
@@ -28,13 +32,17 @@ mod tests {
         let _ = gix::init(checkout.path())?;
         let project =
             write_project_catalog_fixture(checkout.path(), "sfm-dev/mc-1.21.1", "1.21.1")?;
+        let app_home = AppHome(checkout.path().join("unused-app-home"));
 
         assert_eq!(
-            resolve_projection_root("sfm-dev/mc-1.21.1", None, &project)?,
+            resolve_projection_root("sfm-dev/mc-1.21.1", None, &project, &app_home)?,
             fs::canonicalize(&project)?
         );
-        assert!(resolve_projection_root("sfm-dev/mc-1.21.*", None, &project).is_err());
-        assert!(resolve_projection_root("sfm-4.35.0/mc-1.21.1", None, &project).is_err());
+        assert!(resolve_projection_root("sfm-dev/mc-1.21.*", None, &project, &app_home).is_err());
+        let missing = resolve_projection_root("sfm-4.35.0/mc-1.21.1", None, &project, &app_home)
+            .expect_err("unknown projection key must fail");
+        assert!(missing.to_string().contains("Available projections:"));
+        assert!(missing.to_string().contains("sfm-dev/mc-1.21.1"));
         Ok(())
     }
 
@@ -43,13 +51,36 @@ mod tests {
         let invocation = tempfile::tempdir()?;
         let checkout = invocation.path().join("checkout");
         let project = write_project_catalog_fixture(&checkout, "sfm-dev/mc-1.21.1", "1.21.1")?;
+        let app_home = AppHome(invocation.path().join("unused-app-home"));
 
         assert_eq!(
             resolve_projection_root(
                 "sfm-dev/mc-1.21.1",
                 Some(Path::new("checkout")),
                 invocation.path(),
+                &app_home,
             )?,
+            fs::canonicalize(project)?
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn falls_back_to_configured_default_repo_root_from_outside_checkout() -> Result<()> {
+        let root = tempfile::tempdir()?;
+        let outside = root.path().join("outside");
+        fs::create_dir(&outside)?;
+        let checkout = root.path().join("sfm-checkout");
+        let project = write_project_catalog_fixture(&checkout, "sfm-dev/mc-1.21.1", "1.21.1")?;
+        let app_home = AppHome(root.path().join("app-home"));
+        app_home.ensure_dir()?;
+        fs::write(
+            app_home.file_path(REPO_ROOT_FILE),
+            dunce::canonicalize(&checkout)?.display().to_string(),
+        )?;
+
+        assert_eq!(
+            resolve_projection_root("sfm-dev/mc-1.21.1", None, &outside, &app_home)?,
             fs::canonicalize(project)?
         );
         Ok(())

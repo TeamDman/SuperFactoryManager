@@ -32,7 +32,7 @@ impl CacheCheckForgeArgs {
         use crate::source_projection::native_project_target::NATIVE_DEPENDENCY_PROFILE;
         use crate::terminal_output::stdout_line;
 
-        self.project.resolve_root(dir.as_path())?;
+        self.project.resolve_root(dir.as_path(), homes.app_home())?;
         let args = CoreProjectCompileArgs {
             project: self.project,
             dependency_profile: Some(NATIVE_DEPENDENCY_PROFILE.to_owned()),

@@ -1,5 +1,6 @@
 use crate::cancellation::CancellationToken;
 use crate::cli::output::CliOutput;
+use crate::paths::AppHome;
 use crate::source_projection::catalog_project_metadata::CatalogProjectMetadata;
 use crate::source_projection::core_catalog::CoreCatalog;
 use crate::source_projection::projection_check_result::ProjectionCheckResult;
@@ -13,7 +14,7 @@ use std::path::PathBuf;
 /// projection and exit unsuccessfully if any check fails.
 #[derive(Debug, Facet)]
 pub struct SourceProjectionCheckArgs {
-    /// Repository containing projections.json. Defaults to the containing checkout.
+    /// Repository containing projections.json. Defaults to the containing checkout or configured `sfm repo-root`.
     #[facet(default, args::named)]
     pub repo_root: Option<PathBuf>,
     /// Exact projection name or glob, for example 'sfm-dev/mc-1.19.*'.
@@ -25,10 +26,15 @@ impl SourceProjectionCheckArgs {
     pub(super) fn invoke_in(
         self,
         invocation_dir: &Path,
+        app_home: &AppHome,
         cancellation: &CancellationToken,
     ) -> Result<CliOutput> {
         cancellation.bail_if_cancelled()?;
-        let loaded = CoreCatalog::load_for_invocation(self.repo_root.as_deref(), invocation_dir)?;
+        let loaded = CoreCatalog::load_for_invocation_with_app_home(
+            self.repo_root.as_deref(),
+            invocation_dir,
+            app_home,
+        )?;
         let projections = loaded.catalog.matching_names(&self.projection)?;
         let metadata = CatalogProjectMetadata::load(loaded).map_err(|error| format!("{error:#}"));
         let mut results = Vec::with_capacity(projections.len());

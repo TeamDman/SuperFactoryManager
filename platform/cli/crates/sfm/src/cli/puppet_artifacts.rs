@@ -1,4 +1,5 @@
 use crate::jar_build::projection_preview_artifact_root;
+use crate::paths::AppHome;
 use crate::source_projection::core_catalog::CoreCatalog;
 use crate::terminal_output::stdout_line;
 use eyre::Context;
@@ -47,13 +48,14 @@ impl PuppetArtifactsArgs {
     ///
     /// Returns an error if the projection does not select exactly one project, or
     /// if that project has no complete preview artifact root.
-    pub fn invoke(self, invocation_dir: &Path) -> eyre::Result<()> {
+    pub fn invoke(self, invocation_dir: &Path, app_home: &AppHome) -> eyre::Result<()> {
         match self.command {
             PuppetArtifactsCommand::Path(args) => stdout_line(
                 resolve_existing_preview_artifact_root(
                     &args.projection,
                     args.repo_root.as_deref(),
                     invocation_dir,
+                    app_home,
                 )?
                 .display(),
             ),
@@ -62,6 +64,7 @@ impl PuppetArtifactsArgs {
                     &args.projection,
                     args.repo_root.as_deref(),
                     invocation_dir,
+                    app_home,
                 )?;
                 open::that(&artifact_root).wrap_err_with(|| {
                     format!(
@@ -78,8 +81,10 @@ fn resolve_existing_preview_artifact_root(
     selector: &str,
     repo_root: Option<&Path>,
     invocation_dir: &Path,
+    app_home: &AppHome,
 ) -> eyre::Result<PathBuf> {
-    let loaded = CoreCatalog::load_for_invocation(repo_root, invocation_dir)?;
+    let loaded =
+        CoreCatalog::load_for_invocation_with_app_home(repo_root, invocation_dir, app_home)?;
     let keys = loaded.catalog.matching_glob_names(selector)?;
     eyre::ensure!(
         keys.len() == 1,
@@ -121,6 +126,7 @@ mod tests {
     use super::require_complete_preview_artifact_root;
     use super::resolve_existing_preview_artifact_root;
     use crate::jar_build::projection_preview_artifact_root;
+    use crate::paths::AppHome;
     use crate::source_projection::core_catalog::write_project_catalog_fixture;
     use std::fs;
     use std::path::Path;
@@ -140,10 +146,12 @@ mod tests {
         );
         fs::create_dir_all(&artifact_root)?;
         fs::write(artifact_root.join("preview-manifest.json"), "{}")?;
+        let app_home = AppHome(invocation.path().join("unused-app-home"));
         let resolved = resolve_existing_preview_artifact_root(
             projection,
             Some(Path::new("checkout")),
             invocation.path(),
+            &app_home,
         )?;
         assert_eq!(resolved.canonicalize()?, artifact_root.canonicalize()?);
         Ok(())

@@ -68,7 +68,9 @@ impl RunHotswapArgs {
         invocation_dir: &Path,
         homes: &InvocationHomes,
     ) -> eyre::Result<()> {
-        let (repo_root, projections) = self.options.projection_targets(invocation_dir)?;
+        let (repo_root, projections) = self
+            .options
+            .projection_targets(invocation_dir, homes.app_home())?;
         let [projection] = projections.as_slice() else {
             eyre::bail!("hotswap requires exactly one projection");
         };

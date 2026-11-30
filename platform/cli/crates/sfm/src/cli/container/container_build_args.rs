@@ -3,6 +3,7 @@ use crate::container_build::ContainerBuildProfile;
 use crate::container_build::ContainerBuildRequest;
 use crate::container_build::ContainerEngine;
 use crate::container_build::ContainerTransport;
+use crate::source_projection::sfm_repo_path::SfmRepoPath;
 use facet::Facet;
 use figue as args;
 use std::path::Path;
@@ -70,15 +71,12 @@ impl ContainerBuildArgs {
                 invocation.join(path)
             }
         };
-        let root = self.repo_root.map_or_else(
-            || {
-                gix::discover(invocation)?
-                    .workdir()
-                    .map(Path::to_path_buf)
-                    .ok_or_else(|| eyre::eyre!("container build requires a source worktree"))
-            },
-            |root| Ok(absolute(root)),
-        )?;
+        let root = SfmRepoPath::discover_for_app_home(
+            self.repo_root.as_deref(),
+            invocation,
+            homes.app_home(),
+        )?
+        .into();
         let request = ContainerBuildRequest {
             cargo_home: homes.container_cargo_home().map(Path::to_path_buf),
             projection: self.projection,

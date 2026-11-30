@@ -144,7 +144,7 @@ fn render_and_check_reject_invalid_enabled_features() -> Result<()> {
         )?;
         for command in [
             SourceCommand::Render(SourceRenderArgs {
-                repo_root: repo.to_path_buf(),
+                repo_root: Some(repo.to_path_buf()),
                 projection: PROJECTION.to_owned(),
                 file: "src/main/java/Example.java".to_owned(),
             }),

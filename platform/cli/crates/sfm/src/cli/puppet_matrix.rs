@@ -160,8 +160,11 @@ impl PuppetMatrixArgs {
         }
         validate_calibrated_parallelism(Parallelism::from_cli(self.options.parallel)?)?;
 
-        let catalog =
-            CoreCatalog::load_for_invocation(self.options.repo_root.as_deref(), invocation_dir)?;
+        let catalog = CoreCatalog::load_for_invocation_with_app_home(
+            self.options.repo_root.as_deref(),
+            invocation_dir,
+            homes.app_home(),
+        )?;
         let keys = catalog
             .catalog
             .matching_glob_projections(&self.options.projection)?;

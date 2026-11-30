@@ -1,6 +1,7 @@
 use super::check::DevCheckArgs;
 use crate::cancellation::CancellationToken;
 use crate::cli::output::CliOutput;
+use crate::paths::AppHome;
 use facet::Facet;
 use figue as args;
 use std::path::Path;
@@ -22,10 +23,11 @@ impl DevArgs {
     pub(crate) fn invoke(
         self,
         invocation_dir: &Path,
+        app_home: &AppHome,
         cancel: &CancellationToken,
     ) -> eyre::Result<CliOutput> {
         match self.command {
-            DevCommand::Check(args) => args.invoke(invocation_dir, cancel),
+            DevCommand::Check(args) => args.invoke(invocation_dir, app_home, cancel),
         }
     }
 }

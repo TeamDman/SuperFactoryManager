@@ -9,6 +9,7 @@ use super::core_inputs::authored_input_path;
 use super::core_inputs::discover_core_source_files;
 use super::core_inputs::render_snapshot_output_bytes;
 use super::core_inputs::validate_collected_project;
+use super::projection_definitions::ProjectionDefinitions;
 use super::projection_name::ProjectionName;
 use super::sync::ProjectedArtifact;
 use crate::cancellation::CancellationToken;
@@ -346,7 +347,7 @@ pub fn render_selected(
         let root = loaded.repo_root.join(loaded.catalog.project_dir(key)?);
         planned.push((key.clone(), context, selection, removed, root));
     }
-    require_matches(projections, &matched_projections, "projection")?;
+    require_projection_matches(projections, &matched_projections, &loaded.catalog)?;
     require_matches(files, &matched_files, "core input")?;
     let all_files = selects_all(files);
     let snapshot_files = &snapshot.files;
@@ -442,6 +443,21 @@ fn validate_selectors(selectors: &[String]) -> Result<()> {
         !(selectors.len() > 1 && selects_all(selectors)),
         "* must be used alone"
     );
+    Ok(())
+}
+
+fn require_projection_matches(
+    selectors: &[String],
+    matched: &BTreeSet<String>,
+    catalog: &ProjectionDefinitions,
+) -> Result<()> {
+    for selector in selectors.iter().filter(|value| value.as_str() != "*") {
+        ensure!(
+            matched.contains(selector),
+            "unknown or unselected projection: {selector}\n\nAvailable projections:\n{}",
+            catalog.format_available()
+        );
+    }
     Ok(())
 }
 

@@ -1,5 +1,6 @@
 use crate::cancellation::CancellationToken;
 use crate::cli::output::CliOutput;
+use crate::paths::AppHome;
 use crate::source_projection::sfm_repo_path::SfmRepoPath;
 use eyre::Result;
 use eyre::WrapErr;
@@ -160,13 +161,18 @@ impl DevCheckArgs {
     pub(in crate::cli::dev) fn invoke(
         self,
         invocation_dir: &Path,
+        app_home: &AppHome,
         cancel: &CancellationToken,
     ) -> Result<CliOutput> {
         ensure!(
             self.jobs > 0 && self.timeout_secs > 0,
             "--jobs and --timeout-secs must be positive"
         );
-        let root = SfmRepoPath::discover(self.repo_root.as_deref(), invocation_dir)?;
+        let root = SfmRepoPath::discover_for_app_home(
+            self.repo_root.as_deref(),
+            invocation_dir,
+            app_home,
+        )?;
         let project = dunce::simplified(root.as_path()).join("platform/cli");
         let jobs = self.jobs.to_string();
         let mut report = Vec::new();

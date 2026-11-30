@@ -1,4 +1,5 @@
 use crate::paths::AppHome;
+use crate::terminal_output::stdout_line;
 use eyre::Context;
 use facet::Facet;
 use std::fs::remove_file;
@@ -18,10 +19,10 @@ impl RepoRootUnsetArgs {
         if repo_root_file.exists() {
             remove_file(&repo_root_file).wrap_err("Failed to remove repo root file")?;
             info!("Repo root unset");
+            stdout_line("Default repo root unset")
         } else {
             info!("Repo root was not set");
+            stdout_line("Default repo root was not set")
         }
-
-        Ok(())
     }
 }

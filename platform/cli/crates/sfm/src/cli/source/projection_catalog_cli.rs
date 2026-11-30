@@ -5,6 +5,7 @@
 //! project generation, release-compatibility proof, or compilation operation.
 
 use crate::cli::output::CliOutput;
+use crate::paths::AppHome;
 use crate::source_projection::checked_path::validate_relative_path;
 use crate::source_projection::context::ProjectionContext;
 use crate::source_projection::core_catalog::CoreCatalog as LoadedCatalog;
@@ -35,15 +36,17 @@ const TEXT_RENDER_SCOPE: &str =
 #[derive(Debug, Facet)]
 pub struct SourceListArgs {
     /// Repository root containing projections.json and the core template tree.
-    #[facet(args::named)]
-    pub repo_root: PathBuf,
+    /// Defaults to the containing SFM checkout or configured `sfm repo-root`.
+    #[facet(default, args::named)]
+    pub repo_root: Option<PathBuf>,
 }
 
 #[derive(Debug, Facet)]
 pub struct SourceShowArgs {
     /// Repository root containing projections.json and the core template tree.
-    #[facet(args::named)]
-    pub repo_root: PathBuf,
+    /// Defaults to the containing SFM checkout or configured `sfm repo-root`.
+    #[facet(default, args::named)]
+    pub repo_root: Option<PathBuf>,
     /// Exact nested projection key, such as sfm-dev/mc-1.19.2.
     #[facet(args::named)]
     pub projection: String,
@@ -52,8 +55,9 @@ pub struct SourceShowArgs {
 #[derive(Debug, Facet)]
 pub struct SourceRenderArgs {
     /// Repository root containing projections.json and the core template tree.
-    #[facet(args::named)]
-    pub repo_root: PathBuf,
+    /// Defaults to the containing SFM checkout or configured `sfm repo-root`.
+    #[facet(default, args::named)]
+    pub repo_root: Option<PathBuf>,
     /// Exact nested projection key, such as sfm-dev/mc-1.19.2.
     #[facet(args::named)]
     pub projection: String,
@@ -124,8 +128,12 @@ impl SourceListArgs {
     ///
     /// Rejects unsafe roots, oversized/malformed inputs, invalid feature
     /// definitions, or any invalid entry anywhere in the catalog.
-    pub(super) fn invoke_in(self, invocation_dir: &Path) -> Result<CliOutput> {
-        Ok(CliOutput::facet(list_report(&self, invocation_dir)?))
+    pub(super) fn invoke_in(self, invocation_dir: &Path, app_home: &AppHome) -> Result<CliOutput> {
+        Ok(CliOutput::facet(list_report_with_app_home(
+            &self,
+            invocation_dir,
+            Some(app_home),
+        )?))
     }
 }
 
@@ -135,8 +143,12 @@ impl SourceShowArgs {
     /// # Errors
     ///
     /// Rejects invalid catalog/registry inputs, unsafe roots, and unknown keys.
-    pub(super) fn invoke_in(self, invocation_dir: &Path) -> Result<CliOutput> {
-        Ok(CliOutput::facet(show_report(&self, invocation_dir)?))
+    pub(super) fn invoke_in(self, invocation_dir: &Path, app_home: &AppHome) -> Result<CliOutput> {
+        Ok(CliOutput::facet(show_report_with_app_home(
+            &self,
+            invocation_dir,
+            Some(app_home),
+        )?))
     }
 }
 
@@ -149,13 +161,26 @@ impl SourceRenderArgs {
     /// File guards apply before the selected text is rendered.
     /// Rejects invalid inputs/keys, unsafe or missing files, oversized
     /// source bytes, malformed directives, and unknown context references.
-    pub(super) fn invoke_in(self, invocation_dir: &Path) -> Result<CliOutput> {
-        Ok(CliOutput::facet(render_report(&self, invocation_dir)?))
+    pub(super) fn invoke_in(self, invocation_dir: &Path, app_home: &AppHome) -> Result<CliOutput> {
+        Ok(CliOutput::facet(render_report_with_app_home(
+            &self,
+            invocation_dir,
+            Some(app_home),
+        )?))
     }
 }
 
+#[cfg(test)]
 fn list_report(args: &SourceListArgs, invocation_dir: &Path) -> Result<SourceListReport> {
-    let loaded = load_catalog(&args.repo_root, invocation_dir)?;
+    list_report_with_app_home(args, invocation_dir, None)
+}
+
+fn list_report_with_app_home(
+    args: &SourceListArgs,
+    invocation_dir: &Path,
+    app_home: Option<&AppHome>,
+) -> Result<SourceListReport> {
+    let loaded = load_catalog_for(args.repo_root.as_deref(), invocation_dir, app_home)?;
     let projections = loaded
         .catalog
         .0
@@ -170,8 +195,17 @@ fn list_report(args: &SourceListArgs, invocation_dir: &Path) -> Result<SourceLis
     })
 }
 
+#[cfg(test)]
 fn show_report(args: &SourceShowArgs, invocation_dir: &Path) -> Result<SourceShowReport> {
-    let loaded = load_catalog(&args.repo_root, invocation_dir)?;
+    show_report_with_app_home(args, invocation_dir, None)
+}
+
+fn show_report_with_app_home(
+    args: &SourceShowArgs,
+    invocation_dir: &Path,
+    app_home: Option<&AppHome>,
+) -> Result<SourceShowReport> {
+    let loaded = load_catalog_for(args.repo_root.as_deref(), invocation_dir, app_home)?;
     Ok(SourceShowReport {
         schema: "sfm:source_projection_show@1".to_owned(),
         scope: CATALOG_SCOPE.to_owned(),
@@ -181,9 +215,18 @@ fn show_report(args: &SourceShowArgs, invocation_dir: &Path) -> Result<SourceSho
     })
 }
 
+#[cfg(test)]
 fn render_report(args: &SourceRenderArgs, invocation_dir: &Path) -> Result<SourceRenderReport> {
+    render_report_with_app_home(args, invocation_dir, None)
+}
+
+fn render_report_with_app_home(
+    args: &SourceRenderArgs,
+    invocation_dir: &Path,
+    app_home: Option<&AppHome>,
+) -> Result<SourceRenderReport> {
     validate_relative_path(&args.file)?;
-    let loaded = load_catalog(&args.repo_root, invocation_dir)?;
+    let loaded = load_catalog_for(args.repo_root.as_deref(), invocation_dir, app_home)?;
     let context = loaded.context(&args.projection)?;
     let inventory =
         CoreFileInventory::discover_paths(&loaded.repo_root.join(CORE_ROOT), [args.file.clone()])?;
@@ -268,8 +311,22 @@ fn projection_summary(catalog: &LoadedCatalog, key: &str) -> Result<ProjectionSu
     })
 }
 
+#[cfg(test)]
 fn load_catalog(repo_root: &Path, invocation_dir: &Path) -> Result<LoadedCatalog> {
     LoadedCatalog::load(repo_root, invocation_dir)
+}
+
+fn load_catalog_for(
+    repo_root: Option<&Path>,
+    invocation_dir: &Path,
+    app_home: Option<&AppHome>,
+) -> Result<LoadedCatalog> {
+    match app_home {
+        Some(app_home) => {
+            LoadedCatalog::load_for_invocation_with_app_home(repo_root, invocation_dir, app_home)
+        }
+        None => LoadedCatalog::load_for_invocation(repo_root, invocation_dir),
+    }
 }
 
 #[cfg(test)]
@@ -323,7 +380,7 @@ mod tests {
 
         fn render_args(&self, projection: &str) -> SourceRenderArgs {
             SourceRenderArgs {
-                repo_root: self.repo.clone(),
+                repo_root: Some(self.repo.clone()),
                 projection: projection.to_owned(),
                 file: JAVA_PATH.to_owned(),
             }
@@ -336,7 +393,7 @@ mod tests {
         let before = fs::read(fixture.repo.join(CATALOG_PATH)).unwrap();
         let list = list_report(
             &SourceListArgs {
-                repo_root: fixture.repo.clone(),
+                repo_root: Some(fixture.repo.clone()),
             },
             fixture.temp.path(),
         )
@@ -346,7 +403,7 @@ mod tests {
         assert_eq!(list.inputs.catalog_sha256, sha256(&before));
         let show = show_report(
             &SourceShowArgs {
-                repo_root: fixture.repo.clone(),
+                repo_root: Some(fixture.repo.clone()),
                 projection: "release/example".to_owned(),
             },
             fixture.temp.path(),
@@ -389,9 +446,10 @@ mod tests {
             before
         );
         assert!(!fixture.repo.join("platform/minecraft/projections").exists());
+        let app_home = AppHome(fixture.temp.path().join("unused-app-home"));
         let output = fixture
             .render_args("dev/example")
-            .invoke_in(fixture.temp.path())
+            .invoke_in(fixture.temp.path(), &app_home)
             .unwrap()
             .render(Some(OutputFormat::Json), false)
             .unwrap()
@@ -574,7 +632,7 @@ mod tests {
         let fixture = Fixture::new();
         let report = list_report(
             &SourceListArgs {
-                repo_root: PathBuf::from("."),
+                repo_root: Some(PathBuf::from(".")),
             },
             &fixture.repo,
         )
@@ -582,7 +640,7 @@ mod tests {
         assert_eq!(report.projections.len(), 3);
         let report = list_report(
             &SourceListArgs {
-                repo_root: PathBuf::from("repository"),
+                repo_root: Some(PathBuf::from("repository")),
             },
             fixture.temp.path(),
         )
@@ -745,7 +803,7 @@ mod tests {
             *contexts.entry(namespace.to_owned()).or_default() += 1;
             let report = render_report(
                 &SourceRenderArgs {
-                    repo_root: repo.to_path_buf(),
+                    repo_root: Some(repo.to_path_buf()),
                     projection: key.clone(),
                     file: ITEM_PATH.to_owned(),
                 },
@@ -825,7 +883,7 @@ mod changelog_order_tests {
             let release = format!("sfm-4.35.0/mc-{target}");
             let rendered = render_report(
                 &SourceRenderArgs {
-                    repo_root: repo.to_path_buf(),
+                    repo_root: Some(repo.to_path_buf()),
                     projection: release.clone(),
                     file: file.into(),
                 },
