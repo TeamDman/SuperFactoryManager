@@ -10,15 +10,19 @@ use std::path::Path;
 use std::path::PathBuf;
 
 fn main() -> Result<(), Box<dyn Error>> {
-    write_execution_sources()?;
+    write_source_manifest(
+        Path::new("src/jar_build/engine_execute"),
+        "engine-execute-sources.bin",
+    )?;
+    write_source_manifest(
+        Path::new("src/jar_build/engine_sources"),
+        "engine-sources-sources.bin",
+    )?;
     add_git_revision()
 }
 
-fn write_execution_sources() -> Result<(), Box<dyn Error>> {
-    const SOURCE_DIR: &str = "src/jar_build/engine_execute";
-    println!("cargo:rerun-if-changed={SOURCE_DIR}");
-
-    let root = Path::new(SOURCE_DIR);
+fn write_source_manifest(root: &Path, output_name: &str) -> Result<(), Box<dyn Error>> {
+    println!("cargo:rerun-if-changed={}", root.display());
     let mut directories = vec![PathBuf::new()];
     let mut sources = Vec::new();
     while let Some(directory) = directories.pop() {
@@ -31,7 +35,7 @@ fn write_execution_sources() -> Result<(), Box<dyn Error>> {
                 directories.push(path);
             } else if path.extension() == Some(OsStr::new("rs")) {
                 println!("cargo:rerun-if-changed={}", rel_path.display());
-                let name = path.to_str().ok_or("invalid execution source path")?;
+                let name = path.to_str().ok_or("invalid Rust source path")?;
                 sources.push((name.replace('\\', "/"), path));
             }
         }
@@ -40,9 +44,7 @@ fn write_execution_sources() -> Result<(), Box<dyn Error>> {
     sources.sort_unstable_by(|left, right| left.0.cmp(&right.0));
 
     let out_dir = env::var_os("OUT_DIR").ok_or("missing Cargo output directory")?;
-    let mut output = BufWriter::new(File::create(
-        PathBuf::from(out_dir).join("engine-execute-sources.bin"),
-    )?);
+    let mut output = BufWriter::new(File::create(PathBuf::from(out_dir).join(output_name))?);
     for (name, path) in sources {
         output.write_all(name.as_bytes())?;
         output.write_all(&[0])?;

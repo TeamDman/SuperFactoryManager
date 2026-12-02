@@ -27,8 +27,6 @@ use super::json_path::JsonOptionalPath;
 use super::json_path::JsonPath;
 pub(super) use super::target_artifact_audit_report::TargetArtifactAuditReport;
 use crate::artifact_lock::ArtifactLock;
-#[cfg(test)]
-use crate::artifact_lock::ArtifactReadLock;
 use crate::branch_selector::BranchSelector;
 use crate::branch_targets;
 use crate::branch_targets::BranchName;
@@ -39,17 +37,12 @@ use crate::cancellation::CancellationToken;
 use crate::colour::stable_color;
 use crate::file_identity;
 use crate::jar_build::MinecraftToolchainEnvironment;
-use crate::java_source_catalog;
-use crate::java_source_catalog::JAVA_SOURCE_CATALOG;
-use crate::java_source_catalog::JavaBuildSourceGroup;
 use crate::jdk;
 use crate::jdk_artifact_cache;
 use crate::paths::AppHome;
 use crate::paths::CacheHome;
 use crate::paths::CacheHomeRequired;
 use crate::source_archive::archive_payload_sha256;
-use crate::source_archive::extracted_tree_matches_archive;
-use crate::source_archive::matches_catalog_source_identity;
 use crate::source_projection;
 use crate::source_projection::catalog_owned_project::CatalogOwnedProject;
 use crate::source_projection::projection_definitions::CATALOG_PATH;
@@ -58,9 +51,7 @@ use crate::toolchain_lockfile_schema;
 use color_eyre::owo_colors::OwoColorize;
 use eyre::Context;
 use facet::Facet;
-use rayon::prelude::*;
 use reqwest::blocking::Client;
-use sfm_core::gradle_inputs::source_exclude_list_path;
 use sfm_core::source_excludes::is_excluded_java_source as is_excluded_source;
 use sfm_core::source_excludes::read_version_source_excludes as read_source_excludes_for_minecraft_dir;
 pub(crate) use sfm_lockfile::ArtifactLockEntry;
@@ -78,7 +69,6 @@ use std::collections::BTreeSet;
 use std::collections::VecDeque;
 #[cfg(not(target_os = "linux"))]
 use std::convert;
-use std::env;
 use std::ffi::OsString;
 use std::fmt;
 use std::fmt::Write as _;
@@ -96,7 +86,6 @@ use std::path::Component;
 use std::path::Path;
 use std::path::PathBuf;
 use std::path::Prefix;
-use std::process::Command;
 use std::process::id as process_id;
 use std::str::from_utf8;
 use std::sync::Arc;
@@ -109,11 +98,7 @@ use std::time::Duration;
 use std::time::Instant;
 use std::time::SystemTime;
 use std::time::UNIX_EPOCH;
-use tracing::instrument;
-use zip::CompressionMethod;
 use zip::ZipArchive;
-use zip::ZipWriter;
-use zip::write::SimpleFileOptions;
 #[path = "consumed_maven_pom.rs"]
 mod consumed_maven_pom;
 #[path = "fresh_jar_output.rs"]
@@ -2581,7 +2566,40 @@ include!("engine_named_sources.rs");
 include!("engine_catalog_release_packaging.rs");
 include!("engine_catalog_release_receipt.rs");
 include!("engine_named_sdk_launch.rs");
-include!("engine_plan.rs");
+#[path = "engine_plan/mod.rs"]
+mod engine_plan;
+use engine_plan::ParsedDependency;
+#[cfg(test)]
+use engine_plan::add_project_tool_coordinates;
+#[cfg(test)]
+use engine_plan::add_transitive_runtime_dependency_plans;
+#[cfg(test)]
+use engine_plan::artifact_portability_audit;
+use engine_plan::common_toolchain_cache_dir;
+#[cfg(windows)]
+use engine_plan::core_coordinates;
+use engine_plan::create_plan_for_project;
+use engine_plan::create_plan_for_target;
+#[cfg(any(windows, target_os = "linux"))]
+pub(super) use engine_plan::development_nfrt_dependency_rows;
+#[cfg(test)]
+use engine_plan::enforce_portable_artifacts;
+#[cfg(test)]
+use engine_plan::parchment_coordinate;
+use engine_plan::project_v3_artifact_lockfile;
+use engine_plan::project_v3_dependencies;
+#[cfg(windows)]
+use engine_plan::read_forge_userdev;
+#[cfg(windows)]
+use engine_plan::read_mcp_config;
+use engine_plan::read_projected_dependencies;
+use engine_plan::resolve_build_targets;
+#[cfg(any(windows, test))]
+use engine_plan::resolve_loader_toolchain;
+#[cfg(windows)]
+use engine_plan::resolve_mapping_settings;
+#[cfg(any(windows, test))]
+use engine_plan::should_plan_project_dependency;
 #[cfg(windows)]
 #[path = "engine_forge_recipe_inputs.rs"]
 mod forge_recipe_inputs;
@@ -2690,7 +2708,6 @@ use engine_run::rewrite_captured_launch_value;
 use engine_run::rewrite_owned_launch_values;
 #[cfg(test)]
 use engine_run::rewrite_owned_launch_values_with_shared_roots;
-use engine_run::run_command_capture_output;
 #[cfg(test)]
 use engine_run::run_dependency_configurations;
 #[cfg(test)]
@@ -2699,7 +2716,6 @@ use engine_run::run_max_launch_attempts;
 use engine_run::set_minecraft_option;
 pub(super) use engine_run::should_include_plain_run_dependencies;
 pub(super) use engine_run::should_include_project_run_dependencies;
-use engine_run::trace_subprocess_bytes;
 #[cfg(test)]
 use engine_run::trace_subprocess_line;
 #[cfg(test)]
@@ -2834,7 +2850,60 @@ use engine_execute::write_package_cache_state;
 use engine_execute::write_project_development_jar;
 use engine_execute::write_project_java_cache;
 include!("engine_specialsource_launch.rs");
-include!("engine_sources.rs");
+#[path = "engine_sources/mod.rs"]
+mod engine_sources;
+use engine_sources::MojangClassMapping;
+use engine_sources::apply_mcp_joined_patches;
+use engine_sources::atomic_write_file_in_parent;
+use engine_sources::collect_jars;
+#[cfg(test)]
+use engine_sources::collect_java_sources_under;
+use engine_sources::collect_project_java_sources;
+use engine_sources::collect_source_set_java_sources;
+use engine_sources::compilation_argfile_fingerprint_path;
+use engine_sources::copy_filtered_jar;
+use engine_sources::dedup_paths_preserve_order;
+use engine_sources::escape_argfile_arg;
+use engine_sources::extract_zip_entry_to_path;
+use engine_sources::inject_mcp_sources;
+use engine_sources::is_signature_file;
+use engine_sources::join_classpath;
+use engine_sources::merge_zip_archives;
+#[cfg(test)]
+use engine_sources::minecraft_library_jars_from_version_json;
+use engine_sources::neoforge_requires_split_runtime;
+use engine_sources::no_ap_javac_arguments;
+use engine_sources::parse_class_constant_pool;
+use engine_sources::patch_inner_class_access_in_jar;
+use engine_sources::publish_catalog_platform_source;
+use engine_sources::publish_checked_catalog_source_archive;
+use engine_sources::read_main_class;
+#[cfg(test)]
+use engine_sources::read_source_excludes;
+use engine_sources::read_tsrg_original_classes;
+use engine_sources::read_u16;
+use engine_sources::read_u32;
+use engine_sources::resolve_antlr_classpath;
+use engine_sources::resolve_current_minecraft_libraries;
+use engine_sources::resolve_forge_userdev_libraries;
+use engine_sources::resolve_forge_userdev_test_libraries;
+use engine_sources::resolve_project_compile_classpath;
+use engine_sources::run_antlr;
+use engine_sources::safe_path_segment;
+#[cfg(test)]
+use engine_sources::should_keep_split_minecraft_runtime_entry;
+use engine_sources::skip_class_members;
+use engine_sources::source_exclusion_fingerprint_path;
+use engine_sources::write_client_extra_jar;
+use engine_sources::write_compilation_arguments;
+use engine_sources::write_javac_argfile;
+use engine_sources::write_javac_no_ap_argfile;
+use engine_sources::write_minecraft_libraries_cfg;
+use engine_sources::write_run_forge_dev_jar;
+use engine_sources::write_run_neoforge_dev_jar;
+use engine_sources::write_run_neoforge_minecraft_dev_jar;
+use engine_sources::write_source_outputs;
+use engine_sources::zip_entry_has_extension;
 #[cfg(test)]
 include!("engine_authenticated_library_batch_tests.rs");
 #[cfg(test)]
@@ -2855,7 +2924,6 @@ mod artifact_provenance_tests;
 #[path = "engine_mappings_compare_artifacts/mod.rs"]
 mod engine_mappings_compare_artifacts;
 use engine_mappings_compare_artifacts::GuardedArtifactReadLock;
-use engine_mappings_compare_artifacts::MojangMethodMapping;
 #[cfg(test)]
 use engine_mappings_compare_artifacts::VerifiedProducerToolchain;
 use engine_mappings_compare_artifacts::acquire_artifact_path_lock_cancellable;
@@ -2881,6 +2949,7 @@ use engine_mappings_compare_artifacts::download_to_path_overwrite_locked;
 use engine_mappings_compare_artifacts::download_to_path_overwrite_with_expected_hash;
 use engine_mappings_compare_artifacts::emit_compare_report;
 use engine_mappings_compare_artifacts::existing_file_matches_hash;
+#[cfg(test)]
 use engine_mappings_compare_artifacts::gradle_output_jar_path;
 use engine_mappings_compare_artifacts::javac_executable;
 #[cfg(test)]
@@ -2890,16 +2959,15 @@ use engine_mappings_compare_artifacts::materialize_source_build;
 use engine_mappings_compare_artifacts::normalize_manifest_bytes;
 use engine_mappings_compare_artifacts::parse_maven_versions;
 use engine_mappings_compare_artifacts::plain_artifact;
+#[cfg(test)]
 use engine_mappings_compare_artifacts::portable_cache_path;
 use engine_mappings_compare_artifacts::prepare_existing_artifact_for_reuse;
 use engine_mappings_compare_artifacts::print_plan_summary;
 #[cfg(test)]
 use engine_mappings_compare_artifacts::project_current_lockfile_for_audit;
 use engine_mappings_compare_artifacts::read_artifact_provenance;
-use engine_mappings_compare_artifacts::read_java_toolchain_release;
 use engine_mappings_compare_artifacts::read_json_file;
 use engine_mappings_compare_artifacts::read_optional_artifact_lockfile;
-use engine_mappings_compare_artifacts::read_properties;
 use engine_mappings_compare_artifacts::read_zip_json_entry;
 #[cfg(test)]
 use engine_mappings_compare_artifacts::refresh_maintained_lockfile_document;
@@ -2907,7 +2975,6 @@ use engine_mappings_compare_artifacts::relative_zip_name;
 use engine_mappings_compare_artifacts::remote_exists;
 #[cfg(test)]
 use engine_mappings_compare_artifacts::replace_artifact_file;
-use engine_mappings_compare_artifacts::required_java_runtime_major;
 use engine_mappings_compare_artifacts::required_property;
 use engine_mappings_compare_artifacts::resolve_compare_paths;
 #[cfg(test)]

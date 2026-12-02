@@ -356,7 +356,7 @@ impl CatalogReleaseArtifactReceipt {
             ),
             (
                 "class_parser",
-                include_bytes!("../../jar_build/engine_sources.rs").as_slice(),
+                include_bytes!(concat!(env!("OUT_DIR"), "/engine-sources-sources.bin")).as_slice(),
             ),
             (
                 "named_package",
