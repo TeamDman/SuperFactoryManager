@@ -357,10 +357,17 @@ public class SFMExplorerFilePresentationTests {
         SFMExplorerPresentationRegistry.Resolution fallback =
                 SFMExplorerPresentationRegistry.minecraftDefaults().resolve(withoutMetadata);
         assertEquals(SFMExplorerPresentationRegistry.GENERIC_FALLBACK_ID, fallback.contributorId());
+{% if features.dev_core %}
+        assertEquals("directory", assertInstanceOf(
+                SFMExplorerPresentation.ItemIcon.class,
+                fallback.presentation().icon()
+        ).item().accessibleLabel());
+{% else %}
         assertEquals("[D]", assertInstanceOf(
                 SFMExplorerPresentation.MarkerIcon.class,
                 fallback.presentation().icon()
         ).marker());
+{% endif %}
 
         SFMExplorerPresentationRegistry registry = SFMExplorerPresentationRegistry.builder()
                 .register(

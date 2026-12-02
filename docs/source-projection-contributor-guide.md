@@ -9,20 +9,18 @@ The catalog selects the Minecraft version and fine-grained features explicitly. 
 From the repository root, use the current installed CLI:
 
 ```powershell
-sfm-propagate-changes --output-format json source list --repo-root .
-sfm-propagate-changes --output-format json source show --repo-root . --projection sfm-dev/mc-1.19.2
-sfm-propagate-changes --output-format json source oracle next --repo-root .
-sfm-propagate-changes --output-format json source oracle status --repo-root .
+sfm --output-format json source list --repo-root .
+sfm --output-format json source show --repo-root . --projection sfm-dev/mc-1.19.2
 ```
 
-`next` uses the incremental index. `status` performs the full comparison against pinned Git oracles. Git is comparison evidence, not a production rendering fallback. Use `source render` to inspect a selected template and `source project dry-run` to inspect output changes before writing.
+Use `source render` to inspect a selected template and `source project dry-run` to inspect output changes before writing.
 
 Generate and check one exact catalog project:
 
 ```powershell
-sfm-propagate-changes --output-format json source project dry-run --repo-root . --projection sfm-dev/mc-1.19.2
-sfm-propagate-changes --output-format json source project sync --repo-root . --projection sfm-dev/mc-1.19.2
-sfm-propagate-changes --output-format json source project check --repo-root . --projection sfm-dev/mc-1.19.2
+sfm --output-format json source project dry-run --repo-root . --projection sfm-dev/mc-1.19.2
+sfm --output-format json source project sync --repo-root . --projection sfm-dev/mc-1.19.2
+sfm --output-format json source project check --repo-root . --projection sfm-dev/mc-1.19.2
 ```
 
 The `check` report compares generated files with the catalog and template bytes captured by that invocation. It also checks that every file under the projection’s `src/` belongs to the selection. Run it again after editing an input to compare against the new contents.
@@ -88,7 +86,7 @@ Import the shared [IntelliJ Java code style](../platform/intellij-idea/intellij-
 
 ### Verify the catalog
 
-Run `sfm-propagate-changes source project verify --repo-root .` to compare every selected output and omission with the files on disk. It reads the authored tree once and passes that snapshot to Rust workers. Use `--jobs` to set the maximum number of projections checked together. A stale generated Java file, changed output or missing file fails the command.
+Run `sfm source project verify --repo-root .` to compare every selected output and omission with the files on disk. It reads the authored tree once and passes that snapshot to Rust workers. Use `--jobs` to set the maximum number of projections checked together. A stale generated Java file, changed output or missing file fails the command.
 
 The catalog's `environment` determines which generated files belong in Git. A `dev` projection such as `sfm-dev/mc-1.19.2` must be ignored, and its directory must contain no paths in Git's index. A `release` projection such as `sfm-4.34.0/mc-1.19.2` must allow Git to see each selected output, including newly generated files that have yet to be staged. For example, an ignore rule matching `*.java` can hide a new release source even when its bytes are correct. Gradle's own `build/` products can stay ignored.
 
@@ -101,9 +99,9 @@ Add new release checks as Rust subcommands. Call the underlying operation when a
 Use `manifest` to refresh specific input files in one or more projects. Pass a path relative to the template root. Repeat either option to select several. Omit an option, or pass a quoted `'*'`, to select all. `manifest --dry-run` previews the same selection. `sync` updates a whole named project, and `check` verifies it without writing. All three account for files that the current feature selection explicitly omits.
 
 ```powershell
-sfm-propagate-changes source project manifest --repo-root . --file src/main/java/ca/teamdman/sfm/SFM.java --projection sfm-dev/mc-1.19.2
-sfm-propagate-changes source project manifest --repo-root . --file src/main/java/ca/teamdman/sfm/SFM.java --projection '*'
-sfm-propagate-changes source project manifest --repo-root . --file '*' --projection '*' --dry-run
+sfm source project manifest --repo-root . --file src/main/java/ca/teamdman/sfm/SFM.java --projection sfm-dev/mc-1.19.2
+sfm source project manifest --repo-root . --file src/main/java/ca/teamdman/sfm/SFM.java --projection '*'
+sfm source project manifest --repo-root . --file '*' --projection '*' --dry-run
 ```
 
 Git status protects dirty selected outputs when their bytes would change. Identical outputs need no write. Ignored development outputs are disposable and can be regenerated.
@@ -136,8 +134,8 @@ At that checkpoint, all 20 required text comparisons and generated-output checks
 From the repository root, replace the SDK placeholder with an existing approved Java 17 SDK directory:
 
 ```powershell
-sfm-propagate-changes --output-format json source project jar --repo-root . --projection sfm-4.34.0/mc-1.19.2 --released-recipe sfm:released-native-inputs/4.34.0/1.19.2@1 --java-home '<approved-java-17-sdk>'
-sfm-propagate-changes --output-format json source project jar --repo-root . --projection sfm-dev/mc-1.19.2 --dependency-profile rust-toolchain --java-home '<approved-java-17-sdk>'
+sfm --output-format json source project jar --repo-root . --projection sfm-4.34.0/mc-1.19.2 --java-home '<approved-java-17-sdk>'
+sfm --output-format json source project jar --repo-root . --projection sfm-dev/mc-1.19.2 --dependency-profile rust-toolchain --java-home '<approved-java-17-sdk>'
 ```
 
 These are separate alternatives, not two required steps. Release builds check existing generated outputs; synchronize them first if the check reports missing or stale files. Development builds can regenerate their declared ignored destination. Keep contributor edits in tracked release projections or authored templates, not disposable development outputs. Neither command launches Minecraft or runs GameTests. Inspect the returned build receipt rather than treating a preflight receipt as compilation evidence.
@@ -147,15 +145,15 @@ These are separate alternatives, not two required steps. Release builds check ex
 From the repository root:
 
 ```powershell
-sfm-propagate-changes --output-format json source list --repo-root .
-sfm-propagate-changes run client --projection sfm-dev/mc-1.19.2
-sfm-propagate-changes run client --projection sfm-4.34.0/mc-1.19.2
+sfm --output-format json source list --repo-root .
+sfm run client --projection sfm-dev/mc-1.19.2
+sfm run client --projection sfm-4.34.0/mc-1.19.2
 ```
 
 For a compact PowerShell listing:
 
 ```powershell
-(sfm-propagate-changes --output-format json source list --repo-root . | ConvertFrom-Json).projections |
+(sfm --output-format json source list --repo-root . | ConvertFrom-Json).projections |
     Select-Object projection_key, minecraft_version, environment
 ```
 
@@ -186,13 +184,13 @@ publishing and managed-installation commands are separate from this cutover.
 Run these from the repository root:
 
 ```powershell
-sfm-propagate-changes jar build --projection sfm-dev/mc-1.19.2
-sfm-propagate-changes run compile --projection sfm-dev/mc-1.19.2
-sfm-propagate-changes test list --projection sfm-dev/mc-1.19.2
-sfm-propagate-changes test run --projection sfm-dev/mc-1.19.2
-sfm-propagate-changes game-test list --projection sfm-dev/mc-1.19.2
-sfm-propagate-changes run server --projection sfm-dev/mc-1.19.2
-sfm-propagate-changes run data --projection sfm-dev/mc-1.19.2
+sfm jar build --projection sfm-dev/mc-1.19.2
+sfm run compile --projection sfm-dev/mc-1.19.2
+sfm test list --projection sfm-dev/mc-1.19.2
+sfm test run --projection sfm-dev/mc-1.19.2
+sfm game-test list --projection sfm-dev/mc-1.19.2
+sfm run server --projection sfm-dev/mc-1.19.2
+sfm run data --projection sfm-dev/mc-1.19.2
 ```
 
 For hotswap, start `run client --projection sfm-dev/mc-1.19.2 --hotswap`.
@@ -217,8 +215,7 @@ Open `platform/minecraft` as the VS Code folder to use its `SFM:` tasks. Each ta
 asks for an exact projection key and passes the repository root explicitly to the
 Rust CLI. The default is the declared `sfm-dev/mc-1.19.2` entry; change it to the
 projection you intend to build or run. Preview and synchronize the selected
-projection after editing the core templates. These tasks require a current
-`sfm-propagate-changes` executable on `PATH`.
+projection after editing the core templates. These tasks require a current `sfm` executable on `PATH`.
 
 For Java debugging, start `SFM: Run Client with JDWP`. Once the client is running,
 use the attach configuration and enter the same projection key. It attaches on
@@ -243,7 +240,7 @@ The release comparison uses the previous published version as its baseline. [How
 Select one exact catalog projection and state the expected release version:
 
 ```powershell
-sfm-propagate-changes --output-format json source release plan --repo-root . --projection sfm-4.35.0/mc-1.21.0 --expected-mod-version 4.35.0
+sfm --output-format json source release plan --repo-root . --projection sfm-4.35.0/mc-1.21.0 --expected-mod-version 4.35.0
 ```
 
 Omit `--repo-root` to discover the containing checkout. Explicit roots may be
@@ -275,7 +272,7 @@ qualification and the remaining release evidence.
 After a native release JAR build, inspect its exact artifact and provider handoff:
 
 ```powershell
-sfm-propagate-changes --output-format json source release prepare --repo-root . --projection sfm-4.35.0/mc-1.19.2 --expected-mod-version 4.35.0 --jar "build/libs/release-review.jar" --curseforge-game-versions "./offline-game-versions.json"
+sfm --output-format json source release prepare --repo-root . --projection sfm-4.35.0/mc-1.19.2 --expected-mod-version 4.35.0 --jar "build/libs/release-review.jar" --curseforge-game-versions "./offline-game-versions.json"
 ```
 
 `--jar` is relative to the selected projection and must name a direct `build/libs`
@@ -324,7 +321,7 @@ For contributor edits, follow the hydration PR procedure above before regenerati
 For an assigned Java file, the worker loop is read-only:
 
 ```powershell
-sfm-propagate-changes --output-format json source simplify verify --repo-root . --file src/main/java/ca/teamdman/sfm/common/resourcetype/ItemResourceType.java --summary
+sfm --output-format json source simplify verify --repo-root . --file src/main/java/ca/teamdman/sfm/common/resourcetype/ItemResourceType.java --summary
 ```
 
 Use `--summary` in worker assignments. It performs the same complete checks but
@@ -366,7 +363,7 @@ describes the tagged baseline, not normalized HEAD.
 Scan complete generated Java before deciding which template branches to combine:
 
 ```powershell
-sfm-propagate-changes --output-format json source simplify scan --repo-root . --file src/main/java/ca/teamdman/sfm/SFM.java
+sfm --output-format json source simplify scan --repo-root . --file src/main/java/ca/teamdman/sfm/SFM.java
 ```
 
 The default compares all catalog contexts. Repeat `--projection <exact-key>` to
