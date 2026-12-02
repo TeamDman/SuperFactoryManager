@@ -370,6 +370,16 @@ fn run_hotswap_helper(
     Ok(())
 }
 
+fn javac_executable(java: &ResolvedJava) -> PathBuf {
+    java.home.as_ref().map_or_else(
+        || PathBuf::from(if cfg!(windows) { "javac.exe" } else { "javac" }),
+        |home| {
+            home.join("bin")
+                .join(if cfg!(windows) { "javac.exe" } else { "javac" })
+        },
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::ensure_apply_contract;
@@ -393,16 +403,14 @@ mod tests {
             "project/classes/Main.class".to_owned(),
             "new-class".to_owned(),
         );
-        assert!(
-            ensure_apply_contract(
-                "same-contract",
-                "same-contract",
-                &candidate,
-                &original,
-                &roots
-            )
-            .is_ok()
-        );
+        ensure_apply_contract(
+            "same-contract",
+            "same-contract",
+            &candidate,
+            &original,
+            &roots,
+        )
+        .unwrap();
         assert!(
             ensure_apply_contract(
                 "new-dependencies",
@@ -468,16 +476,6 @@ mod tests {
             "project/datagen/classes/Data.class".to_owned(),
             "new".to_owned(),
         );
-        assert!(ensure_apply_contract("same", "same", &candidate, &original, &roots).is_ok());
+        ensure_apply_contract("same", "same", &candidate, &original, &roots).unwrap();
     }
-}
-
-fn javac_executable(java: &ResolvedJava) -> PathBuf {
-    java.home.as_ref().map_or_else(
-        || PathBuf::from(if cfg!(windows) { "javac.exe" } else { "javac" }),
-        |home| {
-            home.join("bin")
-                .join(if cfg!(windows) { "javac.exe" } else { "javac" })
-        },
-    )
 }

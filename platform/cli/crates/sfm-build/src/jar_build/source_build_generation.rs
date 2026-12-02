@@ -31,109 +31,6 @@ fn coordinate_directory(coordinate: &str) -> Result<String> {
     Ok(relative)
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    const COORD: &str = "mekanism:Mekanism:26.1.2-10.8.0.86";
-
-    #[test]
-    fn same_filename_separate_producers_and_retries_keep_the_original_numbers() -> Result<()> {
-        let temp = tempfile::tempdir()?;
-        let root = temp.path();
-        let token = CancellationToken::new();
-        let add = |receipt: &[u8], jar: &[u8], selected| {
-            publish(root, COORD, "main.jar", selected, receipt, jar, &token)
-        };
-        let a = add(b"A", b"first", None)?;
-        let b = add(b"B", b"next", None)?;
-        assert_eq!(number_for(&a, Some(COORD))?, Some(1));
-        assert_eq!(number_for(&b, Some(COORD))?, Some(2));
-        assert_eq!(add(b"A", b"first", None)?, a);
-        assert_eq!(add(b"A", b"first", Some(1))?, a);
-        assert!(add(b"A", b"wrong", None).is_err());
-        assert!(add(b"B", b"next", Some(1)).is_err());
-        assert!(number_for(&b, Some("mekanism:Mekanism:other")).is_err());
-        assert_eq!(fs::read(root.join(&a))?, b"first");
-        assert_eq!(fs::read(root.join(&b).with_file_name(RECEIPT))?, b"B");
-        let parent = root.join(coordinate_directory(COORD)?);
-        fs::create_dir(parent.join(".pending-killed-writer"))?;
-        fs::write(parent.join(".pending-killed-writer/main.jar"), b"partial")?;
-        let c = add(b"C", b"third", None)?;
-        assert_eq!(number_for(&c, Some(COORD))?, Some(3));
-        assert_eq!(fs::read(root.join(c))?, b"third");
-        Ok(())
-    }
-
-    #[test]
-    fn concurrent_coordinate_writers_publish_once() -> Result<()> {
-        let root = tempfile::tempdir()?;
-        let results = std::thread::scope(|scope| {
-            let writers = (0..4)
-                .map(|_| {
-                    scope.spawn(|| {
-                        publish(
-                            root.path(),
-                            COORD,
-                            "main.jar",
-                            None,
-                            b"A",
-                            b"same JAR",
-                            &CancellationToken::new(),
-                        )
-                    })
-                })
-                .collect::<Vec<_>>();
-            writers
-                .into_iter()
-                .map(|worker| worker.join().unwrap())
-                .collect::<Result<Vec<_>>>()
-        })?;
-        assert!(results.iter().all(|p| p == &results[0]));
-        assert_eq!(number_for(&results[0], Some(COORD))?, Some(1));
-        Ok(())
-    }
-
-    #[test]
-    fn nonportable_components_fail_before_cache_creation() -> Result<()> {
-        let temp = tempfile::tempdir()?;
-        let absent = temp.path().join("absent");
-        for coord in [
-            "a:../escape:1",
-            "a:CON:1",
-            "../x:y:1",
-            "a:b:1:extra:garbage",
-            "a:b:\\bad",
-        ] {
-            assert!(
-                publish(
-                    &absent,
-                    coord,
-                    "main.jar",
-                    None,
-                    b"r",
-                    b"j",
-                    &CancellationToken::new()
-                )
-                .is_err()
-            );
-        }
-        assert!(
-            publish(
-                &absent,
-                COORD,
-                "../outside.jar",
-                None,
-                b"r",
-                b"j",
-                &CancellationToken::new()
-            )
-            .is_err()
-        );
-        assert!(!absent.exists());
-        Ok(())
-    }
-}
-
 fn number(name: &str) -> Option<u32> {
     let digits = name.strip_prefix("generation-")?;
     let n = digits.parse::<u32>().ok()?;
@@ -275,4 +172,108 @@ pub fn publish(
     let generation = format!("generation-{n}");
     fs::rename(stage.path(), parent.join(&generation))?;
     Ok(Path::new(&relative).join(generation).join(filename))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::thread;
+    const COORD: &str = "mekanism:Mekanism:26.1.2-10.8.0.86";
+
+    #[test]
+    fn same_filename_separate_producers_and_retries_keep_the_original_numbers() -> Result<()> {
+        let temp = tempfile::tempdir()?;
+        let root = temp.path();
+        let token = CancellationToken::new();
+        let add = |receipt: &[u8], jar: &[u8], selected| {
+            publish(root, COORD, "main.jar", selected, receipt, jar, &token)
+        };
+        let a = add(b"A", b"first", None)?;
+        let b = add(b"B", b"next", None)?;
+        assert_eq!(number_for(&a, Some(COORD))?, Some(1));
+        assert_eq!(number_for(&b, Some(COORD))?, Some(2));
+        assert_eq!(add(b"A", b"first", None)?, a);
+        assert_eq!(add(b"A", b"first", Some(1))?, a);
+        drop(add(b"A", b"wrong", None).unwrap_err());
+        drop(add(b"B", b"next", Some(1)).unwrap_err());
+        drop(number_for(&b, Some("mekanism:Mekanism:other")).unwrap_err());
+        assert_eq!(fs::read(root.join(&a))?, b"first");
+        assert_eq!(fs::read(root.join(&b).with_file_name(RECEIPT))?, b"B");
+        let parent = root.join(coordinate_directory(COORD)?);
+        fs::create_dir(parent.join(".pending-killed-writer"))?;
+        fs::write(parent.join(".pending-killed-writer/main.jar"), b"partial")?;
+        let c = add(b"C", b"third", None)?;
+        assert_eq!(number_for(&c, Some(COORD))?, Some(3));
+        assert_eq!(fs::read(root.join(c))?, b"third");
+        Ok(())
+    }
+
+    #[test]
+    fn concurrent_coordinate_writers_publish_once() -> Result<()> {
+        let root = tempfile::tempdir()?;
+        let results = thread::scope(|scope| {
+            let writers = (0..4)
+                .map(|_| {
+                    scope.spawn(|| {
+                        publish(
+                            root.path(),
+                            COORD,
+                            "main.jar",
+                            None,
+                            b"A",
+                            b"same JAR",
+                            &CancellationToken::new(),
+                        )
+                    })
+                })
+                .collect::<Vec<_>>();
+            writers
+                .into_iter()
+                .map(|worker| worker.join().unwrap())
+                .collect::<Result<Vec<_>>>()
+        })?;
+        assert!(results.iter().all(|p| p == &results[0]));
+        assert_eq!(number_for(&results[0], Some(COORD))?, Some(1));
+        Ok(())
+    }
+
+    #[test]
+    fn nonportable_components_fail_before_cache_creation() -> Result<()> {
+        let temp = tempfile::tempdir()?;
+        let absent = temp.path().join("absent");
+        for coord in [
+            "a:../escape:1",
+            "a:CON:1",
+            "../x:y:1",
+            "a:b:1:extra:garbage",
+            "a:b:\\bad",
+        ] {
+            drop(
+                publish(
+                    &absent,
+                    coord,
+                    "main.jar",
+                    None,
+                    b"r",
+                    b"j",
+                    &CancellationToken::new(),
+                )
+                .unwrap_err(),
+            );
+        }
+        drop(
+            publish(
+                &absent,
+                COORD,
+                "../outside.jar",
+                None,
+                b"r",
+                b"j",
+                &CancellationToken::new(),
+            )
+            .unwrap_err(),
+        );
+        assert!(!absent.exists());
+        Ok(())
+    }
 }

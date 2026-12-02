@@ -5,6 +5,7 @@ use super::catalog_release_fixture::SECTION;
 use super::catalog_release_fixture::inventory;
 use super::catalog_release_plan::CHANGELOG;
 use crate::cancellation::CancellationToken;
+use crate::mod_version::ModVersion;
 use crate::source_projection::catalog_owned_project::recheck_observation;
 use crate::source_projection::core_inputs::CORE_ROOT;
 use crate::source_projection::projection_definitions::CATALOG_PATH;
@@ -158,7 +159,7 @@ fn later_release_retains_the_same_behavior_and_renders_its_own_version() -> Resu
     let previous = fs::read(fixture.root().join(behavior))?;
 
     let mut next = loaded.catalog.entry(&fixture.key)?.clone();
-    next.mod_version = crate::mod_version::ModVersion::parse("4.36.0")?;
+    next.mod_version = ModVersion::parse("4.36.0")?;
     fixture.key = "another-generation/slot-0".to_owned();
     loaded.catalog.0.insert(fixture.key.clone(), next);
     fs::write(catalog_path, loaded.to_document_json()?)?;
@@ -227,7 +228,7 @@ fn missing_projection_is_not_synchronized_by_release_planning() -> Result<()> {
     let fixture = CatalogReleaseFixture::new("1.19.2")?;
     assert!(!fixture.root().exists());
     let before = inventory(fixture.repository())?;
-    assert!(fixture.prepare().is_err());
+    drop(fixture.prepare().unwrap_err());
     assert_eq!(inventory(fixture.repository())?, before);
     assert!(!fixture.root().exists());
     Ok(())

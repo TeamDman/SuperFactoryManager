@@ -129,11 +129,11 @@ mod tests {
         assert_eq!(read.bytes, b"producer");
         assert_eq!(read.after_file_identity, identity);
         assert_eq!(held.read_once()?.bytes, b"producer");
-        assert!(OpenOptions::new().write(true).open(&path).is_err());
+        OpenOptions::new().write(true).open(&path).unwrap_err();
         assert!(fs::rename(&path, temporary.path().join("moved.jar")).is_err());
         assert_eq!(fs::read(&path)?, b"producer");
         drop(held);
-        assert!(OpenOptions::new().write(true).open(&path).is_ok());
+        OpenOptions::new().write(true).open(&path).unwrap();
         Ok(())
     }
 

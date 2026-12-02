@@ -53,7 +53,7 @@ fn rows(output: &CliOutput) -> Result<Vec<BTreeMap<String, Value>>> {
 fn text<'a>(row: &'a BTreeMap<String, Value>, field: &str) -> &'a str {
     row.get(field)
         .and_then(Value::as_string)
-        .map(|value| value.as_str())
+        .map(facet_value::VString::as_str)
         .expect("the report field must be a string")
 }
 

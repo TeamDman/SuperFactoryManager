@@ -13,6 +13,7 @@ use crate::curseforge::CurseforgeGameVersionTypeId;
 use crate::git_fixture;
 use crate::source_projection::projection_definition::SUPPORTED_TARGETS;
 use eyre::Result;
+use std::process::Command;
 
 fn provider_bytes(fixture: &CatalogReleaseFixture) -> Result<Vec<u8>> {
     let metadata = fixture.prepare()?;
@@ -79,8 +80,8 @@ fn every_target_prepares_verified_artifact_and_provider_payloads_without_writes(
 
 #[test]
 fn amendment_targets_are_explicit_and_create_and_amend_payloads_stay_distinct() -> Result<()> {
-    assert!(CatalogReleaseAmendTargets::new("latest/version".to_owned(), 42).is_err());
-    assert!(CatalogReleaseAmendTargets::new("version42".to_owned(), 0).is_err());
+    drop(CatalogReleaseAmendTargets::new("latest/version".to_owned(), 42).unwrap_err());
+    drop(CatalogReleaseAmendTargets::new("version42".to_owned(), 0).unwrap_err());
     let fixture = CatalogReleaseFixture::new("1.21.0")?;
     fixture.publish();
     git_fixture::commit(fixture.repository(), "Fixture");
@@ -117,15 +118,15 @@ fn provider_catalog_rejects_duplicate_ids_and_missing_exact_metadata() -> Result
     fixture.publish();
     let mut rows: Vec<CurseforgeGameVersion> = facet_json::from_slice(&provider_bytes(&fixture)?)?;
     rows.push(rows[0].clone());
-    assert!(
+    drop(
         CatalogReleaseProviderRequest::from_bytes(
             CatalogReleaseAction::Create,
-            facet_json::to_string(&rows)?.as_bytes()
+            facet_json::to_string(&rows)?.as_bytes(),
         )
-        .is_err()
+        .unwrap_err(),
     );
-    assert!(
-        CatalogReleaseProviderRequest::from_bytes(CatalogReleaseAction::Create, b"[]").is_err()
+    drop(
+        CatalogReleaseProviderRequest::from_bytes(CatalogReleaseAction::Create, b"[]").unwrap_err(),
     );
     rows.pop();
     let mut duplicate_name = rows[0].clone();
@@ -136,10 +137,10 @@ fn provider_catalog_rejects_duplicate_ids_and_missing_exact_metadata() -> Result
         facet_json::to_string(&rows)?.as_bytes(),
     )?;
     let compatibility = CatalogReleaseCompatibility::for_metadata(&fixture.prepare()?)?;
-    assert!(
+    drop(
         ambiguous
             .resolve_names(&compatibility.curseforge_names)
-            .is_err()
+            .unwrap_err(),
     );
     rows.pop();
     rows.remove(0);
@@ -148,10 +149,10 @@ fn provider_catalog_rejects_duplicate_ids_and_missing_exact_metadata() -> Result
         facet_json::to_string(&rows)?.as_bytes(),
     )?;
     let compatibility = CatalogReleaseCompatibility::for_metadata(&fixture.prepare()?)?;
-    assert!(
+    drop(
         incomplete
             .resolve_names(&compatibility.curseforge_names)
-            .is_err()
+            .unwrap_err(),
     );
     Ok(())
 }
@@ -170,7 +171,7 @@ fn tag_plan_observes_clean_and_annotated_tag_states_without_changing_refs() -> R
     // These mutations establish isolated temporary Git data; the operation
     // under test must leave that data, including its existing tag, unchanged.
     let git = |arguments: &[&str]| -> Result<Vec<u8>> {
-        let output = std::process::Command::new("git")
+        let output = Command::new("git")
             .args([
                 "-c",
                 "user.name=SFM fixture",

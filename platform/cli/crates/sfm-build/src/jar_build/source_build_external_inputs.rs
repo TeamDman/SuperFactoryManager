@@ -520,12 +520,12 @@ mod tests {
         let (root, anchor, mut manifest, pin) = fixture()?;
         let mut wrong_anchor = anchor.clone();
         wrong_anchor.commit = "c".repeat(40);
-        assert!(ExternalInputManifest::load_pinned(root.path(), &pin, &wrong_anchor).is_err());
+        drop(ExternalInputManifest::load_pinned(root.path(), &pin, &wrong_anchor).unwrap_err());
         let path = root
             .path()
             .join(format!("producer-external-inputs/{pin}.json"));
         fs::write(&path, b"{}")?;
-        assert!(ExternalInputManifest::load_pinned(root.path(), &pin, &anchor).is_err());
+        drop(ExternalInputManifest::load_pinned(root.path(), &pin, &anchor).unwrap_err());
         manifest.inputs.push(manifest.inputs[0].clone());
         assert!(manifest.validate(&anchor).is_err());
         manifest.inputs.pop();
@@ -609,15 +609,15 @@ mod tests {
     fn gradle_verification_rejects_unmatched_request_or_artifact_url() -> Result<()> {
         let (_, _, mut manifest, _) = fixture()?;
         manifest.inputs[0].request = "example:other:1@jar".to_owned();
-        assert!(manifest.gradle_verification_metadata().is_err());
+        drop(manifest.gradle_verification_metadata().unwrap_err());
         manifest.inputs[0].request = "example:pinned:1@jar".to_owned();
         manifest.inputs[0].source_url =
             "https://repo.example.invalid/example/pinned/1/other-1.jar".to_owned();
-        assert!(manifest.gradle_verification_metadata().is_err());
+        drop(manifest.gradle_verification_metadata().unwrap_err());
         manifest.inputs[0].source_url =
             "https://repo.example.invalid/example/pinned/1/pinned-1.jar".to_owned();
         manifest.inputs[0].coordinate = None;
-        assert!(manifest.gradle_verification_metadata().is_err());
+        drop(manifest.gradle_verification_metadata().unwrap_err());
         Ok(())
     }
 

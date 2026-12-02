@@ -131,6 +131,6 @@ mod tests {
             )
             .unwrap()
         );
-        assert!(allows("neutral.jar", &[rule("unknown", None)], "linux", "x86_64").is_err());
+        allows("neutral.jar", &[rule("unknown", None)], "linux", "x86_64").unwrap_err();
     }
 }

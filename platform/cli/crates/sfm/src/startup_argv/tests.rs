@@ -6,6 +6,16 @@ use super::startup_fixture::StartupFixture;
 use super::startup_log_record::StartupLogRecord;
 use super::unicode_arguments;
 use crate::cli::Cli;
+use std::env;
+use std::ffi::OsString;
+use std::fs;
+use std::ops::ControlFlow;
+use std::process;
+use std::process::ExitCode;
+use std::sync::Mutex;
+use std::sync::atomic::AtomicU64;
+use std::sync::atomic::Ordering;
+use tracing::subscriber;
 use tracing_subscriber::fmt::writer::BoxMakeWriter;
 
 fn strings(values: &[&str]) -> Vec<String> {
@@ -23,7 +33,7 @@ fn reviewed_tokens_preserve_spaces_quotes_empty_and_unicode() {
     ]);
     let record = StartupArguments::redact::<StartupFixture>(&raw).unwrap();
     assert_eq!(record.argv, raw);
-    assert!(record.redacted_indices.is_empty());
+    assert_eq!(record.redacted_indices.len(), 0);
     let json = facet_json::to_string(&record).unwrap();
     let decoded: StartupArguments = facet_json::from_str(&json).unwrap();
     assert_eq!(decoded, record);
@@ -99,22 +109,22 @@ fn url_credentials_and_credential_headers_in_safe_options_are_masked() {
 
 #[test]
 fn json_sink_has_an_array_and_honors_debug_filter() {
-    static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    static NEXT: AtomicU64 = AtomicU64::new(0);
     for level in [tracing::Level::DEBUG, tracing::Level::INFO] {
-        let path = std::env::temp_dir().join(format!(
+        let path = env::temp_dir().join(format!(
             "startup-array-{}-{}-{}.ndjson",
-            std::process::id(),
+            process::id(),
             chrono::Utc::now().timestamp_nanos_opt().unwrap(),
-            NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+            NEXT.fetch_add(1, Ordering::Relaxed)
         ));
-        let file = std::fs::File::create(&path).unwrap();
+        let file = fs::File::create(&path).unwrap();
         let subscriber = tracing_subscriber::fmt()
             .json()
             .event_format(StartupJsonFormatter::new(true))
-            .with_writer(BoxMakeWriter::new(std::sync::Mutex::new(file)))
+            .with_writer(BoxMakeWriter::new(Mutex::new(file)))
             .with_max_level(level)
             .finish();
-        tracing::subscriber::with_default(subscriber, || {
+        subscriber::with_default(subscriber, || {
             log::<StartupFixture>(&strings(&[
                 "cli",
                 "--request",
@@ -125,7 +135,7 @@ fn json_sink_has_an_array_and_honors_debug_filter() {
             .unwrap();
             tracing::info!("ordinary event");
         });
-        let text = std::fs::read_to_string(&path).unwrap();
+        let text = fs::read_to_string(&path).unwrap();
         assert!(!text.contains("SECRET"));
         assert!(text.contains("ordinary event"));
         let startup = text
@@ -140,7 +150,7 @@ fn json_sink_has_an_array_and_honors_debug_filter() {
         } else {
             assert!(startup.is_none());
         }
-        std::fs::remove_file(path).unwrap();
+        fs::remove_file(path).unwrap();
     }
 }
 
@@ -148,7 +158,7 @@ fn json_sink_has_an_array_and_honors_debug_filter() {
 #[test]
 fn windows_non_unicode_arguments_fail_without_exposing_code_units() {
     use std::os::windows::ffi::OsStringExt;
-    let invalid = std::ffi::OsString::from_wide(&[0x0053, 0x0045, 0xd800, 0x0043]);
+    let invalid = OsString::from_wide(&[0x0053, 0x0045, 0xd800, 0x0043]);
     let error = unicode_arguments([invalid]).unwrap_err();
     assert_eq!(error.to_string(), "command arguments must be valid Unicode");
 }
@@ -160,7 +170,7 @@ fn builtin_parse_returns_success_to_the_entry_point() {
     });
     assert!(matches!(
         finish_parse(outcome).unwrap(),
-        std::ops::ControlFlow::Break(code) if code == std::process::ExitCode::SUCCESS
+        ControlFlow::Break(code) if code == ExitCode::SUCCESS
     ));
 }
 

@@ -51,13 +51,13 @@ mod tests {
     #[test]
     fn exact_version_witness_is_zero_sized_and_rejects_different_or_qualified_versions()
     -> Result<()> {
-        assert_eq!(std::mem::size_of::<SfmModVersion<4, 35, 0>>(), 0);
+        assert_eq!(size_of::<SfmModVersion<4, 35, 0>>(), 0);
         let generic: Result<ModVersion> = SfmModVersion::<4, 35, 0>.try_into();
         let generic = generic?;
         assert_eq!(generic.to_string(), "4.35.0");
-        assert!(SfmModVersion::<4, 35, 0>::try_from(generic).is_ok());
+        SfmModVersion::<4, 35, 0>::try_from(generic).unwrap();
         for value in ["4.34.0", "4.35.0-dev", "4.35.0+build"] {
-            assert!(SfmModVersion::<4, 35, 0>::try_from(ModVersion::parse(value)?).is_err());
+            drop(SfmModVersion::<4, 35, 0>::try_from(ModVersion::parse(value)?).unwrap_err());
         }
         Ok(())
     }

@@ -204,12 +204,13 @@ fn windows_device_component(part: &str) -> bool {
 #[cfg(all(test, windows))]
 mod tests {
     use super::*;
+    use std::fs;
 
     #[test]
     fn a_junction_cannot_supply_bytes_from_outside_the_captured_repository() {
         let root = tempfile::tempdir().unwrap();
         let outside = tempfile::tempdir().unwrap();
-        std::fs::write(
+        fs::write(
             outside.path().join("sentinel.txt"),
             "outside capture authority",
         )
@@ -232,21 +233,21 @@ mod tests {
             &CaptureBudget::new(&CancellationToken::new()),
         );
         // Remove only this exact test junction, never its target directory.
-        std::fs::remove_dir(&link).unwrap();
+        fs::remove_dir(&link).unwrap();
         assert!(matches!(result.unwrap(), DiskFile::Unsupported(_)));
         assert_eq!(
-            std::fs::read_to_string(outside.path().join("sentinel.txt")).unwrap(),
+            fs::read_to_string(outside.path().join("sentinel.txt")).unwrap(),
             "outside capture authority"
         );
         for name in ["NUL", "con.txt", "COM1.java", "Lpt9", "AUX.json", "COM¹"] {
             assert!(windows_device_component(name));
-            assert!(
+            drop(
                 read_disk(
                     root.path(),
                     name,
-                    &CaptureBudget::new(&CancellationToken::new())
+                    &CaptureBudget::new(&CancellationToken::new()),
                 )
-                .is_err()
+                .unwrap_err(),
             );
         }
         assert!(!windows_device_component("component.java"));

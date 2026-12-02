@@ -1,4 +1,8 @@
 #![cfg(test)]
+use gix::bstr::BStr;
+use gix::objs::Tree;
+use gix::objs::tree::Entry as TreeEntry;
+use gix::objs::tree::EntryKind;
 use release_review_git::produce_git_review_domain;
 use release_review_materialize::PRODUCER_ID;
 use release_review_materialize::RETIRED_PRODUCER_ID;
@@ -27,20 +31,20 @@ use release_review_v1::SelectorProposalV1;
 use release_review_v1::SurfaceKindV1;
 use review_session_v1::ProvenanceV1;
 use review_session_v2::CommentTargetV2;
-#[allow(dead_code)]
 use sfm_core::git_fixture;
 use sfm_release_review::release_review_git;
 use sfm_release_review::release_review_materialize;
 use sfm_release_review::release_review_v1;
 use sfm_release_review::review_session_v1;
 use sfm_release_review::review_session_v2;
+use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::Path;
 #[path = "common/git_worktree.rs"]
 mod git_worktree;
 
-fn references(root: &Path) -> std::collections::BTreeMap<String, String> {
+fn references(root: &Path) -> BTreeMap<String, String> {
     gix::open(root)
         .unwrap()
         .references()
@@ -86,9 +90,9 @@ fn materializes_complete_real_git_domain_canonically_and_without_mutation() {
     // denominator. The live path must retain every side and unit without them.
     let observation = release_review_materialize::materialize_observation(&domain, &config)
         .expect("comment-free observation should work");
-    assert!(observation.review_session.comments.is_empty());
-    assert!(observation.review_session.style_rules.is_empty());
-    assert!(!first.review_units.is_empty());
+    assert_eq!(observation.review_session.comments.len(), 0);
+    assert_eq!(observation.review_session.style_rules.len(), 0);
+    assert_ne!(first.review_units.len(), 0);
     assert_eq!(first.review_units, observation.review_units);
     assert_eq!(first.corpus_documents, observation.corpus_documents);
     assert_eq!(
@@ -258,11 +262,12 @@ fn materializes_complete_real_git_domain_canonically_and_without_mutation() {
         first.resume_state.current_unit_id.as_deref(),
         first.review_units.first().map(|unit| unit.id.as_str())
     );
-    assert!(
+    assert_eq!(
         release_review_v1::query(&first, "approved")
             .expect("approved query")
             .review_unit_ids
-            .is_empty()
+            .len(),
+        0
     );
     assert_eq!(
         release_review_v1::query(&first, "remaining")
@@ -300,19 +305,19 @@ fn non_utf8_git_path_is_explicit_and_does_not_disappear() {
     let before_commit = git_fixture::commit(repository.path(), "empty baseline");
     let bytes = b"retained contents\n";
     let blob = repo.write_blob(bytes).unwrap();
-    let entry = gix::objs::tree::Entry {
-        mode: gix::objs::tree::EntryKind::Blob.into(),
+    let entry = TreeEntry {
+        mode: EntryKind::Blob.into(),
         filename: b"non-\xff.txt".as_slice().into(),
         oid: blob.detach(),
     };
     let tree = repo
-        .write_object(gix::objs::Tree {
+        .write_object(Tree {
             entries: vec![entry],
         })
         .unwrap();
     let signature = gix::actor::SignatureRef {
-        name: gix::bstr::BStr::new("Review"),
-        email: gix::bstr::BStr::new("review@example.invalid"),
+        name: BStr::new("Review"),
+        email: BStr::new("review@example.invalid"),
         time: "1234567890 +0000",
     };
     let candidate_commit = repo
@@ -503,11 +508,11 @@ fn refresh_preserves_human_progress_and_reconciles_added_removed_and_changed_uni
             .named_queries
             .iter()
             .map(|query| (query.id.as_str(), query.expression.as_str()))
-            .collect::<std::collections::BTreeMap<_, _>>(),
+            .collect::<BTreeMap<_, _>>(),
         preserved_queries
             .iter()
             .map(|query| (query.id.as_str(), query.expression.as_str()))
-            .collect::<std::collections::BTreeMap<_, _>>()
+            .collect::<BTreeMap<_, _>>()
     );
     assert_eq!(document.resume_state, preserved_resume);
     assert_eq!(document.completion_attestations, preserved_attestations);
@@ -671,6 +676,15 @@ fn add_human_progress(document: &mut release_review_v1::ReleaseReviewDocumentV1,
         start_byte: range.start_byte,
         end_byte: range.end_byte,
     };
+    record_human_resume_state(document, unit_id, addressed, &captured_selection);
+}
+
+fn record_human_resume_state(
+    document: &mut release_review_v1::ReleaseReviewDocumentV1,
+    unit_id: &str,
+    addressed: AddressedRangeV1,
+    captured_selection: &PinnedSelectionV1,
+) {
     let evaluation = SelectorEvaluationResultV1 {
         selector_id: "human-selector".to_owned(),
         status: SelectorEvaluationStatusV1::Exact,

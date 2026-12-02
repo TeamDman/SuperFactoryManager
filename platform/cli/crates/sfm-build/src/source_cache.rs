@@ -376,6 +376,7 @@ fn legacy_key(value: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::fs;
 
     #[test]
     fn paths_are_portable_stable_and_content_addressed() {
@@ -505,9 +506,9 @@ mod tests {
             let named = cache.path().join(relative);
             assert_eq!(local_cache_path(cache.path(), relative)?, named);
             let old = cache.path().join(old);
-            std::fs::create_dir_all(&old)?;
+            fs::create_dir_all(&old)?;
             assert_eq!(local_cache_path(cache.path(), relative)?, old);
-            std::fs::create_dir_all(&named)?;
+            fs::create_dir_all(&named)?;
             assert_eq!(local_cache_path(cache.path(), relative)?, named);
         }
         Ok(())

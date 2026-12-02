@@ -1219,6 +1219,8 @@ fn is_reparse(metadata: &fs::Metadata) -> bool {
 mod tests {
     use super::super::sfm_projection_feature_registry::SfmProjectionFeatureRegistry;
     use super::*;
+    use crate::git_fixture;
+    use std::process::Command;
 
     #[test]
     fn sync_requires_an_explicit_absolute_destination() {
@@ -1230,7 +1232,7 @@ mod tests {
 
     #[cfg(windows)]
     fn create_junction(link: &Path, target: &Path) {
-        let output = std::process::Command::new("cmd.exe")
+        let output = Command::new("cmd.exe")
             .args(["/d", "/c", "mklink", "/J"])
             .arg(link)
             .arg(target)
@@ -1295,7 +1297,7 @@ mod tests {
     }
 
     fn git_fixture(root: &Path) {
-        crate::git_fixture::init(root);
+        git_fixture::init(root);
     }
 
     #[test]
@@ -1318,8 +1320,8 @@ mod tests {
         );
         let output = destination.join("src/main/java/Example.java");
         fs::write(&output, "contributor\n").unwrap();
-        assert!(
-            sync_catalog_projection(&destination, &identity, &wanted, SyncMode::Apply).is_err()
+        drop(
+            sync_catalog_projection(&destination, &identity, &wanted, SyncMode::Apply).unwrap_err(),
         );
         assert_eq!(fs::read(&output).unwrap(), b"contributor\n");
         let hydrated = catalog_files("contributor\n");
@@ -1452,10 +1454,10 @@ mod tests {
                 }
                 "history" => {
                     wanted.values_mut().next().unwrap().source_path =
-                        "platform/minecraft/release-baselines/old/Example.java".to_owned()
+                        "platform/minecraft/release-baselines/old/Example.java".to_owned();
                 }
                 "overlay" => {
-                    wanted.values_mut().next().unwrap().overlay = Some("release-tag".to_owned())
+                    wanted.values_mut().next().unwrap().overlay = Some("release-tag".to_owned());
                 }
                 "case" => {
                     wanted.insert(

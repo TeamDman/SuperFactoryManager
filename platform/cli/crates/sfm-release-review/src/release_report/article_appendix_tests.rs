@@ -133,7 +133,7 @@ fn appendix_total_output_budget_is_applied_after_escaping() {
     {
         section.body = "<".repeat(64 * 1024);
     }
-    assert!(super::render(&doc).is_err());
+    drop(super::render(&doc).unwrap_err());
 }
 
 fn correlation() -> SourceCorrelation {
@@ -154,14 +154,14 @@ fn empty_correlations_and_equal_current_source_do_not_fabricate_a_causal_target(
     doc.diffs.push(facet_json::from_str(r#"{"id":"resource-quantity-current-reference","title":"Current source reference · unchanged","language":"java","before":"package example;\n","after":"package example;\n"}"#).unwrap());
     let raw_diff = "<section id=\"resource-quantity-current-reference\"><h3>Current source reference · unchanged</h3></section>";
     let verified = super::super::correlation_render::render(&doc).unwrap();
-    assert!(verified.is_empty());
+    assert_eq!(verified, "");
     let (changes, supporting) =
         super::super::source_explorer::render(&doc, raw_diff, "", &verified);
     assert!(!changes.contains("resource-quantity-cause"));
     assert!(supporting.contains("id=\"resource-quantity-current-reference\""));
 
     doc.correlations.push(correlation());
-    assert!(super::super::correlation_render::render(&doc).is_err());
+    drop(super::super::correlation_render::render(&doc).unwrap_err());
     let (changes, _) = super::super::source_explorer::render(&doc, raw_diff, "", "");
     assert!(!changes.contains("resource-quantity-cause"));
 }

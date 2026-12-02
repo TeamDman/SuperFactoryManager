@@ -107,8 +107,8 @@ mod tests {
     use super::*;
     #[test]
     fn ustar_rejects_escape_and_unsupported_lengths_preserves_linux_mode() {
-        assert!(header("../secret", 1, false).is_err());
-        assert!(header(&"x".repeat(256), 1, false).is_err());
+        drop(header("../secret", 1, false).unwrap_err());
+        drop(header(&"x".repeat(256), 1, false).unwrap_err());
         let h = header("tools/sfm-propagate-changes", 4, true).unwrap();
         assert_eq!(&h[100..107], b"0000755");
         assert_eq!(&h[257..263], b"ustar\0");

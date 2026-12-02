@@ -180,7 +180,9 @@ pub struct SymbolIndexShowArgs {
 #[cfg(test)]
 mod selected_cache_args_tests {
     use super::*;
+    use crate::dependency_sources::SourceComponentPreflight;
     use crate::dependency_sources::SourceProviderPreflight;
+    use crate::dependency_sources::UnavailableSource;
     use crate::source_projection::core_catalog::write_project_catalog_fixture;
     use std::fs;
 
@@ -197,22 +199,18 @@ mod selected_cache_args_tests {
             unavailable_reason: Some("missing".to_owned()),
         };
         let mut preflight = SourcePreflight::default();
-        preflight
-            .components
-            .push(crate::dependency_sources::SourceComponentPreflight {
-                target: target.to_owned(),
-                status: SourceStatus::Missing,
-                preferred_provider: Some(missing.clone()),
-                providers: vec![missing],
-            });
-        preflight
-            .missing
-            .push(crate::dependency_sources::UnavailableSource {
-                target: target.to_owned(),
-                identity: format!("{target}/{provider_id}"),
-                reason: "missing".to_owned(),
-                acquirable: true,
-            });
+        preflight.components.push(SourceComponentPreflight {
+            target: target.to_owned(),
+            status: SourceStatus::Missing,
+            preferred_provider: Some(missing.clone()),
+            providers: vec![missing],
+        });
+        preflight.missing.push(UnavailableSource {
+            target: target.to_owned(),
+            identity: format!("{target}/{provider_id}"),
+            reason: "missing".to_owned(),
+            acquirable: true,
+        });
         let tree = PathBuf::from("stubs.filetree");
         promote_materialized_classfile_stub_source(
             &mut preflight,
@@ -221,7 +219,7 @@ mod selected_cache_args_tests {
             tree.clone(),
         )
         .unwrap();
-        assert!(preflight.missing.is_empty());
+        assert_eq!(preflight.missing.len(), 0);
         assert_eq!(preflight.components[0].status, SourceStatus::Acquired);
         assert_eq!(
             preflight.components[0].providers[0].status,
@@ -429,14 +427,12 @@ mod selected_cache_args_tests {
             false,
         ));
 
-        preflight
-            .missing
-            .push(crate::dependency_sources::UnavailableSource {
-                target: "new/source".to_owned(),
-                identity: "new/source/provider".to_owned(),
-                reason: "pending".to_owned(),
-                acquirable: true,
-            });
+        preflight.missing.push(UnavailableSource {
+            target: "new/source".to_owned(),
+            identity: "new/source/provider".to_owned(),
+            reason: "pending".to_owned(),
+            acquirable: true,
+        });
         assert!(!reusable_managed_stub_preflight(
             &preflight,
             &cache_home,
@@ -444,14 +440,12 @@ mod selected_cache_args_tests {
             true,
         ));
         preflight.missing.clear();
-        preflight
-            .missing
-            .push(crate::dependency_sources::UnavailableSource {
-                target: "locked/synthetic".to_owned(),
-                identity: "locked/synthetic/provider".to_owned(),
-                reason: "missing locked source".to_owned(),
-                acquirable: false,
-            });
+        preflight.missing.push(UnavailableSource {
+            target: "locked/synthetic".to_owned(),
+            identity: "locked/synthetic/provider".to_owned(),
+            reason: "missing locked source".to_owned(),
+            acquirable: false,
+        });
         assert!(!reusable_managed_stub_preflight(
             &preflight,
             &cache_home,
@@ -459,22 +453,18 @@ mod selected_cache_args_tests {
             true,
         ));
         preflight.missing.clear();
-        preflight
-            .components
-            .push(crate::dependency_sources::SourceComponentPreflight {
-                target: "undeclared/source".to_owned(),
-                status: SourceStatus::NoneDeclared,
-                preferred_provider: None,
-                providers: Vec::new(),
-            });
-        preflight
-            .missing
-            .push(crate::dependency_sources::UnavailableSource {
-                target: "undeclared/source".to_owned(),
-                identity: "undeclared/source".to_owned(),
-                reason: "no source providers are configured".to_owned(),
-                acquirable: false,
-            });
+        preflight.components.push(SourceComponentPreflight {
+            target: "undeclared/source".to_owned(),
+            status: SourceStatus::NoneDeclared,
+            preferred_provider: None,
+            providers: Vec::new(),
+        });
+        preflight.missing.push(UnavailableSource {
+            target: "undeclared/source".to_owned(),
+            identity: "undeclared/source".to_owned(),
+            reason: "no source providers are configured".to_owned(),
+            acquirable: false,
+        });
         assert!(reusable_managed_stub_preflight(
             &preflight,
             &cache_home,
@@ -502,8 +492,8 @@ mod selected_cache_args_tests {
     fn catalog_source_reader_holds_nested_directories_until_index_publication() {
         let temporary = tempfile::tempdir().unwrap();
         let tree = temporary.path().join("platform.filetree");
-        std::fs::create_dir_all(tree.join("src")).unwrap();
-        std::fs::write(tree.join("src/Example.java"), b"class Example {}").unwrap();
+        fs::create_dir_all(tree.join("src")).unwrap();
+        fs::write(tree.join("src/Example.java"), b"class Example {}").unwrap();
         let selected = SourceProviderPreflight {
             id: "minecraft-pipeline".to_owned(),
             kind: SourceProviderKind::PlatformPipeline,
@@ -513,18 +503,16 @@ mod selected_cache_args_tests {
             unavailable_reason: None,
         };
         let mut original = SourcePreflight::default();
-        original
-            .components
-            .push(crate::dependency_sources::SourceComponentPreflight {
-                target: "minecraft/client".to_owned(),
-                status: SourceStatus::Acquired,
-                preferred_provider: Some(selected.clone()),
-                providers: vec![selected],
-            });
+        original.components.push(SourceComponentPreflight {
+            target: "minecraft/client".to_owned(),
+            status: SourceStatus::Acquired,
+            preferred_provider: Some(selected.clone()),
+            providers: vec![selected],
+        });
         let mut held = hold_platform_source_roots(&original).unwrap();
         held.recheck().unwrap();
         let moved = temporary.path().join("moved");
-        let rename = std::fs::rename(tree.join("src"), &moved);
+        let rename = fs::rename(tree.join("src"), &moved);
         #[cfg(windows)]
         assert!(rename.is_err(), "nested source directory was not held");
         #[cfg(unix)]
@@ -535,14 +523,12 @@ mod selected_cache_args_tests {
         let mut stale = original.components[0].providers[0].clone();
         stale.status = SourceStatus::Missing;
         let mut changed = SourcePreflight::default();
-        changed
-            .components
-            .push(crate::dependency_sources::SourceComponentPreflight {
-                target: "minecraft/client".to_owned(),
-                status: SourceStatus::Missing,
-                preferred_provider: Some(stale.clone()),
-                providers: vec![stale],
-            });
+        changed.components.push(SourceComponentPreflight {
+            target: "minecraft/client".to_owned(),
+            status: SourceStatus::Missing,
+            preferred_provider: Some(stale.clone()),
+            providers: vec![stale],
+        });
         assert!(ensure_platform_sources_unchanged(&original, &changed).is_err());
         drop(held);
     }

@@ -86,13 +86,13 @@ fn a_filename_and_existing_jar_do_not_replace_native_receipt() -> Result<()> {
     fixture.publish();
     write_archive(&fixture, FIXTURE_JAR, &fixture_entries(&fixture)?)?;
     let before = inventory(fixture.repository())?;
-    assert!(
+    drop(
         VerifiedCatalogReleaseArtifact::verify(
             &fixture.request(&fixture.key)?,
             FIXTURE_JAR,
             &CancellationToken::new(),
         )
-        .is_err()
+        .unwrap_err(),
     );
     assert_eq!(inventory(fixture.repository())?, before);
     Ok(())
@@ -176,7 +176,7 @@ fn unsafe_incomplete_and_wrong_metadata_archives_never_receive_receipts() -> Res
         let mut entries = fixture_entries(&fixture)?;
         match invalid {
             "duplicate" => {
-                entries.push(("CA/TEAMDMan/SFM/SFM.class".to_owned(), entries[0].1.clone()))
+                entries.push(("CA/TEAMDMan/SFM/SFM.class".to_owned(), entries[0].1.clone()));
             }
             "traversal" => entries.push(("../escaped".to_owned(), vec![1])),
             "missing" => {
@@ -237,13 +237,13 @@ fn cancelled_artifact_verification_does_not_create_a_receipt() -> Result<()> {
     let token = CancellationToken::new();
     token.request_cancel("cancelled release artifact fixture");
     let before = inventory(fixture.repository())?;
-    assert!(
+    drop(
         VerifiedCatalogReleaseArtifact::verify(
             &fixture.request(&fixture.key)?,
             FIXTURE_JAR,
-            &token
+            &token,
         )
-        .is_err()
+        .unwrap_err(),
     );
     assert_eq!(inventory(fixture.repository())?, before);
     Ok(())
@@ -370,13 +370,13 @@ fn interrupted_partial_receipt_is_preserved_and_cannot_qualify_or_be_clobbered()
     pending.write_partial_for_test(b"{")?;
     drop(pending);
     let before = inventory(fixture.repository())?;
-    assert!(
+    drop(
         VerifiedCatalogReleaseArtifact::verify(
             &fixture.request(&fixture.key)?,
             FIXTURE_JAR,
             &CancellationToken::new(),
         )
-        .is_err()
+        .unwrap_err(),
     );
     let refused = CatalogReleaseArtifactReceipt::capture_fixture(
         &fixture.request(&fixture.key)?,

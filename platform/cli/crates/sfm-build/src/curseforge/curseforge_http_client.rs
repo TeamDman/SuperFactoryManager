@@ -120,8 +120,12 @@ mod tests {
         let credential =
             CurseforgeCoreCredential::explicit(CurseforgeApiSecret::new("dummy-test-key").unwrap());
         let client = CurseforgeHttpClient::new_core_api(credential).unwrap();
-        assert!(client.get("https://api.curseforge.com/v1/mods/1").is_ok());
-        assert!(client.post("https://api.curseforge.com/v1/mods/1").is_err());
+        let _ = client.get("https://api.curseforge.com/v1/mods/1").unwrap();
+        drop(
+            client
+                .post("https://api.curseforge.com/v1/mods/1")
+                .unwrap_err(),
+        );
         for url in [
             "https://minecraft.curseforge.com/api/projects/1/upload-file",
             "https://example.invalid/file",
@@ -129,7 +133,7 @@ mod tests {
             "https://api.curseforge.com.evil.invalid/",
             "https://user@api.curseforge.com/v1",
         ] {
-            assert!(client.get(url).is_err());
+            drop(client.get(url).unwrap_err());
         }
         assert!(!format!("{client:?}").contains("dummy-test-key"));
     }

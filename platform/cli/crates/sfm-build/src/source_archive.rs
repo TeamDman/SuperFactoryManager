@@ -339,6 +339,7 @@ pub(crate) fn reject_special_entry(name: &str, unix_mode: Option<u32>) -> eyre::
 
 #[cfg(test)]
 mod tests {
+    use std::thread;
     #[test]
     fn payload_identity_ignores_container_order_but_detects_source_changes() {
         let temp = tempfile::tempdir().expect("temporary directory");
@@ -380,7 +381,7 @@ mod tests {
                 let archive = archive.clone();
                 let tree = tree.clone();
                 let barrier = Arc::clone(&barrier);
-                std::thread::spawn(move || {
+                thread::spawn(move || {
                     barrier.wait();
                     extract_zip_atomically(&archive, &tree)
                 })
@@ -409,7 +410,7 @@ mod tests {
             .map(|archive| {
                 let tree = tree.clone();
                 let barrier = Arc::clone(&barrier);
-                std::thread::spawn(move || {
+                thread::spawn(move || {
                     barrier.wait();
                     extract_zip_atomically(&archive, &tree)
                 })

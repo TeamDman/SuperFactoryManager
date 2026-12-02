@@ -1269,6 +1269,9 @@ fn write_new(path: &Path, raw: &[u8]) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::process::Command;
+    use std::sync::Barrier;
+    use std::thread;
 
     pub(super) fn java(root: &Path) -> ResolvedJava {
         ResolvedJava {
@@ -1320,30 +1323,28 @@ mod tests {
             .path()
             .join("shared/projects/checked-source-identity");
         let source_project = source_cache.join("project");
-        fs::create_dir_all(source_project.join("classes/example"))?;
-        fs::create_dir_all(source_project.join("staged-resources"))?;
-        fs::copy(
-            original_cache.join("project/classes/example/Main.class"),
-            source_project.join("classes/example/Main.class"),
-        )?;
-        fs::copy(
-            original_cache.join("project/staged-resources/config.txt"),
-            source_project.join("staged-resources/config.txt"),
-        )?;
+        for relative in ["classes/example/Main.class", "staged-resources/config.txt"] {
+            let output = source_project.join(relative);
+            fs::create_dir_all(output.parent().unwrap())?;
+            fs::copy(original_cache.join("project").join(relative), output)?;
+        }
         let snapshot_cache = minecraft.join("build/sfm-runtime-native");
         ensure_owned_directory(&minecraft, &snapshot_cache)?;
-        let receipt = BuildSnapshotReceipt::publish_from_source_cache_cancellable(
-            BuildSnapshotPublicationRequest {
-                minecraft_dir: &minecraft,
-                cache_dir: &snapshot_cache,
-                source_cache_dir: &source_cache,
-                minecraft_version: "1.19.2",
-                java: &java(&minecraft),
-                project_dir: &source_project,
-                identities: ("sdk-fixture", "fixture-runtime-contract"),
-            },
-            &CancellationToken::new(),
-        )?;
+        let publish = |project_dir: &Path| {
+            BuildSnapshotReceipt::publish_from_source_cache_cancellable(
+                BuildSnapshotPublicationRequest {
+                    minecraft_dir: &minecraft,
+                    cache_dir: &snapshot_cache,
+                    source_cache_dir: &source_cache,
+                    minecraft_version: "1.19.2",
+                    java: &java(&minecraft),
+                    project_dir,
+                    identities: ("sdk-fixture", "fixture-runtime-contract"),
+                },
+                &CancellationToken::new(),
+            )
+        };
+        let receipt = publish(&source_project)?;
         assert_eq!(receipt.cache_dir, canonical_directory(&snapshot_cache)?);
         assert!(receipt.snapshot_dir.starts_with(&snapshot_cache));
         assert!(!source_cache.join("build-snapshots").exists());
@@ -1357,18 +1358,7 @@ mod tests {
             b"main class fixture"
         );
         receipt.recheck()?;
-        let reused = BuildSnapshotReceipt::publish_from_source_cache_cancellable(
-            BuildSnapshotPublicationRequest {
-                minecraft_dir: &minecraft,
-                cache_dir: &snapshot_cache,
-                source_cache_dir: &source_cache,
-                minecraft_version: "1.19.2",
-                java: &java(&minecraft),
-                project_dir: &source_project,
-                identities: ("sdk-fixture", "fixture-runtime-contract"),
-            },
-            &CancellationToken::new(),
-        )?;
+        let reused = publish(&source_project)?;
         // Reuse is currently a Windows held-source optimization. Other
         // platforms publish another independently verified append-only copy.
         if cfg!(windows) {
@@ -1387,18 +1377,7 @@ mod tests {
             source_project.join("classes/example/Main.class"),
             b"changed class",
         )?;
-        let changed = BuildSnapshotReceipt::publish_from_source_cache_cancellable(
-            BuildSnapshotPublicationRequest {
-                minecraft_dir: &minecraft,
-                cache_dir: &snapshot_cache,
-                source_cache_dir: &source_cache,
-                minecraft_version: "1.19.2",
-                java: &java(&minecraft),
-                project_dir: &source_project,
-                identities: ("sdk-fixture", "fixture-runtime-contract"),
-            },
-            &CancellationToken::new(),
-        )?;
+        let changed = publish(&source_project)?;
         assert_ne!(changed.snapshot_dir, receipt.snapshot_dir);
         assert_eq!(
             fs::read_dir(snapshot_cache.join("build-snapshots"))?.count(),
@@ -1411,18 +1390,7 @@ mod tests {
             b"damaged snapshot",
         )?;
         assert!(changed.recheck().is_err());
-        let trusted = BuildSnapshotReceipt::publish_from_source_cache_cancellable(
-            BuildSnapshotPublicationRequest {
-                minecraft_dir: &minecraft,
-                cache_dir: &snapshot_cache,
-                source_cache_dir: &source_cache,
-                minecraft_version: "1.19.2",
-                java: &java(&minecraft),
-                project_dir: &source_project,
-                identities: ("sdk-fixture", "fixture-runtime-contract"),
-            },
-            &CancellationToken::new(),
-        )?;
+        let trusted = publish(&source_project)?;
         if cfg!(windows) {
             assert_eq!(trusted.snapshot_dir, changed.snapshot_dir);
         } else {
@@ -1439,39 +1407,14 @@ mod tests {
             source_project.join("classes/example/Main.class"),
             b"newer class",
         )?;
-        let rebuilt = BuildSnapshotReceipt::publish_from_source_cache_cancellable(
-            BuildSnapshotPublicationRequest {
-                minecraft_dir: &minecraft,
-                cache_dir: &snapshot_cache,
-                source_cache_dir: &source_cache,
-                minecraft_version: "1.19.2",
-                java: &java(&minecraft),
-                project_dir: &source_project,
-                identities: ("sdk-fixture", "fixture-runtime-contract"),
-            },
-            &CancellationToken::new(),
-        )?;
+        let rebuilt = publish(&source_project)?;
         assert_ne!(rebuilt.snapshot_dir, changed.snapshot_dir);
         rebuilt.recheck()?;
         assert_eq!(
             fs::read_dir(snapshot_cache.join("build-snapshots"))?.count(),
             if cfg!(windows) { 3 } else { 5 }
         );
-        assert!(
-            BuildSnapshotReceipt::publish_from_source_cache_cancellable(
-                BuildSnapshotPublicationRequest {
-                    minecraft_dir: &minecraft,
-                    cache_dir: &snapshot_cache,
-                    source_cache_dir: &source_cache,
-                    minecraft_version: "1.19.2",
-                    java: &java(&minecraft),
-                    project_dir: &original_cache.join("project"),
-                    identities: ("sdk-fixture", "fixture-runtime-contract")
-                },
-                &CancellationToken::new()
-            )
-            .is_err()
-        );
+        drop(publish(&original_cache.join("project")).unwrap_err());
         Ok(())
     }
 
@@ -1489,8 +1432,8 @@ mod tests {
             .join("receipt.json");
         let moved_latest = moved_root
             .join("build/sfm-toolchain/native-project/fixture/state/latest-successful-build.json");
-        assert!(BuildSnapshotReceipt::load(&moved_receipt, &moved_root).is_err());
-        assert!(BuildSnapshotReceipt::load(&moved_latest, &moved_root).is_err());
+        drop(BuildSnapshotReceipt::load(&moved_receipt, &moved_root).unwrap_err());
+        drop(BuildSnapshotReceipt::load(&moved_latest, &moved_root).unwrap_err());
         Ok(())
     }
 
@@ -1501,8 +1444,8 @@ mod tests {
         let receipt = publish(&minecraft, &cache)?;
         let latest = cache.join("state/latest-successful-build.json");
         let raw = receipt.json_bytes()?;
-        let barrier = std::sync::Barrier::new(2);
-        std::thread::scope(|scope| -> Result<()> {
+        let barrier = Barrier::new(2);
+        thread::scope(|scope| -> Result<()> {
             let reader = scope.spawn(|| -> Result<()> {
                 barrier.wait();
                 let mut accepted = 0;
@@ -1513,7 +1456,7 @@ mod tests {
                         assert_eq!(found.snapshot_id, receipt.snapshot_id);
                         accepted += 1;
                     }
-                    std::thread::yield_now();
+                    thread::yield_now();
                 }
                 assert!(accepted > 0, "no complete receipt was observed");
                 Ok(())
@@ -1602,9 +1545,9 @@ mod tests {
             Path::new("NestedCase/Child")
         );
         assert!(ensure_owned_directory(&verbatim, &owner.join("nestedcase/Child")).is_err());
-        assert!(checked_descendant(&verbatim, &owner.join("../escape")).is_err());
-        assert!(checked_descendant(&verbatim, &owner.join("CON.txt")).is_err());
-        assert!(checked_descendant(&verbatim, &owner.join("trailing.")).is_err());
+        drop(checked_descendant(&verbatim, &owner.join("../escape")).unwrap_err());
+        drop(checked_descendant(&verbatim, &owner.join("CON.txt")).unwrap_err());
+        drop(checked_descendant(&verbatim, &owner.join("trailing.")).unwrap_err());
         Ok(())
     }
 
@@ -1735,8 +1678,8 @@ mod tests {
         let temporary = tempfile::tempdir()?;
         let (first_minecraft, first_cache) = project(temporary.path(), "projection-a")?;
         let (second_minecraft, second_cache) = project(temporary.path(), "projection-b")?;
-        let barrier = std::sync::Barrier::new(2);
-        let (first, second) = std::thread::scope(|scope| {
+        let barrier = Barrier::new(2);
+        let (first, second) = thread::scope(|scope| {
             let first = scope.spawn(|| {
                 barrier.wait();
                 publish(&first_minecraft, &first_cache)
@@ -1755,7 +1698,7 @@ mod tests {
         assert_eq!(first.minecraft_version, second.minecraft_version);
         assert!(!first.snapshot_dir.starts_with(&second_minecraft));
         assert!(!second.snapshot_dir.starts_with(&first_minecraft));
-        assert!(BuildSnapshotReceipt::load(&first.receipt_path(), &second_minecraft).is_err());
+        drop(BuildSnapshotReceipt::load(&first.receipt_path(), &second_minecraft).unwrap_err());
         first.recheck()?;
         second.recheck()?;
         Ok(())
@@ -1791,7 +1734,7 @@ mod tests {
         let live = cache.join("sessions/live/mod-root");
         receipt.materialize_roots(&live, &["classes"])?;
         fs::remove_file(cache.join("project/classes/example/Main.class"))?;
-        assert!(publish(&minecraft, &cache).is_err());
+        drop(publish(&minecraft, &cache).unwrap_err());
         assert_eq!(fs::read(&latest)?, original);
         assert_eq!(
             fs::read(live.join("example/Main.class"))?,
@@ -1810,7 +1753,7 @@ mod tests {
         let original = fs::read(&latest)?;
         let token = CancellationToken::new();
         token.request_cancel("fixture cancelled before publication");
-        assert!(
+        drop(
             BuildSnapshotReceipt::publish_cancellable(
                 &minecraft,
                 &cache,
@@ -1820,7 +1763,7 @@ mod tests {
                 ("sdk-fixture", "fixture-runtime-contract"),
                 &token,
             )
-            .is_err()
+            .unwrap_err(),
         );
         assert!(
             receipt
@@ -1841,9 +1784,9 @@ mod tests {
         let original = fs::read(&latest)?;
         let oversized = cache.join("project/classes/Large.class");
         fs::File::create(&oversized)?.set_len(MAX_FILE_BYTES + 1)?;
-        assert!(publish(&minecraft, &cache).is_err());
+        drop(publish(&minecraft, &cache).unwrap_err());
         assert_eq!(fs::read(&latest)?, original);
-        assert!(read_bounded(&oversized, MAX_FILE_BYTES).is_err());
+        drop(read_bounded(&oversized, MAX_FILE_BYTES).unwrap_err());
         receipt.recheck()?;
         let mut total = MAX_TOTAL_BYTES;
         assert!(add_bytes(&mut total, 1).is_err());
@@ -1902,7 +1845,7 @@ mod tests {
                 .materialize_roots(&cache.join("sessions/test"), &["test/classes"])
                 .is_err()
         );
-        assert!(read_bounded(&receipt.receipt_path(), 1).is_err());
+        drop(read_bounded(&receipt.receipt_path(), 1).unwrap_err());
         let mut forged = receipt.clone();
         forged
             .files
@@ -1910,7 +1853,7 @@ mod tests {
         assert!(forged.recheck().is_err());
         fs::write(receipt.receipt_path(), b"{} trailing")?;
         assert!(receipt.recheck().is_err());
-        assert!(BuildSnapshotReceipt::load(&receipt.receipt_path(), &minecraft).is_err());
+        drop(BuildSnapshotReceipt::load(&receipt.receipt_path(), &minecraft).unwrap_err());
         Ok(())
     }
 
@@ -1948,7 +1891,7 @@ mod tests {
             .join("project/classes/linked")
             .components()
             .collect::<PathBuf>();
-        let output = std::process::Command::new("cmd.exe")
+        let output = Command::new("cmd.exe")
             .args(["/d", "/c", "mklink", "/J"])
             .arg(&junction)
             .arg(&target)
@@ -1960,7 +1903,7 @@ mod tests {
             String::from_utf8_lossy(&output.stderr)
         );
         assert!(is_reparse(&fs::symlink_metadata(&junction)?));
-        assert!(publish(&minecraft, &cache).is_err());
+        drop(publish(&minecraft, &cache).unwrap_err());
         assert!(ensure_owned_directory(&cache, &junction.join("child")).is_err());
         let slot = minecraft.join("build/sfm-runtime/slots/2/launches/session-fixture/mod");
         assert!(

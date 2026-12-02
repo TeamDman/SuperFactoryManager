@@ -318,9 +318,9 @@ mod tests {
         fs::write(&lease, b"retained lease evidence")?;
         assert!(fs::symlink_metadata(&lease)?.is_file());
         fs::remove_file(&lease)?;
-        assert!(open_existing_owner_lease(&lease).is_err());
+        drop(open_existing_owner_lease(&lease).unwrap_err());
         assert!(!lease.exists());
-        assert!(existing_owner_lease_is_locked(&lease).is_err());
+        drop(existing_owner_lease_is_locked(&lease).unwrap_err());
         assert!(!lease.exists());
         assert!(fs::read_dir(fixture.path())?.next().is_none());
         Ok(())

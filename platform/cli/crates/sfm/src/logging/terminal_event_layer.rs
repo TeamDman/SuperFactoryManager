@@ -253,6 +253,7 @@ mod tests {
     use crate::logging::captured_fields::CapturedFields;
     use std::sync::Arc;
     use std::sync::Mutex;
+    use tracing::subscriber;
     use tracing_subscriber::Layer;
     use tracing_subscriber::layer::Context;
     use tracing_subscriber::prelude::*;
@@ -352,7 +353,7 @@ mod tests {
         let captured = CaptureEvents::default();
         let events = Arc::clone(&captured.0);
         let subscriber = tracing_subscriber::registry().with(captured);
-        tracing::subscriber::with_default(subscriber, || {
+        subscriber::with_default(subscriber, || {
             tracing::info!(
                 files_processed = 128_u64,
                 bytes_processed = 1024_u64,

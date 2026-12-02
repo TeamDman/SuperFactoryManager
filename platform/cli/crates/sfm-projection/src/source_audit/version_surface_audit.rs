@@ -668,7 +668,10 @@ mod tests {
         let repository = gix::discover(root)?;
         let baseline = branch_commit_id(&repository, "1.19.2")?;
         let target = branch_commit_id(&repository, "1.20.1")?;
-        assert!(later_branch_cli_commits(&repository, baseline, target)?.is_empty());
+        assert_eq!(
+            later_branch_cli_commits(&repository, baseline, target)?.len(),
+            0
+        );
         assert!(cli_source_matches_baseline(&repository, baseline, target)?);
         Ok(())
     }

@@ -214,6 +214,17 @@ where
     }
 }
 
+impl CliOutputValue for ControlOutput {
+    fn render(&self, format: OutputFormat, stdout_is_terminal: bool) -> eyre::Result<String> {
+        let format = match format {
+            OutputFormat::Text => ControlFormat::Text,
+            OutputFormat::Json => ControlFormat::Json,
+            OutputFormat::Csv => ControlFormat::Csv,
+        };
+        self.render(format, stdout_is_terminal)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::CliOutput;
@@ -259,7 +270,7 @@ mod tests {
         CliOutput::none()
             .emit_to(&mut bytes, Some(OutputFormat::Json), false)
             .expect("no output should succeed");
-        assert!(bytes.is_empty());
+        assert_eq!(bytes.len(), 0);
     }
 
     #[test]
@@ -290,16 +301,5 @@ mod tests {
             .expect("mutation CSV rendering")
             .expect("typed mutation output");
         assert!(csv.contains("unsupported,4"));
-    }
-}
-
-impl CliOutputValue for ControlOutput {
-    fn render(&self, format: OutputFormat, stdout_is_terminal: bool) -> eyre::Result<String> {
-        let format = match format {
-            OutputFormat::Text => ControlFormat::Text,
-            OutputFormat::Json => ControlFormat::Json,
-            OutputFormat::Csv => ControlFormat::Csv,
-        };
-        self.render(format, stdout_is_terminal)
     }
 }

@@ -1072,6 +1072,8 @@ mod tests {
     use crate::java_analysis::JavaSymbolIndex;
     use crate::java_source_catalog::JavaBuildSourceGroup;
     use crate::java_source_catalog::JavaSourceSetDeclaration;
+    use crate::jdk::host_jbrsdk_platform;
+    use crate::mod_version::ModVersion;
     use crate::source_projection::core_catalog::fixture_catalog_json;
     use crate::source_projection::projection_definition::ProjectionDefinition;
     use crate::source_projection::projection_definition::SUPPORTED_TARGETS;
@@ -1114,7 +1116,7 @@ mod tests {
                 )?;
                 write_named_workspace_fixture(&root, minecraft_version, java_release)?;
                 let workspace = JavaSourceWorkspace::resolve_generated_project_with_cache(
-                    &Default::default(),
+                    &MinecraftToolchainEnvironment::default(),
                     &root,
                     &temporary.path().join("empty-jdk-cache"),
                     &temporary.path().join("isolated-source-cache"),
@@ -1127,7 +1129,7 @@ mod tests {
                     workspace.context.classpath_mode,
                     JavaClasspathMode::Isolated
                 );
-                assert!(workspace.classpath_entries.is_empty());
+                assert_eq!(workspace.classpath_entries.len(), 0);
                 assert_eq!(workspace.files.len(), 1);
                 assert!(identities.insert(workspace.context.index_fingerprint));
             }
@@ -1154,7 +1156,7 @@ mod tests {
             write_workspace_catalog(temporary.path(), key, "1.19.2", environment, feature)?;
             write_named_workspace_fixture(&root, "1.19.2", "17")?;
             let workspace = JavaSourceWorkspace::resolve_generated_project_with_cache(
-                &Default::default(),
+                &MinecraftToolchainEnvironment::default(),
                 &root,
                 &temporary.path().join("empty-jdk-cache"),
                 &temporary.path().join("isolated-source-cache"),
@@ -1174,17 +1176,17 @@ mod tests {
     ) -> eyre::Result<()> {
         let source = root.join("src/main/java/example");
         let java = root.join("gradle/java-toolchain").join(minecraft_version);
-        std::fs::create_dir_all(&source)?;
-        std::fs::create_dir_all(&java)?;
-        std::fs::write(
+        fs::create_dir_all(&source)?;
+        fs::create_dir_all(&java)?;
+        fs::write(
             root.join("settings.gradle"),
             "rootProject.name = 'fixture'\n",
         )?;
-        std::fs::write(
+        fs::write(
             java.join("java-toolchain.gradle"),
             format!("JavaLanguageVersion.of({java_release})\n"),
         )?;
-        std::fs::write(
+        fs::write(
             source.join("Example.java"),
             "package example; public class Example {}\n",
         )?;
@@ -1199,11 +1201,11 @@ mod tests {
         feature: bool,
     ) -> eyre::Result<()> {
         let path = repo.join(CATALOG_PATH);
-        std::fs::create_dir_all(path.parent().unwrap())?;
+        fs::create_dir_all(path.parent().unwrap())?;
         let catalog = ProjectionDefinitions(BTreeMap::from([(
             key.to_owned(),
             ProjectionDefinition {
-                mod_version: crate::mod_version::ModVersion::parse("4.34.0").unwrap(),
+                mod_version: ModVersion::parse("4.34.0").unwrap(),
                 minecraft_version: minecraft_version.to_owned(),
                 oracle: None,
                 environment,
@@ -1214,7 +1216,7 @@ mod tests {
                 },
             },
         )]));
-        std::fs::write(
+        fs::write(
             path,
             fixture_catalog_json(
                 &catalog.to_json(&SfmProjectionFeatureRegistry::test_registry(["example"]))?,
@@ -1234,11 +1236,11 @@ mod tests {
         let test_root = project_root.join("src/test/java/example");
         let antlr_root = project_root.join("build/generated-src/antlr/main/example");
         let toolchain_root = project_root.join("gradle");
-        std::fs::create_dir_all(&main_root).expect("main source root");
-        std::fs::create_dir_all(&test_root).expect("test source root");
-        std::fs::create_dir_all(&antlr_root).expect("generated ANTLR source root");
-        std::fs::create_dir_all(&toolchain_root).expect("Java toolchain directory");
-        std::fs::write(
+        fs::create_dir_all(&main_root).expect("main source root");
+        fs::create_dir_all(&test_root).expect("test source root");
+        fs::create_dir_all(&antlr_root).expect("generated ANTLR source root");
+        fs::create_dir_all(&toolchain_root).expect("Java toolchain directory");
+        fs::write(
             project_root.join("settings.gradle"),
             "rootProject.name = 'sfm'\n",
         )
@@ -1251,39 +1253,41 @@ mod tests {
             false,
         )
         .expect("checkout catalog");
-        std::fs::write(
+        fs::write(
             toolchain_root.join("java-toolchain.gradle"),
             "JavaLanguageVersion.of(21)\n",
         )
         .expect("Java release declaration");
-        std::fs::write(
+        fs::write(
             main_root.join("Example.java"),
             "package example; public class Example { public int value; }",
         )
         .expect("main Java source");
-        std::fs::write(
+        fs::write(
             main_root.join("Skip.java"),
             "package example; public class Skip {}",
         )
         .expect("excluded Java source");
-        std::fs::write(
+        fs::write(
             test_root.join("ExampleTest.java"),
             "package example; public class ExampleTest {}",
         )
         .expect("test Java source");
-        std::fs::write(
+        fs::write(
             antlr_root.join("GeneratedLexer.java"),
             "package example; public class GeneratedLexer {}",
         )
         .expect("generated ANTLR Java source");
         let excludes_path = project_root.join("gradle/source-excludes/main-java.txt");
-        std::fs::create_dir_all(excludes_path.parent().expect("excludes parent"))
+        fs::create_dir_all(excludes_path.parent().expect("excludes parent"))
             .expect("source excludes directory");
-        std::fs::write(excludes_path, "example/Skip.java\n").expect("version source excludes");
+        fs::write(excludes_path, "example/Skip.java\n").expect("version source excludes");
 
-        let workspace =
-            JavaSourceWorkspace::resolve_generated_project(&Default::default(), &project_root)
-                .expect("generated workspace");
+        let workspace = JavaSourceWorkspace::resolve_generated_project(
+            &MinecraftToolchainEnvironment::default(),
+            &project_root,
+        )
+        .expect("generated workspace");
         assert_eq!(workspace.context.branch, "project:fixture");
         assert_eq!(workspace.context.minecraft_version, "1.21");
         assert_eq!(workspace.context.java_release, "21");
@@ -1291,7 +1295,7 @@ mod tests {
             workspace.context.classpath_mode,
             JavaClasspathMode::Isolated
         );
-        assert!(workspace.classpath_entries.is_empty());
+        assert_eq!(workspace.classpath_entries.len(), 0);
         assert!(workspace.context.source_roots.iter().any(|root| {
             root.id == "generated-antlr-main"
                 && root.path == "build/generated-src/antlr/main"
@@ -1328,9 +1332,9 @@ mod tests {
             .join("platform/minecraft/projections/fixture");
         let main_root = project_root.join("src/main/java/example");
         let toolchain_root = project_root.join("gradle");
-        std::fs::create_dir_all(&main_root).expect("main source root");
-        std::fs::create_dir_all(&toolchain_root).expect("Java toolchain directory");
-        std::fs::write(
+        fs::create_dir_all(&main_root).expect("main source root");
+        fs::create_dir_all(&toolchain_root).expect("Java toolchain directory");
+        fs::write(
             project_root.join("settings.gradle"),
             "rootProject.name = 'sfm'\n",
         )
@@ -1343,20 +1347,22 @@ mod tests {
             false,
         )
         .expect("checkout catalog");
-        std::fs::write(
+        fs::write(
             toolchain_root.join("java-toolchain.gradle"),
             "JavaLanguageVersion.of(21)\n",
         )
         .expect("Java release declaration");
-        std::fs::write(
+        fs::write(
             main_root.join("Example.java"),
             "package example; public class Example { String name; }",
         )
         .expect("main Java source");
 
-        let workspace =
-            JavaSourceWorkspace::resolve_generated_project(&Default::default(), &project_root)
-                .expect("generated workspace remains usable without cached JDK sources");
+        let workspace = JavaSourceWorkspace::resolve_generated_project(
+            &MinecraftToolchainEnvironment::default(),
+            &project_root,
+        )
+        .expect("generated workspace remains usable without cached JDK sources");
         assert!(
             workspace
                 .context
@@ -1378,7 +1384,7 @@ mod tests {
         let (project_root, jdk_cache_root, source_cache_root) =
             pinned_project_fixture(&temporary, true);
         let workspace = JavaSourceWorkspace::resolve_generated_project_with_cache(
-            &Default::default(),
+            &MinecraftToolchainEnvironment::default(),
             &project_root,
             &jdk_cache_root,
             &source_cache_root,
@@ -1386,8 +1392,8 @@ mod tests {
         )
         .expect("generated workspace with cached pinned JDK");
 
-        assert!(workspace.diagnostics.is_empty());
-        assert!(workspace.classpath_entries.is_empty());
+        assert_eq!(workspace.diagnostics.len(), 0);
+        assert_eq!(workspace.classpath_entries.len(), 0);
         assert!(workspace.context.source_roots.iter().any(|root| {
             root.kind == JavaSourceRootKind::Jdk && root.exists && root.source_set == "jdk:java-21"
         }));
@@ -1414,7 +1420,7 @@ mod tests {
         let (project_root, jdk_cache_root, source_cache_root) =
             pinned_project_fixture(&temporary, false);
         let workspace = JavaSourceWorkspace::resolve_generated_project_with_cache(
-            &Default::default(),
+            &MinecraftToolchainEnvironment::default(),
             &project_root,
             &jdk_cache_root,
             &source_cache_root,
@@ -1438,7 +1444,7 @@ mod tests {
         let report = JavaSymbolIndex::build_definitions(&workspace)
             .expect("project declarations still indexed")
             .list(&JavaSymbolGlob::new(Some("java.lang.String".to_owned())));
-        assert!(report.definitions.is_empty());
+        assert_eq!(report.definitions.len(), 0);
     }
 
     fn pinned_project_fixture(
@@ -1450,9 +1456,9 @@ mod tests {
             .join("platform/minecraft/projections/fixture");
         let main_root = project_root.join("src/main/java/example");
         let toolchain_root = project_root.join("gradle");
-        std::fs::create_dir_all(&main_root).expect("main source root");
-        std::fs::create_dir_all(&toolchain_root).expect("Java toolchain directory");
-        std::fs::write(
+        fs::create_dir_all(&main_root).expect("main source root");
+        fs::create_dir_all(&toolchain_root).expect("Java toolchain directory");
+        fs::write(
             project_root.join("settings.gradle"),
             "rootProject.name = 'sfm'\n",
         )
@@ -1465,12 +1471,12 @@ mod tests {
             false,
         )
         .expect("checkout catalog");
-        std::fs::write(
+        fs::write(
             toolchain_root.join("java-toolchain.gradle"),
             "JavaLanguageVersion.of(21)\n",
         )
         .expect("Java release declaration");
-        std::fs::write(
+        fs::write(
             main_root.join("Example.java"),
             "package example; public class Example { String name; }",
         )
@@ -1480,19 +1486,19 @@ mod tests {
             "java.base/java/lang/String.java",
             b"package java.lang; public final class String {}",
         )]);
-        let platform = crate::jdk::host_jbrsdk_platform().expect("supported test platform");
+        let platform = host_jbrsdk_platform().expect("supported test platform");
         let java_name = if platform.starts_with("windows-") {
             "java.exe"
         } else {
             "java"
         };
-        let javac_name = if platform.starts_with("windows-") {
+        let compiler_name = if platform.starts_with("windows-") {
             "javac.exe"
         } else {
             "javac"
         };
         let sdk_java = format!("sdk/bin/{java_name}");
-        let sdk_javac = format!("sdk/bin/{javac_name}");
+        let sdk_javac = format!("sdk/bin/{compiler_name}");
         let sdk_zip = fixture_zip(&[
             (sdk_java.as_str(), b"java"),
             (sdk_javac.as_str(), b"javac"),
@@ -1521,7 +1527,7 @@ mod tests {
         ))
         .expect("checked-in v4 lockfile");
         lockfile.jdk_pins = Some(vec![pin]);
-        std::fs::write(
+        fs::write(
             project_root.join("sfm-toolchain.lock.json"),
             lockfile.to_canonical_json().expect("fixture lockfile JSON"),
         )
@@ -1530,8 +1536,8 @@ mod tests {
         let jdk_cache_root = temporary.path().join("jdk-cache");
         if cache_archive {
             let archive_dir = jdk_cache_root.join("archives");
-            std::fs::create_dir_all(&archive_dir).expect("archive cache");
-            std::fs::write(archive_dir.join(format!("{digest}.zip")), sdk_zip)
+            fs::create_dir_all(&archive_dir).expect("archive cache");
+            fs::write(archive_dir.join(format!("{digest}.zip")), sdk_zip)
                 .expect("cached pinned SDK ZIP");
         }
         let source_cache_root = temporary.path().join("source-cache");
@@ -1578,10 +1584,10 @@ mod tests {
     fn java_analysis_workspace_custom_roots_are_sorted_and_isolated() {
         let directory = tempfile::tempdir().expect("temporary scenario");
         let source = directory.path().join("source");
-        std::fs::create_dir_all(source.join("z")).expect("source directory");
-        std::fs::create_dir_all(source.join("a")).expect("source directory");
-        std::fs::write(source.join("z/Z.java"), "package z; class Z {}").expect("source file");
-        std::fs::write(source.join("a/A.java"), "package a; class A {}").expect("source file");
+        fs::create_dir_all(source.join("z")).expect("source directory");
+        fs::create_dir_all(source.join("a")).expect("source directory");
+        fs::write(source.join("z/Z.java"), "package z; class Z {}").expect("source file");
+        fs::write(source.join("a/A.java"), "package a; class A {}").expect("source file");
 
         let workspace = collect_custom_workspace(
             "1.19.2",
@@ -1600,7 +1606,7 @@ mod tests {
             .map(|file| file.report_path.as_str())
             .collect::<Vec<_>>();
         assert_eq!(paths, ["source/a/A.java", "source/z/Z.java"]);
-        assert!(workspace.classpath_entries.is_empty());
+        assert_eq!(workspace.classpath_entries.len(), 0);
         assert_eq!(
             workspace.context.classpath_mode,
             JavaClasspathMode::Isolated
@@ -1636,8 +1642,8 @@ mod tests {
     fn java_analysis_workspace_deduplicates_repeated_custom_roots() {
         let directory = tempfile::tempdir().expect("temporary scenario");
         let source = directory.path().join("source");
-        std::fs::create_dir_all(source.join("example")).expect("source directory");
-        std::fs::write(source.join("example/A.java"), "package example; class A {}")
+        fs::create_dir_all(source.join("example")).expect("source directory");
+        fs::write(source.join("example/A.java"), "package example; class A {}")
             .expect("source file");
         let workspace = collect_custom_workspace(
             "1.19.2",
@@ -1659,9 +1665,8 @@ mod tests {
         let directory = tempfile::tempdir().expect("temporary scenario");
         for root in ["source-a", "source-b"] {
             let package = directory.path().join(root).join("example");
-            std::fs::create_dir_all(&package).expect("source directory");
-            std::fs::write(package.join("A.java"), "package example; class A {}")
-                .expect("source file");
+            fs::create_dir_all(&package).expect("source directory");
+            fs::write(package.join("A.java"), "package example; class A {}").expect("source file");
         }
         let workspace = collect_custom_workspace(
             "1.19.2",
@@ -1725,13 +1730,12 @@ mod tests {
         let minecraft_dir = worktree.join("platform/minecraft");
         let declared = minecraft_dir.join("src/main/java/example");
         let generated = minecraft_dir.join("build/generated/example/main/example");
-        std::fs::create_dir_all(&declared).expect("declared root");
-        std::fs::create_dir_all(&generated).expect("generated root");
-        std::fs::write(declared.join("Z.java"), "package example; class Z {}")
-            .expect("declared source");
-        std::fs::write(declared.join("Skip.java"), "package example; class Skip {}")
+        fs::create_dir_all(&declared).expect("declared root");
+        fs::create_dir_all(&generated).expect("generated root");
+        fs::write(declared.join("Z.java"), "package example; class Z {}").expect("declared source");
+        fs::write(declared.join("Skip.java"), "package example; class Skip {}")
             .expect("excluded source");
-        std::fs::write(generated.join("A.java"), "package example; class A {}")
+        fs::write(generated.join("A.java"), "package example; class A {}")
             .expect("generated source");
 
         let excludes = BTreeMap::from([("main".to_owned(), vec!["example/Skip.java".to_owned()])]);
@@ -1797,15 +1801,15 @@ mod tests {
         write_named_workspace_fixture(&root, "1.19.2", "17").unwrap();
         for set in ["gametest", "datagen", "test"] {
             let directory = root.join(format!("src/{set}/java/example"));
-            std::fs::create_dir_all(&directory).unwrap();
-            std::fs::write(
+            fs::create_dir_all(&directory).unwrap();
+            fs::write(
                 directory.join("Example.java"),
                 "package example; class Example {}\n",
             )
             .unwrap();
         }
         let workspace = JavaSourceWorkspace::resolve_generated_project_with_cache(
-            &Default::default(),
+            &MinecraftToolchainEnvironment::default(),
             &root,
             &temporary.path().join("jdk-cache"),
             &temporary.path().join("source-cache"),
@@ -1839,7 +1843,7 @@ mod tests {
                 "expected at least one {expected} Java source"
             );
         }
-        assert!(workspace.classpath_entries.is_empty());
+        assert_eq!(workspace.classpath_entries.len(), 0);
         assert!(
             workspace
                 .context
@@ -1861,10 +1865,10 @@ mod tests {
     fn branch_analysis_refuses_catalog_worktree_even_with_a_flat_source_tree() -> eyre::Result<()> {
         let directory = tempfile::tempdir()?;
         let catalog = directory.path().join(CATALOG_PATH);
-        std::fs::create_dir_all(catalog.parent().unwrap())?;
-        std::fs::create_dir_all(directory.path().join("platform/minecraft/src/main/java"))?;
+        fs::create_dir_all(catalog.parent().unwrap())?;
+        fs::create_dir_all(directory.path().join("platform/minecraft/src/main/java"))?;
         ensure_legacy_analysis_worktree(directory.path())?;
-        std::fs::write(catalog, "malformed catalog still marks current ownership")?;
+        fs::write(catalog, "malformed catalog still marks current ownership")?;
         let error = ensure_legacy_analysis_worktree(directory.path()).unwrap_err();
         assert!(error.to_string().contains("--project-root"));
         Ok(())

@@ -302,13 +302,16 @@ mod tests {
 
 #[cfg(test)]
 mod fixture_tests {
+    use std::collections::BTreeMap;
+    use std::fs;
     use std::io::Cursor;
     use std::io::Write as _;
+    use zip::write::SimpleFileOptions;
     fn jar(entries: &[(&str, &[u8])]) -> Vec<u8> {
         let mut writer = zip::ZipWriter::new(Cursor::new(Vec::new()));
         for (path, bytes) in entries {
             writer
-                .start_file(*path, zip::write::SimpleFileOptions::default())
+                .start_file(*path, SimpleFileOptions::default())
                 .unwrap();
             writer.write_all(bytes).unwrap();
         }
@@ -331,8 +334,8 @@ mod fixture_tests {
         ]);
         let before = dir.path().join("before.jar");
         let after = dir.path().join("after.jar");
-        std::fs::write(&before, &a).unwrap();
-        std::fs::write(&after, &b).unwrap();
+        fs::write(&before, &a).unwrap();
+        fs::write(&after, &b).unwrap();
         let pair = super::ReleaseReportJarPair {
             id: "fixture".into(),
             baseline_path: before.to_string_lossy().into(),
@@ -350,14 +353,7 @@ mod fixture_tests {
             classes: vec![],
         };
         let mut views = String::new();
-        let tree = super::render(
-            &pair,
-            0,
-            &data,
-            &mut views,
-            &mut std::collections::BTreeMap::new(),
-        )
-        .unwrap();
+        let tree = super::render(&pair, 0, &data, &mut views, &mut BTreeMap::new()).unwrap();
         assert_eq!(tree.matches("class-leaf archive-leaf").count(), 5);
         assert!(tree.contains("data-status=\"moved\""));
         assert!(tree.contains("data-status=\"added\""));
@@ -371,9 +367,9 @@ mod fixture_tests {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("unsafe.jar");
         let bytes = jar(&[("../escape", b"x")]);
-        std::fs::write(&path, &bytes).unwrap();
-        assert!(super::entries(path.to_str().unwrap(), &super::sha256(&bytes)).is_err());
-        assert!(super::entries(path.to_str().unwrap(), "sha256:wrong").is_err());
+        fs::write(&path, &bytes).unwrap();
+        drop(super::entries(path.to_str().unwrap(), &super::sha256(&bytes)).unwrap_err());
+        drop(super::entries(path.to_str().unwrap(), "sha256:wrong").unwrap_err());
     }
 }
 

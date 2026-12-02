@@ -510,7 +510,7 @@ mod tests {
         use crate::release_review_v1 as review;
         let base = review::parse(ENVELOPE).unwrap();
         let rejects = |document: &review::ReleaseReviewDocumentV1| {
-            assert!(review::to_canonical_json(document).is_err())
+            drop(review::to_canonical_json(document).unwrap_err());
         };
         let mut value = base.clone();
         value.schema = review::SCHEMA.into();

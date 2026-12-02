@@ -73,13 +73,14 @@ fn export_artifact(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::fs;
     #[test]
     fn reviewed_sha256_child_is_bound_and_corruption_is_missing() {
         let cache = tempfile::tempdir().unwrap();
         let stage = tempfile::tempdir().unwrap();
         let path = cache.path().join("maven/g/a/1/a-1.jar");
-        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-        std::fs::write(&path, b"jar").unwrap();
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(&path, b"jar").unwrap();
         let digest = sha256(b"jar");
         let artifact = NeoformArtifact {
             coordinate: "g:a:1".into(),
@@ -101,7 +102,7 @@ mod tests {
         let row = &report.files["cache/minecraft-toolchain/maven/g/a/1/a-1.jar"];
         assert_eq!(row.expected_hash.as_deref(), Some(sha256(b"jar").as_str()));
         assert_eq!(row.authenticated_parents["g:a:1"], sha256(b"jar"));
-        std::fs::write(&path, b"bad").unwrap();
+        fs::write(&path, b"bad").unwrap();
         let mut corrupt = super::super::tests::report();
         export_artifact(
             cache.path(),

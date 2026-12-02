@@ -244,10 +244,10 @@ fn unavailable_directory_list_share_capability_falls_back_to_the_legacy_publishe
     assert!(SnapshotSourceCapture::prepare(&project, &token)?.is_none());
     // A non-directory must remain a validation error, never capability fallback.
     let mut unsafe_lease = DirectoryLeases::default();
-    assert!(
+    drop(
         unsafe_lease
             .prepare_if_available(&project.join("staged-resources/empty.txt"), "child")
-            .is_err()
+            .unwrap_err(),
     );
     drop(unsafe_lease);
     let (_directory, mut legacy) = candidate(&source)?;
@@ -256,7 +256,11 @@ fn unavailable_directory_list_share_capability_falls_back_to_the_legacy_publishe
     }
     finish(&legacy)?;
     let mut required = DirectoryLeases::default();
-    assert!(required.prepare(&project, "classes/Main.class").is_err());
+    drop(
+        required
+            .prepare(&project, "classes/Main.class")
+            .unwrap_err(),
+    );
     drop(required);
     drop(directory_writer);
     assert!(SnapshotSourceCapture::prepare(&project, &token)?.is_some());

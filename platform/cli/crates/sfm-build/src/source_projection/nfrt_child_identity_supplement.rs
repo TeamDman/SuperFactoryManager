@@ -417,6 +417,8 @@ mod tests {
     use crate::source_projection::nfrt_project_owner::DevelopmentNfrtSourceOwner;
     use crate::source_projection::projection_definition::SUPPORTED_TARGETS;
     use crate::toolchain_lockfile_schema::parse_document;
+    use std::io::Write;
+    use zip::write::SimpleFileOptions;
 
     fn prepared(target: &str) -> Result<Arc<DevelopmentNfrtDependencies>> {
         prepared_lock(target, projected_test_lock(target, 4))
@@ -447,7 +449,7 @@ mod tests {
     #[test]
     fn mirror_is_selected_by_lock_and_must_name_the_pinned_artifact() -> Result<()> {
         let raw = projected_test_lock("1.20.2", 4);
-        let mut lockfile = parse_document(std::str::from_utf8(raw)?)?.into_v4();
+        let mut lockfile = parse_document(str::from_utf8(raw)?)?.into_v4();
         let pin = &mut lockfile.neoform.as_mut().unwrap().artifacts[0];
         let coordinate = pin.coordinate.clone();
         let path = pin.maven_path()?.to_string_lossy().replace('\\', "/");
@@ -461,7 +463,7 @@ mod tests {
         assert_eq!(selected.exact_url(&mirror, false)?.coordinate(), coordinate);
         lockfile.neoform.as_mut().unwrap().artifacts[0].url =
             "https://mirror.example/wrong.jar".into();
-        assert!(prepared_lock("1.20.2", lockfile.to_canonical_json()?.as_bytes()).is_err());
+        drop(prepared_lock("1.20.2", lockfile.to_canonical_json()?.as_bytes()).unwrap_err());
         Ok(())
     }
 
@@ -469,7 +471,7 @@ mod tests {
     fn source_libraries_and_function_tools_keep_their_order_and_scope() -> Result<()> {
         for id in ["1.20.2", "1.20.3", "1.20.4", "1.21.0", "1.21.1", "26.1.2"] {
             let raw = projected_test_lock(id, 4);
-            let lockfile = parse_document(std::str::from_utf8(raw)?)?.into_v4();
+            let lockfile = parse_document(str::from_utf8(raw)?)?.into_v4();
             let pinned = lockfile.neoform.expect("NeoForm toolchain");
             assert_eq!(pinned.tools.len(), if id == "26.1.2" { 5 } else { 6 });
             if id == "26.1.2" {
@@ -491,7 +493,7 @@ mod tests {
                 selected
                     .source_requests(false)?
                     .iter()
-                    .map(|r| r.coordinate())
+                    .map(super::NfrtChildRequest::coordinate)
                     .collect::<Vec<_>>(),
                 pinned.tools
             );
@@ -499,33 +501,31 @@ mod tests {
                 selected
                     .source_library_requests(false)?
                     .iter()
-                    .map(|r| r.coordinate())
+                    .map(super::NfrtChildRequest::coordinate)
                     .collect::<Vec<_>>(),
                 pinned.libraries
             );
             for function in &pinned.function_classpaths {
-                assert!(
-                    selected
-                        .function_requests(&function.node, &function.coordinates, false)
-                        .is_ok()
-                );
-                assert!(
+                selected
+                    .function_requests(&function.node, &function.coordinates, false)
+                    .unwrap();
+                drop(
                     selected
                         .function_requests(&function.node, &[], false)
-                        .is_err()
+                        .unwrap_err(),
                 );
             }
-            assert!(selected.coordinate("missing:tool:1", false).is_err());
-            assert!(selected.source_requests(true).is_err());
+            drop(selected.coordinate("missing:tool:1", false).unwrap_err());
+            drop(selected.source_requests(true).unwrap_err());
         }
-        assert!(prepared("1.19.2").is_err());
+        drop(prepared("1.19.2").unwrap_err());
         Ok(())
     }
 
     #[test]
     fn lock_writers_and_profiles_preserve_neoform_pins() -> Result<()> {
         let raw = projected_test_lock("1.21.1", 4);
-        let lock = parse_document(std::str::from_utf8(raw)?)?.into_v4();
+        let lock = parse_document(str::from_utf8(raw)?)?.into_v4();
         let expected = lock.neoform.as_ref().unwrap();
         for profile in ["rust-toolchain", "gradle"] {
             let effective = lock.effective_lockfile(profile)?;
@@ -571,8 +571,8 @@ mod tests {
             "byte verifier accepted changed/truncated/oversized data"
         );
         let mut writer = zip::ZipWriter::new(Cursor::new(Vec::new()));
-        writer.start_file("config.json", zip::write::SimpleFileOptions::default())?;
-        std::io::Write::write_all(&mut writer, br#"{"fixture":"identity"}"#)?;
+        writer.start_file("config.json", SimpleFileOptions::default())?;
+        Write::write_all(&mut writer, br#"{"fixture":"identity"}"#)?;
         let archive = writer.finish()?.into_inner();
         ensure!(
             bounded_unique_entry(&archive, "config.json")? == br#"{"fixture":"identity"}"#

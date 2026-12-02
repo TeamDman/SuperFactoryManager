@@ -3,6 +3,10 @@
 // files are test-only; no native build, JVM, publisher or acquisition acceptance.
 #[cfg(test)]
 mod authenticated_library_batch_integration_tests {
+    use crate::jar_build::JavaTrustConfig;
+    use crate::source_projection::core_release_project_role_fixtures::projected_test_lock;
+    use std::io;
+    use std::net::Ipv4Addr;
     use super::*;
     use crate::source_projection::catalog_owned_project::recheck_observation;
     use crate::source_projection::catalog_owned_project::test_fixture::Fixture;
@@ -22,7 +26,7 @@ mod authenticated_library_batch_integration_tests {
 
     impl OfflineClient {
         fn new() -> eyre::Result<Self> {
-            let listener = TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0))?;
+            let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))?;
             listener.set_nonblocking(true)?;
             let proxy = reqwest::Proxy::all(format!("http://{}", listener.local_addr()?))?;
             let client = Client::builder()
@@ -35,7 +39,7 @@ mod authenticated_library_batch_integration_tests {
 
         fn assert_uncontacted(&self) {
             match self.listener.accept() {
-                Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {}
+                Err(error) if error.kind() == io::ErrorKind::WouldBlock => {}
                 Ok(_) => panic!("cached/refused fixture attempted an HTTP proxy connection"),
                 Err(error) => panic!("cannot inspect fixture proxy listener: {error}"),
             }
@@ -58,7 +62,7 @@ mod authenticated_library_batch_integration_tests {
             use crate::source_projection::native_project_target::NATIVE_DEPENDENCY_PROFILE;
             let mut owner = Fixture::new_for_target("1.19.2");
             let original_lock =
-                crate::source_projection::core_release_project_role_fixtures::projected_test_lock(
+                projected_test_lock(
                     "1.19.2", 4,
                 )
                 .to_vec();
@@ -133,8 +137,8 @@ mod authenticated_library_batch_integration_tests {
             let minecraft_dir = identity.minecraft_dir();
             let lockfile_path = minecraft_dir.join("sfm-toolchain.lock.json");
             let plan = BuildPlan {
-                host: Default::default(),
-                java_trust: Default::default(),
+                host: MinecraftToolchainEnvironment::default(),
+                java_trust: JavaTrustConfig::default(),
                 schema_version: 2,
                 mode: "synthetic-library-cache-test-only".to_owned(),
                 branch_name: None,
@@ -397,7 +401,7 @@ mod authenticated_library_batch_integration_tests {
         });
         let expected = resolve_current_minecraft_libraries(&context, &offline.client)?;
         assert_eq!(checks.get(), 2);
-        assert!(resolve_current_minecraft_libraries(&context, &offline.client).is_err());
+        drop(resolve_current_minecraft_libraries(&context, &offline.client).unwrap_err());
         assert_eq!(checks.get(), 3);
         assert_eq!(
             context.minecraft_libraries_cache.lock().unwrap().as_ref(),
@@ -474,7 +478,7 @@ mod authenticated_library_batch_integration_tests {
                 fs::write(&target, b"// changed before missing-file acquisition\n").unwrap();
             }
         });
-        assert!(resolve_current_minecraft_libraries(&context, &offline.client).is_err());
+        drop(resolve_current_minecraft_libraries(&context, &offline.client).unwrap_err());
         assert_eq!(
             checks.get(),
             2,

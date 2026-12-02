@@ -367,10 +367,10 @@ mod tests {
                 "unknown_schema" => manifest.schema = "unknown".to_owned(),
                 "wrong_mc" => manifest.minecraft_version = "1.21.0".to_owned(),
                 "unsafe_key" => {
-                    manifest.catalog.as_mut().unwrap().projection_key = "../escape".to_owned()
+                    manifest.catalog.as_mut().unwrap().projection_key = "../escape".to_owned();
                 }
                 "fingerprint" => {
-                    manifest.catalog.as_mut().unwrap().context_identity = "blake3:bad".to_owned()
+                    manifest.catalog.as_mut().unwrap().context_identity = "blake3:bad".to_owned();
                 }
                 _ => unreachable!(),
             }
@@ -378,10 +378,10 @@ mod tests {
         }
         let wire = named().to_json().unwrap();
         let partial = wire.replace("\"environment\": \"dev\",", "");
-        assert!(ProjectionProvenance::from_json(&partial).is_err());
+        drop(ProjectionProvenance::from_json(&partial).unwrap_err());
         let empty_legacy_field =
             wire.replace("\"files\": {}", "\"preset_id\": \"\", \"files\": {}");
-        assert!(ProjectionProvenance::from_json(&empty_legacy_field).is_err());
+        drop(ProjectionProvenance::from_json(&empty_legacy_field).unwrap_err());
     }
 
     #[test]
@@ -391,13 +391,13 @@ mod tests {
             "\"projection_key\": \"any/nested/key\",",
             "\"projection_key\": \"any/nested/key\", \"projection_key\": \"other\",",
         );
-        assert!(ProjectionProvenance::from_json(&duplicate_owner).is_err());
+        drop(ProjectionProvenance::from_json(&duplicate_owner).unwrap_err());
         let file = "{\"source_path\":\"src/A.java\",\"source_sha256\":\"sha256:x\",\"overlay\":null,\"output_sha256\":\"sha256:y\"}";
         let duplicate_output = wire.replace(
             "\"files\": {}",
             &format!("\"files\": {{\"src/A.java\":{file},\"src/\\u0041.java\":{file}}}"),
         );
-        assert!(ProjectionProvenance::from_json(&duplicate_output).is_err());
-        assert!(ProjectionProvenance::from_json(&" ".repeat(MAX_MANIFEST_BYTES + 1)).is_err());
+        drop(ProjectionProvenance::from_json(&duplicate_output).unwrap_err());
+        drop(ProjectionProvenance::from_json(&" ".repeat(MAX_MANIFEST_BYTES + 1)).unwrap_err());
     }
 }

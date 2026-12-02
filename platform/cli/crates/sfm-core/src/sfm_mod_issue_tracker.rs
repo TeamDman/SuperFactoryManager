@@ -48,7 +48,7 @@ mod tests {
 
     #[test]
     fn witness_is_zero_sized_and_round_trips_through_generic_metadata() -> Result<()> {
-        assert_eq!(std::mem::size_of::<SfmModIssueTracker>(), 0);
+        assert_eq!(size_of::<SfmModIssueTracker>(), 0);
         let value: Result<ModIssueTracker> = SfmModIssueTracker.try_into();
         let value = value?;
         assert_eq!(value.as_str(), SfmModIssueTracker::VALUE);
@@ -68,8 +68,8 @@ mod tests {
     #[test]
     fn other_valid_issue_trackers_are_not_sfm_witnesses() -> Result<()> {
         let value = ModIssueTracker::parse("https://github.com/another/another-repo/issues")?;
-        assert!(SfmModIssueTracker::try_from(&value).is_err());
-        assert!(SfmModIssueTracker::try_from(value).is_err());
+        drop(SfmModIssueTracker::try_from(&value).unwrap_err());
+        drop(SfmModIssueTracker::try_from(value).unwrap_err());
         Ok(())
     }
 }

@@ -1,3 +1,4 @@
+use crate::toolchain_lockfile_schema;
 use super::ArtifactLockEntry;
 use super::ArtifactLockfile;
 use super::CancellationToken;
@@ -20,7 +21,7 @@ fn resolver(root: &Path, entry: ArtifactLockEntry, refresh: bool) -> eyre::Resul
         Vec::new(),
         Some(ArtifactLockfile {
             neoform: None,
-            schema_version: crate::toolchain_lockfile_schema::ENGINE_SCHEMA_VERSION,
+            schema_version: toolchain_lockfile_schema::ENGINE_SCHEMA_VERSION,
             minecraft_version: "26.1.2".into(),
             maven_cache_dir: "$sfm-cache/maven".into(),
             allow_local_artifact_cache: false,

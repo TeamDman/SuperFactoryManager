@@ -193,7 +193,7 @@ mod tests {
                 .mapping_version
                 .is_none()
         );
-        for json in [r#"{}"#, r#"{"mapping_version":null}"#] {
+        for json in [r"{}", r#"{"mapping_version":null}"#] {
             let fixture: Fixture = facet_json::from_str(json)?;
             assert!(fixture.mapping_version.is_none());
             let encoded = facet_json::to_string(&fixture)?;

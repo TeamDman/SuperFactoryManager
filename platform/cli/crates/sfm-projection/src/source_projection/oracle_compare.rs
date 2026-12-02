@@ -367,7 +367,7 @@ mod tests {
         let result = compare_project_bytes("settings.gradle", "1.19.2", prefix, &output, &policy);
         assert!(!result.exact_equal && result.normalized_equal);
         assert_eq!(result.transformations.len(), 1);
-        assert!(result.diagnostics.is_empty());
+        assert_eq!(result.diagnostics.len(), 0);
         let (left, right) =
             project_comparison_inputs("settings.gradle", "1.19.2", prefix, &output, &policy);
         assert_eq!(left, prefix);
@@ -415,7 +415,7 @@ mod tests {
             let result =
                 compare_project_bytes("settings.gradle", "1.19.2", prefix, &rejected, &policy);
             assert!(!result.normalized_equal);
-            assert!(result.diagnostics.is_empty());
+            assert_eq!(result.diagnostics.len(), 0);
             assert!(
                 !result
                     .transformations
@@ -512,7 +512,7 @@ mod tests {
         let comparison = compare_bytes("A.java", expected, &rendered, &policy);
         assert!(!comparison.exact_equal && !comparison.normalized_equal);
         assert_eq!(comparison.transformations.len(), 2);
-        assert!(comparison.diagnostics.is_empty());
+        assert_eq!(comparison.diagnostics.len(), 0);
 
         let (_, strict_right) =
             comparison_inputs("A.java", expected, &rendered, &ComparisonPolicy::default());
@@ -533,7 +533,7 @@ mod tests {
         let comparison = compare_bytes("A.java", expected, &rendered, &policy);
         assert!(!comparison.normalized_equal);
         assert_eq!(comparison.diagnostics.len(), 1);
-        assert!(comparison.transformations.is_empty());
+        assert_eq!(comparison.transformations.len(), 0);
     }
 
     #[test]
@@ -555,7 +555,7 @@ mod tests {
                     compare_bytes("src/A.java", &source, &output, &ComparisonPolicy::default());
                 assert!(!result.exact_equal && result.normalized_equal);
                 assert_eq!(result.transformations.len(), 1);
-                assert!(result.diagnostics.is_empty());
+                assert_eq!(result.diagnostics.len(), 0);
             }
         }
     }

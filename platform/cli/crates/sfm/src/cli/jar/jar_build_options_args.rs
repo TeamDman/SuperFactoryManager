@@ -193,6 +193,7 @@ mod tests {
     use super::*;
     use crate::source_projection::core_catalog::write_project_catalog_fixture;
     use sfm_core::repo_root::REPO_ROOT_FILE;
+    use std::fs;
 
     #[test]
     fn projection_options_resolve_paths_and_expand_glob() -> eyre::Result<()> {
@@ -258,7 +259,7 @@ mod tests {
 
         let app_home = AppHome(root.path().join("app-home"));
         app_home.ensure_dir()?;
-        std::fs::write(
+        fs::write(
             app_home.file_path(REPO_ROOT_FILE),
             dunce::canonicalize(&sfm_repo)?.display().to_string(),
         )?;

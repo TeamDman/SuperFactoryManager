@@ -277,6 +277,13 @@ fn legacy_output(result: eyre::Result<()>) -> eyre::Result<CliOutput> {
     Ok(CliOutput::none())
 }
 
+fn invoke_control(command: ControlCommand) -> eyre::Result<CliOutput> {
+    let runtime = RuntimeBuilder::new_multi_thread().enable_all().build()?;
+    runtime
+        .block_on(sfm_control::invoke_command(command))
+        .map(CliOutput::from_control)
+}
+
 #[cfg(test)]
 mod tests {
     use super::Cli;
@@ -385,11 +392,4 @@ mod tests {
         }
         Ok(())
     }
-}
-
-fn invoke_control(command: ControlCommand) -> eyre::Result<CliOutput> {
-    let runtime = RuntimeBuilder::new_multi_thread().enable_all().build()?;
-    runtime
-        .block_on(sfm_control::invoke_command(command))
-        .map(CliOutput::from_control)
 }

@@ -649,6 +649,9 @@ fn validate_roots(tree: &Path, roots: &[String]) -> eyre::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use gix::objs::Tree;
+    use gix::objs::tree::Entry as TreeEntry;
+    use std::env;
 
     #[cfg(windows)]
     #[test]
@@ -671,7 +674,7 @@ mod tests {
             b"locked source"
         );
         let reopened = gix::open(&io_path).unwrap();
-        assert!(reopened.find_blob(blob.detach()).is_ok());
+        reopened.find_blob(blob.detach()).unwrap();
     }
     #[test]
     fn canonical_https_spelling_shares_one_bare_repository_path() {
@@ -743,8 +746,8 @@ mod tests {
             .unwrap()
             .detach();
         let tree = repository
-            .write_object(gix::objs::Tree {
-                entries: vec![gix::objs::tree::Entry {
+            .write_object(Tree {
+                entries: vec![TreeEntry {
                     mode: EntryKind::Blob.into(),
                     filename: "Example.java".into(),
                     oid: blob,
@@ -816,8 +819,7 @@ mod tests {
     #[test]
     #[ignore = "requires network access to the public Mekanism repository"]
     fn existing_bare_repository_fetches_a_missing_locked_commit() {
-        let directory =
-            tempfile::tempdir_in(std::env::current_dir().expect("workspace path")).unwrap();
+        let directory = tempfile::tempdir_in(env::current_dir().expect("workspace path")).unwrap();
         gix::init_bare(directory.path()).unwrap();
         let commit = "f33ff1f438caa55d58ef1f0a08091997353afcb8";
         let repository = open_locked_bare_repository(
@@ -828,7 +830,7 @@ mod tests {
         )
         .expect("managed fetch should populate an existing bare repository");
         repository
-            .find_commit(gix::hash::ObjectId::from_hex(commit.as_bytes()).unwrap())
+            .find_commit(hash::ObjectId::from_hex(commit.as_bytes()).unwrap())
             .expect("fetched exact locked commit");
     }
 }

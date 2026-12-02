@@ -176,7 +176,7 @@ fn rejects_stale_or_noncanonical_declared_hashes() {
                 1 => record.package_receipt_sha256 = "0".repeat(64),
                 2 => {
                     record.resource_audit_sha256 =
-                        format!("sha256:{}", record.resource_audit_sha256)
+                        format!("sha256:{}", record.resource_audit_sha256);
                 }
                 _ => record.class_audit_sha256 = "A".repeat(64),
             }
@@ -199,7 +199,7 @@ fn rejects_reordered_missing_or_mismatched_target_records() {
                 document.jars.pop();
             }
             _ => update_delivery(&mut document, |delivery| {
-                delivery.artifacts[0].projection = "sfm-4.35.0/mc-1.21.1".to_owned()
+                delivery.artifacts[0].projection = "sfm-4.35.0/mc-1.21.1".to_owned();
             }),
         }
         assert!(validate(&document).is_err());

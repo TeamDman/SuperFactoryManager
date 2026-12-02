@@ -130,9 +130,7 @@ mod tests {
             assert_eq!(parsed.as_str(), canonical);
             assert_eq!(parsed.as_url().host_str(), Some("github.com"));
         }
-        assert!(
-            GitHubIssueTrackerUrl::parse("https://github.com:443/a/repo_name.v2/issues").is_ok()
-        );
+        GitHubIssueTrackerUrl::parse("https://github.com:443/a/repo_name.v2/issues").unwrap();
         Ok(())
     }
 
@@ -174,12 +172,12 @@ mod tests {
         ] {
             assert!(GitHubIssueTrackerUrl::parse(value).is_err(), "{value:?}");
         }
-        assert!(
+        drop(
             GitHubIssueTrackerUrl::parse(&format!(
                 "https://github.com/a/{}/issues",
                 "r".repeat(101)
             ))
-            .is_err()
+            .unwrap_err(),
         );
     }
 }

@@ -335,6 +335,7 @@ mod tests {
     use crate::cli::output::OutputFormat;
     use crate::source_projection::core_catalog::MAX_CATALOG_INPUT_BYTES as MAX_INPUT_BYTES;
     use crate::source_projection::core_catalog::fixture_catalog_json;
+    use crate::source_projection::legacy_test_fixture::read;
     use std::collections::BTreeSet;
     use std::fs;
     #[cfg(unix)]
@@ -413,8 +414,8 @@ mod tests {
             show.projection.project_dir,
             "platform/minecraft/projections/release/example"
         );
-        assert_eq!(show.template_context.features["alpha"], false);
-        assert_eq!(show.template_context.features["beta"], false);
+        assert!(!show.template_context.features["alpha"]);
+        assert!(!show.template_context.features["beta"]);
         assert_eq!(show.template_context.projection_key, "release/example");
         assert_eq!(show.template_context.preset, "release/example");
         assert_eq!(show.template_context.environment, "release");
@@ -499,7 +500,7 @@ mod tests {
             "write-output 1\n"
         );
         args.projection = "release/example".to_owned();
-        assert!(render_report(&args, fixture.temp.path()).is_err());
+        drop(render_report(&args, fixture.temp.path()).unwrap_err());
     }
 
     #[test]
@@ -512,8 +513,9 @@ mod tests {
         let included =
             render_report(&fixture.render_args("dev/example"), fixture.temp.path()).unwrap();
         assert_eq!(included.rendered_content, "\u{feff}class Example {}\r\n");
-        assert!(
-            render_report(&fixture.render_args("release/example"), fixture.temp.path()).is_err()
+        drop(
+            render_report(&fixture.render_args("release/example"), fixture.temp.path())
+                .unwrap_err(),
         );
     }
 
@@ -586,7 +588,7 @@ mod tests {
         );
         let mut args = fixture.render_args("release/example");
         args.file = path.to_owned();
-        assert!(render_report(&args, fixture.temp.path()).is_err());
+        drop(render_report(&args, fixture.temp.path()).unwrap_err());
         args.projection = "dev/example".to_owned();
         assert_eq!(
             render_report(&args, fixture.temp.path())
@@ -653,7 +655,7 @@ mod tests {
         let fixture = Fixture::new();
         for bytes in [b"not JSON".as_slice(), b"\xff".as_slice()] {
             fixture.write(CATALOG_PATH, bytes);
-            assert!(load_catalog(&fixture.repo, fixture.temp.path()).is_err());
+            drop(load_catalog(&fixture.repo, fixture.temp.path()).unwrap_err());
         }
         for invalid in [
             "not JSON".to_owned(),
@@ -688,9 +690,9 @@ mod tests {
                 load_catalog(&fixture.repo, fixture.temp.path()).is_err(),
                 "accepted {invalid}"
             );
-            assert!(
+            drop(
                 render_report(&fixture.render_args("release/example"), fixture.temp.path())
-                    .is_err()
+                    .unwrap_err(),
             );
         }
     }
@@ -744,13 +746,13 @@ mod tests {
                 "accepted {file}"
             );
         }
-        assert!(render_report(&fixture.render_args("missing/key"), fixture.temp.path()).is_err());
-        assert!(load_catalog(&fixture.repo.join(".."), fixture.temp.path()).is_err());
+        drop(render_report(&fixture.render_args("missing/key"), fixture.temp.path()).unwrap_err());
+        drop(load_catalog(&fixture.repo.join(".."), fixture.temp.path()).unwrap_err());
         fixture.write(
             &format!("{CORE_ROOT}/{JAVA_PATH}"),
             b"{% if features.not_registered %}\nclass Bad {}\n{% endif %}\n",
         );
-        assert!(render_report(&fixture.render_args("dev/example"), fixture.temp.path()).is_err());
+        drop(render_report(&fixture.render_args("dev/example"), fixture.temp.path()).unwrap_err());
     }
 
     #[test]
@@ -759,10 +761,10 @@ mod tests {
         let oversized = vec![b' '; usize::try_from(MAX_INPUT_BYTES + 1).unwrap()];
         let old = fs::read(fixture.repo.join(CATALOG_PATH)).unwrap();
         fixture.write(CATALOG_PATH, &oversized);
-        assert!(load_catalog(&fixture.repo, fixture.temp.path()).is_err());
+        drop(load_catalog(&fixture.repo, fixture.temp.path()).unwrap_err());
         fixture.write(CATALOG_PATH, &old);
         fixture.write(&format!("{CORE_ROOT}/{JAVA_PATH}"), &oversized);
-        assert!(render_report(&fixture.render_args("dev/example"), fixture.temp.path()).is_err());
+        drop(render_report(&fixture.render_args("dev/example"), fixture.temp.path()).unwrap_err());
     }
 
     #[cfg(unix)]
@@ -814,10 +816,7 @@ mod tests {
                 "platform/minecraft/mc-version/{}/{ITEM_PATH}",
                 entry.target_id().unwrap()
             );
-            let witness = String::from_utf8(
-                crate::source_projection::legacy_test_fixture::read(repo, &witness_path).unwrap(),
-            )
-            .unwrap();
+            let witness = String::from_utf8(read(repo, &witness_path).unwrap()).unwrap();
             // Keep historical witnesses immutable; allow only the reviewed
             // 26.1.2 signature layout change, not arbitrary normalization.
             let mut expected = normalize_source(&witness);
@@ -869,6 +868,9 @@ mod tests {
 #[cfg(test)]
 mod changelog_order_tests {
     use super::*;
+    use crate::source_projection::legacy_test_fixture::read;
+    use crate::source_projection::projection_definition::SUPPORTED_TARGETS;
+    use std::fs;
 
     #[test]
     fn current_release_links_precede_version_history_and_feature_off_bytes_are_preserved() {
@@ -878,8 +880,8 @@ mod changelog_order_tests {
             .unwrap();
         let loaded = LoadedCatalog::load(repo, repo).unwrap();
         let file = "src/main/resources/assets/sfm/template_programs/changelog.sfml";
-        let source = std::fs::read_to_string(repo.join(CORE_ROOT).join(file)).unwrap();
-        for (target, _) in crate::source_projection::projection_definition::SUPPORTED_TARGETS {
+        let source = fs::read_to_string(repo.join(CORE_ROOT).join(file)).unwrap();
+        for (target, _) in SUPPORTED_TARGETS {
             let release = format!("sfm-4.35.0/mc-{target}");
             let rendered = render_report(
                 &SourceRenderArgs {
@@ -909,7 +911,7 @@ mod changelog_order_tests {
 
             let baseline = format!("sfm-4.34.0/mc-{target}");
             let mut context = loaded.context(&baseline).unwrap();
-            let historical = crate::source_projection::legacy_test_fixture::read(
+            let historical = read(
                 repo,
                 &format!("platform/minecraft/mc-version/{target}/{file}"),
             )

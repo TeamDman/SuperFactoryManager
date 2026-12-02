@@ -23,6 +23,7 @@ impl CatalogReleaseProperties {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::gradle_dot_properties_file_content::test_content;
 
     fn parse(bytes: &[u8]) -> Result<CatalogReleaseProperties> {
         CatalogReleaseProperties::from_gradle_properties(
@@ -32,9 +33,7 @@ mod tests {
 
     #[test]
     fn ambiguous_properties_are_rejected_before_metadata_is_credited() {
-        let valid = crate::gradle_dot_properties_file_content::test_content(
-            "mod_id=sfm\nmod_version=4.35.0\nminecraft_version=1.21\n",
-        );
+        let valid = test_content("mod_id=sfm\nmod_version=4.35.0\nminecraft_version=1.21\n");
         for extra in [
             "mod_version=4.36.0\n",
             "mod_version:4.35.0\n",
@@ -58,6 +57,6 @@ mod tests {
         ] {
             assert!(parse(valid.replace(old, new).as_bytes()).is_err(), "{new}");
         }
-        assert!(parse(valid.replace('\n', "\r\n").as_bytes()).is_ok());
+        parse(valid.replace('\n', "\r\n").as_bytes()).unwrap();
     }
 }

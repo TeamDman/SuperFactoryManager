@@ -1919,12 +1919,14 @@ fn percent_encode_component(value: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::Barrier;
+    use std::thread;
 
     #[test]
     fn java_wire_generations_never_set_the_signed_long_bit() {
         assert_eq!(java_wire_generation([0; 8]), 0);
         assert_eq!(java_wire_generation([u8::MAX; 8]), i64::MAX as u64);
-        assert!(java_wire_generation([0, 0, 0, 0, 0, 0, 0, 0x80]) <= i64::MAX as u64);
+        i64::try_from(java_wire_generation([0, 0, 0, 0, 0, 0, 0, 0x80])).unwrap();
     }
     use crate::java_analysis::DefinitionDocumentInput;
     use crate::java_analysis::DefinitionRecoveryActionKind;
@@ -1963,9 +1965,9 @@ mod tests {
         let root = directory.path().join("source");
         for (relative, source) in sources {
             let path = root.join(relative);
-            std::fs::create_dir_all(path.parent().expect("Java source parent"))
+            fs::create_dir_all(path.parent().expect("Java source parent"))
                 .expect("source directory");
-            std::fs::write(path, source).expect("Java source");
+            fs::write(path, source).expect("Java source");
         }
         let context = JavaAnalysisContextOutput {
             branch: "1.19.2".to_owned(),
@@ -2193,9 +2195,8 @@ mod tests {
                 .join("java")
                 .join("lang")
                 .join(format!("{name}.java"));
-            std::fs::create_dir_all(path.parent().expect("JDK package")).expect("JDK package");
-            std::fs::write(&path, format!("package java.lang; {declaration}\n"))
-                .expect("JDK source");
+            fs::create_dir_all(path.parent().expect("JDK package")).expect("JDK package");
+            fs::write(&path, format!("package java.lang; {declaration}\n")).expect("JDK source");
         }
         workspace.jdk_sources = JdkSourceDomainState::ready_from_tree("17", jdk_directory.path())
             .expect("JDK source domain");
@@ -2253,8 +2254,8 @@ mod tests {
             .join("util")
             .join("function")
             .join("Supplier.java");
-        std::fs::create_dir_all(supplier_path.parent().expect("JDK package")).expect("JDK package");
-        std::fs::write(
+        fs::create_dir_all(supplier_path.parent().expect("JDK package")).expect("JDK package");
+        fs::write(
             &supplier_path,
             "package java.util.function; public interface Supplier<T> {}\n",
         )
@@ -2273,9 +2274,8 @@ mod tests {
             "public class External { Supplier supplier; }\n",
         );
         let path = dependency_directory.path().join(relative);
-        std::fs::create_dir_all(path.parent().expect("dependency package"))
-            .expect("dependency package");
-        std::fs::write(&path, source).expect("dependency source");
+        fs::create_dir_all(path.parent().expect("dependency package")).expect("dependency package");
+        fs::write(&path, source).expect("dependency source");
         let root = DefinitionDependencySourceRoot {
             root_id: "dependency-source-fixture".to_owned(),
             report_prefix: "dependency/minecraft/main/pipeline".to_owned(),
@@ -2328,17 +2328,17 @@ mod tests {
             "package deep;\n",
             "public class LongDependency { LongDependency self; }\n",
         );
-        let verbatim_root = std::fs::canonicalize(dependency_directory.path())
-            .expect("verbatim dependency source root");
+        let verbatim_root =
+            fs::canonicalize(dependency_directory.path()).expect("verbatim dependency source root");
         let path = verbatim_root.join(&relative);
         assert!(
             path.to_string_lossy().len() > 260,
             "fixture must cross the legacy Windows path boundary: {}",
             path.display()
         );
-        std::fs::create_dir_all(path.parent().expect("long dependency package"))
+        fs::create_dir_all(path.parent().expect("long dependency package"))
             .expect("long dependency package");
-        std::fs::write(&path, source).expect("long dependency source");
+        fs::write(&path, source).expect("long dependency source");
         let root = DefinitionDependencySourceRoot {
             root_id: "dependency-source-long-path".to_owned(),
             report_prefix: "dependency/fixture".to_owned(),
@@ -2380,9 +2380,8 @@ mod tests {
         let relative = "dep/External.java";
         let source = "package dep; public class External { int value; }\n";
         let path = dependency_directory.path().join(relative);
-        std::fs::create_dir_all(path.parent().expect("dependency package"))
-            .expect("dependency package");
-        std::fs::write(&path, source).expect("dependency source");
+        fs::create_dir_all(path.parent().expect("dependency package")).expect("dependency package");
+        fs::write(&path, source).expect("dependency source");
         let root = DefinitionDependencySourceRoot {
             root_id: "dependency-source-fixture".to_owned(),
             report_prefix: "dependency/fixture".to_owned(),
@@ -2556,9 +2555,9 @@ mod tests {
             1,
             "A value",
         );
-        let ready = std::sync::Barrier::new(3);
+        let ready = Barrier::new(3);
 
-        std::thread::scope(|scope| {
+        thread::scope(|scope| {
             let first = scope.spawn(|| {
                 ready.wait();
                 engine.analyze(&request, &CancellationToken::new())
@@ -2589,7 +2588,7 @@ mod tests {
         let resolution_cache = engine
             .resolution_cache
             .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
+            .unwrap_or_else(PoisonError::into_inner);
         assert_eq!(resolution_cache.entries.len(), 1);
         assert_eq!(resolution_cache.misses, 1);
         assert_eq!(resolution_cache.hits, 1);
@@ -2633,7 +2632,7 @@ mod tests {
             .iter()
             .filter(|usage| usage.span.report_path == "source/q/Use.java")
             .collect::<Vec<_>>();
-        assert!(!current_document_usages.is_empty());
+        assert_ne!(current_document_usages.len(), 0);
         assert!(
             current_document_usages
                 .iter()
@@ -2688,8 +2687,7 @@ mod tests {
     #[test]
     fn warm_engine_reuses_unchanged_file_facts_and_matches_direct_result() {
         let (_directory, workspace) = workspace();
-        let text =
-            std::fs::read_to_string(&workspace.files[1].absolute_path).expect("usage source");
+        let text = fs::read_to_string(&workspace.files[1].absolute_path).expect("usage source");
         let request = request(&workspace, &text, 3);
         let direct = super::super::analyze_definition_at_position(&workspace, &request, None)
             .expect("direct result");
@@ -2724,7 +2722,7 @@ mod tests {
             ("q/Use.java", disk_source),
         ]);
         let target = workspace.files[1].absolute_path.clone();
-        let disk_before = std::fs::read(&target).expect("disk snapshot before analysis");
+        let disk_before = fs::read(&target).expect("disk snapshot before analysis");
         let mut request = request_at(
             &workspace,
             "q/Use.java",
@@ -2764,7 +2762,7 @@ mod tests {
             Some(blake3_content_hash(disk_source).as_str())
         );
         assert_eq!(
-            std::fs::read(&target).expect("disk snapshot after analysis"),
+            fs::read(&target).expect("disk snapshot after analysis"),
             disk_before
         );
     }
@@ -2773,10 +2771,10 @@ mod tests {
     fn stale_disk_hash_is_a_typed_rejection_with_retry_recovery() {
         let (_directory, workspace) = workspace();
         let target = workspace.files[1].absolute_path.clone();
-        let captured = std::fs::read_to_string(&target).expect("captured disk source");
+        let captured = fs::read_to_string(&target).expect("captured disk source");
         let mut request = request_at(&workspace, "q/Use.java", &captured, 3, "A value");
         request.document.disk_content_hash = Some(blake3_content_hash(&captured));
-        std::fs::write(&target, "package q; class Use { int changed; }\n")
+        fs::write(&target, "package q; class Use { int changed; }\n")
             .expect("change disk after capture");
         let engine = DefinitionAtPositionEngine::new(
             workspace,
@@ -2795,8 +2793,8 @@ mod tests {
             DefinitionAtPositionOutcome::StaleDocument
         );
         assert_eq!(output.result.status(), 4);
-        assert!(output.result.symbols.is_empty());
-        assert!(output.result.definitions.is_empty());
+        assert_eq!(output.result.symbols.len(), 0);
+        assert_eq!(output.result.definitions.len(), 0);
         assert_eq!(output.result.recovery_actions.len(), 1);
         assert_eq!(
             output.result.recovery_actions[0].kind,
@@ -2892,9 +2890,9 @@ mod tests {
         let dependency_root = directory.path().join("dependency-source");
         let dependency_relative = "net/minecraft/core/BlockPos.java";
         let dependency_path = dependency_root.join(dependency_relative);
-        std::fs::create_dir_all(dependency_path.parent().expect("dependency parent"))
+        fs::create_dir_all(dependency_path.parent().expect("dependency parent"))
             .expect("dependency parent");
-        std::fs::write(&dependency_path, dependency_source).expect("dependency source");
+        fs::write(&dependency_path, dependency_source).expect("dependency source");
         let mut dependencies = dependency_type("net.minecraft.core.BlockPos");
         for definition in &mut dependencies.definitions {
             definition.identifier_span.source_hash = blake3_content_hash(dependency_source);
@@ -2949,7 +2947,7 @@ mod tests {
             Some(sha256_content_hash(dependency_source))
         );
         assert_eq!(result.completeness, SymbolQueryCompleteness::Complete);
-        assert!(result.recovery_actions.is_empty());
+        assert_eq!(result.recovery_actions.len(), 0);
         assert_eq!(
             result.dependency_index.as_ref().map(|index| index.status),
             Some(DependencySymbolIndexProbeStatus::Ready)
@@ -2963,8 +2961,7 @@ mod tests {
             DependencySymbolIndexProbeStatus::Stale,
         ] {
             let (_directory, workspace) = workspace();
-            let text =
-                std::fs::read_to_string(&workspace.files[1].absolute_path).expect("usage source");
+            let text = fs::read_to_string(&workspace.files[1].absolute_path).expect("usage source");
             let identity = format!("dependency-{status:?}");
             let mut request = request_at(&workspace, "q/Use.java", &text, 9, "A value");
             use_dependency_identity(&workspace, &mut request, &identity);
@@ -3004,8 +3001,7 @@ mod tests {
     #[test]
     fn changed_file_invalidates_only_its_fact_and_generation_clears_all() {
         let (_directory, workspace) = workspace();
-        let text =
-            std::fs::read_to_string(&workspace.files[1].absolute_path).expect("usage source");
+        let text = fs::read_to_string(&workspace.files[1].absolute_path).expect("usage source");
         let first = request(&workspace, &text, 4);
         let engine = DefinitionAtPositionEngine::new(
             workspace.clone(),
@@ -3017,7 +3013,7 @@ mod tests {
         engine
             .analyze(&first, &CancellationToken::new())
             .expect("prime cache");
-        std::fs::write(
+        fs::write(
             &workspace.files[0].absolute_path,
             "package p; public class A { int changed; }\n",
         )
@@ -3043,8 +3039,7 @@ mod tests {
     #[test]
     fn cache_limits_evict_without_losing_correctness() {
         let (_directory, workspace) = workspace();
-        let text =
-            std::fs::read_to_string(&workspace.files[1].absolute_path).expect("usage source");
+        let text = fs::read_to_string(&workspace.files[1].absolute_path).expect("usage source");
         let request = request(&workspace, &text, 1);
         let engine = DefinitionAtPositionEngine::new(
             workspace,

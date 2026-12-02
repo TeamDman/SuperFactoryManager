@@ -76,23 +76,6 @@ fn hunk_lines(line: &str) -> (usize, usize) {
     (number(fields.next()), number(fields.next()))
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn hunk_headers_appear_only_in_patch_not_navigation() {
-        let (html, ids) = super::render(
-            "line-shift",
-            "line 3: 0\nline 15: 4\n",
-            "line 4: 0\nline 16: 4\n",
-        )
-        .unwrap();
-        assert!(!html.contains("patch-nav"));
-        assert!(!html.contains("Change 1"));
-        assert!(html.contains("@@"));
-        assert_eq!(html.matches("class=\"patch-hunk\"").count(), ids.len());
-    }
-}
-
 /// Adjacent changed-line excerpts from the already escaped exact patch producer.
 pub(super) fn split_view(patch: &str) -> String {
     let body = patch
@@ -131,4 +114,21 @@ pub(super) fn equal_view(escaped_code: &str) -> String {
     format!(
         "<p class=\"payload-note\">No textual changes; the complete unchanged payload is shown below. Resource moves retain their before/after paths in the title.</p><div class=\"text-preview\"><div><h3>4.34 baseline</h3><pre><code>{escaped_code}</code></pre></div><div><h3>4.35 candidate</h3><pre><code>{escaped_code}</code></pre></div></div>"
     )
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn hunk_headers_appear_only_in_patch_not_navigation() {
+        let (html, ids) = super::render(
+            "line-shift",
+            "line 3: 0\nline 15: 4\n",
+            "line 4: 0\nline 16: 4\n",
+        )
+        .unwrap();
+        assert!(!html.contains("patch-nav"));
+        assert!(!html.contains("Change 1"));
+        assert!(html.contains("@@"));
+        assert_eq!(html.matches("class=\"patch-hunk\"").count(), ids.len());
+    }
 }

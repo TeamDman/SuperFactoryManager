@@ -155,7 +155,7 @@ mod tests {
     fn real_test_barrel_constructor_prologue_keeps_exact_positions() {
         // Exact constructor body from the released 26.1.2 oracle, wrapped only
         // with the original class name and its constructor signature.
-        let source = r#"class TestBarrelTankContainerMenu {
+        let source = r"class TestBarrelTankContainerMenu {
     public TestBarrelTankContainerMenu(
             int containerId,
             Inventory inventory,
@@ -169,7 +169,7 @@ mod tests {
                 tank.getResource(0).toStack(tank.getAmountAsInt(0))
         );
     }
-}"#;
+}";
         let original = parser().parse(source, None).unwrap();
         assert!(original.root_node().has_error());
         let result = adapted(source).unwrap().unwrap();

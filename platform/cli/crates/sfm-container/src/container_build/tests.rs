@@ -7,6 +7,7 @@ use crate::jar_build::hash::ContentHash;
 use crate::jar_build::hash::ContentHashAlgorithm;
 use crate::source_projection::provenance::sha256;
 use std::collections::BTreeMap;
+use std::env;
 use std::fs;
 use std::path::Path;
 use std::path::PathBuf;
@@ -57,9 +58,9 @@ pub(super) fn report() -> ContextManifest {
 #[test]
 fn offline_platform_tag_and_budget_are_checked_before_effects() {
     let mut request = request();
-    assert!(request.validate().is_ok());
+    request.validate().unwrap();
     request.offline = false;
-    assert!(request.validate().is_ok());
+    request.validate().unwrap();
     request.offline = true;
     request.platform = "windows/amd64".into();
     assert!(request.validate().is_err());
@@ -222,7 +223,7 @@ fn backend_refuses_incomplete_or_tampered_context_and_unlisted_files() {
         facet_json::to_string_pretty(&report).unwrap(),
     )
     .unwrap();
-    assert!(backend::verify_context(stage.path(), &report).is_ok());
+    backend::verify_context(stage.path(), &report).unwrap();
     fs::write(stage.path().join("accounts.json"), b"secret").unwrap();
     assert!(backend::verify_context(stage.path(), &report).is_err());
     fs::remove_file(stage.path().join("accounts.json")).unwrap();
@@ -323,8 +324,8 @@ fn snapshot_uses_checked_catalog_receipt_without_obsolete_owner_manifest() {
 #[test]
 #[ignore = "requires an explicitly selected local Podman pipe and cached reviewed graphics image"]
 fn native_api_bounded_offline_isolation_probe() {
-    let endpoint = std::env::var_os("SFM_CONTAINER_ENGINE_PROBE")
-        .expect("explicit local pipe/socket required");
+    let endpoint =
+        env::var_os("SFM_CONTAINER_ENGINE_PROBE").expect("explicit local pipe/socket required");
     let stage = tempfile::tempdir().unwrap();
     let recipe = br#"FROM localhost/sfm-graphics@sha256:9f7f1c4b8cbb7452c3fa5bb30822ee112f6ea446e2f391e7e45ee20b13217b84
 SHELL ["/usr/bin/setpriv", "--no-new-privs", "/bin/sh", "-c"]
@@ -443,7 +444,7 @@ fn content_reuse_hashes_objects_and_rejects_shared_link_tampering() {
     );
     assert!(!stage.join("third").exists());
 }
-fn workspace_fixture(root: &std::path::Path) -> std::path::PathBuf {
+fn workspace_fixture(root: &Path) -> PathBuf {
     let workspace = root.join("platform/cli");
     fs::create_dir_all(&workspace).unwrap();
     fs::write(

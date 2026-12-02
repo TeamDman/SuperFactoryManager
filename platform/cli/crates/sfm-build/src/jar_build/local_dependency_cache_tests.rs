@@ -5,13 +5,18 @@ use crate::artifact_lock::ArtifactLockWaitPolicy;
 use crate::jar_build::neoform_cache_maintenance::NEOFORM_CACHE_DIRECTORY;
 use crate::jar_build::neoform_cache_maintenance::doctor_neoform_cache;
 use crate::jar_build::neoform_cache_maintenance::invalidate_neoform_cache;
+use crate::source_projection::provenance::sha256;
+use std::process::Command;
+use std::result;
+use std::slice;
 use std::sync::mpsc;
+use std::thread;
 use std::time::Duration;
 
 fn fixture_cache() -> Result<(tempfile::TempDir, LocalDependencyCache)> {
     let fixture = tempfile::tempdir()?;
     let cache = LocalDependencyCache::begin(
-        &Default::default(),
+        &MinecraftToolchainEnvironment::default(),
         &fixture.path().join(NEOFORM_CACHE_DIRECTORY),
         super::super::local_dependency_key::fixture_key(),
         &CancellationToken::new(),
@@ -51,7 +56,12 @@ fn historical_entries_survive_lock_edits_and_stay_retired_after_invalidation() -
         drop(cache);
         fs::rename(&destination, &old)?;
         let cancel = CancellationToken::new();
-        let cache = LocalDependencyCache::begin(&Default::default(), &root, key.clone(), &cancel)?;
+        let cache = LocalDependencyCache::begin(
+            &MinecraftToolchainEnvironment::default(),
+            &root,
+            key.clone(),
+            &cancel,
+        )?;
         let (found, selected, files, dirs) = cache
             .read_entry(&cancel)?
             .expect("migrated historical entry");
@@ -65,7 +75,12 @@ fn historical_entries_survive_lock_edits_and_stay_retired_after_invalidation() -
             &key.directory_name(),
             &cancel
         )?);
-        let cache = LocalDependencyCache::begin(&Default::default(), &root, key, &cancel)?;
+        let cache = LocalDependencyCache::begin(
+            &MinecraftToolchainEnvironment::default(),
+            &root,
+            key,
+            &cancel,
+        )?;
         assert!(cache.read_entry(&cancel)?.is_none());
         assert_eq!(fs::read(selected.join("classes.jar"))?, b"classes");
     }
@@ -106,9 +121,14 @@ fn bulk_migration_keeps_all_producer_variants_readable_and_does_not_rebuild() ->
         )?;
     }
     assert_eq!(migrate_neoform_cache(fixture.path(), &cancel)?.len(), 2);
-    assert!(migrate_neoform_cache(fixture.path(), &cancel)?.is_empty());
+    assert_eq!(migrate_neoform_cache(fixture.path(), &cancel)?.len(), 0);
     for (index, key) in keys.iter().enumerate() {
-        let cache = LocalDependencyCache::begin(&Default::default(), &root, key.clone(), &cancel)?;
+        let cache = LocalDependencyCache::begin(
+            &MinecraftToolchainEnvironment::default(),
+            &root,
+            key.clone(),
+            &cancel,
+        )?;
         let (_, selected, _, _) = cache
             .read_entry(&cancel)?
             .expect("matching archived producer");
@@ -126,7 +146,12 @@ fn bulk_migration_keeps_all_producer_variants_readable_and_does_not_rebuild() ->
         &keys[0].directory_name(),
         &cancel
     )?);
-    let cache = LocalDependencyCache::begin(&Default::default(), &root, keys[0].clone(), &cancel)?;
+    let cache = LocalDependencyCache::begin(
+        &MinecraftToolchainEnvironment::default(),
+        &root,
+        keys[0].clone(),
+        &cancel,
+    )?;
     assert!(cache.read_entry(&cancel)?.is_none());
     Ok(())
 }
@@ -158,22 +183,18 @@ fn canonical_dependency_entry_retains_leaf_and_ancestor_protection() -> Result<(
     assert_eq!(selected, entry);
     assert_eq!(manifest.key, cache.key.directory_name());
     assert_eq!(fs::read(entry.join("manifest.json"))?, raw_manifest);
-    assert!(
-        OpenOptions::new()
-            .write(true)
-            .open(entry.join("classes.jar"))
-            .is_err()
-    );
+    OpenOptions::new()
+        .write(true)
+        .open(entry.join("classes.jar"))
+        .unwrap_err();
     assert!(fs::rename(&entry, cache.directory.join("entry-moved")).is_err());
     assert_eq!(fs::read(entry.join("classes.jar"))?, b"classes");
     drop(files);
     drop(directories);
-    assert!(
-        OpenOptions::new()
-            .write(true)
-            .open(entry.join("classes.jar"))
-            .is_ok()
-    );
+    OpenOptions::new()
+        .write(true)
+        .open(entry.join("classes.jar"))
+        .unwrap();
     drop(cache);
     drop(fixture);
     Ok(())
@@ -188,10 +209,10 @@ fn doctor_detects_same_length_corruption_while_ordinary_lookup_trusts_publicatio
     let directory = cache.directory.clone();
     fs::write(entry.join("classes.jar"), b"clazzez")?;
     assert!(cache.read_entry(&CancellationToken::new())?.is_some());
-    assert!(
+    drop(
         cache
             .read_entry_with_integrity(&CancellationToken::new(), true)
-            .is_err()
+            .unwrap_err(),
     );
     assert_eq!(fs::read(entry.join("classes.jar"))?, b"clazzez");
     assert_eq!(fs::read(entry.join("sources.jar"))?, b"sources");
@@ -199,13 +220,13 @@ fn doctor_detects_same_length_corruption_while_ordinary_lookup_trusts_publicatio
     assert_eq!(fs::read(cache.directory.join("current.json"))?, pointer);
     drop(cache);
     let cancel = CancellationToken::new();
-    assert!(doctor_neoform_cache(fixture.path(), Some(&key), &cancel).is_err());
+    drop(doctor_neoform_cache(fixture.path(), Some(&key), &cancel).unwrap_err());
     fs::write(entry.join("classes.jar"), b"classes")?;
     assert_eq!(
         doctor_neoform_cache(fixture.path(), None, &cancel)?,
-        [key.clone()]
+        slice::from_ref(&key)
     );
-    assert!(invalidate_neoform_cache(fixture.path(), "../outside", &cancel).is_err());
+    drop(invalidate_neoform_cache(fixture.path(), "../outside", &cancel).unwrap_err());
     assert!(invalidate_neoform_cache(fixture.path(), &key, &cancel)?);
     assert!(!invalidate_neoform_cache(fixture.path(), &key, &cancel)?);
     assert!(!directory.join("current.json").exists());
@@ -220,7 +241,7 @@ fn malformed_dependency_manifest_is_rejected_and_preserved() -> Result<()> {
     let (entry, _) = seed_entry(&cache, "entry-malformed")?;
     let malformed = b"{\"schema\":\"sfm:unadmitted_manifest@1\"}";
     fs::write(entry.join("manifest.json"), malformed)?;
-    assert!(cache.read_entry(&CancellationToken::new()).is_err());
+    drop(cache.read_entry(&CancellationToken::new()).unwrap_err());
     assert_eq!(fs::read(entry.join("manifest.json"))?, malformed);
     assert_eq!(fs::read(entry.join("classes.jar"))?, b"classes");
     drop(cache);
@@ -248,7 +269,7 @@ fn dependency_pointer_cannot_select_traversal_or_absolute_paths() -> Result<()> 
             cache.directory.join("current.json"),
             facet_json::to_string(&name.to_owned())?,
         )?;
-        assert!(cache.read_entry(&CancellationToken::new()).is_err());
+        drop(cache.read_entry(&CancellationToken::new()).unwrap_err());
         assert_eq!(fs::read(&sentinel)?, b"preserved outside cache");
     }
     drop(cache);
@@ -266,7 +287,7 @@ fn orphan_partial_dependency_entry_does_not_become_a_hit() -> Result<()> {
     assert_eq!(fs::read(partial.join("classes.jar"))?, b"unfinished output");
     // Even an explicit pointer cannot turn the missing committed receipt into a hit.
     fs::write(cache.directory.join("current.json"), "\"entry-orphan\"")?;
-    assert!(cache.read_entry(&CancellationToken::new()).is_err());
+    drop(cache.read_entry(&CancellationToken::new()).unwrap_err());
     assert_eq!(fs::read(partial.join("classes.jar"))?, b"unfinished output");
     drop(cache);
     drop(fixture);
@@ -281,7 +302,7 @@ fn dependency_producer_lock_is_per_key_and_releases_before_consumption_lifetime(
     let other_key = super::super::local_dependency_key::fixture_key_with_transformer(None);
     assert_ne!(other_key.digest(), first.key.digest());
     let other = LocalDependencyCache::begin(
-        &Default::default(),
+        &MinecraftToolchainEnvironment::default(),
         first.directory.parent().unwrap(),
         other_key,
         &CancellationToken::new(),
@@ -307,7 +328,7 @@ fn dependency_producer_wait_is_cancellable_with_a_bounded_lock_policy() -> Resul
         .with_max_wait(Duration::from_secs(2))
         .with_cancellation(worker_cancel);
     let (entered, receiving) = mpsc::sync_channel(1);
-    let worker = std::thread::spawn(move || {
+    let worker = thread::spawn(move || {
         entered.send(()).unwrap();
         ArtifactLock::acquire_with_policy(&producer_path, "same-key cancelled waiter", &policy)
             .map(drop)
@@ -320,7 +341,7 @@ fn dependency_producer_wait_is_cancellable_with_a_bounded_lock_policy() -> Resul
     cancel.request_cancel("dependency-cache fixture cancellation");
     let outcome = worker
         .join()
-        .map_err(|_| eyre::eyre!("Lock waiter panicked"))?;
+        .map_err(|payload| eyre::eyre!("Lock waiter panicked: {payload:?}"))?;
     assert!(
         outcome
             .unwrap_err()
@@ -341,7 +362,7 @@ fn cancelled_dependency_admission_creates_no_cache_root() -> Result<()> {
     cancellation.request_cancel("cancelled before cache admission");
     assert!(
         LocalDependencyCache::begin(
-            &Default::default(),
+            &MinecraftToolchainEnvironment::default(),
             &root,
             super::super::local_dependency_key::fixture_key(),
             &cancellation,
@@ -403,11 +424,15 @@ fn dependency_pointer_refuses_existing_hardlink_and_preserves_its_target() -> Re
     // Install the hostile pre-existing alias before the strong ancestry
     // lease. Creating a new hardlink under that lease is itself forbidden.
     fs::hard_link(&evidence, &pointer)?;
-    let cache =
-        LocalDependencyCache::begin(&Default::default(), &root, key, &CancellationToken::new())?;
+    let cache = LocalDependencyCache::begin(
+        &MinecraftToolchainEnvironment::default(),
+        &root,
+        key,
+        &CancellationToken::new(),
+    )?;
     let entry = cache.directory.join("entry-complete");
     fs::create_dir(&entry)?;
-    assert!(cache.read_entry(&CancellationToken::new()).is_err());
+    drop(cache.read_entry(&CancellationToken::new()).unwrap_err());
     assert!(
         cache
             .commit_pointer(&entry, &CancellationToken::new())
@@ -433,7 +458,7 @@ fn copying_unsealed_or_cancelled_dependency_output_never_publishes_it() -> Resul
             &source,
             &copied,
             7,
-            &crate::source_projection::provenance::sha256(b"foreign"),
+            &sha256(b"foreign"),
             &CancellationToken::new()
         )
         .is_err()
@@ -447,7 +472,7 @@ fn copying_unsealed_or_cancelled_dependency_output_never_publishes_it() -> Resul
             &source,
             &entry.join("cancelled.jar"),
             7,
-            &crate::source_projection::provenance::sha256(b"classes"),
+            &sha256(b"classes"),
             &cancellation
         )
         .is_err()
@@ -473,10 +498,14 @@ fn same_key_waiter_rechecks_committed_pair_before_producing() -> Result<()> {
     let (finished, completion) = mpsc::sync_channel(1);
     let cancellation = CancellationToken::new();
     let waiter_cancel = cancellation.clone();
-    let waiter = std::thread::spawn(move || -> Result<()> {
+    let waiter = thread::spawn(move || -> Result<()> {
         entered.send(())?;
-        let mut cache =
-            LocalDependencyCache::begin(&Default::default(), &root, key, &waiter_cancel)?;
+        let mut cache = LocalDependencyCache::begin(
+            &MinecraftToolchainEnvironment::default(),
+            &root,
+            key,
+            &waiter_cancel,
+        )?;
         if cache.read_entry(&CancellationToken::new())?.is_none() {
             waiter_count.fetch_add(1, Ordering::SeqCst);
             seed_entry(&cache, "entry-duplicate")?;
@@ -496,7 +525,7 @@ fn same_key_waiter_rechecks_committed_pair_before_producing() -> Result<()> {
     }
     waiter
         .join()
-        .map_err(|_| eyre::eyre!("Same-key waiter panicked"))??;
+        .map_err(|payload| eyre::eyre!("Same-key waiter panicked: {payload:?}"))??;
     assert!(
         completed,
         "Same-key waiter did not observe the committed entry within its bound"
@@ -548,7 +577,7 @@ fn dependency_entry_junction_cannot_supply_or_receive_cache_bytes() -> Result<()
     let sentinel = outside.path().join("classes.jar");
     fs::write(&sentinel, b"outside evidence")?;
     let link = cache.directory.join("entry-junction");
-    let created = std::process::Command::new("cmd.exe")
+    let created = Command::new("cmd.exe")
         .args(["/d", "/c", "mklink", "/J"])
         .arg(&link)
         .arg(outside.path())
@@ -567,7 +596,7 @@ fn dependency_entry_junction_cannot_supply_or_receive_cache_bytes() -> Result<()
         "Fixture junction escaped its selected temporary owner"
     );
     fs::remove_dir(&link)?;
-    assert!(read.is_err());
+    drop(read.unwrap_err());
     assert!(publish.is_err());
     assert_eq!(fs::read(&sentinel)?, b"outside evidence");
     assert_eq!(fs::read_dir(outside.path())?.count(), 1);
@@ -583,13 +612,13 @@ fn dependency_pointer_torn_head_recovery_keeps_immutable_entries() -> Result<()>
     let target = cache.directory.join("current.json");
     // Model a process dying between truncation and completion under its lock.
     fs::write(&target, b"\"entry-")?;
-    assert!(cache.read_entry(&CancellationToken::new()).is_err());
+    drop(cache.read_entry(&CancellationToken::new()).unwrap_err());
     cache.commit_pointer(&entry, &CancellationToken::new())?;
     assert!(cache.read_entry(&CancellationToken::new())?.is_some());
     assert_eq!(fs::read(entry.join("classes.jar"))?, b"classes");
     assert!(
         fs::read_dir(&cache.directory)?
-            .filter_map(std::result::Result::ok)
+            .filter_map(result::Result::ok)
             .any(|file| file
                 .file_name()
                 .to_string_lossy()
@@ -632,7 +661,7 @@ fn dependency_pointer_publication_after_producer_release_is_rejected_before_effe
     assert!(!cache.directory.join("current.json").exists());
     assert!(
         !fs::read_dir(&cache.directory)?
-            .filter_map(std::result::Result::ok)
+            .filter_map(result::Result::ok)
             .any(|file| file
                 .file_name()
                 .to_string_lossy()

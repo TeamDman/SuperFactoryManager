@@ -233,7 +233,7 @@ mod tests {
         let barrier = Arc::new(Barrier::new(2));
         let threads = ["first", "second"].map(|name| {
             let root = temporary.path().join(name);
-            let barrier = barrier.clone();
+            let barrier = Arc::clone(&barrier);
             thread::spawn(move || -> Result<()> {
                 let app_home = AppHome(root.join("settings"));
                 let cache_home = CacheHome(root.join("cache"));
@@ -282,7 +282,7 @@ mod tests {
         )?;
         assert!(!config.exists());
         // Repair must not perform another selection within the same invocation.
-        assert!(homes.cache_home().is_err());
+        drop(homes.cache_home().unwrap_err());
         let error = homes.explain_cache_error(CacheHomeRequired.into());
         assert!(format!("{error:#}").contains("fixture cache is invalid"));
         let unrelated = homes.explain_cache_error(eyre!("unrelated failure"));

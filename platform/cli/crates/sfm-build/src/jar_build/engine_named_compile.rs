@@ -410,7 +410,10 @@ pub fn select_named_pinned_sdk(
 
 #[cfg(all(test, windows))]
 mod named_pinned_sdk_selection_tests {
+    use crate::jar_build::JavaTrustConfig;
     use super::*;
+    use crate::jdk::select_jdk_source;
+    use crate::toolchain_lockfile_schema;
 
     #[test]
     fn changed_lock_pin_and_wrong_root_fail_before_reuse() -> eyre::Result<()> {
@@ -429,10 +432,10 @@ mod named_pinned_sdk_selection_tests {
         let lockfile = source.join("sfm-toolchain.lock.json");
         let input = include_str!("../../../../tests/fixtures/sample-v4-sfm-toolchain.lock.json");
         fs::write(&lockfile, input)?;
-        let pins = crate::toolchain_lockfile_schema::read_jdk_pins(input)?
+        let pins = toolchain_lockfile_schema::read_jdk_pins(input)?
             .ok_or_else(|| eyre::eyre!("SDK fixture has no pins"))?;
         let crate::jdk::JdkSource::Pinned { pin, artifact } =
-            crate::jdk::select_jdk_source(None, Some(&pins), 17, "windows-x64")?
+            select_jdk_source(None, Some(&pins), 17, "windows-x64")?
         else {
             eyre::bail!("SDK fixture has no Windows Java 17 pin");
         };
@@ -450,8 +453,8 @@ mod named_pinned_sdk_selection_tests {
         };
         let wrong_root = NamedCompileOptions {
             cache_home: None,
-            host: Default::default(),
-            java_trust: Default::default(),
+            host: MinecraftToolchainEnvironment::default(),
+            java_trust: JavaTrustConfig::default(),
             java_home: selected.home().to_path_buf(),
             cache_root: Some(root.join("wrong-root")),
             pinned_sdk: Some(Arc::clone(&selected)),
@@ -1345,6 +1348,7 @@ fn select_project_compile_grammars<'a>(
 #[cfg(test)]
 mod named_compile_wire_tests {
     use super::*;
+    use std::io;
 
     #[test]
     fn legacy_worktree_java_directory_is_not_rewritten() {
@@ -1424,8 +1428,8 @@ mod named_compile_wire_tests {
         let path = directory.path().join("version.json");
         fs::write(&path, b"bounded bytes")?;
         assert_eq!(read_named_authenticated_file(&path, 13)?, b"bounded bytes");
-        assert!(read_named_authenticated_file(&path, 12).is_err());
-        assert!(read_named_authenticated_file(&path, u64::MAX).is_err());
+        drop(read_named_authenticated_file(&path, 12).unwrap_err());
+        drop(read_named_authenticated_file(&path, u64::MAX).unwrap_err());
         Ok(())
     }
 
@@ -1447,12 +1451,12 @@ mod named_compile_wire_tests {
             select_project_compile_grammars(complete.iter().copied())?,
             complete
         );
-        assert!(select_project_compile_grammars(baseline.iter().take(2).copied()).is_err());
+        drop(select_project_compile_grammars(baseline.iter().take(2).copied()).unwrap_err());
         complete.pop();
-        assert!(select_project_compile_grammars(complete).is_err());
+        drop(select_project_compile_grammars(complete).unwrap_err());
         let mut unexpected = baseline.to_vec();
         unexpected.push("src/main/antlr/new/Unreviewed.g4");
-        assert!(select_project_compile_grammars(unexpected).is_err());
+        drop(select_project_compile_grammars(unexpected).unwrap_err());
         Ok(())
     }
 
@@ -1468,8 +1472,7 @@ mod named_compile_wire_tests {
             fs::write(&path, bytes)?;
             fs::write(&bad_sibling, b"prior recovery")?;
             let expected = ContentHash::from_bytes(b"expected!", algorithm);
-            assert!(
-                acquire_named_frozen_download(
+            drop(acquire_named_frozen_download(
                     None,
                     &token,
                     &client,
@@ -1479,14 +1482,12 @@ mod named_compile_wire_tests {
                     64,
                     Some(9),
                     || { eyre::bail!("fixture forbids missing-file acquisition effects"); },
-                )
-                .is_err()
-            );
+                ).unwrap_err());
             assert_eq!(fs::read(&path)?, bytes);
             assert_eq!(fs::read(&bad_sibling)?, b"prior recovery");
             let files = fs::read_dir(directory.path())?
                 .map(|entry| entry.map(|item| item.path()))
-                .collect::<std::io::Result<Vec<_>>>()?;
+                .collect::<io::Result<Vec<_>>>()?;
             assert!(
                 files
                     .iter()

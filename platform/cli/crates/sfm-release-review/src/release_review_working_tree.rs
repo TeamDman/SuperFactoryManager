@@ -735,6 +735,17 @@ fn validate_windows_aliases(paths: &BTreeSet<String>) -> eyre::Result<()> {
 #[cfg(windows)]
 mod tests {
     use super::*;
+    use crate::git_fixture;
+    use crate::release_review_v1::WORKING_TREE_SCHEMA;
+    use crate::release_review_v1::parse;
+    use crate::release_review_v1::query;
+    use crate::release_review_v1::to_canonical_json;
+    use crate::release_review_working_tree_materialize::materialize;
+    use crate::release_review_working_tree_materialize::materialize_observation;
+    use gix::index::entry::Flags;
+    use gix::index::entry::Mode;
+    use gix::index::write::Options as IndexWriteOptions;
+    use std::fs;
     use std::process::Command;
 
     fn git(root: &Path, args: &[&str]) -> Vec<u8> {
@@ -762,17 +773,17 @@ mod tests {
     fn fixture() -> (tempfile::TempDir, WorkingTreeReviewConfig) {
         let root = tempfile::tempdir().unwrap();
         gix::init(root.path()).unwrap();
-        std::fs::create_dir(root.path().join("src")).unwrap();
+        fs::create_dir(root.path().join("src")).unwrap();
         for (name, text) in [
             ("A.java", "class A { int old; }\n"),
             ("Keep.java", "class Keep {}\n"),
             ("Removed.java", "class Removed {}\n"),
         ] {
-            std::fs::write(root.path().join("src").join(name), text).unwrap();
+            fs::write(root.path().join("src").join(name), text).unwrap();
         }
-        std::fs::write(root.path().join(".gitignore"), "src/ignored.txt\n").unwrap();
-        crate::git_fixture::stage(root.path(), ".");
-        crate::git_fixture::commit(root.path(), "capture fixture baseline");
+        fs::write(root.path().join(".gitignore"), "src/ignored.txt\n").unwrap();
+        git_fixture::stage(root.path(), ".");
+        git_fixture::commit(root.path(), "capture fixture baseline");
         let config = WorkingTreeReviewConfig {
             repository_root: root.path().to_owned(),
             lane_id: "1.19.2".into(),
@@ -801,11 +812,11 @@ mod tests {
                 );
                 assert_eq!(
                     resolve(&budget, &repo, revision, kind).unwrap(),
-                    std::str::from_utf8(&expected).unwrap().trim()
+                    from_utf8(&expected).unwrap().trim()
                 );
             }
         }
-        let expired = CaptureBudget::with_timeout(&cancellation, std::time::Duration::ZERO);
+        let expired = CaptureBudget::with_timeout(&cancellation, Duration::ZERO);
         assert!(
             resolve(&expired, &repo, "HEAD", "commit")
                 .unwrap_err()
@@ -816,25 +827,9 @@ mod tests {
 
     #[test]
     fn captured_files_use_disk_not_index_and_preserve_git_and_source_bytes() {
-        let (root, config) = fixture();
-        std::fs::write(root.path().join("src/A.java"), "class A { int staged; }\n").unwrap();
-        crate::git_fixture::stage(root.path(), "src/A.java");
-        std::fs::write(
-            root.path().join("src/A.java"),
-            "class A { int finalDisk; }\n",
-        )
-        .unwrap();
-        std::fs::remove_file(root.path().join("src/Removed.java")).unwrap();
-        std::fs::write(
-            root.path().join("src/New.java"),
-            "class New { String café; }\n",
-        )
-        .unwrap();
-        std::fs::write(root.path().join("src/Raw.bin"), [0, 1, 2]).unwrap();
-        std::fs::write(root.path().join("src/ignored.txt"), "ignored sentinel").unwrap();
-        std::fs::write(root.path().join("src/.env"), "secret sentinel").unwrap();
-        let index_before = std::fs::read(root.path().join(".git/index")).unwrap();
-        let head_before = crate::git_fixture::head(root.path());
+        let (root, config) = working_tree_with_staged_and_unstaged_changes();
+        let index_before = fs::read(root.path().join(".git/index")).unwrap();
+        let head_before = git_fixture::head(root.path());
         let captured = capture(&config, &CancellationToken::new()).unwrap();
         assert_eq!(
             captured.after_text["src/A.java"],
@@ -872,21 +867,19 @@ mod tests {
                 .iter()
                 .any(|entry| entry.path == "src/Raw.bin" && entry.materialization == "binary")
         );
-        assert!(
-            !captured
-                .capture
-                .entries
-                .iter()
-                .any(|entry| entry.path.ends_with(".env") || entry.path.ends_with("ignored.txt"))
-        );
+        assert!(!captured.capture.entries.iter().any(|entry| matches!(
+            entry.path.rsplit_once('.'),
+            Some((_, "env"))
+        )
+            || entry.path.ends_with("ignored.txt")));
         assert!(captured.capture.excluded_paths.contains(&"src/.env".into()));
         assert_eq!(
             index_before,
-            std::fs::read(root.path().join(".git/index")).unwrap()
+            fs::read(root.path().join(".git/index")).unwrap()
         );
-        assert_eq!(head_before, crate::git_fixture::head(root.path()));
+        assert_eq!(head_before, git_fixture::head(root.path()));
         assert_eq!(
-            std::fs::read_to_string(root.path().join("src/A.java")).unwrap(),
+            fs::read_to_string(root.path().join("src/A.java")).unwrap(),
             captured.after_text["src/A.java"]
         );
         assert!(!root.path().join("review.sfm-review.json").exists());
@@ -898,16 +891,16 @@ mod tests {
                 .0,
             "dirty tracked and untracked bytes are current when they match the capture"
         );
-        std::fs::write(root.path().join("outside.txt"), "not in scope").unwrap();
-        crate::git_fixture::stage(root.path(), "outside.txt");
-        crate::git_fixture::commit(root.path(), "outside scope");
+        fs::write(root.path().join("outside.txt"), "not in scope").unwrap();
+        git_fixture::stage(root.path(), "outside.txt");
+        git_fixture::commit(root.path(), "outside scope");
         assert!(
             scope_matches(&config, &captured.capture, &CancellationToken::new())
                 .unwrap()
                 .0,
             "an outside-scope commit does not stale captured source bytes"
         );
-        std::fs::write(root.path().join("src/A.java"), "changed later").unwrap();
+        fs::write(root.path().join("src/A.java"), "changed later").unwrap();
         assert!(
             !scope_matches(&config, &captured.capture, &CancellationToken::new())
                 .unwrap()
@@ -924,15 +917,20 @@ mod tests {
                 .capture
                 .id
         );
+        assert_materialized_capture(&config, captured, again);
+    }
+
+    fn assert_materialized_capture(
+        config: &WorkingTreeReviewConfig,
+        captured: WorkingTreeReviewInputs,
+        again: WorkingTreeReviewInputs,
+    ) {
         let captured_id = captured.capture.id.clone();
-        let review =
-            crate::release_review_working_tree_materialize::materialize(&config, captured).unwrap();
-        let observation =
-            crate::release_review_working_tree_materialize::materialize_observation(&config, again)
-                .unwrap();
-        assert!(observation.review_session.comments.is_empty());
-        assert!(observation.review_session.style_rules.is_empty());
-        assert!(!review.review_units.is_empty());
+        let review = materialize(config, captured).unwrap();
+        let observation = materialize_observation(config, again).unwrap();
+        assert_eq!(observation.review_session.comments.len(), 0);
+        assert_eq!(observation.review_session.style_rules.len(), 0);
+        assert_ne!(review.review_units.len(), 0);
         assert_eq!(review.review_units, observation.review_units);
         assert_eq!(review.corpus_documents, observation.corpus_documents);
         assert_eq!(
@@ -945,12 +943,12 @@ mod tests {
             format!("effective(#approved) intersect 1.19.2 {captured_id}"),
         ] {
             assert_eq!(
-                crate::release_review_v1::query(&review, &expression).unwrap(),
-                crate::release_review_v1::query(&observation, &expression).unwrap(),
+                query(&review, &expression).unwrap(),
+                query(&observation, &expression).unwrap(),
                 "synthetic comments must not determine working-tree coverage"
             );
         }
-        assert_eq!(review.schema, crate::release_review_v1::WORKING_TREE_SCHEMA);
+        assert_eq!(review.schema, WORKING_TREE_SCHEMA);
         assert_eq!(
             review.review_session.revision_lanes[0].after.id,
             captured_id
@@ -982,7 +980,7 @@ mod tests {
             "materialization may not reread newer disk contents"
         );
         assert!(
-            crate::release_review_v1::query(
+            query(
                 &review,
                 &format!("effective(#approved) intersect 1.19.2 {captured_id}")
             )
@@ -991,34 +989,54 @@ mod tests {
             .is_empty(),
             "new captures cannot inherit approval"
         );
-        let json = crate::release_review_v1::to_canonical_json(&review).unwrap();
-        assert_eq!(crate::release_review_v1::parse(&json).unwrap(), review);
-        assert!(
-            !crate::release_review_v1::query(&review, "unsupported")
-                .unwrap()
-                .review_unit_ids
-                .is_empty()
+        let json = to_canonical_json(&review).unwrap();
+        assert_eq!(parse(&json).unwrap(), review);
+        assert_ne!(
+            query(&review, "unsupported").unwrap().review_unit_ids.len(),
+            0
         );
+    }
+
+    fn working_tree_with_staged_and_unstaged_changes()
+    -> (tempfile::TempDir, WorkingTreeReviewConfig) {
+        let (root, config) = fixture();
+        fs::write(root.path().join("src/A.java"), "class A { int staged; }\n").unwrap();
+        git_fixture::stage(root.path(), "src/A.java");
+        fs::write(
+            root.path().join("src/A.java"),
+            "class A { int finalDisk; }\n",
+        )
+        .unwrap();
+        fs::remove_file(root.path().join("src/Removed.java")).unwrap();
+        fs::write(
+            root.path().join("src/New.java"),
+            "class New { String café; }\n",
+        )
+        .unwrap();
+        fs::write(root.path().join("src/Raw.bin"), [0, 1, 2]).unwrap();
+        fs::write(root.path().join("src/ignored.txt"), "ignored sentinel").unwrap();
+        fs::write(root.path().join("src/.env"), "secret sentinel").unwrap();
+        (root, config)
     }
 
     #[test]
     fn a_changed_file_or_new_untracked_path_between_passes_refuses_capture() {
         let (root, config) = fixture();
         let result = capture_with_between_passes(&config, &CancellationToken::new(), || {
-            std::fs::write(root.path().join("src/A.java"), "concurrent edit").unwrap();
+            fs::write(root.path().join("src/A.java"), "concurrent edit").unwrap();
         });
-        assert!(result.is_err());
+        drop(result.unwrap_err());
         let result = capture_with_between_passes(&config, &CancellationToken::new(), || {
-            std::fs::write(root.path().join("src/New.java"), "new path during capture").unwrap();
+            fs::write(root.path().join("src/New.java"), "new path during capture").unwrap();
         });
-        assert!(result.is_err());
+        drop(result.unwrap_err());
         assert!(!root.path().join("review.sfm-review.json").exists());
     }
 
     #[test]
     fn tracked_only_explicit_scope_and_cancel_are_honored() {
         let (root, mut config) = fixture();
-        std::fs::write(root.path().join("src/New.java"), "new").unwrap();
+        fs::write(root.path().join("src/New.java"), "new").unwrap();
         config.include_untracked = false;
         assert!(
             !capture(&config, &CancellationToken::new())
@@ -1029,12 +1047,12 @@ mod tests {
                 .any(|e| !e.tracked)
         );
         config.scope_paths = Vec::new();
-        assert!(capture(&config, &CancellationToken::new()).is_err());
+        drop(capture(&config, &CancellationToken::new()).unwrap_err());
         config.scope_paths = vec!["../outside".into()];
-        assert!(capture(&config, &CancellationToken::new()).is_err());
+        drop(capture(&config, &CancellationToken::new()).unwrap_err());
         let cancellation = CancellationToken::new();
         cancellation.request_cancel("test cancellation");
-        assert!(capture(&config, &cancellation).is_err());
+        drop(capture(&config, &cancellation).unwrap_err());
     }
 
     #[test]
@@ -1043,17 +1061,14 @@ mod tests {
         let repo = capture_repository(root.path()).unwrap();
         let mut index = repo.open_index().unwrap();
         let pos = index
-            .entry_index_by_path_and_stage(
-                "src/A.java".into(),
-                gix::index::entry::Stage::Unconflicted,
-            )
+            .entry_index_by_path_and_stage("src/A.java".into(), Stage::Unconflicted)
             .unwrap();
         let entry = &mut index.entries_mut()[pos];
-        entry.flags |= gix::index::entry::Flags::STAGE_MASK;
-        index.write(Default::default()).unwrap();
+        entry.flags |= Flags::STAGE_MASK;
+        index.write(IndexWriteOptions::default()).unwrap();
         let err = capture(&config, &CancellationToken::new()).unwrap_err();
         assert!(err.to_string().contains("unmerged/conflicted"), "{err:#}");
-        assert!(canonical_prefixes(vec!["src/../escape".into()]).is_err());
+        drop(canonical_prefixes(vec!["src/../escape".into()]).unwrap_err());
         assert_eq!(
             canonical_prefixes(vec!["src/sub".into(), "src".into(), "src".into()]).unwrap(),
             vec!["src"]
@@ -1067,13 +1082,10 @@ mod tests {
         let mut index = repo.open_index().unwrap();
         index.remove_entries(|_, path, _| path == "src/A.java");
         index
-            .entry_mut_by_path_and_stage(
-                "src/Keep.java".into(),
-                gix::index::entry::Stage::Unconflicted,
-            )
+            .entry_mut_by_path_and_stage("src/Keep.java".into(), Stage::Unconflicted)
             .unwrap()
-            .mode = gix::index::entry::Mode::FILE_EXECUTABLE;
-        index.write(Default::default()).unwrap();
+            .mode = Mode::FILE_EXECUTABLE;
+        index.write(IndexWriteOptions::default()).unwrap();
         let input = capture(&config, &CancellationToken::new()).unwrap();
         assert_eq!(
             input
@@ -1093,8 +1105,7 @@ mod tests {
             .unwrap();
         assert!(mode.executable);
         assert_eq!(mode.materialization, "utf8");
-        let review =
-            crate::release_review_working_tree_materialize::materialize(&config, input).unwrap();
+        let review = materialize(&config, input).unwrap();
         assert!(
             review
                 .review_units
@@ -1106,7 +1117,7 @@ mod tests {
     #[test]
     fn oversized_text_has_a_limitation_and_hard_read_limit_refuses_before_reading() {
         let (root, config) = fixture();
-        std::fs::write(
+        fs::write(
             root.path().join("src/Large.txt"),
             vec![b'x'; TEXT_LIMIT + 1],
         )
@@ -1122,15 +1133,14 @@ mod tests {
                 .materialization,
             "oversized"
         );
-        let review =
-            crate::release_review_working_tree_materialize::materialize(&config, input).unwrap();
+        let review = materialize(&config, input).unwrap();
         assert!(
             review
                 .review_units
                 .iter()
                 .any(|unit| unit.path_after.as_deref() == Some("src/Large.txt"))
         );
-        std::fs::OpenOptions::new()
+        fs::OpenOptions::new()
             .write(true)
             .open(root.path().join("src/Large.txt"))
             .unwrap()

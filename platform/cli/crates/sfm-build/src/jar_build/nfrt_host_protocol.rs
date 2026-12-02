@@ -177,6 +177,7 @@ impl NfrtHostProtocol {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::env;
     use std::io::Cursor;
 
     #[test]
@@ -184,15 +185,15 @@ mod tests {
         let mut input = Cursor::new(b"first\nsecond\n".to_vec());
         assert_eq!(read_frame(&mut input)?, b"first\n");
         assert_eq!(read_frame(&mut input)?, b"second\n");
-        assert!(read_frame(&mut input).is_err());
+        drop(read_frame(&mut input).unwrap_err());
         let mut exact = vec![b'x'; MAX_FRAME_BYTES];
         exact.push(b'\n');
         assert_eq!(
             read_frame(&mut Cursor::new(exact))?.len(),
             MAX_FRAME_BYTES + 1
         );
-        assert!(read_frame(&mut Cursor::new(vec![b'x'; MAX_FRAME_BYTES + 1])).is_err());
-        assert!(read_frame(&mut Cursor::new(b"unterminated".to_vec())).is_err());
+        drop(read_frame(&mut Cursor::new(vec![b'x'; MAX_FRAME_BYTES + 1])).unwrap_err());
+        drop(read_frame(&mut Cursor::new(b"unterminated".to_vec())).unwrap_err());
         Ok(())
     }
 
@@ -202,9 +203,9 @@ mod tests {
         use std::io::BufReader;
         use std::process::Command;
         use std::process::Stdio;
-        let java = std::env::var_os("SFM_NFRT_HOST_TEST_JAVA")
+        let java = env::var_os("SFM_NFRT_HOST_TEST_JAVA")
             .ok_or_else(|| eyre::eyre!("Missing explicit Java test executable"))?;
-        let classpath = std::env::var_os("SFM_NFRT_HOST_TEST_CLASSPATH")
+        let classpath = env::var_os("SFM_NFRT_HOST_TEST_CLASSPATH")
             .ok_or_else(|| eyre::eyre!("Missing compiled host test classpath"))?;
         let mut command = Command::new(java);
         command
@@ -218,8 +219,8 @@ mod tests {
         #[cfg(windows)]
         {
             use std::os::windows::process::CommandExt as _;
-            command.creation_flags(0x0800_0000); // CREATE_NO_WINDOW; fixture is noninteractive.
-        }
+            command.creation_flags(0x0800_0000) // CREATE_NO_WINDOW; fixture is noninteractive.
+        };
         let mut child = command.spawn()?;
         let mut writer = child
             .stdin
@@ -285,7 +286,7 @@ mod tests {
             assert_eq!(facet_json::from_str::<NfrtHostOperation>(&json)?, operation);
         }
         for json in ["\"unknown\"", "\"Graph\"", "\"GRAPH\"", "null", "1"] {
-            assert!(facet_json::from_str::<NfrtHostOperation>(json).is_err());
+            facet_json::from_str::<NfrtHostOperation>(json).unwrap_err();
         }
         Ok(())
     }
@@ -300,7 +301,7 @@ mod tests {
             (4, NfrtHostOperation::Complete, "complete"),
         ] {
             let bytes = wire(sequence, operation);
-            let raw = std::str::from_utf8(&bytes)?;
+            let raw = from_utf8(&bytes)?;
             let request = protocol.read_request(&mut Cursor::new(bytes.as_slice()))?;
             assert_eq!(request.operation, operation);
             assert_eq!(facet_json::from_str::<NfrtHostRequest>(raw)?, request);
@@ -309,7 +310,7 @@ mod tests {
             assert_eq!(format!("{}\n", facet_json::to_string(&request)?), raw);
             let mut response = Vec::new();
             protocol.reply(&mut response, &request, "{\"accepted\":true}")?;
-            assert!(std::str::from_utf8(&response)?.contains(&operation_field));
+            assert!(from_utf8(&response)?.contains(&operation_field));
         }
         Ok(())
     }

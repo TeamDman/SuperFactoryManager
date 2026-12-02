@@ -166,7 +166,10 @@ mod tests {
         ] {
             let raw = RawGradlePropertiesDocument::parse(&text)?;
             assert_eq!(raw.properties()[key].as_str(), value);
-            assert!(raw.deserialize::<GradleDotPropertiesFileContent>().is_err());
+            drop(
+                raw.deserialize::<GradleDotPropertiesFileContent>()
+                    .unwrap_err(),
+            );
         }
         Ok(())
     }

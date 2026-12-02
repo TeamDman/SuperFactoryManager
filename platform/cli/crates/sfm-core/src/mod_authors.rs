@@ -53,6 +53,6 @@ mod tests {
 
     #[test]
     fn rejects_an_empty_credit_list() {
-        assert!(ModAuthors::new(Vec::new()).is_err());
+        drop(ModAuthors::new(Vec::new()).unwrap_err());
     }
 }

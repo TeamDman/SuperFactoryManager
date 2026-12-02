@@ -4646,9 +4646,9 @@ mod tests {
         let mut files = Vec::new();
         for (relative, source) in sources {
             let absolute_path = root.join(relative);
-            std::fs::create_dir_all(absolute_path.parent().expect("source parent"))
+            fs::create_dir_all(absolute_path.parent().expect("source parent"))
                 .expect("source directory");
-            std::fs::write(&absolute_path, source).expect("Java fixture");
+            fs::write(&absolute_path, source).expect("Java fixture");
             files.push(JavaSourceFile {
                 absolute_path,
                 root_id: "scenario".to_owned(),
@@ -5174,8 +5174,8 @@ mod tests {
         .expect("no-symbol analysis");
 
         assert_eq!(result.outcome, DefinitionAtPositionOutcome::NoSymbol);
-        assert!(result.symbols.is_empty());
-        assert!(result.definitions.is_empty());
+        assert_eq!(result.symbols.len(), 0);
+        assert_eq!(result.definitions.len(), 0);
     }
 
     #[test]
@@ -5228,7 +5228,7 @@ mod tests {
             )
             .expect("no-symbol location");
             assert_eq!(result.outcome, DefinitionAtPositionOutcome::NoSymbol);
-            assert!(result.symbols.is_empty());
+            assert_eq!(result.symbols.len(), 0);
         }
     }
 
@@ -5253,12 +5253,12 @@ mod tests {
         let directory = tempfile::tempdir().expect("source-set definition workspace");
         let main_root = directory.path().join("source-main");
         let test_root = directory.path().join("source-test");
-        std::fs::create_dir_all(main_root.join("main")).expect("main source directory");
-        std::fs::create_dir_all(test_root.join("hidden")).expect("test source directory");
+        fs::create_dir_all(main_root.join("main")).expect("main source directory");
+        fs::create_dir_all(test_root.join("hidden")).expect("test source directory");
         let main_source = "package main; import hidden.Hidden; class Consumer { Hidden value; }\n";
         let hidden_source = "package hidden; public class Hidden {}\n";
-        std::fs::write(main_root.join("main/Consumer.java"), main_source).expect("main source");
-        std::fs::write(test_root.join("hidden/Hidden.java"), hidden_source).expect("test source");
+        fs::write(main_root.join("main/Consumer.java"), main_source).expect("main source");
+        fs::write(test_root.join("hidden/Hidden.java"), hidden_source).expect("test source");
         let mut analysis_context = context(&[("main", &["main"]), ("test", &["test", "main"])]);
         analysis_context.source_roots = vec![
             JavaSourceRootOutput {

@@ -786,6 +786,7 @@ mod tests {
     use super::super::syntax::java_parse_count;
     use super::super::syntax::reset_java_parse_count;
     use super::*;
+    use std::fs;
 
     fn input(visible_source_sets: &[String]) -> JavaFileFactsInput<'_> {
         JavaFileFactsInput {
@@ -937,7 +938,7 @@ mod tests {
     fn java_file_facts_path_entry_reads_and_parses_one_source() {
         let directory = tempfile::tempdir().expect("temporary source directory");
         let path = directory.path().join("A.java");
-        std::fs::write(&path, "package p; class A { String value; }")
+        fs::write(&path, "package p; class A { String value; }")
             .expect("temporary Java source should write");
         let file = JavaSourceFile {
             absolute_path: path,

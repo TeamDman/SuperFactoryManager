@@ -488,13 +488,13 @@ mod tests {
     #[test]
     fn wrong_marker_and_missing_root_fail_closed_without_creating_data() {
         let root = tempfile::tempdir().unwrap();
-        assert!(checked_existing_root(&root.path().join("missing")).is_err());
+        drop(checked_existing_root(&root.path().join("missing")).unwrap_err());
         fs::write(
             root.path().join(ROOT_MARKER),
             r#"["sfm:native_cache_root@1","wrong-target"]"#,
         )
         .unwrap();
-        assert!(checked_existing_root(root.path()).is_err());
+        drop(checked_existing_root(root.path()).unwrap_err());
     }
 
     #[test]

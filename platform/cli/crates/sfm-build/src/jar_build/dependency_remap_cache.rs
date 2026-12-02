@@ -614,7 +614,7 @@ mod selective_tests {
             },
             &|| Ok(()),
         );
-        assert!(rejected.is_err());
+        drop(rejected.unwrap_err());
         assert_eq!(calls.get(), 2);
         Ok(())
     }
@@ -629,15 +629,15 @@ mod selective_tests {
     fn verified_pair_materializes_only_the_consumed_remap() -> Result<()> {
         let root = tempfile::tempdir()?;
         let producer = fixture_dir(&root.path().join("producer"))?;
-        let produced = vec![
+        let output_payloads = vec![
             ("specialsource.jar", producer.join("specialsource.jar")),
             ("remapped.jar", producer.join("remapped.jar")),
         ];
-        write(&produced[0].1, b"intermediate-only")?;
-        write(&produced[1].1, b"compiled-consumer")?;
+        write(&output_payloads[0].1, b"intermediate-only")?;
+        write(&output_payloads[1].1, b"compiled-consumer")?;
         let key = fixture_dir(&root.path().join("key"))?;
         let entry =
-            forge_preparation_cache::publish_entry(&key, "pair-fixture", &produced, || Ok(()))?
+            forge_preparation_cache::publish_entry(&key, "pair-fixture", &output_payloads, || Ok(()))?
                 .ok_or_else(|| eyre::eyre!("fixture pair publication unavailable"))?;
         let project = fixture_dir(&root.path().join("project"))?;
         let destinations = vec![
@@ -689,12 +689,12 @@ mod selective_tests {
         let root = tempfile::tempdir()?;
         let producer = fixture_dir(&root.path().join("producer"))?;
         let project = fixture_dir(&root.path().join("project"))?;
-        let produced = vec![
+        let output_payloads = vec![
             ("specialsource.jar", producer.join("specialsource.jar")),
             ("remapped.jar", producer.join("remapped.jar")),
         ];
-        write(&produced[0].1, b"intermediate-only")?;
-        write(&produced[1].1, b"compiled-consumer")?;
+        write(&output_payloads[0].1, b"intermediate-only")?;
+        write(&output_payloads[1].1, b"compiled-consumer")?;
         let destinations = vec![
             ("specialsource.jar", project.join("specialsource.jar")),
             ("remapped.jar", project.join("remapped.jar")),
@@ -702,7 +702,7 @@ mod selective_tests {
         assert_eq!(
             forge_preparation_cache::materialize_outputs(
                 &project,
-                &selected_consumer_outputs(&produced),
+                &selected_consumer_outputs(&output_payloads),
                 &selected_consumer_outputs(&destinations),
                 &|| Ok(()),
                 "dependency_remap.fixture_selective",

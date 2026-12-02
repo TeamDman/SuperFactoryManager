@@ -23,6 +23,8 @@ use eyre::ensure;
 use facet::Facet;
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
+#[cfg(test)]
+use std::fs;
 use std::io::Cursor;
 use std::io::Read;
 use std::iter::once;
@@ -260,7 +262,7 @@ impl PreparedNfrtInvocationInput {
 fn external_java_trust_is_bound_to_contract_and_rechecked() -> Result<()> {
     let root = tempfile::tempdir()?;
     let path = root.path().join("trust");
-    std::fs::write(&path, b"approved store")?;
+    fs::write(&path, b"approved store")?;
     let trust = Arc::new(super::java_trust::JavaTrust::capture(
         &path,
         &sha256(b"approved store"),
@@ -273,7 +275,7 @@ fn external_java_trust_is_bound_to_contract_and_rechecked() -> Result<()> {
         snapshots: Vec::new(),
         serialized,
         source_pin_origin: "synthetic-no-inputs",
-        host: Default::default(),
+        host: MinecraftToolchainEnvironment::default(),
         java_trust: None,
     };
     let prepared = prepared.with_java_trust(Some(trust))?;
@@ -287,15 +289,14 @@ fn external_java_trust_is_bound_to_contract_and_rechecked() -> Result<()> {
     );
     prepared.recheck_java_trust()?;
     #[cfg(windows)]
-    {
-        assert_eq!(
-            std::fs::write(&path, b"changed store")
-                .unwrap_err()
-                .raw_os_error(),
-            Some(32)
-        );
-        prepared.recheck_java_trust()?;
-    }
+    assert_eq!(
+        fs::write(&path, b"changed store")
+            .unwrap_err()
+            .raw_os_error(),
+        Some(32)
+    );
+    #[cfg(windows)]
+    prepared.recheck_java_trust()?;
     #[cfg(not(windows))]
     {
         std::fs::write(&path, b"changed store")?;
@@ -1326,26 +1327,7 @@ pub(super) mod tests {
             NfrtChildIdentitySupplement::from_development(Arc::clone(&dependencies), false)?;
         let catalog = NfrtRequestCatalog::new(Arc::clone(&dependencies));
         let original = &catalog;
-        ensure!(
-            approved_recipe_library_coordinates(
-                &supplement,
-                &["net.neoforged:mergetool:2.0.2:api".to_owned()]
-            )
-            .is_err(),
-            "partial original recipe source-library evidence accepted"
-        );
-        ensure!(
-            approved_recipe_library_coordinates(
-                &supplement,
-                &[
-                    "net.neoforged:mergetool:2.0.2:api".to_owned(),
-                    "org.jetbrains:annotations:24.1.0@jar".to_owned()
-                ]
-            )?
-            .len()
-                == 2,
-            "exact original recipe library evidence rejected"
-        );
+        assert_recipe_library_evidence(&supplement)?;
         let no_supplement = BTreeSet::new();
         let selected = select_source_library_requests(
             original,
@@ -1398,45 +1380,57 @@ pub(super) mod tests {
             selected.len() == 1 && selected[0].0 == format!("original/{known}"),
             "separate approved-library requests lost original lock identity"
         );
+        for (coordinate, supplemental, message) in [
+            (
+                "net.neoforged:mergetool:2.0.3:api".to_owned(),
+                &approved,
+                "unapproved library version accepted",
+            ),
+            (
+                "ca.weblite:java-objc-bridge:1.2".to_owned(),
+                &no_supplement,
+                "manifest path accepted another version",
+            ),
+            (
+                "ca.weblite:java-objc-bridge:1.1:api".to_owned(),
+                &no_supplement,
+                "manifest path accepted another classifier",
+            ),
+            (
+                format!("{known}@zip"),
+                &no_supplement,
+                "non-JAR suffix silently normalized",
+            ),
+        ] {
+            ensure!(
+                select_source_library_requests(original, vec![coordinate], &paths, supplemental)
+                    .is_err(),
+                "{message}"
+            );
+        }
+        Ok(())
+    }
+
+    fn assert_recipe_library_evidence(supplement: &NfrtChildIdentitySupplement) -> Result<()> {
         ensure!(
-            select_source_library_requests(
-                original,
-                vec!["net.neoforged:mergetool:2.0.3:api".to_owned()],
-                &paths,
-                &approved
+            approved_recipe_library_coordinates(
+                supplement,
+                &["net.neoforged:mergetool:2.0.2:api".to_owned()]
             )
             .is_err(),
-            "unapproved library version accepted"
+            "partial original recipe source-library evidence accepted"
         );
         ensure!(
-            select_source_library_requests(
-                original,
-                vec!["ca.weblite:java-objc-bridge:1.2".to_owned()],
-                &paths,
-                &no_supplement
-            )
-            .is_err(),
-            "manifest path accepted another version"
-        );
-        ensure!(
-            select_source_library_requests(
-                original,
-                vec!["ca.weblite:java-objc-bridge:1.1:api".to_owned()],
-                &paths,
-                &no_supplement
-            )
-            .is_err(),
-            "manifest path accepted another classifier"
-        );
-        ensure!(
-            select_source_library_requests(
-                original,
-                vec![format!("{known}@zip")],
-                &paths,
-                &no_supplement
-            )
-            .is_err(),
-            "non-JAR suffix silently normalized"
+            approved_recipe_library_coordinates(
+                supplement,
+                &[
+                    "net.neoforged:mergetool:2.0.2:api".to_owned(),
+                    "org.jetbrains:annotations:24.1.0@jar".to_owned()
+                ]
+            )?
+            .len()
+                == 2,
+            "exact original recipe library evidence rejected"
         );
         Ok(())
     }

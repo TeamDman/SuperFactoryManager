@@ -32,8 +32,11 @@ fn selected_common_toolchain_cache_dir(
 
 #[cfg(all(test, windows))]
 mod selected_common_cache_tests {
+    use reqwest::blocking::Client as BlockingClient;
+    use std::io;
     use super::*;
     use std::net::Ipv4Addr;
+    use std::net::SocketAddr;
     use std::net::TcpListener;
     use std::thread;
     use std::time::Duration;
@@ -77,35 +80,8 @@ mod selected_common_cache_tests {
         let shared = common.join("maven/org/example/fixture.jar");
         let bytes = b"one checked fixture artifact";
         let expected = ContentHash::from_bytes(bytes, ContentHashAlgorithm::Sha1);
-        let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))?;
-        let address = listener.local_addr()?;
-        listener.set_nonblocking(true)?;
-        let server = thread::spawn(move || -> eyre::Result<()> {
-            let deadline = Instant::now() + Duration::from_secs(3);
-            let mut stream = loop {
-                match listener.accept() {
-                    Ok((stream, _)) => break stream,
-                    Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
-                        eyre::ensure!(Instant::now() < deadline, "fixture HTTP accept timed out");
-                        thread::sleep(Duration::from_millis(5));
-                    }
-                    Err(error) => return Err(error.into()),
-                }
-            };
-            stream.set_nonblocking(false)?;
-            stream.set_read_timeout(Some(Duration::from_secs(3)))?;
-            stream.set_write_timeout(Some(Duration::from_secs(3)))?;
-            let mut request = [0_u8; 4096];
-            eyre::ensure!(stream.read(&mut request)? > 0, "empty fixture request");
-            write!(
-                stream,
-                "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
-                bytes.len()
-            )?;
-            stream.write_all(bytes)?;
-            Ok(())
-        });
-        let client = reqwest::blocking::Client::builder().no_proxy().build()?;
+        let (address, server) = serve_cache_fixture(bytes)?;
+        let client = BlockingClient::builder().no_proxy().build()?;
         let url = format!("http://{address}/fixture.jar");
         let first = acquire_named_frozen_download(
             Some(&owner),
@@ -146,31 +122,7 @@ mod selected_common_cache_tests {
             fs::read(other_common.join("maven/org/example/fixture.jar"))?,
             bytes
         );
-        let blocked_parent = common.join("minecraft/assets/indexes");
-        fs::write(
-            &blocked_parent,
-            b"unexpected file in place of index directory",
-        )?;
-        let blocked_index = blocked_parent.join("fixture.json");
-        assert!(
-            acquire_named_frozen_download(
-                Some(&owner),
-                &cancellation,
-                &client,
-                "http://127.0.0.1:1/no-request",
-                &blocked_index,
-                &expected,
-                bytes.len() as u64,
-                Some(bytes.len() as u64),
-                || { eyre::bail!("unsafe parent unexpectedly reached acquisition"); },
-            )
-            .is_err()
-        );
-        assert_eq!(
-            fs::read(&blocked_parent)?,
-            b"unexpected file in place of index directory"
-        );
-        assert!(!blocked_index.exists());
+        assert_unsafe_cache_parent_is_rejected(&common, &owner, &cancellation, &client, &expected, bytes.len() as u64)?;
         assert_ne!(
             owner.prepare_directory("projects/dev", &cancellation)?,
             other_owner.prepare_directory("projects/extended", &cancellation)?
@@ -180,8 +132,75 @@ mod selected_common_cache_tests {
             selected_common_toolchain_cache_dir(None, Some(&cache_home), &cancellation)?,
             common_toolchain_cache_dir(&cache_home)
         );
-        assert!(selected_common_toolchain_cache_dir(None, None, &cancellation).is_err());
+        drop(selected_common_toolchain_cache_dir(None, None, &cancellation).unwrap_err());
         Ok(())
+    }
+
+    fn assert_unsafe_cache_parent_is_rejected(
+        common: &Path,
+        owner: &native_cache_root::NativeCacheRoot,
+        cancellation: &CancellationToken,
+        client: &BlockingClient,
+        expected: &ContentHash,
+        size: u64,
+    ) -> eyre::Result<()> {
+        let blocked_parent = common.join("minecraft/assets/indexes");
+        fs::write(
+            &blocked_parent,
+            b"unexpected file in place of index directory",
+        )?;
+        let blocked_index = blocked_parent.join("fixture.json");
+        let Err(_) = acquire_named_frozen_download(
+                Some(owner),
+                cancellation,
+                client,
+                "http://127.0.0.1:1/no-request",
+                &blocked_index,
+                expected,
+                size,
+                Some(size),
+                || { eyre::bail!("unsafe parent unexpectedly reached acquisition"); },
+            ) else {
+            panic!("unsafe cache parent was accepted");
+        };
+        assert_eq!(
+            fs::read(&blocked_parent)?,
+            b"unexpected file in place of index directory"
+        );
+        assert!(!blocked_index.exists());
+        Ok(())
+    }
+
+    fn serve_cache_fixture(bytes: &'static [u8]) -> eyre::Result<(SocketAddr, thread::JoinHandle<eyre::Result<()>>)> {
+        let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))?;
+        let address = listener.local_addr()?;
+        listener.set_nonblocking(true)?;
+        let server = thread::spawn(move || -> eyre::Result<()> {
+            let deadline = Instant::now() + Duration::from_secs(3);
+            let mut stream = loop {
+                match listener.accept() {
+                    Ok((stream, _)) => break stream,
+                    Err(error) if error.kind() == io::ErrorKind::WouldBlock => {
+                        eyre::ensure!(Instant::now() < deadline, "fixture HTTP accept timed out");
+                        thread::sleep(Duration::from_millis(5));
+                    }
+                    Err(error) => return Err(error.into()),
+                }
+            };
+            stream.set_nonblocking(false)?;
+            stream.set_read_timeout(Some(Duration::from_secs(3)))?;
+            stream.set_write_timeout(Some(Duration::from_secs(3)))?;
+            let mut request = [0_u8; 4096];
+            eyre::ensure!(stream.read(&mut request)? > 0, "empty fixture request");
+            write!(
+                stream,
+                "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                bytes.len()
+            )?;
+            stream.write_all(bytes)?;
+            Ok(())
+        });
+        Ok((address, server))
     }
 }
 
@@ -2054,14 +2073,17 @@ fn isolated_project_cache_key_is_stable_and_separate() -> eyre::Result<()> {
         isolated_project_cache_key(base, Some("empty_build_2"))?
     );
     for invalid in ["", "../escape", "with space", "é"] {
-        assert!(isolated_project_cache_key(base, Some(invalid)).is_err());
+        drop(isolated_project_cache_key(base, Some(invalid)).unwrap_err());
     }
-    assert!(isolated_project_cache_key(base, Some(&"x".repeat(65))).is_err());
+    drop(isolated_project_cache_key(base, Some(&"x".repeat(65))).unwrap_err());
     Ok(())
 }
 
 #[test]
 fn per_projection_native_cache_survives_sfm_edits_and_supports_isolation() -> eyre::Result<()> {
+    use crate::source_projection::core_release_project_role_fixtures::projected_test_lock;
+    use crate::source_projection::manifestation::RenderedProjection;
+    use crate::source_projection::manifestation::manifest_selected;
     use crate::source_projection::catalog_owned_project::test_fixture::Fixture;
     use crate::source_projection::core_inputs::CORE_ROOT;
     use crate::source_projection::native_project_target::NATIVE_DEPENDENCY_PROFILE;
@@ -2071,7 +2093,7 @@ fn per_projection_native_cache_survives_sfm_edits_and_supports_isolation() -> ey
         "1.20.3",
         "sfm-toolchain.lock.json",
         "sfm-toolchain.lock.json",
-        crate::source_projection::core_release_project_role_fixtures::projected_test_lock(
+        projected_test_lock(
             "1.20.3", 4,
         ),
         false,
@@ -2100,13 +2122,13 @@ fn per_projection_native_cache_survives_sfm_edits_and_supports_isolation() -> ey
         .to_str()
         .expect("fixture path is Unicode")
         .replace('\\', "/");
-    let rendered = crate::source_projection::manifestation::RenderedProjection {
+    let rendered = RenderedProjection {
         key: key.clone(),
         root: project_root.clone(),
         artifacts: collected.artifacts().clone(),
         removed: BTreeSet::new(),
     };
-    let report = crate::source_projection::manifestation::manifest_selected(
+    let report = manifest_selected(
         &repository,
         &[rendered],
         &Some(Some(relative.clone())),
@@ -2126,6 +2148,7 @@ fn per_projection_native_cache_survives_sfm_edits_and_supports_isolation() -> ey
 #[test]
 fn per_projection_native_caches_separate_two_projections_of_the_same_minecraft_version()
 -> eyre::Result<()> {
+    use crate::source_projection::core_release_project_role_fixtures::projected_test_lock;
     use crate::source_projection::catalog_owned_project::test_fixture::Fixture;
     use crate::source_projection::core_catalog::CoreCatalog;
     use crate::source_projection::native_project_target::NATIVE_DEPENDENCY_PROFILE;
@@ -2136,7 +2159,7 @@ fn per_projection_native_caches_separate_two_projections_of_the_same_minecraft_v
         "1.20.3",
         "sfm-toolchain.lock.json",
         "sfm-toolchain.lock.json",
-        crate::source_projection::core_release_project_role_fixtures::projected_test_lock(
+        projected_test_lock(
             "1.20.3", 4,
         ),
         false,

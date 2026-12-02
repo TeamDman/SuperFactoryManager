@@ -1,12 +1,13 @@
 use super::*;
 use std::io::Cursor;
+use zip::write::SimpleFileOptions;
 
 #[test]
 fn duplicate_members_cannot_hide_in_the_zip_reader_index() {
     let mut writer = zip::ZipWriter::new(Cursor::new(Vec::new()));
     for name in ["A.class", "B.class"] {
         writer
-            .start_file(name, zip::write::SimpleFileOptions::default())
+            .start_file(name, SimpleFileOptions::default())
             .unwrap();
         writer.write_all(b"fixture").unwrap();
     }
@@ -59,7 +60,7 @@ fn imported_views_must_match_archive_identity_and_actual_member_changes() {
             .contains("contradicts")
     );
     evidence.classes[0].status = "unchanged".into();
-    assert!(check(&evidence).is_ok());
+    check(&evidence).unwrap();
     evidence.baseline_sha256 = "unrelated".into();
     assert!(
         check(&evidence)

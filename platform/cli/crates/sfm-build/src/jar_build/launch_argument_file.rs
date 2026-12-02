@@ -54,12 +54,13 @@ pub(super) fn spawn(
 #[cfg(test)]
 mod tests {
     use super::prepare;
+    use std::fs;
 
     #[test]
     fn short_argument_file_keeps_original_path() {
         let root = tempfile::tempdir().unwrap();
         let path = root.path().join("launch.java.args");
-        std::fs::write(&path, b"-version\n").unwrap();
+        fs::write(&path, b"-version\n").unwrap();
         assert!(prepare(&path).unwrap().is_none());
     }
 
@@ -72,10 +73,10 @@ mod tests {
             .join("projection with spaces".repeat(5))
             .join("native-project".repeat(8))
             .join("runGameTestPreview");
-        std::fs::create_dir_all(&dir).unwrap();
+        fs::create_dir_all(&dir).unwrap();
         let original = dir.join("launch.java.args");
         let bytes = b"-Dfixture=\"spaces and UTF-8: \xc3\xa9\"\r\n-version\r\n";
-        std::fs::write(&original, bytes).unwrap();
+        fs::write(&original, bytes).unwrap();
         let copy = prepare(&original).unwrap().expect("long path needs a copy");
         let copied_path = copy.path().to_owned();
         assert!(
@@ -86,9 +87,9 @@ mod tests {
                 .count()
                 < 260
         );
-        assert_eq!(std::fs::read(&copied_path).unwrap(), bytes);
+        assert_eq!(fs::read(&copied_path).unwrap(), bytes);
         drop(copy);
         assert!(!copied_path.exists());
-        assert_eq!(std::fs::read(original).unwrap(), bytes);
+        assert_eq!(fs::read(original).unwrap(), bytes);
     }
 }

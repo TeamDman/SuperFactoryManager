@@ -241,6 +241,7 @@ mod tests {
     use crate::branch_targets::WorktreeTarget;
     use crate::paths::CacheHome;
     use crate::toolchain_lockfile_schema::read_current;
+    use std::fs;
     use std::io::Cursor;
     use std::io::Write;
     use std::path::PathBuf;
@@ -355,7 +356,7 @@ mod tests {
             .local_path(&provider.derived_checks.tree_cache_path)
             .unwrap();
         let java = tree.join("dan200/computercraft/api/IPeripheral.java");
-        std::fs::write(&java, b"interface IPeripheral { altered }").unwrap();
+        fs::write(&java, b"interface IPeripheral { altered }").unwrap();
 
         let error = acquire_locked_maven_sources(
             &inventory,
@@ -370,7 +371,7 @@ mod tests {
                 .contains("differs from its authenticated archive")
         );
         assert_eq!(
-            std::fs::read(&java).unwrap(),
+            fs::read(&java).unwrap(),
             b"interface IPeripheral { altered }"
         );
     }

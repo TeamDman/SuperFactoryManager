@@ -258,69 +258,6 @@ fn collect_status(
         .collect())
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::git_fixture;
-    use std::fs;
-    use std::process::Command;
-
-    #[test]
-    fn native_status_matches_git_for_staged_rename_and_recreated_path() -> eyre::Result<()> {
-        let dir = tempfile::tempdir()?;
-        let root = dir.path();
-        git_fixture::init(root);
-        fs::write(root.join("before"), "rename this\n")?;
-        fs::write(root.join("removed"), "delete this\n")?;
-        git_fixture::stage(root, ".");
-        git_fixture::commit(root, "base");
-        fs::rename(root.join("before"), root.join("after"))?;
-        fs::remove_file(root.join("removed"))?;
-        git_fixture::stage(root, ".");
-        fs::write(root.join("removed"), "untracked replacement\n")?;
-        fs::write(root.join("after"), "unstaged modification\n")?;
-        let evidence = ["after".to_owned()];
-        let repo = gix::open(root)?;
-        let actual = working_tree_status(&repo, UntrackedFiles::Files, &evidence)?;
-        let oracle = Command::new("git")
-            .arg("-C")
-            .arg(root)
-            .args([
-                "status",
-                "--porcelain=v1",
-                "--find-renames",
-                "--untracked-files=all",
-                "-z",
-            ])
-            .output()?;
-        assert!(oracle.status.success());
-        assert_eq!(
-            actual,
-            parse_working_tree_status(&oracle.stdout, &evidence)?
-        );
-        assert_eq!(actual.len(), 3);
-        assert_eq!(
-            actual[0]
-                .previous_path
-                .as_ref()
-                .and_then(|p| p.utf8.as_deref()),
-            Some("before")
-        );
-        assert!(!actual[0].review_evidence_only);
-        let bounded = working_tree_status_interruptible(
-            &repo,
-            UntrackedFiles::Files,
-            &[],
-            &Arc::default(),
-            1,
-            1000,
-            false,
-        );
-        assert!(bounded.is_err());
-        Ok(())
-    }
-}
-
 /// Porcelain v1 -z has an XY prefix, an unquoted destination, then the old
 /// path for rename/copy entries. Whitespace and newlines belong to the path.
 /// # Errors
@@ -405,5 +342,68 @@ impl<'a> NulCursor<'a> {
         let end = start + relative_end;
         self.position = end + 1;
         Ok(Some(&self.bytes[start..end]))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::git_fixture;
+    use std::fs;
+    use std::process::Command;
+
+    #[test]
+    fn native_status_matches_git_for_staged_rename_and_recreated_path() -> eyre::Result<()> {
+        let dir = tempfile::tempdir()?;
+        let root = dir.path();
+        git_fixture::init(root);
+        fs::write(root.join("before"), "rename this\n")?;
+        fs::write(root.join("removed"), "delete this\n")?;
+        git_fixture::stage(root, ".");
+        git_fixture::commit(root, "base");
+        fs::rename(root.join("before"), root.join("after"))?;
+        fs::remove_file(root.join("removed"))?;
+        git_fixture::stage(root, ".");
+        fs::write(root.join("removed"), "untracked replacement\n")?;
+        fs::write(root.join("after"), "unstaged modification\n")?;
+        let evidence = ["after".to_owned()];
+        let repo = gix::open(root)?;
+        let actual = working_tree_status(&repo, UntrackedFiles::Files, &evidence)?;
+        let oracle = Command::new("git")
+            .arg("-C")
+            .arg(root)
+            .args([
+                "status",
+                "--porcelain=v1",
+                "--find-renames",
+                "--untracked-files=all",
+                "-z",
+            ])
+            .output()?;
+        assert!(oracle.status.success());
+        assert_eq!(
+            actual,
+            parse_working_tree_status(&oracle.stdout, &evidence)?
+        );
+        assert_eq!(actual.len(), 3);
+        assert_eq!(
+            actual[0]
+                .previous_path
+                .as_ref()
+                .and_then(|p| p.utf8.as_deref()),
+            Some("before")
+        );
+        assert!(!actual[0].review_evidence_only);
+        let bounded = working_tree_status_interruptible(
+            &repo,
+            UntrackedFiles::Files,
+            &[],
+            &Arc::default(),
+            1,
+            1000,
+            false,
+        );
+        drop(bounded.unwrap_err());
+        Ok(())
     }
 }

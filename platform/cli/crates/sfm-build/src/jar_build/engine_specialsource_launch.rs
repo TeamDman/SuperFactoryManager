@@ -581,6 +581,13 @@ impl ExecutionContext<'_> {
 
 #[cfg(test)]
 mod reviewed_specialsource_launch_tests {
+    use crate::file_identity::file_identity;
+    use crate::source_projection::catalog_owned_project::RECEIPT_SCHEMA;
+    use crate::source_projection::core_release_project_role_fixtures::projected_test_lock;
+    use crate::source_projection::projection_environment::ProjectionEnvironment;
+    use std::env;
+    use std::ffi::OsString;
+    use std::io;
     use super::*;
     use crate::source_projection::catalog_owned_project::CatalogOwnedProjectReceipt;
 
@@ -614,7 +621,7 @@ mod reviewed_specialsource_launch_tests {
 
         // Pure guard input only: this is not a checked project or effect permit.
         CatalogOwnedProjectReceipt {
-            schema: crate::source_projection::catalog_owned_project::RECEIPT_SCHEMA.to_owned(),
+            schema: RECEIPT_SCHEMA.to_owned(),
             scope: "synthetic-no-project-or-effects".to_owned(),
             projection_key: recipe.projection_key.to_owned(),
             environment: ProjectionEnvironment::Release,
@@ -719,7 +726,7 @@ mod reviewed_specialsource_launch_tests {
         }
         for version in ["1.19.2", "1.19.4", "1.20", "1.20.1"] {
             let bytes =
-                crate::source_projection::core_release_project_role_fixtures::projected_test_lock(
+                projected_test_lock(
                     version, 2,
                 );
             let mut reformatted = b" \n".to_vec();
@@ -731,13 +738,14 @@ mod reviewed_specialsource_launch_tests {
                 .filter(|row| row.coordinate == SPECIALSOURCE_REVIEWED_COORDINATE)
                 .collect::<Vec<_>>();
             assert_eq!(tools.len(), 1);
-            assert!(ContentHash::parse(&tools[0].hash).is_ok());
+            ContentHash::parse(&tools[0].hash).unwrap();
         }
     }
 
     #[test]
     fn reviewed_identity_refuses_each_mismatched_field_before_any_effect() {
         use crate::source_projection::projection_environment::ProjectionEnvironment;
+        use LoaderToolchainKind::{ForgeGradleForge, ForgeGradleNeoForgeGroup, NeoGradleUserdev};
 
         for key in [
             SPECIALSOURCE_RELEASE_1192_KEY,
@@ -766,130 +774,41 @@ mod reviewed_specialsource_launch_tests {
                 )
             };
             let released = recipe.recipe_id;
-            assert!(
-                validate(
+            validate(
                     &original,
                     recipe.target,
                     &LoaderToolchainKind::ForgeGradleForge,
                     released,
                     (17, 17)
-                )
-                .is_ok()
-            );
-            let mut changed = original.clone();
-            changed.projection_key = "sfm-dev/mc-1.19.4".to_owned();
-            assert!(
-                validate(
-                    &changed,
-                    recipe.target,
-                    &LoaderToolchainKind::ForgeGradleForge,
-                    released,
-                    (17, 17)
-                )
-                .is_err()
-            );
-            let mut changed = original.clone();
-            changed.environment = ProjectionEnvironment::Dev;
-            assert!(
-                validate(
-                    &changed,
-                    recipe.target,
-                    &LoaderToolchainKind::ForgeGradleForge,
-                    released,
-                    (17, 17)
-                )
-                .is_err()
-            );
-            let mut changed = original.clone();
-            changed.target_id = other_target.to_owned();
-            assert!(
-                validate(
-                    &changed,
-                    recipe.target,
-                    &LoaderToolchainKind::ForgeGradleForge,
-                    released,
-                    (17, 17)
-                )
-                .is_err()
-            );
-            let mut changed = original.clone();
-            changed.minecraft_version = other_target.to_owned();
-            assert!(
-                validate(
-                    &changed,
-                    recipe.target,
-                    &LoaderToolchainKind::ForgeGradleForge,
-                    released,
-                    (17, 17)
-                )
-                .is_err()
-            );
-            assert!(
-                validate(
-                    &original,
-                    other_target,
-                    &LoaderToolchainKind::ForgeGradleForge,
-                    released,
-                    (17, 17)
-                )
-                .is_err()
-            );
-            assert!(
-                validate(
-                    &original,
-                    recipe.target,
-                    &LoaderToolchainKind::ForgeGradleNeoForgeGroup,
-                    released,
-                    (17, 17)
-                )
-                .is_err()
-            );
-            assert!(
-                validate(
-                    &original,
-                    recipe.target,
-                    &LoaderToolchainKind::NeoGradleUserdev,
-                    released,
-                    (17, 17)
-                )
-                .is_err()
-            );
-            assert!(
-                validate(
-                    &original,
-                    recipe.target,
-                    &LoaderToolchainKind::ForgeGradleForge,
-                    "unknown-recipe",
-                    (17, 17)
-                )
-                .is_err()
-            );
-            assert!(
-                validate(
-                    &original,
-                    recipe.target,
-                    &LoaderToolchainKind::ForgeGradleForge,
-                    released,
-                    (21, 17)
-                )
-                .is_err()
-            );
-            assert!(
-                validate(
-                    &original,
-                    recipe.target,
-                    &LoaderToolchainKind::ForgeGradleForge,
-                    released,
-                    (17, 21)
-                )
-                .is_err()
-            );
+                ).unwrap();
+            let mut wrong_projection = original.clone();
+            wrong_projection.projection_key = "sfm-dev/mc-1.19.4".to_owned();
+            let mut wrong_environment = original.clone();
+            wrong_environment.environment = ProjectionEnvironment::Dev;
+            let mut wrong_target = original.clone();
+            wrong_target.target_id = other_target.to_owned();
+            let mut wrong_minecraft = original.clone();
+            wrong_minecraft.minecraft_version = other_target.to_owned();
+            for changed in [wrong_projection, wrong_environment, wrong_target, wrong_minecraft] {
+                assert!(validate(&changed, recipe.target, &LoaderToolchainKind::ForgeGradleForge, released, (17, 17)).is_err());
+            }
+
+            for (target, loader, recipe_id, sdk) in [
+                (other_target, ForgeGradleForge, released, (17, 17)),
+                (recipe.target, ForgeGradleNeoForgeGroup, released, (17, 17)),
+                (recipe.target, NeoGradleUserdev, released, (17, 17)),
+                (recipe.target, ForgeGradleForge, "unknown-recipe", (17, 17)),
+                (recipe.target, ForgeGradleForge, released, (21, 17)),
+                (recipe.target, ForgeGradleForge, released, (17, 21)),
+            ] {
+                assert!(validate(&original, target, &loader, recipe_id, sdk).is_err());
+            }
         }
     }
 
     #[test]
     fn reviewed_mapping_and_failure_context_follow_the_exact_target() {
-        let cache = std::env::temp_dir().join("synthetic-cache-no-files-opened");
+        let cache = env::temp_dir().join("synthetic-cache-no-files-opened");
         for key in [
             SPECIALSOURCE_RELEASE_1192_KEY,
             SPECIALSOURCE_RELEASE_1194_KEY,
@@ -962,7 +881,7 @@ mod reviewed_specialsource_launch_tests {
         };
         let exact = recipe.recipe_id;
         let loader = LoaderToolchainKind::ForgeGradleNeoForgeGroup;
-        assert!(validate(&ownership, "1.20.1", &loader, exact, (17, 17)).is_ok());
+        validate(&ownership, "1.20.1", &loader, exact, (17, 17)).unwrap();
         for wrong in [
             LoaderToolchainKind::ForgeGradleForge,
             LoaderToolchainKind::NeoGradleUserdev,
@@ -985,7 +904,7 @@ mod reviewed_specialsource_launch_tests {
         }
         let mut changed = ownership.clone();
         changed.environment =
-            crate::source_projection::projection_environment::ProjectionEnvironment::Dev;
+            ProjectionEnvironment::Dev;
         assert!(validate(&changed, "1.20.1", &loader, exact, (17, 17)).is_err());
         changed = ownership.clone();
         changed.projection_key = "sfm-dev/mc-1.20.1".to_owned();
@@ -1067,7 +986,7 @@ mod reviewed_specialsource_launch_tests {
         for refused in SPECIALSOURCE_JVM_OVERRIDE_NAMES {
             let error = refuse_specialsource_jvm_overrides(|name| {
                 (name == refused)
-                    .then(|| std::ffi::OsString::from("private-value-not-for-a-receipt"))
+                    .then(|| OsString::from("private-value-not-for-a-receipt"))
             })
             .unwrap_err();
             assert!(error.to_string().contains(refused));
@@ -1077,21 +996,21 @@ mod reviewed_specialsource_launch_tests {
                     .contains("private-value-not-for-a-receipt")
             );
         }
-        assert!(refuse_specialsource_jvm_overrides(|_| None).is_ok());
-        assert!(refuse_specialsource_jvm_overrides(|_| Some(std::ffi::OsString::new())).is_ok());
+        refuse_specialsource_jvm_overrides(|_| None).unwrap();
+        refuse_specialsource_jvm_overrides(|_| Some(OsString::new())).unwrap();
     }
 
     #[test]
     fn relative_paths_and_control_characters_refuse() {
-        assert!(require_specialsource_normal_absolute_path(Path::new("relative.jar")).is_err());
-        let root = std::env::temp_dir();
-        assert!(require_specialsource_normal_absolute_path(&root.join("bad\n.jar")).is_err());
-        assert!(require_specialsource_normal_absolute_path(&root.join("bad\r.jar")).is_err());
+        drop(require_specialsource_normal_absolute_path(Path::new("relative.jar")).unwrap_err());
+        let root = env::temp_dir();
+        drop(require_specialsource_normal_absolute_path(&root.join("bad\n.jar")).unwrap_err());
+        drop(require_specialsource_normal_absolute_path(&root.join("bad\r.jar")).unwrap_err());
     }
 
     #[test]
     fn fixed_arguments_keep_original_order_and_long_absolute_output() {
-        let root = std::env::temp_dir();
+        let root = env::temp_dir();
         let input = root.join("input.jar");
         let output = root.join("nested".repeat(55)).join("output.jar");
         let mapping = root.join("mapping.tsrg");
@@ -1114,13 +1033,8 @@ mod reviewed_specialsource_launch_tests {
     #[cfg(windows)]
     #[test]
     fn verbatim_executable_or_argument_spelling_is_not_silently_changed() {
-        assert!(
-            require_specialsource_normal_absolute_path(Path::new(r"\\?\C:\sdk\bin\java.exe"))
-                .is_err()
-        );
-        assert!(
-            require_specialsource_normal_absolute_path(Path::new(r"\\?\C:\input.jar")).is_err()
-        );
+        drop(require_specialsource_normal_absolute_path(Path::new(r"\\?\C:\sdk\bin\java.exe")).unwrap_err());
+        drop(require_specialsource_normal_absolute_path(Path::new(r"\\?\C:\input.jar")).unwrap_err());
     }
 
     #[test]
@@ -1251,7 +1165,7 @@ mod reviewed_specialsource_launch_tests {
         let base = receipt_fixture(temp.path());
         let mut persisted = None;
         let result = observe_process_spawn_result(
-            Err::<u32, _>(std::io::Error::from_raw_os_error(267)),
+            Err::<u32, _>(io::Error::from_raw_os_error(267)),
             |child| *child,
             |report| {
                 persisted = Some(base.spawn_event(report).persist().unwrap());
@@ -1317,7 +1231,7 @@ mod reviewed_specialsource_launch_tests {
         let base = receipt_fixture(&temp.path().join("not-created"));
         let mut secondary = None;
         let result = observe_process_spawn_result(
-            Err::<u32, _>(std::io::Error::from_raw_os_error(267)),
+            Err::<u32, _>(io::Error::from_raw_os_error(267)),
             |child| *child,
             |report| {
                 secondary = base.spawn_event(report).persist().err();
@@ -1331,7 +1245,7 @@ mod reviewed_specialsource_launch_tests {
     fn spawn_observer_preserves_success_and_missing_raw_error_is_not_zero() {
         let mut report = None;
         let result = observe_process_spawn_result(
-            Ok::<u32, std::io::Error>(1042),
+            Ok::<u32, io::Error>(1042),
             |child| *child,
             |observed| {
                 report = Some(observed.clone());
@@ -1344,13 +1258,13 @@ mod reviewed_specialsource_launch_tests {
         assert!(report.io_error_kind.is_none());
         let mut report = None;
         let result = observe_process_spawn_result(
-            Err::<u32, _>(std::io::Error::other("synthetic")),
+            Err::<u32, _>(io::Error::other("synthetic")),
             |child| *child,
             |observed| {
                 report = Some(observed.clone());
             },
         );
-        assert!(result.is_err());
+        result.unwrap_err();
         let report = report.unwrap();
         assert!(report.child_pid.is_none());
         assert!(report.raw_os_error.is_none());
@@ -1377,13 +1291,13 @@ mod reviewed_specialsource_launch_tests {
         let path = fixture.path().join("scratch");
         fs::create_dir(&path).unwrap();
         let held = open_specialsource_directory(&path).unwrap();
-        let identity = crate::file_identity::file_identity(&held).unwrap();
+        let identity = file_identity(&held).unwrap();
         let scratch = RetainedSpecialSourceScratch {
             path: path.clone(),
             held,
             identity,
         };
-        assert!(scratch.recheck_empty().is_ok());
+        scratch.recheck_empty().unwrap();
         fs::write(path.join("unowned.bin"), b"synthetic").unwrap();
         assert!(scratch.recheck_empty().is_err());
         fs::rename(&path, fixture.path().join("moved")).unwrap();

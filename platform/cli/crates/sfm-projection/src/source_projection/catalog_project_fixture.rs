@@ -11,6 +11,7 @@ use crate::source_projection::named_root::catalog_projection_root;
 use crate::source_projection::projection_definitions::CATALOG_PATH;
 use crate::source_projection::projection_name::ProjectionName;
 use crate::source_projection::sync::SyncMode;
+use eyre::ContextCompat;
 use eyre::Result;
 use eyre::ensure;
 use std::collections::BTreeMap;
@@ -47,7 +48,7 @@ impl Fixture {
     /// Panics if the temporary repository or fixture inputs cannot be created.
     #[must_use]
     pub fn new() -> Self {
-        Self::new_selected(None)
+        Self::new_selected(None).unwrap_or_else(|error| panic!("create catalog fixture: {error:#}"))
     }
 
     ///
@@ -57,27 +58,28 @@ impl Fixture {
     pub fn new_for_target(target: &str) -> Self {
         assert!(SUPPORTED_TARGETS.iter().any(|(id, _)| *id == target));
         Self::new_selected(Some(target))
+            .unwrap_or_else(|error| panic!("create catalog fixture for {target}: {error:#}"))
     }
 
     #[expect(
         clippy::too_many_lines,
         reason = "The fixture defines a complete authored catalog and all of its shared roles."
     )]
-    fn new_selected(selected_target: Option<&str>) -> Self {
+    fn new_selected(selected_target: Option<&str>) -> Result<Self> {
         let temp = tempfile::Builder::new()
             .prefix("sfm owned project fixture ")
-            .tempdir()
-            .unwrap();
-        gix::init(temp.path()).unwrap();
+            .tempdir()?;
+        gix::init(temp.path())?;
         fs::write(
             temp.path().join(".gitignore"),
             "/platform/minecraft/projections/scratch/\n",
-        )
-        .unwrap();
+        )?;
         let core = temp.path().join(CORE_ROOT);
-        fs::create_dir_all(core.join("src/main/java")).unwrap();
-        fs::write(core.join(JAVA),
-            "package proof;\n{% if features.review_toggle %}\nclass Shared { int enabled; }\n{% else %}\nclass Shared {}\n{% endif %}\n").unwrap();
+        fs::create_dir_all(core.join("src/main/java"))?;
+        fs::write(
+            core.join(JAVA),
+            "package proof;\n{% if features.review_toggle %}\nclass Shared { int enabled; }\n{% else %}\nclass Shared {}\n{% endif %}\n",
+        )?;
         for (relative, bytes) in [
             ("src/main/resources/fixture.bin", &[0, 255, 13, 10][..]),
             (
@@ -91,8 +93,11 @@ impl Fixture {
             ("src/gametest/resources/fixture.txt", b"test fixture\n"),
         ] {
             let path = core.join(relative);
-            fs::create_dir_all(path.parent().unwrap()).unwrap();
-            fs::write(path, bytes).unwrap();
+            fs::create_dir_all(
+                path.parent()
+                    .wrap_err("fixture input has no parent directory")?,
+            )?;
+            fs::write(path, bytes)?;
         }
         let definitions = format!(
             r#"{{"review_toggle":{{"supported_targets":{},"requires":[]}}}}"#,
@@ -101,8 +106,7 @@ impl Fixture {
                     .iter()
                     .map(|(id, _)| *id)
                     .collect::<Vec<_>>()
-            )
-            .unwrap(),
+            )?,
         );
         let mut entries = Vec::new();
         let mut targets = Vec::new();
@@ -179,17 +183,16 @@ impl Fixture {
         fs::write(
             temp.path().join(CATALOG_PATH),
             fixture_catalog_json(&format!("{{{}}}", entries.join(",")), &definitions),
-        )
-        .unwrap();
+        )?;
         let fixture = Self {
             temp,
             targets,
             roles,
         };
         for output in fixture.roles.keys() {
-            fixture.write_role(output).unwrap();
+            fixture.write_role(output)?;
         }
-        fixture
+        Ok(fixture)
     }
     #[must_use]
     pub fn key(slot: usize, environment: &str) -> String {
@@ -213,22 +216,25 @@ impl Fixture {
         reason = "Fixture callers can publish without inspecting the output path."
     )]
     pub fn publish(&self, key: &str) -> PathBuf {
-        let collected = self.collect(key).unwrap();
+        self.publish_projection(key)
+            .unwrap_or_else(|error| panic!("publish fixture projection {key}: {error:#}"))
+    }
+
+    fn publish_projection(&self, key: &str) -> Result<PathBuf> {
+        let collected = self.collect(key)?;
         let root = catalog_projection_root(
             &collected.loaded.repo_root,
             &collected.loaded.catalog,
             key,
             &collected.artifacts,
-        )
-        .unwrap();
+        )?;
         sync_catalog_projection(
             &root,
             &collected.identity,
             &collected.artifacts,
             SyncMode::Apply,
-        )
-        .unwrap();
-        root
+        )?;
+        Ok(root)
     }
     fn write_role(&self, output: &str) -> Result<()> {
         let bodies = &self.roles[output];
@@ -241,7 +247,10 @@ impl Fixture {
                 .join(" or ");
             writeln!(template, "{{% project_file_if {conditions} %}}")?;
         }
-        let first = bodies.values().next().unwrap();
+        let first = bodies
+            .values()
+            .next()
+            .wrap_err("fixture role has no target bodies")?;
         if bodies.values().all(|body| body == first) {
             template.extend(first);
         } else {
@@ -256,7 +265,10 @@ impl Fixture {
             }
         }
         let path = self.source(output);
-        fs::create_dir_all(path.parent().unwrap())?;
+        fs::create_dir_all(
+            path.parent()
+                .wrap_err("fixture role has no parent directory")?,
+        )?;
         fs::write(path, template)?;
         Ok(())
     }

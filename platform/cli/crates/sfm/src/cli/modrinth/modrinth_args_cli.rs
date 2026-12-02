@@ -57,13 +57,14 @@ impl ModrinthCommand {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::cli::jar::BranchSelector;
 
     fn publication(token: Option<String>) -> ModrinthArgs {
         ModrinthArgs {
             command: ModrinthCommand::Release(ModrinthReleaseArgs {
                 command: super::super::ModrinthReleaseCommand::Now(
                     super::super::ModrinthReleaseNowArgs {
-                        branch: crate::cli::jar::BranchSelector::from("1.20.1".to_owned()),
+                        branch: BranchSelector::from("1.20.1".to_owned()),
                         project: None,
                         token,
                         op_secret: None,

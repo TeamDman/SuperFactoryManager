@@ -291,7 +291,7 @@ mod tests {
     #[test]
     fn direct_policy_checks_original_package_name_across_aliases() {
         let good = r#"{"packages":[{"name":"sfm","dependencies":[]},{"name":"sfm-build","dependencies":[{"name":"teamy-facet","rename":"facet"}]}]}"#;
-        assert!(check_dependencies(good).is_ok());
+        check_dependencies(good).unwrap();
         let denied = good.replace("teamy-facet", "serde_json");
         assert!(
             check_dependencies(&denied)

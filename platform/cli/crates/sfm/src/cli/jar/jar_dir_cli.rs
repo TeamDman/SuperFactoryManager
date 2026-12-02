@@ -159,7 +159,7 @@ mod tests {
         let first_jars = temporary.path().join("first-jars");
         let second_jars = temporary.path().join("second-jars");
         set_jar_dir(&first_jars, &first)?;
-        assert!(get_jar_dir(&second).is_err());
+        drop(get_jar_dir(&second).unwrap_err());
         set_jar_dir(&second_jars, &second)?;
         assert_eq!(get_jar_dir(&first)?, dunce::canonicalize(&first_jars)?);
         assert_eq!(get_jar_dir(&second)?, dunce::canonicalize(&second_jars)?);
@@ -180,7 +180,7 @@ mod tests {
             dunce::canonicalize(invocation.path().join("artifacts"))?
         );
         write(app_home.file_path(JAR_DIR_FILE), "relative-jars")?;
-        assert!(get_jar_dir(&app_home).is_err());
+        drop(get_jar_dir(&app_home).unwrap_err());
         Ok(())
     }
 }

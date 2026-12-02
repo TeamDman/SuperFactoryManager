@@ -125,10 +125,10 @@ mod tests {
             FormatSignature::parse("%s %d").unwrap(),
             FormatSignature::parse("%d %s").unwrap()
         );
-        assert!(FormatSignature::parse("%<s").is_err());
-        assert!(FormatSignature::parse("%0$s").is_err());
-        assert!(FormatSignature::parse("%D %F %O").is_err());
-        assert!(FormatSignature::parse("50%").is_err());
+        drop(FormatSignature::parse("%<s").unwrap_err());
+        drop(FormatSignature::parse("%0$s").unwrap_err());
+        drop(FormatSignature::parse("%D %F %O").unwrap_err());
+        drop(FormatSignature::parse("50%").unwrap_err());
         assert!(FormatSignature::parse("%% %n").unwrap().0.is_empty());
     }
 }

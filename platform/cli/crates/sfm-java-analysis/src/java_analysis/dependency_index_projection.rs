@@ -633,7 +633,7 @@ mod tests {
     #[test]
     fn dependency_index_projection_inputs_explicitly_use_no_features_for_v4_without_features() {
         let mut inventory = fixture("v4-no-features", " ");
-        let mut lock = crate::toolchain_lockfile_schema::parse_document(&inventory.original_input)
+        let mut lock = parse_document(&inventory.original_input)
             .expect("v4 lockfile")
             .into_v4();
         lock.features.clear();
@@ -648,16 +648,16 @@ mod tests {
         )
         .expect("derived v4 projection inputs");
 
-        assert!(inputs.context.active_features.is_empty());
+        assert_eq!(inputs.context.active_features.len(), 0);
 
         inventory.original_input =
             facet_json::to_string_pretty(&inventory.lockfile).expect("v3 lockfile JSON");
-        assert!(
+        drop(
             derive_dependency_symbol_index_projection_inputs(
                 &inventory,
                 &analysis_context(JAVA_PARSER_FINGERPRINT),
             )
-            .is_err()
+            .unwrap_err(),
         );
     }
 

@@ -1039,6 +1039,10 @@ mod tests {
     use std::collections::BTreeSet;
     use std::sync::Arc;
     use std::sync::Barrier;
+    use std::sync::mpsc::TryRecvError;
+    use std::sync::mpsc::channel;
+    use std::thread;
+    use std::time::Duration;
 
     const BODY_SCHEMA: &str = "sfm.dependency-symbol-index-test-body/1";
 
@@ -1076,10 +1080,10 @@ mod tests {
         let lock_path = store.live_query_lock_path();
         let first = ArtifactLock::acquire(&lock_path, "first live query")
             .expect("first query lock should be acquired");
-        let (started_tx, started_rx) = std::sync::mpsc::channel();
-        let (acquired_tx, acquired_rx) = std::sync::mpsc::channel();
+        let (started_tx, started_rx) = channel();
+        let (acquired_tx, acquired_rx) = channel();
         let second_path = lock_path.clone();
-        let second = std::thread::spawn(move || {
+        let second = thread::spawn(move || {
             started_tx.send(()).expect("announce second query");
             let lock = ArtifactLock::acquire(&second_path, "second live query")
                 .expect("second query should acquire after release");
@@ -1088,20 +1092,17 @@ mod tests {
         });
 
         started_rx
-            .recv_timeout(std::time::Duration::from_secs(1))
+            .recv_timeout(Duration::from_secs(1))
             .expect("second query should start");
-        std::thread::sleep(std::time::Duration::from_millis(50));
+        thread::sleep(Duration::from_millis(50));
         assert!(
-            matches!(
-                acquired_rx.try_recv(),
-                Err(std::sync::mpsc::TryRecvError::Empty)
-            ),
+            matches!(acquired_rx.try_recv(), Err(TryRecvError::Empty)),
             "second query must wait while the first owns the live-query lock"
         );
 
         drop(first);
         acquired_rx
-            .recv_timeout(std::time::Duration::from_secs(1))
+            .recv_timeout(Duration::from_secs(1))
             .expect("second query should proceed after the first releases the lock");
         second.join().expect("second query thread should finish");
 
@@ -1466,12 +1467,12 @@ mod tests {
         let barrier = Arc::new(Barrier::new(2));
         let first_store = store.clone();
         let first_barrier = Arc::clone(&barrier);
-        let first = std::thread::spawn(move || {
+        let first = thread::spawn(move || {
             first_barrier.wait();
             first_store.publish(&first_manifest, &first_payload)
         });
         let second_store = store.clone();
-        let second = std::thread::spawn(move || {
+        let second = thread::spawn(move || {
             barrier.wait();
             second_store.publish(&second_manifest, &second_payload)
         });

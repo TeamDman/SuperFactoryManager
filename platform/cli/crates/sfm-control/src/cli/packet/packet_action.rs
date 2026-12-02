@@ -181,6 +181,6 @@ mod tests {
             "\"local_transport_accepted\":true",
             "\"local_transport_accepted\":false",
         );
-        assert!(validate_packet_action_payload(PACKET_SEND_SCHEMA, &inconsistent).is_err());
+        drop(validate_packet_action_payload(PACKET_SEND_SCHEMA, &inconsistent).unwrap_err());
     }
 }

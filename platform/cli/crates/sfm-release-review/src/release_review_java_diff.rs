@@ -1399,7 +1399,7 @@ mod tests {
                 .collect::<Vec<_>>(),
             vec!["x", "y", "z"]
         );
-        assert!(changed_spans(&"a".repeat(4097), &"b".repeat(4097)).is_err());
+        changed_spans(&"a".repeat(4097), &"b".repeat(4097)).unwrap_err();
     }
 
     #[test]

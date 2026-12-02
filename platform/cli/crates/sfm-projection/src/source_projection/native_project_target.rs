@@ -490,9 +490,17 @@ pub fn inspect_cache_ancestors(project: &Path, relative: &str) -> Result<()> {
     Ok(())
 }
 
+impl NativeProfileInputs {
+    #[must_use]
+    pub fn dependencies_sha256(&self) -> &str {
+        &self.dependencies_sha256
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::git_fixture;
     use crate::source_projection::core_catalog::CoreCatalog;
     use crate::source_projection::core_catalog::fixture_catalog_json;
     use crate::source_projection::core_inputs::CORE_ROOT;
@@ -500,6 +508,7 @@ mod tests {
     use crate::source_projection::core_inputs::collect_core_artifacts;
     use crate::source_projection::core_inputs::discover_core_source_files;
     use crate::source_projection::core_inputs::select_core_inputs;
+    use crate::source_projection::core_release_project_role_fixtures::projected_test_lock;
     use crate::source_projection::named_root::catalog_projection_root;
     use crate::source_projection::projection_definitions::CATALOG_PATH;
     use crate::source_projection::sync::SyncMode;
@@ -513,12 +522,7 @@ mod tests {
     use std::process::Command;
 
     fn lock_text(schema: u8) -> &'static str {
-        std::str::from_utf8(
-            crate::source_projection::core_release_project_role_fixtures::projected_test_lock(
-                "1.19.2", schema,
-            ),
-        )
-        .unwrap()
+        from_utf8(projected_test_lock("1.19.2", schema)).unwrap()
     }
     const KEY: &str = "released/nested";
 
@@ -535,7 +539,7 @@ mod tests {
                 .prefix("sfm native target fixture ")
                 .tempdir()
                 .unwrap();
-            crate::git_fixture::init(temp.path());
+            git_fixture::init(temp.path());
             fs::write(
                 temp.path().join(".gitignore"),
                 "/platform/minecraft/projections/ignored/\n",
@@ -618,15 +622,15 @@ mod tests {
                 "forge"
             };
             assert_eq!(development_forge_loader(target, target).unwrap(), expected);
-            assert!(development_forge_loader(target, "different-version").is_err());
+            drop(development_forge_loader(target, "different-version").unwrap_err());
         }
         for (target, minecraft) in super::super::projection_definition::SUPPORTED_TARGETS
             .iter()
             .skip(4)
         {
-            assert!(development_forge_loader(target, minecraft).is_err());
+            drop(development_forge_loader(target, minecraft).unwrap_err());
         }
-        assert!(development_forge_loader("unknown", "unknown").is_err());
+        drop(development_forge_loader("unknown", "unknown").unwrap_err());
     }
 
     #[test]
@@ -647,8 +651,8 @@ mod tests {
                 native_tool_java_major(target, minecraft, compiler).unwrap(),
                 tool
             );
-            assert!(native_tool_java_major(target, minecraft, compiler + 1).is_err());
-            assert!(native_tool_java_major(target, "wrong-version", compiler).is_err());
+            drop(native_tool_java_major(target, minecraft, compiler + 1).unwrap_err());
+            drop(native_tool_java_major(target, "wrong-version", compiler).unwrap_err());
         }
     }
 
@@ -665,12 +669,13 @@ mod tests {
         let retained =
             NativeProjectTarget::from_checked_project(&checked, NATIVE_DEPENDENCY_PROFILE)?;
         assert_eq!(retained, fixture.check()?);
-        assert!(NativeProjectTarget::from_checked_project(&checked, "gradle").is_err());
+        drop(NativeProjectTarget::from_checked_project(&checked, "gradle").unwrap_err());
         assert!(!fixture.root.join("build").exists());
         let changed = fixture.root.join(LOCKFILE);
         fs::write(&changed, b"{}")?;
-        assert!(
-            NativeProjectTarget::from_checked_project(&checked, NATIVE_DEPENDENCY_PROFILE).is_err()
+        drop(
+            NativeProjectTarget::from_checked_project(&checked, NATIVE_DEPENDENCY_PROFILE)
+                .unwrap_err(),
         );
         assert_eq!(fs::read(changed)?, b"{}");
         Ok(())
@@ -798,7 +803,7 @@ mod tests {
     fn exact_current_release_and_ignored_dev_are_read_only_preflight_targets() {
         for (key, environment) in [(KEY, "release"), ("ignored/nested", "dev")] {
             let fixture = Fixture::new(lock_text(4), key, environment);
-            assert!(fixture.check().is_err());
+            drop(fixture.check().unwrap_err());
             assert!(!fixture.root.exists());
             fixture.publish();
             let manifest_before = fs::read(fixture.root.join("src/main/java/Shared.java")).unwrap();
@@ -824,24 +829,24 @@ mod tests {
     fn unknown_unsafe_key_and_parent_traversal_are_not_target_aliases() {
         let fixture = Fixture::new(lock_text(4), KEY, "release");
         for key in ["unknown", "../escape", "released/nested/child"] {
-            assert!(
+            drop(
                 preflight_native_project(
                     fixture.temp.path(),
                     fixture.temp.path(),
                     key,
-                    NATIVE_DEPENDENCY_PROFILE
+                    NATIVE_DEPENDENCY_PROFILE,
                 )
-                .is_err()
+                .unwrap_err(),
             );
         }
-        assert!(
+        drop(
             preflight_native_project(
                 &fixture.temp.path().join(".."),
                 fixture.temp.path(),
                 KEY,
-                NATIVE_DEPENDENCY_PROFILE
+                NATIVE_DEPENDENCY_PROFILE,
             )
-            .is_err()
+            .unwrap_err(),
         );
         assert!(!fixture.root.exists());
     }
@@ -878,10 +883,9 @@ mod tests {
             match field {
                 0 => changed.projection_key.push_str("-other"),
                 1 => changed.environment = ProjectionEnvironment::Dev,
-                2 => changed.context_identity.push('0'),
+                2 | 5 => changed.context_identity.push('0'),
                 3 => changed.dependency_profile.push_str("-other"),
                 4 => changed.lockfile_sha256.push('0'),
-                5 => changed.context_identity.push('0'),
                 _ => changed.effective_source_exclusions_sha256.push('0'),
             }
             assert_ne!(changed.cache_identity().unwrap(), original);
@@ -942,13 +946,13 @@ mod tests {
             "projections",
             external.path(),
         );
-        assert!(fixture.check().is_err());
+        drop(fixture.check().unwrap_err());
         fs::remove_dir(path).unwrap();
         assert!(fs::read_dir(external.path()).unwrap().next().is_none());
         let fixture = Fixture::new(lock_text(4), KEY, "release");
         fixture.publish();
         let path = junction(&fixture.root, "build", external.path());
-        assert!(fixture.check().is_err());
+        drop(fixture.check().unwrap_err());
         fs::remove_dir(path).unwrap();
         assert!(fs::read_dir(external.path()).unwrap().next().is_none());
     }
@@ -982,12 +986,5 @@ mod tests {
                 assert!(!fixture.root.join("build").exists());
             }
         }
-    }
-}
-
-impl NativeProfileInputs {
-    #[must_use]
-    pub fn dependencies_sha256(&self) -> &str {
-        &self.dependencies_sha256
     }
 }

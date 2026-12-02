@@ -532,19 +532,25 @@ mod tests {
     use crate::java_analysis::JavaSourceRootKind;
     use crate::java_analysis::JavaSourceRootOutput;
     use crate::java_analysis::JavaSourceSetOutput;
+    use crate::java_analysis::JavaSourceWorkspace;
+    use crate::java_analysis::JdkSourceDomainState;
     use crate::java_analysis::SYMBOL_SERVER_PROTOCOL_SCHEMA;
     use crate::java_analysis::SymbolServerCapability;
     use crate::java_analysis::SymbolServerClientFrame;
     use crate::java_analysis::SymbolServerClientHello;
     use crate::java_analysis::SymbolServerHelloOutput;
+    use crate::java_analysis::SymbolServerIdentity;
+    use crate::java_analysis::SymbolServerLimits;
     use crate::java_analysis::SymbolServerWorkspaceOutput;
     use crate::java_analysis::UsageAtPositionRequest;
     use crate::java_analysis::blake3_content_hash;
     use crate::java_analysis::encode_symbol_server_client_frame;
     use crate::java_analysis::read_symbol_server_frame;
+    use std::fs;
     use std::io::Cursor;
     use std::sync::Condvar;
     use std::sync::Mutex;
+    use std::sync::PoisonError;
 
     #[derive(Default)]
     struct FrameGate {
@@ -561,7 +567,7 @@ mod tests {
     }
 
     impl Read for GatedReader {
-        fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        fn read(&mut self, buf: &mut [u8]) -> IoResult<usize> {
             let read = self.before_wait.read(buf)?;
             if read != 0 {
                 return Ok(read);
@@ -571,13 +577,13 @@ mod tests {
                     .gate
                     .complete_frames
                     .lock()
-                    .unwrap_or_else(std::sync::PoisonError::into_inner);
+                    .unwrap_or_else(PoisonError::into_inner);
                 while *responses < self.required_responses {
                     responses = self
                         .gate
                         .changed
                         .wait(responses)
-                        .unwrap_or_else(std::sync::PoisonError::into_inner);
+                        .unwrap_or_else(PoisonError::into_inner);
                 }
                 self.wait_complete = true;
             }
@@ -592,7 +598,7 @@ mod tests {
     }
 
     impl Write for GatedWriter {
-        fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        fn write(&mut self, buf: &[u8]) -> IoResult<usize> {
             self.bytes.extend_from_slice(buf);
             let mut completed = 0;
             loop {
@@ -616,14 +622,14 @@ mod tests {
                     .gate
                     .complete_frames
                     .lock()
-                    .unwrap_or_else(std::sync::PoisonError::into_inner);
+                    .unwrap_or_else(PoisonError::into_inner);
                 *count += completed;
                 self.gate.changed.notify_all();
             }
             Ok(buf.len())
         }
 
-        fn flush(&mut self) -> std::io::Result<()> {
+        fn flush(&mut self) -> IoResult<()> {
             Ok(())
         }
     }
@@ -636,12 +642,12 @@ mod tests {
     ) {
         let directory = tempfile::tempdir().expect("symbol-server fixture");
         let root = directory.path().join("source");
-        std::fs::create_dir_all(root.join("p")).expect("p package");
-        std::fs::create_dir_all(root.join("q")).expect("q package");
+        fs::create_dir_all(root.join("p")).expect("p package");
+        fs::create_dir_all(root.join("q")).expect("q package");
         let declaration = "package p; public class A {}\n";
         let usage = "package q;\nimport p.A;\nclass Use { A value; }\n";
-        std::fs::write(root.join("p/A.java"), declaration).expect("declaration source");
-        std::fs::write(root.join("q/Use.java"), usage).expect("usage source");
+        fs::write(root.join("p/A.java"), declaration).expect("declaration source");
+        fs::write(root.join("q/Use.java"), usage).expect("usage source");
         let canonical_root = dunce::canonicalize(&root).expect("canonical fixture root");
         let source_root = JavaSourceRootOutput {
             id: "custom-0".to_owned(),
@@ -650,7 +656,7 @@ mod tests {
             kind: JavaSourceRootKind::Custom,
             exists: true,
         };
-        let workspace = crate::java_analysis::JavaSourceWorkspace {
+        let workspace = JavaSourceWorkspace {
             context: JavaAnalysisContextOutput {
                 branch: "1.19.2".to_owned(),
                 minecraft_version: "1.19.2".to_owned(),
@@ -693,7 +699,7 @@ mod tests {
             ],
             diagnostics: Vec::new(),
             classpath_entries: Vec::new(),
-            jdk_sources: crate::java_analysis::JdkSourceDomainState::Disabled,
+            jdk_sources: JdkSourceDomainState::Disabled,
         };
         let served = SymbolServerWorkspaceOutput::from_workspace(&workspace, None, 0)
             .expect("served workspace");
@@ -792,12 +798,12 @@ mod tests {
             gate,
         };
         let mut state = SymbolServerState::new(
-            crate::java_analysis::SymbolServerIdentity {
+            SymbolServerIdentity {
                 server_name: "sfm-propagate-changes".to_owned(),
                 server_version: "test".to_owned(),
             },
             served.clone(),
-            crate::java_analysis::SymbolServerLimits::default(),
+            SymbolServerLimits::default(),
             CancellationToken::new(),
         )
         .expect("server state");
@@ -891,12 +897,12 @@ mod tests {
             gate,
         };
         let mut state = SymbolServerState::new(
-            crate::java_analysis::SymbolServerIdentity {
+            SymbolServerIdentity {
                 server_name: "sfm-propagate-changes".to_owned(),
                 server_version: "test".to_owned(),
             },
             served,
-            crate::java_analysis::SymbolServerLimits::default(),
+            SymbolServerLimits::default(),
             CancellationToken::new(),
         )
         .expect("server state");
@@ -1002,12 +1008,12 @@ mod tests {
             gate,
         };
         let mut state = SymbolServerState::new(
-            crate::java_analysis::SymbolServerIdentity {
+            SymbolServerIdentity {
                 server_name: "sfm-propagate-changes".to_owned(),
                 server_version: "test".to_owned(),
             },
             served,
-            crate::java_analysis::SymbolServerLimits::default(),
+            SymbolServerLimits::default(),
             CancellationToken::new(),
         )
         .expect("server state");

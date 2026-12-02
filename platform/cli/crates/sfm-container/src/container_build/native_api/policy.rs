@@ -100,6 +100,6 @@ mod tests {
     fn errors_inside_http_200_progress_are_failures() {
         assert!(progress(br#"{"error":"failed"}"#).is_err());
         assert!(progress(br#"{"errorDetail":{"message":"failed"}}"#).is_err());
-        assert!(progress(br#"{"stream":""}"#).is_ok());
+        progress(br#"{"stream":""}"#).unwrap();
     }
 }

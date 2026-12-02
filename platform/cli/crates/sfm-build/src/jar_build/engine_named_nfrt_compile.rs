@@ -743,7 +743,7 @@ mod named_neoform_compile_tests {
         assert_eq!(acquire(SHA256)?, b"abc");
         let mut changed_tail = SHA256.to_owned();
         changed_tail.replace_range(63..64, "0");
-        assert!(acquire(&changed_tail).is_err());
+        drop(acquire(&changed_tail).unwrap_err());
         assert_eq!(fs::read(&path)?, b"abc");
         Ok(())
     }
@@ -778,8 +778,8 @@ mod named_neoform_compile_tests {
                 }
             )));
         }
-        assert!(catalog_release_implementation_title("1.21").is_err());
-        assert!(catalog_release_implementation_title("unknown").is_err());
+        drop(catalog_release_implementation_title("1.21").unwrap_err());
+        drop(catalog_release_implementation_title("unknown").unwrap_err());
         Ok(())
     }
 }

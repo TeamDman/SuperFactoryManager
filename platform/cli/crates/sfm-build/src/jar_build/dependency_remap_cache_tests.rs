@@ -1,6 +1,7 @@
 //! Synthetic Windows pair-store fixtures; no Java, downloads, or SDK products.
 #![cfg(windows)]
 
+use std::path::Component;
 use super::managed_remap_receipt::MissingSeal;
 use super::*;
 use crate::cancellation::CancellationToken;
@@ -250,10 +251,10 @@ fn remap_cancelled_pair_operations_error_before_writes_and_preserve_completed_hi
     let cancellation = CancellationToken::new();
     cancellation.request_cancel("synthetic pair cancellation before effects");
     let check = || cancellation.bail_if_cancelled();
-    assert!(publish_entry(&empty_key, FINGERPRINT, &produced, check).is_err());
-    assert!(restore_entry(&key, FINGERPRINT, &project, &outputs, check, PHASE).is_err());
-    assert!(restore_completed(&entry, FINGERPRINT, &project, &outputs, &check, PHASE).is_err());
-    assert!(materialize_outputs(&project, &produced, &outputs, &check, PHASE).is_err());
+    drop(publish_entry(&empty_key, FINGERPRINT, &produced, check).unwrap_err());
+    drop(restore_entry(&key, FINGERPRINT, &project, &outputs, check, PHASE).unwrap_err());
+    drop(restore_completed(&entry, FINGERPRINT, &project, &outputs, &check, PHASE).unwrap_err());
+    drop(materialize_outputs(&project, &produced, &outputs, &check, PHASE).unwrap_err());
     assert_eq!(entry_directories(&empty_key)?, Some(Vec::new()));
     assert!(outputs.iter().all(|(_, path)| !path.exists()));
     assert_eq!(receipts(&entry)?, before);
@@ -277,7 +278,7 @@ fn remap_cancellation_after_first_copy_never_reports_a_completed_pair_and_can_re
         }
         cancellation.bail_if_cancelled()
     };
-    assert!(restore_completed(&entry, FINGERPRINT, &project, &outputs, &check, PHASE).is_err());
+    drop(restore_completed(&entry, FINGERPRINT, &project, &outputs, &check, PHASE).unwrap_err());
     assert!(cancellation.is_cancelled());
     assert_eq!(fs::read(&outputs[0].1)?, fs::read(&produced[0].1)?);
     assert!(!outputs[1].1.exists());
@@ -298,8 +299,8 @@ fn remap_equal_pair_outside_project_is_refused_before_the_current_fast_path() ->
     let entry = publish_pair(&key, &produced)?;
     let project = make_directory(&temp.path().join("project"))?;
     let outside = produced_pair(&temp.path().join("outside"))?;
-    assert!(materialize_outputs(&project, &produced, &outside, &|| Ok(()), PHASE).is_err());
-    assert!(restore_completed(&entry, FINGERPRINT, &project, &outside, &|| Ok(()), PHASE).is_err());
+    drop(materialize_outputs(&project, &produced, &outside, &|| Ok(()), PHASE).unwrap_err());
+    drop(restore_completed(&entry, FINGERPRINT, &project, &outside, &|| Ok(()), PHASE).unwrap_err());
     assert_pair_bytes(&produced, &outside)?;
     assert_eq!(fs::read_dir(project)?.count(), 0);
     Ok(())
@@ -318,13 +319,11 @@ fn remap_traversal_destination_is_refused_even_when_resolved_bytes_equal_the_pai
     assert!(
         traversal_root
             .components()
-            .any(|part| matches!(part, std::path::Component::ParentDir))
+            .any(|part| matches!(part, Component::ParentDir))
     );
     let traversal = pair_paths(&traversal_root);
-    assert!(materialize_outputs(&project, &produced, &traversal, &|| Ok(()), PHASE).is_err());
-    assert!(
-        restore_completed(&entry, FINGERPRINT, &project, &traversal, &|| Ok(()), PHASE).is_err()
-    );
+    drop(materialize_outputs(&project, &produced, &traversal, &|| Ok(()), PHASE).unwrap_err());
+    drop(restore_completed(&entry, FINGERPRINT, &project, &traversal, &|| Ok(()), PHASE).unwrap_err());
     assert_pair_bytes(&produced, &outputs)
 }
 
@@ -339,10 +338,8 @@ fn remap_hardlinked_destination_counterpart_is_refused_before_any_pair_write() -
         let outputs = produced_pair(&project)?;
         let alias = temp.path().join("outside-alias.jar");
         fs::hard_link(&outputs[selected].1, &alias)?;
-        assert!(materialize_outputs(&project, &produced, &outputs, &|| Ok(()), PHASE).is_err());
-        assert!(
-            restore_completed(&entry, FINGERPRINT, &project, &outputs, &|| Ok(()), PHASE).is_err()
-        );
+        drop(materialize_outputs(&project, &produced, &outputs, &|| Ok(()), PHASE).unwrap_err());
+        drop(restore_completed(&entry, FINGERPRINT, &project, &outputs, &|| Ok(()), PHASE).unwrap_err());
         assert_eq!(fs::read(alias)?, fs::read(&produced[selected].1)?);
         assert_pair_bytes(&produced, &outputs)?;
     }

@@ -109,10 +109,10 @@ mod tests {
     #[test]
     fn compiler_identity_refuses_missing_or_ambiguous_binding() {
         let classpath = vec![PathBuf::from("held.jar")];
-        assert!(arguments(&args(&classpath), &classpath, Path::new("foreign.jar")).is_err());
+        drop(arguments(&args(&classpath), &classpath, Path::new("foreign.jar")).unwrap_err());
         let mut duplicate = args(&classpath);
         duplicate.extend(["-classpath".to_owned(), "other.jar".to_owned()]);
-        assert!(arguments(&duplicate, &classpath, &classpath[0]).is_err());
-        assert!(arguments(&["-classpath".to_owned()], &classpath, &classpath[0]).is_err());
+        drop(arguments(&duplicate, &classpath, &classpath[0]).unwrap_err());
+        drop(arguments(&["-classpath".to_owned()], &classpath, &classpath[0]).unwrap_err());
     }
 }

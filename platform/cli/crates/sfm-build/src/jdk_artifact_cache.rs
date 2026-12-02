@@ -1592,9 +1592,13 @@ fn installed_paths(home: &Path, maximum: usize) -> eyre::Result<BTreeMap<PathBuf
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::jar_build::MinecraftToolchainEnvironment;
     use crate::jdk::JdkSource;
+    use crate::jdk::resolve_java_for_lockfile;
     use crate::jdk::select_jdk_source;
+    use std::env;
     use std::io::Cursor;
+    use std::slice;
     use zip::ZipWriter;
     use zip::write::SimpleFileOptions;
 
@@ -1651,7 +1655,7 @@ mod tests {
         let bytes = sdk_zip();
         let pin = pin_for(&bytes);
         let artifact = &pin.artifacts[0];
-        assert!(open_existing_pinned_jbrsdk(&pin, artifact, &cache).is_err());
+        drop(open_existing_pinned_jbrsdk(&pin, artifact, &cache).unwrap_err());
         assert!(!cache.exists());
         fs::create_dir_all(cache.join("archives"))?;
         fs::create_dir(cache.join("installs"))?;
@@ -1661,7 +1665,7 @@ mod tests {
                 .join(archive_name(&artifact.sha512, artifact)),
             bytes,
         )?;
-        assert!(open_existing_pinned_jbrsdk(&pin, artifact, &cache).is_err());
+        drop(open_existing_pinned_jbrsdk(&pin, artifact, &cache).unwrap_err());
         assert_eq!(fs::read_dir(cache.join("installs"))?.count(), 0);
         assert!(!cache.join("locks").exists());
         Ok(())
@@ -2070,17 +2074,17 @@ mod tests {
             },
         )
         .unwrap();
-        assert!(
+        drop(
             image
                 .recheck_for(other.path(), &pin, &pin.artifacts[0])
-                .is_err()
+                .unwrap_err(),
         );
         let mut wrong_pin = pin.clone();
         wrong_pin.build = "b1367.23".to_owned();
-        assert!(
+        drop(
             image
                 .recheck_for(root.path(), &wrong_pin, &pin.artifacts[0])
-                .is_err()
+                .unwrap_err(),
         );
     }
 
@@ -2196,15 +2200,11 @@ mod tests {
         assert!(seal.is_file());
         fs::remove_file(seal).unwrap();
         fs::write(home.join("bin/java.exe"), b"altered").unwrap();
-        assert!(
-            acquire_pinned_jbrsdk_zip_with(
-                &pin,
-                &pin.artifacts[0],
-                root.path(),
-                true,
-                |_, _| panic!("offline reuse must not fetch"),
-            )
-            .is_err()
+        drop(
+            acquire_pinned_jbrsdk_zip_with(&pin, &pin.artifacts[0], root.path(), true, |_, _| {
+                panic!("offline reuse must not fetch")
+            })
+            .unwrap_err(),
         );
     }
 
@@ -2226,7 +2226,7 @@ mod tests {
         .unwrap();
         let mut changed = pin.clone();
         changed.build = "different".to_owned();
-        assert!(
+        drop(
             acquire_pinned_jbrsdk_zip_with(
                 &changed,
                 &pin.artifacts[0],
@@ -2234,18 +2234,14 @@ mod tests {
                 true,
                 |_, _| panic!("wrong pin must not fetch"),
             )
-            .is_err()
+            .unwrap_err(),
         );
         fs::remove_file(home.join("lib/modules")).unwrap();
-        assert!(
-            acquire_pinned_jbrsdk_zip_with(
-                &pin,
-                &pin.artifacts[0],
-                root.path(),
-                true,
-                |_, _| panic!("incomplete install must not fetch"),
-            )
-            .is_err()
+        drop(
+            acquire_pinned_jbrsdk_zip_with(&pin, &pin.artifacts[0], root.path(), true, |_, _| {
+                panic!("incomplete install must not fetch")
+            })
+            .unwrap_err(),
         );
     }
 
@@ -2377,12 +2373,15 @@ mod tests {
 
     #[test]
     fn preexisting_symlinked_cache_component_is_rejected_when_supported() {
+        #[cfg(windows)]
+        use std::os::windows::fs::symlink_dir;
+
         let bytes = sdk_zip();
         let pin = pin_for(&bytes);
         let root = tempfile::tempdir().unwrap();
         let outside = tempfile::tempdir().unwrap();
         #[cfg(windows)]
-        let link = std::os::windows::fs::symlink_dir(outside.path(), root.path().join("archives"));
+        let link = symlink_dir(outside.path(), root.path().join("archives"));
         #[cfg(unix)]
         let link = std::os::unix::fs::symlink(outside.path(), root.path().join("archives"));
         if let Err(error) = link {
@@ -2405,7 +2404,7 @@ mod tests {
     #[test]
     #[ignore = "requires a separately downloaded, checksum-verified official JBRSDK17 ZIP"]
     fn official_jbrsdk17_zip_round_trips_through_cache() {
-        let source = std::env::var_os("SFM_JBRSDK17_ZIP_TEST_ARCHIVE")
+        let source = env::var_os("SFM_JBRSDK17_ZIP_TEST_ARCHIVE")
             .map(PathBuf::from)
             .expect("set SFM_JBRSDK17_ZIP_TEST_ARCHIVE to the official ZIP path");
         let pin = JdkPinV4 {
@@ -2434,10 +2433,10 @@ mod tests {
         .unwrap();
         assert!(home.join("bin/java.exe").is_file());
         assert!(home.join("bin/javac.exe").is_file());
-        let resolved = crate::jdk::resolve_java_for_lockfile(
-            &Default::default(),
+        let resolved = resolve_java_for_lockfile(
+            &MinecraftToolchainEnvironment::default(),
             None,
-            Some(&[pin.clone()]),
+            Some(slice::from_ref(&pin)),
             17,
             root.path(),
             true,

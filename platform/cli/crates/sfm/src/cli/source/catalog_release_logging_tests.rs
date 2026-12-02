@@ -11,11 +11,15 @@ use crate::paths::InvocationDirectory;
 use directories_next::ProjectDirs;
 use eyre::Result;
 use eyre::WrapErr;
+use std::env;
 use std::fs;
+use std::io;
+use std::path::Path;
 use std::path::PathBuf;
 use std::process::Command;
 use std::process::Output;
 use std::process::Stdio;
+use std::thread;
 use std::time::Duration;
 use std::time::Instant;
 
@@ -28,8 +32,8 @@ const CONFIGURATION_MARKER: &str = "catalog release log destination checked";
 fn parse(arguments: &[&str]) -> Result<Cli> {
     figue::from_slice::<Cli>(arguments)
         .into_result()
-        .map(|parsed| parsed.get_silent())
-        .map_err(|_| eyre::eyre!("release plan fixture arguments did not parse"))
+        .map(figue::DriverOutput::get_silent)
+        .map_err(|error| eyre::eyre!("release plan fixture arguments did not parse: {error:?}"))
 }
 
 fn bounded_output(command: &mut Command) -> Result<Output> {
@@ -42,7 +46,7 @@ fn bounded_output(command: &mut Command) -> Result<Output> {
         match child.try_wait() {
             Ok(Some(_)) => break Ok(()),
             Ok(None) if Instant::now() < deadline => {
-                std::thread::sleep(Duration::from_millis(10));
+                thread::sleep(Duration::from_millis(10));
             }
             Ok(None) => {
                 break Err(eyre::eyre!(
@@ -65,12 +69,12 @@ fn bounded_output(command: &mut Command) -> Result<Output> {
 #[test]
 #[ignore = "Runs only in an isolated child with a test log location"]
 fn release_plan_logging_worker() -> Result<()> {
-    let platform_default = std::env::var_os(WORKER_PLATFORM_DEFAULT).is_some();
-    let expected_cache = match std::env::var_os(WORKER_CACHE) {
+    let platform_default = env::var_os(WORKER_PLATFORM_DEFAULT).is_some();
+    let expected_cache = match env::var_os(WORKER_CACHE) {
         Some(path) if !platform_default => PathBuf::from(path),
         _ if platform_default => {
-            assert!(std::env::var_os(APP_HOME_ENV_VAR).is_none());
-            assert!(std::env::var_os(APP_CACHE_ENV_VAR).is_none());
+            assert!(env::var_os(APP_HOME_ENV_VAR).is_none());
+            assert!(env::var_os(APP_CACHE_ENV_VAR).is_none());
             ProjectDirs::from("", "teamdman", APP_CACHE_DIR_NAME)
                 .ok_or_else(|| eyre::eyre!("platform cache home is unavailable"))?
                 .cache_dir()
@@ -79,13 +83,13 @@ fn release_plan_logging_worker() -> Result<()> {
         _ => return Ok(()),
     };
     assert!(expected_cache.is_absolute());
-    let cwd = std::env::current_dir()?;
+    let cwd = env::current_dir()?;
     let invocation_dir = InvocationDirectory::new(&cwd)?;
     let platform_dirs = ProjectDirs::from("", "teamdman", APP_CACHE_DIR_NAME);
-    let app_override = std::env::var_os(APP_HOME_ENV_VAR);
+    let app_override = env::var_os(APP_HOME_ENV_VAR);
     let app_home = AppHome::resolve(
         &invocation_dir,
-        app_override.as_deref().map(std::path::Path::new),
+        app_override.as_deref().map(Path::new),
         platform_dirs.as_ref().map(ProjectDirs::config_dir),
     )?;
     let homes = if platform_default {
@@ -95,7 +99,7 @@ fn release_plan_logging_worker() -> Result<()> {
         assert_eq!(app_home.0, cwd.join("application-home"));
         let cache_home = CacheHome::resolve(
             &app_home,
-            std::env::var_os(APP_CACHE_ENV_VAR).map(PathBuf::from),
+            env::var_os(APP_CACHE_ENV_VAR).map(PathBuf::from),
             platform_dirs.as_ref().map(ProjectDirs::cache_dir),
         );
         InvocationHomes::new_selected(app_home, cache_home)
@@ -133,7 +137,7 @@ fn release_plan_default_logs_use_cache_home_from_distinct_invocation_directories
         fs::create_dir(&invocation)?;
         // Environment and CWD are scoped to the child, leaving parallel tests alone.
         let output = bounded_output(
-            Command::new(std::env::current_exe()?)
+            Command::new(env::current_exe()?)
                 .args([
                     "--exact",
                     WORKER_TEST,
@@ -160,7 +164,7 @@ fn release_plan_default_logs_use_cache_home_from_distinct_invocation_directories
     let logs = cache_home.join("logs");
     let runs = fs::read_dir(&logs)?
         .map(|entry| entry.map(|entry| entry.path()))
-        .collect::<std::io::Result<Vec<_>>>()?
+        .collect::<io::Result<Vec<_>>>()?
         .into_iter()
         .filter(|path| {
             path.extension()
@@ -182,7 +186,7 @@ fn release_plan_platform_default_logs_ignore_invocation_directory() -> Result<()
         let invocation = fixture.path().join(name);
         fs::create_dir(&invocation)?;
         let output = bounded_output(
-            Command::new(std::env::current_exe()?)
+            Command::new(env::current_exe()?)
                 .args([
                     "--exact",
                     WORKER_TEST,

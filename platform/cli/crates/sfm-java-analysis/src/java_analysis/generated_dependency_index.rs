@@ -551,8 +551,10 @@ fn read_u16(bytes: &[u8], offset: usize) -> eyre::Result<u16> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::paths::CacheHome;
     use crate::toolchain_lockfile_schema::version::v3 as lock_v3;
     use crate::toolchain_lockfile_schema::version::v4 as lock_v4;
+    use std::env;
     use std::io::Cursor;
     use std::io::Write as _;
     use zip::ZipWriter;
@@ -563,7 +565,7 @@ mod tests {
         let temporary = tempfile::tempdir()?;
         let project = temporary.path().join("project");
         let cache = temporary.path().join("cache");
-        std::fs::create_dir(&project)?;
+        fs::create_dir(&project)?;
         let external = fixture_jar("example/External.class", &minimal_classfile(0x0001));
         let platform = fixture_jar("platform/Platform.class", &minimal_classfile(0x0001));
         let external_hash = ContentHash::from_bytes(&external, ContentHashAlgorithm::Blake3);
@@ -574,14 +576,14 @@ mod tests {
             ("loader", &platform),
         ] {
             let path = cache.join(format!("minecraft-toolchain/maven/fixture/{name}.jar"));
-            std::fs::create_dir_all(path.parent().expect("fixture JAR parent"))?;
-            std::fs::write(path, bytes)?;
+            fs::create_dir_all(path.parent().expect("fixture JAR parent"))?;
+            fs::write(path, bytes)?;
         }
         let v3 = modern_fixture(platform_hash, external_hash);
         v3.validate()?;
         let v4 = lock_v4::ArtifactLockfileV4::from_v3(v3.clone());
         let lock = project.join("sfm-toolchain.lock.json");
-        std::fs::write(&lock, facet_json::to_string(&v3)?)?;
+        fs::write(&lock, facet_json::to_string(&v3)?)?;
         assert!(
             scan_generated_dependency_type(
                 &project,
@@ -593,7 +595,7 @@ mod tests {
             "legacy schema-3 lockfiles must be rejected"
         );
         let input = v4.to_canonical_json()?;
-        std::fs::write(&lock, &input)?;
+        fs::write(&lock, &input)?;
         let scan = scan_generated_dependency_type(
             &project,
             &cache,
@@ -602,10 +604,10 @@ mod tests {
         )?;
         assert!(scan.complete);
         assert_eq!(scan.body.definitions.len(), 1);
-        assert!(scan.body.diagnostics.is_empty());
-        assert_eq!(std::fs::read_to_string(&lock)?, input);
+        assert_eq!(scan.body.diagnostics.len(), 0);
+        assert_eq!(fs::read_to_string(&lock)?, input);
         let library = cache.join("minecraft-toolchain/maven/fixture/library.jar");
-        std::fs::write(&library, &platform)?;
+        fs::write(&library, &platform)?;
         let scan = scan_generated_dependency_type(
             &project,
             &cache,
@@ -613,7 +615,7 @@ mod tests {
             &CancellationToken::new(),
         )?;
         assert!(!scan.complete);
-        assert!(scan.body.definitions.is_empty());
+        assert_eq!(scan.body.definitions.len(), 0);
         assert!(
             scan.body.diagnostics[0]
                 .message
@@ -778,14 +780,14 @@ mod tests {
         let temporary = tempfile::tempdir().expect("test roots");
         let cache_root = temporary.path().join("cache");
         let cached_jar = cache_root.join("minecraft-toolchain/maven/example/library.jar");
-        std::fs::create_dir_all(cached_jar.parent().expect("JAR parent")).unwrap();
+        fs::create_dir_all(cached_jar.parent().expect("JAR parent")).unwrap();
         let jar = fixture_jar("example/External.class", &minimal_classfile(0x0001));
-        std::fs::write(&cached_jar, &jar).unwrap();
+        fs::write(&cached_jar, &jar).unwrap();
         let hash = ContentHash::from_bytes(&jar, ContentHashAlgorithm::Blake3);
         let first = temporary.path().join("mc-version/1.19.2");
         let second = temporary.path().join("mc-version/1.21.1");
-        std::fs::create_dir_all(&first).unwrap();
-        std::fs::create_dir_all(&second).unwrap();
+        fs::create_dir_all(&first).unwrap();
+        fs::create_dir_all(&second).unwrap();
         write_lock(&first, "1.19.2", hash);
         write_lock(&second, "1.21.1", hash);
 
@@ -809,7 +811,7 @@ mod tests {
                 .ends_with("External.class")
         );
 
-        std::fs::remove_file(&cached_jar).unwrap();
+        fs::remove_file(&cached_jar).unwrap();
         let missing = scan_generated_dependency_type(
             &second,
             &cache_root,
@@ -818,7 +820,7 @@ mod tests {
         )
         .unwrap();
         assert!(!missing.complete);
-        assert!(missing.body.definitions.is_empty());
+        assert_eq!(missing.body.definitions.len(), 0);
         assert_eq!(
             missing.body.diagnostics[0].code,
             "java.dependency-artifact-unavailable"
@@ -830,7 +832,7 @@ mod tests {
         );
 
         let changed = fixture_jar("example/External.class", &minimal_classfile(0x0201));
-        std::fs::write(&cached_jar, changed).unwrap();
+        fs::write(&cached_jar, changed).unwrap();
         let stale = scan_generated_dependency_type(
             &second,
             &cache_root,
@@ -839,7 +841,7 @@ mod tests {
         )
         .unwrap();
         assert!(!stale.complete);
-        assert!(stale.body.definitions.is_empty());
+        assert_eq!(stale.body.definitions.len(), 0);
         assert!(
             stale.body.diagnostics[0]
                 .message
@@ -849,7 +851,7 @@ mod tests {
         // A stale JAR without the requested class must not masquerade as a
         // complete lookup that found no matching type.
         let stale_missing_class = fixture_jar("example/Other.class", &minimal_classfile(0x0001));
-        std::fs::write(&cached_jar, &stale_missing_class).unwrap();
+        fs::write(&cached_jar, &stale_missing_class).unwrap();
         let stale_negative = scan_generated_dependency_type(
             &second,
             &cache_root,
@@ -858,7 +860,7 @@ mod tests {
         )
         .unwrap();
         assert!(!stale_negative.complete);
-        assert!(stale_negative.body.definitions.is_empty());
+        assert_eq!(stale_negative.body.definitions.len(), 0);
         assert!(
             stale_negative.body.diagnostics[0]
                 .message
@@ -878,20 +880,20 @@ mod tests {
         )
         .unwrap();
         assert!(valid_negative.complete);
-        assert!(valid_negative.body.definitions.is_empty());
-        assert!(valid_negative.body.diagnostics.is_empty());
+        assert_eq!(valid_negative.body.definitions.len(), 0);
+        assert_eq!(valid_negative.body.diagnostics.len(), 0);
     }
 
     #[test]
     fn generated_dependency_rejects_linked_jar_and_parent_with_typed_diagnostic() {
         let temporary = tempfile::tempdir().expect("test roots");
         let project_root = temporary.path().join("project");
-        std::fs::create_dir(&project_root).unwrap();
+        fs::create_dir(&project_root).unwrap();
         let outside_dir = temporary.path().join("outside");
-        std::fs::create_dir(&outside_dir).unwrap();
+        fs::create_dir(&outside_dir).unwrap();
         let outside_jar = outside_dir.join("library.jar");
         let jar = fixture_jar("example/External.class", &minimal_classfile(0x0001));
-        std::fs::write(&outside_jar, &jar).unwrap();
+        fs::write(&outside_jar, &jar).unwrap();
         write_lock(
             &project_root,
             "1.21.1",
@@ -900,7 +902,7 @@ mod tests {
 
         let parent_cache = temporary.path().join("parent-cache");
         let parent_link = parent_cache.join("minecraft-toolchain/maven/example");
-        std::fs::create_dir_all(parent_link.parent().unwrap()).unwrap();
+        fs::create_dir_all(parent_link.parent().unwrap()).unwrap();
         if let Err(error) = symlink_dir(&outside_dir, &parent_link) {
             // Creating symlinks may require a Windows privilege unavailable to
             // the test runner; the production check is platform-independent.
@@ -915,7 +917,7 @@ mod tests {
 
         let file_cache = temporary.path().join("file-cache");
         let jar_link = file_cache.join("minecraft-toolchain/maven/example/library.jar");
-        std::fs::create_dir_all(jar_link.parent().unwrap()).unwrap();
+        fs::create_dir_all(jar_link.parent().unwrap()).unwrap();
         symlink_file(&outside_jar, &jar_link).unwrap();
         assert_linked_pin_unavailable(&project_root, &file_cache);
     }
@@ -925,8 +927,8 @@ mod tests {
     fn real_generated_1192_and_1211_roots_resolve_pinned_types() {
         let minecraft =
             Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../minecraft/projections/sfm-4.34.0");
-        let cache = crate::paths::CacheHome(
-            std::env::var_os("SFM_TEST_CACHE_HOME")
+        let cache = CacheHome(
+            env::var_os("SFM_TEST_CACHE_HOME")
                 .expect("set SFM_TEST_CACHE_HOME to an offline fixture cache")
                 .into(),
         );
@@ -961,7 +963,7 @@ mod tests {
         let input = format!(
             r#"{{"schema_version":4,"platform":{{"minecraft_dependency":"minecraft","loader_dependency":"loader"}},"policy":{{"allow_local_artifact_cache":false}},"repositories":[{{"id":"fixture","url":"https://repo.example/"}}],"features":[],"profiles":[{{"id":"gradle","features":[]}},{{"id":"rust-toolchain","features":[]}}],"dependencies":[{{"id":"minecraft","kind":"minecraft","role":"platform","components":[{{"id":"main","declaration":{{"acquisition":{{"toolchain":{{"kind":"minecraft","requested_version":"{version}"}}}},"scopes":["compile"],"artifact_treatment":"plain","data_run_policy":"include"}},"derived_checks":{{"artifact_id":"mc","expected_hash":"{hash}","cache_path":"$sfm-cache/minecraft/versions/{version}/version.json"}},"source_providers":[]}}]}},{{"id":"loader","kind":"loader","role":"platform","components":[{{"id":"main","declaration":{{"acquisition":{{"toolchain":{{"kind":"loader","requested_version":"1"}}}},"scopes":["compile"],"artifact_treatment":"plain","data_run_policy":"include"}},"derived_checks":{{"artifact_id":"library","resolved_coordinate":"example:library:1","expected_hash":"{hash}","cache_path":"$sfm-cache/maven/example/library.jar"}},"source_providers":[]}}]}}],"artifacts":[{{"id":"mc","owner":{{"dependency_id":"minecraft","component_id":"main"}},"purposes":["build"],"hash":"{hash}","cache_path":"$sfm-cache/minecraft/versions/{version}/version.json","provenance":"remote-http"}},{{"id":"library","owner":{{"dependency_id":"loader","component_id":"main"}},"purposes":["build"],"coordinate":"example:library:1","hash":"{hash}","cache_path":"$sfm-cache/maven/example/library.jar","provenance":"remote-maven"}}]}}"#
         );
-        std::fs::write(root.join("sfm-toolchain.lock.json"), input).unwrap();
+        fs::write(root.join("sfm-toolchain.lock.json"), input).unwrap();
     }
 
     fn assert_linked_pin_unavailable(project_root: &Path, cache_root: &Path) {
@@ -973,7 +975,7 @@ mod tests {
         )
         .unwrap();
         assert!(!scanned.complete);
-        assert!(scanned.body.definitions.is_empty());
+        assert_eq!(scanned.body.definitions.len(), 0);
         assert_eq!(
             scanned.body.diagnostics[0].code,
             "java.dependency-artifact-unavailable"
@@ -987,7 +989,8 @@ mod tests {
 
     #[cfg(windows)]
     fn symlink_dir(target: &Path, link: &Path) -> io::Result<()> {
-        std::os::windows::fs::symlink_dir(target, link)
+        use std::os::windows::fs::symlink_dir;
+        symlink_dir(target, link)
     }
 
     #[cfg(not(windows))]
@@ -997,7 +1000,8 @@ mod tests {
 
     #[cfg(windows)]
     fn symlink_file(target: &Path, link: &Path) -> io::Result<()> {
-        std::os::windows::fs::symlink_file(target, link)
+        use std::os::windows::fs::symlink_file;
+        symlink_file(target, link)
     }
 
     #[cfg(not(windows))]

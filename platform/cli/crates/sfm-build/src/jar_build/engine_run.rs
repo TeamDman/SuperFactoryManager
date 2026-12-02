@@ -6026,7 +6026,10 @@ fn escape_html(value: &str) -> String {
 
 #[cfg(test)]
 mod game_puppet_preview_tests {
+    use crate::jar_build::MinecraftToolchainEnvironment;
     use super::ContentHash;
+    use std::env::consts::EXE_SUFFIX;
+    use std::path::PathBuf;
     use super::ContentHashAlgorithm;
     use super::GamePuppetControlCli;
     use super::GamePuppetPreviewArtifact;
@@ -6102,7 +6105,7 @@ mod game_puppet_preview_tests {
             executable,
             target_dir
                 .join("debug")
-                .join(format!("sfm{}", std::env::consts::EXE_SUFFIX))
+                .join(format!("sfm{EXE_SUFFIX}"))
         );
         let control_cli = GamePuppetControlCli {
             executable: executable.clone(),
@@ -6184,7 +6187,7 @@ mod game_puppet_preview_tests {
             RunKind::GameTestPreview,
         ] {
             let prepared = prepare_game_puppet_control_cli(
-                &Default::default(),
+                &MinecraftToolchainEnvironment::default(),
                 &destination,
                 kind,
                 Some(&baseline),
@@ -6211,7 +6214,7 @@ mod game_puppet_preview_tests {
         assert_eq!(fs::read_to_string(manifest).unwrap(), "unchanged manifest");
         assert_eq!(fs::read_to_string(lockfile).unwrap(), "unchanged lockfile");
         let error = prepare_game_puppet_control_cli(
-            &Default::default(),
+            &MinecraftToolchainEnvironment::default(),
             &destination,
             RunKind::ClientPuppet,
             None,
@@ -6230,7 +6233,7 @@ mod game_puppet_preview_tests {
         fs::create_dir_all(manifest.parent().unwrap()).unwrap();
         fs::write(&manifest, "manifest").unwrap();
         let error = prepare_game_puppet_control_cli(
-            &Default::default(),
+            &MinecraftToolchainEnvironment::default(),
             directory.path(),
             RunKind::ClientPuppet,
             Some(&source),
@@ -6239,22 +6242,19 @@ mod game_puppet_preview_tests {
         )
         .unwrap_err();
         assert!(error.to_string().contains("Cargo.lock"), "{error}");
-        for invalid in [directory.path().join("missing"), std::path::PathBuf::new()] {
-            assert!(
-                prepare_game_puppet_control_cli(
-                    &Default::default(),
+        for invalid in [directory.path().join("missing"), PathBuf::new()] {
+            drop(prepare_game_puppet_control_cli(
+                    &MinecraftToolchainEnvironment::default(),
                     &source,
                     RunKind::ClientPuppet,
                     Some(&invalid),
                     true,
                     &CancellationToken::new(),
-                )
-                .is_err()
-            );
+                ).unwrap_err());
         }
         assert!(
             prepare_game_puppet_control_cli(
-                &Default::default(),
+                &MinecraftToolchainEnvironment::default(),
                 directory.path(),
                 RunKind::Client,
                 None,
@@ -6286,7 +6286,7 @@ mod game_puppet_preview_tests {
                 variant: format!("1280x720@{scale}"),
                 capture_name: capture.to_string(),
                 figure_number: figure,
-                relative_path: std::path::PathBuf::from(format!("{puppet}/{capture}-{scale}.png")),
+                relative_path: PathBuf::from(format!("{puppet}/{capture}-{scale}.png")),
                 width: 1280,
                 height: 834,
                 caption_pixel_height: 114,
@@ -6825,6 +6825,8 @@ fn retained_run_jar_requires_matching_inputs_and_output_bytes() -> eyre::Result<
 #[test]
 fn concurrent_same_version_projections_share_runtime_artifacts_without_lock_contention()
 -> eyre::Result<()> {
+    use std::sync::Barrier;
+
     let temp = tempfile::tempdir()?;
     let root = dunce::canonicalize(temp.path())?;
     let repository = root.join("repo");
@@ -6847,46 +6849,7 @@ fn concurrent_same_version_projections_share_runtime_artifacts_without_lock_cont
     fs::create_dir_all(&version_dir)?;
     fs::create_dir_all(&maven_dir)?;
 
-    // Build minimal valid client.jar, forge-universal.jar, and dev compile jar fixtures.
-    let write_zip = |path: &Path, entries: &[(&str, &[u8])]| -> eyre::Result<()> {
-        if let Some(parent) = path.parent() {
-            fs::create_dir_all(parent)?;
-        }
-        let file = File::create(path)?;
-        let mut writer = ZipWriter::new(file);
-        let options = SimpleFileOptions::default().compression_method(CompressionMethod::Stored);
-        for (name, content) in entries {
-            writer.start_file(*name, options)?;
-            writer.write_all(content)?;
-        }
-        writer.finish()?;
-        Ok(())
-    };
-    write_zip(
-        &version_dir.join("client.jar"),
-        &[
-            ("assets/minecraft/lang/en_us.json", b"{}"),
-            ("net/minecraft/Dummy.class", b"\xCA\xFE\xBA\xBE"),
-        ],
-    )?;
-    let forge_universal_path = maven_dir.join("net/minecraftforge/forge/1.19.2-43.4.0/forge-1.19.2-43.4.0-universal.jar");
-    write_zip(
-        &forge_universal_path,
-        &[(
-            "META-INF/MANIFEST.MF",
-            concat!(
-                "Manifest-Version: 1.0\r\n",
-                "Implementation-Version: 43.4.0\r\n\r\n",
-                "Name: net/minecraftforge/fml/loading/\r\n",
-                "Implementation-Version: 43.4.0\r\n\r\n",
-                "Name: net/minecraftforge/versions/forge/\r\n",
-                "Implementation-Version: 43.4.0\r\n\r\n",
-                "Name: net/minecraftforge/versions/mcp/\r\n",
-                "Implementation-Version: 20220805.130853\r\n\r\n",
-            )
-            .as_bytes(),
-        )],
-    )?;
+    let forge_universal_path = seed_shared_runtime_fixtures(&version_dir, &maven_dir)?;
     let tsrg_content = b"tsrg2 srg official\ncom/example/Foo com/example/Foo\n\tf_1_ fieldOne\n\tm_1_()V methodOne\n";
 
     let build_fixture_plan = |minecraft_dir: PathBuf,
@@ -6921,7 +6884,7 @@ fn concurrent_same_version_projections_share_runtime_artifacts_without_lock_cont
             .join("1.19.2")
             .join("classes")
             .join("dev-compile.jar");
-        write_zip(
+        write_runtime_fixture_zip(
             &dev_jar,
             &[("net/minecraft/World.class", b"\xCA\xFE\xBA\xBE")],
         )?;
@@ -6941,9 +6904,9 @@ fn concurrent_same_version_projections_share_runtime_artifacts_without_lock_cont
         .expect("proj_b build lock should acquire concurrently without contention");
 
     // Simultaneously generate shared runtime artifacts from both 1.19.2 projections.
-    let barrier = Arc::new(std::sync::Barrier::new(2));
-    let run_worker = |plan: BuildPlan, barrier: Arc<std::sync::Barrier>| {
-        std::thread::spawn(move || -> eyre::Result<(PathBuf, PathBuf, PathBuf, PathBuf)> {
+    let barrier = Arc::new(Barrier::new(2));
+    let run_worker = |plan: BuildPlan, barrier: Arc<Barrier>| {
+        thread::spawn(move || -> eyre::Result<(PathBuf, PathBuf, PathBuf, PathBuf)> {
             let ctx = ExecutionContext::new(&plan, CancellationToken::new())?;
             barrier.wait();
             let extra = ensure_client_extra_jar(&ctx)?;
@@ -6972,6 +6935,53 @@ fn concurrent_same_version_projections_share_runtime_artifacts_without_lock_cont
         assert!(!cache.join("project/run-refmap-remap.srg").exists());
     }
     Ok(())
+}
+
+#[cfg(test)]
+fn seed_shared_runtime_fixtures(version_dir: &Path, maven_dir: &Path) -> eyre::Result<PathBuf> {
+    // Build minimal valid client.jar, forge-universal.jar, and dev compile jar fixtures.
+    write_runtime_fixture_zip(
+        &version_dir.join("client.jar"),
+        &[
+            ("assets/minecraft/lang/en_us.json", b"{}"),
+            ("net/minecraft/Dummy.class", b"\xCA\xFE\xBA\xBE"),
+        ],
+    )?;
+    let forge_universal_path = maven_dir.join("net/minecraftforge/forge/1.19.2-43.4.0/forge-1.19.2-43.4.0-universal.jar");
+    write_runtime_fixture_zip(
+        &forge_universal_path,
+        &[(
+            "META-INF/MANIFEST.MF",
+            concat!(
+                "Manifest-Version: 1.0\r\n",
+                "Implementation-Version: 43.4.0\r\n\r\n",
+                "Name: net/minecraftforge/fml/loading/\r\n",
+                "Implementation-Version: 43.4.0\r\n\r\n",
+                "Name: net/minecraftforge/versions/forge/\r\n",
+                "Implementation-Version: 43.4.0\r\n\r\n",
+                "Name: net/minecraftforge/versions/mcp/\r\n",
+                "Implementation-Version: 20220805.130853\r\n\r\n",
+            )
+            .as_bytes(),
+        )],
+    )?;
+    Ok(forge_universal_path)
+}
+
+#[cfg(test)]
+fn write_runtime_fixture_zip(path: &Path, entries: &[(&str, &[u8])]) -> eyre::Result<()> {
+        if let Some(parent) = path.parent() {
+            fs::create_dir_all(parent)?;
+        }
+        let file = File::create(path)?;
+        let mut writer = ZipWriter::new(file);
+        let options = SimpleFileOptions::default().compression_method(CompressionMethod::Stored);
+        for (name, content) in entries {
+            writer.start_file(*name, options)?;
+            writer.write_all(content)?;
+        }
+        writer.finish()?;
+        Ok(())
 }
 
 fn build_split_neoforge_runtime(
@@ -8437,14 +8447,11 @@ mod asset_index_cache_tests {
         assert_ne!(old_name, new_name);
         assert!(old_name.starts_with("30-"));
         assert!(new_name.starts_with("30-"));
-        assert!(frozen_asset_index_name("../30", &after).is_err());
-        assert!(
-            frozen_asset_index_name(
+        drop(frozen_asset_index_name("../30", &after).unwrap_err());
+        drop(frozen_asset_index_name(
                 "30",
                 &ContentHash::from_bytes(b"after", ContentHashAlgorithm::Blake3)
-            )
-            .is_err()
-        );
+            ).unwrap_err());
         let old_path = frozen_version_metadata_path(
             Path::new("minecraft"),
             "26.1.2",
@@ -8457,14 +8464,11 @@ mod asset_index_cache_tests {
         )?;
         assert_ne!(old_path, new_path);
         assert_eq!(old_path.parent(), new_path.parent());
-        assert!(
-            frozen_version_metadata_path(
+        drop(frozen_version_metadata_path(
                 Path::new("minecraft"),
                 "26.1.2",
                 "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json"
-            )
-            .is_err()
-        );
+            ).unwrap_err());
         Ok(())
     }
 
@@ -8481,79 +8485,40 @@ mod asset_index_cache_tests {
             raw.len()
         );
         let index: MinecraftAssetIndex = facet_json::from_str(&metadata)?;
-        assert!(
-            facet_json::from_str::<MinecraftAssetIndex>(
+        facet_json::from_str::<MinecraftAssetIndex>(
                 "{\"id\":\"fixture\",\"url\":\"http://127.0.0.1:1/no-download\"}"
-            )
-            .is_err()
-        );
+            ).unwrap_err();
         fs::write(&path, raw)?;
         let client = Client::builder().no_proxy().build()?;
         let cancel = CancellationToken::new();
-        let parsed = acquire_checked_asset_index(
-            None,
-            &cancel,
-            &client,
-            &index.url,
-            &path,
-            &index.sha1,
+        let acquire = |hash: &ContentHash, size, before_download: fn() -> eyre::Result<()>| {
+            acquire_checked_asset_index(None, &cancel, &client, &index.url, &path, hash, size, before_download)
+        };
+        let parsed = acquire(&index.sha1,
             index.size,
             || { eyre::bail!("valid cache hit unexpectedly attempted a download"); },
         )?;
         assert!(parsed.objects.is_empty());
         let wrong_algorithm = ContentHash::from_bytes(raw, ContentHashAlgorithm::Blake3);
-        assert!(
-            acquire_checked_asset_index(
-                None,
-                &cancel,
-                &client,
-                &index.url,
-                &path,
-                &wrong_algorithm,
+        drop(acquire(&wrong_algorithm,
                 index.size,
                 || Ok(()),
-            )
-            .is_err()
-        );
-        assert!(
-            acquire_checked_asset_index(
-                None,
-                &cancel,
-                &client,
-                &index.url,
-                &path,
-                &index.sha1,
+            ).unwrap_err());
+        drop(acquire(&index.sha1,
                 index.size + 1,
                 || { eyre::bail!("size mismatch unexpectedly attempted a download"); },
-            )
-            .is_err()
-        );
+            ).unwrap_err());
         let same_size_damage = b"{\"objects\":[]}";
         assert_eq!(same_size_damage.len(), raw.len());
         fs::write(&path, same_size_damage)?;
         let damaged = fs::read(&path)?;
-        assert!(
-            acquire_checked_asset_index(
-                None,
-                &cancel,
-                &client,
-                &index.url,
-                &path,
-                &index.sha1,
+        drop(acquire(&index.sha1,
                 index.size,
                 || { eyre::bail!("corrupt cache unexpectedly attempted a download"); },
-            )
-            .is_err()
-        );
+            ).unwrap_err());
         assert_eq!(fs::read(&path)?, damaged);
         fs::remove_file(&path)?;
-        let interrupted = acquire_checked_asset_index(
-            None,
-            &cancel,
-            &client,
-            &index.url,
-            &path,
-            &index.sha1,
+        let interrupted = acquire(&index.sha1,
             index.size,
             || { eyre::bail!("simulated interruption before download"); },
         )
@@ -8562,13 +8527,7 @@ mod asset_index_cache_tests {
         assert!(!path.exists());
         let partial = &raw[..raw.len() - 1];
         fs::write(&path, partial)?;
-        let partial_error = acquire_checked_asset_index(
-            None,
-            &cancel,
-            &client,
-            &index.url,
-            &path,
-            &index.sha1,
+        let partial_error = acquire(&index.sha1,
             index.size,
             || { eyre::bail!("partial index requires a verified download"); },
         )
@@ -8579,19 +8538,10 @@ mod asset_index_cache_tests {
                 .contains("named frozen cache size mismatch")
         );
         assert_eq!(fs::read(&path)?, partial);
-        assert!(
-            acquire_checked_asset_index(
-                None,
-                &cancel,
-                &client,
-                &index.url,
-                &path,
-                &index.sha1,
+        drop(acquire(&index.sha1,
                 MAX_MINECRAFT_ASSET_INDEX_BYTES + 1,
                 || Ok(()),
-            )
-            .is_err()
-        );
+            ).unwrap_err());
         Ok(())
     }
 }
@@ -8769,7 +8719,7 @@ mod junit_persisted_summary_regression {
         assert_eq!(actual.tests_started, 0);
         assert_eq!(actual.containers_found, 3);
         assert_eq!(actual.containers_failed, 1);
-        assert!(junit_summary_from_log(&format!("{log}{log}")).is_err());
+        drop(junit_summary_from_log(&format!("{log}{log}")).unwrap_err());
     }
 }
 
@@ -8802,7 +8752,7 @@ mod preview_source_prefix_tests {
             Path::new(r"D:\Other\sfm-toolchain.lock.json"),
             Path::new("sfm-toolchain.lock.json"),
         ] {
-            assert!(game_puppet_preview_relative_source_path(root, file).is_err());
+            drop(game_puppet_preview_relative_source_path(root, file).unwrap_err());
         }
     }
 }

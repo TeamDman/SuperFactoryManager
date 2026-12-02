@@ -261,6 +261,9 @@ fn resolve_named_java_with_verified_spelling(
 
 #[cfg(test)]
 mod named_sdk_launch_spelling_tests {
+    use crate::file_identity::file_identity;
+    use std::cell::Cell;
+    use std::ffi::OsString;
     use super::*;
     use crate::jdk::ResolvedJava;
 
@@ -312,8 +315,8 @@ mod named_sdk_launch_spelling_tests {
         assert_eq!(checked.inputs.len(), 4);
         for input in &checked.inputs {
             assert_eq!(
-                crate::file_identity::file_identity(&File::open(&input.canonical_path)?)?,
-                crate::file_identity::file_identity(&File::open(&input.launch_path)?)?,
+                file_identity(&File::open(&input.canonical_path)?)?,
+                file_identity(&File::open(&input.launch_path)?)?,
             );
             assert_eq!(
                 fs::read(&input.canonical_path)?,
@@ -353,7 +356,7 @@ mod named_sdk_launch_spelling_tests {
     fn missing_input_is_refused_before_the_resolver_callback() -> eyre::Result<()> {
         let directory = tempfile::tempdir()?;
         let home = directory.path().join("missing sdk");
-        let called = std::cell::Cell::new(false);
+        let called = Cell::new(false);
         let result = resolve_named_java_with_verified_spelling(
             &home,
             &CancellationToken::new(),
@@ -362,7 +365,7 @@ mod named_sdk_launch_spelling_tests {
                 Ok(synthetic_resolution(actual_home))
             },
         );
-        assert!(result.is_err());
+        drop(result.unwrap_err());
         assert!(!called.get());
         assert_eq!(fs::read_dir(directory.path())?.count(), 0);
         Ok(())
@@ -382,7 +385,7 @@ mod named_sdk_launch_spelling_tests {
                 Ok(synthetic_resolution(actual_home))
             },
         );
-        assert!(result.is_err());
+        drop(result.unwrap_err());
         assert_eq!(fs::read(path)?, changed);
         Ok(())
     }
@@ -402,7 +405,7 @@ mod named_sdk_launch_spelling_tests {
                 Ok(synthetic_resolution(actual_home))
             },
         );
-        assert!(result.is_err());
+        drop(result.unwrap_err());
         assert_eq!(fs::read(&path)?, original);
         assert_eq!(fs::read(retained)?, original);
         Ok(())
@@ -425,7 +428,7 @@ mod named_sdk_launch_spelling_tests {
                     Ok(resolved)
                 },
             );
-            assert!(result.is_err());
+            drop(result.unwrap_err());
         }
         Ok(())
     }
@@ -435,13 +438,13 @@ mod named_sdk_launch_spelling_tests {
         let (_directory, home) = fixture()?;
         let cancellation = CancellationToken::new();
         cancellation.request_cancel("synthetic cancellation before any version probe");
-        let called = std::cell::Cell::new(false);
+        let called = Cell::new(false);
         let result =
             resolve_named_java_with_verified_spelling(&home, &cancellation, |actual_home| {
                 called.set(true);
                 Ok(synthetic_resolution(actual_home))
             });
-        assert!(result.is_err());
+        drop(result.unwrap_err());
         assert!(!called.get());
         Ok(())
     }
@@ -451,14 +454,14 @@ mod named_sdk_launch_spelling_tests {
         for name in NAMED_SDK_JVM_OVERRIDE_NAMES {
             let error = refuse_named_sdk_jvm_overrides(|candidate| {
                 (candidate == name)
-                    .then(|| std::ffi::OsString::from("sensitive-value-not-for-logs"))
+                    .then(|| OsString::from("sensitive-value-not-for-logs"))
             })
             .unwrap_err();
             assert!(error.to_string().contains(name));
             assert!(!error.to_string().contains("sensitive-value-not-for-logs"));
         }
         refuse_named_sdk_jvm_overrides(|_| None).unwrap();
-        refuse_named_sdk_jvm_overrides(|_| Some(std::ffi::OsString::new())).unwrap();
+        refuse_named_sdk_jvm_overrides(|_| Some(OsString::new())).unwrap();
     }
 
     #[cfg(windows)]

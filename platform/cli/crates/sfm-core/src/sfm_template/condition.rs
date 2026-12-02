@@ -130,10 +130,10 @@ mod tests {
         assert!(
             !Condition::parse("features.a and !features.a or features.b")?.evaluate(&bindings)?
         );
-        assert!(
+        drop(
             Condition::parse("features.a or features.unknown")?
                 .evaluate(&bindings)
-                .is_err()
+                .unwrap_err(),
         );
         Ok(())
     }
@@ -153,7 +153,7 @@ mod tests {
         ] {
             assert!(Condition::parse(source).is_err(), "{source}");
         }
-        assert!(Condition::parse(&["features.a"; 32].join(" and ")).is_ok());
-        assert!(Condition::parse(&["features.a"; 33].join(" or ")).is_err());
+        Condition::parse(&["features.a"; 32].join(" and ")).unwrap();
+        drop(Condition::parse(&["features.a"; 33].join(" or ")).unwrap_err());
     }
 }

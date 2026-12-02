@@ -355,15 +355,15 @@ mod tests {
         let cache = tempfile::tempdir().expect("temporary cache");
         let mut inventory = fixture(CacheHome(cache.path().to_path_buf()));
         let (repository, tree) = add_git_provider(&mut inventory);
-        std::fs::create_dir_all(&repository).expect("referenced repository");
-        std::fs::create_dir_all(&tree).expect("referenced tree");
+        fs::create_dir_all(&repository).expect("referenced repository");
+        fs::create_dir_all(&tree).expect("referenced tree");
         let git_root = inventory
             .local_path(Path::new("$sfm-cache/sources/git"))
             .expect("checked fixture inventory");
         let stale_repository = git_root.join("repositories/stale.git");
         let stale_tree = git_root.join("trees/stale/commit");
-        std::fs::create_dir_all(&stale_repository).expect("stale repository");
-        std::fs::create_dir_all(&stale_tree).expect("stale tree");
+        fs::create_dir_all(&stale_repository).expect("stale repository");
+        fs::create_dir_all(&stale_tree).expect("stale tree");
         let references = DiscoveredGitCacheReferences {
             references: git_cache_references(&inventory).expect("checked fixture references"),
             unverified_lockfiles: Vec::new(),
@@ -398,7 +398,7 @@ mod tests {
 
     #[test]
     fn cleanup_confirm_cannot_delete_an_offline_owners_candidate() {
-        assert!(refuse_unproven_deletion(false).is_ok());
+        refuse_unproven_deletion(false).unwrap();
         let error = refuse_unproven_deletion(true).expect_err("owner union is not established");
         assert!(error.to_string().contains("shared-cache owner"));
     }

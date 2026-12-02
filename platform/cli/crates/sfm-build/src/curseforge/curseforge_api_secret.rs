@@ -125,25 +125,26 @@ impl From<CurseforgeApiSecret> for String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::ffi::OsString;
     #[test]
     fn core_rejects_author_and_implicit_one_password_sources() {
-        assert!(
+        drop(
             CurseforgeApiSecret::resolve_core(
                 &CurseforgeDiscovery::default(),
                 None,
                 Some("dummy".to_owned()),
-                None
+                None,
             )
-            .is_err()
+            .unwrap_err(),
         );
-        assert!(
+        drop(
             CurseforgeApiSecret::resolve_core(
                 &CurseforgeDiscovery::default(),
                 None,
                 None,
-                Some("op://dummy".to_owned())
+                Some("op://dummy".to_owned()),
             )
-            .is_err()
+            .unwrap_err(),
         );
     }
     #[test]
@@ -166,9 +167,9 @@ mod tests {
     #[cfg(any(windows, unix))]
     #[test]
     fn non_unicode_environment_key_is_unavailable_for_discovery() {
+        use std::os::windows::ffi::OsStringExt;
         #[cfg(windows)]
-        let value =
-            <std::ffi::OsString as std::os::windows::ffi::OsStringExt>::from_wide(&[0xd800]);
+        let value = OsString::from_wide(&[0xd800]);
         #[cfg(unix)]
         let value = <std::ffi::OsString as std::os::unix::ffi::OsStringExt>::from_vec(vec![0xff]);
         let discovery = CurseforgeDiscovery::new(Some(&value), None);
@@ -177,7 +178,7 @@ mod tests {
 
     #[test]
     fn author_requires_explicit_authorization() {
-        assert!(CurseforgeApiSecret::resolve(None, None).is_err());
+        drop(CurseforgeApiSecret::resolve(None, None).unwrap_err());
         assert_eq!(
             CurseforgeApiSecret::resolve(Some("dummy".to_owned()), None)
                 .unwrap()

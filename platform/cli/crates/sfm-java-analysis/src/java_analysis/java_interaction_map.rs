@@ -2351,6 +2351,7 @@ mod tests {
     use crate::cancellation::CancellationToken;
     use crate::java_analysis::DefinitionAtPositionEngine;
     use crate::java_analysis::DefinitionAtPositionEngineLimits;
+    use crate::java_analysis::DefinitionAtPositionOutcome;
     use crate::java_analysis::JavaAnalysisContextOutput;
     use crate::java_analysis::JavaClasspathMode;
     use crate::java_analysis::JavaSourceFile;
@@ -2360,8 +2361,10 @@ mod tests {
     use crate::java_analysis::JavaSourceSetOutput;
     use crate::java_analysis::JdkSourceDomainState;
     use crate::java_analysis::SymbolServerWorkspaceOutput;
+    use crate::java_analysis::UsageAtPositionOutcome;
     use crate::java_analysis::UsageAtPositionRequest;
     use crate::java_analysis::definition_workspace_fingerprint;
+    use std::path::MAIN_SEPARATOR_STR;
     use std::path::PathBuf;
 
     fn semantic_matrix_fixture() -> (
@@ -2384,8 +2387,7 @@ mod tests {
         let files = relative_paths
             .into_iter()
             .map(|relative| JavaSourceFile {
-                absolute_path: canonical_root
-                    .join(relative.replace('/', std::path::MAIN_SEPARATOR_STR)),
+                absolute_path: canonical_root.join(relative.replace('/', MAIN_SEPARATOR_STR)),
                 root_id: "semantic-matrix".to_owned(),
                 root_relative_path: relative.to_owned(),
                 report_path: format!("scenario/{relative}"),
@@ -2393,40 +2395,7 @@ mod tests {
                 source_override: None,
             })
             .collect::<Vec<_>>();
-        let jdk_directory = tempfile::tempdir().expect("fixture JDK source tree");
-        for (relative, source) in [
-            (
-                "java.base/java/lang/String.java",
-                "package java.lang; public final class String {}\n",
-            ),
-            (
-                "java.base/java/io/Serializable.java",
-                "package java.io; public interface Serializable {}\n",
-            ),
-            (
-                "java.base/java/io/Serial.java",
-                "package java.io; public @interface Serial {}\n",
-            ),
-            (
-                "java.base/java/io/IOException.java",
-                "package java.io; public class IOException {}\n",
-            ),
-            (
-                "java.base/java/lang/StringBuilder.java",
-                concat!(
-                    "package java.lang;\n",
-                    "import java.io.IOException;\n",
-                    "public final class StringBuilder { IOException value; }\n",
-                ),
-            ),
-        ] {
-            let path = jdk_directory
-                .path()
-                .join(relative.replace('/', std::path::MAIN_SEPARATOR_STR));
-            std::fs::create_dir_all(path.parent().expect("JDK source parent"))
-                .expect("JDK source parent");
-            std::fs::write(path, source).expect("JDK source fixture");
-        }
+        let jdk_directory = write_semantic_matrix_jdk_sources();
         let mut context = JavaAnalysisContextOutput {
             branch: "1.19.2".to_owned(),
             minecraft_version: "1.19.2".to_owned(),
@@ -2467,8 +2436,8 @@ mod tests {
             .iter()
             .find(|file| file.root_relative_path.ends_with("LexerAdapter.java"))
             .expect("LexerAdapter fixture");
-        let text = std::fs::read_to_string(&document_file.absolute_path)
-            .expect("LexerAdapter fixture text");
+        let text =
+            fs::read_to_string(&document_file.absolute_path).expect("LexerAdapter fixture text");
         let request = JavaInteractionMapRequest::new(
             41,
             7,
@@ -2504,6 +2473,44 @@ mod tests {
         (jdk_directory, workspace, request)
     }
 
+    fn write_semantic_matrix_jdk_sources() -> tempfile::TempDir {
+        let jdk_directory = tempfile::tempdir().expect("fixture JDK source tree");
+        for (relative, source) in [
+            (
+                "java.base/java/lang/String.java",
+                "package java.lang; public final class String {}\n",
+            ),
+            (
+                "java.base/java/io/Serializable.java",
+                "package java.io; public interface Serializable {}\n",
+            ),
+            (
+                "java.base/java/io/Serial.java",
+                "package java.io; public @interface Serial {}\n",
+            ),
+            (
+                "java.base/java/io/IOException.java",
+                "package java.io; public class IOException {}\n",
+            ),
+            (
+                "java.base/java/lang/StringBuilder.java",
+                concat!(
+                    "package java.lang;\n",
+                    "import java.io.IOException;\n",
+                    "public final class StringBuilder { IOException value; }\n",
+                ),
+            ),
+        ] {
+            let path = jdk_directory
+                .path()
+                .join(relative.replace('/', MAIN_SEPARATOR_STR));
+            fs::create_dir_all(path.parent().expect("JDK source parent"))
+                .expect("JDK source parent");
+            fs::write(path, source).expect("JDK source fixture");
+        }
+        jdk_directory
+    }
+
     fn fixture() -> (
         tempfile::TempDir,
         JavaSourceWorkspace,
@@ -2511,7 +2518,7 @@ mod tests {
     ) {
         let directory = tempfile::tempdir().expect("temp directory");
         let root = directory.path().join("source");
-        std::fs::create_dir_all(root.join("example")).expect("source directory");
+        fs::create_dir_all(root.join("example")).expect("source directory");
         let source = concat!(
             "package example;\r\n",
             "import java.util.List;\r\n",
@@ -2526,7 +2533,7 @@ mod tests {
             "}\r\n",
         );
         let path = root.join("example").join("SpatialFixture.java");
-        std::fs::write(&path, source).expect("fixture source");
+        fs::write(&path, source).expect("fixture source");
         let canonical_root = dunce::canonicalize(&root).expect("canonical root");
         let canonical_path = dunce::canonicalize(&path).expect("canonical path");
         let context = JavaAnalysisContextOutput {
@@ -2730,7 +2737,7 @@ mod tests {
                 .iter()
                 .any(|link| link.relation_kind == "definition")
         );
-        assert!(!result.reciprocity.is_empty());
+        assert_ne!(result.reciprocity.len(), 0);
         assert!(
             result
                 .reciprocity
@@ -2780,7 +2787,7 @@ mod tests {
             }),
             "managed JDK source must remain outside the eager workspace inventory"
         );
-        let text = std::fs::read_to_string(&file.absolute_path).expect("JDK source text");
+        let text = fs::read_to_string(&file.absolute_path).expect("JDK source text");
         let request = JavaInteractionMapRequest::new(
             42,
             8,
@@ -2824,6 +2831,14 @@ mod tests {
                 .any(|outlink| outlink.relation_kind == "definition")
         );
 
+        assert_jdk_definition_and_references(&engine, &request, &text);
+    }
+
+    fn assert_jdk_definition_and_references(
+        engine: &DefinitionAtPositionEngine,
+        request: &JavaInteractionMapRequest,
+        text: &str,
+    ) {
         let string_offset = text.find("String").expect("String declaration");
         let string_column = text[..string_offset].chars().count() + 1;
         let definition_request = DefinitionAtPositionRequest::new(
@@ -2832,7 +2847,7 @@ mod tests {
             request.workspace.clone(),
             request.document.clone(),
             DefinitionTextPositionInput::from_line_column(
-                &text,
+                text,
                 1,
                 string_column.try_into().expect("String column"),
             )
@@ -2841,10 +2856,7 @@ mod tests {
         let definition = engine
             .analyze(&definition_request, &CancellationToken::new())
             .expect("JDK definition lookup");
-        assert_eq!(
-            definition.outcome,
-            crate::java_analysis::DefinitionAtPositionOutcome::Success
-        );
+        assert_eq!(definition.outcome, DefinitionAtPositionOutcome::Success);
         let references = engine
             .analyze_usages(
                 &UsageAtPositionRequest::new(
@@ -2857,10 +2869,7 @@ mod tests {
                 &CancellationToken::new(),
             )
             .expect("JDK reference lookup");
-        assert_eq!(
-            references.outcome,
-            crate::java_analysis::UsageAtPositionOutcome::Success
-        );
+        assert_eq!(references.outcome, UsageAtPositionOutcome::Success);
     }
 
     #[test]
@@ -2878,7 +2887,7 @@ mod tests {
             .addressed_source_file(&jdk_root.id, relative)
             .expect("addressed JDK source lookup")
             .expect("addressed JDK source");
-        let text = std::fs::read_to_string(&file.absolute_path).expect("JDK source text");
+        let text = fs::read_to_string(&file.absolute_path).expect("JDK source text");
         let request = JavaInteractionMapRequest::new(
             45,
             11,
@@ -3010,12 +3019,16 @@ mod tests {
             );
         }
 
+        assert_semantic_reciprocity_and_inventory(&result);
+    }
+
+    fn assert_semantic_reciprocity_and_inventory(result: &JavaInteractionMapResult) {
         let outlinks = result
             .outlinks
             .iter()
             .map(|outlink| (outlink.id.as_str(), outlink))
             .collect::<BTreeMap<_, _>>();
-        assert!(!result.reciprocity.is_empty());
+        assert_ne!(result.reciprocity.len(), 0);
         for evidence in &result.reciprocity {
             let definition = outlinks
                 .get(evidence.definition_outlink_id.as_str())
@@ -3104,8 +3117,8 @@ mod tests {
             .analyze_interaction_map(&request, &CancellationToken::new())
             .expect("bounded interaction map");
         assert!(bounded.page.encoded_bytes <= budget);
-        assert!(!bounded.regions.is_empty());
-        assert!(!bounded.files.is_empty());
+        assert_ne!(bounded.regions.len(), 0);
+        assert_ne!(bounded.files.len(), 0);
         assert!(
             bounded
                 .page
@@ -3132,8 +3145,8 @@ mod tests {
         assert_eq!(unchanged.outcome, JavaInteractionMapOutcome::NotModified);
         assert_eq!(unchanged.semantic_fingerprint, full.semantic_fingerprint);
         assert_eq!(unchanged.semantic_generation, full.semantic_generation);
-        assert!(unchanged.regions.is_empty());
-        assert!(unchanged.outlinks.is_empty());
+        assert_eq!(unchanged.regions.len(), 0);
+        assert_eq!(unchanged.outlinks.len(), 0);
     }
 
     #[test]
@@ -3144,7 +3157,7 @@ mod tests {
             .parent()
             .expect("fixture package directory")
             .join("Helper.java");
-        std::fs::write(&helper_path, "package example; final class Helper {}\n")
+        fs::write(&helper_path, "package example; final class Helper {}\n")
             .expect("helper fixture source");
         workspace.files.push(JavaSourceFile {
             absolute_path: dunce::canonicalize(&helper_path).expect("canonical helper path"),
@@ -3166,7 +3179,7 @@ mod tests {
             .expect("first interaction map");
         request.known_semantic_fingerprint = Some(first.semantic_fingerprint.clone());
 
-        std::fs::write(
+        fs::write(
             &helper_path,
             "package example; final class Helper { int changed; }\n",
         )
@@ -3182,67 +3195,7 @@ mod tests {
     #[test]
     fn inventory_covers_every_selected_source_set_and_missing_root() {
         let (_directory, mut workspace, mut request) = fixture();
-        let fixture_root = workspace.root_authorities[0]
-            .canonical_absolute_path
-            .parent()
-            .expect("fixture directory")
-            .to_path_buf();
-        for (root_id, source_set, root_name, file_name) in [
-            (
-                "test-source",
-                "test",
-                "test-source",
-                "SpatialFixtureTest.java",
-            ),
-            (
-                "gametest-source",
-                "gametest",
-                "gametest-source",
-                "SpatialFixtureGameTest.java",
-            ),
-        ] {
-            let root = fixture_root.join(root_name);
-            let package = root.join("example");
-            std::fs::create_dir_all(&package).expect("source-set package directory");
-            let path = package.join(file_name);
-            std::fs::write(
-                &path,
-                format!(
-                    "package example; final class {} {{}}\n",
-                    file_name.trim_end_matches(".java")
-                ),
-            )
-            .expect("source-set fixture");
-            workspace.context.source_roots.push(JavaSourceRootOutput {
-                id: root_id.to_owned(),
-                source_set: source_set.to_owned(),
-                path: root_name.to_owned(),
-                kind: JavaSourceRootKind::Custom,
-                exists: true,
-            });
-            workspace.root_authorities.push(JavaSourceRootAuthority {
-                root_id: root_id.to_owned(),
-                source_set: source_set.to_owned(),
-                canonical_absolute_path: dunce::canonicalize(&root)
-                    .expect("canonical source-set root"),
-                report_root_path: root_name.to_owned(),
-            });
-            workspace.files.push(JavaSourceFile {
-                absolute_path: dunce::canonicalize(&path).expect("canonical source-set file"),
-                root_id: root_id.to_owned(),
-                root_relative_path: format!("example/{file_name}"),
-                report_path: format!("{root_name}/example/{file_name}"),
-                source_set: source_set.to_owned(),
-                source_override: None,
-            });
-        }
-        workspace.context.source_roots.push(JavaSourceRootOutput {
-            id: "missing-generated".to_owned(),
-            source_set: "generated".to_owned(),
-            path: "missing-generated".to_owned(),
-            kind: JavaSourceRootKind::Custom,
-            exists: false,
-        });
+        add_source_sets_to_inventory_fixture(&mut workspace);
         let source_sets = ["main", "test", "gametest", "generated"]
             .into_iter()
             .map(str::to_owned)
@@ -3288,12 +3241,76 @@ mod tests {
         }));
     }
 
+    fn add_source_sets_to_inventory_fixture(workspace: &mut JavaSourceWorkspace) {
+        let fixture_root = workspace.root_authorities[0]
+            .canonical_absolute_path
+            .parent()
+            .expect("fixture directory")
+            .to_path_buf();
+        for (root_id, source_set, root_name, file_name) in [
+            (
+                "test-source",
+                "test",
+                "test-source",
+                "SpatialFixtureTest.java",
+            ),
+            (
+                "gametest-source",
+                "gametest",
+                "gametest-source",
+                "SpatialFixtureGameTest.java",
+            ),
+        ] {
+            let root = fixture_root.join(root_name);
+            let package = root.join("example");
+            fs::create_dir_all(&package).expect("source-set package directory");
+            let path = package.join(file_name);
+            fs::write(
+                &path,
+                format!(
+                    "package example; final class {} {{}}\n",
+                    file_name.trim_end_matches(".java")
+                ),
+            )
+            .expect("source-set fixture");
+            workspace.context.source_roots.push(JavaSourceRootOutput {
+                id: root_id.to_owned(),
+                source_set: source_set.to_owned(),
+                path: root_name.to_owned(),
+                kind: JavaSourceRootKind::Custom,
+                exists: true,
+            });
+            workspace.root_authorities.push(JavaSourceRootAuthority {
+                root_id: root_id.to_owned(),
+                source_set: source_set.to_owned(),
+                canonical_absolute_path: dunce::canonicalize(&root)
+                    .expect("canonical source-set root"),
+                report_root_path: root_name.to_owned(),
+            });
+            workspace.files.push(JavaSourceFile {
+                absolute_path: dunce::canonicalize(&path).expect("canonical source-set file"),
+                root_id: root_id.to_owned(),
+                root_relative_path: format!("example/{file_name}"),
+                report_path: format!("{root_name}/example/{file_name}"),
+                source_set: source_set.to_owned(),
+                source_override: None,
+            });
+        }
+        workspace.context.source_roots.push(JavaSourceRootOutput {
+            id: "missing-generated".to_owned(),
+            source_set: "generated".to_owned(),
+            path: "missing-generated".to_owned(),
+            kind: JavaSourceRootKind::Custom,
+            exists: false,
+        });
+    }
+
     #[test]
     fn stale_document_is_a_typed_map_outcome() {
         let (_directory, workspace, mut request) = fixture();
         let target = workspace.files[0].absolute_path.clone();
         request.document.disk_content_hash = Some(request.document.content_hash.clone());
-        std::fs::write(&target, "package example; class Changed {}\n")
+        fs::write(&target, "package example; class Changed {}\n")
             .expect("change fixture after capture");
         let engine = DefinitionAtPositionEngine::new(
             workspace,
@@ -3306,7 +3323,7 @@ mod tests {
             .analyze_interaction_map(&request, &CancellationToken::new())
             .expect("typed stale result");
         assert_eq!(result.outcome, JavaInteractionMapOutcome::StaleDocument);
-        assert!(result.regions.is_empty());
+        assert_eq!(result.regions.len(), 0);
         assert!(
             result
                 .diagnostics

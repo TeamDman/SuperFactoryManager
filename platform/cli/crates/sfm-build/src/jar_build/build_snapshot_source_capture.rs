@@ -41,6 +41,11 @@ pub(super) struct SnapshotSourceCapture {
 }
 
 impl SnapshotSourceCapture {
+    #[cfg(test)]
+    fn record_payload_read(payload_reads: &mut usize) {
+        *payload_reads += 1;
+    }
+
     pub(super) fn prepare(
         project: &Path,
         cancellation: &CancellationToken,
@@ -211,9 +216,7 @@ impl SnapshotSourceCapture {
             let path = self.ancestry.prepare(&self.project, relative)?;
             let (file, raw) = Self::read_source(&path, cancellation)?;
             #[cfg(test)]
-            {
-                self.payload_reads += 1;
-            }
+            Self::record_payload_read(&mut self.payload_reads);
             let hash = digest(&raw);
             add_bytes(total, raw.len())?;
             let selected = format!("project/{relative}");
@@ -249,9 +252,7 @@ impl SnapshotSourceCapture {
             let (file, raw) = Self::read_source(&path, cancellation)?;
             self.held_files.push(file);
             #[cfg(test)]
-            {
-                self.payload_reads += 1;
-            }
+            Self::record_payload_read(&mut self.payload_reads);
             if receipt.files.get(&format!("project/{relative}")) != Some(&digest(&raw)) {
                 return Ok(false);
             }

@@ -179,7 +179,7 @@ mod tests {
         let beta = SemverVersionRange::parse("[21.0.0-beta,)")?;
         assert_eq!(beta.lower(), &Included("21.0.0-beta".to_owned()));
         // Parsing deliberately does not decide numeric or qualifier ordering.
-        assert!(SemverVersionRange::parse("[2,1)").is_ok());
+        SemverVersionRange::parse("[2,1)").unwrap();
         Ok(())
     }
 

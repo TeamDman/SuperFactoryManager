@@ -2829,11 +2829,12 @@ mod tests {
             query(&document, "#approved").unwrap().review_unit_ids,
             ["unit:src/Cafe.java:value"]
         );
-        assert!(
+        assert_eq!(
             query(&document, "effective(#approved)")
                 .unwrap()
                 .review_unit_ids
-                .is_empty()
+                .len(),
+            0
         );
         let report = completion(&document).unwrap();
         let surface = report
@@ -3097,6 +3098,14 @@ mod tests {
             live_repository.candidate_commit
         );
 
+        assert_shared_fixture_unicode_binding(&parsed, pinned_repository.git_candidate().unwrap());
+        assert_shared_fixture_corpus_and_approvals(&parsed);
+    }
+
+    fn assert_shared_fixture_unicode_binding(
+        parsed: &ReleaseReviewDocumentV1,
+        pinned_commit: &str,
+    ) {
         let binding = parsed
             .selector_bindings
             .iter()
@@ -3137,10 +3146,7 @@ mod tests {
             binding.selected_proposal.kind,
             SelectorKindV1::BoundedMultiRegion
         );
-        assert_eq!(
-            binding.selected_proposal.source_snapshot_id,
-            pinned_repository.git_candidate().unwrap()
-        );
+        assert_eq!(binding.selected_proposal.source_snapshot_id, pinned_commit);
         assert_eq!(
             binding
                 .selected_proposal
@@ -3179,7 +3185,9 @@ mod tests {
         };
         assert_eq!(selection_rule, &binding.selected_proposal.selection_rule);
         assert!(candidate_promotion.is_none());
+    }
 
+    fn assert_shared_fixture_corpus_and_approvals(parsed: &ReleaseReviewDocumentV1) {
         assert_eq!(
             parsed
                 .corpus_documents
@@ -3256,7 +3264,7 @@ mod tests {
         assert_eq!(JAVA_CANONICAL_FIXTURE.matches("\"comments\":").count(), 1);
         assert_eq!(JAVA_CANONICAL_FIXTURE.matches("\"approved\":").count(), 0);
         assert_eq!(
-            query(&parsed, "#approved intersect 1.19.2 HEAD")
+            query(parsed, "#approved intersect 1.19.2 HEAD")
                 .expect("raw approval query")
                 .review_unit_ids,
             ["unit:src/Cafe.java:value"]
@@ -3327,7 +3335,7 @@ mod tests {
         assert_eq!(raw.review_unit_ids, ["unit-1"]);
         let effective = query(&promoted, "effective(#approved) intersect 1.19.2 HEAD")
             .expect("effective promoted query");
-        assert!(effective.review_unit_ids.is_empty());
+        assert_eq!(effective.review_unit_ids.len(), 0);
 
         let report = completion(&promoted).expect("promoted completion");
         assert_eq!(report.status, CompletionStatusV1::InProgress);
@@ -3336,7 +3344,7 @@ mod tests {
         assert_eq!(report.suspended, 1);
         assert_eq!(report.witnesses.changed_domain, ["unit-1"]);
         assert_eq!(report.witnesses.approved_raw, ["unit-1"]);
-        assert!(report.witnesses.approved_effective.is_empty());
+        assert_eq!(report.witnesses.approved_effective.len(), 0);
         assert_eq!(report.witnesses.remaining, ["unit-1"]);
         assert_eq!(report.witnesses.suspended, ["unit-1"]);
     }
@@ -3392,11 +3400,12 @@ mod tests {
                 .review_unit_ids,
             ["unit-1"]
         );
-        assert!(
+        assert_eq!(
             query(&exact, "uncovered")
                 .expect("covered document has no uncovered units")
                 .review_unit_ids
-                .is_empty()
+                .len(),
+            0
         );
 
         let in_progress = test_support::in_progress_document();
@@ -3410,23 +3419,25 @@ mod tests {
         let mut empty_lane = exact;
         empty_lane.review_units.clear();
         empty_lane.resume_state.current_unit_id = None;
-        assert!(
+        assert_eq!(
             query(&empty_lane, "1.19.2")
                 .expect("configured zero-cardinality lane")
                 .review_unit_ids
-                .is_empty()
+                .len(),
+            0
         );
     }
 
     #[test]
     fn queries_cover_zero_one_and_many_revision_lanes() {
         let zero = zero_lane_document();
-        assert!(zero.review_session.revision_lanes.is_empty());
-        assert!(
+        assert_eq!(zero.review_session.revision_lanes.len(), 0);
+        assert_eq!(
             query(&zero, "HEAD")
                 .expect("zero-lane changed domain")
                 .review_unit_ids
-                .is_empty()
+                .len(),
+            0
         );
 
         let one = test_support::exact_document();
@@ -3539,7 +3550,7 @@ mod tests {
                 stale_producer: Vec::new(),
             }
         );
-        assert!(report.diagnostics.is_empty());
+        assert_eq!(report.diagnostics.len(), 0);
     }
 
     #[test]
@@ -3806,7 +3817,7 @@ mod tests {
 
         let mut invalid_attestation = complete_document;
         invalid_attestation.completion_attestations[0].attested_at = "tomorrow".to_owned();
-        assert!(completion(&invalid_attestation).is_err());
+        drop(completion(&invalid_attestation).unwrap_err());
     }
 
     #[test]

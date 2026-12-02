@@ -2,6 +2,8 @@
 // Loopback fixtures acquire only synthetic bytes, never publisher artifacts.
 #[cfg(test)]
 mod authenticated_library_batch_cache_tests {
+    use std::io;
+    use std::net::Ipv4Addr;
     use super::*;
     use std::cell::Cell;
     use std::net::TcpListener;
@@ -200,7 +202,7 @@ mod authenticated_library_batch_cache_tests {
     fn one_response(
         bytes: &'static [u8],
     ) -> eyre::Result<(String, thread::JoinHandle<eyre::Result<()>>)> {
-        let listener = TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0))?;
+        let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))?;
         let address = listener.local_addr()?;
         listener.set_nonblocking(true)?;
         let server = thread::spawn(move || {
@@ -208,7 +210,7 @@ mod authenticated_library_batch_cache_tests {
             let mut stream = loop {
                 match listener.accept() {
                     Ok((stream, _)) => break stream,
-                    Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
+                    Err(error) if error.kind() == io::ErrorKind::WouldBlock => {
                         eyre::ensure!(Instant::now() < deadline, "fixture HTTP accept timed out");
                         thread::sleep(Duration::from_millis(5));
                     }
@@ -298,7 +300,7 @@ mod authenticated_library_batch_cache_tests {
         assert!(!path.exists());
         let mut recovery = fs::read_dir(root.path())?
             .map(|entry| entry.map(|value| value.path()))
-            .collect::<std::io::Result<Vec<_>>>()?;
+            .collect::<io::Result<Vec<_>>>()?;
         let lock = artifact_lock_path(&path)?;
         assert!(recovery.contains(&lock));
         recovery.retain(|candidate| candidate != &lock);

@@ -45,8 +45,7 @@ fn public_sources_rejects_unavailable_or_development_targets_before_effects() ->
     );
     let error = command
         .invoke_in(&CancellationToken::new(), repo, &test_homes(temp.path()))
-        .err()
-        .expect("sources must refuse development projections");
+        .expect_err("sources must refuse development projections");
     assert!(
         error
             .to_string()
@@ -55,24 +54,26 @@ fn public_sources_rejects_unavailable_or_development_targets_before_effects() ->
     );
     assert!(!temp.path().join("must-not-create").exists());
     #[cfg(not(target_os = "linux"))]
-    {
-        let command = source_command(
-            repo,
-            "sfm-4.34.0/mc-1.20.2",
-            temp.path().join("must-not-create"),
-            temp.path().join("must-not-inspect-sdk"),
-        );
-        let error = command
-            .invoke_in(&CancellationToken::new(), repo, &test_homes(temp.path()))
-            .err()
-            .expect("sources must refuse non-Linux hosts");
-        assert!(
-            error
-                .to_string()
-                .contains("released durable source views currently require Linux"),
-            "{error:#}"
-        );
-        assert!(!temp.path().join("must-not-create").exists());
-    }
+    assert_released_sources_refuse_non_linux(repo, temp.path());
     Ok(())
+}
+
+#[cfg(not(target_os = "linux"))]
+fn assert_released_sources_refuse_non_linux(repo: &Path, temp_root: &Path) {
+    let command = source_command(
+        repo,
+        "sfm-4.34.0/mc-1.20.2",
+        temp_root.join("must-not-create"),
+        temp_root.join("must-not-inspect-sdk"),
+    );
+    let error = command
+        .invoke_in(&CancellationToken::new(), repo, &test_homes(temp_root))
+        .expect_err("sources must refuse non-Linux hosts");
+    assert!(
+        error
+            .to_string()
+            .contains("released durable source views currently require Linux"),
+        "{error:#}"
+    );
+    assert!(!temp_root.join("must-not-create").exists());
 }

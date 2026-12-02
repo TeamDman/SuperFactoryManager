@@ -4,6 +4,7 @@ use crate::branch_targets::WorktreePath;
 use crate::branch_targets::WorktreeTarget;
 use crate::toolchain_lockfile_schema::read_current;
 use crate::toolchain_lockfile_schema::version::v3::ArtifactLockfileV3;
+use std::fs;
 use std::path::PathBuf;
 
 #[test]
@@ -57,7 +58,7 @@ fn fixture() -> (DependencyInventory, PathBuf) {
     let directory = tempfile::tempdir().expect("temp directory").keep();
     let input = include_str!("../../../../../tests/fixtures/sample-v4-sfm-toolchain.lock.json");
     let lockfile_path = directory.join("sfm-toolchain.lock.json");
-    std::fs::write(&lockfile_path, input).expect("fixture lockfile");
+    fs::write(&lockfile_path, input).expect("fixture lockfile");
     (
         DependencyInventory {
             target: WorktreeTarget {
@@ -76,5 +77,5 @@ fn fixture() -> (DependencyInventory, PathBuf) {
 }
 
 fn read(path: &PathBuf) -> ArtifactLockfileV3 {
-    read_current(&std::fs::read_to_string(path).expect("lockfile read")).expect("v3 result")
+    read_current(&fs::read_to_string(path).expect("lockfile read")).expect("v3 result")
 }

@@ -78,11 +78,11 @@ mod tests {
 
     #[test]
     fn portable_length_boundaries_are_enforced() {
-        for value in ["".to_owned(), "a".to_owned(), "a".repeat(65)] {
+        for value in [String::new(), "a".to_owned(), "a".repeat(65)] {
             assert!(ModId::parse(&value).is_err(), "{value:?}");
         }
-        assert!(ModId::parse("ab").is_ok());
-        assert!(ModId::parse(&"a".repeat(64)).is_ok());
+        ModId::parse("ab").unwrap();
+        ModId::parse(&"a".repeat(64)).unwrap();
     }
 
     #[test]

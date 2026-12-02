@@ -721,6 +721,7 @@ fn checked_name(bytes: &[u8]) -> Result<&str> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::fs;
     use std::io::Write;
     use std::process::Command;
     use std::process::Stdio;
@@ -813,11 +814,11 @@ mod tests {
     fn direct_file_read_is_pinned_and_does_not_walk_unrelated_subtrees() {
         let fixture = Fixture::new();
         let blob = fixture.object("blob", b"class Example {}\n");
-        let nested = fixture.tree(&[(0o100644, b"Example.java", &blob)]);
+        let nested = fixture.tree(&[(0o100_644, b"Example.java", &blob)]);
         let missing = "1111111111111111111111111111111111111111";
         let root = fixture.tree(&[
-            (0o040000, b"src", &nested),
-            (0o040000, b"unrelated", missing),
+            (0o040_000, b"src", &nested),
+            (0o040_000, b"unrelated", missing),
         ]);
         let commit = fixture.commit(&root);
         let reader = fixture.reader();
@@ -841,15 +842,19 @@ mod tests {
                 .unwrap()
                 .is_none()
         );
-        assert!(
+        drop(
             reader
                 .file_at_commit(&commit, "unrelated/Missing.java")
-                .is_err()
+                .unwrap_err(),
         );
         for path in ["", "../src/Example.java", "src/Example.java/child"] {
-            assert!(reader.file_at_commit(&commit, path).is_err());
+            drop(reader.file_at_commit(&commit, path).unwrap_err());
         }
-        assert!(reader.file_at_commit("HEAD", "src/Example.java").is_err());
+        drop(
+            reader
+                .file_at_commit("HEAD", "src/Example.java")
+                .unwrap_err(),
+        );
     }
 
     #[test]
@@ -857,11 +862,14 @@ mod tests {
         let fixture = Fixture::new();
         let blob = fixture.object("blob", b"somewhere");
         let missing = "1111111111111111111111111111111111111111";
-        let root = fixture.tree(&[(0o120000, b"link", &blob), (0o100644, b"missing", missing)]);
+        let root = fixture.tree(&[
+            (0o120_000, b"link", &blob),
+            (0o100_644, b"missing", missing),
+        ]);
         let commit = fixture.commit(&root);
         let reader = fixture.reader();
-        assert!(reader.file_at_commit(&commit, "link").is_err());
-        assert!(reader.file_at_commit(&commit, "missing").is_err());
+        drop(reader.file_at_commit(&commit, "link").unwrap_err());
+        drop(reader.file_at_commit(&commit, "missing").unwrap_err());
     }
 
     #[test]
@@ -869,8 +877,11 @@ mod tests {
         let fixture = Fixture::new();
         let blob = fixture.object("blob", b"class Example {}\n");
         let script = fixture.object("blob", b"#!/bin/sh\n");
-        let nested = fixture.tree(&[(0o100644, b"Example.java", &blob)]);
-        let root = fixture.tree(&[(0o100755, b"gradlew", &script), (0o040000, b"src", &nested)]);
+        let nested = fixture.tree(&[(0o100_644, b"Example.java", &blob)]);
+        let root = fixture.tree(&[
+            (0o100_755, b"gradlew", &script),
+            (0o040_000, b"src", &nested),
+        ]);
         let commit = fixture.commit(&root);
         let reader = fixture.reader();
         let raw = reader.files_at_commit(&commit, "").unwrap();
@@ -898,7 +909,7 @@ mod tests {
             .values_mut()
             .next()
             .unwrap()
-            .mode = 0o120000;
+            .mode = 0o120_000;
         assert!(detached.validate().is_err());
         assert_eq!(sealed.descriptor(), &restored);
         assert_eq!(sealed.identity(), restored.identity());
@@ -928,10 +939,10 @@ mod tests {
                 .is_err()
         );
         changed = restored;
-        changed.files.values_mut().next().unwrap().mode = 0o120000;
+        changed.files.values_mut().next().unwrap().mode = 0o120_000;
         assert!(changed.validate().is_err());
-        assert!(ValidatedGitInventory::new(changed).is_err());
-        assert!(sealed.descriptor().validate().is_ok());
+        drop(ValidatedGitInventory::new(changed).unwrap_err());
+        sealed.descriptor().validate().unwrap();
     }
 
     #[test]
@@ -939,8 +950,8 @@ mod tests {
         for remove_tree in [false, true] {
             let fixture = Fixture::new();
             let blob = fixture.object("blob", b"example");
-            let nested = fixture.tree(&[(0o100644, b"Example.java", &blob)]);
-            let root = fixture.tree(&[(0o040000, b"src", &nested)]);
+            let nested = fixture.tree(&[(0o100_644, b"Example.java", &blob)]);
+            let root = fixture.tree(&[(0o040_000, b"src", &nested)]);
             let commit = fixture.commit(&root);
             let described = fixture
                 .reader()
@@ -955,7 +966,7 @@ mod tests {
                 .join(&oid[..2])
                 .join(&oid[2..]);
             assert!(object.starts_with(fixture.temp.path()));
-            std::fs::remove_file(object).unwrap();
+            fs::remove_file(object).unwrap();
             assert!(
                 fixture
                     .reader()
@@ -1004,9 +1015,9 @@ mod tests {
         ] {
             assert!(reader.resolve_reference(invalid).is_err(), "{invalid}");
         }
-        assert!(reader.resolve_commit(&first[..12]).is_err());
-        assert!(reader.resolve_commit(&tree).is_err());
-        assert!(reader.resolve_commit(&"0".repeat(40)).is_err());
+        drop(reader.resolve_commit(&first[..12]).unwrap_err());
+        drop(reader.resolve_commit(&tree).unwrap_err());
+        drop(reader.resolve_commit(&"0".repeat(40)).unwrap_err());
         let second_blob = fixture.object("blob", b"development\n");
         let second_tree = fixture.tree(&[(0o100_644, b"build.gradle", &second_blob)]);
         let second = fixture.commit(&second_tree);
@@ -1047,12 +1058,16 @@ mod tests {
         assert_eq!(files["asset.bin"].bytes, [0, 255, 13, 10]);
         assert_eq!(files["asset.bin"].oid, binary);
         assert_eq!(files["gradlew"].mode, 0o100_755);
-        assert!(files["gradlew"].bytes.is_empty());
+        assert_eq!(files["gradlew"].bytes.len(), 0);
         let filtered = reader
             .files_at_commit_filtered(&commit, "platform/minecraft", |path| path == "gradlew")
             .unwrap();
         assert_eq!(filtered.len(), 1);
-        assert!(reader.files_at_commit(&commit, "platform/missing").is_err());
+        drop(
+            reader
+                .files_at_commit(&commit, "platform/missing")
+                .unwrap_err(),
+        );
         for unsafe_prefix in [
             "/platform",
             "platform/",
@@ -1132,7 +1147,7 @@ mod tests {
         );
         let commit = fixture.object("commit", raw_commit.as_bytes());
         let reader = fixture.reader();
-        assert!(reader.files_at_commit(&commit, "").is_err());
+        drop(reader.files_at_commit(&commit, "").unwrap_err());
         assert!(
             reader
                 .files_at_commit_filtered(&commit, "", |_| false)

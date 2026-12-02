@@ -163,10 +163,12 @@ impl SymbolProjectListArgs {
 mod tests {
     use super::*;
     use crate::cli::output::OutputFormat;
+    use crate::jdk::host_jbrsdk_platform;
     use crate::source_projection::core_catalog::write_project_catalog_fixture;
     use crate::toolchain_lockfile_schema::version::v4::ArtifactLockfileV4;
     use sha2::Digest as _;
     use sha2::Sha512;
+    use std::fs;
 
     #[test]
     fn project_list_reports_missing_pinned_jdk_without_losing_project_symbols() {
@@ -176,46 +178,25 @@ mod tests {
             .join("platform/minecraft/projections/1.19.2");
         let main_root = project_root.join("src/main/java/example");
         let toolchain_root = project_root.join("gradle");
-        std::fs::create_dir_all(&main_root).expect("main source root");
-        std::fs::create_dir_all(&toolchain_root).expect("toolchain root");
-        std::fs::write(
+        fs::create_dir_all(&main_root).expect("main source root");
+        fs::create_dir_all(&toolchain_root).expect("toolchain root");
+        fs::write(
             project_root.join("settings.gradle"),
             "rootProject.name = 'sfm'\n",
         )
         .expect("settings.gradle");
         write_project_catalog_fixture(temporary.path(), "1.19.2", "1.19.2").unwrap();
-        std::fs::write(
+        fs::write(
             toolchain_root.join("java-toolchain.gradle"),
             "JavaLanguageVersion.of(17)\n",
         )
         .expect("Java release");
-        std::fs::write(
+        fs::write(
             main_root.join("Example.java"),
             "package example; public class Example { String name; }",
         )
         .expect("project source");
-        let mut lockfile: ArtifactLockfileV4 = facet_json::from_str(include_str!(
-            "../../../../../tests/fixtures/sample-v4-sfm-toolchain.lock.json"
-        ))
-        .expect("checked-in v4 lockfile");
-        let pin = &mut lockfile.jdk_pins.as_mut().expect("JDK pin catalog")[0];
-        let artifact = &mut pin.artifacts[0];
-        let platform = crate::jdk::host_jbrsdk_platform().expect("supported test platform");
-        artifact.platform = platform.to_owned();
-        artifact.url = format!(
-            "https://cache-redirector.jetbrains.com/intellij-jbr/jbrsdk-{}-{platform}-{}.zip",
-            pin.version, pin.build
-        );
-        artifact.sha512 = format!(
-            "{:x}",
-            Sha512::digest(temporary.path().to_string_lossy().as_bytes())
-        );
-        std::fs::write(
-            project_root.join("sfm-toolchain.lock.json"),
-            lockfile.to_canonical_json().expect("pinned lockfile JSON"),
-        )
-        .expect("project lockfile");
-
+        write_offline_jdk_fixture_lock(&project_root, temporary.path());
         let app_home = AppHome(temporary.path().join("unused-app-home"));
         let output = SymbolProjectListArgs {
             pattern: Some("example.Example".to_owned()),
@@ -232,7 +213,7 @@ mod tests {
             |root, java_home| {
                 assert!(java_home.is_none());
                 JavaSourceWorkspace::resolve_generated_project_with_cache(
-                    &Default::default(),
+                    &MinecraftToolchainEnvironment::default(),
                     root,
                     &temporary.path().join("jdk-cache"),
                     &temporary.path().join("source-cache"),
@@ -265,7 +246,7 @@ mod tests {
             None,
             |root, java_home| {
                 JavaSourceWorkspace::resolve_generated_project_with_cache(
-                    &Default::default(),
+                    &MinecraftToolchainEnvironment::default(),
                     root,
                     &temporary.path().join("jdk-cache"),
                     &temporary.path().join("source-cache"),
@@ -278,6 +259,30 @@ mod tests {
             format!("{error:#}")
                 .contains("explicit generated-project --java-home could not be used")
         );
+    }
+
+    fn write_offline_jdk_fixture_lock(project_root: &Path, fixture_root: &Path) {
+        let mut lockfile: ArtifactLockfileV4 = facet_json::from_str(include_str!(
+            "../../../../../tests/fixtures/sample-v4-sfm-toolchain.lock.json"
+        ))
+        .expect("checked-in v4 lockfile");
+        let pin = &mut lockfile.jdk_pins.as_mut().expect("JDK pin catalog")[0];
+        let artifact = &mut pin.artifacts[0];
+        let platform = host_jbrsdk_platform().expect("supported test platform");
+        artifact.platform = platform.to_owned();
+        artifact.url = format!(
+            "https://cache-redirector.jetbrains.com/intellij-jbr/jbrsdk-{}-{platform}-{}.zip",
+            pin.version, pin.build
+        );
+        artifact.sha512 = format!(
+            "{:x}",
+            Sha512::digest(fixture_root.to_string_lossy().as_bytes())
+        );
+        fs::write(
+            project_root.join("sfm-toolchain.lock.json"),
+            lockfile.to_canonical_json().expect("pinned lockfile JSON"),
+        )
+        .expect("project lockfile");
     }
 
     #[test]
@@ -324,7 +329,7 @@ mod tests {
             projection,
             "1.19.2",
         )?;
-        let expected_root = std::fs::canonicalize(project_root)?;
+        let expected_root = fs::canonicalize(project_root)?;
         let parsed = figue::from_slice::<SymbolProjectListArgs>(&[
             "example.Example",
             "--projection",

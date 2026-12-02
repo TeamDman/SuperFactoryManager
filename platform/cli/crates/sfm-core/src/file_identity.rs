@@ -162,7 +162,7 @@ mod tests {
         };
         let high = FileIdentity {
             volume: 7,
-            index: 19 | (1_u128 << 127),
+            index: 0x13 | (1_u128 << 127),
         };
         assert_ne!(low, high);
     }
@@ -170,7 +170,7 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn file_id_information_has_the_reviewed_win32_abi_layout() {
-        assert_eq!(std::mem::size_of::<WinFileIdInformation>(), 24);
+        assert_eq!(size_of::<WinFileIdInformation>(), 24);
         assert_eq!(
             std::mem::offset_of!(WinFileIdInformation, volume_serial_number),
             0

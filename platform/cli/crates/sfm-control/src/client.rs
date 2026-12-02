@@ -200,6 +200,8 @@ pub(crate) async fn execute_explorer_operation(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::protocol::INSTANCE_DESCRIPTOR_SCHEMA;
+    use crate::protocol::STRUCTURED_ACTION_RESULT_CAPABILITY;
     use crate::protocol::SfmControl;
     use crate::protocol::SfmControlDescribeRequest;
     use crate::protocol::SfmControlDescribeResult;
@@ -213,8 +215,10 @@ mod tests {
     use crate::protocol::SfmGameInstanceDescriptor;
     use crate::spatial::SpatialCoverageRunInput;
     use crate::spatial::SpatialCoverageScope;
+    use std::future::ready;
     use std::sync::Arc;
     use std::sync::Mutex;
+    use tokio::net::TcpListener;
 
     #[derive(Clone)]
     struct FakeControl {
@@ -223,36 +227,37 @@ mod tests {
     }
 
     impl SfmControl for FakeControl {
-        async fn ping(
+        fn ping(
             &self,
             request: SfmControlPingRequest,
-        ) -> Result<SfmControlPingResult, SfmControlError> {
-            Ok(SfmControlPingResult {
+        ) -> impl Future<Output = Result<SfmControlPingResult, SfmControlError>> {
+            ready(Ok(SfmControlPingResult {
                 instance_id: "instance-test".to_owned(),
                 process_id: 42,
                 process_start_nonce: "process-start-test".to_owned(),
                 protocol_version: CONTROL_PROTOCOL_VERSION,
                 request_id: request.request_id,
-            })
+            }))
         }
 
-        async fn describe(
+        fn describe(
             &self,
             request: SfmControlDescribeRequest,
-        ) -> Result<SfmControlDescribeResult, SfmControlError> {
-            Ok(fake_description(request.request_id))
+        ) -> impl Future<Output = Result<SfmControlDescribeResult, SfmControlError>> {
+            ready(Ok(fake_description(request.request_id)))
         }
 
-        async fn invoke_client_action(
+        fn invoke_client_action(
             &self,
             request: SfmControlInvokeClientActionRequest,
-        ) -> Result<SfmControlInvokeClientActionResult, SfmControlError> {
+        ) -> impl Future<Output = Result<SfmControlInvokeClientActionResult, SfmControlError>>
+        {
             *self.captured_action.lock().expect("capture lock") = Some(request.clone());
             let structured = request
                 .action_tokens
                 .first()
                 .is_some_and(|token| token == "sfm:packet/list");
-            Ok(SfmControlInvokeClientActionResult {
+            ready(Ok(SfmControlInvokeClientActionResult {
                 instance_id: "instance-test".to_owned(),
                 process_id: 42,
                 request_id: request.request_id,
@@ -274,15 +279,16 @@ mod tests {
                 resulting_screen: String::new(),
                 workspace_present: false,
                 workspace_panel_count: 0,
-            })
+            }))
         }
 
-        async fn explorer_operation(
+        fn explorer_operation(
             &self,
             request: SfmControlExplorerOperationRequest,
-        ) -> Result<SfmControlExplorerOperationResult, SfmControlError> {
+        ) -> impl Future<Output = Result<SfmControlExplorerOperationResult, SfmControlError>>
+        {
             *self.captured.lock().expect("capture lock") = Some(request.clone());
-            Ok(SfmControlExplorerOperationResult {
+            ready(Ok(SfmControlExplorerOperationResult {
                 instance_id: "instance-test".to_owned(),
                 process_id: 42,
                 request_id: request.request_id,
@@ -328,7 +334,7 @@ mod tests {
                 resulting_screen: "SFMWorkspaceScreen".to_owned(),
                 workspace_present: true,
                 workspace_panel_count: 1,
-            })
+            }))
         }
     }
 
@@ -350,7 +356,7 @@ mod tests {
             world_label: String::new(),
             capabilities: vec![
                 EXPLORER_CONTROL_CAPABILITY.to_owned(),
-                crate::protocol::STRUCTURED_ACTION_RESULT_CAPABILITY.to_owned(),
+                STRUCTURED_ACTION_RESULT_CAPABILITY.to_owned(),
                 "client-action.invoke".to_owned(),
             ],
             request_id,
@@ -405,7 +411,7 @@ mod tests {
 
     #[tokio::test]
     async fn fake_vox_round_trip_preserves_canonical_control_contracts() {
-        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+        let listener = TcpListener::bind("127.0.0.1:0")
             .await
             .expect("bind fake game");
         let address = listener.local_addr().expect("fake game address");
@@ -428,7 +434,7 @@ mod tests {
         };
         let live = LiveInstance {
             descriptor: SfmGameInstanceDescriptor {
-                schema: crate::protocol::INSTANCE_DESCRIPTOR_SCHEMA.to_owned(),
+                schema: INSTANCE_DESCRIPTOR_SCHEMA.to_owned(),
                 protocol_version: CONTROL_PROTOCOL_VERSION,
                 instance_id: "instance-test".to_owned(),
                 process_id: 42,
@@ -498,7 +504,7 @@ mod tests {
             SfmControlExplorerOperation::NodeRefresh
         );
         assert_eq!(captured_node.canonical_path, "registry://minecraft/item/");
-        assert!(captured_node.setting_value.is_empty());
+        assert_eq!(captured_node.setting_value, "");
         assert_eq!(captured_node.if_no_match, SfmControlExplorerIfNoMatch::Fail);
 
         assert_spatial_coverage_round_trip(&live, &captured_action).await;

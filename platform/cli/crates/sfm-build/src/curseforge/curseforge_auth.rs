@@ -331,6 +331,9 @@ mod native {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::env;
+    use std::fs;
+    use std::thread;
     fn lease() -> Lease {
         Lease {
             schema: LEASE_SCHEMA.to_owned(),
@@ -343,8 +346,8 @@ mod tests {
     #[test]
     fn expiry_is_strict_and_clock_rollback_fails_closed() {
         let lease = lease();
-        assert!(lease.validate(100).is_ok());
-        assert!(lease.validate(199).is_ok());
+        lease.validate(100).unwrap();
+        lease.validate(199).unwrap();
         assert!(lease.validate(200).is_err());
         assert!(lease.validate(99).is_err());
     }
@@ -352,7 +355,7 @@ mod tests {
     fn ttl_is_bounded() {
         assert_eq!(parse_discovery_ttl("20m").unwrap().as_secs(), 1200);
         for invalid in ["0s", "61m", "1.5s", "nonsense"] {
-            assert!(parse_discovery_ttl(invalid).is_err());
+            drop(parse_discovery_ttl(invalid).unwrap_err());
         }
     }
     #[test]
@@ -383,7 +386,7 @@ mod tests {
     #[test]
     #[ignore = "creates two short-lived Task Scheduler tasks using dummy credentials"]
     fn windows_dummy_lease_roundtrip_and_scheduled_cleanup() {
-        let executable = std::env::var_os("SFM_AUTH_TEST_CLI")
+        let executable = env::var_os("SFM_AUTH_TEST_CLI")
             .map(PathBuf::from)
             .expect("Set SFM_AUTH_TEST_CLI to the newly built CLI, not this test binary");
         assert!(executable.is_file());
@@ -406,7 +409,7 @@ mod tests {
         let json = facet_json::to_string(&payload).unwrap();
         native::write(root, &first, expires, json.as_bytes(), &executable).unwrap();
         let path = root.join(&first);
-        let ciphertext = std::fs::read(&path).unwrap();
+        let ciphertext = fs::read(&path).unwrap();
         assert!(
             !ciphertext
                 .windows(payload.api_key.len())
@@ -420,7 +423,7 @@ mod tests {
         assert!(inspection.contains("<StartWhenAvailable>true"));
         assert!(inspection.contains("EndBoundary"));
         native::write(
-            &root,
+            root,
             &second,
             now + chrono::Duration::minutes(3),
             json.as_bytes(),
@@ -429,7 +432,7 @@ mod tests {
         .unwrap();
         let deadline = Instant::now() + Duration::from_secs(45);
         while path.exists() && Instant::now() < deadline {
-            std::thread::sleep(Duration::from_millis(500));
+            thread::sleep(Duration::from_millis(500));
         }
         let removed = !path.exists();
         let renewed_exists = root.join(&second).is_file();

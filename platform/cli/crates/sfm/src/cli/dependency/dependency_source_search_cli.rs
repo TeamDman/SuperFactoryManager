@@ -218,12 +218,16 @@ mod tests {
     use crate::branch_targets::WorktreeTarget;
     use crate::cli::jar::BranchSelector;
     use crate::dependency_sources::UnavailableSource as MissingSource;
+    use crate::source_git::acquire_locked_git_sources;
     use crate::toolchain_lockfile_schema::read_current;
     use crate::toolchain_lockfile_schema::version::v3::GitSourceDeclarationV3;
     use crate::toolchain_lockfile_schema::version::v3::GitSourceDerivedChecksV3;
     use crate::toolchain_lockfile_schema::version::v3::GitSourceProviderV3;
     use crate::toolchain_lockfile_schema::version::v3::SourceProviderV3;
+    use gix::objs::Tree;
+    use gix::objs::tree::Entry as TreeEntry;
     use gix::objs::tree::EntryKind;
+    use std::fs;
     use std::path::PathBuf;
 
     #[test]
@@ -268,7 +272,7 @@ mod tests {
         )
         .expect("preflight succeeds");
 
-        assert!(preflight.roots.is_empty());
+        assert_eq!(preflight.roots.len(), 0);
         assert_eq!(preflight.missing.len(), 1);
         assert_eq!(preflight.missing[0].identity, "cc-tweaked/main/upstream");
         assert_eq!(preflight.missing[0].reason, "missing");
@@ -300,7 +304,7 @@ mod tests {
         .expect("preflight succeeds");
 
         assert_eq!(preflight.roots.len(), 1);
-        assert!(preflight.missing.is_empty());
+        assert_eq!(preflight.missing.len(), 0);
     }
 
     #[test]
@@ -463,7 +467,7 @@ mod tests {
     fn ripgrep_reports_matches_and_normal_no_match_without_mutation() {
         let directory = tempfile::tempdir().expect("temporary source root");
         let source = directory.path().join("Example.java");
-        std::fs::write(&source, "interface IPeripheralProvider {}\n").expect("source file");
+        fs::write(&source, "interface IPeripheralProvider {}\n").expect("source file");
         let before = directory_entries(directory.path());
 
         let matches = ripgrep_output("IPeripheralProvider", directory.path())
@@ -529,7 +533,7 @@ mod tests {
         let repository_path = inventory
             .local_path(&provider.derived_checks.repository_cache_path)
             .expect("checked fixture inventory");
-        std::fs::create_dir_all(repository_path.parent().expect("repository parent"))
+        fs::create_dir_all(repository_path.parent().expect("repository parent"))
             .expect("repository parent");
         let repository = gix::init_bare(&repository_path).expect("bare source repository");
         let blob = repository
@@ -544,8 +548,8 @@ mod tests {
             ("src", EntryKind::Tree),
         ] {
             child = repository
-                .write_object(gix::objs::Tree {
-                    entries: vec![gix::objs::tree::Entry {
+                .write_object(Tree {
+                    entries: vec![TreeEntry {
                         mode: kind.into(),
                         filename: name.into(),
                         oid: child,
@@ -581,12 +585,8 @@ mod tests {
         };
         provider.derived_checks.commit = commit;
         let provider = provider.clone();
-        crate::source_git::acquire_locked_git_sources(
-            inventory,
-            &provider,
-            &CancellationToken::new(),
-        )
-        .expect("verified source tree");
+        acquire_locked_git_sources(inventory, &provider, &CancellationToken::new())
+            .expect("verified source tree");
     }
 
     fn fixture(cache_home: CacheHome) -> DependencyInventory {
@@ -613,7 +613,7 @@ mod tests {
     }
 
     fn collect_entries(root: &Path, directory: &Path, entries: &mut Vec<PathBuf>) {
-        for entry in std::fs::read_dir(directory).expect("read cache directory") {
+        for entry in fs::read_dir(directory).expect("read cache directory") {
             let path = entry.expect("cache entry").path();
             entries.push(
                 path.strip_prefix(root)

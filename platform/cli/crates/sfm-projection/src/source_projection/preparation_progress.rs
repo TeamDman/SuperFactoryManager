@@ -290,9 +290,12 @@ mod preparation_progress_tests {
     use super::*;
     use std::collections::BTreeMap;
     use std::collections::BTreeSet;
+    use std::fmt::Debug;
     use std::sync::Arc;
     use std::sync::Mutex;
+    use tracing::field::Field;
     use tracing::field::Visit;
+    use tracing::subscriber;
     use tracing_subscriber::Layer;
     use tracing_subscriber::layer::Context;
     use tracing_subscriber::prelude::*;
@@ -307,23 +310,23 @@ mod preparation_progress_tests {
     struct CaptureEvents(RecordedEvents);
 
     impl Visit for RecordedEvent {
-        fn record_debug(&mut self, field: &tracing::field::Field, value: &dyn std::fmt::Debug) {
+        fn record_debug(&mut self, field: &Field, value: &dyn Debug) {
             self.values
                 .insert(field.name().to_owned(), format!("{value:?}"));
         }
 
-        fn record_str(&mut self, field: &tracing::field::Field, value: &str) {
+        fn record_str(&mut self, field: &Field, value: &str) {
             self.values
                 .insert(field.name().to_owned(), value.to_owned());
         }
 
-        fn record_u64(&mut self, field: &tracing::field::Field, value: u64) {
+        fn record_u64(&mut self, field: &Field, value: u64) {
             self.numeric_fields.insert(field.name().to_owned());
             self.values
                 .insert(field.name().to_owned(), value.to_string());
         }
 
-        fn record_f64(&mut self, field: &tracing::field::Field, value: f64) {
+        fn record_f64(&mut self, field: &Field, value: f64) {
             self.numeric_fields.insert(field.name().to_owned());
             self.values
                 .insert(field.name().to_owned(), value.to_string());
@@ -341,7 +344,7 @@ mod preparation_progress_tests {
     fn capture(run: impl FnOnce()) -> RecordedEvents {
         let events = RecordedEvents::default();
         let subscriber = tracing_subscriber::registry().with(CaptureEvents(Arc::clone(&events)));
-        tracing::subscriber::with_default(subscriber, run);
+        subscriber::with_default(subscriber, run);
         events
     }
 

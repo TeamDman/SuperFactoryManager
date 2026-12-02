@@ -781,7 +781,7 @@ mod tests {
             1,
         );
         assert_ne!(target_unknown, canonical, "target fixture edit must apply");
-        assert!(parse(&target_unknown).is_err());
+        drop(parse(&target_unknown).unwrap_err());
     }
 
     #[test]
@@ -820,7 +820,7 @@ mod tests {
             1,
         );
         assert_ne!(target_unknown, canonical, "target fixture edit must apply");
-        assert!(parse(&target_unknown).is_err());
+        drop(parse(&target_unknown).unwrap_err());
         let CommentTargetV2::CandidateTrajectory {
             evaluator_evidence, ..
         } = &reparsed.comments[0].target

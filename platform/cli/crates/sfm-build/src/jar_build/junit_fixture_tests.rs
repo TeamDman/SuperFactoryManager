@@ -1,3 +1,10 @@
+use crate::jar_build::JavaTrustConfig;
+use crate::jar_build::java_trust::JavaTrust;
+use crate::source_projection::catalog_owned_project::test_fixture::Fixture;
+use crate::source_projection::core_release_project_role_fixtures::projected_test_lock;
+use crate::source_projection::projection_definitions::CATALOG_PATH;
+use std::env;
+use std::process::Command;
 use super::*;
 
 #[path = "junit_logging_java_tests.rs"]
@@ -246,7 +253,7 @@ fn historical_junit_fixture_refuses_source_and_output_links() -> Result<()> {
 }
 
 fn source_plan() -> Result<(
-    crate::source_projection::catalog_owned_project::test_fixture::Fixture,
+    Fixture,
     BuildPlan,
 )> {
     use crate::source_projection::catalog_owned_project::test_fixture::Fixture;
@@ -256,7 +263,7 @@ fn source_plan() -> Result<(
         "1.19.2",
         "sfm-toolchain.lock.json",
         "sfm-toolchain.lock.json",
-        crate::source_projection::core_release_project_role_fixtures::projected_test_lock(
+        projected_test_lock(
             "1.19.2", 4,
         ),
         false,
@@ -264,7 +271,7 @@ fn source_plan() -> Result<(
     let key = "sfm-4.34.0/mc-1.19.2";
     let catalog = fixture
         .repository()
-        .join(crate::source_projection::projection_definitions::CATALOG_PATH);
+        .join(CATALOG_PATH);
     let before = fs::read_to_string(&catalog)?;
     let old = facet_json::to_string(&Fixture::key(0, "release"))?;
     assert_eq!(before.matches(&old).count(), 1);
@@ -325,7 +332,7 @@ fn historical_junit_fixture_binds_selected_source_examples_and_optional_source_m
 #[test]
 #[ignore = "Requires an explicitly selected diagnostic Java; checks filesystem layout only"]
 fn historical_junit_fixture_actual_java_searches_select_snapshot_data() -> Result<()> {
-    let java = std::env::var_os("SFM_TEST_FIXTURE_JAVA")
+    let java = env::var_os("SFM_TEST_FIXTURE_JAVA")
         .ok_or_else(|| eyre::eyre!("Set SFM_TEST_FIXTURE_JAVA"))?;
     let cache = tempfile::tempdir()?;
     let snapshot = sample()?;
@@ -363,15 +370,15 @@ public class FixturePathProbe {
 
 "#,
     )?;
-    let mut command = std::process::Command::new(java);
-    let trust = crate::jar_build::JavaTrustConfig::from_variables(std::env::vars_os())
+    let mut command = Command::new(java);
+    let trust = JavaTrustConfig::from_variables(env::vars_os())
         .configure_java(&mut command, false, 25)?;
     let output = command
         .arg(&probe)
         .arg(fixture.root())
         .current_dir(fixture.root())
         .output()?;
-    crate::jar_build::java_trust::JavaTrust::recheck_optional(trust.as_deref())?;
+    JavaTrust::recheck_optional(trust.as_deref())?;
     ensure!(
         output.status.success(),
         "Java fixture probe failed: {}",

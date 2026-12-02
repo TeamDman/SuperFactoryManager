@@ -54,7 +54,7 @@ mod tests {
 
     #[test]
     fn witness_is_zero_sized_and_round_trips_through_generic_metadata() -> Result<()> {
-        assert_eq!(std::mem::size_of::<SfmModGroupId>(), 0);
+        assert_eq!(size_of::<SfmModGroupId>(), 0);
         let value: Result<ModGroupId> = SfmModGroupId.try_into();
         let value = value?;
         assert_eq!(value.to_string(), SfmModGroupId::VALUE);
@@ -66,8 +66,8 @@ mod tests {
     #[test]
     fn another_valid_group_is_not_an_sfm_witness() -> Result<()> {
         let value = ModGroupId::parse("example.sfm")?;
-        assert!(SfmModGroupId::try_from(&value).is_err());
-        assert!(SfmModGroupId::try_from(value).is_err());
+        drop(SfmModGroupId::try_from(&value).unwrap_err());
+        drop(SfmModGroupId::try_from(value).unwrap_err());
         Ok(())
     }
 }

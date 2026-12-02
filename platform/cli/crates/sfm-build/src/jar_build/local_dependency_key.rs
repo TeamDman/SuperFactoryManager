@@ -369,6 +369,7 @@ pub(super) fn fixture_receipt() -> NamedNfrtInvocationInput {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::collections::BTreeSet;
 
     fn key(receipt: NamedNfrtInvocationInput, transformer: Option<&[u8]>) -> LocalDependencyKey {
         LocalDependencyKey::from_receipt(
@@ -484,10 +485,7 @@ mod tests {
             Some(b"two".as_slice()),
         ];
         let keys = values.map(|value| key(fixture_receipt(), value).digest());
-        assert_eq!(
-            keys.iter().collect::<std::collections::BTreeSet<_>>().len(),
-            4
-        );
+        assert_eq!(keys.iter().collect::<BTreeSet<_>>().len(), 4);
     }
 
     #[test]

@@ -6,7 +6,6 @@ use release_review_git::GitReconciliationDisposition;
 use release_review_git::GitReviewUnitKind;
 use release_review_git::classify_ambient_repository_relationship;
 use release_review_git::produce_git_review_domain;
-#[allow(dead_code)]
 use sfm_core::git_fixture;
 use sfm_release_review::release_review_git;
 use std::fs;
@@ -115,9 +114,9 @@ fn working_tree_status_keeps_rename_endpoints_and_raw_path_bytes() {
             .iter()
             .any(|change| change.path.utf8.is_none() && change.path.bytes_hex.ends_with("ff"))
     );
-    assert!(release_review_git::parse_working_tree_status(b"R  dest\0", &[]).is_err());
-    assert!(release_review_git::parse_working_tree_status(b"?? no-terminator", &[]).is_err());
-    assert!(release_review_git::parse_working_tree_status(b"XX bad\0", &[]).is_err());
+    release_review_git::parse_working_tree_status(b"R  dest\0", &[]).unwrap_err();
+    release_review_git::parse_working_tree_status(b"?? no-terminator", &[]).unwrap_err();
+    release_review_git::parse_working_tree_status(b"XX bad\0", &[]).unwrap_err();
 }
 
 #[test]
@@ -126,7 +125,7 @@ fn unavailable_working_tree_is_unknown_not_clean() {
     let report = release_review_git::inspect_working_tree(missing.path(), &[]);
     assert_eq!(report.source_dirty, None);
     assert_eq!(report.head, None);
-    assert!(!report.diagnostics.is_empty());
+    assert_ne!(report.diagnostics.len(), 0);
 }
 
 #[test]
@@ -147,9 +146,9 @@ fn ambient_repository_relationship_is_exact_at_the_pinned_candidate() {
         Some(fixture.candidate_commit.as_str())
     );
     assert_eq!(report.candidate_is_ancestor, Some(true));
-    assert!(report.intervening_commits.is_empty());
-    assert!(report.changed_paths.is_empty());
-    assert!(report.source_affecting_paths.is_empty());
+    assert_eq!(report.intervening_commits.len(), 0);
+    assert_eq!(report.changed_paths.len(), 0);
+    assert_eq!(report.source_affecting_paths.len(), 0);
     assert_eq!(report.diagnostics[0].code, "ambient.head-exact");
 }
 
@@ -185,7 +184,7 @@ fn ambient_repository_relationship_accepts_an_evidence_only_descendant() {
             .collect::<Vec<_>>(),
         [REVIEW_EVIDENCE_PATH]
     );
-    assert!(report.source_affecting_paths.is_empty());
+    assert_eq!(report.source_affecting_paths.len(), 0);
     assert_eq!(report.diagnostics[0].code, "ambient.review-evidence-only");
 }
 
@@ -243,7 +242,7 @@ fn ambient_repository_relationship_rejects_a_non_descendant_head() {
         AmbientRepositoryRelationshipKind::SourceAffectingDivergence
     );
     assert_eq!(report.candidate_is_ancestor, Some(false));
-    assert!(report.intervening_commits.is_empty());
+    assert_eq!(report.intervening_commits.len(), 0);
     assert_eq!(report.diagnostics[0].code, "ambient.non-descendant");
 }
 
@@ -343,7 +342,7 @@ fn binary_classification_uses_attributes_from_the_pinned_candidate() {
     let domain = produce_git_review_domain(root.path(), &before, &candidate).unwrap();
     let change = change_with_new_path(&domain, "notes.data");
     assert!(change.numstat.as_ref().unwrap().binary);
-    assert!(change.hunks.is_empty());
+    assert_eq!(change.hunks.len(), 0);
 }
 
 #[test]
@@ -427,7 +426,7 @@ fn assert_change_shapes(domain: &release_review_git::GitReviewDomain) {
     );
     assert!(added.old_mode.is_none());
     assert!(added.old_blob_id.is_none());
-    assert!(!added.hunks.is_empty());
+    assert_ne!(added.hunks.len(), 0);
 
     let deleted = change_with_old_path(domain, "delete.txt");
     assert_eq!(deleted.status.kind, GitChangeKind::Deleted);
@@ -437,13 +436,13 @@ fn assert_change_shapes(domain: &release_review_git::GitReviewDomain) {
     );
     assert!(deleted.new_mode.is_none());
     assert!(deleted.new_blob_id.is_none());
-    assert!(!deleted.hunks.is_empty());
+    assert_ne!(deleted.hunks.len(), 0);
 
     let modified = change_with_new_path(domain, "modify.txt");
     assert_eq!(modified.status.kind, GitChangeKind::Modified);
     assert!(modified.old_blob_id.is_some());
     assert!(modified.new_blob_id.is_some());
-    assert!(!modified.hunks.is_empty());
+    assert_ne!(modified.hunks.len(), 0);
     assert!(!modified.numstat.as_ref().unwrap().binary);
 
     let renamed = change_with_new_path(domain, "rename-new.txt");
@@ -464,7 +463,7 @@ fn assert_change_shapes(domain: &release_review_git::GitReviewDomain) {
 
     let binary = change_with_new_path(domain, "binary.bin");
     assert!(binary.numstat.as_ref().unwrap().binary);
-    assert!(binary.hunks.is_empty());
+    assert_eq!(binary.hunks.len(), 0);
     assert!(binary.unit_ids.iter().any(|unit_id| {
         domain.units.iter().any(|unit| {
             &unit.unit_id == unit_id && matches!(unit.kind, GitReviewUnitKind::BinaryFile)
@@ -473,7 +472,7 @@ fn assert_change_shapes(domain: &release_review_git::GitReviewDomain) {
 
     let whitespace = change_with_new_path(domain, "white space.txt");
     assert_eq!(whitespace.status.kind, GitChangeKind::Modified);
-    assert!(!whitespace.hunks.is_empty());
+    assert_ne!(whitespace.hunks.len(), 0);
 }
 
 fn assert_complete_reconciliation(domain: &release_review_git::GitReviewDomain) {

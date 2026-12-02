@@ -218,6 +218,10 @@ impl CollectedCatalogProject {
     /// Apply the existing guarded development transaction using collected bytes.
     /// Release callers must use `check_current` instead. Fresh input checks bind
     /// profile validation, generation and returned ownership to one snapshot.
+    ///
+    /// # Errors
+    /// Returns an error if the projection is not a development projection or if
+    /// the authored snapshot, guarded sync, or ownership check fails.
     #[cfg(test)]
     pub fn prepare_development(self) -> Result<CatalogOwnedProject> {
         ensure!(
@@ -990,6 +994,10 @@ pub fn collect_catalog_project(
 
 /// Internal collection for an invocation which performs its complete ownership
 /// check after guarded development sync, rather than at intermediate stages.
+///
+/// # Errors
+/// Returns an error if the catalog or projection cannot be collected or if the
+/// projection is not a development projection.
 #[cfg(test)]
 pub fn collect_development_invocation(
     repo_root: &Path,
@@ -1350,13 +1358,6 @@ fn portable_path(path: &Path) -> Result<String> {
 }
 
 #[cfg(any(test, feature = "test-fixtures"))]
-#[cfg_attr(
-    not(test),
-    expect(
-        clippy::unwrap_used,
-        reason = "Fixture setup failures must fail the caller's test."
-    )
-)]
 #[path = "catalog_project_fixture.rs"]
 pub mod test_fixture;
 
@@ -1368,7 +1369,10 @@ mod tests {
     use super::super::reference_associations::ReferenceAssociations;
     use super::test_fixture::*;
     use super::*;
+    use crate::git_fixture;
+    use crate::toolchain_lockfile_schema;
     use std::cell::RefCell;
+    use std::io;
     #[cfg(unix)]
     use std::os::unix::fs::symlink;
     use std::process::Command;
@@ -1525,7 +1529,7 @@ mod tests {
             assert!(!collected.context().features["review_toggle"]);
             let lock = projected_test_lock(target, 4);
             assert_eq!(collected.output_bytes("sfm-toolchain.lock.json")?, lock);
-            assert!(collected.check_current().is_err());
+            drop(collected.check_current().unwrap_err());
             assert!(!fixture.root(&key).exists());
             let root = fixture.publish(&key);
             let manifest_before = fs::read(root.join(JAVA))?;
@@ -1608,18 +1612,15 @@ mod tests {
             let key = Fixture::key(0, environment);
             let collected = fixture.collect(&key)?;
             let bytes = collected.output_bytes("sfm-toolchain.lock.json")?;
-            assert!(
-                crate::toolchain_lockfile_schema::parse_document(std::str::from_utf8(bytes)?)
-                    .is_err()
-            );
-            assert!(
+            assert!(toolchain_lockfile_schema::parse_document(str::from_utf8(bytes)?).is_err());
+            drop(
                 super::super::native_project_target::preflight_native_project(
                     fixture.temp.path(),
                     fixture.temp.path(),
                     &key,
                     super::super::native_project_target::NATIVE_DEPENDENCY_PROFILE,
                 )
-                .is_err()
+                .unwrap_err(),
             );
             assert!(!fixture.root(&key).exists());
         }
@@ -1642,32 +1643,32 @@ mod tests {
         assert_eq!(role.source_bytes(), role.output_bytes());
         let inactive = ROLE_BYTES;
         assert_eq!(sha256(inactive), sha256(role.source_bytes()));
-        assert!(
+        drop(
             checked
                 .exact_authored_input(&authored_input_path(INACTIVE_ROLE))
-                .is_err()
+                .unwrap_err(),
         );
-        assert!(
+        drop(
             checked
                 .exact_authored_input(&authored_input_path(RENDERED_ROLE))
-                .is_err()
+                .unwrap_err(),
         );
-        assert!(
+        drop(
             checked
                 .selected_input(RENDERED_OUTPUT)?
                 .require_exact_copy()
-                .is_err()
+                .unwrap_err(),
         );
-        assert!(checked.exact_authored_input("../escaped").is_err());
-        assert!(
+        drop(checked.exact_authored_input("../escaped").unwrap_err());
+        drop(
             checked
                 .selected_input("src/main/java/Unselected.java")
-                .is_err()
+                .unwrap_err(),
         );
-        assert!(
+        drop(
             checked
                 .exact_authored_input("platform/minecraft/release-baselines/fixture.gradle")
-                .is_err()
+                .unwrap_err(),
         );
         Ok(())
     }
@@ -1689,10 +1690,10 @@ mod tests {
         assert!(checked.receipt().files[output].declared_template);
         let error = view.require_exact_copy().unwrap_err();
         assert!(error.to_string().contains("declares template rendering"));
-        assert!(
+        drop(
             checked
                 .exact_authored_input(&authored_input_path(input))
-                .is_err()
+                .unwrap_err(),
         );
         checked.recheck()?;
         Ok(())
@@ -1711,10 +1712,10 @@ mod tests {
             .collected
             .artifacts
             .insert("gradle/forged-alias.gradle".to_owned(), artifact);
-        assert!(
+        drop(
             checked
                 .exact_authored_input(&authored_input_path(ROLE_INPUT))
-                .is_err()
+                .unwrap_err(),
         );
         Ok(())
     }
@@ -1756,10 +1757,10 @@ mod tests {
         assert_eq!(reader.read(fixture.path(), "input", 6)?, b"before");
         fs::write(&path, b"edited")?;
         assert_eq!(reader.read(fixture.path(), "input", 6)?, b"edited");
-        assert!(reader.read(fixture.path(), "input", 5).is_err());
+        drop(reader.read(fixture.path(), "input", 5).unwrap_err());
         fs::remove_file(&path)?;
-        assert!(reader.read(fixture.path(), "input", 6).is_err());
-        assert!(reader.read(fixture.path(), "../escape", 6).is_err());
+        drop(reader.read(fixture.path(), "input", 6).unwrap_err());
+        drop(reader.read(fixture.path(), "../escape", 6).unwrap_err());
         Ok(())
     }
 
@@ -1951,7 +1952,7 @@ mod tests {
                 )?;
             }
             assert!(!root.exists());
-            assert!(collected.prepare_development().is_err());
+            drop(collected.prepare_development().unwrap_err());
             assert!(!root.exists());
         }
         Ok(())
@@ -1974,9 +1975,9 @@ mod tests {
             changed.extend_from_slice(b" \n");
             fs::write(&path, &changed)?;
             if relative == CATALOG_PATH {
-                assert!(collected.check_current().is_err());
+                drop(collected.check_current().unwrap_err());
             } else {
-                assert!(fixture.collect(&key)?.check_current().is_err());
+                drop(fixture.collect(&key)?.check_current().unwrap_err());
             }
             assert!(checked.recheck().is_err());
             assert_eq!(fs::read(path)?, changed);
@@ -2008,8 +2009,8 @@ mod tests {
         assert!(error.to_string().contains(JAVA), "{error:?}");
         assert!(
             error.chain().any(|cause| cause
-                .downcast_ref::<std::io::Error>()
-                .is_some_and(|cause| cause.kind() == std::io::ErrorKind::NotFound)),
+                .downcast_ref::<io::Error>()
+                .is_some_and(|cause| cause.kind() == io::ErrorKind::NotFound)),
             "{error:?}"
         );
         assert!(!root.join(JAVA).exists());
@@ -2029,17 +2030,17 @@ mod tests {
             "published/nested/slot-0/child",
             "C:/outside",
         ] {
-            assert!(fixture.collect(key).is_err());
+            drop(fixture.collect(key).unwrap_err());
         }
         let key = Fixture::key(0, "dev");
         let root = fixture.publish(&key);
         fs::write(fixture.temp.path().join(".gitignore"), "")?;
-        assert!(fixture.collect(&key)?.check_current().is_err());
+        drop(fixture.collect(&key)?.check_current().unwrap_err());
         assert!(root.join(JAVA).exists());
         let fixture = Fixture::new();
         let root = fixture.publish(&key);
-        crate::git_fixture::stage_forced(fixture.temp.path(), &root.join(JAVA));
-        assert!(fixture.collect(&key)?.check_current().is_err());
+        git_fixture::stage_forced(fixture.temp.path(), &root.join(JAVA));
+        drop(fixture.collect(&key)?.check_current().unwrap_err());
         let fixture = Fixture::new();
         let key = Fixture::key(0, "release");
         fixture.publish(&key);
@@ -2047,7 +2048,7 @@ mod tests {
             fixture.temp.path().join(".gitignore"),
             "/platform/minecraft/projections/\n",
         )?;
-        assert!(fixture.collect(&key)?.check_current().is_err());
+        drop(fixture.collect(&key)?.check_current().unwrap_err());
         Ok(())
     }
 
@@ -2057,11 +2058,11 @@ mod tests {
         let key = Fixture::key(0, "release");
         let root = fixture.publish(&key);
         fs::rename(root.join(JAVA), root.join("src/main/java/shared.java"))?;
-        assert!(fixture.collect(&key)?.check_current().is_err());
+        drop(fixture.collect(&key)?.check_current().unwrap_err());
         let fixture = Fixture::new();
         let root = fixture.publish(&key);
         fs::rename(root.join("src"), root.join("SRC"))?;
-        assert!(fixture.collect(&key)?.check_current().is_err());
+        drop(fixture.collect(&key)?.check_current().unwrap_err());
         Ok(())
     }
 
@@ -2089,7 +2090,7 @@ mod tests {
                 .require_exact_copy()?,
             projected_test_lock("1.19.2", 4)
         );
-        let document = crate::toolchain_lockfile_schema::parse_document(std::str::from_utf8(
+        let document = toolchain_lockfile_schema::parse_document(str::from_utf8(
             projected_test_lock("1.19.2", 4),
         )?)?;
         let lock = document.into_v4();
@@ -2155,11 +2156,11 @@ mod tests {
         let checked = fixture.collect(&key)?.check_current()?;
         let added = fixture.source("src/main/resources/new-owner.bin");
         fs::write(&added, [0, 255])?;
-        assert!(fixture.collect(&key)?.check_current().is_err());
+        drop(fixture.collect(&key)?.check_current().unwrap_err());
         assert!(checked.recheck().is_err());
         assert!(!root.join("src/main/resources/new-owner.bin").exists());
         assert_eq!(fs::read(added)?, [0, 255]);
-        assert!(read_checked(&root, ROLE_OUTPUT, 1).is_err());
+        drop(read_checked(&root, ROLE_OUTPUT, 1).unwrap_err());
         assert!(!root.join("build").exists());
         Ok(())
     }
@@ -2232,9 +2233,9 @@ mod tests {
         let legacy = with_old_field.replace(RECEIPT_SCHEMA, LEGACY_RECEIPT_SCHEMA);
         let archived: CatalogOwnedProjectReceipt = facet_json::from_str(&legacy)?;
         assert_eq!(facet_json::to_string(&archived)?, legacy);
-        assert!(facet_json::from_str::<CatalogOwnedProjectReceipt>(&with_old_field).is_err());
+        facet_json::from_str::<CatalogOwnedProjectReceipt>(&with_old_field).unwrap_err();
         let missing = current.replace(RECEIPT_SCHEMA, LEGACY_RECEIPT_SCHEMA);
-        assert!(facet_json::from_str::<CatalogOwnedProjectReceipt>(&missing).is_err());
+        facet_json::from_str::<CatalogOwnedProjectReceipt>(&missing).unwrap_err();
         Ok(())
     }
 
@@ -2308,7 +2309,7 @@ mod tests {
         );
         let result = fixture.collect(&key)?.check_current();
         fs::remove_dir(root.join("src/unused-linked-directory"))?;
-        assert!(result.is_err());
+        drop(result.unwrap_err());
         assert!(fs::read_dir(outside.path())?.next().is_none());
         assert!(!root.join("build").exists());
         Ok(())

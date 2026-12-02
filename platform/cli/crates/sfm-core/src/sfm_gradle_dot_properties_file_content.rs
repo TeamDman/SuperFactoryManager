@@ -94,10 +94,10 @@ mod tests {
         let sfm = SfmGradleDotPropertiesFileContent::from_bytes(valid.as_bytes())?;
         let _: SfmModId = sfm.mod_id;
         assert_eq!(
-            std::mem::size_of::<SfmGradleDotPropertiesFileContent>(),
-            std::mem::size_of::<GradleDotPropertiesFileContent>()
+            size_of::<SfmGradleDotPropertiesFileContent>(),
+            size_of::<GradleDotPropertiesFileContent>()
         );
-        assert!(sfm.require_version::<4, 35, 0>().is_ok());
+        sfm.require_version::<4, 35, 0>().unwrap();
         assert_eq!(sfm.as_generic().mod_id.as_str(), "sfm");
         for (before, after) in [
             ("mod_id=sfm", "mod_id=other"),
@@ -139,9 +139,9 @@ mod tests {
             "mod_name=Super Factory Manager (SFM)\n",
             "mod_license=Mozilla Public License Version 2.0\n",
         ] {
-            assert!(
+            drop(
                 SfmGradleDotPropertiesFileContent::from_bytes(valid.replace(line, "").as_bytes())
-                    .is_err()
+                    .unwrap_err(),
             );
         }
         let generic: GradleDotPropertiesFileContent = sfm.into();

@@ -225,14 +225,15 @@ pub(super) fn release_jar_file_name(jar: &Path) -> eyre::Result<String> {
 #[cfg(test)]
 mod tests {
     use super::resolve_client_mods_dir;
+    use std::fs;
 
     #[test]
     fn client_mods_dir_uses_dot_minecraft_sentinel_when_present() {
         let temp = tempfile::tempdir().expect("tempdir should be created");
         let instance = temp.path().join("sfm-1.19.2");
         let game_dir = instance.join(".minecraft");
-        std::fs::create_dir_all(&game_dir).expect("game dir should be created");
-        std::fs::write(game_dir.join("options.txt"), "").expect("sentinel should be written");
+        fs::create_dir_all(&game_dir).expect("game dir should be created");
+        fs::write(game_dir.join("options.txt"), "").expect("sentinel should be written");
 
         let mods_dir =
             resolve_client_mods_dir(&instance, "1.21.1").expect("mods dir should resolve");
@@ -245,8 +246,8 @@ mod tests {
         let temp = tempfile::tempdir().expect("tempdir should be created");
         let instance = temp.path().join("sfm-1.21.1");
         let game_dir = instance.join("minecraft");
-        std::fs::create_dir_all(&game_dir).expect("game dir should be created");
-        std::fs::write(game_dir.join("options.txt"), "").expect("sentinel should be written");
+        fs::create_dir_all(&game_dir).expect("game dir should be created");
+        fs::write(game_dir.join("options.txt"), "").expect("sentinel should be written");
 
         let mods_dir =
             resolve_client_mods_dir(&instance, "1.19.2").expect("mods dir should resolve");
@@ -282,10 +283,10 @@ mod tests {
         let instance = temp.path().join("sfm-1.21.1");
         let old_game_dir = instance.join(".minecraft");
         let new_game_dir = instance.join("minecraft");
-        std::fs::create_dir_all(&old_game_dir).expect("old game dir should be created");
-        std::fs::create_dir_all(&new_game_dir).expect("new game dir should be created");
-        std::fs::write(old_game_dir.join("options.txt"), "").expect("sentinel should be written");
-        std::fs::write(new_game_dir.join("options.txt"), "").expect("sentinel should be written");
+        fs::create_dir_all(&old_game_dir).expect("old game dir should be created");
+        fs::create_dir_all(&new_game_dir).expect("new game dir should be created");
+        fs::write(old_game_dir.join("options.txt"), "").expect("sentinel should be written");
+        fs::write(new_game_dir.join("options.txt"), "").expect("sentinel should be written");
 
         let err = resolve_client_mods_dir(&instance, "1.21.1").unwrap_err();
 

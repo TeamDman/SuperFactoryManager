@@ -270,12 +270,12 @@ mod tests {
 
     #[test]
     fn bad_patch_sequences_never_return_partial_output() {
-        assert!(
+        drop(
             patch(
-                r#"[9007199254740993]"#,
-                r#"[{"op":"test","path":"","value":[9007199254740992.0]}]"#
+                r"[9007199254740993]",
+                r#"[{"op":"test","path":"","value":[9007199254740992.0]}]"#,
             )
-            .is_err()
+            .unwrap_err(),
         );
         for invalid in [
             r#"{"op":"test","path":"/v","value":[]}"#,
@@ -331,7 +331,7 @@ mod tests {
             {"op":"add","path":"/z/-","value":"a"}
         ]"#;
         assert_eq!(patch("", ops)?, "{\n  \"z\": [\n    \"a\"\n  ]\n}");
-        assert!(patch("", r#"[{"op":"add","path":"/missing","value":0}]"#).is_err());
+        drop(patch("", r#"[{"op":"add","path":"/missing","value":0}]"#).unwrap_err());
         Ok(())
     }
 }

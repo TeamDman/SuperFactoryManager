@@ -686,7 +686,7 @@ mod tests {
         }]);
         inventory.original_input = document.to_canonical_json().expect("v4 lockfile");
 
-        let error = VineflowerRunner(&Default::default())
+        let error = VineflowerRunner(&MinecraftToolchainEnvironment::default())
             .prepare(&inventory)
             .err()
             .expect("a v4 catalog without Java 17+ must fail closed");

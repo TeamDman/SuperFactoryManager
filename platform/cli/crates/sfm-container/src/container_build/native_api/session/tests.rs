@@ -1,15 +1,20 @@
 use super::*;
+use crate::container_build::SessionStartRequest;
+use crate::container_build::SessionStopRequest;
+use crate::container_build::session_request::bare_test;
+use std::process;
+use tokio::runtime::Builder as RuntimeBuilder;
 #[test]
 fn archive_single_file_is_bounded_and_rejects_other_names_and_header_corruption() -> eyre::Result<()>
 {
     let raw = include_bytes!("fixtures/resource-sample.tar");
     let data = file_archive::single_file(raw, "resource-sample.json", 65536)?;
-    assert!(std::str::from_utf8(&data)?.contains("memory_events"));
-    assert!(file_archive::single_file(raw, "secret", 65536).is_err());
-    assert!(file_archive::single_file(raw, "resource-sample.json", 8).is_err());
+    assert!(str::from_utf8(&data)?.contains("memory_events"));
+    drop(file_archive::single_file(raw, "secret", 65536).unwrap_err());
+    drop(file_archive::single_file(raw, "resource-sample.json", 8).unwrap_err());
     let mut broken = raw.to_vec();
     broken[0] ^= 1;
-    assert!(file_archive::single_file(&broken, "resource-sample.json", 65536).is_err());
+    drop(file_archive::single_file(&broken, "resource-sample.json", 65536).unwrap_err());
     Ok(())
 }
 #[test]
@@ -33,17 +38,16 @@ fn optional_operation_fields_do_not_override_java_defaults() -> eyre::Result<()>
     Ok(())
 }
 #[test]
-fn unsafe_session_names_test_ids_and_capture_heap_are_refused_before_engine_access()
--> eyre::Result<()> {
+fn unsafe_session_names_test_ids_and_capture_heap_are_refused_before_engine_access() {
     let target = SessionTarget {
-        engine_endpoint: std::path::PathBuf::from("irrelevant"),
+        engine_endpoint: PathBuf::from("irrelevant"),
         session: "unowned".into(),
     };
     assert!(target.validate().is_err());
-    assert!(crate::container_build::session_request::bare_test("sfm:../escape").is_err());
-    let start = crate::container_build::SessionStartRequest {
+    drop(bare_test("sfm:../escape").unwrap_err());
+    let start = SessionStartRequest {
         target: SessionTarget {
-            engine_endpoint: std::path::PathBuf::from("irrelevant"),
+            engine_endpoint: PathBuf::from("irrelevant"),
             session: "sfm-session-test".into(),
         },
         image: "local".into(),
@@ -53,8 +57,7 @@ fn unsafe_session_names_test_ids_and_capture_heap_are_refused_before_engine_acce
         session_seconds: 900,
         startup_seconds: 720,
     };
-    assert!(start.command().is_err());
-    Ok(())
+    drop(start.command().unwrap_err());
 }
 
 #[test]
@@ -66,7 +69,7 @@ fn immutable_container_binding_survives_name_replacement_for_all_routes() -> eyr
     let id = "a".repeat(64);
     let bound = policy::bind(&name, &id)?;
     let replacement_id = "b".repeat(64);
-    let mut names = std::collections::BTreeMap::from([(name.session.clone(), id.clone())]);
+    let mut names = BTreeMap::from([(name.session.clone(), id.clone())]);
     names.insert(name.session.clone(), replacement_id.clone());
     for action in ["init", "start", "stop", "exec", "archive", "json"] {
         let path = url(&["containers", &bound.session, action])?;
@@ -74,7 +77,7 @@ fn immutable_container_binding_survives_name_replacement_for_all_routes() -> eyr
         assert!(!path.path().contains(&replacement_id));
     }
     assert!(url(&["containers", &bound.session])?.path().ends_with(&id));
-    assert!(policy::bind(&name, &name.session).is_err());
+    drop(policy::bind(&name, &name.session).unwrap_err());
     Ok(())
 }
 
@@ -83,17 +86,16 @@ fn immutable_container_binding_survives_name_replacement_for_all_routes() -> eyr
 fn engine_stop_uses_admitted_id_when_name_is_replaced() -> eyre::Result<()> {
     use tokio::io::AsyncReadExt as _;
     use tokio::io::AsyncWriteExt as _;
-    let runtime = tokio::runtime::Builder::new_current_thread()
-        .enable_all()
-        .build()?;
+    use tokio::net::windows::named_pipe::ServerOptions;
+    let runtime = RuntimeBuilder::new_current_thread().enable_all().build()?;
     runtime.block_on(async {
-        let pipe = format!(r"\\.\pipe\sfm-owned-stop-unit-{}-{}", std::process::id(), rand::random::<u64>());
+        let pipe = format!(r"\\.\pipe\sfm-owned-stop-unit-{}-{}", process::id(), rand::random::<u64>());
         let fixture = include_str!("fixtures/admitted-worker.json");
         let inspected: session_inspect::SessionInspect = facet_json::from_str(fixture)?;
         policy::validate(&inspected)?;
         let target = SessionTarget { engine_endpoint: pipe.clone().into(), session: "sfm-session-reused".into() };
         let receipt = receipt(&target, &inspected, None);
-        let mut server = tokio::net::windows::named_pipe::ServerOptions::new().first_pipe_instance(true).create(&pipe)?;
+        let mut server = ServerOptions::new().first_pipe_instance(true).create(&pipe)?;
         let serving = tokio::spawn(async move {
             let id = "a".repeat(64);
             let mut paths = Vec::new();
@@ -107,7 +109,7 @@ fn engine_stop_uses_admitted_id_when_name_is_replaced() -> eyre::Result<()> {
                     eyre::ensure!(request.len() < 8192, "fixture request budget");
                     if request.ends_with(b"\r\n\r\n") { break; }
                 }
-                let request = std::str::from_utf8(&request)?;
+                let request = str::from_utf8(&request)?;
                 let path = request.lines().next().ok_or_else(|| eyre::eyre!("missing fixture request"))?.split_whitespace().nth(1).ok_or_else(|| eyre::eyre!("missing fixture path"))?.to_owned();
                 paths.push(path.clone());
                 // The session name now denotes a foreign replacement, after admission.
@@ -115,15 +117,15 @@ fn engine_stop_uses_admitted_id_when_name_is_replaced() -> eyre::Result<()> {
                 eyre::ensure!(!path.contains("sfm-session-reused"), "mutable name redirected action");
                 let body = if path.contains("/images/") { format!(r#"{{"Id":"{}","Digest":"sha256:{}","ManifestType":"application/vnd.oci.image.manifest.v1+json","Os":"linux","Architecture":"amd64","Config":{{"Labels":{{"org.sfm.container.context":"sha256:{}"}}}}}}"#, "c".repeat(64), "d".repeat(64), "d".repeat(64)) } else if path.contains("/stop?") { String::new() } else { eyre::ensure!(path.contains(&id), "unexpected fixture container"); if index > 2 { fixture.replace("\"Running\": true", "\"Running\": false") } else { fixture.to_owned() } };
                 let response = format!("HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len());
-                let next = if index < 4 { Some(tokio::net::windows::named_pipe::ServerOptions::new().create(&pipe)?) } else { None };
+                let next = if index < 4 { Some(ServerOptions::new().create(&pipe)?) } else { None };
                 server.write_all(response.as_bytes()).await?;
                 server.flush().await?;
                 if let Some(next) = next { server = next; }
             }
             Ok::<_, eyre::Report>(paths)
         });
-        let request = crate::container_build::SessionStopRequest { target, output: None, remove: false };
-        let result = tokio::time::timeout(Duration::from_secs(10), lifecycle::stop(&request, receipt, &CancellationToken::new())).await??;
+        let request = SessionStopRequest { target, output: None, remove: false };
+        let result = time::timeout(Duration::from_secs(10), lifecycle::stop(&request, receipt, &CancellationToken::new())).await??;
         assert!(!result.running);
         let paths = serving.await??;
         assert!(paths[2].contains(&format!("/containers/{}/stop?", "a".repeat(64))));

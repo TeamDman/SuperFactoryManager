@@ -218,7 +218,7 @@ mod tests {
 
     #[test]
     fn rejects_unsafe_names_empty_jars_and_invalid_metadata() {
-        assert!(ModrinthVersionUpload::new(metadata(), "file.JAR".to_owned(), vec![1]).is_ok());
+        ModrinthVersionUpload::new(metadata(), "file.JAR".to_owned(), vec![1]).unwrap();
         for name in [
             "",
             "file.txt",
@@ -233,13 +233,13 @@ mod tests {
             "com1.jar",
             "LPT9.jar",
         ] {
-            assert!(ModrinthVersionUpload::new(metadata(), name.to_owned(), vec![1]).is_err());
+            drop(ModrinthVersionUpload::new(metadata(), name.to_owned(), vec![1]).unwrap_err());
         }
-        assert!(ModrinthVersionUpload::new(metadata(), "file.jar".to_owned(), vec![]).is_err());
+        drop(ModrinthVersionUpload::new(metadata(), "file.jar".to_owned(), vec![]).unwrap_err());
         for json in ["", "null", "{}", "{", r#"{"name":42}"#] {
-            assert!(
+            drop(
                 ModrinthVersionUpload::new(json.to_owned(), "file.jar".to_owned(), vec![1])
-                    .is_err()
+                    .unwrap_err(),
             );
         }
         for changed in [
@@ -247,7 +247,7 @@ mod tests {
             metadata().replace("\"release\"", "\"beta\""),
             metadata().replace("\"reviewed-project\"", "\"\""),
         ] {
-            assert!(ModrinthVersionUpload::new(changed, "file.jar".to_owned(), vec![1]).is_err());
+            drop(ModrinthVersionUpload::new(changed, "file.jar".to_owned(), vec![1]).unwrap_err());
         }
     }
 
@@ -272,12 +272,12 @@ mod tests {
             (StatusCode::CREATED, r#"{"id":"Created\n123"}"#),
         ] {
             let mut calls = 0;
-            assert!(
+            drop(
                 create_version_with(&client, upload(), |_| {
                     calls += 1;
                     Ok((status, body.to_owned()))
                 })
-                .is_err()
+                .unwrap_err(),
             );
             assert_eq!(calls, 1);
         }

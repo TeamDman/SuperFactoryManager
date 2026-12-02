@@ -88,6 +88,13 @@ fn release_type_label(release_type: Option<u32>) -> &'static str {
     }
 }
 
+impl Debug for CurseforgeModFilesArgs {
+    fn fmt(&self, f: &mut Formatter<'_>) -> FmtResult {
+        f.debug_struct("CurseforgeModFilesArgs")
+            .finish_non_exhaustive()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -98,12 +105,5 @@ mod tests {
         assert_eq!(release_type_label(Some(2)), "beta");
         assert_eq!(release_type_label(Some(3)), "alpha");
         assert_eq!(release_type_label(None), "unknown");
-    }
-}
-
-impl Debug for CurseforgeModFilesArgs {
-    fn fmt(&self, f: &mut Formatter<'_>) -> FmtResult {
-        f.debug_struct("CurseforgeModFilesArgs")
-            .finish_non_exhaustive()
     }
 }

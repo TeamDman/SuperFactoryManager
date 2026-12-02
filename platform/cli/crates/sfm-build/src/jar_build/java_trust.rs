@@ -307,13 +307,14 @@ impl JavaTrust {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::source_projection::provenance::sha256;
 
     #[test]
     fn verifies_identity_and_refuses_changed_or_replaced_store() -> Result<()> {
         let root = tempfile::tempdir()?;
         let path = root.path().join("trust store");
         fs::write(&path, b"original")?;
-        let hash = crate::source_projection::provenance::sha256(b"original");
+        let hash = sha256(b"original");
         let trust = JavaTrust::capture(&path, &hash)?;
         assert_eq!(trust.identity(), hash);
         let mut nested = Command::new("unused");
@@ -326,16 +327,7 @@ mod tests {
             .to_string_lossy();
         assert!(options.contains("trust store\""));
         #[cfg(windows)]
-        {
-            assert_eq!(
-                fs::write(&path, b"modified").unwrap_err().raw_os_error(),
-                Some(32)
-            );
-            assert_eq!(fs::remove_file(&path).unwrap_err().raw_os_error(), Some(32));
-            trust.recheck()?;
-            drop(trust);
-            fs::write(&path, b"modified")?;
-        }
+        assert_held_trust_store_can_be_written_after_release(&path, trust)?;
         #[cfg(not(windows))]
         {
             fs::write(&path, b"modified")?;
@@ -347,6 +339,21 @@ mod tests {
         Ok(())
     }
 
+    #[cfg(windows)]
+    fn assert_held_trust_store_can_be_written_after_release(
+        path: &Path,
+        trust: JavaTrust,
+    ) -> Result<()> {
+        assert_eq!(
+            fs::write(path, b"modified").unwrap_err().raw_os_error(),
+            Some(32)
+        );
+        assert_eq!(fs::remove_file(path).unwrap_err().raw_os_error(), Some(32));
+        trust.recheck()?;
+        drop(trust);
+        fs::write(path, b"modified").map_err(Into::into)
+    }
+
     #[test]
     fn rejects_unpinned_or_unsafe_path() -> Result<()> {
         let root = tempfile::tempdir()?;
@@ -355,8 +362,8 @@ mod tests {
         assert!(error.to_string().contains("cannot be safely represented"));
         let path = root.path().join("safe");
         fs::write(&path, b"bytes")?;
-        assert!(JavaTrust::capture(&path, &"00".repeat(32)).is_err());
-        assert!(JavaTrust::capture(Path::new("relative"), &"00".repeat(32)).is_err());
+        drop(JavaTrust::capture(&path, &"00".repeat(32)).unwrap_err());
+        drop(JavaTrust::capture(Path::new("relative"), &"00".repeat(32)).unwrap_err());
         Ok(())
     }
 
@@ -377,14 +384,14 @@ mod tests {
         let first = selected.for_major(17)?.unwrap();
         assert_eq!(first.identity(), hash);
         assert!(Arc::ptr_eq(&first, &selected.for_major(25)?.unwrap()));
-        assert!(selected.for_major(21).is_err());
+        drop(selected.for_major(21).unwrap_err());
         let independent = JavaTrustConfig::from_variables([
             (format!("{STORE_ENV}_21").into(), path.into_os_string()),
             (format!("{DIGEST_ENV}_21").into(), hash.into()),
         ]);
         assert!(independent.for_major(17)?.is_none());
         assert!(independent.for_major(21)?.is_some());
-        assert!(selected.for_major(21).is_err());
+        drop(selected.for_major(21).unwrap_err());
         Ok(())
     }
 

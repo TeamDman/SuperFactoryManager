@@ -1,15 +1,20 @@
 use super::super::logging_init::configured_subscriber;
 use super::*;
+use crate::cancellation::install_ctrlc_handler;
 use crate::cli::Cli;
 use crate::cli::InvocationHomes;
+use crate::logging::init_logging;
 use crate::paths::AppHome;
 use crate::paths::CacheHome;
 use crate::paths::InvocationDirectory;
 use std::collections::BTreeMap;
+use std::env;
 use std::process::Child;
 use std::process::Command;
 use std::process::Stdio;
+use std::thread;
 use tracing::level_filters::LevelFilter;
+use tracing::subscriber;
 
 fn config(directory: &Path) -> LoggingConfig {
     let mut config = LoggingConfig::new(LevelFilter::ERROR, None::<PathBuf>);
@@ -26,7 +31,7 @@ fn capture(
     action: impl FnOnce(),
 ) -> Result<PathBuf> {
     let (subscriber, path, _) = configured_subscriber(config, token)?;
-    tracing::subscriber::with_default(subscriber, action);
+    subscriber::with_default(subscriber, action);
     Ok(path.unwrap())
 }
 fn events(path: &Path) -> Result<Vec<BTreeMap<String, facet_value::Value>>> {
@@ -42,7 +47,9 @@ fn events(path: &Path) -> Result<Vec<BTreeMap<String, facet_value::Value>>> {
         .collect()
 }
 fn message(row: &BTreeMap<String, facet_value::Value>) -> Option<&str> {
-    row.get("message")?.as_string().map(|s| s.as_str())
+    row.get("message")?
+        .as_string()
+        .map(facet_value::VString::as_str)
 }
 fn latest(directory: &Path) -> Result<LatestLog> {
     Ok(facet_json::from_slice(&fs::read(
@@ -55,7 +62,7 @@ fn default_debug_file_preserves_terminal_and_explicit_level_configuration() -> R
     let parse = |args: &[&str]| -> Result<Cli> {
         Ok(figue::from_slice::<Cli>(args)
             .into_result()
-            .map_err(|_| eyre::eyre!("fixture parse failed"))?
+            .map_err(|error| eyre::eyre!("fixture parse failed: {error:?}"))?
             .get_silent())
     };
     let fixture = tempfile::tempdir()?;
@@ -186,7 +193,7 @@ fn explicit_file_appends_and_never_truncates_existing_records() -> Result<()> {
     cfg.json_log_directory = None;
     cfg.json_log_path = Some(path.clone());
     capture(&cfg, &CancellationToken::new(), || {
-        tracing::debug!("appended")
+        tracing::debug!("appended");
     })?;
     assert!(fs::read(&path)?.starts_with(old));
     assert_eq!(events(&path)?.len(), 2);
@@ -205,7 +212,7 @@ fn opening_a_shared_log_waits_for_the_current_record_writer() -> Result<()> {
     let writer = File::options().read(true).write(true).open(&path)?;
     writer.lock()?;
     let settings = LoggingConfig::new(LevelFilter::ERROR, Some(path.clone()));
-    std::thread::scope(|threads| -> Result<()> {
+    thread::scope(|threads| -> Result<()> {
         let (ready, started) = mpsc::sync_channel(0);
         let (completed, waiting) = mpsc::channel();
         threads.spawn(move || {
@@ -327,18 +334,18 @@ fn linked_lock_or_pointer_refuses_without_touching_target() -> Result<()> {
 
 #[test]
 fn persistent_log_process_worker() -> Result<()> {
-    let Some(dir) = std::env::var_os("SFM_LOG_TEST_DIRECTORY") else {
+    let Some(dir) = env::var_os("SFM_LOG_TEST_DIRECTORY") else {
         return Ok(());
     };
     let dir = PathBuf::from(dir);
     let mut cfg = config(&dir);
-    if std::env::var_os("SFM_LOG_TEST_SHARED").is_some() {
+    if env::var_os("SFM_LOG_TEST_SHARED").is_some() {
         cfg.json_log_directory = None;
         cfg.json_log_path = Some(dir.join("shared.ndjson"));
     }
-    if std::env::var_os("SFM_LOG_TEST_CANCEL").is_some() {
-        let token = crate::cancellation::install_ctrlc_handler()?;
-        crate::logging::init_logging(&cfg, &token)?;
+    if env::var_os("SFM_LOG_TEST_CANCEL").is_some() {
+        let token = install_ctrlc_handler()?;
+        init_logging(&cfg, &token)?;
         tracing::debug!("before cancellation signal");
         fs::write(dir.join("signal-ready"), b"ready")?;
         let started = Instant::now();
@@ -347,14 +354,14 @@ fn persistent_log_process_worker() -> Result<()> {
                 started.elapsed() < Duration::from_secs(10),
                 "cancellation signal absent"
             );
-            std::thread::sleep(Duration::from_millis(10));
+            thread::sleep(Duration::from_millis(10));
         }
         tracing::warn!("cancelled_shutdown");
         return Ok(());
     }
     let token = CancellationToken::new();
     let (subscriber, path, _) = configured_subscriber(&cfg, &token)?;
-    tracing::subscriber::with_default(subscriber, || {
+    subscriber::with_default(subscriber, || {
         for sequence in 0..100 {
             tracing::debug!(sequence, "worker record");
         }
@@ -381,7 +388,7 @@ fn independent_processes_keep_unique_runs_and_shared_file_records() -> Result<()
         let dir = tempfile::tempdir()?;
         let mut children = Vec::new();
         for _ in 0..4 {
-            let mut command = Command::new(std::env::current_exe()?);
+            let mut command = Command::new(env::current_exe()?);
             command
                 .args([
                     "--exact",
@@ -415,7 +422,7 @@ fn independent_processes_keep_unique_runs_and_shared_file_records() -> Result<()
                 started.elapsed() < Duration::from_secs(15),
                 "logging worker exceeded bounded wait"
             );
-            std::thread::sleep(Duration::from_millis(10));
+            thread::sleep(Duration::from_millis(10));
         }
         let mut paths = Vec::new();
         for mut worker in children {
@@ -464,7 +471,7 @@ fn explicit_append_separates_incomplete_ascii_and_utf8_tails_without_rewriting_t
         cfg.json_log_directory = None;
         cfg.json_log_path = Some(path.clone());
         capture(&cfg, &CancellationToken::new(), || {
-            tracing::debug!("after incomplete tail")
+            tracing::debug!("after incomplete tail");
         })?;
         let bytes = fs::read(&path)?;
         assert!(bytes.starts_with(old));

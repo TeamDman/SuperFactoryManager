@@ -383,12 +383,12 @@ mod tests {
                 .unwrap(),
             "1.19.2"
         );
-        assert!(
+        drop(
             original
                 .entry("Experiments/touch-panel/with alpha")
-                .is_err()
+                .unwrap_err(),
         );
-        assert!(original.project_dir("missing").is_err());
+        drop(original.project_dir("missing").unwrap_err());
     }
 
     #[test]
@@ -416,7 +416,7 @@ mod tests {
         configured.0.get_mut("valid").unwrap().features =
             vec!["alpha".to_owned(), "alpha".to_owned()];
         assert!(configured.validate(&registry()).is_err());
-        assert!(configured.context_identity("valid").is_err());
+        drop(configured.context_identity("valid").unwrap_err());
     }
 
     #[test]
@@ -453,8 +453,8 @@ mod tests {
                 "accepted {invalid}"
             );
         }
-        assert!(ProjectionDefinitions::from_json("{}", &registry()).is_err());
-        assert!(ProjectionDefinitions::from_json("[]", &registry()).is_err());
+        drop(ProjectionDefinitions::from_json("{}", &registry()).unwrap_err());
+        drop(ProjectionDefinitions::from_json("[]", &registry()).unwrap_err());
     }
 
     #[test]
@@ -486,7 +486,7 @@ mod tests {
     #[test]
     fn rejects_duplicate_entry_fields_in_typed_parser() {
         let duplicate = r#"{"example":{"minecraft_version":"1.19.2","mod_version":"4.34.0","environment":"release","environment":"dev","features":[]}}"#;
-        assert!(ProjectionDefinitions::from_json(duplicate, &registry()).is_err());
+        drop(ProjectionDefinitions::from_json(duplicate, &registry()).unwrap_err());
     }
 
     #[test]
@@ -543,10 +543,10 @@ mod tests {
                         ModVersion::parse("4.36.0").unwrap();
                 }
                 "version" => {
-                    changed.0.get_mut(key).unwrap().minecraft_version = "26.1.2".to_owned()
+                    changed.0.get_mut(key).unwrap().minecraft_version = "26.1.2".to_owned();
                 }
                 "environment" => {
-                    changed.0.get_mut(key).unwrap().environment = ProjectionEnvironment::Dev
+                    changed.0.get_mut(key).unwrap().environment = ProjectionEnvironment::Dev;
                 }
                 "features" => {
                     changed.0.get_mut(key).unwrap().features.pop();

@@ -369,31 +369,20 @@ mod inspection_launch_tests {
 
     #[test]
     fn prepared_workspace_opens_only_in_supported_client_handoffs() {
+        validate_inspection_launch(Some(Path::new("fixture")), None, None, false, false, None)
+            .unwrap();
+        validate_inspection_launch(
+            Some(Path::new("fixture")),
+            Some(Path::new("fixture")),
+            Some("fixture"),
+            false,
+            false,
+            Some(&None),
+        )
+        .unwrap();
         assert!(
             validate_inspection_launch(
-                Some(std::path::Path::new("fixture")),
-                None,
-                None,
-                false,
-                false,
-                None
-            )
-            .is_ok()
-        );
-        assert!(
-            validate_inspection_launch(
-                Some(std::path::Path::new("fixture")),
-                Some(std::path::Path::new("fixture")),
-                Some("fixture"),
-                false,
-                false,
-                Some(&None)
-            )
-            .is_ok()
-        );
-        assert!(
-            validate_inspection_launch(
-                Some(std::path::Path::new("fixture")),
+                Some(Path::new("fixture")),
                 None,
                 Some("fixture"),
                 false,
@@ -404,7 +393,7 @@ mod inspection_launch_tests {
         );
         assert!(
             validate_inspection_launch(
-                Some(std::path::Path::new("fixture")),
+                Some(Path::new("fixture")),
                 None,
                 Some("fixture"),
                 false,
@@ -414,31 +403,17 @@ mod inspection_launch_tests {
             .is_err()
         );
         assert!(
-            validate_inspection_launch(
-                Some(std::path::Path::new("fixture")),
-                None,
-                None,
-                true,
-                false,
-                None
-            )
-            .is_err()
+            validate_inspection_launch(Some(Path::new("fixture")), None, None, true, false, None)
+                .is_err()
         );
         assert!(
-            validate_inspection_launch(
-                Some(std::path::Path::new("fixture")),
-                None,
-                None,
-                false,
-                true,
-                None
-            )
-            .is_err()
+            validate_inspection_launch(Some(Path::new("fixture")), None, None, false, true, None)
+                .is_err()
         );
         assert!(
             validate_inspection_launch(
                 None,
-                Some(std::path::Path::new("fixture")),
+                Some(Path::new("fixture")),
                 Some("fixture"),
                 false,
                 false,
@@ -446,9 +421,7 @@ mod inspection_launch_tests {
             )
             .is_err()
         );
-        assert!(
-            validate_inspection_launch(None, None, Some("fixture"), false, false, None).is_ok()
-        );
+        validate_inspection_launch(None, None, Some("fixture"), false, false, None).unwrap();
     }
 }
 
@@ -461,8 +434,8 @@ mod hotswap_tests {
         assert_eq!(resolve_hotswap_port(false, None).unwrap(), None);
         assert_eq!(resolve_hotswap_port(true, None).unwrap(), Some(5005));
         assert_eq!(resolve_hotswap_port(true, Some(5006)).unwrap(), Some(5006));
-        assert!(resolve_hotswap_port(false, Some(5006)).is_err());
-        assert!(resolve_hotswap_port(true, Some(0)).is_err());
+        drop(resolve_hotswap_port(false, Some(5006)).unwrap_err());
+        drop(resolve_hotswap_port(true, Some(0)).unwrap_err());
     }
 }
 

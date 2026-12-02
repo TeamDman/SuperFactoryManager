@@ -728,28 +728,28 @@ mod tests {
     fn text_builder_rejects_an_unsupported_surface_kind() {
         let mut request = request("before\n", "after\n");
         request.surface_kind = ReviewSurfaceKindV1::JavaStructuredDiff;
-        assert!(produce_validated_text_diff(&request).is_err());
+        drop(produce_validated_text_diff(&request).unwrap_err());
     }
 
     #[test]
     fn source_lines_reject_missing_sides_and_non_boundary_ranges() {
         let mut request = request("caf\u{e9}\n", "after\n");
-        assert!(
+        drop(
             source_line_text(
                 &request,
                 SnapshotSideV1::Before,
                 SourceLine { start: 0, end: 4 },
             )
-            .is_err()
+            .unwrap_err(),
         );
         request.file_pair.after = None;
-        assert!(
+        drop(
             source_line_text(
                 &request,
                 SnapshotSideV1::After,
                 SourceLine { start: 0, end: 1 },
             )
-            .is_err()
+            .unwrap_err(),
         );
     }
 
@@ -852,7 +852,7 @@ mod tests {
             .expect("typed bounded result");
         assert_eq!(surface.outcome, ReviewSurfaceOutcomeV1::LimitExceeded);
         assert!(!surface.complete);
-        assert!(surface.mappings.is_empty());
+        assert_eq!(surface.mappings.len(), 0);
         surface
             .validate_against(&request, ReviewSurfaceLimitsV1::default())
             .expect("bounded terminal result remains valid");
@@ -860,9 +860,12 @@ mod tests {
 
     #[test]
     fn compact_patch_and_full_text_diff_are_distinct_honest_surfaces() {
-        let before = (0..200)
-            .map(|line| format!("line {line}\n"))
-            .collect::<String>();
+        use std::fmt::Write as _;
+
+        let mut before = String::new();
+        for line in 0..200 {
+            writeln!(&mut before, "line {line}").expect("write to a String");
+        }
         let after = before.replace("line 100\n", "changed 100\n");
         let full_request = request(&before, &after);
         let full = produce_text_diff(&full_request, ReviewSurfaceLimitsV1::default())

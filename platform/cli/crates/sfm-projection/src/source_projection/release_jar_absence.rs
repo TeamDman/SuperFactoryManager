@@ -351,7 +351,7 @@ mod tests {
             jar(&["example/EchoAction.class", "assets/sfm/echo.png"]),
         )
         .unwrap();
-        assert!(report.checked_features.is_empty());
+        assert_eq!(report.checked_features.len(), 0);
         assert_eq!(report.forbidden_entry_rules, 0);
     }
 
@@ -371,7 +371,7 @@ mod tests {
             jar(&["example/EchoAction.class", "assets/sfm/echo.png"]),
         )
         .unwrap();
-        assert!(report.checked_features.is_empty());
+        assert_eq!(report.checked_features.len(), 0);
     }
 
     #[test]

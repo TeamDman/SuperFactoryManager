@@ -1,4 +1,5 @@
 use super::*;
+use std::env;
 
 fn fixture() -> Result<(tempfile::TempDir, PathBuf, PathBuf)> {
     let directory = tempfile::tempdir()?;
@@ -15,7 +16,7 @@ fn fixture() -> Result<(tempfile::TempDir, PathBuf, PathBuf)> {
 
 #[test]
 fn portable_name_and_default_alias_validation_is_lexical() -> Result<()> {
-    let root = std::env::temp_dir().join("fresh-jar-lexical-not-created");
+    let root = env::temp_dir().join("fresh-jar-lexical-not-created");
     let rust = root.join("build/libs/Default-Rust.jar");
     let gradle = root.join("build/libs/Default.jar");
     for name in [
@@ -49,7 +50,7 @@ fn portable_name_and_default_alias_validation_is_lexical() -> Result<()> {
     ] {
         assert!(resolve(&root, name, &rust, &gradle).is_err(), "{name}");
     }
-    assert!(resolve(&root, &format!("{}.jar", "a".repeat(125)), &rust, &gradle).is_err());
+    drop(resolve(&root, &format!("{}.jar", "a".repeat(125)), &rust, &gradle).unwrap_err());
     assert_eq!(
         resolve(&root, "review-1_2.JAR", &rust, &gradle)?,
         root.join("build/libs/review-1_2.JAR")
@@ -113,10 +114,10 @@ fn competitor_between_absence_check_and_create_new_is_preserved() -> Result<()> 
     capability.recheck_absent()?;
     fs::write(&output, b"competitor won the final create")?;
     // Exercise the final create_new boundary, without another absence check.
-    assert!(
+    drop(
         capability
             .copy_completed(&input, &CancellationToken::new())
-            .is_err()
+            .unwrap_err(),
     );
     assert_eq!(fs::read(&output)?, b"competitor won the final create");
     assert_eq!(fs::read(&input)?, b"complete synthetic package");
@@ -177,11 +178,11 @@ fn private_writer_is_capability_bound_and_directory_can_be_cleaned_after_copy() 
     let project = cache_root.join("project");
     fs::create_dir_all(&project)?;
     let mut capability = FreshJarOutput::prepare(&owner, &output)?;
-    assert!(capability.private_output_path().is_err());
-    assert!(
+    drop(capability.private_output_path().unwrap_err());
+    drop(
         capability
             .private_output_directory(owner.parent().expect("fixture owner parent"))
-            .is_err()
+            .unwrap_err(),
     );
     let private = capability.private_output_directory(&cache_root)?;
     let private_path = private.path().to_path_buf();
@@ -194,7 +195,11 @@ fn private_writer_is_capability_bound_and_directory_can_be_cleaned_after_copy() 
             .unwrap_or_default()
             .starts_with("fresh-jar-")
     );
-    assert!(capability.private_output_directory(&cache_root).is_err());
+    drop(
+        capability
+            .private_output_directory(&cache_root)
+            .unwrap_err(),
+    );
     let other = project.join("other.jar");
     fs::write(&other, b"other synthetic package")?;
     assert!(

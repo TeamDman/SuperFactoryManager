@@ -50,31 +50,29 @@ pub fn write_lockfile_atomically(
 #[cfg(test)]
 mod tests {
     use super::write_lockfile_atomically;
+    use std::fs;
 
     #[test]
     fn atomic_write_replaces_expected_content() {
         let directory = tempfile::tempdir().expect("temp directory");
         let path = directory.path().join("lock.json");
-        std::fs::write(&path, "old").expect("fixture write");
+        fs::write(&path, "old").expect("fixture write");
 
         write_lockfile_atomically(&path, "old", b"new").expect("atomic replacement");
 
-        assert_eq!(std::fs::read_to_string(path).expect("result read"), "new");
+        assert_eq!(fs::read_to_string(path).expect("result read"), "new");
     }
 
     #[test]
     fn atomic_write_preserves_concurrent_change() {
         let directory = tempfile::tempdir().expect("temp directory");
         let path = directory.path().join("lock.json");
-        std::fs::write(&path, "changed").expect("fixture write");
+        fs::write(&path, "changed").expect("fixture write");
 
         let error = write_lockfile_atomically(&path, "old", b"new")
             .expect_err("concurrent update should fail");
 
         assert!(error.to_string().contains("changed while the operation"));
-        assert_eq!(
-            std::fs::read_to_string(path).expect("result read"),
-            "changed"
-        );
+        assert_eq!(fs::read_to_string(path).expect("result read"), "changed");
     }
 }

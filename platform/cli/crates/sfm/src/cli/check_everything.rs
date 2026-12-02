@@ -1412,8 +1412,8 @@ mod tests {
 
     #[test]
     fn everyday_commands_require_an_explicit_projection() {
-        assert!(selection_pattern("", RunMode::Sync).is_err());
-        assert!(selection_pattern("", RunMode::Build).is_err());
+        drop(selection_pattern("", RunMode::Sync).unwrap_err());
+        drop(selection_pattern("", RunMode::Build).unwrap_err());
         assert_eq!(selection_pattern("", RunMode::Matrix).unwrap(), "*");
         assert_eq!(selection_pattern("*", RunMode::Build).unwrap(), "*");
     }
@@ -1485,13 +1485,13 @@ mod tests {
             selected_stages(&["junit".to_owned()], RunMode::Matrix).unwrap(),
             [Stage::Junit]
         );
-        assert!(selected_stages(&["graphics".to_owned()], RunMode::Matrix).is_err());
+        drop(selected_stages(&["graphics".to_owned()], RunMode::Matrix).unwrap_err());
         assert_eq!(
             selected_stages(&[], RunMode::Sync).unwrap(),
             vec![Stage::Sync]
         );
-        assert!(selected_stages(&["check".to_owned()], RunMode::Sync).is_err());
-        assert!(selected_stages(&["sync".to_owned()], RunMode::Matrix).is_err());
+        drop(selected_stages(&["check".to_owned()], RunMode::Sync).unwrap_err());
+        drop(selected_stages(&["sync".to_owned()], RunMode::Matrix).unwrap_err());
         assert_eq!(
             selected_stages(&[], RunMode::Build).unwrap(),
             vec![Stage::Check, Stage::Compile, Stage::Jar]
@@ -1502,6 +1502,7 @@ mod tests {
 #[cfg(test)]
 mod resume_tests {
     use super::*;
+    use crate::mod_version::ModVersion;
     use crate::source_projection::projection_environment::ProjectionEnvironment;
 
     #[test]
@@ -1511,7 +1512,7 @@ mod resume_tests {
                 "sfm-dev/mc-1.21.1".to_owned(),
                 ProjectionDefinition {
                     oracle: None,
-                    mod_version: crate::mod_version::ModVersion::parse("4.34.0").unwrap(),
+                    mod_version: ModVersion::parse("4.34.0").unwrap(),
                     minecraft_version: "1.21.1".to_owned(),
                     environment: ProjectionEnvironment::Dev,
                     features: Vec::new(),
@@ -1521,7 +1522,7 @@ mod resume_tests {
                 "sfm-dev/mc-1.20.4".to_owned(),
                 ProjectionDefinition {
                     oracle: None,
-                    mod_version: crate::mod_version::ModVersion::parse("4.34.0").unwrap(),
+                    mod_version: ModVersion::parse("4.34.0").unwrap(),
                     minecraft_version: "1.20.4".to_owned(),
                     environment: ProjectionEnvironment::Dev,
                     features: Vec::new(),
@@ -1531,7 +1532,7 @@ mod resume_tests {
                 "sfm-dev/mc-1.21.0".to_owned(),
                 ProjectionDefinition {
                     oracle: None,
-                    mod_version: crate::mod_version::ModVersion::parse("4.34.0").unwrap(),
+                    mod_version: ModVersion::parse("4.34.0").unwrap(),
                     minecraft_version: "1.21".to_owned(),
                     environment: ProjectionEnvironment::Dev,
                     features: Vec::new(),
@@ -1567,7 +1568,7 @@ mod resume_tests {
         fs::create_dir_all(&libs).unwrap();
         let jar = libs.join("sfm-rust.jar");
         fs::write(&jar, b"previous package").unwrap();
-        assert!(preserve_generated_jar(root.path(), "test/target", &libs, "one", true).is_err());
+        drop(preserve_generated_jar(root.path(), "test/target", &libs, "one", true).unwrap_err());
         assert!(jar.is_file());
         let retained = preserve_generated_jar(root.path(), "test/target", &libs, "two", false)
             .unwrap()

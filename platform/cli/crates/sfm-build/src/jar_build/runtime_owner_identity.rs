@@ -1,5 +1,7 @@
 use eyre::WrapErr;
 use facet::Facet;
+#[cfg(test)]
+use std::io;
 use std::path::PathBuf;
 use std::process::id as process_id;
 #[cfg(windows)]
@@ -223,9 +225,9 @@ fn read_bounded_proc(path: &std::path::Path, limit: u64) -> eyre::Result<Option<
 }
 
 #[cfg(any(target_os = "linux", test))]
-fn missing_proc(error: &std::io::Error) -> bool {
+fn missing_proc(error: &io::Error) -> bool {
     // Linux ESRCH is errno 3; procfs can return it if a process exits after open.
-    error.kind() == std::io::ErrorKind::NotFound || error.raw_os_error() == Some(3)
+    error.kind() == io::ErrorKind::NotFound || error.raw_os_error() == Some(3)
 }
 
 #[cfg(target_os = "linux")]
@@ -265,7 +267,7 @@ fn linux_start_time(pid: u32, stat: &[u8]) -> eyre::Result<Option<String>> {
         .iter()
         .rposition(|&byte| byte == b')')
         .ok_or_else(|| eyre::eyre!("runtime owner PID {pid} stat has no closing comm delimiter"))?;
-    let tail = std::str::from_utf8(&stat[closing + 1..])
+    let tail = str::from_utf8(&stat[closing + 1..])
         .wrap_err_with(|| format!("runtime owner PID {pid} stat fields are not UTF-8"))?;
     let mut fields = tail.split_ascii_whitespace();
     let state = fields
@@ -304,6 +306,7 @@ mod tests {
     use super::RuntimeOwnerIdentity;
     use super::linux_start_time;
     use super::missing_proc;
+    use std::io;
     use std::path::PathBuf;
 
     #[test]
@@ -358,19 +361,17 @@ mod tests {
             linux_start_time(42, &stat_fixture(b"worker", "Z", "987654321")).unwrap(),
             None
         );
-        assert!(linux_start_time(41, &stat).is_err());
-        assert!(linux_start_time(42, b"42 (worker) S 0").is_err());
-        assert!(linux_start_time(42, &stat_fixture(b"worker", "S", "invalid")).is_err());
+        drop(linux_start_time(41, &stat).unwrap_err());
+        drop(linux_start_time(42, b"42 (worker) S 0").unwrap_err());
+        drop(linux_start_time(42, &stat_fixture(b"worker", "S", "invalid")).unwrap_err());
     }
 
     #[test]
     fn vanished_process_errors_do_not_treat_permission_failure_as_absence() {
-        assert!(missing_proc(&std::io::Error::from_raw_os_error(3)));
-        assert!(missing_proc(&std::io::Error::from(
-            std::io::ErrorKind::NotFound
-        )));
-        assert!(!missing_proc(&std::io::Error::from(
-            std::io::ErrorKind::PermissionDenied
+        assert!(missing_proc(&io::Error::from_raw_os_error(3)));
+        assert!(missing_proc(&io::Error::from(io::ErrorKind::NotFound)));
+        assert!(!missing_proc(&io::Error::from(
+            io::ErrorKind::PermissionDenied
         )));
     }
 }

@@ -205,6 +205,10 @@ pub(super) fn embed(payload: &ReviewPayload) -> Result<String> {
 #[cfg(test)]
 mod tests {
     use crate::source_projection::provenance::sha256;
+    use crate::source_projection::reference_associations::ReferenceAssociations;
+    use crate::source_projection::source_reference::SourceReference;
+    use crate::source_projection::source_reference_kind::SourceReferenceKind;
+    use std::collections::BTreeMap;
     #[test]
     fn article_references_are_optional_hash_bound_and_transported() {
         let mut doc: super::ReleaseReportDocument = facet_json::from_str(r#"{"schema":"sfm:release-report-input@1","title":"test","generated_utc":"test","summary":"test","limitations":[],"sections":[],"cases":[],"diffs":[{"id":"file","title":"1.21.1 · A.java","language":"java","before":"class A {}","after":"class A { int n; }"}],"images":[],"jars":[]}"#).unwrap();
@@ -213,26 +217,22 @@ mod tests {
                 .new_related_references
                 .is_none()
         );
-        let reference = crate::source_projection::source_reference::SourceReference {
-            kind: crate::source_projection::source_reference_kind::SourceReferenceKind::Issue,
+        let reference = SourceReference {
+            kind: SourceReferenceKind::Issue,
             owner: "TeamDman".into(),
             repository: "SuperFactoryManager".into(),
             number: 610,
         };
         let evidence = super::super::reference_evidence::ReleaseReportReferenceEvidence {
             output_sha256: sha256(doc.diffs[0].after.as_bytes()),
-            related_references:
-                crate::source_projection::reference_associations::ReferenceAssociations {
-                    schema: "sfm:related-references@1".into(),
-                    references: vec![reference],
-                    projection_key: "sfm-4.35.0/mc-1.21.1".into(),
-                    context_sha256: sha256(b"context"),
-                    declarations: std::collections::BTreeMap::from([(
-                        "src/A.java".into(),
-                        sha256(b"declaration"),
-                    )]),
-                    conditions: std::collections::BTreeMap::from([("features.fix".into(), true)]),
-                },
+            related_references: ReferenceAssociations {
+                schema: "sfm:related-references@1".into(),
+                references: vec![reference],
+                projection_key: "sfm-4.35.0/mc-1.21.1".into(),
+                context_sha256: sha256(b"context"),
+                declarations: BTreeMap::from([("src/A.java".into(), sha256(b"declaration"))]),
+                conditions: BTreeMap::from([("features.fix".into(), true)]),
+            },
         };
         doc.diffs[0].new_reference_evidence = Some(evidence);
         let roundtrip: super::ReleaseReportDocument =
@@ -249,7 +249,7 @@ mod tests {
             610
         );
         doc.diffs[0].after.push(' ');
-        assert!(super::document(&doc, "manifest").is_err());
+        drop(super::document(&doc, "manifest").unwrap_err());
     }
     #[test]
     fn path_move_is_substantive_even_with_whitespace_only_body() {

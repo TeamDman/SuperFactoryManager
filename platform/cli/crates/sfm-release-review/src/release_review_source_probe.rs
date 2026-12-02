@@ -113,9 +113,9 @@ mod tests {
             release_review_v1::parse(&metadata).is_err(),
             "a source probe must never count as complete review validation"
         );
-        assert!(
+        drop(
             parse_bindings(&metadata.replace("sfm.release-review/2", "sfm.release-review/1"))
-                .is_err()
+                .unwrap_err(),
         );
     }
 }

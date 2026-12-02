@@ -1,4 +1,6 @@
 use super::*;
+use crate::source_projection::provenance::sha256;
+use std::fmt::Write as _;
 fn coordinate(text: &str) -> eyre::Result<MavenCoordinate> {
     MavenCoordinate::parse(text)
 }
@@ -92,12 +94,9 @@ fn approved_error_prone_parent_pin_matches_checked_in_pom() -> eyre::Result<()> 
         "fixtures/maven/com/google/errorprone/error_prone_parent/2.36.0/error_prone_parent-2.36.0.pom"
     );
     assert_eq!(pin.bytes, bytes.len() as u64);
-    assert_eq!(
-        pin.sha256,
-        crate::source_projection::provenance::sha256(bytes)
-    );
+    assert_eq!(pin.sha256, sha256(bytes));
     assert_eq!(pin.url, format!("{}{}", catalog.repository, pin.path));
-    let xml = XmlNode::parse(std::str::from_utf8(bytes)?)?;
+    let xml = XmlNode::parse(str::from_utf8(bytes)?)?;
     assert_eq!(
         xml.value("groupId")?.as_deref(),
         Some("com.google.errorprone")
@@ -132,22 +131,21 @@ fn inherited_management_is_retained_before_bom_imports() -> eyre::Result<()> {
     Ok(())
 }
 #[test]
-fn missing_parent_is_an_exact_error_not_empty_closure() -> eyre::Result<()> {
+fn missing_parent_is_an_exact_error_not_empty_closure() {
     let error=resolve("x:child:1",&[("x:child:1@pom",r"<project><parent><groupId>x</groupId><artifactId>parent</artifactId><version>1</version></parent><artifactId>child</artifactId></project>")]).expect_err("missing parent must fail");
     assert!(error.to_string().contains("x:parent:1@pom"));
-    Ok(())
 }
 #[test]
 fn unsafe_coordinates_cyclic_properties_dtd_and_missing_versions_fail() -> eyre::Result<()> {
     assert!(validate_coordinate(&coordinate("x:../escape:1")?).is_err());
-    assert!(expand("${a}", &BTreeMap::from([("a".into(), "${a}".into())])).is_err());
-    assert!(
+    drop(expand("${a}", &BTreeMap::from([("a".into(), "${a}".into())])).unwrap_err());
+    drop(
         XmlNode::parse(
-            r"<!DOCTYPE project [<!ENTITY leak SYSTEM 'file:///secret'>]><project>&leak;</project>"
+            r"<!DOCTYPE project [<!ENTITY leak SYSTEM 'file:///secret'>]><project>&leak;</project>",
         )
-        .is_err()
+        .unwrap_err(),
     );
-    assert!(resolve("x:a:1",&[("x:a:1@pom",r"<project><groupId>x</groupId><artifactId>a</artifactId><version>1</version><dependencies><dependency><groupId>x</groupId><artifactId>b</artifactId></dependency></dependencies></project>")]).is_err());
+    drop(resolve("x:a:1",&[("x:a:1@pom",r"<project><groupId>x</groupId><artifactId>a</artifactId><version>1</version><dependencies><dependency><groupId>x</groupId><artifactId>b</artifactId></dependency></dependencies></project>")]).unwrap_err());
     Ok(())
 }
 
@@ -183,7 +181,10 @@ fn diamond_bom_dag_reads_each_unique_model_once() -> eyre::Result<()> {
             } else {
                 vec![format!("{}a", level + 1), format!("{}b", level + 1)]
             };
-            let management = imports.into_iter().map(|id| format!("<dependency><groupId>x</groupId><artifactId>{id}</artifactId><version>1</version><type>pom</type><scope>import</scope></dependency>")).collect::<String>();
+            let mut management = String::new();
+            for id in imports {
+                write!(&mut management, "<dependency><groupId>x</groupId><artifactId>{id}</artifactId><version>1</version><type>pom</type><scope>import</scope></dependency>").expect("write to a String");
+            }
             let dependencies = if level == 0 && side == 'a' {
                 "<dependencies><dependency><groupId>lib</groupId><artifactId>a</artifactId></dependency></dependencies>"
             } else {

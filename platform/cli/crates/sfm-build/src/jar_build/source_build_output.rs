@@ -25,20 +25,23 @@ pub(super) fn resolve(root: &Path, output: &Path) -> IoResult<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::env;
+    use std::fs;
+    use std::process;
 
     #[test]
-    fn windows_lock_spelling_finds_native_output() -> std::io::Result<()> {
-        let root = std::env::temp_dir().join(format!("sfm-output-probe-{}", std::process::id()));
+    fn windows_lock_spelling_finds_native_output() -> IoResult<()> {
+        let root = env::temp_dir().join(format!("sfm-output-probe-{}", process::id()));
         let output = root.join("vox/java/target/output.jar");
-        std::fs::create_dir_all(output.parent().unwrap())?;
-        std::fs::write(&output, b"pinned output fixture")?;
+        fs::create_dir_all(output.parent().unwrap())?;
+        fs::write(&output, b"pinned output fixture")?;
         let resolved = resolve(&root, Path::new(r"vox\java\target\output.jar"))?;
-        assert_eq!(std::fs::read(resolved)?, b"pinned output fixture");
+        assert_eq!(fs::read(resolved)?, b"pinned output fixture");
         assert_eq!(
             resolve(&root, Path::new("vox/java/target/output.jar"))?,
             output
         );
-        std::fs::remove_file(output)?;
+        fs::remove_file(output)?;
         Ok(())
     }
 

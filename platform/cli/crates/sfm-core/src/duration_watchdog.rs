@@ -397,7 +397,7 @@ mod tests {
         );
         let recorded = events.lock().expect("test lock");
         assert_eq!(recorded.len(), 1);
-        assert!(recorded[0].projected_total == Some(Duration::from_secs(3600)));
+        assert_eq!(recorded[0].projected_total, Some(Duration::from_secs(3600)));
         assert!((recorded[0].multiplier - 30.0).abs() < 0.01);
     }
 
@@ -414,7 +414,7 @@ mod tests {
                 })),
             );
             guard.check_projected_total(Duration::from_secs(1), Some(Duration::from_secs(2)));
-        }
+        };
         assert!(events.lock().expect("test lock").is_empty());
     }
 }

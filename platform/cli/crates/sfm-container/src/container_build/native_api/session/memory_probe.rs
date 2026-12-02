@@ -248,7 +248,7 @@ mod tests {
             facet_json::from_str(include_str!("fixtures/admitted-worker.json"))?;
         let id = value.id.clone();
         let image = value.image.clone();
-        value.config.labels = std::collections::BTreeMap::from([
+        value.config.labels = BTreeMap::from([
             ("org.sfm.memory.owner".into(), OWNER.into()),
             ("org.sfm.memory.image".into(), image.clone()),
         ]);
@@ -258,11 +258,11 @@ mod tests {
         value.host.swap = value.host.memory;
         value.host.cpu_quota = SandboxRole::MemoryProbe.cpu_quota();
         value.host.pids = SandboxRole::MemoryProbe.pids();
-        assert!(validate(&value, &id, &image).is_ok());
+        validate(&value, &id, &image).unwrap();
         assert!(validate(&value, "foreign-id", &image).is_err());
         assert!(validate(&value, &id, "foreign-image").is_err());
         value.config.env.push("CARGO_HOME=/workspace/.cargo".into());
-        assert!(validate(&value, &id, &image).is_ok());
+        validate(&value, &id, &image).unwrap();
         value.config.env.push("CARGO_HOME=/root".into());
         assert!(validate(&value, &id, &image).is_err());
         value.config.env.pop();
@@ -278,7 +278,7 @@ mod tests {
         value.state.status = "created".into();
         value.state.running = false;
         value.host.userns = String::new();
-        assert!(validate(&value, &id, &image).is_ok());
+        validate(&value, &id, &image).unwrap();
         value.state.running = true;
         assert!(validate(&value, &id, &image).is_err());
         Ok(())

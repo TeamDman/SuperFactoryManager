@@ -3,6 +3,7 @@ use crate::branch_targets::BranchName;
 use crate::branch_targets::WorktreePath;
 use crate::branch_targets::WorktreeTarget;
 use crate::toolchain_lockfile_schema::read_current;
+use std::fs;
 
 struct FixtureFetcher {
     expected_url: String,
@@ -45,7 +46,7 @@ fn targeted_refresh_updates_only_cc_tweaked_in_injected_cache() {
         .map(|artifact| (artifact.id.clone(), artifact.hash))
         .expect("unrelated artifact");
     let lockfile_path = directory.path().join("sfm-toolchain.lock.json");
-    std::fs::write(&lockfile_path, input).expect("fixture lockfile");
+    fs::write(&lockfile_path, input).expect("fixture lockfile");
     let inventory = DependencyInventory {
         target: WorktreeTarget {
             branch: BranchName::from("1.19.2"),
@@ -61,7 +62,7 @@ fn targeted_refresh_updates_only_cc_tweaked_in_injected_cache() {
     let bytes = b"refreshed CC:Tweaked bytes".to_vec();
 
     let reports = refresh_dependencies(
-        &Default::default(),
+        &CurseforgeDiscovery::default(),
         inventory,
         Some("cc-tweaked"),
         &CancellationToken::new(),
@@ -76,9 +77,8 @@ fn targeted_refresh_updates_only_cc_tweaked_in_injected_cache() {
     assert_eq!(reports[0].old_hash, old_hash);
     let expected_hash = ContentHash::from_bytes(&bytes, ContentHashAlgorithm::Blake3);
     assert_eq!(reports[0].new_hash, expected_hash);
-    let written =
-        read_current(&std::fs::read_to_string(lockfile_path).expect("updated lockfile read"))
-            .expect("updated v3 lockfile");
+    let written = read_current(&fs::read_to_string(lockfile_path).expect("updated lockfile read"))
+        .expect("updated v3 lockfile");
     assert_eq!(
         written
             .artifacts
@@ -118,7 +118,7 @@ fn platform_only_target_has_no_refreshable_remote_artifacts() {
     artifact.provenance = ArtifactProvenanceV3::ToolchainGenerated;
     artifact.url = None;
     let error = refresh_dependencies(
-        &Default::default(),
+        &CurseforgeDiscovery::default(),
         inventory,
         Some("minecraft"),
         &CancellationToken::new(),
@@ -153,7 +153,7 @@ fn fixture() -> (DependencyInventory, tempfile::TempDir) {
     let directory = tempfile::tempdir().expect("temp directory");
     let input = include_str!("../../../../../tests/fixtures/sample-v4-sfm-toolchain.lock.json");
     let lockfile_path = directory.path().join("sfm-toolchain.lock.json");
-    std::fs::write(&lockfile_path, input).expect("fixture lockfile");
+    fs::write(&lockfile_path, input).expect("fixture lockfile");
     (
         DependencyInventory {
             target: WorktreeTarget {

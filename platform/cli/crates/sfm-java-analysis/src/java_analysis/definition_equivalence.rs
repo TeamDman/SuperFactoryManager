@@ -1,6 +1,10 @@
 use super::JavaSymbolIndex;
 use super::JavaSymbolSelector;
 use super::SymbolDefinitionOutput;
+#[cfg(test)]
+use std::fmt::Debug;
+#[cfg(test)]
+use std::mem;
 
 pub(crate) fn compare_definition_indexes(
     legacy: &JavaSymbolIndex,
@@ -46,8 +50,8 @@ fn compare_definition_reports(
     }
     let mut legacy_context = legacy.context.clone();
     let mut candidate_context = candidate.context.clone();
-    let legacy_fingerprint = std::mem::take(&mut legacy_context.index_fingerprint);
-    let candidate_fingerprint = std::mem::take(&mut candidate_context.index_fingerprint);
+    let legacy_fingerprint = mem::take(&mut legacy_context.index_fingerprint);
+    let candidate_fingerprint = mem::take(&mut candidate_context.index_fingerprint);
     if legacy_context != candidate_context {
         return mismatch(selector, "context", &legacy_context, &candidate_context);
     }
@@ -89,7 +93,7 @@ fn compare_definition_reports(
     Ok(())
 }
 
-fn mismatch<T: std::fmt::Debug>(
+fn mismatch<T: Debug>(
     selector: &JavaSymbolSelector,
     field: &str,
     legacy: &T,

@@ -812,7 +812,7 @@ mod tests {
     #[test]
     fn puppet_matrix_result_rejects_unknown_json_variants() {
         for json in ["\"pending\"", "\"Succeeded\"", "\"\""] {
-            assert!(facet_json::from_str::<PuppetMatrixResult>(json).is_err());
+            facet_json::from_str::<PuppetMatrixResult>(json).unwrap_err();
         }
     }
 

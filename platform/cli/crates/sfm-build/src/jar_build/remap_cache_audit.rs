@@ -249,7 +249,7 @@ mod tests {
                 .len(),
             1
         );
-        assert!(invalidate_forge_cache(root.path(), kind, "../escape", &cancel).is_err());
+        drop(invalidate_forge_cache(root.path(), kind, "../escape", &cancel).unwrap_err());
         let removed = invalidate_forge_cache(root.path(), kind, &key, &cancel)?;
         assert_eq!(dunce::simplified(&removed), dunce::simplified(&store.join(&key)));
         assert!(!store.join(&key).exists());
@@ -314,7 +314,7 @@ mod tests {
         let third = audit_managed_remaps(root.path(), Some(&key))?;
         assert_eq!((third.incomplete.len(), third.damaged.len()), (1, 0));
         fs::create_dir(root.path().join("unexpected"))?;
-        assert!(audit_managed_remaps(root.path(), None).is_err());
+        drop(audit_managed_remaps(root.path(), None).unwrap_err());
         Ok(())
     }
 }

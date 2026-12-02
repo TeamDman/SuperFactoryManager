@@ -81,7 +81,7 @@ mod tests {
             "---- 4.35.0 ----\n\n---- 4.34.0 ----\n-- old\n",
             "---- 4.35.0 ----\n-- one\n---- 4.35.0 ----\n-- two\n",
         ] {
-            assert!(CatalogReleaseChangelog::parse(content.as_bytes(), &version).is_err());
+            drop(CatalogReleaseChangelog::parse(content.as_bytes(), &version).unwrap_err());
         }
         let content = "NAME \"Changelog\"\r\n---- 4.35.0 ----\r\n-- changed\r\n---- Thank you @author ----\r\n-- retained\r\n---- 4.34.0 PRE ----\r\n-- old\r\n";
         let section = CatalogReleaseChangelog::parse(content.as_bytes(), &version).unwrap();
@@ -95,12 +95,12 @@ mod tests {
             assert!(!section.content.contains("old body"));
             assert!(!section.content.contains(next));
         }
-        assert!(
+        drop(
             CatalogReleaseChangelog::parse(
                 b"---- 4.35.0 ----\n-- selected\r---- 4.34.0 ----",
-                &version
+                &version,
             )
-            .is_err()
+            .unwrap_err(),
         );
     }
 }

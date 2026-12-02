@@ -1157,7 +1157,7 @@ fn spawn_memory_limited_worker(command: &mut Command) -> eyre::Result<(Child, ()
 
 #[cfg(test)]
 fn read_body(path: impl AsRef<Path>) -> eyre::Result<DependencyJavaSymbolIndexBody> {
-    let file = std::fs::File::open(path)?;
+    let file = File::open(path)?;
     let mut lines = BufReader::new(file).lines();
     let schema = lines
         .next()
@@ -1429,7 +1429,7 @@ fn write_resolution_body(
     path: &Path,
     definitions: &[JavaSymbolDefinitionOutput],
 ) -> eyre::Result<()> {
-    let file = std::fs::File::create(path)?;
+    let file = File::create(path)?;
     let mut writer = BufWriter::new(file);
     writeln!(writer, "{RESOLUTION_SCHEMA}")?;
     for definition in definitions {
@@ -1564,10 +1564,11 @@ const fn is_type(kind: JavaSymbolKind) -> bool {
 mod tests {
     use super::*;
     use crate::java_analysis::JavaClasspathMode;
+    use crate::java_analysis::JavaSourceSetOutput;
     use std::time::Instant;
 
     fn read_legacy_body(path: impl AsRef<Path>) -> eyre::Result<DependencyJavaSymbolIndexBody> {
-        Ok(facet_json::from_str(&std::fs::read_to_string(path)?)?)
+        Ok(facet_json::from_str(&fs::read_to_string(path)?)?)
     }
 
     fn context() -> JavaAnalysisContextOutput {
@@ -1621,7 +1622,7 @@ mod tests {
             message: "synthetic bounded spool".to_owned(),
             span: None,
         };
-        std::fs::write(
+        fs::write(
             &worker_path,
             format!(
                 "{WORKER_OUTPUT_SCHEMA}\ndiagnostic\t{}\n",
@@ -1629,11 +1630,10 @@ mod tests {
             ),
         )
         .expect("worker spool");
-        let expected_bytes = std::fs::metadata(&worker_path)
+        let expected_bytes = fs::metadata(&worker_path)
             .expect("worker spool metadata")
             .len();
-        let mut records =
-            BufWriter::new(std::fs::File::create(&records_path).expect("records destination"));
+        let mut records = BufWriter::new(File::create(&records_path).expect("records destination"));
         let mut counts = DependencySymbolIndexCounts {
             source_files: 1,
             definitions: 0,
@@ -1656,13 +1656,12 @@ mod tests {
         );
         assert_eq!(accumulator.output.streamed_bytes, expected_bytes);
         assert_eq!(accumulator.output.successful_workers, 1);
-        drop(accumulator);
         records.flush().expect("flush streamed records");
 
         assert!(!worker_path.exists(), "consumed spool must not accumulate");
         assert_eq!(counts.diagnostics, 1);
         assert!(
-            std::fs::read_to_string(records_path)
+            fs::read_to_string(records_path)
                 .expect("streamed records")
                 .contains("diagnostic\t")
         );
@@ -1673,7 +1672,7 @@ mod tests {
         let temporary = tempfile::tempdir().expect("temporary worker directory");
         let source = temporary.path().join("A.java");
         let output = temporary.path().join("output.json");
-        std::fs::write(
+        fs::write(
             &source,
             "package example; public class A { public int value; public void run() {} }",
         )
@@ -1696,7 +1695,7 @@ mod tests {
         let body = read_body(output).expect("typed worker output");
         assert_eq!(body.definitions.len(), 1);
         assert_eq!(body.definitions[0].symbol.qualified_name, "example.A");
-        assert!(body.usages.is_empty());
+        assert_eq!(body.usages.len(), 0);
         assert!(
             body.definitions.iter().all(|definition| {
                 definition.identifier_span.path == "dependency/example/A.java"
@@ -1715,12 +1714,12 @@ mod tests {
         let test_types_output = temporary.path().join("test-types.ndjson");
         let test_members_output = temporary.path().join("test-members.ndjson");
         let types_path = temporary.path().join("types.tsv");
-        std::fs::write(
+        fs::write(
             &helper_source,
             "package ca.teamdman.sfm.gametest; public class SFMGameTestHelper {}",
         )
         .expect("write helper source");
-        std::fs::write(
+        fs::write(
             &test_source,
             concat!(
                 "package ca.teamdman.sfm.gametest.tests.migrated; ",
@@ -1816,13 +1815,13 @@ mod tests {
         let temporary = tempfile::tempdir().expect("temporary worker directory");
         let jdk_tree = temporary.path().join("jdk");
         let java_lang = jdk_tree.join("java.base/java/lang");
-        std::fs::create_dir_all(&java_lang).expect("JDK java.lang directory");
-        std::fs::write(
+        fs::create_dir_all(&java_lang).expect("JDK java.lang directory");
+        fs::write(
             java_lang.join("Object.java"),
             "package java.lang; public class Object {}\n",
         )
         .expect("JDK Object source");
-        std::fs::write(
+        fs::write(
             java_lang.join("String.java"),
             "package java.lang; public final class String extends Object {}\n",
         )
@@ -1838,15 +1837,10 @@ mod tests {
 
         let mut worker_context = context();
         jdk_sources.apply_to_context(&mut worker_context);
-        worker_context
-            .source_sets
-            .push(crate::java_analysis::JavaSourceSetOutput {
-                id: "dependency:fixture".to_owned(),
-                visible_source_sets: vec![
-                    "dependency:fixture".to_owned(),
-                    "jdk:java-17".to_owned(),
-                ],
-            });
+        worker_context.source_sets.push(JavaSourceSetOutput {
+            id: "dependency:fixture".to_owned(),
+            visible_source_sets: vec!["dependency:fixture".to_owned(), "jdk:java-17".to_owned()],
+        });
         worker_context
             .source_sets
             .sort_by(|left, right| left.id.cmp(&right.id));
@@ -1859,7 +1853,7 @@ mod tests {
             "    public Widget(String key, Object... args) {}\n",
             "}\n",
         );
-        std::fs::write(&source_path, source).expect("Widget source");
+        fs::write(&source_path, source).expect("Widget source");
         let worker_file = WorkerSourceFile {
             path: source_path.display().to_string(),
             report_path: "dependency/fixture/p/Widget.java".to_owned(),
@@ -1925,7 +1919,7 @@ mod tests {
         let temporary = tempfile::tempdir().expect("temporary worker directory");
         let source = temporary.path().join("Broken.java");
         let output = temporary.path().join("types.ndjson");
-        std::fs::write(
+        fs::write(
             &source,
             "package example; public class Broken { void run( {",
         )
@@ -1966,7 +1960,7 @@ mod tests {
         let temporary = tempfile::tempdir().expect("worker protocol directory");
         let context_path = temporary.path().join("context.json");
         let request_path = temporary.path().join("request.tsv");
-        std::fs::write(
+        fs::write(
             &context_path,
             facet_json::to_string(&context()).expect("context JSON"),
         )
@@ -2064,7 +2058,7 @@ mod tests {
     fn compact_resolution_reader_allocates_only_relevant_identifier_rows() {
         let temporary = tempfile::tempdir().expect("temporary resolution index");
         let path = temporary.path().join("resolution.tsv");
-        std::fs::write(
+        fs::write(
             &path,
             concat!(
                 "sfm.dependency-symbol-resolution-index/3\n",
@@ -2151,7 +2145,7 @@ mod tests {
     #[ignore = "requires SFM_REAL_JAVA_SOURCE_ROOT"]
     fn real_dependency_source_shard_is_compact_and_finds_multiline_edit_box() {
         let root = PathBuf::from(
-            std::env::var_os("SFM_REAL_JAVA_SOURCE_ROOT")
+            var_os("SFM_REAL_JAVA_SOURCE_ROOT")
                 .expect("SFM_REAL_JAVA_SOURCE_ROOT must name an acquired source tree"),
         );
         let mut paths = walkdir::WalkDir::new(&root)
@@ -2204,9 +2198,7 @@ mod tests {
             output_path: output.display().to_string(),
         })
         .expect("real source worker shard");
-        let output_bytes = std::fs::metadata(&output)
-            .expect("worker output metadata")
-            .len();
+        let output_bytes = fs::metadata(&output).expect("worker output metadata").len();
         let body = read_body(output).expect("typed real worker output");
         eprintln!(
             "real dependency shard: files={} definitions={} diagnostics={} bytes={} elapsed_ms={}",
@@ -2227,13 +2219,13 @@ mod tests {
     #[ignore = "requires SFM_REAL_DEPENDENCY_TYPE_BODY and SFM_REAL_DEPENDENCY_WORKER_REQUEST"]
     fn real_dependency_member_shard_resolves_against_compact_type_index() {
         let type_body_path = PathBuf::from(
-            std::env::var_os("SFM_REAL_DEPENDENCY_TYPE_BODY")
+            var_os("SFM_REAL_DEPENDENCY_TYPE_BODY")
                 .expect("SFM_REAL_DEPENDENCY_TYPE_BODY must name a retained type-pass body"),
         );
-        let request_path = std::env::var_os("SFM_REAL_DEPENDENCY_WORKER_REQUEST")
+        let request_path = var_os("SFM_REAL_DEPENDENCY_WORKER_REQUEST")
             .expect("SFM_REAL_DEPENDENCY_WORKER_REQUEST must name a retained worker request");
         let type_body = if type_body_path.is_dir() {
-            let mut outputs = std::fs::read_dir(&type_body_path)
+            let mut outputs = fs::read_dir(&type_body_path)
                 .expect("list retained type-pass directory")
                 .filter_map(Result::ok)
                 .map(|entry| entry.path())
@@ -2261,7 +2253,7 @@ mod tests {
         } else {
             read_legacy_body(type_body_path).expect("read retained type-pass body")
         };
-        let request_text = std::fs::read_to_string(request_path).expect("read retained request");
+        let request_text = fs::read_to_string(request_path).expect("read retained request");
         let mut request: WorkerRequest =
             facet_json::from_str(&request_text).expect("parse retained request");
         let temporary = tempfile::tempdir().expect("temporary member worker files");

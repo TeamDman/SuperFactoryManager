@@ -31,7 +31,7 @@ fn release_commands() -> Vec<Vec<&'static str>> {
 fn parse(arguments: &[&str]) -> Result<Cli> {
     figue::from_slice::<Cli>(arguments)
         .into_result()
-        .map(|parsed| parsed.get_silent())
+        .map(figue::DriverOutput::get_silent)
         .map_err(|error| eyre::eyre!("release admission fixture did not parse: {error:?}"))
 }
 

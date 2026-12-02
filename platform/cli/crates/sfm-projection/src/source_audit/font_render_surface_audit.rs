@@ -1445,7 +1445,7 @@ mod tests {
             }
             "#,
         );
-        assert!(warnings.is_empty());
+        assert_eq!(warnings.len(), 0);
     }
 
     #[test]
@@ -1526,7 +1526,7 @@ mod tests {
             }
             "#,
         );
-        assert!(warnings.is_empty());
+        assert_eq!(warnings.len(), 0);
     }
 
     #[test]

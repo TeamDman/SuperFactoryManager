@@ -661,11 +661,12 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn explicit_input_rejects_symlink_when_windows_can_create_it() {
+        use std::os::windows::fs::symlink_dir;
         let repo = tempfile::tempdir().unwrap();
         let real = repo.path().join("real");
         fs::create_dir_all(&real).unwrap();
         fs::write(real.join("Example.java"), b"class Example {}\n").unwrap();
-        if std::os::windows::fs::symlink_dir(&real, repo.path().join("linked")).is_err() {
+        if symlink_dir(&real, repo.path().join("linked")).is_err() {
             return;
         }
         let mut artifacts = BTreeMap::new();
@@ -769,11 +770,12 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn rejects_symlinked_input_when_windows_can_create_it() {
+        use std::os::windows::fs::symlink_file;
         let root = tempfile::tempdir().unwrap();
         let target = root.path().join("target.java");
         fs::write(&target, b"class Target {}").unwrap();
         let link = root.path().join("link.java");
-        if std::os::windows::fs::symlink_file(&target, &link).is_err() {
+        if symlink_file(&target, &link).is_err() {
             // Developer mode or SeCreateSymbolicLinkPrivilege is unavailable.
             return;
         }

@@ -452,11 +452,13 @@ mod tests {
     use super::*;
     use crate::git_fixture;
     use crate::review_session_v2 as comments;
+    use std::fs;
+    use std::io::Write;
 
     fn fixture() -> (tempfile::TempDir, ReviewLedger) {
         let root = tempfile::tempdir().unwrap();
         git_fixture::init(root.path());
-        std::fs::write(root.path().join("A.java"), "class A { int x = 1; }\r\n").unwrap();
+        fs::write(root.path().join("A.java"), "class A { int x = 1; }\r\n").unwrap();
         git_fixture::stage(root.path(), "A.java");
         let before = git_fixture::commit(root.path(), "baseline");
         let mut state = review::parse(include_str!(
@@ -507,9 +509,9 @@ mod tests {
     #[test]
     fn copied_git_review_excludes_original_and_new_authority_without_dangling_units() {
         let (root, mut ledger) = fixture();
-        std::fs::write(root.path().join("A.java"), "class A { int x = 2; }\r\n").unwrap();
-        std::fs::write(root.path().join("review.json"), "original evidence").unwrap();
-        std::fs::write(root.path().join("copy.json"), "export evidence").unwrap();
+        fs::write(root.path().join("A.java"), "class A { int x = 2; }\r\n").unwrap();
+        fs::write(root.path().join("review.json"), "original evidence").unwrap();
+        fs::write(root.path().join("copy.json"), "export evidence").unwrap();
         git_fixture::stage(root.path(), ".");
         ledger.targets[0].after_commit = Some(git_fixture::commit(root.path(), "candidate"));
         ledger.targets[0].after_kind = "git".into();
@@ -521,9 +523,9 @@ mod tests {
             &CancellationToken::new(),
         )
         .unwrap();
-        assert!(!resolution.document.review_units.is_empty());
-        assert!(resolution.document.review_session.comments.is_empty());
-        assert!(resolution.document.review_session.style_rules.is_empty());
+        assert_ne!(resolution.document.review_units.len(), 0);
+        assert_eq!(resolution.document.review_session.comments.len(), 0);
+        assert_eq!(resolution.document.review_session.style_rules.len(), 0);
         assert_eq!(
             review::completion(&resolution.document)
                 .unwrap()
@@ -540,7 +542,7 @@ mod tests {
                 .all(|document| document.path == "A.java")
         );
         assert_eq!(serialized, ledger::to_json(&ledger).unwrap());
-        assert!(review::to_canonical_json(&resolution.document).is_ok());
+        review::to_canonical_json(&resolution.document).unwrap();
     }
 
     #[test]
@@ -569,13 +571,14 @@ mod tests {
         };
         let repo = open_review_repository(root.path()).unwrap();
         let budget = CaptureBudget::new(&CancellationToken::new());
-        assert!(read_historical_git(&budget, &repo, &evidence.path, &reference).is_ok());
+        read_historical_git(&budget, &repo, &evidence.path, &reference).unwrap();
         evidence.path = "Missing.java".into();
-        assert!(read_historical_git(&budget, &repo, &evidence.path, &reference).is_err());
+        drop(read_historical_git(&budget, &repo, &evidence.path, &reference).unwrap_err());
         evidence.path = "A.java".into();
         let tree = repo.head_commit().unwrap().tree().unwrap();
-        assert!(
-            read_pinned_blob(&tree, evidence.path.as_bytes(), &reference.blob, Some(1)).is_err()
+        drop(
+            read_pinned_blob(&tree, evidence.path.as_bytes(), &reference.blob, Some(1))
+                .unwrap_err(),
         );
         let replacement = repo.write_blob(b"unrelated bytes").unwrap();
         git_fixture::point_ref(
@@ -583,27 +586,27 @@ mod tests {
             &format!("refs/replace/{}", reference.blob),
             &replacement.to_string(),
         );
-        let mut config = std::fs::OpenOptions::new()
+        let mut config = fs::OpenOptions::new()
             .append(true)
             .open(root.path().join(".git/config"))
             .unwrap();
-        std::io::Write::write_all(&mut config, b"\n[core]\n\tuseReplaceRefs = false\n").unwrap();
+        Write::write_all(&mut config, b"\n[core]\n\tuseReplaceRefs = false\n").unwrap();
         drop(config);
         let pinned = open_review_repository(root.path()).unwrap();
         assert_eq!(
             read_historical_git(&budget, &pinned, "A.java", &reference).unwrap(),
-            std::fs::read(root.path().join("A.java")).unwrap()
+            fs::read(root.path().join("A.java")).unwrap()
         );
         let mut wrong_blob = reference;
         wrong_blob.blob = "a".repeat(40);
-        assert!(read_historical_git(&budget, &repo, &evidence.path, &wrong_blob).is_err());
+        drop(read_historical_git(&budget, &repo, &evidence.path, &wrong_blob).unwrap_err());
     }
 
     #[test]
     fn separate_git_storage_restores_original_non_git_identity() {
         let (root, mut ledger) = fixture();
         let commit = ledger.targets[0].before_commit.clone();
-        let body = std::fs::read(root.path().join("A.java")).unwrap();
+        let body = fs::read(root.path().join("A.java")).unwrap();
         let token = CancellationToken::new();
         let budget = CaptureBudget::new(&token);
         let blob = git_fixture::object_at(root.path(), commit.as_str(), "A.java").to_string();
@@ -634,7 +637,7 @@ mod tests {
             commit,
             blob,
         });
-        std::fs::write(root.path().join("A.java"), "different current bytes").unwrap();
+        fs::write(root.path().join("A.java"), "different current bytes").unwrap();
         let resolved = observe(root.path(), &ledger);
         assert!(resolved.source_evidence.contains(&original));
         let historical = resolved
@@ -655,18 +658,86 @@ mod tests {
      {
         let (root, mut ledger) = fixture();
         let authority = ledger::to_json(&ledger).unwrap();
-        std::fs::write(root.path().join("review.json"), &authority).unwrap();
-        std::fs::write(root.path().join("A.java"), "class A { int x = 2; }\r\n").unwrap();
+        fs::write(root.path().join("review.json"), &authority).unwrap();
+        fs::write(root.path().join("A.java"), "class A { int x = 2; }\r\n").unwrap();
         let first = observe(root.path(), &ledger);
         assert_eq!(1, first.document.review_units.len());
-        assert!(first.document.review_session.comments.is_empty());
-        assert!(first.document.review_session.style_rules.is_empty());
-        assert!(!first.document.corpus_documents.is_empty());
+        assert_eq!(first.document.review_session.comments.len(), 0);
+        assert_eq!(first.document.review_session.style_rules.len(), 0);
+        assert_ne!(first.document.corpus_documents.len(), 0);
         assert_eq!(
             authority,
-            std::fs::read_to_string(root.path().join("review.json")).unwrap()
+            fs::read_to_string(root.path().join("review.json")).unwrap()
         );
-        assert!(ledger.evidence.contents.is_empty());
+        assert_eq!(ledger.evidence.contents.len(), 0);
+        bind_current_test_approval(&mut ledger, &first);
+        let mut missing_evidence = ledger.clone();
+        missing_evidence.evidence = ledger::EvidenceTable::default();
+        assert!(ledger::validate(&missing_evidence).is_err());
+        let same = observe(root.path(), &ledger);
+        assert_eq!(
+            1,
+            review::completion(&same.document)
+                .unwrap()
+                .approved_effective
+        );
+        fs::write(root.path().join("A.java"), "class A { int x = 3; }\r\n").unwrap();
+        let changed = observe(root.path(), &ledger);
+        assert_eq!(
+            0,
+            review::completion(&changed.document)
+                .unwrap()
+                .approved_effective
+        );
+        assert!(
+            changed
+                .document
+                .corpus_documents
+                .iter()
+                .any(|c| c.source_owner == review::EVIDENCE_OWNER)
+        );
+        assert!(
+            changed
+                .document
+                .review_session
+                .revision_lanes
+                .iter()
+                .any(|lane| lane
+                    .after
+                    .documents
+                    .iter()
+                    .any(|doc| doc.text.contains("x = 2")))
+        );
+        let reopened = ledger::parse(&ledger::to_json(&ledger).unwrap()).unwrap();
+        fs::remove_file(root.path().join("A.java")).unwrap();
+        let deleted = observe(root.path(), &reopened);
+        assert!(
+            deleted
+                .document
+                .review_session
+                .comments
+                .iter()
+                .any(|c| c.id == "human")
+        );
+        assert!(
+            deleted
+                .document
+                .review_session
+                .revision_lanes
+                .iter()
+                .any(|lane| lane
+                    .after
+                    .documents
+                    .iter()
+                    .any(|doc| doc.text.contains("x = 2")))
+        );
+        // The historical extension is opt-in: legacy envelopes still reject unbound evidence.
+        let mut invalid = deleted.document;
+        invalid.schema = review::WORKING_TREE_SCHEMA.into();
+        drop(review::to_canonical_json(&invalid).unwrap_err());
+    }
+
+    fn bind_current_test_approval(ledger: &mut ReviewLedger, first: &Resolution) {
         let mut rules = Vec::new();
         for source in &first.source_evidence {
             let body = first
@@ -711,71 +782,7 @@ mod tests {
                 },
                 forbidden_authoritative_tags: None,
             });
-        bind_test_comment(&mut ledger);
-        let mut missing_evidence = ledger.clone();
-        missing_evidence.evidence = ledger::EvidenceTable::default();
-        assert!(ledger::validate(&missing_evidence).is_err());
-        let same = observe(root.path(), &ledger);
-        assert_eq!(
-            1,
-            review::completion(&same.document)
-                .unwrap()
-                .approved_effective
-        );
-        std::fs::write(root.path().join("A.java"), "class A { int x = 3; }\r\n").unwrap();
-        let changed = observe(root.path(), &ledger);
-        assert_eq!(
-            0,
-            review::completion(&changed.document)
-                .unwrap()
-                .approved_effective
-        );
-        assert!(
-            changed
-                .document
-                .corpus_documents
-                .iter()
-                .any(|c| c.source_owner == review::EVIDENCE_OWNER)
-        );
-        assert!(
-            changed
-                .document
-                .review_session
-                .revision_lanes
-                .iter()
-                .any(|lane| lane
-                    .after
-                    .documents
-                    .iter()
-                    .any(|doc| doc.text.contains("x = 2")))
-        );
-        let reopened = ledger::parse(&ledger::to_json(&ledger).unwrap()).unwrap();
-        std::fs::remove_file(root.path().join("A.java")).unwrap();
-        let deleted = observe(root.path(), &reopened);
-        assert!(
-            deleted
-                .document
-                .review_session
-                .comments
-                .iter()
-                .any(|c| c.id == "human")
-        );
-        assert!(
-            deleted
-                .document
-                .review_session
-                .revision_lanes
-                .iter()
-                .any(|lane| lane
-                    .after
-                    .documents
-                    .iter()
-                    .any(|doc| doc.text.contains("x = 2")))
-        );
-        // The historical extension is opt-in: legacy envelopes still reject unbound evidence.
-        let mut invalid = deleted.document;
-        invalid.schema = review::WORKING_TREE_SCHEMA.into();
-        assert!(review::to_canonical_json(&invalid).is_err());
+        bind_test_comment(ledger);
     }
 
     fn bind_test_comment(ledger: &mut ReviewLedger) {

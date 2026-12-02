@@ -28,14 +28,14 @@ fn invalid_versioned_catalogs_do_not_fall_back_to_historical_metadata() {
         r#"{"schema_version":1,"projections":{},"features":{}}"#,
         r#"{"schema_version":1,"features":{},"features":{},"projections":{}}"#,
     ] {
-        assert!(
+        drop(
             pinned_catalog_context_identity(
                 json,
                 PROJECTION,
                 || panic!("versioned catalog requested historical features"),
                 || panic!("versioned catalog requested historical mod version"),
             )
-            .is_err()
+            .unwrap_err(),
         );
     }
 }
@@ -103,7 +103,7 @@ fn reverse_lookup_resolves_only_an_exact_project_root() -> Result<()> {
     assert_eq!(key, PROJECTION);
     let child = project.join("src");
     fs::create_dir(&child)?;
-    assert!(SfmRepoPath::for_projection(&child).is_err());
+    drop(SfmRepoPath::for_projection(&child).unwrap_err());
     Ok(())
 }
 

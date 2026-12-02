@@ -377,6 +377,7 @@ mod tests {
     use crate::jar_build::hash::ContentHashAlgorithm;
     use crate::toolchain_lockfile_schema::version::v4::JdkArtifactV4;
     use crate::toolchain_lockfile_schema::version::v4::JdkPinV4;
+    use std::fs;
 
     #[test]
     fn editing_preserves_schema_four_profiles_inactive_components_and_jdk_pins() {
@@ -458,15 +459,15 @@ mod tests {
                 .expect("checked fixture inventory"),
             AcquisitionStatus::Missing
         );
-        std::fs::create_dir_all(local.parent().expect("cache parent")).expect("cache parent");
-        std::fs::write(&local, b"wrong").expect("stale fixture");
+        fs::create_dir_all(local.parent().expect("cache parent")).expect("cache parent");
+        fs::write(&local, b"wrong").expect("stale fixture");
         assert_eq!(
             inventory
                 .binary_status(component)
                 .expect("checked fixture inventory"),
             AcquisitionStatus::Stale
         );
-        std::fs::write(&local, b"expected").expect("acquired fixture");
+        fs::write(&local, b"expected").expect("acquired fixture");
         assert_eq!(
             inventory
                 .binary_status(component)
@@ -492,8 +493,8 @@ mod tests {
         let path = directory
             .path()
             .join("minecraft-toolchain/maven/example/locked.jar");
-        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-        std::fs::write(&path, b"expected").unwrap();
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(&path, b"expected").unwrap();
         let component = &inventory.lockfile.dependencies[index].components[0];
         assert_eq!(
             inventory
@@ -507,7 +508,7 @@ mod tests {
                 .expect("checked fixture inventory"),
             AcquisitionStatus::Acquired
         );
-        std::fs::write(&path, b"wrong").unwrap();
+        fs::write(&path, b"wrong").unwrap();
         assert_eq!(
             inventory
                 .binary_status(component)
@@ -549,17 +550,17 @@ mod tests {
             .components[0]
             .clone();
         component.derived_checks.artifact_id = "missing-artifact".to_owned();
-        assert!(inventory.artifact(&component).is_err());
-        assert!(
+        drop(inventory.artifact(&component).unwrap_err());
+        drop(
             inventory
                 .local_path(Path::new(r"$sfm-cache\sources\..\outside"))
-                .is_err()
+                .unwrap_err(),
         );
         component.derived_checks.cache_path = PathBuf::from(r"$sfm-cache\sources\..\outside");
-        assert!(inventory.binary_status(&component).is_err());
+        drop(inventory.binary_status(&component).unwrap_err());
         inventory.target.branch = BranchName::from("project:fixture");
         inventory.lockfile_path = PathBuf::new();
-        assert!(inventory.local_path(Path::new("relative.jar")).is_err());
+        drop(inventory.local_path(Path::new("relative.jar")).unwrap_err());
     }
 
     fn fixture(cache_home: CacheHome) -> DependencyInventory {

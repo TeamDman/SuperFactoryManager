@@ -49,6 +49,6 @@ mod tests {
         assert!(rendered.len() < html.len());
         assert!(!rendered.contains("<section>"));
         assert!(rendered.contains(&super::sha256(html.as_bytes())));
-        assert!(super::render(&"x".repeat(64 * 1024 * 1024 + 1)).is_err());
+        drop(super::render(&"x".repeat(64 * 1024 * 1024 + 1)).unwrap_err());
     }
 }

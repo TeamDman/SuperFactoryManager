@@ -24,6 +24,7 @@ mod tests {
 mod equivalence {
     use super::super::core_catalog::CoreCatalog;
     use super::super::render_java_source;
+    use std::fs;
     use std::path::Path;
 
     #[test]
@@ -33,7 +34,7 @@ mod equivalence {
             .nth(4)
             .unwrap();
         let loaded = CoreCatalog::load(repo, repo).unwrap();
-        let source = std::fs::read_to_string(repo.join("platform/minecraft/core-liquid-template/src/main/java/ca/teamdman/sfm/common/registry/registration/SFMItems.java")).unwrap();
+        let source = fs::read_to_string(repo.join("platform/minecraft/core-liquid-template/src/main/java/ca/teamdman/sfm/common/registry/registration/SFMItems.java")).unwrap();
         let before = include_str!("sfm_items_before.java.txt");
         assert!(source.contains("@@sfm.registry."));
         for key in loaded.catalog.0.keys() {

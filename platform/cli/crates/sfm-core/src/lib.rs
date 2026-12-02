@@ -58,12 +58,4 @@ mod working_tree_change;
 pub mod worktree;
 
 #[cfg(any(test, feature = "test-fixtures"))]
-#[cfg_attr(
-    not(test),
-    expect(
-        clippy::expect_used,
-        clippy::unwrap_used,
-        reason = "Shared fixture assertions are only used by workspace tests."
-    )
-)]
 pub mod git_fixture;

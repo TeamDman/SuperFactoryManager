@@ -1286,7 +1286,7 @@ mod tests {
     #[test]
     fn clean_loader_probe_status_rejects_unknown_json_variants() {
         for json in ["\"unknown\"", "\"installer_failed\"", "\"Passed\"", "\"\""] {
-            assert!(facet_json::from_str::<CleanLoaderProbeStatus>(json).is_err());
+            facet_json::from_str::<CleanLoaderProbeStatus>(json).unwrap_err();
         }
     }
 
@@ -1312,7 +1312,7 @@ mod tests {
         .expect("args");
         let names = BTreeSet::from(["vox-java-1.0.jar".to_string()]);
         let hits = direct_nested_classpath_entries(&[args], &names).expect("scan");
-        assert!(hits.is_empty());
+        assert_eq!(hits.len(), 0);
     }
 
     #[test]
@@ -1435,8 +1435,7 @@ mod tests {
     #[test]
     fn zip_validation_rejects_duplicate_and_unsafe_entries() {
         let duplicate = zip_fixture(&["Same.class", "same.class"]);
-        let mut duplicate =
-            ZipArchive::new(std::io::Cursor::new(duplicate)).expect("duplicate zip");
+        let mut duplicate = ZipArchive::new(io::Cursor::new(duplicate)).expect("duplicate zip");
         let duplicate_error =
             validate_zip_archive(&mut duplicate, "duplicate").expect_err("duplicate must fail");
         assert!(
@@ -1446,7 +1445,7 @@ mod tests {
         );
 
         let unsafe_zip = zip_fixture(&["../escape.class"]);
-        let mut unsafe_zip = ZipArchive::new(std::io::Cursor::new(unsafe_zip)).expect("unsafe zip");
+        let mut unsafe_zip = ZipArchive::new(io::Cursor::new(unsafe_zip)).expect("unsafe zip");
         let unsafe_error =
             validate_zip_archive(&mut unsafe_zip, "unsafe").expect_err("unsafe must fail");
         assert!(unsafe_error.to_string().contains("Unsafe ZIP entry"));
@@ -1541,7 +1540,7 @@ mod tests {
     }
 
     fn nested_fixture_bytes(class_path: &str) -> Vec<u8> {
-        let mut cursor = std::io::Cursor::new(Vec::new());
+        let mut cursor = io::Cursor::new(Vec::new());
         {
             let mut writer = ZipWriter::new(&mut cursor);
             writer
@@ -1554,7 +1553,7 @@ mod tests {
     }
 
     fn zip_fixture(names: &[&str]) -> Vec<u8> {
-        let mut cursor = std::io::Cursor::new(Vec::new());
+        let mut cursor = io::Cursor::new(Vec::new());
         {
             let mut writer = ZipWriter::new(&mut cursor);
             for name in names {

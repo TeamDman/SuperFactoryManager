@@ -50,11 +50,11 @@ fn article_rejects_reinterpreted_source_or_acceptance() {
                     .iter_mut()
                     .find(|c| c.id == "issue610-gui-red")
                     .unwrap()
-                    .status = "failed".to_owned()
+                    .status = "failed".to_owned();
             }
             3 => {
                 doc.article.as_mut().unwrap().primary_images[0].tooltip =
-                    "<script>invented precision</script>".to_owned()
+                    "<script>invented precision</script>".to_owned();
             }
             _ => {
                 doc.jars.pop();

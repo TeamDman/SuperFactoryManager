@@ -18,8 +18,12 @@ use super::core_inputs::select_core_inputs;
 use super::core_release_project_role_fixtures::read_bounded;
 use super::provenance::sha256;
 use super::sfm_projection_feature_registry::SfmProjectionFeatureRegistry;
+use crate::toolchain_lockfile_schema;
 use eyre::Result;
 use eyre::ensure;
+use gix::objs::Kind as ObjectKind;
+use gix::objs::compute_hash;
+use gix::open::Options as GixOpenOptions;
 use std::cell::Ref;
 use std::cell::RefCell;
 use std::collections::BTreeMap;
@@ -27,6 +31,7 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::path::Path;
 use std::path::PathBuf;
+use std::ptr;
 
 const MAX_SOURCE_BYTES: u64 = 1024 * 1024;
 const MAX_BLOB_TOTAL_BYTES: u64 = 16 * 1024 * 1024;
@@ -139,7 +144,7 @@ impl CoreTestFixture {
 
     pub(super) fn read_source(&self, relative: &str) -> Result<Vec<u8>> {
         ensure!(
-            relative.starts_with("src/") && relative.ends_with(".java"),
+            relative.starts_with("src/") && matches!(relative.rsplit_once('.'), Some((_, "java"))),
             "test source must be a core-relative Java input"
         );
         read_bounded(&checked_file(&self.core, relative)?, MAX_SOURCE_BYTES)
@@ -163,7 +168,7 @@ fn validate_historical_feature_registry(bytes: &[u8]) -> Result<SfmProjectionFea
                 == "sha256:38d9a82444b8478e80018a51ebcbd99a959788f3ccf38237d4175455be810b83",
         "immutable original180 registry witness changed"
     );
-    let definitions = SfmProjectionFeatureRegistry::from_json(std::str::from_utf8(bytes)?)?;
+    let definitions = SfmProjectionFeatureRegistry::from_json(str::from_utf8(bytes)?)?;
     ensure!(
         definitions.0.len() == 180,
         "historical registry owner count changed"
@@ -191,16 +196,13 @@ pub(super) fn read_git_blobs(
     if oids.is_empty() {
         return Ok(BTreeMap::new());
     }
-    let repo = gix::open_opts(repository, gix::open::Options::isolated())?;
+    let repo = gix::open_opts(repository, GixOpenOptions::isolated())?;
     let mut blobs = BTreeMap::new();
     let mut total = 0_u64;
     for oid in oids {
         let id = gix::ObjectId::from_hex(oid.as_bytes())?;
         let header = repo.find_header(id)?;
-        ensure!(
-            header.kind() == gix::objs::Kind::Blob,
-            "expected a fixture blob"
-        );
+        ensure!(header.kind() == ObjectKind::Blob, "expected a fixture blob");
         total = total
             .checked_add(header.size())
             .ok_or_else(|| eyre::eyre!("fixture size overflow"))?;
@@ -213,8 +215,7 @@ pub(super) fn read_git_blobs(
             blob.data.len() as u64 == header.size(),
             "fixture blob size changed"
         );
-        let verified =
-            gix::objs::compute_hash(repo.object_hash(), gix::objs::Kind::Blob, &blob.data)?;
+        let verified = compute_hash(repo.object_hash(), ObjectKind::Blob, &blob.data)?;
         ensure!(
             verified == id,
             "offline fixture raw blob verification failed"
@@ -230,12 +231,12 @@ fn fixture_selection_reuses_only_complete_equal_inputs() -> Result<()> {
     let inventory = super::core_inputs::discover_core_source_files(&fixture.core)?;
     let off = fixture.context("1.19.2", &[])?;
     let fresh = select_core_inputs(&fixture.metadata, &off, &inventory)?;
-    {
-        let first = fixture.selection_for_assertion(&off, &inventory)?;
-        let repeated = fixture.selection_for_assertion(&off, &inventory)?;
-        assert!(std::ptr::eq(&*first, &*repeated));
-        assert_eq!(&*repeated, &fresh);
-    }
+    let first = fixture.selection_for_assertion(&off, &inventory)?;
+    let repeated = fixture.selection_for_assertion(&off, &inventory)?;
+    assert!(ptr::eq(&raw const *first, &raw const *repeated));
+    assert_eq!(&*repeated, &fresh);
+    drop(repeated);
+    drop(first);
     let on = fixture.context("1.19.2", &["dev_core"])?;
     assert_eq!(
         &*fixture.selection_for_assertion(&on, &inventory)?,
@@ -260,30 +261,30 @@ fn fixture_selection_never_hides_changed_metadata_or_invalid_inputs() -> Result<
     let context = fixture.context("1.19.2", &[])?;
     drop(fixture.selection_for_assertion(&context, &inventory)?);
     let original = fixture.metadata.targets.remove("1.19.2").unwrap();
-    assert!(
+    drop(
         fixture
             .selection_for_assertion(&context, &inventory)
-            .is_err()
+            .unwrap_err(),
     );
-    assert!(
+    drop(
         fixture
             .selection_for_assertion(&context, &inventory)
-            .is_err()
+            .unwrap_err(),
     );
     fixture.metadata.targets.insert("1.19.2".into(), original);
     let mut bad_inventory = inventory.clone();
     bad_inventory.paths.insert("src/CON.java".into());
-    assert!(
+    drop(
         fixture
             .selection_for_assertion(&context, &bad_inventory)
-            .is_err()
+            .unwrap_err(),
     );
     let mut missing_feature = context.clone();
     missing_feature.features.remove("dev_core");
-    assert!(
+    drop(
         fixture
             .selection_for_assertion(&missing_feature, &inventory)
-            .is_err()
+            .unwrap_err(),
     );
     assert_eq!(
         &*fixture.selection_for_assertion(&context, &inventory)?,
@@ -389,11 +390,10 @@ fn current_catalog_selections_stay_distinct_from_historical_feature_off_controls
 fn unrelated_current_owners_do_not_change_historical_registry_receipt() -> Result<()> {
     let fixture = CoreTestFixture::load()?;
     let (before, historical) = historical_feature_registry()?;
-    for name in ["dev_core"] {
-        assert!(!historical.0.contains_key(name));
-        let context = fixture.context("1.19.2", &[name])?;
-        assert!(context.features[name]);
-    }
+    let name = "dev_core";
+    assert!(!historical.0.contains_key(name));
+    let context = fixture.context("1.19.2", &[name])?;
+    assert!(context.features[name]);
     // A valid unrelated future owner changes only this private current view.
     // The retained historical receipt is neither derived from nor stripped out
     // of a live registry, and current catalog defaults remain unchanged.
@@ -425,12 +425,12 @@ fn historical_registry_receipt_rejects_any_byte_drift() -> Result<()> {
     let (bytes, _) = historical_feature_registry()?;
     let mut damaged = bytes.to_vec();
     damaged[0] ^= 1;
-    assert!(validate_historical_feature_registry(&damaged).is_err());
+    drop(validate_historical_feature_registry(&damaged).unwrap_err());
     let mut extra_blank_line = bytes.to_vec();
     extra_blank_line.push(b'\n');
-    assert!(validate_historical_feature_registry(&extra_blank_line).is_err());
-    let crlf = std::str::from_utf8(bytes)?.replace('\n', "\r\n");
-    assert!(validate_historical_feature_registry(crlf.as_bytes()).is_err());
+    drop(validate_historical_feature_registry(&extra_blank_line).unwrap_err());
+    let crlf = str::from_utf8(bytes)?.replace('\n', "\r\n");
+    drop(validate_historical_feature_registry(crlf.as_bytes()).unwrap_err());
     Ok(())
 }
 
@@ -446,10 +446,10 @@ fn bounded_blob_fixture_reader_checks_real_repository_objects() -> Result<()> {
         "0".repeat(40),
         "HEAD".to_owned(),
         repo.empty_tree().id().to_string(),
-        repo.write_blob(vec![0; MAX_SOURCE_BYTES as usize + 1])?
+        repo.write_blob(vec![0; usize::try_from(MAX_SOURCE_BYTES)? + 1])?
             .to_string(),
     ] {
-        assert!(read_git_blobs(dir.path(), &BTreeSet::from([invalid])).is_err());
+        drop(read_git_blobs(dir.path(), &BTreeSet::from([invalid])).unwrap_err());
     }
     Ok(())
 }
@@ -460,10 +460,10 @@ fn bounded_fixture_file_reader_refuses_invalid_limits_and_oversized_files() -> R
     let path = temp.path().join("bounded.txt");
     fs::write(&path, b"fixture")?;
     assert_eq!(read_bounded(&path, 7)?, b"fixture");
-    assert!(read_bounded(&path, 6).is_err());
-    assert!(read_bounded(&path, 0).is_err());
-    assert!(read_bounded(&path, MAX_BLOB_TOTAL_BYTES + 1).is_err());
-    assert!(read_bounded(temp.path(), 7).is_err());
+    drop(read_bounded(&path, 6).unwrap_err());
+    drop(read_bounded(&path, 0).unwrap_err());
+    drop(read_bounded(&path, MAX_BLOB_TOTAL_BYTES + 1).unwrap_err());
+    drop(read_bounded(temp.path(), 7).unwrap_err());
     Ok(())
 }
 
@@ -474,7 +474,7 @@ fn offline_fixture_reader_refuses_nonblob_identifiers_before_starting_git() {
         "A123".to_owned(),
         "A".repeat(40),
     ] {
-        assert!(read_git_blobs(Path::new("."), &BTreeSet::from([identifier])).is_err());
+        drop(read_git_blobs(Path::new("."), &BTreeSet::from([identifier])).unwrap_err());
     }
 }
 
@@ -495,7 +495,7 @@ fn demo_instrumentation_and_project_search_require_explicit_features() -> Result
             assert!(!dev_core, "{key}");
         }
         assert_eq!(dev_core, entry.features.contains(&"dev_core".to_owned()));
-        let rendered = super::render_java_source(std::str::from_utf8(&search)?, &context)?;
+        let rendered = super::render_java_source(str::from_utf8(&search)?, &context)?;
         assert_eq!(
             rendered.contains("while (cwd != null) {"),
             dev_core,
@@ -515,7 +515,7 @@ fn demo_instrumentation_and_project_search_require_explicit_features() -> Result
             );
             if dev_core {
                 let source = fixture.read_source(path)?;
-                let rendered = super::render_java_source(std::str::from_utf8(&source)?, &context)?;
+                let rendered = super::render_java_source(str::from_utf8(&source)?, &context)?;
                 assert!(
                     rendered.contains("public final class Managed"),
                     "{key}: {path}"
@@ -538,7 +538,7 @@ fn all_catalog_contexts_render_valid_schema_4_lockfiles() -> Result<()> {
         let selection = fixture.selection_for_assertion(&context, &inventory)?;
         assert_eq!(selection.inputs[path].input, path);
         let rendered = prepared.render(&context.bindings()?)?;
-        let parsed = crate::toolchain_lockfile_schema::parse_document(&rendered)
+        let parsed = toolchain_lockfile_schema::parse_document(&rendered)
             .map_err(|err| eyre::eyre!("invalid schema-4 lockfile for {key}: {err:#}"))?;
         assert_eq!(parsed.into_v4().schema_version, 4, "{key}");
     }

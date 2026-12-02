@@ -916,16 +916,16 @@ mod tests {
     fn source_range_rejects_a_missing_side() {
         let mut request = request();
         request.file_pair.before = None;
-        assert!(
+        drop(
             source_range(
                 &request.file_pair,
                 SnapshotSideV1::Before,
                 Utf8RangeV1 {
                     start_byte: 0,
-                    end_byte: 0
+                    end_byte: 0,
                 },
             )
-            .is_err()
+            .unwrap_err(),
         );
     }
 

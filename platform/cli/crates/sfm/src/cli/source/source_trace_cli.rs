@@ -157,6 +157,6 @@ mod tests {
                 .contains("not selected")
         );
         args.file = "../outside.java".to_owned();
-        assert!(trace(&args).is_err());
+        drop(trace(&args).unwrap_err());
     }
 }

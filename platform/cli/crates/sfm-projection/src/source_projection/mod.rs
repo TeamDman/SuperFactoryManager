@@ -153,6 +153,7 @@ impl PreparedSource {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::Arc;
 
     #[test]
     fn parsed_cache_reuses_templates_but_not_context_values_or_validation() {
@@ -170,12 +171,9 @@ mod tests {
             prepared.render(&context.bindings().unwrap()).unwrap(),
             "no\n"
         );
-        assert!(std::sync::Arc::ptr_eq(
-            &prepared,
-            &file.prepare(source).unwrap()
-        ));
+        assert!(Arc::ptr_eq(&prepared, &file.prepare(source).unwrap()));
         context.features.remove("touch_display");
-        assert!(prepared.render(&context.bindings().unwrap()).is_err());
+        drop(prepared.render(&context.bindings().unwrap()).unwrap_err());
     }
 
     #[test]

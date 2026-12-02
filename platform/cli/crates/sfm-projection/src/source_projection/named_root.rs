@@ -43,6 +43,8 @@ use std::process::Command;
 use std::process::Output;
 #[cfg(test)]
 use std::process::Stdio;
+#[cfg(test)]
+use std::thread;
 
 const MAX_POLICY_PATH_BYTES: usize = 8 * 1024 * 1024;
 #[cfg(test)]
@@ -395,7 +397,7 @@ fn git_query(root: &Path, args: &[&str], input: Option<Vec<u8>>) -> Result<Outpu
         .wrap_err("cannot start catalog destination Git query")?;
     let writer = input.map(|bytes| {
         let mut stdin = child.stdin.take().expect("piped Git input was requested");
-        std::thread::spawn(move || stdin.write_all(&bytes))
+        thread::spawn(move || stdin.write_all(&bytes))
     });
     // wait_with_output drains stdout/stderr while the bounded input is written,
     // preventing full pipes from deadlocking a large but valid catalog.
@@ -442,6 +444,7 @@ fn is_reparse(metadata: &fs::Metadata) -> bool {
 mod tests {
     use super::super::sfm_projection_feature_registry::SfmProjectionFeatureRegistry;
     use super::*;
+    use crate::git_fixture;
     use crate::source_projection::core_inputs::CORE_ROOT;
     #[cfg(unix)]
     use std::os::unix::fs::symlink;
@@ -458,7 +461,7 @@ mod tests {
         }
 
         fn with_temp(temp: tempfile::TempDir) -> Self {
-            crate::git_fixture::init(temp.path());
+            git_fixture::init(temp.path());
             let catalog = ProjectionDefinitions::from_json(r#"{
                 "release-looking/custom":{"minecraft_version":"1.19.2","mod_version":"4.34.0","environment":"dev","features":[]},
                 "sfm-dev/custom":{"minecraft_version":"1.21","mod_version":"4.34.0","environment":"release","features":[]}
@@ -542,9 +545,9 @@ mod tests {
     #[test]
     fn development_requires_whole_root_ignore_and_refuses_tracked_children() {
         let fixture = Fixture::new();
-        assert!(fixture.root("release-looking/custom").is_err());
+        drop(fixture.root("release-looking/custom").unwrap_err());
         fixture.ignore("/platform/minecraft/projections/release-looking/custom/src/\n/platform/minecraft/projections/release-looking/custom/.sfm-source-projection-manifest.json\n");
-        assert!(fixture.root("release-looking/custom").is_err());
+        drop(fixture.root("release-looking/custom").unwrap_err());
         fixture.ignore("/platform/minecraft/projections/release-looking/custom/\n");
         let root = fixture.root("release-looking/custom").unwrap();
         fs::create_dir_all(&root).unwrap();
@@ -574,9 +577,9 @@ mod tests {
     fn release_outputs_cannot_be_hidden_by_root_or_single_file_ignore_rules() {
         let fixture = Fixture::new();
         fixture.ignore("/platform/minecraft/projections/sfm-dev/custom/\n");
-        assert!(fixture.root("sfm-dev/custom").is_err());
+        drop(fixture.root("sfm-dev/custom").unwrap_err());
         fixture.ignore("*.java\n");
-        assert!(fixture.root("sfm-dev/custom").is_err());
+        drop(fixture.root("sfm-dev/custom").unwrap_err());
         fixture.ignore("/platform/minecraft/projections/release-looking/custom/\n");
         fixture.root("sfm-dev/custom").unwrap();
     }
@@ -614,7 +617,7 @@ mod tests {
         );
         fs::remove_file(fixture.temp.path().join(".gitignore")).unwrap();
         fixture.root("sfm-dev/custom").unwrap();
-        assert!(fixture.root("release-looking/custom").is_err());
+        drop(fixture.root("release-looking/custom").unwrap_err());
     }
 
     #[test]
@@ -623,7 +626,7 @@ mod tests {
         let rules = "/platform/minecraft/projections/sfm-dev/custom/\n";
         let info = fixture.temp.path().join(".git/info/exclude");
         fs::write(&info, rules).unwrap();
-        assert!(fixture.root("sfm-dev/custom").is_err());
+        drop(fixture.root("sfm-dev/custom").unwrap_err());
         fs::write(info, "").unwrap();
         fixture.root("sfm-dev/custom").unwrap();
         let global = fixture.temp.path().join("configured-ignore");
@@ -638,29 +641,29 @@ mod tests {
             .status
             .success()
         );
-        assert!(fixture.root("sfm-dev/custom").is_err());
+        drop(fixture.root("sfm-dev/custom").unwrap_err());
     }
 
     #[test]
     fn catalog_layout_unknown_keys_and_non_git_roots_fail_closed() {
         let mut fixture = Fixture::new();
-        assert!(fixture.root("../escape").is_err());
-        assert!(fixture.root("unknown").is_err());
+        drop(fixture.root("../escape").unwrap_err());
+        drop(fixture.root("unknown").unwrap_err());
         let existing = fixture.catalog.0["sfm-dev/custom"].clone();
         fixture
             .catalog
             .0
             .insert("sfm-dev/custom/child".to_owned(), existing);
-        assert!(fixture.root("sfm-dev/custom").is_err());
+        drop(fixture.root("sfm-dev/custom").unwrap_err());
         let not_git = tempfile::tempdir().unwrap();
-        assert!(
+        drop(
             catalog_projection_root(
                 not_git.path(),
                 &fixture.catalog,
                 "sfm-dev/custom",
-                &fixture.files
+                &fixture.files,
             )
-            .is_err()
+            .unwrap_err(),
         );
         assert!(!not_git.path().join("platform").exists());
     }
@@ -670,10 +673,10 @@ mod tests {
         let fixture = Fixture::new();
         let parent = fixture.temp.path().join("platform/minecraft/projections");
         fs::create_dir_all(parent.join("SFM-dev")).unwrap();
-        assert!(fixture.root("sfm-dev/custom").is_err());
+        drop(fixture.root("sfm-dev/custom").unwrap_err());
         fs::remove_dir(parent.join("SFM-dev")).unwrap();
         fs::write(parent.join("sfm-dev"), b"not a directory\n").unwrap();
-        assert!(fixture.root("sfm-dev/custom").is_err());
+        drop(fixture.root("sfm-dev/custom").unwrap_err());
     }
 
     #[test]
@@ -681,10 +684,10 @@ mod tests {
         let mut fixture = Fixture::new();
         let artifact = fixture.files.values().next().unwrap().clone();
         fixture.files.insert("../escape.java".to_owned(), artifact);
-        assert!(fixture.root("sfm-dev/custom").is_err());
+        drop(fixture.root("sfm-dev/custom").unwrap_err());
         let mut fixture = Fixture::new();
         fixture.files.values_mut().next().unwrap().overlay = Some("release-tag".to_owned());
-        assert!(fixture.root("sfm-dev/custom").is_err());
+        drop(fixture.root("sfm-dev/custom").unwrap_err());
     }
 
     #[cfg(unix)]

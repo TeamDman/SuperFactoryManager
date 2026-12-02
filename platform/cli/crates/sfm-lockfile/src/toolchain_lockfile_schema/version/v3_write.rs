@@ -14,6 +14,8 @@ use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 
 impl ArtifactLockfileV3 {
+    /// # Errors
+    /// Returns an error if the canonical lockfile is invalid or cannot be serialized.
     #[cfg(test)]
     pub fn to_canonical_json(&self) -> eyre::Result<String> {
         let mut canonical = self.clone();
@@ -24,6 +26,8 @@ impl ArtifactLockfileV3 {
         Ok(output)
     }
 
+    /// # Errors
+    /// Returns an error if either lockfile is invalid or the resolved topology differs.
     #[cfg(test)]
     pub fn refresh_derived_state(&self, resolved: &Self) -> eyre::Result<Self> {
         self.validate()?;
@@ -384,6 +388,7 @@ mod tests {
     use crate::toolchain_lockfile_schema::version::v3::MavenSourceDerivedChecksV3;
     use crate::toolchain_lockfile_schema::version::v3::MavenSourceProviderV3;
     use crate::toolchain_lockfile_schema::version::v4::ArtifactLockfileV4;
+    use std::env;
     use std::path::PathBuf;
 
     const V3_LOCKFILE: &str = include_str!(concat!(
@@ -643,7 +648,7 @@ mod tests {
     #[test]
     fn absolute_artifact_cache_path_is_rejected() {
         let mut lockfile = lockfile();
-        lockfile.artifacts[0].cache_path = std::env::current_dir()
+        lockfile.artifacts[0].cache_path = env::current_dir()
             .expect("test working directory must be available")
             .join("machine-specific")
             .join("artifact.jar");

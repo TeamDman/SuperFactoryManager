@@ -428,7 +428,7 @@ mod tests {
         let encoded = to_json(&value).unwrap();
         assert_eq!(value, parse(&encoded).unwrap());
         assert!(encoded.len() < 8_000);
-        assert!(parse(&encoded.replacen("{", "{\"unexpected\":true,", 1)).is_err());
+        drop(parse(&encoded.replacen('{', "{\"unexpected\":true,", 1)).unwrap_err());
     }
 
     #[test]
@@ -457,7 +457,7 @@ mod tests {
         });
         assert!(validate(&value).is_err());
         value.evidence.documents[0].git.as_mut().unwrap().commit = "a".repeat(40);
-        assert!(validate(&value).is_ok());
+        validate(&value).unwrap();
     }
 
     #[test]

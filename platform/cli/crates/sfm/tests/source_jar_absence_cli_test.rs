@@ -4,6 +4,7 @@ use std::fs::File;
 use std::io::Write;
 use std::path::Path;
 use std::process::Command;
+use std::process::Output as ProcessOutput;
 use zip::ZipWriter;
 use zip::write::SimpleFileOptions;
 
@@ -16,11 +17,11 @@ fn fixture_jar(path: &Path, entry: &str) {
     writer.finish().unwrap();
 }
 
-fn run_check(jar: &Path) -> std::process::Output {
+fn run_check(jar: &Path) -> ProcessOutput {
     run_check_target(jar, "1.19.2")
 }
 
-fn run_check_target(jar: &Path, target: &str) -> std::process::Output {
+fn run_check_target(jar: &Path, target: &str) -> ProcessOutput {
     let manifest = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../tests/fixtures/source_projection/legacy-source-projection.json");
     Command::new(env!("CARGO_BIN_EXE_source-jar-absence"))

@@ -2,19 +2,24 @@
 use super::super::archive_resource_pair::ArchiveResourcePair;
 use super::super::class_evidence::ClassEvidence;
 use super::super::jar_pair::ReleaseReportJarPair;
+use crate::cancellation::CancellationToken;
 use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
+use std::fs;
 use std::io::Cursor;
 use std::io::Read as _;
 use std::io::Write as _;
 use std::path::Path;
+use zip::read::read_zipfile_from_stream;
+use zip::write::SimpleFileOptions;
 
 fn jar(entries: &[(&str, &[u8])]) -> Vec<u8> {
     let mut writer = zip::ZipWriter::new(Cursor::new(Vec::new()));
     for (path, bytes) in entries {
         writer
-            .start_file(*path, zip::write::SimpleFileOptions::default())
+            .start_file(*path, SimpleFileOptions::default())
             .unwrap();
         writer.write_all(bytes).unwrap();
     }
@@ -31,8 +36,8 @@ fn fixture(
     let candidate = jar(after);
     let baseline_path = root.join(format!("{id}-before.jar"));
     let candidate_path = root.join(format!("{id}-after.jar"));
-    std::fs::write(&baseline_path, &baseline).unwrap();
-    std::fs::write(&candidate_path, &candidate).unwrap();
+    fs::write(&baseline_path, &baseline).unwrap();
+    fs::write(&candidate_path, &candidate).unwrap();
     (
         ReleaseReportJarPair {
             id: id.into(),
@@ -84,12 +89,8 @@ fn identical_resource_pairs_share_one_view_but_keep_both_projection_rows() {
     // The real class renderer must carry one pool across the version loop, while
     // preserving the projection/path/raw-hash inputs used by the unchanged JS
     // to construct independent scope-qualified review identities for each leaf.
-    let html = super::super::class_tree::render(
-        &pairs,
-        root.path(),
-        &crate::cancellation::CancellationToken::new(),
-    )
-    .unwrap();
+    let html =
+        super::super::class_tree::render(&pairs, root.path(), &CancellationToken::new()).unwrap();
     let encoded = html
         .split_once("data-sha256=\"")
         .unwrap()
@@ -100,9 +101,7 @@ fn identical_resource_pairs_share_one_view_but_keep_both_projection_rows() {
         .split_once("</template>")
         .unwrap()
         .0;
-    let compressed = base64::engine::general_purpose::STANDARD
-        .decode(encoded)
-        .unwrap();
+    let compressed = STANDARD.decode(encoded).unwrap();
     // Decode with the existing ZIP dependency, then check the payload's exact
     // expanded size and SHA256 as production JavaScript does.
     let expanded = inflate_explorer(&compressed, &html);
@@ -140,9 +139,7 @@ fn inflate_explorer(compressed: &[u8], html: &str) -> String {
     framed.extend_from_slice(&[1, 0, 0, 0, b'x']);
     framed.extend_from_slice(compressed);
     let mut cursor = Cursor::new(framed);
-    let entry = zip::read::read_zipfile_from_stream(&mut cursor)
-        .unwrap()
-        .unwrap();
+    let entry = read_zipfile_from_stream(&mut cursor).unwrap().unwrap();
     let mut expanded = String::new();
     entry
         .take(u64::from(expanded_size))
@@ -254,11 +251,7 @@ fn pooled_downloads_decode_to_original_non_utf8_crlf_and_png_bytes() {
     let decoded = views
         .split("href=\"data:application/octet-stream;base64,")
         .skip(1)
-        .map(|part| {
-            base64::engine::general_purpose::STANDARD
-                .decode(part.split('"').next().unwrap())
-                .unwrap()
-        })
+        .map(|part| STANDARD.decode(part.split('"').next().unwrap()).unwrap())
         .collect::<Vec<_>>();
     assert_eq!(decoded, [before, after]);
     assert_eq!(views.matches("download=\"image.png\"").count(), 2);
@@ -271,12 +264,7 @@ fn pooled_downloads_decode_to_original_non_utf8_crlf_and_png_bytes() {
         .split('"')
         .next()
         .unwrap();
-    assert_eq!(
-        base64::engine::general_purpose::STANDARD
-            .decode(png)
-            .unwrap(),
-        after
-    );
+    assert_eq!(STANDARD.decode(png).unwrap(), after);
 }
 
 #[test]

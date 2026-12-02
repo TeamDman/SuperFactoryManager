@@ -398,6 +398,7 @@ fn publish(staging: &Path, destination: &Path) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::thread;
     #[test]
     fn derived_key_framing_distinguishes_boundaries_and_order() {
         let hash = |values: &[&[u8]]| {
@@ -439,7 +440,7 @@ mod tests {
         fs::create_dir(&second).unwrap();
         fs::write(first.join("manifest.json"), b"first").unwrap();
         fs::write(second.join("manifest.json"), b"conflict").unwrap();
-        let (a, b) = std::thread::scope(|scope| {
+        let (a, b) = thread::scope(|scope| {
             let a = scope.spawn(|| publish(&first, &final_path));
             let b = scope.spawn(|| publish(&second, &final_path));
             (a.join().unwrap(), b.join().unwrap())

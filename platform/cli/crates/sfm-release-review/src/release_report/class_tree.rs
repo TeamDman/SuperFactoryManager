@@ -367,23 +367,27 @@ fn class_rows(
 
 #[cfg(test)]
 mod tests {
+    use crate::cancellation::CancellationToken;
+    use std::fs;
+    use std::io::Cursor;
+    use std::slice;
     #[test]
     fn prepared_evidence_hash_contract_and_jar_tampering() {
         let dir = tempfile::tempdir().unwrap();
         let a = dir.path().join("before.jar");
         let b = dir.path().join("after.jar");
-        let empty_jar = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()))
+        let empty_jar = zip::ZipWriter::new(Cursor::new(Vec::new()))
             .finish()
             .unwrap()
             .into_inner();
-        std::fs::write(&a, &empty_jar).unwrap();
-        std::fs::write(&b, &empty_jar).unwrap();
+        fs::write(&a, &empty_jar).unwrap();
+        fs::write(&b, &empty_jar).unwrap();
         let data = format!(
             r#"{{"schema":"sfm:jar-class-evidence@1","projection":"jar-test","baseline_sha256":"{}","candidate_sha256":"{}","tool":"synthetic fixture","classes":[]}}"#,
             super::sha256(&empty_jar),
             super::sha256(&empty_jar)
         );
-        std::fs::write(dir.path().join("evidence.json"), &data).unwrap();
+        fs::write(dir.path().join("evidence.json"), &data).unwrap();
         let pair = super::ReleaseReportJarPair {
             id: "jar-test".to_owned(),
             baseline_path: a.to_string_lossy().into_owned(),
@@ -392,8 +396,8 @@ mod tests {
             class_evidence_path: Some("evidence.json".to_owned()),
             class_evidence_sha256: Some(super::sha256(data.as_bytes())),
         };
-        let cancel = crate::cancellation::CancellationToken::new();
-        assert!(super::render(std::slice::from_ref(&pair), dir.path(), &cancel).is_ok());
+        let cancel = CancellationToken::new();
+        super::render(slice::from_ref(&pair), dir.path(), &cancel).unwrap();
         let raw_pair = super::ReleaseReportJarPair {
             id: pair.id.clone(),
             baseline_path: pair.baseline_path.clone(),
@@ -402,13 +406,9 @@ mod tests {
             class_evidence_path: None,
             class_evidence_sha256: None,
         };
-        assert!(
-            !super::render(&[raw_pair], dir.path(), &cancel)
-                .unwrap()
-                .is_empty()
-        );
-        std::fs::write(&b, b"tampered").unwrap();
-        assert!(super::render(&[pair], dir.path(), &cancel).is_err());
+        assert_ne!(super::render(&[raw_pair], dir.path(), &cancel).unwrap(), "");
+        fs::write(&b, b"tampered").unwrap();
+        drop(super::render(&[pair], dir.path(), &cancel).unwrap_err());
     }
     #[test]
     fn actual_patch_counts_added_removed_and_escaped_content() {

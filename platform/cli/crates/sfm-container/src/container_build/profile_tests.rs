@@ -1,4 +1,7 @@
 use super::*;
+use crate::jar_build::junit_summary_from_log;
+use base64::engine::general_purpose::STANDARD;
+use std::fs;
 #[test]
 fn internal_and_public_image_cache_profiles_do_not_collide() {
     let request = tests::request();
@@ -31,15 +34,15 @@ fn internal_and_public_image_cache_profiles_do_not_collide() {
 fn junit_summary_reuses_the_canonical_protocol_and_rejects_duplicate_or_missing() {
     use base64::Engine as _;
     let fields = ["5", "0", "0", "0", "0", "0", "3", "1"]
-        .map(|s| base64::engine::general_purpose::STANDARD.encode(s))
+        .map(|s| STANDARD.encode(s))
         .join("\t");
     let log = format!("SFM_JUNIT\tsummary\t{fields}\n");
-    let summary = crate::jar_build::junit_summary_from_log(&log).unwrap();
+    let summary = junit_summary_from_log(&log).unwrap();
     assert_eq!(summary.tests_found, 5);
     assert_eq!(summary.tests_started, 0);
     assert_eq!(summary.containers_failed, 1);
-    assert!(crate::jar_build::junit_summary_from_log(&format!("{log}{log}")).is_err());
-    assert!(crate::jar_build::junit_summary_from_log("no summary").is_err());
+    drop(junit_summary_from_log(&format!("{log}{log}")).unwrap_err());
+    drop(junit_summary_from_log("no summary").unwrap_err());
 }
 
 #[test]
@@ -53,17 +56,17 @@ fn support_catalog_exports_unselected_authored_inputs_only() -> eyre::Result<()>
     ];
     for relative in paths {
         let path = root.path().join(relative);
-        std::fs::create_dir_all(path.parent().unwrap())?;
-        std::fs::write(path, relative)?;
+        fs::create_dir_all(path.parent().unwrap())?;
+        fs::write(path, relative)?;
     }
-    std::fs::create_dir_all(root.path().join("private-cache"))?;
-    std::fs::write(root.path().join("private-cache/token"), b"excluded")?;
+    fs::create_dir_all(root.path().join("private-cache"))?;
+    fs::write(root.path().join("private-cache/token"), b"excluded")?;
     let mut report = super::tests::report();
     snapshot::export_catalog(root.path(), stage.path(), &mut report, 1024)?;
     assert_eq!(report.files.len(), paths.len());
     for relative in paths {
         assert_eq!(
-            std::fs::read(stage.path().join("snapshot").join(relative))?,
+            fs::read(stage.path().join("snapshot").join(relative))?,
             relative.as_bytes()
         );
     }

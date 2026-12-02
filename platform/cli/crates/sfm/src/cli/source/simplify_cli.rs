@@ -305,7 +305,7 @@ mod tests {
                 status
             );
         }
-        assert!(facet_json::from_str::<ProjectionParseStatus>("\"unknown\"").is_err());
+        facet_json::from_str::<ProjectionParseStatus>("\"unknown\"").unwrap_err();
     }
 
     fn fixture() -> (tempfile::TempDir, SimplifyScanArgs) {
@@ -395,11 +395,11 @@ mod tests {
     fn unsafe_paths_and_duplicate_or_unknown_contexts_are_rejected() {
         let (temp, mut args) = fixture();
         args.file = "src/../../secret.java".into();
-        assert!(scan(&args, &CancellationToken::new(), temp.path()).is_err());
+        drop(scan(&args, &CancellationToken::new(), temp.path()).unwrap_err());
         args.file = FILE.into();
         args.projection = vec!["a".into(), "a".into()];
-        assert!(scan(&args, &CancellationToken::new(), temp.path()).is_err());
+        drop(scan(&args, &CancellationToken::new(), temp.path()).unwrap_err());
         args.projection = vec!["a".into(), "unknown".into()];
-        assert!(scan(&args, &CancellationToken::new(), temp.path()).is_err());
+        drop(scan(&args, &CancellationToken::new(), temp.path()).unwrap_err());
     }
 }

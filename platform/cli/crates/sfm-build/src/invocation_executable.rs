@@ -107,7 +107,7 @@ mod tests {
         for digest_first in [false, true] {
             let temp = tempfile::tempdir()?;
             let path = temp.path().join("fixture");
-            std::fs::write(&path, "abc")?;
+            fs::write(&path, "abc")?;
             let image = InvocationExecutable(Some(Arc::new(ExecutableImage {
                 path: path.clone(),
                 retain_bytes: true,
@@ -119,7 +119,7 @@ mod tests {
             } else {
                 image.support_image_bytes()?;
             }
-            std::fs::remove_file(path)?;
+            fs::remove_file(path)?;
             assert_eq!(image.support_image_bytes()?, b"abc");
             assert_eq!(
                 image.receipt_sha256()?,
@@ -133,12 +133,12 @@ mod tests {
     fn digest_is_read_once_and_shared_between_targets() -> Result<()> {
         let temp = tempfile::tempdir()?;
         let path = temp.path().join("fixture");
-        std::fs::write(&path, "abc")?;
+        fs::write(&path, "abc")?;
         let image = InvocationExecutable::at(path.clone());
         let sibling = image.clone();
         let expected = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
         assert_eq!(image.receipt_sha256()?, expected);
-        std::fs::remove_file(path)?;
+        fs::remove_file(path)?;
         assert_eq!(sibling.receipt_sha256()?, expected);
         Ok(())
     }

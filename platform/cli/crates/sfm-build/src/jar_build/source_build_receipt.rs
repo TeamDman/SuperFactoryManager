@@ -287,13 +287,6 @@ fn reviewed_output(
 }
 
 #[cfg(any(test, feature = "test-fixtures"))]
-#[cfg_attr(
-    not(test),
-    expect(
-        clippy::unwrap_used,
-        reason = "Fixture setup uses assertions for test data."
-    )
-)]
 pub mod test_fixtures {
     #[cfg(test)]
     use super::EXTERNAL_INPUTS_KEY;
@@ -313,6 +306,8 @@ pub mod test_fixtures {
     use crate::jar_build::SourceGitProvenance;
     use crate::jar_build::hash::ContentHash;
     use crate::jar_build::hash::ContentHashAlgorithm;
+    use eyre::ContextCompat;
+    use eyre::Result;
     use sfm_lockfile::SourceBuildSystem;
     use std::collections::BTreeMap;
     use std::fs;
@@ -320,18 +315,18 @@ pub mod test_fixtures {
     use std::path::PathBuf;
     const COORDINATE: &str = "mekanism:Mekanism:26.1.2-10.8.0.86";
 
-    fn fixture() -> (
+    fn fixture() -> Result<(
         tempfile::TempDir,
         PathBuf,
         SourceGitProvenance,
         SourceBuildProvenance,
         ContentHash,
         Receipt,
-    ) {
-        let cache = tempfile::tempdir().unwrap();
+    )> {
+        let cache = tempfile::tempdir()?;
         let path = cache.path().join("output.jar");
-        fs::write(&path, b"fresh producer output").unwrap();
-        let hash = ContentHash::from_path(&path, ContentHashAlgorithm::Blake3).unwrap();
+        fs::write(&path, b"fresh producer output")?;
+        let hash = ContentHash::from_path(&path, ContentHashAlgorithm::Blake3)?;
         let git = SourceGitProvenance {
             root: "unused".into(),
             commit: "a".repeat(40),
@@ -347,7 +342,10 @@ pub mod test_fixtures {
         };
         let receipt = Receipt {
             schema: "sfm:source_producer@1".into(),
-            repository_url: git.remote_url.clone().unwrap(),
+            repository_url: git
+                .remote_url
+                .clone()
+                .wrap_err("fixture has no repository URL")?,
             commit: git.commit.clone(),
             source_tree: "b".repeat(40),
             source_archive_sha256: "1".repeat(64),
@@ -367,44 +365,61 @@ pub mod test_fixtures {
                 COORDINATE.into(),
                 Output {
                     path: "build/libs/output.jar".into(),
-                    bytes: fs::metadata(&path).unwrap().len(),
-                    sha256: sha256(&fs::read(&path).unwrap()),
+                    bytes: fs::metadata(&path)?.len(),
+                    sha256: sha256(&fs::read(&path)?),
                     content_hash: hash,
                 },
             )]),
         };
-        (cache, path, git, build, hash, receipt)
+        Ok((cache, path, git, build, hash, receipt))
     }
 
+    /// # Panics
+    /// Panics if the fixture files cannot be prepared.
     #[must_use]
     pub fn resolver_fixture() -> (tempfile::TempDir, PathBuf, ArtifactLockEntry) {
         resolver_fixture_with_contents(b"fresh producer output")
+            .unwrap_or_else(|error| panic!("prepare source build resolver fixture: {error:#}"))
     }
 
+    /// # Panics
+    /// Panics if the rebuilt fixture files cannot be prepared.
     #[must_use]
     pub fn rebuilt_resolver_fixture() -> (tempfile::TempDir, PathBuf, ArtifactLockEntry) {
-        resolver_fixture_with_contents(b"rebuilt producer output")
+        resolver_fixture_with_contents(b"rebuilt producer output").unwrap_or_else(|error| {
+            panic!("prepare rebuilt source build resolver fixture: {error:#}")
+        })
     }
 
     fn resolver_fixture_with_contents(
         contents: &[u8],
-    ) -> (tempfile::TempDir, PathBuf, ArtifactLockEntry) {
-        let (cache, original, git, mut build, _, mut receipt) = fixture();
-        fs::write(&original, contents).unwrap();
-        let hash = ContentHash::from_path(&original, ContentHashAlgorithm::Blake3).unwrap();
-        let output = receipt.outputs.get_mut(COORDINATE).unwrap();
+    ) -> Result<(tempfile::TempDir, PathBuf, ArtifactLockEntry)> {
+        let (cache, original, git, mut build, _, mut receipt) = fixture()?;
+        fs::write(&original, contents)?;
+        let hash = ContentHash::from_path(&original, ContentHashAlgorithm::Blake3)?;
+        let output = receipt
+            .outputs
+            .get_mut(COORDINATE)
+            .wrap_err("missing fixture output")?;
         output.bytes = contents.len() as u64;
         output.sha256 = sha256(contents);
         output.content_hash = hash;
         let path = cache.path().join("producer-outputs/test/output.jar");
-        fs::create_dir_all(path.parent().unwrap()).unwrap();
-        fs::rename(original, &path).unwrap();
-        pin(cache.path(), &mut build, &receipt);
+        fs::create_dir_all(
+            path.parent()
+                .wrap_err("fixture output has no parent directory")?,
+        )?;
+        fs::rename(original, &path)?;
+        pin(cache.path(), &mut build, &receipt)?;
         let entry = ArtifactLockEntry {
             coordinate: Some(COORDINATE.into()),
             source: ArtifactSource::SourceBuild,
             repository: None,
-            url: Some(git.remote_url.clone().unwrap()),
+            url: Some(
+                git.remote_url
+                    .clone()
+                    .wrap_err("fixture has no repository URL")?,
+            ),
             cache_path: "$sfm-cache/producer-outputs/test/output.jar".into(),
             original_path: None,
             source_relative_path: Some(build.output_path.clone()),
@@ -413,39 +428,42 @@ pub mod test_fixtures {
             hash,
             weak: None,
         };
-        (cache, path, entry)
+        Ok((cache, path, entry))
     }
 
-    fn pin(cache: &Path, build: &mut SourceBuildProvenance, receipt: &Receipt) -> PathBuf {
-        let bytes = facet_json::to_string(receipt).unwrap().into_bytes();
+    fn pin(cache: &Path, build: &mut SourceBuildProvenance, receipt: &Receipt) -> Result<PathBuf> {
+        let bytes = facet_json::to_string(receipt)?.into_bytes();
         let digest = sha256(&bytes);
         let path = cache.join(format!("producer-receipts/{digest}.json"));
-        fs::create_dir_all(path.parent().unwrap()).unwrap();
-        fs::write(&path, bytes).unwrap();
+        fs::create_dir_all(
+            path.parent()
+                .wrap_err("fixture output has no parent directory")?,
+        )?;
+        fs::write(&path, bytes)?;
         build.environment.insert(RECEIPT_KEY.into(), digest);
-        path
+        Ok(path)
     }
 
     #[test]
     fn producer_requires_digest_reference_even_for_an_exact_artifact_hash() {
-        let (cache, path, git, build, hash, _) = fixture();
-        assert!(
+        let (cache, path, git, build, hash, _) = fixture().unwrap();
+        drop(
             verify(
                 cache.path(),
                 &path,
                 Some(COORDINATE),
                 hash,
                 Some(&git),
-                Some(&build)
+                Some(&build),
             )
-            .is_err()
+            .unwrap_err(),
         );
     }
 
     #[test]
     fn producer_validates_receipt_and_output_bytes() {
-        let (cache, path, git, mut build, hash, receipt) = fixture();
-        let proof = pin(cache.path(), &mut build, &receipt);
+        let (cache, path, git, mut build, hash, receipt) = fixture().unwrap();
+        let proof = pin(cache.path(), &mut build, &receipt).unwrap();
         assert!(
             verify(
                 cache.path(),
@@ -459,35 +477,35 @@ pub mod test_fixtures {
             .is_some()
         );
         fs::write(&path, b"different output").unwrap();
-        assert!(
+        drop(
             verify(
                 cache.path(),
                 &path,
                 Some(COORDINATE),
                 hash,
                 Some(&git),
-                Some(&build)
+                Some(&build),
             )
-            .is_err()
+            .unwrap_err(),
         );
         fs::remove_file(proof).unwrap();
-        assert!(
+        drop(
             verify(
                 cache.path(),
                 &path,
                 Some(COORDINATE),
                 hash,
                 Some(&git),
-                Some(&build)
+                Some(&build),
             )
-            .is_err()
+            .unwrap_err(),
         );
     }
 
     #[test]
     fn metadata_preflight_is_not_missing_output_admission() {
-        let (cache, path, mut git, mut build, hash, receipt) = fixture();
-        pin(cache.path(), &mut build, &receipt);
+        let (cache, path, mut git, mut build, hash, receipt) = fixture().unwrap();
+        pin(cache.path(), &mut build, &receipt).unwrap();
         fs::remove_file(&path).unwrap();
         assert!(
             verify_receipt_metadata_only(
@@ -501,16 +519,16 @@ pub mod test_fixtures {
             .unwrap()
             .is_some()
         );
-        assert!(
+        drop(
             verify(
                 cache.path(),
                 &path,
                 Some(COORDINATE),
                 hash,
                 Some(&git),
-                Some(&build)
+                Some(&build),
             )
-            .is_err()
+            .unwrap_err(),
         );
         let error = verify_recipe_without_output(
             cache.path(),
@@ -542,62 +560,62 @@ pub mod test_fixtures {
 
     #[test]
     fn declared_external_manifest_must_exist_before_missing_output_preflight() {
-        let (cache, path, git, mut build, hash, receipt) = fixture();
-        pin(cache.path(), &mut build, &receipt);
+        let (cache, path, git, mut build, hash, receipt) = fixture().unwrap();
+        pin(cache.path(), &mut build, &receipt).unwrap();
         fs::remove_file(&path).unwrap();
         build
             .environment
             .insert(EXTERNAL_INPUTS_KEY.into(), "8".repeat(64));
-        assert!(
+        drop(
             verify_recipe_without_output(
                 cache.path(),
                 &path,
                 Some(COORDINATE),
                 hash,
                 Some(&git),
-                Some(&build)
+                Some(&build),
             )
-            .is_err()
+            .unwrap_err(),
         );
         assert!(!cache.path().join("producer-external-inputs").exists());
     }
 
     #[test]
     fn producer_rejects_digest_mismatch_and_traversal_reference() {
-        let (cache, path, git, mut build, hash, receipt) = fixture();
-        let proof = pin(cache.path(), &mut build, &receipt);
+        let (cache, path, git, mut build, hash, receipt) = fixture().unwrap();
+        let proof = pin(cache.path(), &mut build, &receipt).unwrap();
         fs::write(proof, b"{}").unwrap();
-        assert!(
+        drop(
             verify(
                 cache.path(),
                 &path,
                 Some(COORDINATE),
                 hash,
                 Some(&git),
-                Some(&build)
+                Some(&build),
             )
-            .is_err()
+            .unwrap_err(),
         );
         build
             .environment
             .insert(RECEIPT_KEY.into(), "../outside".into());
-        assert!(
+        drop(
             verify(
                 cache.path(),
                 &path,
                 Some(COORDINATE),
                 hash,
                 Some(&git),
-                Some(&build)
+                Some(&build),
             )
-            .is_err()
+            .unwrap_err(),
         );
     }
 
     #[test]
     fn producer_rejects_rehashed_but_inconsistent_execution_receipts() {
         for case in 0..9 {
-            let (cache, path, git, mut build, hash, mut receipt) = fixture();
+            let (cache, path, git, mut build, hash, mut receipt) = fixture().unwrap();
             match case {
                 0 => receipt.commit = "c".repeat(40),
                 1 => receipt.repository_url = "https://example.invalid/other".into(),
@@ -609,10 +627,10 @@ pub mod test_fixtures {
                 7 => receipt.outputs.get_mut(COORDINATE).unwrap().sha256 = "0".repeat(64),
                 _ => {
                     receipt.outputs.get_mut(COORDINATE).unwrap().content_hash =
-                        ContentHash::parse(&format!("blake3:{}", "0".repeat(40))).unwrap()
+                        ContentHash::parse(&format!("blake3:{}", "0".repeat(40))).unwrap();
                 }
             }
-            pin(cache.path(), &mut build, &receipt);
+            pin(cache.path(), &mut build, &receipt).unwrap();
             assert!(
                 verify(
                     cache.path(),

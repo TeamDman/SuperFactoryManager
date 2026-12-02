@@ -353,7 +353,7 @@ mod tests {
         drop(guard);
         fs::write(store.path(), "{invalid json").unwrap();
         let before = fs::read(store.path()).unwrap();
-        assert!(store.remove("jbr17").is_err());
+        drop(store.remove("jbr17").unwrap_err());
         assert_eq!(fs::read(store.path()).unwrap(), before);
     }
 
@@ -365,10 +365,10 @@ mod tests {
         validate_id("jbr17").unwrap();
         let root = tempfile::tempdir().unwrap();
         let store = JdkPreferenceRegistry::new(root.path().join("config"));
-        assert!(
+        drop(
             store
                 .add("jbr17", &root.path().join("missing"), |_| unreachable!())
-                .is_err()
+                .unwrap_err(),
         );
         assert!(!store.path().exists());
     }

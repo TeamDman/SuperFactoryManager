@@ -649,7 +649,9 @@ fn preflight_projection_source_checks(
 
 #[cfg(test)]
 mod invocation_source_policy_tests {
+    use crate::jar_build::JavaTrustConfig;
     use super::*;
+    use std::slice;
     use crate::source_projection::catalog_owned_project::test_fixture::Fixture;
     use crate::source_projection::sfm_repo_path::SfmRepoPath;
 
@@ -661,8 +663,8 @@ mod invocation_source_policy_tests {
         let release = ProjectionName::try_from(Fixture::key(0, "release"))?;
         let plan_json = fixture.repository().join("must-not-write-output-plan.json");
         let mut options = BuildOptions {
-            host: Default::default(),
-            java_trust: Default::default(),
+            host: MinecraftToolchainEnvironment::default(),
+            java_trust: JavaTrustConfig::default(),
             app_home: AppHome(fixture.repository().join("app-home")),
             cache_home: None,
             selection: super::super::BuildSelection::Projection {
@@ -733,16 +735,14 @@ mod invocation_source_policy_tests {
         let loaded = CoreCatalog::load_path(repo_root.clone())?;
         let dev = ProjectionName::try_from(Fixture::key(0, "dev"))?;
         let release = ProjectionName::try_from(Fixture::key(0, "release"))?;
-        assert!(
-            preflight_projection_source_checks(&loaded, std::slice::from_ref(&dev), true).is_ok()
-        );
+        preflight_projection_source_checks(&loaded, slice::from_ref(&dev), true).unwrap();
         for keys in [vec![release.clone()], vec![dev.clone(), release.clone()]] {
             assert!(preflight_projection_source_checks(&loaded, &keys, true).is_err());
         }
         let plan_json = fixture.repository().join("must-not-write-plan.json");
         let options = BuildOptions {
-            host: Default::default(),
-            java_trust: Default::default(),
+            host: MinecraftToolchainEnvironment::default(),
+            java_trust: JavaTrustConfig::default(),
             app_home: AppHome(fixture.repository().join("app-home")),
             cache_home: None,
             selection: super::super::BuildSelection::Projection {
@@ -782,7 +782,7 @@ mod invocation_source_policy_tests {
                 .join("platform/minecraft/projections")
                 .exists()
         );
-        assert!(preflight_projection_source_checks(&loaded, &[dev, release], false).is_ok());
+        preflight_projection_source_checks(&loaded, &[dev, release], false).unwrap();
         Ok(())
     }
 }

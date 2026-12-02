@@ -1,22 +1,29 @@
 #![cfg(test)]
 
 //! Real process checks for the startup event and builtin/filter boundaries.
+use std::env;
+use std::ffi::OsString;
+use std::fs;
 #[cfg(windows)]
 use std::os::windows::ffi::OsStringExt;
+use std::path::PathBuf;
+use std::process;
 use std::process::Command;
+use std::sync::atomic::AtomicU64;
+use std::sync::atomic::Ordering;
 
 const BINARY: &str = env!("CARGO_BIN_EXE_sfm");
 const FILE_INDEPENDENT: bool = false;
 
-fn scratch() -> std::path::PathBuf {
-    static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-    let root = std::env::temp_dir().join(format!(
+fn scratch() -> PathBuf {
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    let root = env::temp_dir().join(format!(
         "startup-cli-{}-{}-{}",
-        std::process::id(),
+        process::id(),
         chrono::Utc::now().timestamp_nanos_opt().unwrap(),
-        NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+        NEXT.fetch_add(1, Ordering::Relaxed)
     ));
-    std::fs::create_dir_all(&root).unwrap();
+    fs::create_dir_all(&root).unwrap();
     root
 }
 
@@ -36,7 +43,7 @@ fn debug_startup_is_a_json_array_and_explicit_filter_overrides_environment() {
         "{}",
         String::from_utf8_lossy(&output.stderr)
     );
-    let text = std::fs::read_to_string(&file).unwrap();
+    let text = fs::read_to_string(&file).unwrap();
     let startup = text
         .lines()
         .find(|line| line.contains("\"event_kind\":\"startup\""))
@@ -51,7 +58,7 @@ fn debug_startup_is_a_json_array_and_explicit_filter_overrides_environment() {
             .unwrap()
             .contains("Process started")
     );
-    std::fs::remove_dir_all(root).unwrap();
+    fs::remove_dir_all(root).unwrap();
 }
 
 #[test]
@@ -70,7 +77,7 @@ fn info_filters_preserve_each_cli_existing_sink_policy() {
         "{}",
         String::from_utf8_lossy(&output.stderr)
     );
-    let text = std::fs::read_to_string(&file).unwrap();
+    let text = fs::read_to_string(&file).unwrap();
     assert_eq!(
         text.contains("\"event_kind\":\"startup\""),
         FILE_INDEPENDENT
@@ -80,7 +87,7 @@ fn info_filters_preserve_each_cli_existing_sink_policy() {
             .unwrap()
             .contains("Process started")
     );
-    std::fs::remove_dir_all(root).unwrap();
+    fs::remove_dir_all(root).unwrap();
 }
 
 #[test]
@@ -110,7 +117,7 @@ fn help_and_version_exit_before_startup_logging_or_file_creation() {
                 .unwrap()
                 .contains("Process started")
         );
-        std::fs::remove_dir_all(root).unwrap();
+        fs::remove_dir_all(root).unwrap();
     }
 }
 
@@ -119,7 +126,7 @@ fn help_and_version_exit_before_startup_logging_or_file_creation() {
 fn non_unicode_input_exits_safely_before_logging() {
     let root = scratch();
     let file = root.join("must-not-be-created.ndjson");
-    let argument = std::ffi::OsString::from_wide(&[0x0053, 0x0045, 0xd800, 0x0043]);
+    let argument = OsString::from_wide(&[0x0053, 0x0045, 0xd800, 0x0043]);
     let output = Command::new(BINARY)
         .args(["--debug", "--log-file"])
         .arg(&file)
@@ -133,7 +140,7 @@ fn non_unicode_input_exits_safely_before_logging() {
     assert!(!stderr.contains("panicked"));
     assert!(!stderr.contains('\u{fffd}'));
     assert!(!stderr.contains("Process started"));
-    std::fs::remove_dir_all(root).unwrap();
+    fs::remove_dir_all(root).unwrap();
 }
 
 #[test]
@@ -150,7 +157,7 @@ fn malformed_cli_cannot_echo_credential_payloads_or_open_logs() {
     assert!(!file.exists());
     assert!(!String::from_utf8_lossy(&output.stderr).contains("SECRET_ARGUMENT"));
     assert!(!String::from_utf8_lossy(&output.stdout).contains("SECRET_ARGUMENT"));
-    std::fs::remove_dir_all(root).unwrap();
+    fs::remove_dir_all(root).unwrap();
 }
 
 #[test]
@@ -166,7 +173,7 @@ fn incomplete_command_help_cannot_echo_argv_suggestions() {
     assert!(!file.exists());
     assert!(!String::from_utf8_lossy(&output.stderr).contains("SECRET_HELP_SUGGESTION"));
     assert!(!String::from_utf8_lossy(&output.stdout).contains("SECRET_HELP_SUGGESTION"));
-    std::fs::remove_dir_all(root).unwrap();
+    fs::remove_dir_all(root).unwrap();
 }
 
 #[test]
@@ -182,5 +189,5 @@ fn missing_required_option_help_cannot_echo_request_value() {
     assert!(!file.exists());
     assert!(!String::from_utf8_lossy(&output.stderr).contains("SECRET_REQUEST"));
     assert!(!String::from_utf8_lossy(&output.stdout).contains("SECRET_REQUEST"));
-    std::fs::remove_dir_all(root).unwrap();
+    fs::remove_dir_all(root).unwrap();
 }

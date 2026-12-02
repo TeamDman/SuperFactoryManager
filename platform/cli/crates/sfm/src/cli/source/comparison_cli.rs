@@ -61,6 +61,7 @@ mod tests {
     use crate::cancellation::CancellationToken;
     use crate::source_comparison::input::ComparisonInput;
     use crate::source_comparison::request::ComparisonRequest;
+    use sfm_projection::oracle_compare::ComparisonPolicy;
     use std::fs;
 
     #[test]
@@ -79,7 +80,7 @@ mod tests {
             right: ComparisonInput::Directory {
                 root: "right".to_owned(),
             },
-            policy: Default::default(),
+            policy: ComparisonPolicy::default(),
         };
         fs::write(
             invocation.path().join("request.json"),

@@ -141,8 +141,8 @@ mod tests {
         ] {
             assert!(fields.interpolate(source).is_err(), "{source}");
         }
-        assert!(fields.string("flags.enabled").is_err());
-        assert!(fields.boolean("display_name").is_err());
+        drop(fields.string("flags.enabled").unwrap_err());
+        drop(fields.boolean("display_name").unwrap_err());
         Ok(())
     }
 }

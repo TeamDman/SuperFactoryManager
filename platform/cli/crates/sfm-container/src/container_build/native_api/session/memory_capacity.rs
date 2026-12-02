@@ -45,7 +45,7 @@ mod tests {
     #[test]
     fn live_capacity_requires_reserve_and_exact_host_security() {
         let mut value = sample();
-        assert!(value.check(value.total).is_ok());
+        value.check(value.total).unwrap();
         value.available = super::super::MEMORY + 2 * 1024 * 1024 * 1024 - 1;
         assert!(value.check(value.total).is_err());
         let mut value = sample();
@@ -65,6 +65,6 @@ mod tests {
         let mut value = sample();
         value.seccomp = 0;
         assert!(value.check(value.total).is_err());
-        assert!(facet_json::from_str::<MemoryCapacity>(r#"{"total":1}"#).is_err());
+        facet_json::from_str::<MemoryCapacity>(r#"{"total":1}"#).unwrap_err();
     }
 }

@@ -1682,6 +1682,7 @@ fn require_arity(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::collections::BTreeSet;
 
     #[test]
     fn canonical_concrete_paths_match_java_fixtures() {
@@ -1773,7 +1774,7 @@ mod tests {
         let parsed_file = SfmPath::parse("file:///C:/tmp").expect("canonical file");
         assert_eq!(normalized_file, parsed_file);
         assert_eq!(normalized_file.cmp(&parsed_file), Ordering::Equal);
-        let ordered = std::collections::BTreeSet::from([normalized_file, parsed_file]);
+        let ordered = BTreeSet::from([normalized_file, parsed_file]);
         assert_eq!(ordered.len(), 1);
 
         let normalized_unc = SfmPath::new(
@@ -1930,9 +1931,9 @@ mod tests {
             selector.canonical(),
             "difference(all,union(id(explorer-1),focused))"
         );
-        assert!(EntitySelector::parse(SelectorDomain::Explorer, "name(wrong)").is_err());
-        assert!(EntitySelector::parse(SelectorDomain::Selection, "focused").is_err());
-        assert!(EntitySelector::parse(SelectorDomain::Explorer, "union()").is_err());
+        EntitySelector::parse(SelectorDomain::Explorer, "name(wrong)").unwrap_err();
+        EntitySelector::parse(SelectorDomain::Selection, "focused").unwrap_err();
+        EntitySelector::parse(SelectorDomain::Explorer, "union()").unwrap_err();
     }
 
     #[test]
@@ -1988,39 +1989,33 @@ mod tests {
 
     #[test]
     fn empty_and_malformed_expressions_fail_closed() {
-        assert!(PathExpression::parse("union()").is_err());
-        assert!(PathExpression::parse("difference(file:///C:/a)").is_err());
-        assert!(PathExpression::parse("children(file:///C:/a,file:///C:/b)").is_err());
-        assert!(PathExpression::parse("union(file:///C:/a,)").is_err());
-        assert!(EntitySelector::parse(SelectorDomain::Explorer, "difference(all)").is_err());
-        assert!(EntitySelector::parse(SelectorDomain::Explorer, "id(raw space)").is_err());
+        PathExpression::parse("union()").unwrap_err();
+        PathExpression::parse("difference(file:///C:/a)").unwrap_err();
+        PathExpression::parse("children(file:///C:/a,file:///C:/b)").unwrap_err();
+        PathExpression::parse("union(file:///C:/a,)").unwrap_err();
+        EntitySelector::parse(SelectorDomain::Explorer, "difference(all)").unwrap_err();
+        EntitySelector::parse(SelectorDomain::Explorer, "id(raw space)").unwrap_err();
     }
 
     #[test]
     fn validating_constructors_prevent_invalid_programmatic_asts() {
-        assert!(EntitySelector::focused(SelectorDomain::Selection).is_err());
-        assert!(EntitySelector::named(SelectorDomain::Explorer, "wrong-domain").is_err());
-        assert!(EntitySelector::union(SelectorDomain::Explorer, Vec::new()).is_err());
-        assert!(
-            EntitySelector::difference(EntitySelector::all(SelectorDomain::Explorer), Vec::new())
-                .is_err()
-        );
-        assert!(
-            EntitySelector::union(
-                SelectorDomain::Explorer,
-                vec![EntitySelector::all(SelectorDomain::Selection)]
-            )
-            .is_err()
-        );
+        EntitySelector::focused(SelectorDomain::Selection).unwrap_err();
+        EntitySelector::named(SelectorDomain::Explorer, "wrong-domain").unwrap_err();
+        EntitySelector::union(SelectorDomain::Explorer, Vec::new()).unwrap_err();
+        EntitySelector::difference(EntitySelector::all(SelectorDomain::Explorer), Vec::new())
+            .unwrap_err();
+        EntitySelector::union(
+            SelectorDomain::Explorer,
+            vec![EntitySelector::all(SelectorDomain::Selection)],
+        )
+        .unwrap_err();
 
-        assert!(PathExpression::members(EntitySelector::all(SelectorDomain::Explorer)).is_err());
-        assert!(PathExpression::union(Vec::new()).is_err());
-        assert!(
-            PathExpression::difference(
-                PathExpression::literal(SfmPath::parse("file:///C:/a").expect("literal")),
-                Vec::new()
-            )
-            .is_err()
-        );
+        PathExpression::members(EntitySelector::all(SelectorDomain::Explorer)).unwrap_err();
+        PathExpression::union(Vec::new()).unwrap_err();
+        PathExpression::difference(
+            PathExpression::literal(SfmPath::parse("file:///C:/a").expect("literal")),
+            Vec::new(),
+        )
+        .unwrap_err();
     }
 }

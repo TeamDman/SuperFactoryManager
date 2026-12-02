@@ -348,7 +348,7 @@ mod tests {
             &BTreeMap::new(),
         );
         assert!(inventory.required.contains_key("item.sfm.xp_shard.tooltip"));
-        assert!(inventory.unresolved.is_empty());
+        assert_eq!(inventory.unresolved.len(), 0);
     }
 
     #[test]
@@ -380,6 +380,7 @@ mod release_selection_tests {
     use super::super::core_inputs::render_core_input;
     use super::super::core_inputs::select_core_inputs;
     use super::*;
+    use std::fs;
 
     #[test]
     fn every_baseline_keeps_original_locale_bytes_and_release_preserves_valid_portuguese() {
@@ -408,7 +409,7 @@ mod release_selection_tests {
                 new.inputs.contains_key(french),
                 "release lacks French: {target}"
             );
-            let template = std::fs::read(core.join(portuguese)).unwrap();
+            let template = fs::read(core.join(portuguese)).unwrap();
             let render = |selection, context| {
                 let artifact =
                     render_core_input(portuguese, selection, template.clone(), context).unwrap();

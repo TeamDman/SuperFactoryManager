@@ -1072,10 +1072,10 @@ mod tests {
                 receipts[1].full_sha256.clone(),
             ],
         );
-        assert!(
+        drop(
             store
                 .retire_published_payloads(&wrong, &refs, &[graph_output.clone()])
-                .is_err()
+                .unwrap_err(),
         );
         assert!(root.join("inputs/generated/0001.bin").exists());
         assert!(fs::rename(&root, fixture.path().join("replacement")).is_err());
@@ -1088,10 +1088,10 @@ mod tests {
         );
         let mut changed_graph = graph_output.clone();
         changed_graph.full_sha256 = "sha256:changed".to_owned();
-        assert!(
+        drop(
             store
                 .retire_published_payloads(&proof, &refs, &[changed_graph])
-                .is_err()
+                .unwrap_err(),
         );
         assert!(graph_path.exists());
         assert_eq!(
@@ -1114,13 +1114,10 @@ mod tests {
         let fixture = tempfile::tempdir()?;
         let (root, leases) = create_owned_root(fixture.path(), "recompile-proof")?;
         let contract = format!("sha256:{}", "b".repeat(64));
-        let mut archive = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
-        archive.start_file(
-            "pkg/Example.class",
-            zip::write::SimpleFileOptions::default(),
-        )?;
+        let mut archive = zip::ZipWriter::new(io::Cursor::new(Vec::new()));
+        archive.start_file("pkg/Example.class", SimpleFileOptions::default())?;
         archive.write_all(b"class")?;
-        archive.start_file("resource.txt", zip::write::SimpleFileOptions::default())?;
+        archive.start_file("resource.txt", SimpleFileOptions::default())?;
         archive.write_all(b"resource")?;
         let archive_bytes = archive.finish()?.into_inner();
         let receipts = [
@@ -1175,18 +1172,18 @@ mod tests {
         let refs = [&receipts[0], &receipts[1]];
         let diagnostic = class_dir.join("diagnostic.txt");
         fs::write(&diagnostic, b"unknown")?;
-        assert!(
+        drop(
             store
                 .retire_published_payloads(&proof, &refs, &[graph.clone()])
-                .is_err()
+                .unwrap_err(),
         );
         assert!(class.exists() && output.exists() && diagnostic.exists());
         fs::remove_file(&diagnostic)?;
         fs::write(&class, b"wrong")?;
-        assert!(
+        drop(
             store
                 .retire_published_payloads(&proof, &refs, &[graph.clone()])
-                .is_err()
+                .unwrap_err(),
         );
         assert!(class.exists() && output.exists());
         fs::write(&class, b"class")?;
@@ -1202,11 +1199,11 @@ mod tests {
     fn recompile_class_count_guard_refuses_oversized_archive_without_retirement() -> Result<()> {
         let fixture = tempfile::tempdir()?;
         let (root, mut leases) = create_owned_root(fixture.path(), "recompile-count")?;
-        let mut writer = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+        let mut writer = zip::ZipWriter::new(io::Cursor::new(Vec::new()));
         for index in 0..=MAX_RECOMPILE_CLASSES {
             writer.start_file(
                 format!("pkg/C{index:05}.class"),
-                zip::write::SimpleFileOptions::default(),
+                SimpleFileOptions::default(),
             )?;
             writer.write_all(b"class")?;
         }
@@ -1238,13 +1235,10 @@ mod tests {
         let (root, mut leases) = create_owned_root(fixture.path(), "recompile-observed-count")?;
         let class_dir = root.join("work/recompile/classes/pkg");
         fs::create_dir_all(&class_dir)?;
-        let mut writer = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+        let mut writer = zip::ZipWriter::new(io::Cursor::new(Vec::new()));
         for index in 0..OBSERVED_CLASSES {
             let name = format!("C{index:05}.class");
-            writer.start_file(
-                format!("pkg/{name}"),
-                zip::write::SimpleFileOptions::default(),
-            )?;
+            writer.start_file(format!("pkg/{name}"), SimpleFileOptions::default())?;
             writer.write_all(b"class")?;
             fs::write(class_dir.join(name), b"class")?;
         }
@@ -1257,8 +1251,8 @@ mod tests {
         receipt.declaration.output_relative_path = "work/recompile/output.jar".to_owned();
         let original = root.join(&receipt.declaration.output_relative_path);
         fs::write(&original, bytes)?;
-        let leaves = verified_recompile_classes(&root, &mut leases, &receipt)?;
-        assert_eq!(leaves.len(), OBSERVED_CLASSES);
+        let verified_classes = verified_recompile_classes(&root, &mut leases, &receipt)?;
+        assert_eq!(verified_classes.len(), OBSERVED_CLASSES);
         assert!(
             original.is_file(),
             "verification must not retire the archive"
@@ -1309,7 +1303,7 @@ mod tests {
                 let path = result?;
                 let archive = zip::ZipArchive::new(File::open(&path)?)?;
                 assert_eq!(archive.len(), 15);
-                assert!(OpenOptions::new().write(true).open(&path).is_err());
+                OpenOptions::new().write(true).open(&path).unwrap_err();
                 assert!(
                     store.publish_host_jar(&sources).is_err(),
                     "Existing sealed JAR must not be overwritten"
@@ -1529,11 +1523,8 @@ mod tests {
             "with space",
             "with:colon",
         ] {
-            let error = match create_overridden_root(&derived, token) {
-                Ok(_) => {
-                    eyre::bail!("Unsafe override token was accepted: {token:?}");
-                }
-                Err(error) => error,
+            let Err(error) = create_overridden_root(&derived, token) else {
+                eyre::bail!("Unsafe override token was accepted: {token:?}");
             };
             ensure!(
                 error.to_string().contains("Unsafe NFRT invocation token"),

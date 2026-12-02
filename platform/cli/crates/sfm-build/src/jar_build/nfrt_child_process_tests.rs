@@ -1,3 +1,4 @@
+use std::thread;
 use super::active_fixture::ActiveChildFixture;
 use super::active_fixture::assert_live_handle;
 use super::wait_for_child;
@@ -14,9 +15,9 @@ fn active_tool_child_cancellation_reaps_exact_process_before_return() -> Result<
     let parent = CancellationToken::new();
     let cancellation = parent.child_token();
     let started = Instant::now();
-    let error = std::thread::scope(|scope| -> Result<eyre::Report> {
+    let error = thread::scope(|scope| -> Result<eyre::Report> {
         let canceller = scope.spawn(move || -> Result<()> {
-            std::thread::sleep(Duration::from_millis(150));
+            thread::sleep(Duration::from_millis(150));
             let observed = assert_live_handle(&handle);
             parent.request_cancel("active NFRT tool child cancellation fixture");
             observed

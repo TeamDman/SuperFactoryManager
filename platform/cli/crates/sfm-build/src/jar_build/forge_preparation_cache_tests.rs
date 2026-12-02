@@ -1,3 +1,4 @@
+use std::thread;
 use super::*;
 use crate::cancellation::CancellationToken;
 use eyre::Result;
@@ -322,7 +323,7 @@ fn forge_preparation_store_does_not_publish_an_interrupted_export_or_replace_pri
         }
         Ok(())
     };
-    assert!(publish(&key, "new-key", &original, check).is_err());
+    drop(publish(&key, "new-key", &original, check).unwrap_err());
     assert_eq!(fs::read(old.join("inputs.sha256"))?, before);
     let entries = entry_directories(&key)?.unwrap();
     assert_eq!(entries, vec![old.clone()]);
@@ -339,8 +340,8 @@ fn forge_preparation_store_cancelled_check_is_an_error_before_any_entry_write() 
     let temp = tempfile::tempdir()?;
     let original = fixture_outputs(&temp.path().join("original"), 3)?;
     let key = make_directory(&temp.path().join("store/key"))?;
-    assert!(publish(&key, "key", &original, || { eyre::bail!("cancelled"); }).is_err());
-    assert!(entry_directories(&key)?.unwrap().is_empty());
+    drop(publish(&key, "key", &original, || { eyre::bail!("cancelled"); }).unwrap_err());
+    assert_eq!(entry_directories(&key)?.unwrap().len(), 0);
     Ok(())
 }
 
@@ -364,7 +365,7 @@ fn forge_preparation_output_guards_refuse_hardlink_and_traversal() -> Result<()>
     let original = fixture_outputs(&temp.path().join("source"), 1)?;
     fs::hard_link(&original[0].1, temp.path().join("alias.jar"))?;
     assert!(HeldForgePreparationOutputs::open_paths(&original, &|| Ok(())).is_err());
-    assert!(make_directory(&temp.path().join("source/../escaped")).is_err());
+    drop(make_directory(&temp.path().join("source/../escaped")).unwrap_err());
     Ok(())
 }
 
@@ -471,7 +472,7 @@ fn forge_preparation_same_key_waiter_rechecks_and_runs_one_synthetic_producer() 
         let project = make_directory(&temp.path().join(format!("project-{index}")))?;
         let original = Arc::clone(&original);
         let count = Arc::clone(&count);
-        workers.push(std::thread::spawn(move || -> Result<()> {
+        workers.push(thread::spawn(move || -> Result<()> {
             let _lock =
                 ArtifactLock::acquire_with_cancellation(lock, "fixture", CancellationToken::new())?;
             let outputs = destinations(&project, &original)?;
@@ -536,14 +537,11 @@ fn forge_preparation_store_directory_admission_holds_created_ancestors_until_dro
     assert!(fs::rename(&key, key.with_file_name("moved")).is_err());
     let parent = key.parent().unwrap();
     assert!(fs::rename(parent, parent.with_file_name("moved-base")).is_err());
-    assert!(
-        fs::OpenOptions::new()
+    fs::OpenOptions::new()
             .access_mode(FILE_WRITE_DATA.0)
             .share_mode(7)
             .custom_flags((FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT).0)
-            .open(&key)
-            .is_err()
-    );
+            .open(&key).unwrap_err();
     drop(held);
     fs::rename(&key, key.with_file_name("moved"))?;
     Ok(())

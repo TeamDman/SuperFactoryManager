@@ -1,5 +1,8 @@
 //! Synthetic input/capability cases; no actual SDK, Java tool or HTTP request.
 
+use std::cell::Cell;
+use std::ffi::OsString;
+use std::path::PathBuf;
 use super::ContentHash;
 use super::ContentHashAlgorithm;
 use super::DirectoryLeases;
@@ -146,8 +149,7 @@ fn actual_key(kind: &str, files: &[HeldForgePreparationInput]) -> String {
         17,
         Some("official"),
         Some("1.19.2"),
-    )
-    .expect("fixture recipe source regions");
+    );
     append(&mut basis, b"same-selected-AT-role-and-template-mode");
     finish_fingerprint(
         basis,
@@ -228,7 +230,7 @@ fn unrelated_checked_lock_bytes_reuse_one_published_forge_entry() -> Result<()> 
             .join("store")
             .join(key.trim_start_matches("sha256:")),
     )?;
-    let produced = std::cell::Cell::new(0);
+    let produced = Cell::new(0);
     let outputs = produce_fixture_outputs(
         &fixture.path().join("first-output"),
         b"same selected AT",
@@ -354,7 +356,7 @@ fn optional_admission_declines_bounded_capacity_and_all_java_overrides() {
         .map(|index| {
             ForgePreparationInputRequest::new(
                 format!("role-{index}"),
-                std::path::PathBuf::from(format!(r"C:\fixture\{index}\input.jar")),
+                PathBuf::from(format!(r"C:\fixture\{index}\input.jar")),
             )
         })
         .collect::<Vec<_>>();
@@ -367,12 +369,12 @@ fn optional_admission_declines_bounded_capacity_and_all_java_overrides() {
         "JDK_ALTERNATE_VM",
     ] {
         assert!(
-            !environment_is_clean(|candidate| (candidate == name).then(std::ffi::OsString::new)),
+            !environment_is_clean(|candidate| (candidate == name).then(OsString::new)),
             "present empty {name}"
         );
         assert!(
             !environment_is_clean(
-                |candidate| (candidate == name).then(|| std::ffi::OsString::from("value"))
+                |candidate| (candidate == name).then(|| OsString::from("value"))
             ),
             "present {name}"
         );
@@ -400,8 +402,8 @@ fn recapture_existing_fixture(
 fn produce_fixture_outputs(
     root: &Path,
     at: &[u8],
-    count: &std::cell::Cell<usize>,
-) -> Result<Vec<(&'static str, std::path::PathBuf)>> {
+    count: &Cell<usize>,
+) -> Result<Vec<(&'static str, PathBuf)>> {
     super::super::make_directory(root)?;
     count.set(count.get() + 1);
     ["classes.jar", "sources.jar", "mappings.tsrg"]
@@ -432,7 +434,7 @@ fn actual_at_change_rekeys_store_decision_and_preserves_previous_entry() -> Resu
     let mcp_key = actual_key("mcp", &mcp_inputs);
     let at_path = forge_root.join("project/at.cfg");
     let old_at = fs::read(&at_path)?;
-    let produced = std::cell::Cell::new(0);
+    let produced = Cell::new(0);
     let old_outputs =
         produce_fixture_outputs(&fixture.path().join("old-produced"), &old_at, &produced)?;
     let old_store = make_directory(

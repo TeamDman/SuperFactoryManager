@@ -9,12 +9,16 @@ use crate::jdk::ResolvedJava;
 use eyre::Result;
 use eyre::WrapErr as _;
 use eyre::ensure;
+use std::env;
 use std::fs;
+use std::io;
 use std::io::Read as _;
 use std::path::Path;
+use std::process;
 use std::process::Child;
 use std::process::Command;
 use std::process::Stdio;
+use std::thread;
 use std::time::Duration;
 use std::time::Instant;
 
@@ -23,7 +27,7 @@ const SELECTOR: &str = "jar_build::runtime_slot::real_child_runtime_tests::real_
 
 #[test]
 fn real_child_keeps_slot_busy_during_candidate_and_then_releases_for_reuse() -> Result<()> {
-    if let Some(directory) = std::env::var_os(CHILD_ENV) {
+    if let Some(directory) = env::var_os(CHILD_ENV) {
         return child_wait(Path::new(&directory));
     }
     let temporary = tempfile::tempdir()?;
@@ -56,7 +60,7 @@ fn real_child_keeps_slot_busy_during_candidate_and_then_releases_for_reuse() -> 
         wait_ready(child, &signals)?;
         slot.record_child(child.id())?;
         drop(slot);
-        assert!(RuntimeSlot::claim(&root, Some(1), false).is_err());
+        drop(RuntimeSlot::claim(&root, Some(1), false).unwrap_err());
         let second = RuntimeSlot::claim(&root, None, false)?;
         assert_eq!(second.number, 2);
         assert!(child.try_wait()?.is_none());
@@ -85,7 +89,7 @@ fn real_child_keeps_slot_busy_during_candidate_and_then_releases_for_reuse() -> 
         assert_eq!(fs::read(live.join("example/Main.class"))?, b"old class");
         original.recheck()?;
         assert!(child.try_wait()?.is_none());
-        assert!(RuntimeSlot::claim(&root, Some(1), false).is_err());
+        drop(RuntimeSlot::claim(&root, Some(1), false).unwrap_err());
         drop(producer);
         Ok(())
     })();
@@ -128,7 +132,7 @@ fn publish_fixture(root: &Path, cache: &Path) -> Result<BuildSnapshotReceipt> {
 }
 
 fn spawn_child(signals: &Path) -> Result<RuntimeFixtureChild> {
-    let mut command = Command::new(std::env::current_exe()?);
+    let mut command = Command::new(env::current_exe()?);
     command
         .args(["--exact", SELECTOR, "--nocapture"])
         .env(CHILD_ENV, signals)
@@ -154,7 +158,7 @@ fn wait_ready(child: &mut Child, signals: &Path) -> Result<()> {
             started.elapsed() < Duration::from_secs(10),
             "private child readiness timed out"
         );
-        std::thread::sleep(Duration::from_millis(10));
+        thread::sleep(Duration::from_millis(10));
     }
     ensure!(
         fs::read_to_string(signals.join("ready"))? == child.id().to_string(),
@@ -164,7 +168,7 @@ fn wait_ready(child: &mut Child, signals: &Path) -> Result<()> {
 }
 
 fn child_wait(signals: &Path) -> Result<()> {
-    let pid = std::process::id().to_string();
+    let pid = process::id().to_string();
     write_signal(signals, "ready", &pid)?;
     let started = Instant::now();
     while !signals.join("release").try_exists()? {
@@ -172,7 +176,7 @@ fn child_wait(signals: &Path) -> Result<()> {
             started.elapsed() < Duration::from_secs(60),
             "private child self-deadline exceeded"
         );
-        std::thread::sleep(Duration::from_millis(10));
+        thread::sleep(Duration::from_millis(10));
     }
     ensure!(
         fs::read_to_string(signals.join("release"))? == pid,
@@ -201,7 +205,7 @@ fn stop_child(child: &mut Child, signals: &Path) -> Result<()> {
             release.wrap_err("private child release signal could not be written")?;
             eyre::bail!("private child required bounded cleanup termination");
         }
-        std::thread::sleep(Duration::from_millis(10));
+        thread::sleep(Duration::from_millis(10));
     }
 }
 
@@ -216,7 +220,7 @@ fn child_diagnostics(signals: &Path) -> String {
         .join("\n")
 }
 
-fn write_signal(signals: &Path, name: &str, pid: &str) -> std::io::Result<()> {
+fn write_signal(signals: &Path, name: &str, pid: &str) -> io::Result<()> {
     let staging = signals.join(format!("{name}.tmp"));
     fs::write(&staging, pid.as_bytes())?;
     fs::rename(staging, signals.join(name))

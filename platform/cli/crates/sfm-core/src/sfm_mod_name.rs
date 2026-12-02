@@ -48,7 +48,7 @@ mod tests {
 
     #[test]
     fn witness_is_zero_sized_and_round_trips_through_generic_metadata() -> Result<()> {
-        assert_eq!(std::mem::size_of::<SfmModName>(), 0);
+        assert_eq!(size_of::<SfmModName>(), 0);
         let value: Result<ModName> = SfmModName.try_into();
         let value = value?;
         assert_eq!(value.as_str(), SfmModName::VALUE);
@@ -61,8 +61,8 @@ mod tests {
     #[test]
     fn another_valid_generic_value_is_not_an_sfm_witness() -> Result<()> {
         let value = ModName::parse("Another factory mod")?;
-        assert!(SfmModName::try_from(&value).is_err());
-        assert!(SfmModName::try_from(value).is_err());
+        drop(SfmModName::try_from(&value).unwrap_err());
+        drop(SfmModName::try_from(value).unwrap_err());
         Ok(())
     }
 }

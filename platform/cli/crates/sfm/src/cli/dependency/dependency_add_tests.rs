@@ -5,6 +5,9 @@ use crate::branch_targets::WorktreeTarget;
 use crate::curseforge::CurseforgeMod;
 use crate::curseforge::CurseforgeSortableGameVersion;
 use crate::toolchain_lockfile_schema::read_current;
+use crate::toolchain_lockfile_schema::version::v4::ArtifactLockfileV4;
+use std::fs;
+use std::path::Path;
 
 struct FixtureFetcher {
     expected_url: String,
@@ -57,13 +60,11 @@ fn add_resolves_into_injected_cache_and_writes_complete_v3_declaration() {
             .as_ref()
             .is_none_or(|owner| owner.dependency_id != "cc-tweaked")
     });
-    let input = crate::toolchain_lockfile_schema::version::v4::ArtifactLockfileV4::from_v3(
-        lockfile.clone(),
-    )
-    .to_canonical_json()
-    .expect("fixture JSON");
+    let input = ArtifactLockfileV4::from_v3(lockfile.clone())
+        .to_canonical_json()
+        .expect("fixture JSON");
     let lockfile_path = directory.path().join("sfm-toolchain.lock.json");
-    std::fs::write(&lockfile_path, &input).expect("fixture lockfile");
+    fs::write(&lockfile_path, &input).expect("fixture lockfile");
     let inventory = DependencyInventory {
         target: WorktreeTarget {
             branch: BranchName::from("1.19.2"),
@@ -97,9 +98,8 @@ fn add_resolves_into_injected_cache_and_writes_complete_v3_declaration() {
 
     let expected_hash = ContentHash::from_bytes(&bytes, ContentHashAlgorithm::Blake3);
     assert_eq!(report.hash, expected_hash);
-    let written =
-        read_current(&std::fs::read_to_string(lockfile_path).expect("updated lockfile read"))
-            .expect("updated v3 lockfile");
+    let written = read_current(&fs::read_to_string(lockfile_path).expect("updated lockfile read"))
+        .expect("updated v3 lockfile");
     let dependency = written
         .dependencies
         .iter()
@@ -142,7 +142,7 @@ fn add_resolves_into_injected_cache_and_writes_complete_v3_declaration() {
             .strip_prefix("$sfm-cache")
             .expect("portable path"),
     );
-    assert_eq!(std::fs::read(local_path).expect("cached bytes"), bytes);
+    assert_eq!(fs::read(local_path).expect("cached bytes"), bytes);
 }
 
 #[test]
@@ -171,13 +171,11 @@ fn add_adopts_matching_unowned_migrated_artifact_without_fetching() {
             .as_ref()
             .is_none_or(|owner| owner.dependency_id != "javaparser")
     });
-    let input = crate::toolchain_lockfile_schema::version::v4::ArtifactLockfileV4::from_v3(
-        lockfile.clone(),
-    )
-    .to_canonical_json()
-    .expect("fixture JSON");
+    let input = ArtifactLockfileV4::from_v3(lockfile.clone())
+        .to_canonical_json()
+        .expect("fixture JSON");
     let lockfile_path = directory.path().join("sfm-toolchain.lock.json");
-    std::fs::write(&lockfile_path, &input).expect("fixture lockfile");
+    fs::write(&lockfile_path, &input).expect("fixture lockfile");
     let inventory = DependencyInventory {
         target: WorktreeTarget {
             branch: BranchName::from("1.19.2"),
@@ -213,9 +211,8 @@ fn add_adopts_matching_unowned_migrated_artifact_without_fetching() {
     .expect("unowned artifact should be adopted");
 
     assert_eq!(report.hash, expected_hash);
-    let written =
-        read_current(&std::fs::read_to_string(lockfile_path).expect("updated lockfile read"))
-            .expect("updated v3 lockfile");
+    let written = read_current(&fs::read_to_string(lockfile_path).expect("updated lockfile read"))
+        .expect("updated v3 lockfile");
     let dependency = written
         .dependencies
         .iter()
@@ -294,13 +291,11 @@ fn add_curseforge_locks_validated_exact_project_and_file() {
             .as_ref()
             .is_none_or(|owner| owner.dependency_id != "mekanism")
     });
-    let input = crate::toolchain_lockfile_schema::version::v4::ArtifactLockfileV4::from_v3(
-        lockfile.clone(),
-    )
-    .to_canonical_json()
-    .expect("fixture JSON");
+    let input = ArtifactLockfileV4::from_v3(lockfile.clone())
+        .to_canonical_json()
+        .expect("fixture JSON");
     let lockfile_path = directory.path().join("sfm-toolchain.lock.json");
-    std::fs::write(&lockfile_path, &input).expect("fixture lockfile");
+    fs::write(&lockfile_path, &input).expect("fixture lockfile");
     let inventory = DependencyInventory {
         target: WorktreeTarget {
             branch: BranchName::from("1.19.2"),
@@ -355,14 +350,13 @@ fn add_curseforge_locks_validated_exact_project_and_file() {
 }
 
 fn assert_curseforge_lock_written(
-    lockfile_path: &std::path::Path,
+    lockfile_path: &Path,
     cache_home: &CacheHome,
     expected_url: &str,
     bytes: &[u8],
 ) {
-    let written =
-        read_current(&std::fs::read_to_string(lockfile_path).expect("updated lockfile read"))
-            .expect("updated v3 lockfile");
+    let written = read_current(&fs::read_to_string(lockfile_path).expect("updated lockfile read"))
+        .expect("updated v3 lockfile");
     let dependency = written
         .dependencies
         .iter()
@@ -396,7 +390,7 @@ fn assert_curseforge_lock_written(
             .strip_prefix("$sfm-cache")
             .expect("portable path"),
     );
-    assert_eq!(std::fs::read(local_path).expect("cached bytes"), bytes);
+    assert_eq!(fs::read(local_path).expect("cached bytes"), bytes);
 }
 
 #[test]

@@ -482,6 +482,10 @@ fn child_request(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::source_projection::core_release_project_role_fixtures::projected_test_lock;
+    use crate::toolchain_lockfile_schema;
+    use std::env;
+    use std::fs;
 
     const CHILD: &[u8] = b"authenticated compile fixture";
 
@@ -526,10 +530,10 @@ mod tests {
             assert!(request.library_relative_path().is_none());
             inputs.verify_child_bytes(request, CHILD)?;
         }
-        assert!(
+        drop(
             inputs
                 .download(MinecraftCompileDownload::ServerMappings)
-                .is_err()
+                .unwrap_err(),
         );
         let libraries = inputs.libraries().collect::<Vec<_>>();
         assert_eq!(libraries.len(), 1);
@@ -594,29 +598,29 @@ mod tests {
         selected.minecraft_version = "26.1.2".to_owned();
         let inputs = parse_authenticated_parent(selected, raw.as_bytes())?;
         assert_eq!(inputs.compile_mapping_urls()?, (None, None));
-        assert!(
+        drop(
             parse(&raw.replace("26.1.2", "1.19.2"))?
                 .compile_mapping_urls()
-                .is_err()
+                .unwrap_err(),
         );
-        assert!(
+        drop(
             inputs
                 .download(MinecraftCompileDownload::ClientMappings)
-                .is_err()
+                .unwrap_err(),
         );
-        assert!(
+        drop(
             inputs
                 .download(MinecraftCompileDownload::ServerMappings)
-                .is_err()
+                .unwrap_err(),
         );
-        assert!(parse(&text)?.compile_mapping_urls().is_err());
+        drop(parse(&text)?.compile_mapping_urls().unwrap_err());
         let declared = text.replace("1.19.2", "26.1.2");
         let mut selected = parent(declared.as_bytes());
         selected.minecraft_version = "26.1.2".to_owned();
-        assert!(
+        drop(
             parse_authenticated_parent(selected, declared.as_bytes())?
                 .compile_mapping_urls()
-                .is_err()
+                .unwrap_err(),
         );
         Ok(())
     }
@@ -625,10 +629,10 @@ mod tests {
     #[ignore = "requires explicit SFM_NATIVE_26_VERSION_JSON_WITNESS for an existing cache file"]
     fn actual_released_26_parent_has_no_mapping_downloads() -> Result<()> {
         use std::io::Read as _;
-        let path = std::env::var_os("SFM_NATIVE_26_VERSION_JSON_WITNESS")
+        let path = env::var_os("SFM_NATIVE_26_VERSION_JSON_WITNESS")
             .ok_or_else(|| eyre::eyre!("provide the existing cache file explicitly"))?;
         let mut raw = Vec::new();
-        std::fs::File::open(path)?
+        fs::File::open(path)?
             .take(u64::try_from(MAX_PARENT_BYTES)? + 1)
             .read_to_end(&mut raw)?;
         let selected = VersionParent {
@@ -641,8 +645,12 @@ mod tests {
         };
         let inputs = parse_authenticated_parent(selected, &raw)?;
         assert_eq!(inputs.compile_mapping_urls()?, (None, None));
-        assert!(inputs.download(MinecraftCompileDownload::ClientJar).is_ok());
-        assert!(inputs.download(MinecraftCompileDownload::ServerJar).is_ok());
+        inputs
+            .download(MinecraftCompileDownload::ClientJar)
+            .unwrap();
+        inputs
+            .download(MinecraftCompileDownload::ServerJar)
+            .unwrap();
         assert_eq!(inputs.libraries().count(), 107);
         Ok(())
     }
@@ -701,7 +709,7 @@ mod tests {
             "https://libraries.minecraft.net/example/library/1/%6cibrary-1.jar",
             "https://libraries.minecraft.net/other.jar",
         ] {
-            assert!(parse(&text.replace(base, replacement)).is_err());
+            drop(parse(&text.replace(base, replacement)).unwrap_err());
         }
         for path in [
             "../outside.jar",
@@ -710,18 +718,18 @@ mod tests {
             "nul/file.jar",
             "file./child.jar",
         ] {
-            assert!(parse(&text.replace("example/library/1/library-1.jar", path)).is_err());
+            drop(parse(&text.replace("example/library/1/library-1.jar", path)).unwrap_err());
         }
     }
 
     #[test]
     fn duplicate_typed_keys_library_aliases_and_file_directory_collisions_are_refused() {
         let text = metadata();
-        assert!(
+        drop(
             parse(&text.replace("\"id\":\"1.19.2\"", "\"id\":\"1.19.2\",\"id\":\"1.19.2\""))
-                .is_err()
+                .unwrap_err(),
         );
-        assert!(parse(&text.replace("\"client\":", "\"client\":null,\"client\":")).is_err());
+        drop(parse(&text.replace("\"client\":", "\"client\":null,\"client\":")).unwrap_err());
         let start = text
             .find("[{\"downloads\"")
             .expect("fixture library starts");
@@ -739,7 +747,7 @@ mod tests {
             ),
         ] {
             let doubled = format!("{}[{library},{other}]{}", &text[..start], &text[end + 1..]);
-            assert!(parse(&doubled).is_err());
+            drop(parse(&doubled).unwrap_err());
         }
     }
 
@@ -791,11 +799,11 @@ mod tests {
             &format!("\"size\":{}", CHILD.len()),
             &format!("\"size\":{}", MAX_CHILD_BYTES + 1),
         );
-        assert!(parse(&oversized_child).is_err());
+        drop(parse(&oversized_child).unwrap_err());
         let empty = parent(&[]);
-        assert!(parse_authenticated_parent(empty, &[]).is_err());
+        drop(parse_authenticated_parent(empty, &[]).unwrap_err());
         let oversized = vec![b' '; MAX_PARENT_BYTES + 1];
-        assert!(parse_authenticated_parent(parent(&oversized), &oversized).is_err());
+        drop(parse_authenticated_parent(parent(&oversized), &oversized).unwrap_err());
     }
 
     /// Opt in with the already identified cache file. Never discover, download
@@ -804,19 +812,14 @@ mod tests {
     #[ignore = "requires explicit SFM_NATIVE_VERSION_JSON_WITNESS for an existing 1.19.2 cache file"]
     fn actual_released_1192_parent_authenticates_children_and_original_order() -> Result<()> {
         use std::io::Read as _;
-        let path = std::env::var_os("SFM_NATIVE_VERSION_JSON_WITNESS")
+        let path = env::var_os("SFM_NATIVE_VERSION_JSON_WITNESS")
             .ok_or_else(|| eyre::eyre!("provide the existing cache file explicitly"))?;
         let mut raw = Vec::new();
-        std::fs::File::open(path)?
+        fs::File::open(path)?
             .take(u64::try_from(MAX_PARENT_BYTES)? + 1)
             .read_to_end(&mut raw)?;
-        let lock = crate::toolchain_lockfile_schema::parse_document(
-            std::str::from_utf8(
-                crate::source_projection::core_release_project_role_fixtures::projected_test_lock(
-                    "1.19.2", 4,
-                ),
-            )
-            .unwrap(),
+        let lock = toolchain_lockfile_schema::parse_document(
+            from_utf8(projected_test_lock("1.19.2", 4)).unwrap(),
         )?
         .into_v4()
         .effective_lockfile("rust-toolchain")?;
@@ -839,7 +842,7 @@ mod tests {
         // our strict model. Legacy compile includes ordinary artifacts in JSON
         // order and does not interpret `rules`; that behavior stays unchanged.
         let original_order =
-            super::super::engine::original_minecraft_library_paths(std::str::from_utf8(&raw)?)?;
+            super::super::engine::original_minecraft_library_paths(from_utf8(&raw)?)?;
         let verified_order = authenticated
             .libraries()
             .map(|request| {

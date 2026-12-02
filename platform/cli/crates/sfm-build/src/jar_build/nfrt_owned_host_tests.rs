@@ -1,3 +1,6 @@
+use std::io;
+use std::sync::mpsc::sync_channel;
+use std::thread;
 use super::finish_host;
 use super::read_frame;
 use super::wait_success;
@@ -7,7 +10,7 @@ use crate::jar_build::nfrt_child_process::active_fixture::PIPE_MARKER;
 use crate::jar_build::nfrt_child_process::active_fixture::assert_live_handle;
 use eyre::Result;
 use eyre::ensure;
-use std::io::BufRead as _;
+use std::io::BufRead;
 use std::io::BufReader;
 use std::io::Read as _;
 use std::sync::Arc;
@@ -39,15 +42,15 @@ fn active_host_cancellation_reaps_before_partial_pipe_reader_joins() -> Result<(
     let reader_finished = Arc::new(AtomicBool::new(false));
     let finished = Arc::clone(&reader_finished);
     let started = Instant::now();
-    let result = std::thread::scope(|scope| -> Result<()> {
-        let (sender, receiver) = std::sync::mpsc::sync_channel(1);
+    let result = thread::scope(|scope| -> Result<()> {
+        let (sender, receiver) = sync_channel(1);
         let reader_thread = scope.spawn(move || {
             let frame = read_frame(&mut reader);
             finished.store(frame.is_err(), Ordering::SeqCst);
             let _ = sender.send(frame);
         });
         let canceller = scope.spawn(move || -> Result<()> {
-            std::thread::sleep(Duration::from_millis(150));
+            thread::sleep(Duration::from_millis(150));
             let observed = assert_live_handle(&handle);
             cancel.request_cancel("active NFRT host cancellation fixture");
             observed
@@ -122,14 +125,14 @@ fn successful_host_exit_joins_its_pipe_reader() -> Result<()> {
         .ok_or_else(|| eyre::eyre!("missing child stdin"))?;
     let finished = Arc::new(AtomicBool::new(false));
     let reader_finished = Arc::clone(&finished);
-    let result = std::thread::scope(|scope| -> Result<()> {
-        let (sender, receiver) = std::sync::mpsc::sync_channel(1);
+    let result = thread::scope(|scope| -> Result<()> {
+        let (sender, receiver) = sync_channel(1);
         let reader_thread = scope.spawn(move || {
             let frame = read_frame(&mut reader);
             // Keep the pipe open through the child test harness's final result.
             // read_frame may finish on the first newline while that harness
             // still has more output; closing stdout then can fail the child.
-            let drained = std::io::copy(&mut reader, &mut std::io::sink());
+            let drained = io::copy(&mut reader, &mut io::sink());
             reader_finished.store(drained.is_ok(), Ordering::SeqCst);
             let _ = sender.send(frame);
         });
@@ -153,7 +156,7 @@ fn successful_host_exit_joins_its_pipe_reader() -> Result<()> {
     fixture.assert_reaped()
 }
 
-fn read_ready_marker(reader: &mut impl std::io::BufRead) -> Result<()> {
+fn read_ready_marker(reader: &mut impl BufRead) -> Result<()> {
     // Test-harness startup lines precede the fixture's explicit marker. The
     // retained partial frame immediately follows it and cannot complete early.
     let mut prefix = reader.take(64 * 1024);

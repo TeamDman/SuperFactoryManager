@@ -65,6 +65,13 @@ fn print_mods(mods: &[CurseforgeMod]) -> eyre::Result<()> {
     Ok(())
 }
 
+impl Debug for CurseforgeModSearchArgs {
+    fn fmt(&self, f: &mut Formatter<'_>) -> FmtResult {
+        f.debug_struct("CurseforgeModSearchArgs")
+            .finish_non_exhaustive()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -83,12 +90,5 @@ mod tests {
         };
         assert_eq!(mod_.id.to_string(), "268560");
         assert_eq!(mod_.slug.as_deref(), Some("mekanism"));
-    }
-}
-
-impl Debug for CurseforgeModSearchArgs {
-    fn fmt(&self, f: &mut Formatter<'_>) -> FmtResult {
-        f.debug_struct("CurseforgeModSearchArgs")
-            .finish_non_exhaustive()
     }
 }

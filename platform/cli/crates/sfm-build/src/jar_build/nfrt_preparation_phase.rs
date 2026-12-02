@@ -93,6 +93,8 @@ impl Drop for NfrtPreparationPhase {
 mod tests {
     use super::NfrtPreparationPhase;
     use eyre::Result;
+    use std::fs;
+    use tracing::subscriber;
 
     #[test]
     fn nfrt_preparation_phase_preserves_results_and_emits_error_and_work_observations() -> Result<()>
@@ -106,7 +108,7 @@ mod tests {
             .with_max_level(tracing::Level::INFO)
             .with_writer(move || writer.try_clone().expect("owned fixture writer"))
             .finish();
-        tracing::subscriber::with_default(subscriber, || {
+        subscriber::with_default(subscriber, || {
             assert_eq!(
                 NfrtPreparationPhase::run("fixture.success", || Ok(37)).unwrap(),
                 37
@@ -120,7 +122,7 @@ mod tests {
             counted.work(4, 29);
             counted.success();
         });
-        let output = std::fs::read_to_string(log.path())?;
+        let output = fs::read_to_string(log.path())?;
         for expected in [
             "fixture.success",
             "fixture.error",

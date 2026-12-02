@@ -79,9 +79,9 @@ mod projection_client_launch_tests {
 
     #[test]
     fn historical_clients_need_no_smoke_hook_but_smoke_mode_does() {
-        assert!(ensure_projection_smoke_supported(RunKind::Client, false).is_ok());
+        ensure_projection_smoke_supported(RunKind::Client, false).unwrap();
         assert!(ensure_projection_smoke_supported(RunKind::ClientSmoke, false).is_err());
-        assert!(ensure_projection_smoke_supported(RunKind::ClientSmoke, true).is_ok());
+        ensure_projection_smoke_supported(RunKind::ClientSmoke, true).unwrap();
     }
 }
 
@@ -187,7 +187,11 @@ pub fn invoke_development_project(
 
 #[cfg(test)]
 mod development_project_tests {
-    use super::*;
+     use crate::source_projection::core_release_project_role_fixtures::projected_test_lock;
+    use crate::source_projection::native_project_target::development_native_loader;
+    use crate::source_projection::provenance::sha256;
+    use tracing::subscriber;
+   use super::*;
     use crate::source_projection::catalog_owned_project::test_fixture::Fixture;
     use crate::source_projection::native_project_target::NATIVE_DEPENDENCY_PROFILE;
 
@@ -198,7 +202,7 @@ mod development_project_tests {
         let subscriber = tracing_subscriber::fmt()
             .with_max_level(tracing::Level::INFO)
             .finish();
-        let _guard = tracing::subscriber::set_default(subscriber);
+        let _guard = subscriber::set_default(subscriber);
         six_neoform_development_targets_enter_their_own_checked_native_identity()
     }
 
@@ -211,7 +215,7 @@ mod development_project_tests {
                 "1.20.2",
                 "1.20.2",
                 "20.2.86",
-                crate::source_projection::core_release_project_role_fixtures::projected_test_lock(
+                projected_test_lock(
                     "1.20.2", 4,
                 ),
             ),
@@ -219,7 +223,7 @@ mod development_project_tests {
                 "1.20.3",
                 "1.20.3",
                 "20.3.8-beta",
-                crate::source_projection::core_release_project_role_fixtures::projected_test_lock(
+                projected_test_lock(
                     "1.20.3", 4,
                 ),
             ),
@@ -227,7 +231,7 @@ mod development_project_tests {
                 "1.20.4",
                 "1.20.4",
                 "20.4.231",
-                crate::source_projection::core_release_project_role_fixtures::projected_test_lock(
+                projected_test_lock(
                     "1.20.4", 4,
                 ),
             ),
@@ -235,7 +239,7 @@ mod development_project_tests {
                 "1.21.0",
                 "1.21",
                 "21.0.143",
-                crate::source_projection::core_release_project_role_fixtures::projected_test_lock(
+                projected_test_lock(
                     "1.21.0", 4,
                 ),
             ),
@@ -243,7 +247,7 @@ mod development_project_tests {
                 "1.21.1",
                 "1.21.1",
                 "21.1.206",
-                crate::source_projection::core_release_project_role_fixtures::projected_test_lock(
+                projected_test_lock(
                     "1.21.1", 4,
                 ),
             ),
@@ -251,7 +255,7 @@ mod development_project_tests {
                 "26.1.2",
                 "26.1.2",
                 "26.1.2.72",
-                crate::source_projection::core_release_project_role_fixtures::projected_test_lock(
+                projected_test_lock(
                     "26.1.2", 4,
                 ),
             ),
@@ -291,16 +295,13 @@ mod development_project_tests {
             );
             assert_eq!(
                 identity.catalog_target().unwrap().receipt.lockfile_sha256,
-                crate::source_projection::provenance::sha256(raw)
+                sha256(raw)
             );
             assert!(!identity.minecraft_dir().join("build").exists());
         }
-        assert!(
-            crate::source_projection::native_project_target::development_native_loader(
+        drop(development_native_loader(
                 "1.21.0", "1.21.0"
-            )
-            .is_err()
-        );
+            ).unwrap_err());
         Ok(())
     }
 
@@ -310,21 +311,21 @@ mod development_project_tests {
             (
                 "1.19.4",
                 "45.0.42",
-                crate::source_projection::core_release_project_role_fixtures::projected_test_lock(
+                projected_test_lock(
                     "1.19.4", 4,
                 ),
             ),
             (
                 "1.20",
                 "46.0.10",
-                crate::source_projection::core_release_project_role_fixtures::projected_test_lock(
+                projected_test_lock(
                     "1.20", 4,
                 ),
             ),
             (
                 "1.20.1",
                 "47.1.65",
-                crate::source_projection::core_release_project_role_fixtures::projected_test_lock(
+                projected_test_lock(
                     "1.20.1", 4,
                 ),
             ),
@@ -357,7 +358,7 @@ mod development_project_tests {
             assert_eq!(target_receipt.minecraft_version, target);
             assert_eq!(
                 target_receipt.lockfile_sha256,
-                crate::source_projection::provenance::sha256(lock)
+                sha256(lock)
             );
             assert!(identity.legacy_branch().is_none());
             assert!(!identity.minecraft_dir().join("build").exists());
@@ -368,7 +369,7 @@ mod development_project_tests {
     #[test]
     fn checked_development_owner_keeps_profile_cache_and_mutation_guards() -> eyre::Result<()> {
         let fixture = Fixture::new();
-        let raw = crate::source_projection::core_release_project_role_fixtures::projected_test_lock(
+        let raw = projected_test_lock(
             "1.19.2", 4,
         );
         let mut fixture = fixture;
@@ -411,7 +412,7 @@ mod development_project_tests {
             "1.19.2",
             "sfm-toolchain.lock.json",
             "sfm-toolchain.lock.json",
-            crate::source_projection::core_release_project_role_fixtures::projected_test_lock(
+            projected_test_lock(
                 "1.19.2", 4,
             ),
             false,
@@ -457,7 +458,7 @@ mod development_project_tests {
     #[test]
     fn release_owner_enters_unified_catalog_execution_with_schema_4_lock() -> eyre::Result<()> {
         let mut fixture = Fixture::new_for_target("1.19.2");
-        let raw = crate::source_projection::core_release_project_role_fixtures::projected_test_lock(
+        let raw = projected_test_lock(
             "1.19.2", 4,
         );
         fixture.set_project_file_for(
@@ -474,7 +475,7 @@ mod development_project_tests {
         assert!(identity.is_catalog_release());
         assert_eq!(
             identity.catalog_target().unwrap().receipt.lockfile_sha256,
-            crate::source_projection::provenance::sha256(raw)
+            sha256(raw)
         );
         Ok(())
     }

@@ -1,25 +1,34 @@
+use crate::jar_build::JavaTrustConfig;
+use crate::jar_build::engine::escape_argfile_arg;
+use crate::jar_build::engine::join_classpath;
+use crate::jar_build::engine::junit_inputs::LaunchInputs;
+use crate::jar_build::hash::ContentHash;
+use crate::jar_build::java_trust::JavaTrust;
+use std::env;
+use std::ffi::OsStr;
+use std::process::Command;
 use super::*;
 use crate::jar_build::engine::junit_logging::JunitLogging;
 
 fn locked_log4j(name: &str, hash: &str) -> Result<PathBuf> {
-    let path = PathBuf::from(std::env::var_os(name).ok_or_else(|| eyre::eyre!("Set {name}"))?);
-    let expected = crate::jar_build::hash::ContentHash::parse(hash).map_err(eyre::Report::msg)?;
+    let path = PathBuf::from(env::var_os(name).ok_or_else(|| eyre::eyre!("Set {name}"))?);
+    let expected = ContentHash::parse(hash).map_err(eyre::Report::msg)?;
     ensure!(
-        crate::jar_build::hash::ContentHash::from_path(&path, expected.algorithm)? == expected,
+        ContentHash::from_path(&path, expected.algorithm)? == expected,
         "Diagnostic Log4j differs from its unchanged 26.1.2 lock pin"
     );
     Ok(path)
 }
 
-fn run_java(java: &std::ffi::OsStr, argfile: &Path, cwd: &Path) -> Result<()> {
-    let mut command = std::process::Command::new(java);
-    let trust = crate::jar_build::JavaTrustConfig::from_variables(std::env::vars_os())
+fn run_java(java: &OsStr, argfile: &Path, cwd: &Path) -> Result<()> {
+    let mut command = Command::new(java);
+    let trust = JavaTrustConfig::from_variables(env::vars_os())
         .configure_java(&mut command, false, 25)?;
     let output = command
         .arg(format!("@{}", argfile.display()))
         .current_dir(cwd)
         .output()?;
-    crate::jar_build::java_trust::JavaTrust::recheck_optional(trust.as_deref())?;
+    JavaTrust::recheck_optional(trust.as_deref())?;
     ensure!(
         output.status.success(),
         "Log4j fixture probe failed: {}",
@@ -32,7 +41,7 @@ fn run_java(java: &std::ffi::OsStr, argfile: &Path, cwd: &Path) -> Result<()> {
 #[ignore = "Requires explicit diagnostic Java and cached locked Log4j JARs; logging isolation only"]
 fn historical_junit_logging_actual_log4j_preserves_immutable_fixture_and_failed_evidence()
 -> Result<()> {
-    let java = std::env::var_os("SFM_TEST_FIXTURE_JAVA")
+    let java = env::var_os("SFM_TEST_FIXTURE_JAVA")
         .ok_or_else(|| eyre::eyre!("Set SFM_TEST_FIXTURE_JAVA"))?;
     let api = locked_log4j(
         "SFM_TEST_LOG4J_API",
@@ -54,14 +63,14 @@ fn historical_junit_logging_actual_log4j_preserves_immutable_fixture_and_failed_
     fs::write(resources.join("log4j2.xml"), br#"<Configuration status="WARN"><Appenders><File name="Relative" fileName="logs/latest.log"><PatternLayout pattern="%msg%n"/></File></Appenders><Loggers><Root level="info"><AppenderRef ref="Relative"/></Root></Loggers></Configuration>"#)?;
     let probe = cache.path().join("OwnedLoggingProbe.java");
     fs::write(&probe, b"import org.apache.logging.log4j.LogManager; public class OwnedLoggingProbe { public static void main(String[] args) { LogManager.getLogger(\"SfmOwnedProbe\").info(\"sfm-owned-log-marker\"); LogManager.shutdown(); } }")?;
-    let classpath = crate::jar_build::engine::join_classpath(&[resources, api, core]);
+    let classpath = join_classpath(&[resources, api, core]);
     let arguments = [
         "-cp".to_owned(),
         classpath.clone(),
         probe.to_str().unwrap().to_owned(),
     ]
     .into_iter()
-    .map(crate::jar_build::engine::escape_argfile_arg)
+    .map(escape_argfile_arg)
     .collect::<Vec<_>>()
     .join("\n");
     let argfile = run.join("junit.java.args");
@@ -88,7 +97,7 @@ fn historical_junit_logging_actual_log4j_preserves_immutable_fixture_and_failed_
         Some(&fixture),
         Some(&logging),
     )?;
-    let launch = crate::jar_build::engine::junit_inputs::LaunchInputs::capture_for_directory(
+    let launch = LaunchInputs::capture_for_directory(
         &run, &identity,
     )?;
     logging.recheck()?;

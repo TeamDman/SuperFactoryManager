@@ -348,7 +348,7 @@ mod tests {
         assert_eq!(crypt(&sealed, false).unwrap(), clear);
         let end = sealed.len() - 1;
         sealed[end] ^= 1;
-        assert!(crypt(&sealed, false).is_err());
+        drop(crypt(&sealed, false).unwrap_err());
     }
     #[test]
     fn task_xml_has_no_shell_and_retains_cleanup_guards() {

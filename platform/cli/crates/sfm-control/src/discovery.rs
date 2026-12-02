@@ -482,6 +482,7 @@ pub(crate) fn uuid_like_request_id() -> String {
 mod tests {
     use super::*;
     use crate::protocol::INSTANCE_DESCRIPTOR_SCHEMA;
+    use crate::protocol::SfmControlLifecycle;
 
     fn descriptor(instance_id: &str, process_id: u32) -> SfmGameInstanceDescriptor {
         SfmGameInstanceDescriptor {
@@ -517,8 +518,8 @@ mod tests {
         let snapshot = DiscoverySnapshot {
             records: vec![record(live)],
         };
-        assert!(select_instance(&snapshot, Some(999), None).is_err());
-        assert!(select_instance(&snapshot, None, Some("missing")).is_err());
+        drop(select_instance(&snapshot, Some(999), None).unwrap_err());
+        drop(select_instance(&snapshot, None, Some("missing")).unwrap_err());
     }
 
     #[test]
@@ -528,7 +529,7 @@ mod tests {
         let snapshot = DiscoverySnapshot {
             records: vec![record(first), record(second)],
         };
-        assert!(select_instance(&snapshot, None, None).is_err());
+        drop(select_instance(&snapshot, None, None).unwrap_err());
     }
 
     #[test]
@@ -572,7 +573,7 @@ mod tests {
                 protocol_version: CONTROL_PROTOCOL_VERSION,
                 sfm_version: "test".to_owned(),
                 minecraft_version: "1.19.2".to_owned(),
-                lifecycle: crate::protocol::SfmControlLifecycle::Ready,
+                lifecycle: SfmControlLifecycle::Ready,
                 focused: false,
                 focus_seen: focus > 0,
                 last_focus_epoch_millis: focus,

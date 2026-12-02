@@ -8,6 +8,8 @@ use crate::jdk_install_control::InstallControl;
 use eyre::Result;
 use eyre::ensure;
 use flate2::read::MultiGzDecoder;
+#[cfg(test)]
+use flate2::write::GzEncoder;
 use sha2::Digest;
 use sha2::Sha512;
 use std::collections::BTreeMap;
@@ -112,7 +114,7 @@ fn mode(path: &Path, bits: u32, operation: Operation) -> Result<()> {
 
 #[cfg(test)]
 pub(super) fn fixture(link: bool) -> Vec<u8> {
-    let encoder = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::fast());
+    let encoder = GzEncoder::new(Vec::new(), flate2::Compression::fast());
     let mut builder = tar::Builder::new(encoder);
     for (path, bytes, mode) in [
         ("sdk/bin/java", b"java".as_slice(), 0o755),

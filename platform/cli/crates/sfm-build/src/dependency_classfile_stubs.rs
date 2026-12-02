@@ -849,6 +849,7 @@ fn read_u32(bytes: &[u8], offset: usize) -> eyre::Result<u32> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::jar_build::hash::ContentHashAlgorithm;
 
     #[test]
     fn parses_and_renders_a_minimal_external_interface() {
@@ -887,10 +888,7 @@ mod tests {
 
     #[test]
     fn materialization_identity_is_relocatable_and_shadow_sensitive() {
-        let hash = ContentHash::from_bytes(
-            b"version",
-            crate::jar_build::hash::ContentHashAlgorithm::Blake3,
-        );
+        let hash = ContentHash::from_bytes(b"version", ContentHashAlgorithm::Blake3);
         let first = stub_provider_fingerprint("1.19.2", hash);
         let repeated = stub_provider_fingerprint("1.19.2", hash);
         assert_eq!(first, repeated);

@@ -27,8 +27,7 @@ fn fingerprint(
         release,
         Some("official"),
         Some("1.19.2"),
-    )
-    .expect("fixture recipe source regions");
+    );
     append(&mut hash, trust.as_bytes());
     finish_fingerprint(
         hash,

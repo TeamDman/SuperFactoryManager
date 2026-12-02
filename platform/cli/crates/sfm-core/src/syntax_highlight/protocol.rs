@@ -526,6 +526,7 @@ mod tests {
     use super::super::SYNTAX_HIGHLIGHT_REQUEST_SCHEMA;
     use super::super::SYNTAX_HIGHLIGHT_RESULT_SCHEMA;
     use super::*;
+    use std::io;
     use std::io::Cursor;
 
     struct ChunkedReader {
@@ -534,7 +535,7 @@ mod tests {
     }
 
     impl Read for ChunkedReader {
-        fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
             let count = buf.len().min(self.maximum_chunk);
             self.inner.read(&mut buf[..count])
         }

@@ -55,10 +55,11 @@ pub(super) fn materialize(
 mod tests {
     use super::*;
     use std::io::Write as _;
+    use std::path::Path;
     use zip::ZipWriter;
     use zip::write::SimpleFileOptions;
 
-    fn write_jar(path: &std::path::Path, entries: &[(&str, &[u8])]) -> eyre::Result<()> {
+    fn write_jar(path: &Path, entries: &[(&str, &[u8])]) -> eyre::Result<()> {
         let mut archive = ZipWriter::new(fs::File::create(path)?);
         for (name, bytes) in entries {
             archive.start_file(*name, SimpleFileOptions::default())?;
@@ -88,7 +89,7 @@ mod tests {
         assert_eq!(materialize(&cache, &jar)?.as_path(), output.as_path());
 
         fs::write(&source, b"tampered")?;
-        assert!(materialize(&cache, &jar).is_err());
+        drop(materialize(&cache, &jar).unwrap_err());
         assert_eq!(fs::read(&source)?, b"tampered");
         assert_ne!(fs::read(&source)?, original);
         Ok(())
@@ -102,7 +103,7 @@ mod tests {
         let jar = SourceJarPath::new(root.join("mapped.jar"));
         write_jar(jar.as_path(), &[("../escape.java", b"unsafe")])?;
         let cache = SourceOutputCacheRoot::new(root.clone());
-        assert!(materialize(&cache, &jar).is_err());
+        drop(materialize(&cache, &jar).unwrap_err());
         assert!(!root.join("escape.java").exists());
         assert!(!SourceFiletreePath::for_source_jar(&jar)?.as_path().exists());
         Ok(())
@@ -118,7 +119,7 @@ mod tests {
         let cache = SourceOutputCacheRoot::new(root);
         let output = materialize(&cache, &jar)?;
         write_jar(jar.as_path(), &[("src/Example.java", b"changed")])?;
-        assert!(materialize(&cache, &jar).is_err());
+        drop(materialize(&cache, &jar).unwrap_err());
         assert_eq!(
             fs::read(output.as_path().join("src/Example.java"))?,
             b"original"

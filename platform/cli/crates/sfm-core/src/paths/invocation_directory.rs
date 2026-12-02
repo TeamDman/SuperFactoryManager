@@ -55,10 +55,10 @@ mod tests {
         let output = base.path().join("reports/plan.json");
         assert_eq!(directory.resolve(Path::new("reports/plan.json"))?, output);
         assert_eq!(directory.resolve(&output)?, output);
-        assert!(directory.resolve(Path::new("")).is_err());
-        assert!(InvocationDirectory::new(Path::new(".")).is_err());
+        drop(directory.resolve(Path::new("")).unwrap_err());
+        drop(InvocationDirectory::new(Path::new(".")).unwrap_err());
         #[cfg(windows)]
-        assert!(directory.resolve(Path::new("C:relative")).is_err());
+        drop(directory.resolve(Path::new("C:relative")).unwrap_err());
         Ok(())
     }
 }

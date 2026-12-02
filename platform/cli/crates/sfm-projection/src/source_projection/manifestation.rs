@@ -477,17 +477,20 @@ mod tests {
     use super::super::core_catalog::write_project_catalog_fixture;
     use super::super::projection_definitions::CATALOG_PATH;
     use super::*;
+    use crate::git_fixture;
+    use std::fs;
+    use std::slice;
 
     #[test]
     fn tracked_edits_and_exclusions_use_git_protection_while_ignored_outputs_refresh() {
         let repo = tempfile::tempdir().unwrap();
-        crate::git_fixture::init(repo.path());
+        git_fixture::init(repo.path());
         let root = repo.path().join("output");
-        std::fs::create_dir_all(root.join("src")).unwrap();
+        create_dir_all(root.join("src")).unwrap();
         let file = root.join("src/A.java");
-        std::fs::write(&file, "baseline").unwrap();
-        crate::git_fixture::stage(repo.path(), ".");
-        crate::git_fixture::commit(repo.path(), "fixture");
+        fs::write(&file, "baseline").unwrap();
+        git_fixture::stage(repo.path(), ".");
+        git_fixture::commit(repo.path(), "fixture");
         let mut projection = RenderedProjection {
             key: "example".into(),
             root: root.clone(),
@@ -505,52 +508,39 @@ mod tests {
             .into(),
         };
         for staged in [false, true] {
-            std::fs::write(&file, "edited").unwrap();
+            fs::write(&file, "edited").unwrap();
             if staged {
-                crate::git_fixture::stage(repo.path(), "output/src/A.java");
+                git_fixture::stage(repo.path(), "output/src/A.java");
             }
             for dry in [false, true] {
-                assert!(
-                    manifest_selected(repo.path(), std::slice::from_ref(&projection), &None, dry)
-                        .is_err()
+                drop(
+                    manifest_selected(repo.path(), slice::from_ref(&projection), &None, dry)
+                        .unwrap_err(),
                 );
-                assert_eq!(std::fs::read(&file).unwrap(), b"edited");
+                assert_eq!(fs::read(&file).unwrap(), b"edited");
             }
         }
         let allow = Some(Some("output/src/A.java".into()));
         let preview =
-            manifest_selected(repo.path(), std::slice::from_ref(&projection), &allow, true)
-                .unwrap();
+            manifest_selected(repo.path(), slice::from_ref(&projection), &allow, true).unwrap();
         assert!(!preview.writes_performed);
-        assert_eq!(std::fs::read(&file).unwrap(), b"edited");
-        manifest_selected(
-            repo.path(),
-            std::slice::from_ref(&projection),
-            &allow,
-            false,
-        )
-        .unwrap();
-        assert_eq!(std::fs::read(&file).unwrap(), b"next");
+        assert_eq!(fs::read(&file).unwrap(), b"edited");
+        manifest_selected(repo.path(), slice::from_ref(&projection), &allow, false).unwrap();
+        assert_eq!(fs::read(&file).unwrap(), b"next");
         projection.artifacts.clear();
         projection.removed.insert("src/A.java".into());
-        assert!(
-            manifest_selected(repo.path(), std::slice::from_ref(&projection), &None, false)
-                .is_err()
+        drop(
+            manifest_selected(repo.path(), slice::from_ref(&projection), &None, false).unwrap_err(),
         );
-        let removed = manifest_selected(
-            repo.path(),
-            std::slice::from_ref(&projection),
-            &allow,
-            false,
-        )
-        .unwrap();
+        let removed =
+            manifest_selected(repo.path(), slice::from_ref(&projection), &allow, false).unwrap();
         assert_eq!(removed.removed, ["output/src/A.java"]);
         assert!(!file.exists());
 
-        std::fs::write(repo.path().join(".gitignore"), "/ignored/\n").unwrap();
+        fs::write(repo.path().join(".gitignore"), "/ignored/\n").unwrap();
         projection.root = repo.path().join("ignored");
-        std::fs::create_dir_all(projection.root.join("src")).unwrap();
-        std::fs::write(projection.root.join("src/A.java"), "disposable").unwrap();
+        create_dir_all(projection.root.join("src")).unwrap();
+        fs::write(projection.root.join("src/A.java"), "disposable").unwrap();
         manifest_selected(repo.path(), &[projection], &None, false).unwrap();
         assert!(!repo.path().join("ignored/src/A.java").exists());
     }
@@ -559,8 +549,8 @@ mod tests {
     fn file_render_fans_out_without_reading_unselected_source_bodies() {
         let repo = tempfile::tempdir().unwrap();
         write_project_catalog_fixture(repo.path(), "a", "1.19.2").unwrap();
-        crate::git_fixture::init(repo.path());
-        std::fs::write(
+        git_fixture::init(repo.path());
+        fs::write(
             repo.path().join(CATALOG_PATH),
             fixture_catalog_json(r#"{
             "a":{"minecraft_version":"1.19.2","mod_version":"4.34.0","environment":"release","features":[]},
@@ -569,9 +559,9 @@ mod tests {
         )
         .unwrap();
         let core = repo.path().join(CORE_ROOT);
-        std::fs::create_dir_all(core.join("src/main/java")).unwrap();
-        std::fs::write(core.join("src/main/java/A.java"), "class A {}\n").unwrap();
-        std::fs::write(core.join("src/main/java/Unselected.java"), [255, 254]).unwrap();
+        create_dir_all(core.join("src/main/java")).unwrap();
+        fs::write(core.join("src/main/java/A.java"), "class A {}\n").unwrap();
+        fs::write(core.join("src/main/java/Unselected.java"), [255, 254]).unwrap();
         let cancellation = CancellationToken::new();
         let (_, _, all) = render_selected(
             repo.path(),
@@ -600,31 +590,31 @@ mod tests {
     fn manifest_scopes_inactive_destinations_to_their_authored_file() -> Result<()> {
         let repo = tempfile::tempdir()?;
         let project = repo.path().join("platform/minecraft/projections/example");
-        std::fs::create_dir_all(&project)?;
-        std::fs::write(
+        create_dir_all(&project)?;
+        fs::write(
             repo.path().join(CATALOG_PATH),
             fixture_catalog_json(
                 r#"{"example":{"minecraft_version":"1.19.2","mod_version":"4.34.0","environment":"dev","features":[]}}"#,
                 "{}",
             ),
         )?;
-        crate::git_fixture::init(repo.path());
-        std::fs::write(
+        git_fixture::init(repo.path());
+        fs::write(
             repo.path().join(".gitignore"),
             "/platform/minecraft/projections/\n",
         )?;
         let core = repo.path().join(CORE_ROOT);
-        std::fs::create_dir_all(&core)?;
-        std::fs::write(
+        create_dir_all(&core)?;
+        fs::write(
             core.join("recipe.json"),
             "{% project_file_path_if targets.mc_1_19_2 'old/recipe.json' %}\n{}",
         )?;
-        std::fs::write(
+        fs::write(
             core.join("other.json"),
             "{% project_file_path_if targets.mc_1_19_2 'old/other.json' %}\n{}",
         )?;
-        std::fs::write(project.join("recipe.json"), "{}")?;
-        std::fs::write(project.join("other.json"), "local")?;
+        fs::write(project.join("recipe.json"), "{}")?;
+        fs::write(project.join("other.json"), "local")?;
         let (root, inventory, rendered) = render_selected(
             repo.path(),
             repo.path(),
@@ -634,12 +624,12 @@ mod tests {
         )?;
         assert_eq!(rendered[0].removed, BTreeSet::from(["recipe.json".into()]));
         manifest_with_inventory(&root, &rendered, &None, false, Some(&inventory))?;
-        assert_eq!(std::fs::read(project.join("old/recipe.json"))?, b"{}");
+        assert_eq!(fs::read(project.join("old/recipe.json"))?, b"{}");
         assert!(!project.join("recipe.json").exists());
-        assert_eq!(std::fs::read(project.join("other.json"))?, b"local");
+        assert_eq!(fs::read(project.join("other.json"))?, b"local");
         assert!(!project.join("old/other.json").exists());
 
-        std::fs::write(
+        fs::write(
             core.join("recipe.json"),
             "{% project_file_path_if targets.mc_1_19_4 'old/recipe.json' %}\n{}",
         )?;
@@ -655,10 +645,10 @@ mod tests {
             BTreeSet::from(["old/recipe.json".into()])
         );
         manifest_with_inventory(&root, &rendered, &None, false, Some(&inventory))?;
-        assert_eq!(std::fs::read(project.join("recipe.json"))?, b"{}");
+        assert_eq!(fs::read(project.join("recipe.json"))?, b"{}");
         assert!(!project.join("old/recipe.json").exists());
 
-        std::fs::write(
+        fs::write(
             core.join("recipe.json"),
             "{% project_file_if targets.mc_1_19_4 %}\n{% project_file_path_if targets.mc_1_19_4 'old/recipe.json' %}\n{}",
         )?;
@@ -676,14 +666,14 @@ mod tests {
         );
         manifest_with_inventory(&root, &rendered, &None, false, Some(&inventory))?;
         assert!(!project.join("recipe.json").exists());
-        assert_eq!(std::fs::read(project.join("other.json"))?, b"local");
+        assert_eq!(fs::read(project.join("other.json"))?, b"local");
         Ok(())
     }
 
     #[test]
     fn repeated_manifest_protects_dirty_outputs_and_never_writes_unselected_files() {
         let repo = tempfile::tempdir().unwrap();
-        crate::git_fixture::init(repo.path());
+        git_fixture::init(repo.path());
         let root = repo.path().join("projections/example");
         let mut projection = RenderedProjection {
             key: "example".into(),
@@ -702,36 +692,31 @@ mod tests {
             .into(),
         };
         let initial =
-            manifest_selected(repo.path(), std::slice::from_ref(&projection), &None, false)
-                .unwrap();
+            manifest_selected(repo.path(), slice::from_ref(&projection), &None, false).unwrap();
         assert!(initial.writes_performed);
-        std::fs::write(root.join("src/unselected.java"), "keep").unwrap();
+        fs::write(root.join("src/unselected.java"), "keep").unwrap();
         projection
             .artifacts
             .get_mut("src/A.java")
             .unwrap()
             .output_bytes = b"second".to_vec();
-        assert!(
-            manifest_selected(repo.path(), std::slice::from_ref(&projection), &None, false)
-                .is_err()
+        drop(
+            manifest_selected(repo.path(), slice::from_ref(&projection), &None, false).unwrap_err(),
         );
-        assert!(
+        drop(
             manifest_selected(
                 repo.path(),
-                std::slice::from_ref(&projection),
+                slice::from_ref(&projection),
                 &Some(Some("elsewhere".into())),
-                false
+                false,
             )
-            .is_err()
+            .unwrap_err(),
         );
         let allowed = Some(Some("projections/example/src/A.java".into()));
         let report = manifest_selected(repo.path(), &[projection], &allowed, false).unwrap();
         assert_eq!(report.changed, ["projections/example/src/A.java"]);
-        assert_eq!(std::fs::read(root.join("src/A.java")).unwrap(), b"second");
-        assert_eq!(
-            std::fs::read(root.join("src/unselected.java")).unwrap(),
-            b"keep"
-        );
+        assert_eq!(fs::read(root.join("src/A.java")).unwrap(), b"second");
+        assert_eq!(fs::read(root.join("src/unselected.java")).unwrap(), b"keep");
         assert!(!root.join(super::super::sync::MANIFEST_FILE).exists());
     }
 
@@ -742,15 +727,15 @@ mod tests {
         assert!(permits_dirty(&Some(Some("a".into())), "a/b"));
         assert!(!permits_dirty(&Some(Some("a".into())), "ab/c"));
         let repo = tempfile::tempdir().unwrap();
-        crate::git_fixture::init(repo.path());
+        git_fixture::init(repo.path());
         let out = repo.path().join("out");
-        std::fs::create_dir(&out).unwrap();
-        std::fs::write(out.join("old"), b"renamed").unwrap();
-        crate::git_fixture::stage(repo.path(), ".");
-        crate::git_fixture::commit(repo.path(), "original");
-        std::fs::rename(out.join("old"), out.join("new")).unwrap();
-        crate::git_fixture::stage(repo.path(), ".");
-        std::fs::write(out.join("untracked"), b"new file").unwrap();
+        fs::create_dir(&out).unwrap();
+        fs::write(out.join("old"), b"renamed").unwrap();
+        git_fixture::stage(repo.path(), ".");
+        git_fixture::commit(repo.path(), "original");
+        fs::rename(out.join("old"), out.join("new")).unwrap();
+        git_fixture::stage(repo.path(), ".");
+        fs::write(out.join("untracked"), b"new file").unwrap();
         assert_eq!(
             dirty_paths(repo.path(), &["out".into()]).unwrap(),
             ["out/old", "out/new", "out/untracked"]

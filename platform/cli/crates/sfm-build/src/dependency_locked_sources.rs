@@ -395,7 +395,7 @@ mod tests {
         append_locked_artifact_source_preflight(&inventory, &sources, &mut missing)
             .expect("locked source preflight");
         assert_eq!(missing.components[0].status, SourceStatus::Missing);
-        assert!(missing.roots.is_empty());
+        assert_eq!(missing.roots.len(), 0);
         assert!(missing.missing[0].reason.contains("binary artifact"));
         assert!(!missing.missing[0].acquirable);
 
@@ -421,7 +421,7 @@ mod tests {
             .expect("locked source preflight");
         assert_eq!(ready.components[0].status, SourceStatus::Acquired);
         assert_eq!(ready.roots.len(), 1);
-        assert!(ready.missing.is_empty());
+        assert_eq!(ready.missing.len(), 0);
         assert!(ready.roots[0].root.starts_with(cache.path()));
     }
 

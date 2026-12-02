@@ -384,6 +384,8 @@ mod tests {
     use super::*;
     use crate::artifact_lock::ArtifactLock;
     use crate::jdk::ResolvedJava;
+    use std::env;
+    use std::process::Command;
 
     #[cfg(windows)]
     #[test]
@@ -496,7 +498,7 @@ mod tests {
         assert_eq!(fs::read(&file)?, b"original");
         let changed = OwnedSessionInputs::capture(&session)?;
         fs::write(&file, b"changed")?;
-        assert!(changed.retire().is_err());
+        drop(changed.retire().unwrap_err());
         assert_eq!(fs::read(&file)?, b"changed");
         assert_eq!(
             fs::read(temporary.path().join("options.txt"))?,
@@ -533,7 +535,7 @@ mod tests {
             "a live inventory must block namespace replacement"
         );
         fs::write(session.join("mod/unknown.class"), b"new input")?;
-        assert!(owned.retire().is_err());
+        drop(owned.retire().unwrap_err());
         assert_eq!(fs::read(input)?, b"owned");
         Ok(())
     }
@@ -681,7 +683,7 @@ mod tests {
             &project,
             "fixture-sdk",
         )?;
-        let mut live = RuntimeSession::prepare(
+        let live = RuntimeSession::prepare(
             &first,
             "runGameTestServer",
             &["classes"],
@@ -733,16 +735,20 @@ mod tests {
             fs::read(live.slot.data_dir.join("world/session.lock"))?,
             b"native world lock marker"
         );
-        live.receipt.check_active(&minecraft, 5005)?;
-        assert!(live.receipt.check_active(&minecraft, 5006).is_err());
+        assert_retired_session_retains_game_data(live, &minecraft, &retained_before)
+    }
+
+    fn assert_retired_session_retains_game_data(
+        live: RuntimeSession,
+        minecraft: &Path,
+        retained_before: &[Vec<u8>; 3],
+    ) -> eyre::Result<()> {
         #[cfg(windows)]
-        {
-            let owned = OwnedSessionInputs::capture(&live.receipt.session_dir)?;
-            live.close_for_retirement()?;
-            assert!(live.receipt.check_active(&minecraft, 5005).is_err());
-            assert_eq!(owned.retire()?, (1, b"first successful class".len() as u64));
-            assert!(!live.receipt.mod_root().join("Main.class").exists());
-        }
+        let mut live = live;
+        live.receipt.check_active(minecraft, 5005)?;
+        assert!(live.receipt.check_active(minecraft, 5006).is_err());
+        #[cfg(windows)]
+        retire_windows_session(&mut live, minecraft)?;
         assert_eq!(
             fs::read(live.slot.data_dir.join("options.txt"))?,
             retained_before[0]
@@ -757,10 +763,20 @@ mod tests {
         );
         let receipt_path = live.receipt.receipt_path();
         drop(live);
-        let ended = RuntimeSessionReceipt::load(&receipt_path, &minecraft)?;
+        let ended = RuntimeSessionReceipt::load(&receipt_path, minecraft)?;
         assert!(!ended.active);
-        assert!(ended.check_active(&minecraft, 5005).is_err());
+        assert!(ended.check_active(minecraft, 5005).is_err());
         assert!(ended.session_dir.is_dir());
+        Ok(())
+    }
+
+    #[cfg(windows)]
+    fn retire_windows_session(live: &mut RuntimeSession, minecraft: &Path) -> eyre::Result<()> {
+        let owned = OwnedSessionInputs::capture(&live.receipt.session_dir)?;
+        live.close_for_retirement()?;
+        assert!(live.receipt.check_active(minecraft, 5005).is_err());
+        assert_eq!(owned.retire()?, (1, b"first successful class".len() as u64));
+        assert!(!live.receipt.mod_root().join("Main.class").exists());
         Ok(())
     }
 
@@ -770,7 +786,7 @@ mod tests {
     #[test]
     #[ignore = "requires SFM_LIVE_JAVA_HOME pointing at an installed JBR 17 SDK"]
     fn changed_class_bytes_are_observed_by_two_live_session_classpaths() -> eyre::Result<()> {
-        let home = std::env::var_os("SFM_LIVE_JAVA_HOME")
+        let home = env::var_os("SFM_LIVE_JAVA_HOME")
             .ok_or_else(|| eyre::eyre!("set SFM_LIVE_JAVA_HOME for the owned JVM fixture"))?;
         let home = fs::canonicalize(PathBuf::from(home))?;
         let java_executable = home.join("bin/java.exe");
@@ -795,50 +811,21 @@ mod tests {
             pin_url: None,
             pin_sha512: None,
         };
-        let compile = |marker: &str| -> eyre::Result<()> {
-            fs::write(
-                &source,
-                format!(
-                    "public class Main {{ public static void main(String[] args) {{ System.out.print(\"{marker}\"); }} }}"
-                ),
-            )?;
-            let output = std::process::Command::new(&javac)
-                .arg("-d")
-                .arg(&classes)
-                .arg(&source)
-                .output()?;
-            ensure!(
-                output.status.success(),
-                "owned javac failed: {}",
-                String::from_utf8_lossy(&output.stderr)
-            );
-            Ok(())
-        };
-        let observe = |session: &RuntimeSession| -> eyre::Result<String> {
-            let output = std::process::Command::new(&java_executable)
-                .arg("-cp")
-                .arg(session.receipt.mod_root())
-                .arg("Main")
-                .output()?;
-            ensure!(
-                output.status.success(),
-                "owned JVM failed: {}",
-                String::from_utf8_lossy(&output.stderr)
-            );
-            Ok(String::from_utf8(output.stdout)?)
+        let publish = || {
+            BuildSnapshotReceipt::publish(
+                &minecraft,
+                &cache,
+                "1.19.2",
+                &java,
+                &project,
+                "fixture-sdk",
+            )
         };
         let build_lock = cache.join(".locks/build-cache.lock");
         let producer = ArtifactLock::acquire(&build_lock, "first owned fixture compile")?;
-        compile("first-class")?;
+        compile_session_fixture(&javac, &classes, &source, "first-class")?;
         let first_hash = blake3::hash(&fs::read(classes.join("Main.class"))?);
-        let first = BuildSnapshotReceipt::publish(
-            &minecraft,
-            &cache,
-            "1.19.2",
-            &java,
-            &project,
-            "fixture-sdk",
-        )?;
+        let first = publish()?;
         let first_live = RuntimeSession::prepare(
             &first,
             "runGameTestServer",
@@ -856,22 +843,18 @@ mod tests {
             first_live.slot.data_dir.join("world/level.dat"),
             b"owned world",
         )?;
-        assert_eq!(observe(&first_live)?, "first-class");
+        assert_eq!(
+            observe_session_class(&java_executable, &first_live)?,
+            "first-class"
+        );
         drop(producer);
         let _next_producer =
             ArtifactLock::try_acquire(&build_lock, "second owned fixture compile")?
                 .ok_or_else(|| eyre::eyre!("first runtime session retained the compile lock"))?;
-        compile("second-class")?;
+        compile_session_fixture(&javac, &classes, &source, "second-class")?;
         let second_hash = blake3::hash(&fs::read(classes.join("Main.class"))?);
         assert_ne!(first_hash, second_hash);
-        let second = BuildSnapshotReceipt::publish(
-            &minecraft,
-            &cache,
-            "1.19.2",
-            &java,
-            &project,
-            "fixture-sdk",
-        )?;
+        let second = publish()?;
         assert_ne!(first.snapshot_dir, second.snapshot_dir);
         let second_live = RuntimeSession::prepare(
             &second,
@@ -881,8 +864,14 @@ mod tests {
             Some(2),
             false,
         )?;
-        assert_eq!(observe(&first_live)?, "first-class");
-        assert_eq!(observe(&second_live)?, "second-class");
+        assert_eq!(
+            observe_session_class(&java_executable, &first_live)?,
+            "first-class"
+        );
+        assert_eq!(
+            observe_session_class(&java_executable, &second_live)?,
+            "second-class"
+        );
         assert_eq!(
             fs::read(first_live.slot.data_dir.join("options.txt"))?,
             b"owned options"
@@ -895,5 +884,46 @@ mod tests {
             "live changed-class witness: first={first_hash} second={second_hash}; first session retained while second JVM observed its new class"
         );
         Ok(())
+    }
+
+    #[cfg(windows)]
+    fn compile_session_fixture(
+        javac: &Path,
+        classes: &Path,
+        source: &Path,
+        marker: &str,
+    ) -> eyre::Result<()> {
+        fs::write(
+            source,
+            format!(
+                "public class Main {{ public static void main(String[] args) {{ System.out.print(\"{marker}\"); }} }}"
+            ),
+        )?;
+        let output = Command::new(javac)
+            .arg("-d")
+            .arg(classes)
+            .arg(source)
+            .output()?;
+        ensure!(
+            output.status.success(),
+            "owned javac failed: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        Ok(())
+    }
+
+    #[cfg(windows)]
+    fn observe_session_class(java: &Path, session: &RuntimeSession) -> eyre::Result<String> {
+        let output = Command::new(java)
+            .arg("-cp")
+            .arg(session.receipt.mod_root())
+            .arg("Main")
+            .output()?;
+        ensure!(
+            output.status.success(),
+            "owned JVM failed: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        Ok(String::from_utf8(output.stdout)?)
     }
 }

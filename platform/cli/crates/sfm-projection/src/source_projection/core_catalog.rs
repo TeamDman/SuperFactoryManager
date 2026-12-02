@@ -274,11 +274,11 @@ mod tests {
         assert!(loaded.feature_definitions_sha256.get().is_none());
         assert_eq!(key, "custom/mc-1.19.2");
         assert_eq!(loaded.context(&key).unwrap().minecraft_version, "1.21");
-        assert!(CoreCatalog::for_project(&project.join("src")).is_err());
+        drop(CoreCatalog::for_project(&project.join("src")).unwrap_err());
         fs::remove_file(catalog_path).unwrap();
         assert_eq!(loaded.catalog_sha256(), sha256(&original_catalog));
         assert!(loaded.feature_definitions_sha256.get().is_none());
-        assert!(CoreCatalog::for_project(&project).is_err());
+        drop(CoreCatalog::for_project(&project).unwrap_err());
     }
 
     #[test]
@@ -295,6 +295,6 @@ mod tests {
         assert!(context.targets["mc_1_21_0"]);
         assert!(context.targets["neoforge"]);
         assert!(!context.targets["forge"]);
-        assert!(loaded.context("unknown").is_err());
+        drop(loaded.context("unknown").unwrap_err());
     }
 }

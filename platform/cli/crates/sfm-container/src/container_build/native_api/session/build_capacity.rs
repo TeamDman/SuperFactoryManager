@@ -40,9 +40,9 @@ mod tests {
     use super::digest;
     #[test]
     fn capacity_probe_refuses_mutable_or_malformed_base_references() {
-        assert!(digest("localhost/base:latest").is_err());
-        assert!(digest("localhost/base@sha256:abcd").is_err());
-        assert!(digest(&format!("localhost/base@sha256:{}", "A".repeat(64))).is_err());
+        drop(digest("localhost/base:latest").unwrap_err());
+        drop(digest("localhost/base@sha256:abcd").unwrap_err());
+        drop(digest(&format!("localhost/base@sha256:{}", "A".repeat(64))).unwrap_err());
         assert_eq!(
             digest(&format!("localhost/base@sha256:{}", "a".repeat(64))).unwrap(),
             format!("sha256:{}", "a".repeat(64))

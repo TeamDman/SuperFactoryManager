@@ -130,6 +130,7 @@ impl JunitRunnerCompile {
 
 #[cfg(test)]
 mod tests {
+    use crate::cancellation::CancellationToken;
     use super::*;
 
     #[test]
@@ -148,7 +149,7 @@ mod tests {
         fs::write(&held, b"held product fixture")?;
         let mut context = super::super::ExecutionContext::new(
             &plan,
-            crate::cancellation::CancellationToken::new(),
+            CancellationToken::new(),
         )?;
         context.verify_compilation_outputs = true;
         context.held_neoform_compile_jar = Some(&held);
@@ -169,16 +170,16 @@ mod tests {
                 super::super::write_javac_argfile(
                     &context,
                     &output,
-                    std::slice::from_ref(&console),
-                    std::slice::from_ref(&source),
+                    from_ref(&console),
+                    from_ref(&source),
                     &classes,
                 )
             } else {
                 super::super::write_javac_no_ap_argfile(
                     &context,
                     &output,
-                    std::slice::from_ref(&console),
-                    std::slice::from_ref(&source),
+                    from_ref(&console),
+                    from_ref(&source),
                     &classes,
                 )
             };

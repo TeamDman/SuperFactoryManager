@@ -151,7 +151,7 @@ mod tests {
         let mut lockfile = parse_document(input).unwrap().into_v4();
         lockfile.jdk_pins.as_mut().unwrap()[0].artifacts[0].sha512 = "invalid".to_owned();
         let invalid = facet_json::to_string(&lockfile).unwrap();
-        assert!(read_jdk_pins(&invalid).is_err());
+        drop(read_jdk_pins(&invalid).unwrap_err());
     }
 
     #[test]

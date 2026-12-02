@@ -795,9 +795,10 @@ fn read_session(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::fs;
 
     fn fixture() -> String {
-        std::fs::read_to_string(
+        read_to_string(
             Path::new(env!("CARGO_MANIFEST_DIR"))
                 .join("../../../../docs/architecture/fixtures/review-comment-session-v1.json"),
         )
@@ -871,7 +872,7 @@ mod tests {
         let store = SessionStoreV1::new(directory.path().join("session.json"));
         let session = parse(&fixture()).expect("fixture");
         store.save(&session).expect("save");
-        std::fs::write(store.path(), "{broken").expect("corrupt active");
+        fs::write(store.path(), "{broken").expect("corrupt active");
         let loaded = store.load();
         assert!(loaded.recovered_last_valid);
         assert_eq!(loaded.session, Some(session));

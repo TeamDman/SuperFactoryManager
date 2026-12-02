@@ -245,7 +245,7 @@ mod tests {
     fn context_with_any_family_name_cannot_omit_a_companion_even_when_false() {
         for present in FAMILY_KEYS {
             let partial = context(BTreeMap::from([(present.to_owned(), false)]));
-            assert!(validate_network_context("1.19.2", &partial).is_err());
+            drop(validate_network_context("1.19.2", &partial).unwrap_err());
         }
         for removed in FAMILY_KEYS {
             let partial = context(
@@ -255,7 +255,7 @@ mod tests {
                     .map(|key| (key.to_owned(), false))
                     .collect(),
             );
-            assert!(validate_network_context("1.19.2", &partial).is_err());
+            drop(validate_network_context("1.19.2", &partial).unwrap_err());
         }
     }
 
@@ -323,14 +323,14 @@ mod tests {
     fn removing_any_shared_family_does_not_keep_a_full_layout_identity() {
         for removed in [1, 2, 4, 8] {
             for query in [0, 16] {
-                assert!(
+                drop(
                     validate_network_layout("1.19.2", families_from_mask((15 ^ removed) | query))
-                        .is_err()
+                        .unwrap_err(),
                 );
             }
         }
-        assert!(validate_network_layout("1.19.2", families_from_mask(16)).is_err());
-        assert!(validate_network_layout("1.19.4", families_from_mask(31)).is_err());
+        drop(validate_network_layout("1.19.2", families_from_mask(16)).unwrap_err());
+        drop(validate_network_layout("1.19.4", families_from_mask(31)).unwrap_err());
     }
 
     #[test]
@@ -341,12 +341,12 @@ mod tests {
                 "accepted unknown target: {target}"
             );
         }
-        assert!(
+        drop(
             validate_network_layout(
                 &"a".repeat(MAX_TARGET_ID_BYTES + 1),
-                NetworkMessageFamilies::default()
+                NetworkMessageFamilies::default(),
             )
-            .is_err()
+            .unwrap_err(),
         );
     }
 

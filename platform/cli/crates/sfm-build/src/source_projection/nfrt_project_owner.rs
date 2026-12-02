@@ -91,67 +91,36 @@ impl NfrtProjectOwner for DevelopmentNfrtSourceOwner<'_> {
 
 #[cfg(test)]
 mod tests {
+    use super::super::development_nfrt_dependencies::DevelopmentNfrtDependencies;
+    use super::super::nfrt_child_identity_supplement::NfrtChildIdentitySupplement;
     use super::*;
+    #[cfg(windows)]
+    use crate::jar_build::nfrt_launch_contract::NfrtExportPlan;
+    #[cfg(windows)]
+    use crate::jdk::ResolvedJava;
     use crate::source_projection::catalog_owned_project::test_fixture::Fixture;
+    use crate::source_projection::core_release_project_role_fixtures::projected_test_lock;
+    use std::collections::BTreeSet;
     use std::fs;
+    use std::ptr;
+    use std::sync::Arc;
 
     #[test]
     fn all_six_captured_profiles_retain_their_actual_minecraft_alias_and_source_identity()
     -> Result<()> {
-        let cases: [(&str, &str, &str, &[u8]); 6] = [
-            (
-                "1.20.2",
-                "1.20.2",
-                "20.2.86",
-                crate::source_projection::core_release_project_role_fixtures::projected_test_lock(
-                    "1.20.2", 4,
-                ),
-            ),
-            (
-                "1.20.3",
-                "1.20.3",
-                "20.3.8-beta",
-                crate::source_projection::core_release_project_role_fixtures::projected_test_lock(
-                    "1.20.3", 4,
-                ),
-            ),
-            (
-                "1.20.4",
-                "1.20.4",
-                "20.4.231",
-                crate::source_projection::core_release_project_role_fixtures::projected_test_lock(
-                    "1.20.4", 4,
-                ),
-            ),
-            (
-                "1.21.0",
-                "1.21",
-                "21.0.143",
-                crate::source_projection::core_release_project_role_fixtures::projected_test_lock(
-                    "1.21.0", 4,
-                ),
-            ),
-            (
-                "1.21.1",
-                "1.21.1",
-                "21.1.206",
-                crate::source_projection::core_release_project_role_fixtures::projected_test_lock(
-                    "1.21.1", 4,
-                ),
-            ),
-            (
-                "26.1.2",
-                "26.1.2",
-                "26.1.2.72",
-                crate::source_projection::core_release_project_role_fixtures::projected_test_lock(
-                    "26.1.2", 4,
-                ),
-            ),
+        let cases = [
+            ("1.20.2", "1.20.2", "20.2.86"),
+            ("1.20.3", "1.20.3", "20.3.8-beta"),
+            ("1.20.4", "1.20.4", "20.4.231"),
+            ("1.21.0", "1.21", "21.0.143"),
+            ("1.21.1", "1.21.1", "21.1.206"),
+            ("26.1.2", "26.1.2", "26.1.2.72"),
         ];
         let mut fixture = Fixture::new();
-        let mut identities = std::collections::BTreeSet::new();
-        let mut dependency_identities = std::collections::BTreeSet::new();
-        for (index, (target, minecraft, loader, raw)) in cases.into_iter().enumerate() {
+        let mut identities = BTreeSet::new();
+        let mut dependency_identities = BTreeSet::new();
+        for (index, (target, minecraft, loader)) in cases.into_iter().enumerate() {
+            let raw = projected_test_lock(target, 4);
             fixture.set_project_file_for(
                 target,
                 "sfm-toolchain.lock.json",
@@ -178,13 +147,11 @@ mod tests {
             assert_eq!(owner.target.receipt.minecraft_version, minecraft);
             assert_eq!(owner.target.receipt.lockfile_sha256, sha256(raw));
             assert!(identities.insert(owner.preparation_identity()?));
-            let dependencies = std::sync::Arc::new(
-                super::super::development_nfrt_dependencies::DevelopmentNfrtDependencies::from_checked(&owner, false)?
-            );
+            let dependencies = Arc::new(DevelopmentNfrtDependencies::from_checked(&owner, false)?);
             dependencies.recheck_source(&owner)?;
             assert_eq!(dependencies.raw_source_lock_bytes(), raw);
             assert_eq!(dependencies.effective_profile().schema_version, 3);
-            assert!(std::ptr::eq(
+            assert!(ptr::eq(
                 dependencies.effective_profile(),
                 project.native_profile()?.lock.as_ref()
             ));
@@ -199,28 +166,28 @@ mod tests {
                 dependencies.exact_url(pin.url.as_deref().unwrap(), false)?,
                 runtime
             );
-            assert!(
+            drop(
                 dependencies
                     .coordinate("net.neoforged:neoform-runtime:2.+:all", false)
-                    .is_err()
+                    .unwrap_err(),
             );
-            assert!(
+            drop(
                 dependencies
                     .coordinate("net.neoforged:neoform-runtime:2.0.19:all", true)
-                    .is_err()
+                    .unwrap_err(),
             );
-            assert!(
+            drop(
                 dependencies
                     .exact_url("https://unrecorded.invalid/tool.jar", false)
-                    .is_err()
+                    .unwrap_err(),
             );
             assert!(
                 dependencies
                     .verify_artifact_bytes(&runtime, b"wrong exact bytes", false)
                     .is_err()
             );
-            let supplement = super::super::nfrt_child_identity_supplement::NfrtChildIdentitySupplement::from_development(
-                std::sync::Arc::clone(&dependencies), false)?;
+            let supplement =
+                NfrtChildIdentitySupplement::from_development(Arc::clone(&dependencies), false)?;
             assert_eq!(supplement.receipt().source_lock_sha256, sha256(raw));
             assert_eq!(
                 supplement.receipt().original_request_catalog_identity,
@@ -231,50 +198,10 @@ mod tests {
                 format!("sfm:development-native-inputs/{target}@1")
             );
             assert!(!supplement.receipt().native_execution_enabled);
-            assert!(!supplement.source_requests(false)?.is_empty());
+            assert_ne!(supplement.source_requests(false)?.len(), 0);
             #[cfg(windows)]
-            {
-                let java = crate::jdk::ResolvedJava {
-                    executable: "synthetic-java-not-opened".into(),
-                    home: None,
-                    version_output: "fixture".to_owned(),
-                    major_version: u32::from(supplement.receipt().minimum_tool_jvm),
-                    selection: "fixture-no-runtime-attestation".to_owned(),
-                    pin_url: None,
-                    pin_sha512: None,
-                };
-                let export =
-                    crate::jar_build::nfrt_launch_contract::NfrtExportPlan::prepare_development(
-                        &owner,
-                        &dependencies,
-                        &supplement,
-                        &java,
-                        b"fixture-java-no-runtime-attestation",
-                        "development-six-target-proof",
-                        false,
-                    )?;
-                let declaration = export.declaration();
-                assert_eq!(declaration.environment, "dev");
-                assert_eq!(
-                    declaration.preparation_identity,
-                    owner.preparation_identity()?
-                );
-                assert_eq!(declaration.source_lock_sha256, sha256(raw));
-                assert_eq!(declaration.minecraft_version, minecraft);
-                assert_eq!(declaration.recipe_id, supplement.receipt().recipe_id);
-                assert!(!declaration.ordered_dependency_rows.is_empty());
-                for row in &declaration.ordered_dependency_rows {
-                    assert!(row.original_dependency_index.is_none());
-                    let request = dependencies.coordinate(&row.resolved_coordinate, false)?;
-                    assert_eq!(
-                        dependencies.artifact_pin(&request)?.hash.to_string(),
-                        row.artifact_hash
-                    );
-                }
-                assert!(!declaration.native_execution_enabled);
-                assert!(!declaration.os_filesystem_attested);
-            }
-            assert!(super::super::nfrt_child_identity_supplement::NfrtChildIdentitySupplement::from_development(dependencies, true).is_err());
+            assert_development_export(&owner, &dependencies, &supplement, raw, minecraft)?;
+            drop(NfrtChildIdentitySupplement::from_development(dependencies, true).unwrap_err());
             assert!(!project.project_root().join("build").exists());
         }
         assert_eq!(identities.len(), 6);
@@ -282,12 +209,59 @@ mod tests {
         Ok(())
     }
 
+    #[cfg(windows)]
+    fn assert_development_export(
+        owner: &DevelopmentNfrtSourceOwner<'_>,
+        dependencies: &Arc<DevelopmentNfrtDependencies>,
+        supplement: &NfrtChildIdentitySupplement,
+        raw: &[u8],
+        minecraft: &str,
+    ) -> Result<()> {
+        let java = ResolvedJava {
+            executable: "synthetic-java-not-opened".into(),
+            home: None,
+            version_output: "fixture".to_owned(),
+            major_version: u32::from(supplement.receipt().minimum_tool_jvm),
+            selection: "fixture-no-runtime-attestation".to_owned(),
+            pin_url: None,
+            pin_sha512: None,
+        };
+        let export = NfrtExportPlan::prepare_development(
+            owner,
+            dependencies,
+            supplement,
+            &java,
+            b"fixture-java-no-runtime-attestation",
+            "development-six-target-proof",
+            false,
+        )?;
+        let declaration = export.declaration();
+        assert_eq!(declaration.environment, "dev");
+        assert_eq!(
+            declaration.preparation_identity,
+            owner.preparation_identity()?
+        );
+        assert_eq!(declaration.source_lock_sha256, sha256(raw));
+        assert_eq!(declaration.minecraft_version, minecraft);
+        assert_eq!(declaration.recipe_id, supplement.receipt().recipe_id);
+        assert_ne!(declaration.ordered_dependency_rows.len(), 0);
+        for row in &declaration.ordered_dependency_rows {
+            assert!(row.original_dependency_index.is_none());
+            let request = dependencies.coordinate(&row.resolved_coordinate, false)?;
+            assert_eq!(
+                dependencies.artifact_pin(&request)?.hash.to_string(),
+                row.artifact_hash
+            );
+        }
+        assert!(!declaration.native_execution_enabled);
+        assert!(!declaration.os_filesystem_attested);
+        Ok(())
+    }
+
     #[test]
     fn captured_development_source_keeps_profile_identity_and_rejects_later_edits() -> Result<()> {
         let mut fixture = Fixture::new();
-        let raw = crate::source_projection::core_release_project_role_fixtures::projected_test_lock(
-            "1.20.2", 4,
-        );
+        let raw = projected_test_lock("1.20.2", 4);
         fixture.set_project_file_for(
             "1.20.2",
             "sfm-toolchain.lock.json",
@@ -323,9 +297,7 @@ mod tests {
     #[test]
     fn source_boundary_admits_neoforge_release_and_rejects_forge() -> Result<()> {
         let mut fixture = Fixture::new();
-        let raw = crate::source_projection::core_release_project_role_fixtures::projected_test_lock(
-            "1.20.2", 4,
-        );
+        let raw = projected_test_lock("1.20.2", 4);
         fixture.set_project_file_for(
             "1.20.2",
             "sfm-toolchain.lock.json",

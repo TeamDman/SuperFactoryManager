@@ -281,6 +281,7 @@ mod tests {
     use crate::branch_targets::WorktreeTarget;
     use crate::toolchain_lockfile_schema::read_current;
     use crate::toolchain_lockfile_schema::version::v4::ArtifactLockfileV4;
+    use std::fs;
 
     #[test]
     fn accept_preserves_v4_and_only_updates_selected_artifact_evidence() {
@@ -314,7 +315,7 @@ mod tests {
             .to_canonical_json()
             .expect("schema-v4 fixture with prior weak metadata");
         let lockfile_path = directory.path().join("sfm-toolchain.lock.json");
-        std::fs::write(&lockfile_path, &input).expect("lockfile fixture");
+        fs::write(&lockfile_path, &input).expect("lockfile fixture");
         let inventory = DependencyInventory {
             target: WorktreeTarget {
                 branch: BranchName::from("1.19.2"),
@@ -338,16 +339,16 @@ mod tests {
         let artifact_path = inventory
             .local_path(&component.derived_checks.cache_path)
             .expect("checked fixture inventory");
-        std::fs::create_dir_all(artifact_path.parent().expect("artifact parent"))
+        fs::create_dir_all(artifact_path.parent().expect("artifact parent"))
             .expect("cache fixture");
-        std::fs::write(&artifact_path, b"controlled artifact bytes").expect("artifact fixture");
+        fs::write(&artifact_path, b"controlled artifact bytes").expect("artifact fixture");
 
         let report = accept_artifact(&inventory, &args("cc-tweaked")).expect("accept artifact");
 
         let expected =
             ContentHash::from_bytes(b"controlled artifact bytes", ContentHashAlgorithm::Blake3);
         assert_eq!(report.new_hash, expected);
-        let written_input = std::fs::read_to_string(lockfile_path).expect("updated lockfile read");
+        let written_input = fs::read_to_string(lockfile_path).expect("updated lockfile read");
         let written = parse_document(&written_input)
             .expect("updated schema-v4 lockfile")
             .into_v4();

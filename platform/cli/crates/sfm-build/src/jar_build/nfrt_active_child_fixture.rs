@@ -1,5 +1,15 @@
 //! Private Rust test child; no SDK, Java, shell, or descendant process is started.
 
+#[cfg(test)]
+use std::env;
+#[cfg(test)]
+use std::io;
+#[cfg(test)]
+use std::path::Path;
+#[cfg(test)]
+use std::process;
+#[cfg(test)]
+use std::thread;
 use super::OwnedChild;
 use eyre::Result;
 use eyre::ensure;
@@ -36,7 +46,7 @@ impl ActiveChildFixture {
         let signals = tempfile::tempdir()?;
         let name = concat!(module_path!(), "::private_active_child_fixture");
         let selector = name.split_once("::").map_or(name, |(_, name)| name);
-        let mut command = Command::new(std::env::current_exe()?);
+        let mut command = Command::new(env::current_exe()?);
         command
             .args(["--exact", selector, "--nocapture"])
             .env(CHILD_ENV, signals.path())
@@ -65,7 +75,7 @@ impl ActiveChildFixture {
                 started.elapsed() < Duration::from_secs(10),
                 "fixture readiness timed out"
             );
-            std::thread::sleep(Duration::from_millis(10));
+            thread::sleep(Duration::from_millis(10));
         }
         ensure!(
             fs::read_to_string(ready)? == pid.to_string(),
@@ -162,7 +172,7 @@ fn process_identity(handle: &OwnedHandle) -> Result<(u32, u64, u64)> {
             &raw mut exited,
             &raw mut kernel,
             &raw mut user,
-        )?
+        )?;
     };
     // SAFETY: the same owned process handle is retained throughout this query.
     let pid = unsafe { GetProcessId(raw) };
@@ -173,13 +183,13 @@ fn process_identity(handle: &OwnedHandle) -> Result<(u32, u64, u64)> {
 
 #[test]
 fn private_active_child_fixture() -> Result<()> {
-    let Some(directory) = std::env::var_os(CHILD_ENV) else {
+    let Some(directory) = env::var_os(CHILD_ENV) else {
         return Ok(());
     };
-    let signals = std::path::Path::new(&directory);
-    let pid = std::process::id().to_string();
+    let signals = Path::new(&directory);
+    let pid = process::id().to_string();
     print!("{PIPE_MARKER}unterminated-host-frame");
-    std::io::stdout().flush()?;
+    io::stdout().flush()?;
     fs::write(signals.join("ready.tmp"), &pid)?;
     fs::rename(signals.join("ready.tmp"), signals.join("ready"))?;
     let started = Instant::now();
@@ -195,6 +205,6 @@ fn private_active_child_fixture() -> Result<()> {
             fs::write(signals.join("expired"), &pid)?;
             eyre::bail!("private active child exceeded its independent self-deadline");
         }
-        std::thread::sleep(Duration::from_millis(10));
+        thread::sleep(Duration::from_millis(10));
     }
 }

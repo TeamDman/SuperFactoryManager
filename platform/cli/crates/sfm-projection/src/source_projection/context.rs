@@ -53,7 +53,7 @@ mod tests {
         assert_eq!(fields.string("minecraft_version")?, "1.19.2");
         assert!(fields.boolean("targets.forge")?);
         assert!(!fields.boolean("features.touch_display")?);
-        assert!(fields.boolean("features.unregistered").is_err());
+        drop(fields.boolean("features.unregistered").unwrap_err());
         assert_eq!(
             fields.interpolate("@@sfm.projection.features.touch_display@@")?,
             "false"
@@ -70,11 +70,11 @@ mod tests {
             "{{ Java }} 4.34.0 labelgun\r\n"
         );
         context.mod_version = None;
-        assert!(
+        drop(
             context
                 .bindings()?
                 .interpolate("@@sfm.projection.mod_version@@")
-                .is_err()
+                .unwrap_err(),
         );
         Ok(())
     }

@@ -318,7 +318,7 @@ mod tests {
         let shared_candidate = inventory
             .local_path(Path::new("$sfm-cache/sources/platform/forge/1.19.2/tree"))
             .unwrap();
-        std::fs::create_dir_all(&shared_candidate).expect("separate shared candidate");
+        fs::create_dir_all(&shared_candidate).expect("separate shared candidate");
         let view = SourceProviderView::new(&inventory, &provider, 0);
         let historical = temporary
             .path()
@@ -326,18 +326,18 @@ mod tests {
             .join(relative);
         assert_eq!(view.tree_path().unwrap(), historical);
         assert_eq!(view.status().unwrap(), SourceStatus::Missing);
-        std::fs::create_dir_all(historical.parent().unwrap()).expect("pipeline source parent");
+        fs::create_dir_all(historical.parent().unwrap()).expect("pipeline source parent");
         let mut writer = ZipWriter::new(Cursor::new(Vec::new()));
         writer
             .start_file("src/Example.java", SimpleFileOptions::default())
             .unwrap();
         writer.write_all(b"class Example {}").unwrap();
         let source_jar = historical.with_extension("jar");
-        std::fs::write(&source_jar, writer.finish().unwrap().into_inner()).unwrap();
+        fs::write(&source_jar, writer.finish().unwrap().into_inner()).unwrap();
         assert_eq!(view.status().unwrap(), SourceStatus::Missing);
         extract_zip_atomically(&source_jar, &historical).unwrap();
         assert_eq!(view.status().unwrap(), SourceStatus::Acquired);
-        std::fs::write(historical.join("src/Example.java"), b"changed").unwrap();
+        fs::write(historical.join("src/Example.java"), b"changed").unwrap();
         assert_eq!(view.status().unwrap(), SourceStatus::Missing);
         assert!(
             view.unavailable_reason()
@@ -345,12 +345,12 @@ mod tests {
                 .unwrap()
                 .contains("differs")
         );
-        std::fs::write(historical.join("src/Example.java"), b"class Example {}").unwrap();
+        fs::write(historical.join("src/Example.java"), b"class Example {}").unwrap();
         assert_eq!(view.status().unwrap(), SourceStatus::Acquired);
-        std::fs::write(historical.join("src/extra.java"), b"extra").unwrap();
+        fs::write(historical.join("src/extra.java"), b"extra").unwrap();
         assert_eq!(view.status().unwrap(), SourceStatus::Missing);
-        std::fs::remove_file(historical.join("src/extra.java")).unwrap();
-        std::fs::remove_file(source_jar).unwrap();
+        fs::remove_file(historical.join("src/extra.java")).unwrap();
+        fs::remove_file(source_jar).unwrap();
         assert_eq!(view.status().unwrap(), SourceStatus::Missing);
     }
 
@@ -368,7 +368,7 @@ mod tests {
                 .path()
                 .join("cache/minecraft-toolchain/sources/platform/forge/1.19.2/fixture/combined-deobfuscated.filetree")
         );
-        std::fs::create_dir_all(tree.parent().unwrap()).unwrap();
+        fs::create_dir_all(tree.parent().unwrap()).unwrap();
         let mut writer = ZipWriter::new(Cursor::new(Vec::new()));
         writer
             .start_file("src/Example.java", SimpleFileOptions::default())
@@ -386,24 +386,24 @@ mod tests {
                 fingerprint: "fixture".to_owned(),
                 tree_cache_path: portable,
                 catalog_projection: Some("sfm-dev/mc-1.19.2".to_owned()),
-                source_jar_sha256: Some(crate::source_projection::provenance::sha256(&bytes)),
+                source_jar_sha256: Some(sha256(&bytes)),
                 source_payload_sha256: None,
                 source_binding_sha256: None,
             },
         });
         let view = SourceProviderView::new(&inventory, &provider, 0);
         assert_eq!(view.status().unwrap(), SourceStatus::Missing);
-        std::fs::write(&jar, &bytes).unwrap();
+        fs::write(&jar, &bytes).unwrap();
         assert_eq!(view.status().unwrap(), SourceStatus::Missing);
         extract_zip_atomically(&jar, &tree).unwrap();
         assert_eq!(view.status().unwrap(), SourceStatus::Acquired);
-        std::fs::write(tree.join("src/Example.java"), b"tampered").unwrap();
+        fs::write(tree.join("src/Example.java"), b"tampered").unwrap();
         assert_eq!(view.status().unwrap(), SourceStatus::Missing);
-        std::fs::write(tree.join("src/Example.java"), b"class Example {}").unwrap();
+        fs::write(tree.join("src/Example.java"), b"class Example {}").unwrap();
         assert_eq!(view.status().unwrap(), SourceStatus::Acquired);
-        std::fs::write(&jar, b"changed archive").unwrap();
+        fs::write(&jar, b"changed archive").unwrap();
         assert_eq!(view.status().unwrap(), SourceStatus::Missing);
-        std::fs::remove_file(&jar).unwrap();
+        fs::remove_file(&jar).unwrap();
         assert_eq!(view.status().unwrap(), SourceStatus::Missing);
     }
 
@@ -420,8 +420,8 @@ mod tests {
         let hash = ContentHash::from_bytes(&bytes, ContentHashAlgorithm::Blake3);
         let paths = SourceCacheLayout::maven("example:source:1.0:sources", hash);
         let archive = inventory.local_path(&paths.archive).unwrap();
-        std::fs::create_dir_all(archive.parent().unwrap()).unwrap();
-        std::fs::write(&archive, bytes).unwrap();
+        fs::create_dir_all(archive.parent().unwrap()).unwrap();
+        fs::write(&archive, bytes).unwrap();
         let tree = inventory.local_path(&paths.tree).unwrap();
         extract_zip_atomically(&archive, &tree).unwrap();
         let provider = SourceProviderV3::MavenSources(MavenSourceProviderV3 {
@@ -441,7 +441,7 @@ mod tests {
         });
         let view = SourceProviderView::new(&inventory, &provider, 0);
         assert_eq!(view.status().unwrap(), SourceStatus::Acquired);
-        std::fs::write(tree.join("src/Example.java"), b"class Example { altered }").unwrap();
+        fs::write(tree.join("src/Example.java"), b"class Example { altered }").unwrap();
         assert_eq!(view.status().unwrap(), SourceStatus::Missing);
         assert!(
             view.unavailable_reason()
@@ -491,14 +491,14 @@ mod tests {
         let SourceProviderV3::Git(provider) = &provider else {
             unreachable!()
         };
-        std::fs::create_dir_all(
+        fs::create_dir_all(
             inventory
                 .local_path(&provider.derived_checks.repository_cache_path)
                 .unwrap(),
         )
         .expect("repository cache");
         for root in view.searchable_roots().unwrap() {
-            std::fs::create_dir_all(root).expect("searchable root");
+            fs::create_dir_all(root).expect("searchable root");
         }
         assert_eq!(view.status().unwrap(), SourceStatus::Missing);
         assert!(
@@ -527,10 +527,10 @@ mod tests {
         });
         let view = SourceProviderView::new(&inventory, &provider, 0);
         let tree = view.tree_path().unwrap();
-        std::fs::create_dir_all(tree.join("src")).expect("source root");
+        fs::create_dir_all(tree.join("src")).expect("source root");
 
         assert_eq!(view.status().unwrap(), SourceStatus::Missing);
-        std::fs::write(tree.join(FINGERPRINT_FILE), "blake3:fixture").expect("completion marker");
+        fs::write(tree.join(FINGERPRINT_FILE), "blake3:fixture").expect("completion marker");
         assert_eq!(view.status().unwrap(), SourceStatus::Acquired);
     }
 

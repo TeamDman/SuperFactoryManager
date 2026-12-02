@@ -8,12 +8,8 @@ use sfm_core::duration_watchdog;
 #[cfg(test)]
 use sfm_core::git_fixture;
 use sfm_core::git_read;
-#[cfg(test)]
-use sfm_core::gradle_dot_properties_file_content;
 use sfm_core::mod_version;
 use sfm_core::paths;
-#[cfg(test)]
-use sfm_core::sfm_gradle_dot_properties_file_content;
 use sfm_core::sfm_template;
 use sfm_core::terminal_hyperlink;
 use sfm_core::terminal_output;

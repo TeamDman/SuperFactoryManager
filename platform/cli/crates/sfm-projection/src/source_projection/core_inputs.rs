@@ -1352,6 +1352,7 @@ fn validate_core_file_directives(
 #[cfg(test)]
 pub(super) mod tests {
     use super::*;
+    use std::iter;
     #[cfg(unix)]
     use std::os::unix::fs::symlink;
 
@@ -1547,11 +1548,11 @@ pub(super) mod tests {
             b"class Changed {}\n"
         );
         let other = Fixture::new();
-        assert!(snapshot.read(&other.core, path).is_err());
-        assert!(
+        drop(snapshot.read(&other.core, path).unwrap_err());
+        drop(
             CoreInputSnapshot::default()
                 .read(&fixture.core, "../escape")
-                .is_err()
+                .unwrap_err(),
         );
     }
 
@@ -1663,7 +1664,7 @@ pub(super) mod tests {
         changed
             .features
             .insert("unexpected_registry_change".into(), true);
-        assert!(selector.select(&changed).is_err());
+        drop(selector.select(&changed).unwrap_err());
     }
 
     #[test]
@@ -1709,7 +1710,7 @@ pub(super) mod tests {
                 .unwrap()
                 .contains_key(path)
         );
-        assert!(fixture.prepare(&context("1.19.2", true)).is_err());
+        drop(fixture.prepare(&context("1.19.2", true)).unwrap_err());
     }
 
     #[test]
@@ -1745,7 +1746,7 @@ pub(super) mod tests {
                 Cow::Borrowed(_)
             ));
             assert!(
-                std::str::from_utf8(&bytes["src/main/java/Version.java"])
+                from_utf8(&bytes["src/main/java/Version.java"])
                     .unwrap()
                     .contains(version)
             );
@@ -1813,7 +1814,7 @@ pub(super) mod tests {
                 assert_eq!(artifacts["disabled.txt"].output_bytes, b"feature off\n");
             }
             assert_eq!(artifacts.contains_key("src/test/java/Test.java"), enabled);
-            assert!(artifacts["gradle/empty.gradle"].output_bytes.is_empty());
+            assert_eq!(artifacts["gradle/empty.gradle"].output_bytes.len(), 0);
             assert_eq!(
                 artifacts["gradle/opaque.bin"].output_bytes,
                 b"{% if features.alpha %}\n\0raw"
@@ -1948,14 +1949,14 @@ pub(super) mod tests {
             b"{% project_file_path_if features.beta 'alternate.txt' %}\ndifferent",
             b"{% project_file_path_if features.alpha 'elsewhere.txt' %}\ndifferent",
         ] {
-            assert!(
+            drop(
                 render_core_input(
                     target,
                     &selection.inputs[target],
                     changed.to_vec(),
-                    &context
+                    &context,
                 )
-                .is_err()
+                .unwrap_err(),
             );
         }
         for template in [true, false] {
@@ -1964,7 +1965,7 @@ pub(super) mod tests {
                 input: "build/one.txt".into(),
                 template,
             };
-            assert!(render_core_input(target, &private, original.to_vec(), &context).is_err());
+            drop(render_core_input(target, &private, original.to_vec(), &context).unwrap_err());
         }
     }
 
@@ -1988,7 +1989,7 @@ pub(super) mod tests {
         fixture.write("src/main/java/Shared.java", source.as_bytes());
         fixture.write("bom.txt", source.as_bytes());
         let files = fixture.prepare(&context("1.19.2", true)).unwrap();
-        let java = std::str::from_utf8(&files["src/main/java/Shared.java"].output_bytes).unwrap();
+        let java = from_utf8(&files["src/main/java/Shared.java"].output_bytes).unwrap();
         assert!(java.starts_with("\u{feff}// GENERATED"));
         assert!(java.contains("class Enabled {}") && !java.contains("class Disabled {}"));
         assert_eq!(
@@ -2062,7 +2063,7 @@ pub(super) mod tests {
                 for index in path
                     .match_indices('/')
                     .map(|(index, _)| index)
-                    .chain(std::iter::once(path.len()))
+                    .chain(iter::once(path.len()))
                 {
                     let prefix = &path[..index];
                     if let Some(other) = prefixes.insert(prefix.to_ascii_lowercase(), prefix)
@@ -2176,7 +2177,7 @@ pub(super) mod tests {
         assert!(bad.validate().is_err());
         let mut wrong = context("1.19.2", false);
         wrong.targets.insert("mc_26_1_2".to_owned(), true);
-        assert!(select_core_inputs(&declared, &wrong, &CoreFileInventory::default()).is_err());
+        drop(select_core_inputs(&declared, &wrong, &CoreFileInventory::default()).unwrap_err());
     }
 
     #[test]
@@ -2185,17 +2186,18 @@ pub(super) mod tests {
         let initial = context("1.19.2", false);
         let inventory = discover_core_source_files(&fixture.core).unwrap();
         let selection = select_core_inputs(&fixture.metadata, &initial, &inventory).unwrap();
-        assert!(
-            collect_core_artifacts(&fixture.core, &selection, &context("1.19.2", true)).is_err()
+        drop(
+            collect_core_artifacts(&fixture.core, &selection, &context("1.19.2", true))
+                .unwrap_err(),
         );
         fs::remove_file(fixture.core.join("gradlew.bat")).unwrap();
-        assert!(fixture.prepare(&initial).is_err());
+        drop(fixture.prepare(&initial).unwrap_err());
         fixture.write("gradlew.bat", b"fixture\n");
         fixture.write("gradle.properties", b"minecraft_version=26.1.2\n");
-        assert!(fixture.prepare(&initial).is_err());
+        drop(fixture.prepare(&initial).unwrap_err());
         fixture.write("gradle.properties", b"minecraft_version=1.19.2\n");
         fixture.write("settings.gradle", b"rootProject.name = 'wrong-name'\n");
-        assert!(fixture.prepare(&initial).is_err());
+        drop(fixture.prepare(&initial).unwrap_err());
     }
 
     #[test]
@@ -2204,9 +2206,9 @@ pub(super) mod tests {
         let path = fixture.core.join("oversized.bin");
         let file = fs::File::create(&path).unwrap();
         file.set_len(MAX_CORE_FILE_BYTES + 1).unwrap();
-        assert!(read_selected_input(&fixture.core, "oversized.bin").is_err());
-        assert!(add_to_budget(MAX_CORE_PROJECTION_BYTES, 1).is_err());
-        assert!(add_to_budget(u64::MAX, 1).is_err());
+        drop(read_selected_input(&fixture.core, "oversized.bin").unwrap_err());
+        drop(add_to_budget(MAX_CORE_PROJECTION_BYTES, 1).unwrap_err());
+        drop(add_to_budget(u64::MAX, 1).unwrap_err());
         assert_eq!(
             add_to_budget(MAX_CORE_PROJECTION_BYTES - 1, 1).unwrap(),
             MAX_CORE_PROJECTION_BYTES

@@ -1209,7 +1209,12 @@ fn collect_syntax_type_names(file: &JavaSyntaxFile, node: Node<'_>, names: &mut 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::java_analysis::JavaAnalysisScenarioFixture;
     use crate::java_analysis::JavaClasspathMode;
+    use crate::java_analysis::with_java_analysis_scenario_fixture;
+    use crate::paths::CacheHome;
+    use crate::source_projection::core_release_project_role_fixtures::projected_test_lock;
+    use crate::toolchain_lockfile_schema;
     use std::io::Cursor;
     use zip::ZipWriter;
     use zip::write::SimpleFileOptions;
@@ -1219,18 +1224,18 @@ mod tests {
         let temporary = tempfile::tempdir().unwrap();
         let tree = temporary.path().join("jdk");
         let source = tree.join("java.base/java/lang/Object.java");
-        std::fs::create_dir_all(source.parent().unwrap()).unwrap();
-        std::fs::write(source, "package java.lang; public class Object {}").unwrap();
-        crate::java_analysis::with_java_analysis_scenario_fixture(
-            crate::java_analysis::JavaAnalysisScenarioFixture {
+        fs::create_dir_all(source.parent().unwrap()).unwrap();
+        fs::write(source, "package java.lang; public class Object {}").unwrap();
+        with_java_analysis_scenario_fixture(
+            JavaAnalysisScenarioFixture {
                 jdk_source_tree: tree,
-                cache_home: crate::paths::CacheHome(temporary.path().join("cache")),
+                cache_home: CacheHome(temporary.path().join("cache")),
                 decompiler_runtime_identity: "fixture".to_owned(),
             },
             || {
                 // No project lockfile or installed JDK is needed in this scope.
                 let domain = JdkSourceDomain::resolve_generated_project(
-                    &Default::default(),
+                    &MinecraftToolchainEnvironment::default(),
                     "17",
                     &temporary.path().join("missing-project"),
                     &temporary.path().join("missing-sdk-cache"),
@@ -1238,7 +1243,7 @@ mod tests {
                     None,
                 )
                 .unwrap();
-                assert!(!domain.source_entries("java.lang.Object").is_empty());
+                assert_ne!(domain.source_entries("java.lang.Object").len(), 0);
                 assert!(!temporary.path().join("cache").exists());
                 assert!(!temporary.path().join("missing-sdk-cache").exists());
                 assert!(!temporary.path().join("missing-source-cache").exists());
@@ -1274,8 +1279,8 @@ mod tests {
             .join("java")
             .join("lang")
             .join("String.java");
-        std::fs::create_dir_all(source.parent().expect("source parent")).expect("source parent");
-        std::fs::write(&source, "package java.lang; public final class String {}\n")
+        fs::create_dir_all(source.parent().expect("source parent")).expect("source parent");
+        fs::write(&source, "package java.lang; public final class String {}\n")
             .expect("JDK source");
         let state =
             JdkSourceDomainState::ready_from_tree("17", temporary.path()).expect("JDK domain");
@@ -1294,15 +1299,8 @@ mod tests {
     }
 
     fn unpinned_v4_lockfile(target: &str) -> String {
-        let raw = std::str::from_utf8(
-            crate::source_projection::core_release_project_role_fixtures::projected_test_lock(
-                target, 4,
-            ),
-        )
-        .unwrap();
-        let mut lock = crate::toolchain_lockfile_schema::parse_document(raw)
-            .expect("schema-4 lockfile")
-            .into_v4();
+        let raw = str::from_utf8(projected_test_lock(target, 4)).unwrap();
+        let mut lock = parse_document(raw).expect("schema-4 lockfile").into_v4();
         lock.jdk_pins = None;
         lock.to_canonical_json().expect("unpinned v4 lockfile")
     }
@@ -1316,14 +1314,13 @@ mod tests {
     fn generated_v3_lockfile_is_rejected_by_project_jdk_lock_reader() {
         let temporary = tempfile::tempdir().expect("temporary generated project");
         let project_root = temporary.path().join("generated-project");
-        std::fs::create_dir_all(&project_root).expect("project root");
-        let v3 = crate::toolchain_lockfile_schema::read_current(include_str!(
+        fs::create_dir_all(&project_root).expect("project root");
+        let v3 = toolchain_lockfile_schema::read_current(include_str!(
             "../../../../tests/fixtures/sample-v4-sfm-toolchain.lock.json"
         ))
         .expect("checked-in lockfile's v3 dependency view");
         let encoded = facet_json::to_string(&v3).expect("v3 lockfile JSON");
-        std::fs::write(project_root.join("sfm-toolchain.lock.json"), encoded)
-            .expect("project lockfile");
+        fs::write(project_root.join("sfm-toolchain.lock.json"), encoded).expect("project lockfile");
         assert!(super::ProjectJdkLock::read(&project_root).is_err());
     }
 
@@ -1331,9 +1328,9 @@ mod tests {
         let temporary = tempfile::tempdir().expect("temporary generated project");
         let project_root = temporary.path().join("generated-project");
         let selected_home = temporary.path().join("selected-jdk");
-        std::fs::create_dir_all(&project_root).expect("project root");
-        std::fs::create_dir_all(selected_home.join("lib")).expect("selected JDK lib");
-        std::fs::write(project_root.join("sfm-toolchain.lock.json"), lockfile)
+        fs::create_dir_all(&project_root).expect("project root");
+        fs::create_dir_all(selected_home.join("lib")).expect("selected JDK lib");
+        fs::write(project_root.join("sfm-toolchain.lock.json"), lockfile)
             .expect("project lockfile");
         write_string_source_zip(&selected_home);
 
@@ -1349,7 +1346,7 @@ mod tests {
                 assert_eq!(major, 21);
                 assert!(explicit_home.is_none());
                 // The provider identity must use the same bytes that selected the JDK.
-                std::fs::remove_file(selected_root.join("sfm-toolchain.lock.json"))?;
+                fs::remove_file(selected_root.join("sfm-toolchain.lock.json"))?;
                 Ok(ResolvedJava {
                     executable: selected_home.join("bin/java"),
                     home: Some(selected_home.clone()),
@@ -1371,9 +1368,9 @@ mod tests {
         let temporary = tempfile::tempdir().expect("temporary generated project");
         let project_root = temporary.path().join("generated-project");
         let selected_home = temporary.path().join("selected-jdk");
-        std::fs::create_dir_all(&project_root).expect("project root");
-        std::fs::create_dir_all(&selected_home).expect("selected JDK home");
-        std::fs::write(
+        fs::create_dir_all(&project_root).expect("project root");
+        fs::create_dir_all(&selected_home).expect("selected JDK home");
+        fs::write(
             project_root.join("sfm-toolchain.lock.json"),
             unpinned_v4_lockfile("1.21.0"),
         )
@@ -1407,9 +1404,9 @@ mod tests {
         let temporary = tempfile::tempdir().expect("temporary generated project");
         let project_root = temporary.path().join("generated-project");
         let selected_home = temporary.path().join("selected-jdk");
-        std::fs::create_dir_all(&project_root).expect("project root");
-        std::fs::create_dir_all(selected_home.join("lib")).expect("selected JDK lib");
-        std::fs::write(
+        fs::create_dir_all(&project_root).expect("project root");
+        fs::create_dir_all(selected_home.join("lib")).expect("selected JDK lib");
+        fs::write(
             project_root.join("sfm-toolchain.lock.json"),
             include_str!("../../../../tests/fixtures/sample-v4-sfm-toolchain.lock.json"),
         )
@@ -1448,8 +1445,8 @@ mod tests {
         let temporary = tempfile::tempdir().expect("temporary generated project");
         let project_root = temporary.path().join("generated-project");
         let selected_home = temporary.path().join("wrong-major-jdk");
-        std::fs::create_dir_all(&project_root).expect("project root");
-        std::fs::write(
+        fs::create_dir_all(&project_root).expect("project root");
+        fs::write(
             project_root.join("sfm-toolchain.lock.json"),
             include_str!("../../../../tests/fixtures/sample-v4-sfm-toolchain.lock.json"),
         )
@@ -1494,7 +1491,7 @@ mod tests {
         source_zip
             .write_all(b"package java.lang; public final class String {}")
             .expect("JDK source ZIP content");
-        std::fs::write(
+        fs::write(
             selected_home.join("lib/src.zip"),
             source_zip.finish().expect("JDK source ZIP").into_inner(),
         )
@@ -1524,20 +1521,20 @@ mod tests {
         let state_dir = minecraft_dir.join("build/sfm-toolchain/state");
         let selected_home = temporary.path().join("selected-jdk");
         let ambient_same_major_home = temporary.path().join("ambient-jdk");
-        std::fs::create_dir_all(selected_home.join("lib")).expect("selected JDK lib");
-        std::fs::create_dir_all(ambient_same_major_home.join("lib")).expect("ambient JDK lib");
-        std::fs::create_dir_all(&state_dir).expect("branch state");
-        std::fs::write(
+        fs::create_dir_all(selected_home.join("lib")).expect("selected JDK lib");
+        fs::create_dir_all(ambient_same_major_home.join("lib")).expect("ambient JDK lib");
+        fs::create_dir_all(&state_dir).expect("branch state");
+        fs::write(
             minecraft_dir.join("sfm-toolchain.lock.json"),
             "{\"schema_version\":4}",
         )
         .expect("branch lockfile");
-        std::fs::write(
+        fs::write(
             selected_home.join("lib/src.zip"),
             b"selected source archive v1",
         )
         .expect("selected source archive");
-        std::fs::write(
+        fs::write(
             ambient_same_major_home.join("lib/src.zip"),
             b"ambient source archive v1",
         )
@@ -1583,7 +1580,7 @@ mod tests {
             java_release: 17,
         };
         let encoded = facet_json::to_string(&plan).expect("branch plan JSON");
-        std::fs::write(
+        fs::write(
             minecraft_dir.join("build/sfm-toolchain/state/last-plan.json"),
             encoded,
         )

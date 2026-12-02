@@ -62,6 +62,6 @@ mod tests {
         );
 
         show.dimension = "Overworld".to_owned();
-        assert!(show.action_tokens().is_err());
+        drop(show.action_tokens().unwrap_err());
     }
 }

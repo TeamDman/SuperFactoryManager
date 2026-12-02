@@ -959,7 +959,7 @@ fn recipe_basis(
     java_release: u32,
     mapping_channel: Option<&str>,
     mapping_version: Option<&str>,
-) -> Result<()> {
+) {
     append(hash, b"sfm:forge-producer-format@1");
     append(hash, kind.as_bytes());
     append(hash, env::consts::OS.as_bytes());
@@ -975,7 +975,6 @@ fn recipe_basis(
         append(hash, &[u8::from(value.is_some())]);
         append(hash, value.unwrap_or_default().as_bytes());
     }
-    Ok(())
 }
 
 fn append(hash: &mut Sha256, bytes: &[u8]) {

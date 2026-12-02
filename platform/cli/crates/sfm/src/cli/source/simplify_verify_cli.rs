@@ -447,6 +447,8 @@ fn oracle_location(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::git_fixture;
+    use crate::gradle_dot_properties_file_content::test_content;
     use std::fs;
 
     const FILE: &str = "src/main/java/A.java";
@@ -474,7 +476,7 @@ mod tests {
             );
             assert_eq!(status.is_verified(), verified);
         }
-        assert!(facet_json::from_str::<VerificationStatus>("\"unknown\"").is_err());
+        facet_json::from_str::<VerificationStatus>("\"unknown\"").unwrap_err();
     }
 
     #[test]
@@ -521,46 +523,7 @@ mod tests {
     fn pinned_projection_verifies_memory_ignores_disk_and_rejects_changes() {
         let temp = tempfile::tempdir().unwrap();
         let root = temp.path();
-        let legacy_features = "platform/minecraft/feature-definitions.json";
-        write(root, legacy_features, b"{}");
-        write(
-            root,
-            CATALOG_PATH,
-            br#"{"schema_version":1,"features":{},"projections":{"a":{"minecraft_version":"1.19.2","mod_version":"4.34.0","environment":"release","features":[]}}}"#,
-        );
-        write(root, &format!("{CORE_ROOT}/{FILE}"), b"class A {\n}\n");
-        let catalog = CoreCatalog::load(root, root).unwrap();
-        let prefix = catalog
-            .catalog
-            .project_dir("a")
-            .unwrap()
-            .to_string_lossy()
-            .replace('\\', "/");
-        write(root, &format!("{prefix}/{FILE}"), b"class A {}\n");
-        write(root, &format!("platform/minecraft/{FILE}"), b"class A {}\n");
-        crate::git_fixture::init(root);
-        let catalog_before = fs::read(root.join(CATALOG_PATH)).unwrap();
-        write(
-            root,
-            CATALOG_PATH,
-            br#"{"a":{"minecraft_version":"1.19.2","environment":"release","features":[]}}"#,
-        );
-        let properties = crate::gradle_dot_properties_file_content::test_content(
-            "mod_id=sfm\nmod_version=4.34.0\nminecraft_version=1.19.2\n",
-        );
-        write(
-            root,
-            &format!("{prefix}/gradle.properties"),
-            properties.as_bytes(),
-        );
-        crate::git_fixture::stage(root, ".");
-        crate::git_fixture::commit(root, "baseline before catalog mod_version");
-        let prior_commit = crate::git_fixture::head(root);
-        write(root, CATALOG_PATH, &catalog_before);
-        fs::remove_file(root.join(legacy_features)).unwrap();
-        crate::git_fixture::stage(root, ".");
-        crate::git_fixture::commit(root, "baseline");
-        let commit = crate::git_fixture::head(root);
+        let (prior_commit, commit, prefix) = write_pinned_projection_fixture(root);
         let mut args = SimplifyVerifyArgs {
             repo_root: root.to_owned(),
             file: FILE.into(),
@@ -604,8 +567,8 @@ mod tests {
             ComparisonClassification::WhitespaceOnly
         );
         write(root, &format!("{prefix}/{FILE}"), b"class ChangedDisk {}\n");
-        crate::git_fixture::stage(root, ".");
-        crate::git_fixture::commit(root, "move HEAD");
+        git_fixture::stage(root, ".");
+        git_fixture::commit(root, "move HEAD");
         assert!(
             verify(&args, &CancellationToken::new(), root)
                 .unwrap()
@@ -633,9 +596,13 @@ mod tests {
             1
         );
         write(root, &format!("{CORE_ROOT}/{FILE}"), b"class A {\n}\n");
+        assert_historical_projection_oracle(root, &commit, args);
+    }
+
+    fn assert_historical_projection_oracle(root: &Path, commit: &str, args: SimplifyVerifyArgs) {
         // The same pinned source is usable through historical binding mode.
         let reader = OracleGitRepository::open(root).unwrap();
-        let tree = reader.resolve_commit(&commit).unwrap().tree;
+        let tree = reader.resolve_commit(commit).unwrap().tree;
         let inventory = sha256(b"fixture");
         let catalog = format!(
             r#"{{"schema_version":1,"features":{{}},"projections":{{"a":{{"minecraft_version":"1.19.2","mod_version":"4.34.0","environment":"release","features":[],"oracle":{{"reference":"refs/heads/main","commit":"{commit}","tree":"{tree}","source_prefix":"platform/minecraft","expected_files":1,"inventory_identity":"{inventory}"}}}}}}}}"#
@@ -673,6 +640,48 @@ class Missing {}",
         let report = verify(&historical, &CancellationToken::new(), root).unwrap();
         assert!(report.all_oracles_verified);
         assert_eq!(report.inputs[0].status, VerificationStatus::VerifiedAbsent);
+    }
+
+    fn write_pinned_projection_fixture(root: &Path) -> (String, String, String) {
+        let legacy_features = "platform/minecraft/feature-definitions.json";
+        write(root, legacy_features, b"{}");
+        write(
+            root,
+            CATALOG_PATH,
+            br#"{"schema_version":1,"features":{},"projections":{"a":{"minecraft_version":"1.19.2","mod_version":"4.34.0","environment":"release","features":[]}}}"#,
+        );
+        write(root, &format!("{CORE_ROOT}/{FILE}"), b"class A {\n}\n");
+        let catalog = CoreCatalog::load(root, root).unwrap();
+        let prefix = catalog
+            .catalog
+            .project_dir("a")
+            .unwrap()
+            .to_string_lossy()
+            .replace('\\', "/");
+        write(root, &format!("{prefix}/{FILE}"), b"class A {}\n");
+        write(root, &format!("platform/minecraft/{FILE}"), b"class A {}\n");
+        git_fixture::init(root);
+        let catalog_before = fs::read(root.join(CATALOG_PATH)).unwrap();
+        write(
+            root,
+            CATALOG_PATH,
+            br#"{"a":{"minecraft_version":"1.19.2","environment":"release","features":[]}}"#,
+        );
+        let properties = test_content("mod_id=sfm\nmod_version=4.34.0\nminecraft_version=1.19.2\n");
+        write(
+            root,
+            &format!("{prefix}/gradle.properties"),
+            properties.as_bytes(),
+        );
+        git_fixture::stage(root, ".");
+        git_fixture::commit(root, "baseline before catalog mod_version");
+        let prior_commit = git_fixture::head(root);
+        write(root, CATALOG_PATH, &catalog_before);
+        fs::remove_file(root.join(legacy_features)).unwrap();
+        git_fixture::stage(root, ".");
+        git_fixture::commit(root, "baseline");
+        let commit = git_fixture::head(root);
+        (prior_commit, commit, prefix)
     }
 
     #[test]

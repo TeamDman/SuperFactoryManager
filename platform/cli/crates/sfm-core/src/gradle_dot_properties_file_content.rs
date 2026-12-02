@@ -180,7 +180,7 @@ mod tests {
         let description = ModDescription::parse("First \"quoted\" line\n日本語 and 'apostrophes'")?;
         let wire = facet_json::to_string(&description)?;
         assert_eq!(facet_json::from_str::<ModDescription>(&wire)?, description);
-        assert!(facet_json::from_str::<ModId>(r#""INVALID""#).is_err());
+        facet_json::from_str::<ModId>(r#""INVALID""#).unwrap_err();
         let version = ModVersion::parse("4.35.0-dev.1+build.7")?;
         let wire = facet_json::to_string(&version)?;
         assert_eq!(facet_json::from_str::<ModVersion>(&wire)?, version);

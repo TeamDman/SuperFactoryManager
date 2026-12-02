@@ -46,6 +46,7 @@ impl Drop for NfrtProducerSlot<'_> {
 mod tests {
     use super::*;
     use std::sync::mpsc;
+    use std::thread;
 
     #[test]
     fn cold_producer_waits_for_either_slot_to_be_released() -> Result<()> {
@@ -53,7 +54,7 @@ mod tests {
         let token = CancellationToken::new();
         let first = slots.acquire(&token)?;
         let _second = slots.acquire(&token)?;
-        std::thread::scope(|scope| -> Result<()> {
+        thread::scope(|scope| -> Result<()> {
             let (acquired, messages) = mpsc::channel();
             let slots = &slots;
             let token = &token;
@@ -79,7 +80,7 @@ mod tests {
         let first = slots.acquire(&token)?;
         let _second = slots.acquire(&token)?;
         let waiter = token.child_token();
-        std::thread::scope(|scope| -> Result<()> {
+        thread::scope(|scope| -> Result<()> {
             let (finished, messages) = mpsc::channel();
             let (started, ready) = mpsc::channel();
             let slots = &slots;

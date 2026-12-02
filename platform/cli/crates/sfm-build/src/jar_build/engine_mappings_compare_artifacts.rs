@@ -1,3 +1,5 @@
+#[cfg(test)]
+use crate::jar_build::JavaTrustConfig;
 #[path = "source_build_checkout.rs"]
 mod source_build_checkout;
 #[cfg(test)]
@@ -2010,8 +2012,8 @@ fn protected_vox_gradle_dispatch_refuses_before_checkout_or_sdk_effects() -> eyr
             output_path: PathBuf::from("java/target/teamy-vox-java-0.10.0-rc.7.jar"),
         };
         let error = materialize_source_build(
-            &Default::default(),
-            &Default::default(),
+            &MinecraftToolchainEnvironment::default(),
+            &JavaTrustConfig::default(),
             &cancellation,
             SourceBuildCheckout {
                 remote_url: super::vox_producer_contract::REMOTE,

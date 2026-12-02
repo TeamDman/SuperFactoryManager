@@ -95,7 +95,7 @@ mod immutable_catalog_tests {
             "{error}"
         );
         assert!(!cache.exists());
-        assert!(
+        drop(
             Resolver::new(
                 cache,
                 Vec::new(),
@@ -104,10 +104,10 @@ mod immutable_catalog_tests {
                 Vec::new(),
                 None,
                 None,
-                CancellationToken::new()
+                CancellationToken::new(),
             )?
             .require_immutable_catalog()
-            .is_err()
+            .unwrap_err(),
         );
         Ok(())
     }
@@ -1598,7 +1598,10 @@ include!("resolve_pom_metadata.rs");
 #[cfg(test)]
 mod producer_native_tests {
     use super::*;
+    use crate::jar_build::source_build_receipt;
+    use crate::jar_build::source_build_receipt::RECEIPT_KEY;
     use crate::jar_build::source_build_receipt::test_fixtures::resolver_fixture;
+    use std::env;
 
     #[test]
     fn source_build_remote_spelling_reuses_the_managed_repository() -> eyre::Result<()> {
@@ -1630,7 +1633,7 @@ mod producer_native_tests {
     ) -> eyre::Result<Resolver> {
         let lock = ArtifactLockfile {
             neoform: None,
-            schema_version: crate::toolchain_lockfile_schema::ENGINE_SCHEMA_VERSION,
+            schema_version: toolchain_lockfile_schema::ENGINE_SCHEMA_VERSION,
             minecraft_version: "26.1.2".into(),
             maven_cache_dir: "$sfm-cache/maven".into(),
             allow_local_artifact_cache: false,
@@ -1708,9 +1711,7 @@ mod producer_native_tests {
     -> eyre::Result<()> {
         for case in 0..8 {
             let (root, path, mut entry) = resolver_fixture();
-            let pin = entry.source_build.as_ref().unwrap().environment
-                [crate::jar_build::source_build_receipt::RECEIPT_KEY]
-                .clone();
+            let pin = entry.source_build.as_ref().unwrap().environment[RECEIPT_KEY].clone();
             let receipt = root.path().join(format!("producer-receipts/{pin}.json"));
             match case {
                 0 => {
@@ -1719,19 +1720,19 @@ mod producer_native_tests {
                         .as_mut()
                         .unwrap()
                         .environment
-                        .remove(crate::jar_build::source_build_receipt::RECEIPT_KEY);
+                        .remove(RECEIPT_KEY);
                 }
                 1 => fs::remove_file(&receipt)?,
                 2 => fs::write(&receipt, b"{}")?,
                 3 => entry.source_git.as_mut().unwrap().commit = "c".repeat(40),
                 4 => {
                     entry.source_git.as_mut().unwrap().remote_url =
-                        Some("https://example.invalid/other".into())
+                        Some("https://example.invalid/other".into());
                 }
                 5 => fs::write(&path, b"tampered output")?,
                 6 => {
                     entry.source_build.as_mut().unwrap().build_system =
-                        SourceBuildSystem::CargoCommand
+                        SourceBuildSystem::CargoCommand;
                 }
                 _ => entry.cache_path = "$sfm-cache/../outside.jar".into(),
             }
@@ -1773,30 +1774,30 @@ mod producer_native_tests {
             .as_mut()
             .unwrap()
             .environment
-            .remove(crate::jar_build::source_build_receipt::RECEIPT_KEY);
+            .remove(RECEIPT_KEY);
         let resolved = resolver(root.path(), entry, false, false)?;
-        assert!(
+        drop(
             resolved
                 .cached_artifact_plan(
                     &ArtifactId::from("direct"),
                     &coordinate,
                     path.clone(),
                     &ArtifactPurpose::from("direct"),
-                    hash
+                    hash,
                 )
-                .is_err()
+                .unwrap_err(),
         );
         assert!(read_artifact_provenance(&path)?.is_none());
         let (root, path, entry) = resolver_fixture();
         let resolved = resolver(root.path(), entry, true, false)?;
-        assert!(
+        drop(
             resolved
                 .resolve_artifact(
                     ArtifactId::from("refresh"),
                     &coordinate,
-                    ArtifactPurpose::from("refresh")
+                    ArtifactPurpose::from("refresh"),
                 )
-                .is_err()
+                .unwrap_err(),
         );
         assert!(read_artifact_provenance(&path)?.is_none());
         Ok(())
@@ -1805,9 +1806,9 @@ mod producer_native_tests {
     #[test]
     #[ignore = "requires the retained local fresh producer outputs; run explicitly with SFM_PRODUCER_REAL_FIXTURE"]
     fn producer_native_real_completed_main_and_api_receipts() -> eyre::Result<()> {
-        let root = PathBuf::from(std::env::var("SFM_PRODUCER_REAL_FIXTURE")?);
+        let root = PathBuf::from(env::var("SFM_PRODUCER_REAL_FIXTURE")?);
         let raw = fs::read_to_string(root.join("canonical-lock.json"))?;
-        let current = crate::toolchain_lockfile_schema::read_current(&raw)?;
+        let current = toolchain_lockfile_schema::read_current(&raw)?;
         let lock = super::super::project_current_lockfile_for_audit(current, "26.1.2");
         let resolved = Resolver::new(
             root.join("minecraft-toolchain/maven"),
@@ -1835,7 +1836,7 @@ mod producer_native_tests {
                     .contains("producer-outputs")
             );
             assert!(
-                crate::jar_build::source_build_receipt::verify(
+                source_build_receipt::verify(
                     root.join("minecraft-toolchain").as_path(),
                     &plan.cache_path,
                     Some(notation),

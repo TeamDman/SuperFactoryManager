@@ -49,7 +49,7 @@ mod tests {
 
     #[test]
     fn witness_is_zero_sized_and_round_trips_through_generic_metadata() -> Result<()> {
-        assert_eq!(std::mem::size_of::<SfmModAuthors>(), 0);
+        assert_eq!(size_of::<SfmModAuthors>(), 0);
         let value: Result<ModAuthors> = SfmModAuthors.try_into();
         let value = value?;
         assert_eq!(value.as_slice()[0].as_str(), SfmModAuthors::VALUE);
@@ -73,8 +73,8 @@ mod tests {
                 .map(GitHubUsername::parse)
                 .collect::<Result<Vec<_>>>()?;
             let value = ModAuthors::new(authors)?;
-            assert!(SfmModAuthors::try_from(&value).is_err());
-            assert!(SfmModAuthors::try_from(value).is_err());
+            drop(SfmModAuthors::try_from(&value).unwrap_err());
+            drop(SfmModAuthors::try_from(value).unwrap_err());
         }
         Ok(())
     }

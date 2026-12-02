@@ -2,6 +2,8 @@ use super::ArtifactLock;
 use super::ArtifactLockWaitPolicy;
 use super::ArtifactReadLock;
 use crate::cancellation::CancellationToken;
+use std::fs;
+use std::io;
 use std::sync::Arc;
 use std::sync::Barrier;
 use std::thread;
@@ -20,12 +22,12 @@ fn published_reader_never_creates_a_missing_lock_and_excludes_writers() -> eyre:
     let path = dir.path().join("recipe.lock");
     assert!(ArtifactReadLock::acquire_existing(&path, "read".into(), &cancel)?.is_none());
     assert!(!path.exists());
-    std::fs::write(&path, b"previous publication")?;
+    fs::write(&path, b"previous publication")?;
     let guard = ArtifactReadLock::acquire_existing(&path, "read".into(), &cancel)?
         .expect("published recipe");
     assert!(ArtifactLock::try_acquire(&path, "writer")?.is_none());
     drop(guard);
-    assert_eq!(std::fs::read(&path)?, b"previous publication");
+    assert_eq!(fs::read(&path)?, b"previous publication");
     Ok(())
 }
 
@@ -63,7 +65,7 @@ fn try_acquire_returns_none_while_lock_is_held() {
 fn stale_lock_file_without_os_lock_does_not_block() {
     let dir = temp_test_dir("stale");
     let lock_path = dir.path().join("artifact.jar.lock");
-    std::fs::write(&lock_path, "left behind by a crashed process").expect("write stale file");
+    fs::write(&lock_path, "left behind by a crashed process").expect("write stale file");
 
     let lock = ArtifactLock::try_acquire(&lock_path, "artifact.jar")
         .expect("try lock should not fail")
@@ -146,9 +148,9 @@ fn distinct_worktree_outputs_share_only_the_exact_artifact_lock() {
         let overlap = Arc::clone(&overlap);
         let release = Arc::clone(&release);
         targets.push(thread::spawn(move || {
-            std::fs::create_dir_all(local_cache.join(".locks")).expect("local cache tree");
+            fs::create_dir_all(local_cache.join(".locks")).expect("local cache tree");
             let local_build_lock = local_cache.join(".locks").join("build-cache.lock");
-            std::fs::write(&local_build_lock, name).expect("local build marker");
+            fs::write(&local_build_lock, name).expect("local build marker");
             let shared_read = ArtifactReadLock::acquire(&shared_lock_path, "artifact.jar")
                 .expect("shared artifact reader");
             overlap.wait();
@@ -211,7 +213,7 @@ fn transient_windows_open_sharing_violation_is_retried() {
 
     let dir = temp_test_dir("windows-open-sharing-race");
     let lock_path = dir.path().join("artifact.jar.lock");
-    std::fs::write(&lock_path, []).expect("seed lock file");
+    fs::write(&lock_path, []).expect("seed lock file");
     let denying_handle = OpenOptions::new()
         .read(true)
         .write(true)
@@ -250,7 +252,7 @@ fn terminal_open_error_reports_path_and_os_error() {
 
     let dir = temp_test_dir("windows-open-error-detail");
     let lock_path = dir.path().join("artifact.jar.lock");
-    std::fs::write(&lock_path, []).expect("seed lock file");
+    fs::write(&lock_path, []).expect("seed lock file");
     let _denying_handle = OpenOptions::new()
         .read(true)
         .write(true)
@@ -278,22 +280,22 @@ fn terminal_open_error_reports_path_and_os_error() {
 fn open_failure_classification_distinguishes_access_races_from_terminal_paths() {
     let dir = temp_test_dir("windows-open-retry-classification");
     let lock_path = dir.path().join("artifact.jar.lock");
-    std::fs::write(&lock_path, []).expect("persisted lock file");
+    fs::write(&lock_path, []).expect("persisted lock file");
     let absent_lock_path = dir.path().join("new-artifact.jar.lock");
     let directory_path = dir.path().join("lock-directory");
-    std::fs::create_dir(&directory_path).expect("lock directory fixture");
+    fs::create_dir(&directory_path).expect("lock directory fixture");
     let readonly_path = dir.path().join("readonly.jar.lock");
-    std::fs::write(&readonly_path, []).expect("readonly fixture");
-    let mut readonly_permissions = std::fs::metadata(&readonly_path)
+    fs::write(&readonly_path, []).expect("readonly fixture");
+    let mut readonly_permissions = fs::metadata(&readonly_path)
         .expect("readonly metadata")
         .permissions();
     readonly_permissions.set_readonly(true);
-    std::fs::set_permissions(&readonly_path, readonly_permissions).expect("set readonly");
+    fs::set_permissions(&readonly_path, readonly_permissions).expect("set readonly");
     let policy_wait = Duration::from_mins(15);
-    let access_denied = std::io::Error::from_raw_os_error(5);
-    let sharing_violation = std::io::Error::from_raw_os_error(32);
-    let invalid_path = std::io::Error::from_raw_os_error(123);
-    let disk_full = std::io::Error::from_raw_os_error(112);
+    let access_denied = io::Error::from_raw_os_error(5);
+    let sharing_violation = io::Error::from_raw_os_error(32);
+    let invalid_path = io::Error::from_raw_os_error(123);
+    let disk_full = io::Error::from_raw_os_error(112);
 
     assert_eq!(
         super::artifact_lock::open_retry_budget(&lock_path, &access_denied, policy_wait),
@@ -324,11 +326,11 @@ fn open_failure_classification_distinguishes_access_races_from_terminal_paths() 
         None
     );
 
-    let mut writable_permissions = std::fs::metadata(&readonly_path)
+    let mut writable_permissions = fs::metadata(&readonly_path)
         .expect("readonly metadata")
         .permissions();
     writable_permissions.set_readonly(false);
-    std::fs::set_permissions(&readonly_path, writable_permissions).expect("restore writable");
+    fs::set_permissions(&readonly_path, writable_permissions).expect("restore writable");
 }
 
 #[cfg(windows)]
@@ -336,7 +338,7 @@ fn open_failure_classification_distinguishes_access_races_from_terminal_paths() 
 fn transient_access_denied_open_is_retried_until_success() {
     let dir = temp_test_dir("windows-access-denied-retry");
     let lock_path = dir.path().join("artifact.jar.lock");
-    std::fs::write(&lock_path, []).expect("persisted lock file");
+    fs::write(&lock_path, []).expect("persisted lock file");
     let policy = ArtifactLockWaitPolicy::new(Duration::from_millis(2), Duration::from_millis(2))
         .with_max_wait(Duration::from_millis(100));
     let started = Instant::now();
@@ -353,7 +355,7 @@ fn transient_access_denied_open_is_retried_until_success() {
         |path| {
             attempts += 1;
             if attempts <= 3 {
-                Err(std::io::Error::from_raw_os_error(5))
+                Err(io::Error::from_raw_os_error(5))
             } else {
                 super::artifact_lock::open_lock_file_once(path)
             }
@@ -374,12 +376,10 @@ fn transient_access_denied_open_is_retried_until_success() {
 fn persistent_readonly_access_denied_is_immediate_and_preserves_diagnostics() {
     let dir = temp_test_dir("windows-access-denied-terminal");
     let lock_path = dir.path().join("artifact.jar.lock");
-    std::fs::write(&lock_path, []).expect("persisted lock file");
-    let mut permissions = std::fs::metadata(&lock_path)
-        .expect("metadata")
-        .permissions();
+    fs::write(&lock_path, []).expect("persisted lock file");
+    let mut permissions = fs::metadata(&lock_path).expect("metadata").permissions();
     permissions.set_readonly(true);
-    std::fs::set_permissions(&lock_path, permissions).expect("set readonly");
+    fs::set_permissions(&lock_path, permissions).expect("set readonly");
     let policy = ArtifactLockWaitPolicy::new(Duration::from_millis(2), Duration::from_millis(2))
         .with_max_wait(Duration::from_millis(100));
     let started = Instant::now();
@@ -395,7 +395,7 @@ fn persistent_readonly_access_denied_is_immediate_and_preserves_diagnostics() {
         &mut last_log,
         |_| {
             attempts += 1;
-            Err(std::io::Error::from_raw_os_error(5))
+            Err(io::Error::from_raw_os_error(5))
         },
     )
     .expect_err("readonly access denial must fail without retrying");
@@ -416,11 +416,9 @@ fn persistent_readonly_access_denied_is_immediate_and_preserves_diagnostics() {
         "{rendered}"
     );
 
-    let mut permissions = std::fs::metadata(&lock_path)
-        .expect("metadata")
-        .permissions();
+    let mut permissions = fs::metadata(&lock_path).expect("metadata").permissions();
     permissions.set_readonly(false);
-    std::fs::set_permissions(&lock_path, permissions).expect("restore writable");
+    fs::set_permissions(&lock_path, permissions).expect("restore writable");
 }
 
 #[cfg(windows)]
@@ -428,7 +426,7 @@ fn persistent_readonly_access_denied_is_immediate_and_preserves_diagnostics() {
 fn cancellation_interrupts_access_denied_open_retry() {
     let dir = temp_test_dir("windows-access-denied-cancellation");
     let lock_path = dir.path().join("artifact.jar.lock");
-    std::fs::write(&lock_path, []).expect("persisted lock file");
+    fs::write(&lock_path, []).expect("persisted lock file");
     let cancellation_token = CancellationToken::new();
     let cancel_on_second_attempt = cancellation_token.clone();
     let policy = ArtifactLockWaitPolicy::new(Duration::from_millis(2), Duration::from_millis(2))
@@ -451,7 +449,7 @@ fn cancellation_interrupts_access_denied_open_retry() {
                 // Cancel only after the real retry has reached the injected opener.
                 cancel_on_second_attempt.request_cancel("cancel open retry");
             }
-            Err(std::io::Error::from_raw_os_error(5))
+            Err(io::Error::from_raw_os_error(5))
         },
     )
     .expect_err("cancellation must interrupt open retry");

@@ -139,6 +139,7 @@ impl ops::Deref for CacheHome {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::fs;
 
     #[test]
     fn portable_cache_relative_accepts_both_separators_and_rejects_escapes() {
@@ -173,14 +174,14 @@ mod tests {
         let default = temporary.path().join("platform-default");
         let configured = temporary.path().join("configured");
         let environment = temporary.path().join("environment");
-        std::fs::create_dir(&configured).unwrap();
-        std::fs::write(
+        fs::create_dir(&configured).unwrap();
+        fs::write(
             configured.join(CACHE_ROOT_MARKER),
             CACHE_ROOT_MARKER_CONTENT,
         )
         .unwrap();
         let config = temporary.path().join("cache_root.txt");
-        std::fs::write(&config, configured.display().to_string()).unwrap();
+        fs::write(&config, configured.display().to_string()).unwrap();
         let selected =
             resolve_selected_cache_root(None, &config, || panic!("default should stay lazy"))
                 .unwrap();
@@ -192,7 +193,7 @@ mod tests {
         .unwrap();
         assert_eq!(selected.home.0, environment);
         assert_eq!(selected.source, CacheHomeSource::EnvironmentOverride);
-        std::fs::remove_file(config).unwrap();
+        fs::remove_file(config).unwrap();
         let selected =
             resolve_selected_cache_root(None, &temporary.path().join("cache_root.txt"), || {
                 Ok(default.clone())
@@ -206,10 +207,10 @@ mod tests {
     fn invalid_persistent_choice_fails_closed() {
         let temporary = tempfile::tempdir().unwrap();
         let config = temporary.path().join("cache_root.txt");
-        std::fs::write(&config, temporary.path().display().to_string()).unwrap();
-        assert!(
+        fs::write(&config, temporary.path().display().to_string()).unwrap();
+        drop(
             resolve_selected_cache_root(None, &config, || Ok(temporary.path().join("default")))
-                .is_err()
+                .unwrap_err(),
         );
     }
 }

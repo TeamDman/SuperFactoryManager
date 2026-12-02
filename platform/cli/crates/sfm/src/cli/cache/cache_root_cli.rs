@@ -191,13 +191,14 @@ fn validate_cache_root(root: &Path) -> eyre::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::fs;
 
     #[test]
     fn relative_cache_root_is_persisted_from_the_invocation_directory() -> eyre::Result<()> {
         let fixture = tempfile::tempdir()?;
         let invocation_dir = InvocationDirectory::new(fixture.path())?;
         let cache = fixture.path().join("cache");
-        std::fs::create_dir(&cache)?;
+        fs::create_dir(&cache)?;
         let app_home = AppHome(fixture.path().join("settings"));
         CacheRootSetArgs {
             path: PathBuf::from("cache"),
@@ -218,7 +219,7 @@ mod tests {
     fn empty_root_is_allowed_and_nonempty_unowned_root_is_refused() {
         let directory = tempfile::tempdir().unwrap();
         validate_cache_root(directory.path()).unwrap();
-        std::fs::write(directory.path().join("user.txt"), "preserve").unwrap();
+        fs::write(directory.path().join("user.txt"), "preserve").unwrap();
         assert!(validate_cache_root(directory.path()).is_err());
     }
 
@@ -226,10 +227,10 @@ mod tests {
     fn owned_root_is_allowed_but_unknown_marker_is_refused() {
         let directory = tempfile::tempdir().unwrap();
         let marker = directory.path().join(CACHE_ROOT_MARKER);
-        std::fs::write(&marker, CACHE_ROOT_MARKER_CONTENT).unwrap();
-        std::fs::write(directory.path().join("minecraft-toolchain"), "cached").unwrap();
+        fs::write(&marker, CACHE_ROOT_MARKER_CONTENT).unwrap();
+        fs::write(directory.path().join("minecraft-toolchain"), "cached").unwrap();
         validate_cache_root(directory.path()).unwrap();
-        std::fs::write(&marker, "unrelated").unwrap();
+        fs::write(&marker, "unrelated").unwrap();
         assert!(validate_cache_root(directory.path()).is_err());
     }
 }

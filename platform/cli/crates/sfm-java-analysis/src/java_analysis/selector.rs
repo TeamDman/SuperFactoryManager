@@ -360,7 +360,7 @@ mod tests {
             }
             let error = JavaSymbolSelector::parse_terms(&strings(&["example.A", invalid]))
                 .expect_err("invalid descriptor must fail");
-            assert!(!error.to_string().is_empty());
+            assert_ne!(error.to_string(), "");
         }
     }
 

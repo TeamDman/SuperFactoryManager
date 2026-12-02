@@ -348,7 +348,7 @@ mod tests {
     use super::*;
     #[test]
     fn failed_containers_and_unstarted_tests_are_not_accepted() {
-        let mut s = crate::jar_build::JunitSummary {
+        let mut s = jar_build::JunitSummary {
             tests_found: 5,
             tests_started: 5,
             tests_succeeded: 5,

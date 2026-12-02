@@ -802,7 +802,7 @@ mod named_native_sdk_preflight_tests {
     fn named_native_missing_sdk_refuses_before_any_generation() -> Result<()> {
         let directory = tempfile::tempdir()?;
         let missing = directory.path().join("missing-sdk");
-        assert!(preflight_native_sdk_home(&missing, directory.path()).is_err());
+        drop(preflight_native_sdk_home(&missing, directory.path()).unwrap_err());
         assert_eq!(fs::read_dir(directory.path())?.count(), 0);
         Ok(())
     }
@@ -828,7 +828,7 @@ mod named_native_sdk_preflight_tests {
             "lib/modules",
         ];
         for relative in paths {
-            assert!(preflight_native_sdk_home(&home, directory.path()).is_err());
+            drop(preflight_native_sdk_home(&home, directory.path()).unwrap_err());
             fs::write(home.join(relative), b"fixture")?;
         }
         assert_eq!(
@@ -1039,7 +1039,13 @@ fn artifact_reports(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::git_fixture;
+    use crate::paths::CACHE_ROOT_MARKER;
+    use crate::paths::CACHE_ROOT_MARKER_CONTENT;
     use crate::source_projection::core_inputs::authored_input_selector;
+    use crate::source_projection::projection_definitions::CATALOG_PATH;
+    use crate::source_projection::verify_matrix::verify_selected;
+    use std::slice;
 
     fn unavailable_cache_homes() -> InvocationHomes {
         InvocationHomes::new(
@@ -1069,7 +1075,7 @@ mod tests {
         assert!(error.to_string().contains("--repo-root"), "{error:?}");
 
         let other_git = tempfile::tempdir()?;
-        crate::git_fixture::init(other_git.path());
+        git_fixture::init(other_git.path());
         let error = discover_source_repo_root(other_git.path(), &unused_home).unwrap_err();
         assert!(
             error.to_string().contains("not an SFM checkout"),
@@ -1236,7 +1242,7 @@ mod tests {
             wait_for_build_lock: false,
         };
         let error = resolve_native_sdk_home(
-            &Default::default(),
+            &MinecraftToolchainEnvironment::default(),
             &args,
             &selected,
             17,
@@ -1249,7 +1255,7 @@ mod tests {
         assert!(error.contains("synchronize its lock"), "{error}");
         let missing = select_native_sdk(
             NativeSdkEnvironment {
-                host: &Default::default(),
+                host: &MinecraftToolchainEnvironment::default(),
                 cache_home: None,
                 invocation_dir: temp.path(),
             },
@@ -1264,29 +1270,11 @@ mod tests {
         assert!(missing.to_string().contains("sfm-toolchain.lock.json"));
         assert!(!selected.repo_root.join("sfm-toolchain-data").exists());
 
-        let jdk = temp.path().join("jdk");
-        fs::create_dir_all(jdk.join("bin")).unwrap();
-        fs::create_dir_all(jdk.join("lib")).unwrap();
-        for relative in [
-            if cfg!(windows) {
-                "bin/java.exe"
-            } else {
-                "bin/java"
-            },
-            if cfg!(windows) {
-                "bin/javac.exe"
-            } else {
-                "bin/javac"
-            },
-            "release",
-            "lib/modules",
-        ] {
-            fs::write(jdk.join(relative), b"fixture").unwrap();
-        }
+        let jdk = write_fixture_jdk(temp.path());
         args.java_home = Some(jdk.clone());
         assert!(
             resolve_native_sdk_home(
-                &Default::default(),
+                &MinecraftToolchainEnvironment::default(),
                 &args,
                 &selected,
                 17,
@@ -1299,7 +1287,7 @@ mod tests {
         );
         let explicit = select_native_sdk(
             NativeSdkEnvironment {
-                host: &Default::default(),
+                host: &MinecraftToolchainEnvironment::default(),
                 cache_home: None,
                 invocation_dir: temp.path(),
             },
@@ -1320,22 +1308,30 @@ mod tests {
             dunce::simplified(&selected.repo_root.join("sfm-toolchain-data"))
         );
 
-        let configured = dunce::canonicalize(temp.path()).unwrap().join("configured");
+        assert_configured_native_cache(temp.path(), &args, &selected);
+    }
+
+    fn assert_configured_native_cache(
+        root: &Path,
+        args: &CoreProjectCompileArgs,
+        selected: &CoreCatalog,
+    ) {
+        let configured = dunce::canonicalize(root).unwrap().join("configured");
         fs::create_dir(&configured).unwrap();
         fs::write(
-            configured.join(crate::paths::CACHE_ROOT_MARKER),
-            crate::paths::CACHE_ROOT_MARKER_CONTENT,
+            configured.join(CACHE_ROOT_MARKER),
+            CACHE_ROOT_MARKER_CONTENT,
         )
         .unwrap();
         let cache_home = CacheHome(configured.clone());
         let sdk = select_native_sdk(
             NativeSdkEnvironment {
-                host: &Default::default(),
+                host: &MinecraftToolchainEnvironment::default(),
                 cache_home: Some(&cache_home),
-                invocation_dir: temp.path(),
+                invocation_dir: root,
             },
-            &args,
-            &selected,
+            args,
+            selected,
             17,
             SdkAvailability::InstallIfMissing,
             &CancellationToken::new(),
@@ -1345,9 +1341,32 @@ mod tests {
         assert!(!configured.join(".sfm-native-cache-root.json").exists());
     }
 
+    fn write_fixture_jdk(root: &Path) -> PathBuf {
+        let jdk = root.join("jdk");
+        fs::create_dir_all(jdk.join("bin")).unwrap();
+        fs::create_dir_all(jdk.join("lib")).unwrap();
+        for relative in [
+            if cfg!(windows) {
+                "bin/java.exe"
+            } else {
+                "bin/java"
+            },
+            if cfg!(windows) {
+                "bin/javac.exe"
+            } else {
+                "bin/javac"
+            },
+            "release",
+            "lib/modules",
+        ] {
+            fs::write(jdk.join(relative), b"fixture").unwrap();
+        }
+        jdk
+    }
+
     fn fixture() -> (tempfile::TempDir, CoreProjectSelectionArgs) {
         let temp = tempfile::tempdir().unwrap();
-        crate::git_fixture::init(temp.path());
+        git_fixture::init(temp.path());
         fs::write(
             temp.path().join(".gitignore"),
             "/platform/minecraft/projections/ignored/\n",
@@ -1357,7 +1376,7 @@ mod tests {
         fs::create_dir_all(core.join("src/main/java")).unwrap();
         fs::write(
             temp.path()
-                .join(crate::source_projection::projection_definitions::CATALOG_PATH),
+                .join(CATALOG_PATH),
             r#"{"schema_version":1,"features":{},"projections":{
             "released/nested":{"minecraft_version":"1.19.2","mod_version":"4.34.0","environment":"release","features":[]},
             "ignored/nested":{"minecraft_version":"1.19.2","mod_version":"4.34.0","environment":"dev","features":[]}
@@ -1422,11 +1441,8 @@ mod tests {
         let catalog = CoreCatalog::load(root, root)?;
         let keys = catalog.catalog.0.keys().cloned().collect::<Vec<_>>();
         let verify = || {
-            let snapshot =
-                crate::source_projection::catalog_project_metadata::CatalogProjectMetadata::load(
-                    CoreCatalog::load(root, root)?,
-                )?;
-            crate::source_projection::verify_matrix::verify_selected(&snapshot, &keys, 2, &cancel)
+            let snapshot = CatalogProjectMetadata::load(CoreCatalog::load(root, root)?)?;
+            verify_selected(&snapshot, &keys, 2, &cancel)
         };
         assert!(verify()?.values().all(Result::is_ok));
         let current = invoke(&args, SyncMode::Check, root)?;
@@ -1437,14 +1453,14 @@ mod tests {
             .join("src/main/java/Shared.java");
         let bytes = fs::read(&output)?;
         fs::remove_file(&output)?;
-        assert!(invoke(&args, SyncMode::Check, root).is_err());
-        assert!(verify()?[&args.projection].is_err());
+        drop(invoke(&args, SyncMode::Check, root).unwrap_err());
+        verify()?[&args.projection].as_ref().unwrap_err();
         fs::write(output, bytes)?;
         fs::write(
             root.join(CORE_ROOT).join("src/main/java/Shared.java"),
             b"class Changed {}",
         )?;
-        assert!(invoke(&args, SyncMode::Check, root).is_err());
+        drop(invoke(&args, SyncMode::Check, root).unwrap_err());
         for result in verify()?.into_values() {
             assert!(
                 result
@@ -1498,7 +1514,7 @@ mod tests {
             temp.path(),
             temp.path(),
             &[path.to_owned()],
-            std::slice::from_ref(&args.projection),
+            slice::from_ref(&args.projection),
             &CancellationToken::new(),
         )
         .unwrap();
@@ -1545,7 +1561,7 @@ mod tests {
         let output = project.join("src/main/java/Shared.java");
         let replacement = b"// GENERATED by sfm-propagate-changes; edit the primary source or reconcile this file.\nclass Shared { int contributed; }\n";
         fs::write(&output, replacement).unwrap();
-        assert!(invoke(&args, SyncMode::Apply, temp.path()).is_err());
+        drop(invoke(&args, SyncMode::Apply, temp.path()).unwrap_err());
         assert_eq!(fs::read(&output).unwrap(), replacement);
         fs::write(
             temp.path()
@@ -1610,11 +1626,11 @@ mod tests {
             .unwrap(),
             release_manifest
         );
-        crate::git_fixture::stage_forced(
+        git_fixture::stage_forced(
             temp.path(),
             Path::new("platform/minecraft/projections/ignored/nested/src/main/java/Shared.java"),
         );
-        assert!(invoke(&args, SyncMode::DryRun, temp.path()).is_err());
+        drop(invoke(&args, SyncMode::DryRun, temp.path()).unwrap_err());
     }
 
     #[test]
@@ -1632,7 +1648,7 @@ mod tests {
             b"{% unknown %}",
         )
         .unwrap();
-        assert!(invoke(&args, SyncMode::DryRun, temp.path()).is_err());
+        drop(invoke(&args, SyncMode::DryRun, temp.path()).unwrap_err());
         assert!(
             !temp
                 .path()
@@ -1644,15 +1660,15 @@ mod tests {
     #[test]
     fn build_run_policy_never_implicitly_syncs_release_sources() {
         let (temp, mut args) = fixture();
-        assert!(
+        drop(
             project_report(
                 &args,
                 GenerationPolicy::BuildRun,
                 "prepare",
                 &CancellationToken::new(),
-                temp.path()
+                temp.path(),
             )
-            .is_err()
+            .unwrap_err(),
         );
         assert!(
             !temp
@@ -1712,7 +1728,7 @@ mod tests {
                 offline: true,
             };
             let error = invoke_gradle(
-                &Default::default(),
+                &MinecraftToolchainEnvironment::default(),
                 args,
                 false,
                 &CancellationToken::new(),

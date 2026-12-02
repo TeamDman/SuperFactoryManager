@@ -415,7 +415,7 @@ mod tests {
                 classification
             );
         }
-        assert!(facet_json::from_str::<ComparisonClassification>("\"unknown\"").is_err());
+        facet_json::from_str::<ComparisonClassification>("\"unknown\"").unwrap_err();
     }
 
     fn comparison(a: &str, b: &str) -> Comparison {
@@ -545,8 +545,8 @@ mod tests {
         for source in [
             r#"class A { String s = "\u000a"; }"#,
             r#"class A { String s = "\u005c"; }"#,
-            r#"class A { // \u000a int x;
-}"#,
+            r"class A { // \u000a int x;
+}",
         ] {
             assert!(parse(source.into()).is_err(), "{source}");
         }
@@ -562,7 +562,7 @@ mod tests {
         );
         for changed in [
             after.replace("this", "super"),
-            after.replace("1", "2"),
+            after.replace('1', "2"),
             after.replace("done()", "changed()"),
             after.replace("this", "sfm$"),
         ] {
@@ -571,7 +571,7 @@ mod tests {
                 ComparisonClassification::CodeOrCommentChange
             );
         }
-        assert!(parse("class A { A() { if (yes) { this(1); } } }".into()).is_err());
+        drop(parse("class A { A() { if (yes) { this(1); } } }".into()).unwrap_err());
     }
 
     #[test]

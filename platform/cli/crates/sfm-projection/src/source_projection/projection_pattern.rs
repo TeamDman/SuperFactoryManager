@@ -46,6 +46,7 @@ impl ProjectionPattern {
 #[cfg(test)]
 mod tests {
     use super::ProjectionPattern;
+    use std::iter;
 
     const NAMES: [&str; 3] = [
         "sfm-dev/mc-1.20.4",
@@ -76,11 +77,11 @@ mod tests {
     #[test]
     fn patterns_address_projection_names_without_branch_or_path_fallback() {
         for value in ["1.20.1", "../*"] {
-            assert!(
+            drop(
                 ProjectionPattern::parse(value)
                     .unwrap()
                     .matching_names(NAMES.into_iter())
-                    .is_err()
+                    .unwrap_err(),
             );
         }
     }
@@ -103,7 +104,7 @@ mod tests {
         assert_eq!(
             ProjectionPattern::parse("*")
                 .unwrap()
-                .matching_names(std::iter::empty())
+                .matching_names(iter::empty())
                 .unwrap_err()
                 .to_string(),
             "no projections match \"*\"\n\nAvailable projections:\n  (none defined)"

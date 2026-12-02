@@ -370,6 +370,7 @@ fn lower_hex(bytes: &[u8]) -> String {
 mod tests {
     use super::*;
     use crate::cli::Cli;
+    use crate::cli::Command;
     use crate::cli::InvocationHomes;
     use crate::cli::output::OutputFormat;
     use crate::jar_build::hash::ContentHash;
@@ -378,6 +379,7 @@ mod tests {
     use crate::paths::CacheHome;
     use std::io;
     use std::io::Cursor;
+    use std::io::Write;
 
     fn args(
         path: impl Into<PathBuf>,
@@ -407,7 +409,7 @@ mod tests {
         .into_result()
         .expect("top-level hash command should parse")
         .get_silent();
-        assert!(matches!(&cli.command, crate::cli::Command::Hash(_)));
+        assert!(matches!(&cli.command, Command::Hash(_)));
         let output = cli
             .invoke_in(
                 CancellationToken::new(),
@@ -495,7 +497,7 @@ mod tests {
                 identity,
                 ContentHash::from_bytes(bytes, ContentHashAlgorithm::Blake3).to_string()
             );
-            assert!(ContentHash::parse(&identity).is_ok());
+            ContentHash::parse(&identity).unwrap();
         }
         for length in [1, 20, 32, MAX_BLAKE3_BYTES] {
             let (_, hex) = hash_reader(
@@ -533,10 +535,10 @@ mod tests {
     }
 
     impl Read for CountedReader {
-        fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
-            assert!(buffer.len() <= READ_BUFFER_BYTES);
+        fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+            assert!(buf.len() <= READ_BUFFER_BYTES);
             self.calls += 1;
-            self.bytes.read(buffer)
+            self.bytes.read(buf)
         }
     }
 
@@ -575,13 +577,13 @@ mod tests {
     }
 
     impl Read for InterruptedThenShort {
-        fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
+        fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
             if !self.interrupted {
                 self.interrupted = true;
                 return Err(io::ErrorKind::Interrupted.into());
             }
-            let limit = buffer.len().min(2);
-            self.bytes.read(&mut buffer[..limit])
+            let limit = buf.len().min(2);
+            self.bytes.read(&mut buf[..limit])
         }
     }
 
@@ -606,23 +608,24 @@ mod tests {
 
     #[test]
     fn stream_length_drift_and_io_faults_do_not_return_partial_identities() {
-        for expected_bytes in [0, 2, 4, u64::MAX] {
-            assert!(
-                hash_exact_length(
-                    &mut Cursor::new(b"abc"),
-                    expected_bytes,
-                    HashAlgorithm::Blake3,
-                    None,
-                    &CancellationToken::new()
-                )
-                .is_err()
-            );
-        }
         struct Fault;
         impl Read for Fault {
             fn read(&mut self, _: &mut [u8]) -> io::Result<usize> {
                 Err(io::Error::other("fixture read fault"))
             }
+        }
+
+        for expected_bytes in [0, 2, 4, u64::MAX] {
+            drop(
+                hash_exact_length(
+                    &mut Cursor::new(b"abc"),
+                    expected_bytes,
+                    HashAlgorithm::Blake3,
+                    None,
+                    &CancellationToken::new(),
+                )
+                .unwrap_err(),
+            );
         }
         let error = hash_reader(
             &mut Fault,
@@ -725,7 +728,7 @@ mod tests {
             || {
                 fs::rename(&path, &moved)?;
                 let mut replacement = fs::File::create_new(&path)?;
-                std::io::Write::write_all(&mut replacement, b"xyz")?;
+                Write::write_all(&mut replacement, b"xyz")?;
                 replacement.set_times(fs::FileTimes::new().set_modified(modified))?;
                 ensure!(
                     replacement.metadata()?.modified()? == modified,
@@ -811,10 +814,10 @@ mod tests {
     fn missing_files_and_directories_are_refused() {
         let temp = tempfile::tempdir().unwrap();
         for path in [temp.path().to_path_buf(), temp.path().join("missing.bin")] {
-            assert!(
+            drop(
                 args(path, HashAlgorithm::Blake3, None)
                     .invoke_in(&CancellationToken::new(), temp.path())
-                    .is_err()
+                    .unwrap_err(),
             );
         }
     }
@@ -832,7 +835,7 @@ mod tests {
             bytes: Cursor::new(b"abc".to_vec()),
             calls: 0,
         };
-        assert!(hash_reader(&mut reader, HashAlgorithm::Blake3, None, &token).is_err());
+        drop(hash_reader(&mut reader, HashAlgorithm::Blake3, None, &token).unwrap_err());
         assert_eq!(reader.calls, 0);
     }
 
@@ -843,12 +846,12 @@ mod tests {
             calls: usize,
         }
         impl Read for CancellingReader {
-            fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
+            fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
                 self.calls += 1;
                 assert_eq!(self.calls, 1, "must not read after cancellation");
-                buffer.fill(42);
+                buf.fill(42);
                 self.token.request_cancel("cancel after first chunk");
-                Ok(buffer.len())
+                Ok(buf.len())
             }
         }
         let token = CancellationToken::new();
@@ -864,6 +867,8 @@ mod tests {
     #[cfg(any(unix, windows))]
     #[test]
     fn symlink_leaf_and_parent_are_refused_when_creation_is_available() {
+        use std::os::windows::fs::symlink_dir;
+        use std::os::windows::fs::symlink_file;
         let temp = tempfile::tempdir().unwrap();
         let actual = temp.path().join("actual");
         fs::create_dir(&actual).unwrap();
@@ -875,8 +880,7 @@ mod tests {
         let created = std::os::unix::fs::symlink(&file, &leaf)
             .and_then(|()| std::os::unix::fs::symlink(&actual, &parent));
         #[cfg(windows)]
-        let created = std::os::windows::fs::symlink_file(&file, &leaf)
-            .and_then(|()| std::os::windows::fs::symlink_dir(&actual, &parent));
+        let created = symlink_file(&file, &leaf).and_then(|()| symlink_dir(&actual, &parent));
         if created.is_err() {
             return;
         }

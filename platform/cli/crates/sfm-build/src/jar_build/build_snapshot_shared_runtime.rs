@@ -101,6 +101,7 @@ impl SharedRuntimeSnapshot {
 mod tests {
     use super::*;
     use crate::jar_build::runtime_session::RuntimeSession;
+    use crate::jar_build::runtime_session_receipt::RuntimeSessionReceipt;
     use crate::jdk::ResolvedJava;
     use std::fs;
 
@@ -230,10 +231,7 @@ mod tests {
         assert_eq!(session.shared_roots().unwrap().len(), 2);
         assert_eq!(fs::read_dir(session.receipt.mod_root())?.count(), 0);
         assert!(session.receipt.state_dir().is_dir());
-        crate::jar_build::runtime_session_receipt::RuntimeSessionReceipt::load(
-            &session.receipt.receipt_path(),
-            &snapshot.minecraft_dir,
-        )?;
+        RuntimeSessionReceipt::load(&session.receipt.receipt_path(), &snapshot.minecraft_dir)?;
         session.recheck_shared_snapshot(&snapshot, &token)?;
         let selected_file = snapshot.snapshot_dir.join("project/classes/Main.class");
         assert!(fs::write(&selected_file, b"changed").is_err());

@@ -3,6 +3,8 @@ use super::JavaAnalysisDiagnosticOutput;
 use super::JavaSourceFile;
 use super::JavaSourceSpanOutput;
 use arborium_java::language as java_language;
+#[cfg(test)]
+use std::cell::Cell;
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 use std::fs;
@@ -13,7 +15,7 @@ use tree_sitter_patched_arborium::Tree;
 
 #[cfg(test)]
 thread_local! {
-    static JAVA_PARSE_COUNT: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    static JAVA_PARSE_COUNT: Cell<usize> = const { Cell::new(0) };
 }
 
 pub const JAVA_PARSER_FINGERPRINT: &str = "arborium-java/2.18.1";
@@ -173,7 +175,7 @@ pub(crate) fn reset_java_parse_count() {
 
 #[cfg(test)]
 pub(crate) fn java_parse_count() -> usize {
-    JAVA_PARSE_COUNT.with(std::cell::Cell::get)
+    JAVA_PARSE_COUNT.with(Cell::get)
 }
 
 pub(crate) fn is_type_declaration(kind: &str) -> bool {
@@ -360,7 +362,7 @@ mod tests {
         assert_eq!(file.imports.static_members[0].member_span.end_column, 27);
         assert_eq!(file.imports.direct_types["B"][0].span.start_line, 2);
         assert_eq!(file.imports.direct_types["B"][0].span.start_column, 8);
-        assert!(file.diagnostics.is_empty());
+        assert_eq!(file.diagnostics.len(), 0);
     }
 
     #[test]
@@ -387,7 +389,7 @@ mod tests {
         )
         .expect("Arborium should return a recovery tree");
 
-        assert!(!file.diagnostics.is_empty());
+        assert_ne!(file.diagnostics.len(), 0);
         assert!(file.diagnostics.iter().all(|diagnostic| {
             diagnostic.code == "java.parse-gap" && diagnostic.span.is_some()
         }));

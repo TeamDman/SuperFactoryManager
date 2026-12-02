@@ -1,8 +1,8 @@
 use crate::cancellation::CancellationToken;
 use crate::cli::output::CliOutput;
+use crate::source_comparison;
 use crate::source_comparison::file_reference_query::FileReferenceQuery;
 use crate::source_comparison::input::ComparisonInput;
-use crate::source_comparison::snapshot as source_comparison_snapshot;
 use crate::source_projection::checked_path::validate_relative_path;
 use facet::Facet;
 use figue::{self as args};
@@ -30,7 +30,7 @@ impl SourceReferencesArgs {
             "reference query input exceeds 1 MiB"
         );
         let input: ComparisonInput = facet_json::from_slice(&raw)?;
-        let snapshot = source_comparison_snapshot(&input, cancellation)?;
+        let snapshot = source_comparison::snapshot(&input, cancellation)?;
         Ok(CliOutput::facet(FileReferenceQuery::from_snapshot(
             &snapshot, &self.path,
         )))

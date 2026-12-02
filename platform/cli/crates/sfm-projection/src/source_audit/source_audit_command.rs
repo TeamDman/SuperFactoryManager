@@ -724,7 +724,7 @@ mod tests {
         )?;
 
         let report = command.audit_target(&target)?;
-        assert!(report.audited_files.is_empty());
+        assert_eq!(report.audited_files.len(), 0);
         Ok(())
     }
 
@@ -742,7 +742,7 @@ mod tests {
 
         let no_limit_report =
             SourceAuditCommand::new(Vec::new(), None, false).audit_target(&target)?;
-        assert!(no_limit_report.problems.is_empty());
+        assert_eq!(no_limit_report.problems.len(), 0);
 
         let limited_report = SourceAuditCommand::new(Vec::new(), Some(SourceLineLimit(1)), false)
             .audit_target(&target)?;
@@ -905,7 +905,7 @@ mod tests {
         let command =
             SourceAuditCommand::new(vec![SourceLanguage::Java], Some(SourceLineLimit(1)), true);
         let report = command.audit_catalog_project(&project, "project:proof")?;
-        assert!(!report.audited_files.is_empty());
+        assert_ne!(report.audited_files.len(), 0);
         assert!(report.audited_files.iter().all(|file| {
             file.repo_path
                 .starts_with(&format!("{}/", project.receipt().project_dir))

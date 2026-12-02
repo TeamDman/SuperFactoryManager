@@ -797,7 +797,7 @@ mod tests {
         );
         let result = UsageAtPositionResult::from_definition(definition);
         assert_eq!(result.outcome, UsageAtPositionOutcome::InvalidRequest);
-        assert!(!result.skipped_categories.is_empty());
+        assert_ne!(result.skipped_categories.len(), 0);
         assert!(
             result
                 .to_csv()

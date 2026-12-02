@@ -56,14 +56,12 @@ fn case_elsif_inactive_and_ordinary_comments_do_not_leak() {
             .collect::<Vec<_>>(),
         vec![610]
     );
-    assert!(
+    assert_eq!(
         associations(source, "src/Foo.java", source.as_bytes(), &context(false))
             .unwrap()
             .references
-            .iter()
-            .map(|reference| reference.number)
-            .collect::<Vec<_>>()
-            .is_empty()
+            .len(),
+        0
     );
 }
 #[test]
@@ -179,14 +177,14 @@ fn references_reject_unsafe_scopes_invalid_kinds_and_duplicate_metadata() {
         "{% discussion \"owner/repo?query\" 1 %}\n",
         "{% reference 1 %}\n",
     ] {
-        assert!(
+        drop(
             associations(
                 source,
                 "src/Fixture.java",
                 source.as_bytes(),
-                &context(true)
+                &context(true),
             )
-            .is_err()
+            .unwrap_err(),
         );
     }
     let source = "{% issue 610 %}\n";

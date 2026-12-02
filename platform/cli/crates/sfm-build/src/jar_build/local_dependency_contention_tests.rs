@@ -1,12 +1,13 @@
 //! Synthetic Windows store-protocol tests, not fresh NFRT host/admission proof.
 //! Each consumer models a separate invocation with an independent token. The
 //! ordinary multi-target CLI batch still shares its command cancellation token.
-
 use super::PreparedNfrtInvocationInput;
 use crate::artifact_lock::ArtifactLock;
 use crate::cancellation::CancellationToken;
+use crate::jar_build::MinecraftToolchainEnvironment;
 use crate::jar_build::local_dependency_cache::LocalDependencyCache;
 use crate::jar_build::local_dependency_key::LocalDependencyKey;
+use crate::jar_build::local_dependency_key::fixture_receipt;
 use crate::jar_build::local_dependency_manifest::fixture_manifest;
 use crate::source_projection::nfrt_producer_output_receipt::NfrtProducerOutputReceipt;
 use crate::source_projection::provenance::sha256;
@@ -26,13 +27,14 @@ use std::sync::mpsc;
 use std::thread;
 use std::time::Duration;
 use std::time::Instant;
+use tracing::subscriber;
 
 const BOUND: Duration = Duration::from_secs(5);
 
 // This private cfg(test) child can construct its parent's immutable DTO. It is
 // deliberately not an admission/launch permit or a new production constructor.
 fn prepared(owner: &str) -> Result<PreparedNfrtInvocationInput> {
-    let mut receipt = crate::jar_build::local_dependency_key::fixture_receipt();
+    let mut receipt = fixture_receipt();
     receipt.invocation_id = format!("store-fixture-{owner}");
     receipt.projection_key = format!("sfm-{owner}/mc-1.20.3");
     receipt.preparation_identity = sha256(format!("source owner {owner}").as_bytes());
@@ -49,7 +51,7 @@ fn prepared(owner: &str) -> Result<PreparedNfrtInvocationInput> {
         receipt,
         snapshots: vec![Arc::from(b"version".as_slice())],
         source_pin_origin: "synthetic-store-protocol-fixture",
-        host: Default::default(),
+        host: MinecraftToolchainEnvironment::default(),
         java_trust: None,
     })
 }
@@ -71,7 +73,7 @@ fn with_trace<T>(path: &Path, run: impl FnOnce() -> Result<T>) -> Result<T> {
         .with_max_level(tracing::Level::INFO)
         .with_writer(Mutex::new(File::create(path)?))
         .finish();
-    tracing::subscriber::with_default(subscriber, run)
+    subscriber::with_default(subscriber, run)
 }
 
 fn fields(line: &str) -> Result<BTreeMap<String, facet_value::Value>> {
@@ -83,7 +85,10 @@ fn fields(line: &str) -> Result<BTreeMap<String, facet_value::Value>> {
 }
 
 fn text<'a>(fields: &'a BTreeMap<String, facet_value::Value>, name: &str) -> Option<&'a str> {
-    fields.get(name)?.as_string().map(|value| value.as_str())
+    fields
+        .get(name)?
+        .as_string()
+        .map(facet_value::VString::as_str)
 }
 
 fn wait_for_contention(log: &Path, lock: &Path) -> Result<()> {
@@ -129,9 +134,15 @@ fn publish_fixture(
         facet_json::from_str(&manifest.production_receipts_json)?;
     ensure!(receipts.len() == 2, "Fixture lost its exact producer pair");
     for receipt in &mut receipts {
-        receipt.scope.invocation_id = input.receipt().invocation_id.clone();
+        receipt
+            .scope
+            .invocation_id
+            .clone_from(&input.receipt().invocation_id);
         receipt.scope.prepared_contract_sha256 = input.contract_identity();
-        receipt.scope.project_preparation_sha256 = input.receipt().preparation_identity.clone();
+        receipt
+            .scope
+            .project_preparation_sha256
+            .clone_from(&input.receipt().preparation_identity);
     }
     // Real publication performs typed receipt scope/hash validation, pair copying,
     // complete manifest writing and pointer commit under the real producer lock.
@@ -189,7 +200,7 @@ fn spawn_consumer(
     let worker = thread::spawn(move || {
         let result = with_trace(&log, || {
             let mut cache = LocalDependencyCache::begin(
-                &Default::default(),
+                &MinecraftToolchainEnvironment::default(),
                 &root,
                 key(&input)?,
                 &cancellation,
@@ -227,7 +238,7 @@ fn join_bounded(
     }
     let result = worker
         .join()
-        .map_err(|_| eyre::eyre!("Store consumer panicked"))?;
+        .map_err(|payload| eyre::eyre!("Store consumer panicked: {payload:?}"))?;
     ensure!(in_time, "Store consumer did not complete within its bound");
     Ok(result)
 }
@@ -312,7 +323,7 @@ fn exact_same_key_one_publication_has_two_attributable_consumers() -> Result<()>
     let second_output = fixture.path().join("consumer-two");
     with_trace(&owner_log, || {
         let mut owner = LocalDependencyCache::begin(
-            &Default::default(),
+            &MinecraftToolchainEnvironment::default(),
             &root,
             key(&first)?,
             &producer_cancel,
@@ -405,7 +416,7 @@ fn cancelling_one_contended_invocation_preserves_producer_and_healthy_consumer()
     ];
     with_trace(&logs[0], || {
         let mut owner = LocalDependencyCache::begin(
-            &Default::default(),
+            &MinecraftToolchainEnvironment::default(),
             &root,
             key(&inputs[0])?,
             &producer_cancel,

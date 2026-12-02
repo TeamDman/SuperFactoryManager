@@ -100,6 +100,8 @@ fn publish_checked_catalog_source_archive(
 
 #[cfg(test)]
 mod catalog_source_publication_tests {
+    use crate::source_archive::extracted_tree_matches_archive;
+    use crate::source_projection::provenance::sha256;
     use super::*;
     use zip::ZipWriter;
     use zip::write::SimpleFileOptions;
@@ -118,10 +120,10 @@ mod catalog_source_publication_tests {
         let source = temporary.path().join("producer.jar");
         let tree = temporary.path().join("shared/platform.filetree");
         source_jar(&source, "src/Example.java")?;
-        let expected = crate::source_projection::provenance::sha256(&fs::read(&source)?);
+        let expected = sha256(&fs::read(&source)?);
         publish_checked_catalog_source_archive(&source, &tree, &expected)?;
         publish_checked_catalog_source_archive(&source, &tree, &expected)?;
-        assert!(crate::source_archive::extracted_tree_matches_archive(
+        assert!(extracted_tree_matches_archive(
             &tree.with_extension("jar"),
             &tree
         )?);
@@ -133,7 +135,7 @@ mod catalog_source_publication_tests {
 
         let unsafe_jar = temporary.path().join("unsafe.jar");
         source_jar(&unsafe_jar, "../outside.java")?;
-        let unsafe_hash = crate::source_projection::provenance::sha256(&fs::read(&unsafe_jar)?);
+        let unsafe_hash = sha256(&fs::read(&unsafe_jar)?);
         let unsafe_tree = temporary.path().join("unsafe/platform.filetree");
         assert!(
             publish_checked_catalog_source_archive(&unsafe_jar, &unsafe_tree, &unsafe_hash)
@@ -2221,13 +2223,13 @@ mod projected_grammar_tests {
         let parser = root.join("src/main/antlr/antlr4/ANTLRv4Parser.g4");
         fs::create_dir_all(lexer.parent().expect("grammar parent"))?;
         fs::write(&lexer, b"lexer fixture")?;
-        assert!(projected_compile_grammar_paths(root).is_err());
+        drop(projected_compile_grammar_paths(root).unwrap_err());
         fs::write(&parser, b"parser fixture")?;
         let selected = projected_compile_grammar_paths(root)?;
         assert_eq!(selected.len(), 5);
         assert_eq!(&selected[3..], &[lexer, parser]);
         fs::remove_file(root.join(baseline[0]))?;
-        assert!(projected_compile_grammar_paths(root).is_err());
+        drop(projected_compile_grammar_paths(root).unwrap_err());
         Ok(())
     }
 }

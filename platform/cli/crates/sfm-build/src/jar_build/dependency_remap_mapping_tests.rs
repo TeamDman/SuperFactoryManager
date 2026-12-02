@@ -1,3 +1,4 @@
+use std::fs;
 use super::parse_unique_srg_member_mappings;
 use super::read_unique_srg_member_mappings;
 
@@ -6,10 +7,10 @@ fn dependency_remap_captured_mapping_matches_legacy_parser_without_rereading_cha
 -> eyre::Result<()> {
     let file = tempfile::NamedTempFile::new()?;
     let captured = b"class example/Named\n\tf_1_ field\n\tm_2_ ()V method\n";
-    std::fs::write(file.path(), captured)?;
+    fs::write(file.path(), captured)?;
     let expected = read_unique_srg_member_mappings(file.path())?;
-    std::fs::write(file.path(), b"class other/Named\n\tf_1_ otherField\n")?;
-    let actual = parse_unique_srg_member_mappings(std::str::from_utf8(captured)?);
+    fs::write(file.path(), b"class other/Named\n\tf_1_ otherField\n")?;
+    let actual = parse_unique_srg_member_mappings(str::from_utf8(captured)?);
     assert_eq!(actual, expected);
     assert_eq!(actual["f_1_"], "field");
     assert_ne!(actual, read_unique_srg_member_mappings(file.path())?);

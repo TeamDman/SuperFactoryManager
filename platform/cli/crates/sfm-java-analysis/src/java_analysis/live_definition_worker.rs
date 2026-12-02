@@ -31,6 +31,8 @@ use std::path::PathBuf;
 use std::process::Child;
 use std::process::Command;
 use std::process::ExitStatus;
+#[cfg(test)]
+use std::ptr;
 #[cfg(windows)]
 use std::ptr::from_ref as ptr_from_ref;
 use std::thread::sleep;
@@ -565,12 +567,9 @@ impl SharedWorkerJob {
     }
 
     #[cfg(test)]
-    fn query_limits(
-        &self,
-    ) -> eyre::Result<windows::Win32::System::JobObjects::JOBOBJECT_EXTENDED_LIMIT_INFORMATION>
-    {
+    fn query_limits(&self) -> eyre::Result<JOBOBJECT_EXTENDED_LIMIT_INFORMATION> {
         let mut information = JOBOBJECT_EXTENDED_LIMIT_INFORMATION::default();
-        let size = u32::try_from(std::mem::size_of_val(&information))?;
+        let size = u32::try_from(size_of_val(&information))?;
         let mut returned = 0_u32;
         // SAFETY: the output structure is live and writable for the exact size
         // supplied, and the job handle remains valid for this guard's lifetime.
@@ -578,9 +577,9 @@ impl SharedWorkerJob {
             QueryInformationJobObject(
                 Some(self.0),
                 JobObjectExtendedLimitInformation,
-                std::ptr::from_mut(&mut information).cast(),
+                ptr::from_mut(&mut information).cast(),
                 size,
-                Some(std::ptr::from_mut(&mut returned)),
+                Some(ptr::from_mut(&mut returned)),
             )
         }?;
         if returned != size {
@@ -630,8 +629,8 @@ mod tests {
     fn isolated_workspace_with_jdk(root: &Path) -> JavaSourceWorkspace {
         let project = root.join("project");
         let local = project.join("p").join("Local.java");
-        std::fs::create_dir_all(local.parent().unwrap()).unwrap();
-        std::fs::write(&local, "package p; public class Local {}\n").unwrap();
+        fs::create_dir_all(local.parent().unwrap()).unwrap();
+        fs::write(&local, "package p; public class Local {}\n").unwrap();
 
         let jdk_tree = root.join("jdk");
         let string = jdk_tree
@@ -640,13 +639,13 @@ mod tests {
             .join("lang")
             .join("String.java");
         let object = string.with_file_name("Object.java");
-        std::fs::create_dir_all(string.parent().unwrap()).unwrap();
-        std::fs::write(
+        fs::create_dir_all(string.parent().unwrap()).unwrap();
+        fs::write(
             &string,
             "package java.lang; public final class String { public int length() { return 0; } }\n",
         )
         .unwrap();
-        std::fs::write(&object, "package java.lang; public class Object {}\n").unwrap();
+        fs::write(&object, "package java.lang; public class Object {}\n").unwrap();
 
         let mut context = JavaAnalysisContextOutput {
             branch: "fixture".to_owned(),
@@ -762,12 +761,12 @@ mod tests {
     fn worker_output_accepts_schema_only_empty_snapshot() {
         let temporary = tempfile::tempdir().unwrap();
         let output = temporary.path().join("output.ndjson");
-        let mut writer = BufWriter::new(std::fs::File::create(&output).unwrap());
+        let mut writer = BufWriter::new(File::create(&output).unwrap());
         writeln!(writer, "{LIVE_WORKER_OUTPUT_SCHEMA}").unwrap();
         // Schema-only output is valid and keeps this parser test independent
         // from Java extraction fixtures.
         writer.flush().unwrap();
-        assert!(read_live_worker_output(&output).unwrap().is_empty());
+        assert_eq!(read_live_worker_output(&output).unwrap().len(), 0);
     }
 
     #[test]
@@ -787,7 +786,7 @@ mod tests {
             JavaFileFactDetail::TypesOnly,
         )
         .unwrap();
-        let mut writer = BufWriter::new(std::fs::File::create(&output).unwrap());
+        let mut writer = BufWriter::new(File::create(&output).unwrap());
         writeln!(writer, "{LIVE_WORKER_OUTPUT_SCHEMA}").unwrap();
         facet_json::to_writer_std(&mut writer, &facts).unwrap();
         writer.write_all(b"\n").unwrap();

@@ -50,7 +50,7 @@ mod tests {
 
     #[test]
     fn witness_is_zero_sized_and_round_trips_through_generic_metadata() -> Result<()> {
-        assert_eq!(std::mem::size_of::<SfmModSoftwareLicense>(), 0);
+        assert_eq!(size_of::<SfmModSoftwareLicense>(), 0);
         let value: Result<ModSoftwareLicense> = SfmModSoftwareLicense.try_into();
         let value = value?;
         assert_eq!(
@@ -87,8 +87,8 @@ mod tests {
     #[test]
     fn other_license_declarations_are_not_sfm_license_witnesses() -> Result<()> {
         let value = ModSoftwareLicense::parse("All Rights Reserved")?;
-        assert!(SfmModSoftwareLicense::try_from(&value).is_err());
-        assert!(SfmModSoftwareLicense::try_from(value).is_err());
+        drop(SfmModSoftwareLicense::try_from(&value).unwrap_err());
+        drop(SfmModSoftwareLicense::try_from(value).unwrap_err());
         Ok(())
     }
 }

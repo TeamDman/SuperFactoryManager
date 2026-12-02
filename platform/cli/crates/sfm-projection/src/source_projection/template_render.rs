@@ -309,7 +309,7 @@ mod tests {
         // Unbound condition falls back to None so full render reports line-numbered error.
         let missing = make_bindings(&[("targets.forge", true)], "1.19.2", "4.35.0");
         assert!(prepared.body_memoization_key(&missing).is_none());
-        assert!(prepared.render(&missing).is_err());
+        drop(prepared.render(&missing).unwrap_err());
 
         // Interpolation bypasses memoization.
         let interp = PreparedSource::parse("v=@@sfm.mod_version@@\n").unwrap();

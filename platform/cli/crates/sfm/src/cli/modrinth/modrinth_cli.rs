@@ -558,8 +558,8 @@ mod tests {
             game_versions: vec!["1.21".to_owned()],
             loaders: vec!["neoforge".to_owned()],
         };
-        assert!(prepare_project_version("legacy-project", &plan, "Reviewed notes").is_err());
+        drop(prepare_project_version("legacy-project", &plan, "Reviewed notes").unwrap_err());
         fs::write(&plan.jar_path, []).unwrap();
-        assert!(prepare_project_version("legacy-project", &plan, "Reviewed notes").is_err());
+        drop(prepare_project_version("legacy-project", &plan, "Reviewed notes").unwrap_err());
     }
 }

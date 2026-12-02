@@ -231,20 +231,21 @@ fn exclude(group: &mut SyntaxExtensionCoverage, reason: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::fs;
 
     #[test]
     fn repository_audit_measures_real_spans_without_counting_unknown_or_empty_as_covered() {
         let temp = tempfile::tempdir().unwrap();
         gix::init(temp.path()).unwrap();
-        std::fs::write(
+        fs::write(
             temp.path().join("example.rs"),
             "pub fn example() { let number = 42; println!(\"{number}\"); }\n",
         )
         .unwrap();
-        std::fs::write(temp.path().join("empty.rs"), "").unwrap();
-        std::fs::write(temp.path().join("unknown.xyz"), "unregistered").unwrap();
-        std::fs::write(temp.path().join(".gitignore"), "ignored.rs\n").unwrap();
-        std::fs::write(temp.path().join("ignored.rs"), "fn ignored() {}").unwrap();
+        fs::write(temp.path().join("empty.rs"), "").unwrap();
+        fs::write(temp.path().join("unknown.xyz"), "unregistered").unwrap();
+        fs::write(temp.path().join(".gitignore"), "ignored.rs\n").unwrap();
+        fs::write(temp.path().join("ignored.rs"), "fn ignored() {}").unwrap();
         let report = audit_repository(temp.path(), &CancellationToken::new()).unwrap();
         let rust = report
             .extensions
@@ -267,7 +268,7 @@ mod tests {
         assert_eq!(unknown.bytes, 12);
         assert!(unknown.grammar.is_none());
         assert!(unknown.samples.is_empty());
-        std::fs::create_dir(temp.path().join("child")).unwrap();
-        assert!(audit_repository(&temp.path().join("child"), &CancellationToken::new()).is_err());
+        fs::create_dir(temp.path().join("child")).unwrap();
+        drop(audit_repository(&temp.path().join("child"), &CancellationToken::new()).unwrap_err());
     }
 }

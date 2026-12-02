@@ -211,6 +211,42 @@ impl SymbolShowDefinitionArgs {
     }
 }
 
+fn query_definition_selector(
+    host: &MinecraftToolchainEnvironment,
+    resolved: &super::ResolvedSymbolQueryWorkspace,
+    selector: &JavaSymbolSelector,
+    cancellation_token: &CancellationToken,
+    app_home: &AppHome,
+    legacy_definition_pipeline: bool,
+) -> eyre::Result<CliOutput> {
+    let project_diagnostics = super::project_jdk_diagnostics(resolved);
+    let result = super::build_query_index(
+        host,
+        resolved,
+        false,
+        super::DependencySymbolQuery::Definition(selector),
+        cancellation_token,
+        app_home,
+        legacy_definition_pipeline,
+    )?;
+    let mut report = result.index.definition(selector);
+    if let Some(dependency_index) = result.dependency_index {
+        report = report.with_dependency_index(dependency_index);
+    }
+    super::append_project_jdk_diagnostics(&mut report.diagnostics, project_diagnostics);
+    super::append_project_jdk_diagnostics(&mut report.diagnostics, result.project_diagnostics);
+    let exit_code = if result.project_incomplete {
+        5
+    } else {
+        report.status()
+    };
+    Ok(CliOutput::facet_with_csv_and_status(
+        report,
+        SymbolDefinitionOutput::to_csv,
+        exit_code,
+    ))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -253,7 +289,7 @@ mod tests {
             "--classpath-mode",
             "isolated",
         ]);
-        assert!(args.selector.is_empty());
+        assert_eq!(args.selector.len(), 0);
         let SymbolShowDefinitionInput::Location {
             source_path,
             source_root_id,
@@ -316,40 +352,4 @@ mod tests {
         ]);
         let _ = zero.input().expect_err("zero line must fail");
     }
-}
-
-fn query_definition_selector(
-    host: &MinecraftToolchainEnvironment,
-    resolved: &super::ResolvedSymbolQueryWorkspace,
-    selector: &JavaSymbolSelector,
-    cancellation_token: &CancellationToken,
-    app_home: &AppHome,
-    legacy_definition_pipeline: bool,
-) -> eyre::Result<CliOutput> {
-    let project_diagnostics = super::project_jdk_diagnostics(resolved);
-    let result = super::build_query_index(
-        host,
-        resolved,
-        false,
-        super::DependencySymbolQuery::Definition(selector),
-        cancellation_token,
-        app_home,
-        legacy_definition_pipeline,
-    )?;
-    let mut report = result.index.definition(selector);
-    if let Some(dependency_index) = result.dependency_index {
-        report = report.with_dependency_index(dependency_index);
-    }
-    super::append_project_jdk_diagnostics(&mut report.diagnostics, project_diagnostics);
-    super::append_project_jdk_diagnostics(&mut report.diagnostics, result.project_diagnostics);
-    let exit_code = if result.project_incomplete {
-        5
-    } else {
-        report.status()
-    };
-    Ok(CliOutput::facet_with_csv_and_status(
-        report,
-        SymbolDefinitionOutput::to_csv,
-        exit_code,
-    ))
 }

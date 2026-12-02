@@ -190,15 +190,15 @@ mod tests {
             .checked_sub(base.as_os_str().len() + 1)
             .expect("fixture root must leave room for the parent component");
         let parent = base.join("p".repeat(padding));
-        std::fs::create_dir(&parent)?;
+        fs::create_dir(&parent)?;
         let path = parent.join(
             "listenablefuture-9999.0-empty-to-avoid-conflict-with-guava.jar.sfm-provenance.json",
         );
         assert!(path.as_os_str().len() > 260);
         write_payload_atomically(&path, b"first checked receipt")?;
-        assert_eq!(std::fs::read(&path)?, b"first checked receipt");
+        assert_eq!(fs::read(&path)?, b"first checked receipt");
         write_payload_atomically(&path, b"replacement checked receipt")?;
-        assert_eq!(std::fs::read(&path)?, b"replacement checked receipt");
+        assert_eq!(fs::read(&path)?, b"replacement checked receipt");
         Ok(())
     }
 }

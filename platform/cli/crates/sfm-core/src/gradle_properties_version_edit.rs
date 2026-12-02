@@ -105,7 +105,7 @@ mod tests {
 
     #[test]
     fn ambiguous_physical_syntax_cannot_hide_properties() {
-        assert!(GradlePropertiesVersionEdit::from_bytes(&[0xff]).is_err());
+        drop(GradlePropertiesVersionEdit::from_bytes(&[0xff]).unwrap_err());
         for text in [
             "mod_version=4.35.0\r",
             "other=x\rmod_version=4.35.0\n",
@@ -136,7 +136,7 @@ mod tests {
             "4.35.0\rmod_id=other",
             "${version}",
         ] {
-            assert!(document.with_mod_version(value).is_err());
+            drop(document.with_mod_version(value).unwrap_err());
             assert_eq!(document.as_bytes(), before);
         }
         for value in [
@@ -145,10 +145,10 @@ mod tests {
             "mod_version= padded\n",
             "mod_version=one\nmod_version=two\n",
         ] {
-            assert!(
+            drop(
                 GradlePropertiesVersionEdit::parse(value.to_owned())?
                     .with_mod_version("4.35.0")
-                    .is_err()
+                    .unwrap_err(),
             );
         }
         Ok(())

@@ -1,3 +1,5 @@
+use std::io;
+use std::time::Instant;
 use super::ArtifactProvenance;
 use super::ArtifactSource;
 use super::ContentHash;
@@ -58,6 +60,11 @@ fn identical_receipt_keeps_sidecar_modification_time() -> eyre::Result<()> {
 
 #[test]
 fn changed_receipt_is_published_and_remains_readable() -> eyre::Result<()> {
+    #[cfg(windows)]
+    use std::os::windows::fs::MetadataExt as _;
+    #[cfg(windows)]
+    use windows::Win32::Storage::FileSystem::FILE_ATTRIBUTE_TEMPORARY;
+
     let temporary = tempfile::tempdir()?;
     let artifact = temporary.path().join("nested").join("artifact.jar");
     let before = receipt("before", 32);
@@ -73,17 +80,12 @@ fn changed_receipt_is_published_and_remains_readable() -> eyre::Result<()> {
         facet_json::to_string_pretty(&after)?.as_bytes()
     );
     #[cfg(windows)]
-    {
-        use std::os::windows::fs::MetadataExt as _;
-        use windows::Win32::Storage::FileSystem::FILE_ATTRIBUTE_TEMPORARY;
-
-        assert_eq!(
-            fs::metadata(artifact_provenance_path(&artifact)?)?.file_attributes()
-                & FILE_ATTRIBUTE_TEMPORARY.0,
-            0,
-            "published receipts must not retain the staging attribute"
-        );
-    }
+    assert_eq!(
+        fs::metadata(artifact_provenance_path(&artifact)?)?.file_attributes()
+            & FILE_ATTRIBUTE_TEMPORARY.0,
+        0,
+        "published receipts must not retain the staging attribute"
+    );
     assert_eq!(fs::read_dir(artifact.parent().unwrap())?.count(), 1);
     Ok(())
 }
@@ -152,7 +154,7 @@ fn concurrent_readers_only_observe_complete_old_or_new_receipts() -> eyre::Resul
         stop.store(true, Ordering::Release);
         let reads = reader
             .join()
-            .map_err(|_| eyre::eyre!("provenance reader panicked"))??;
+            .map_err(|payload| eyre::eyre!("provenance reader panicked: {payload:?}"))??;
         publication?;
         assert!(reads.0 > 0 && reads.1 > 0, "both receipts must be observed");
         Ok(())
@@ -200,8 +202,8 @@ fn denied_replacement_preserves_receipt_and_cleans_staging() -> eyre::Result<()>
 
     assert!(matches!(
         error
-            .downcast_ref::<std::io::Error>()
-            .and_then(std::io::Error::raw_os_error),
+            .downcast_ref::<io::Error>()
+            .and_then(io::Error::raw_os_error),
         Some(5 | 32 | 33)
     ));
     assert_eq!(fs::read(&sidecar)?, expected);
@@ -252,7 +254,7 @@ fn reader_sharing_failure_fails_closed_and_preserves_receipt() -> eyre::Result<(
         .write(true)
         .share_mode((FILE_SHARE_WRITE | FILE_SHARE_DELETE).0)
         .open(&sidecar)?;
-    let started = std::time::Instant::now();
+    let started = Instant::now();
 
     let error = read_artifact_provenance(&artifact).unwrap_err();
     let elapsed = started.elapsed();
@@ -260,8 +262,8 @@ fn reader_sharing_failure_fails_closed_and_preserves_receipt() -> eyre::Result<(
     assert!(elapsed < Duration::from_secs(3));
     assert!(matches!(
         error
-            .downcast_ref::<std::io::Error>()
-            .and_then(std::io::Error::raw_os_error),
+            .downcast_ref::<io::Error>()
+            .and_then(io::Error::raw_os_error),
         Some(5 | 32 | 33)
     ));
     drop(lease);

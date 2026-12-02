@@ -226,7 +226,7 @@ mod tests {
             assert_eq!((decision.included, decision.output), (included, output));
         }
         let broken = historical.replace("features.a  or !features.b", "features.a and");
-        assert!(facet_json::from_str::<CoreFileInventory>(&broken).is_err());
+        facet_json::from_str::<CoreFileInventory>(&broken).unwrap_err();
         Ok(())
     }
 }

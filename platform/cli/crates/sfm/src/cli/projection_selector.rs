@@ -38,7 +38,7 @@ mod tests {
             resolve_projection_root("sfm-dev/mc-1.21.1", None, &project, &app_home)?,
             fs::canonicalize(&project)?
         );
-        assert!(resolve_projection_root("sfm-dev/mc-1.21.*", None, &project, &app_home).is_err());
+        drop(resolve_projection_root("sfm-dev/mc-1.21.*", None, &project, &app_home).unwrap_err());
         let missing = resolve_projection_root("sfm-4.35.0/mc-1.21.1", None, &project, &app_home)
             .expect_err("unknown projection key must fail");
         assert!(missing.to_string().contains("Available projections:"));

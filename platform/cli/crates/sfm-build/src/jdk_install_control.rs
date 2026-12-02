@@ -64,7 +64,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn sdk_install_controls_reject_invalid_rates_and_cancel_before_child() -> eyre::Result<()> {
+    fn sdk_install_controls_reject_invalid_rates_and_cancel_before_child() {
         for rate in [0, MAX_EXTRACTION_RATE + 1] {
             assert!(
                 InstallControl {
@@ -90,6 +90,5 @@ mod tests {
             cancellation: Some(&cancel),
         };
         assert!(control.checkpoint().is_err());
-        Ok(())
     }
 }

@@ -187,6 +187,7 @@ impl SfmProjectionFeatureRegistry {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::mod_version::ModVersion;
     use crate::source_projection::projection_environment::ProjectionEnvironment;
 
     #[test]
@@ -196,7 +197,7 @@ mod tests {
         )
         .unwrap();
         let mut entry = ProjectionDefinition {
-            mod_version: crate::mod_version::ModVersion::parse("4.34.0").unwrap(),
+            mod_version: ModVersion::parse("4.34.0").unwrap(),
             minecraft_version: "1.19.2".to_owned(),
             environment: ProjectionEnvironment::Dev,
             features: vec![],

@@ -1,6 +1,9 @@
 // Prepared actual-core/API tests only. No case launches a process or opens a network connection.
 #[cfg(test)]
 mod named_forge_jar_tests {
+    use crate::source_projection::provenance::sha256;
+    use std::ffi::OsString;
+    use std::io;
     use super::*;
 
     const FORGE_TARGETS: [&str; 4] = ["1.19.2", "1.19.4", "1.20", "1.20.1"];
@@ -27,7 +30,7 @@ mod named_forge_jar_tests {
         for name in ["JAVA_TOOL_OPTIONS", "JDK_JAVA_OPTIONS", "_JAVA_OPTIONS"] {
             assert!(
                 refuse_specialsource_jvm_overrides(
-                    |key| (key == name).then(|| std::ffi::OsString::from("-Dunreviewed=true"))
+                    |key| (key == name).then(|| OsString::from("-Dunreviewed=true"))
                 )
                 .is_err()
             );
@@ -65,7 +68,7 @@ mod named_forge_jar_tests {
         assert!(!existing_named_candidate(project, &output)?);
         fresh_jar_output::FreshJarOutput::prepare(project, &output)?;
         fs::write(output.with_added_extension("sfm-release.json"), b"orphan")?;
-        assert!(existing_named_candidate(project, &output).is_err());
+        drop(existing_named_candidate(project, &output).unwrap_err());
         fs::write(&output, b"unverified")?;
         assert!(existing_named_candidate(project, &output)?);
         assert!(fresh_jar_output::FreshJarOutput::prepare(project, &output).is_err());
@@ -120,7 +123,7 @@ mod named_forge_jar_tests {
                 "split:classpath.jar"
             }),
         ] {
-            assert!(require_named_jar_path(&bad).is_err());
+            drop(require_named_jar_path(&bad).unwrap_err());
         }
         require_named_jar_output_path(temp.path(), &output)?;
         require_named_jar_output_absent(temp.path(), &output)?;
@@ -217,7 +220,7 @@ mod named_forge_jar_tests {
             "blake3:af1349b9f5f9a1a6a0404dea36dcc9499bcb25c9"
         );
         assert!(ReviewedSpecialSourceFile::read(&empty, &empty_hash).is_err());
-        assert!(capture_named_package_hash(&empty).is_err());
+        drop(capture_named_package_hash(&empty).unwrap_err());
         assert_eq!(capture_named_mixin_hash(&empty)?, empty_hash);
         assert!(NamedPackageHeldFile::read("tool", &empty, &empty_hash).is_err());
         assert!(NamedPackageHeldFile::read("official_to_srg", &empty, &empty_hash).is_err());
@@ -248,7 +251,7 @@ mod named_forge_jar_tests {
             context_identity: "review-only".to_owned(),
             preparation_identity: "review-only".to_owned(),
             recipe_id: "sfm:released-native-inputs/4.34.0/1.19.2@1".to_owned(),
-            source_lock_sha256: crate::source_projection::provenance::sha256(b"fixture lock"),
+            source_lock_sha256: sha256(b"fixture lock"),
             sdk_identity: "not executed".to_owned(),
             cache_identity: "not executed".to_owned(),
             classpath_entries: 0,
@@ -273,7 +276,7 @@ mod named_forge_jar_tests {
             transport_argfile: "not executed".to_owned(),
             console_log: "not executed".to_owned(),
             argfile_bytes: 0,
-            argfile_sha256: crate::source_projection::provenance::sha256(&[]),
+            argfile_sha256: sha256(&[]),
             child_created: false,
             child_pid: None,
             io_error_kind: None,
@@ -294,11 +297,11 @@ mod named_forge_jar_tests {
             empty: true,
         });
         let failure = observe_process_spawn_result::<u32>(
-            Err(std::io::Error::from_raw_os_error(123)),
+            Err(io::Error::from_raw_os_error(123)),
             |value| *value,
             |report| receipt.observe(report),
         );
-        assert!(failure.is_err());
+        failure.unwrap_err();
         assert_eq!(receipt.phase, "spawn_failed");
         assert!(!receipt.child_created);
         assert_eq!(receipt.child_pid, None);

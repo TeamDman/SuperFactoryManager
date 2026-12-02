@@ -152,7 +152,7 @@ mod tests {
             output.render(OutputFormat::Text, false).expect("text"),
             "packet-action: list\nschema: sfm.packet.list/1"
         );
-        assert!(output.render(OutputFormat::Csv, false).is_err());
+        drop(output.render(OutputFormat::Csv, false).unwrap_err());
     }
 
     #[test]

@@ -4,8 +4,11 @@ use super::super::article_release_delivery::ArticleReleaseDelivery;
 use super::super::document::ReleaseReportDocument;
 use super::super::jar_pair::ReleaseReportJarPair;
 use super::super::section::ReleaseReportSection;
+use crate::source_projection::provenance::sha256;
 use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
 use eyre::Result;
+use std::fs;
 use std::io::Cursor;
 use std::io::Read as _;
 use std::path::Path;
@@ -30,11 +33,9 @@ fn artifact(root: &Path, id: &str) -> ArticleReleaseArtifact {
             .into_owned()
     };
     let hash = |kind| {
-        crate::source_projection::provenance::sha256(
-            &std::fs::read(root.join(format!("{kind}.json"))).unwrap(),
-        )
-        .trim_start_matches("sha256:")
-        .to_owned()
+        sha256(&fs::read(root.join(format!("{kind}.json"))).unwrap())
+            .trim_start_matches("sha256:")
+            .to_owned()
     };
     ArticleReleaseArtifact {
         id: id.into(),
@@ -70,7 +71,7 @@ fn fixture(root: &Path) -> Result<(ReleaseReportDocument, [Vec<u8>; 3])> {
         b"{\"kind\":\"class\",\"scope\":\"static\"}\n".to_vec(),
     ];
     for (kind, bytes) in ["package", "resource", "class"].iter().zip(&raw) {
-        std::fs::write(root.join(format!("{kind}.json")), bytes)?;
+        fs::write(root.join(format!("{kind}.json")), bytes)?;
     }
     let delivery = ArticleReleaseDelivery {
         schema: "sfm:release435-artifact-delivery@1".into(),
@@ -104,8 +105,8 @@ fn fixture(root: &Path) -> Result<(ReleaseReportDocument, [Vec<u8>; 3])> {
             .collect(),
         article: Some(ReleaseReportArticle {
             profile: "sfm-4.35-energy-candidate@4".into(),
-            program_diff_id: "".into(),
-            branch_diff_id: "".into(),
+            program_diff_id: String::new(),
+            branch_diff_id: String::new(),
             primary_images: vec![],
             supporting_images: vec![],
             historical_images: vec![],
@@ -124,7 +125,7 @@ fn archive(markup: &str) -> Result<zip::ZipArchive<Cursor<Vec<u8>>>> {
         .next()
         .unwrap();
     Ok(zip::ZipArchive::new(Cursor::new(
-        base64::engine::general_purpose::STANDARD.decode(encoded)?,
+        STANDARD.decode(encoded)?,
     ))?)
 }
 
@@ -171,7 +172,7 @@ fn old_profile_download_ignores_new_delivery_payload() -> Result<()> {
 fn receipt_download_rejects_changed_raw_bytes() -> Result<()> {
     let root = tempfile::tempdir()?;
     let (doc, _) = fixture(root.path())?;
-    std::fs::write(
+    fs::write(
         root.path().join("package.json"),
         b"changed after identity capture",
     )?;
@@ -184,7 +185,7 @@ fn receipt_download_rejects_changed_raw_bytes() -> Result<()> {
 fn receipt_download_rejects_oversized_file_before_hashing() -> Result<()> {
     let root = tempfile::tempdir()?;
     let (doc, _) = fixture(root.path())?;
-    std::fs::File::create(root.path().join("resource.json"))?.set_len(32 * 1024 * 1024 + 1)?;
+    fs::File::create(root.path().join("resource.json"))?.set_len(32 * 1024 * 1024 + 1)?;
     let error = super::render(b"input", &doc, root.path()).unwrap_err();
     assert!(error.to_string().contains("exceeds"));
     Ok(())
@@ -198,6 +199,6 @@ fn receipt_download_rejects_unsafe_artifact_zip_path() -> Result<()> {
     delivery.artifacts[0].id = "../escape".into();
     doc.jars[0].id = "../escape".into();
     doc.sections[0].body = facet_json::to_string(&delivery)?;
-    assert!(super::render(b"input", &doc, root.path()).is_err());
+    drop(super::render(b"input", &doc, root.path()).unwrap_err());
     Ok(())
 }

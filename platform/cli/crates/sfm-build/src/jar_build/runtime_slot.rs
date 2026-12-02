@@ -461,8 +461,10 @@ fn write_owner(minecraft_dir: &Path, data_dir: &Path, owner: &RuntimeSlotOwner) 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::process;
     use std::sync::Arc;
     use std::sync::Barrier;
+    use std::thread;
 
     #[test]
     fn default_slots_are_distinct_and_reuse_retains_world_and_options() -> Result<()> {
@@ -496,7 +498,7 @@ mod tests {
             .map(|_| {
                 let root = project.path().to_owned();
                 let barrier = Arc::clone(&barrier);
-                std::thread::spawn(move || {
+                thread::spawn(move || {
                     barrier.wait();
                     RuntimeSlot::claim(&root, None, false).unwrap()
                 })
@@ -527,14 +529,14 @@ mod tests {
             first.data_dir.join("world/session.lock"),
             b"native lock bytes",
         )?;
-        assert!(RuntimeSlot::claim(project.path(), Some(1), false).is_err());
-        assert!(RuntimeSlot::claim(project.path(), None, true).is_err());
+        drop(RuntimeSlot::claim(project.path(), Some(1), false).unwrap_err());
+        drop(RuntimeSlot::claim(project.path(), None, true).unwrap_err());
         let shared = RuntimeSlot::claim(project.path(), Some(1), true)?;
         assert_eq!(first.data_dir, shared.data_dir);
         assert_ne!(first.owner_id, shared.owner_id);
         assert_ne!(first.lease_path(), shared.lease_path());
         drop(first);
-        assert!(RuntimeSlot::claim(project.path(), Some(1), false).is_err());
+        drop(RuntimeSlot::claim(project.path(), Some(1), false).unwrap_err());
         assert_eq!(RuntimeSlot::claim(project.path(), None, false)?.number, 2);
         let data_dir = shared.data_dir.clone();
         drop(shared);
@@ -569,9 +571,9 @@ mod tests {
         let project = tempfile::tempdir()?;
         let slot = RuntimeSlot::claim(project.path(), Some(1), false)?;
         slot.record_spawn_pending()?;
-        slot.record_child(std::process::id())?;
+        slot.record_child(process::id())?;
         drop(slot);
-        assert!(RuntimeSlot::claim(project.path(), Some(1), false).is_err());
+        drop(RuntimeSlot::claim(project.path(), Some(1), false).unwrap_err());
         assert_eq!(RuntimeSlot::claim(project.path(), None, false)?.number, 2);
         Ok(())
     }
@@ -594,8 +596,8 @@ mod tests {
     #[test]
     fn invalid_zero_and_implicit_shared_slots_do_not_create_runtime_state() -> Result<()> {
         let project = tempfile::tempdir()?;
-        assert!(RuntimeSlot::claim(project.path(), Some(0), false).is_err());
-        assert!(RuntimeSlot::claim(project.path(), None, true).is_err());
+        drop(RuntimeSlot::claim(project.path(), Some(0), false).unwrap_err());
+        drop(RuntimeSlot::claim(project.path(), None, true).unwrap_err());
         assert!(!project.path().join("build").exists());
         Ok(())
     }
@@ -625,7 +627,7 @@ mod tests {
         owner.launcher.creation_identity.push_str("-exited");
         write_owner(project.path(), &data, &owner)?;
         assert!(owner.spawn_pending);
-        assert!(RuntimeSlot::claim(project.path(), Some(1), false).is_err());
+        drop(RuntimeSlot::claim(project.path(), Some(1), false).unwrap_err());
         assert_eq!(RuntimeSlot::claim(project.path(), None, false)?.number, 2);
         assert!(
             data.join(OWNERS_DIRECTORY)
@@ -655,9 +657,9 @@ mod tests {
     fn child_registration_resolves_pending_but_child_still_owns_slot() -> Result<()> {
         let project = tempfile::tempdir()?;
         let slot = RuntimeSlot::claim(project.path(), None, false)?;
-        assert!(slot.record_child(std::process::id()).is_err());
+        assert!(slot.record_child(process::id()).is_err());
         slot.record_spawn_pending()?;
-        slot.record_child(std::process::id())?;
+        slot.record_child(process::id())?;
         let owner = read_owner(&slot.data_dir, &slot.owner_id, slot.number)?;
         assert!(!owner.spawn_pending);
         assert!(owner.child.is_some());
@@ -673,7 +675,7 @@ mod tests {
         let project = tempfile::tempdir()?;
         let slot = RuntimeSlot::claim(project.path(), Some(1), false)?;
         slot.record_spawn_pending()?;
-        slot.record_child(std::process::id())?;
+        slot.record_child(process::id())?;
         slot.record_child_exited()?;
         let owner = read_owner(&slot.data_dir, &slot.owner_id, slot.number)?;
         assert!(owner.child.is_none());
@@ -784,7 +786,7 @@ mod tests {
         drop(slot);
         fs::remove_file(&metadata)?;
         let before = fs::read(&lock)?;
-        assert!(RuntimeSlot::claim(project.path(), Some(1), false).is_err());
+        drop(RuntimeSlot::claim(project.path(), Some(1), false).unwrap_err());
         let next = RuntimeSlot::claim(project.path(), None, false)?;
         assert_eq!(next.number, 2);
         assert_eq!(fs::read(&lock)?, before);
@@ -810,7 +812,7 @@ mod tests {
         for invalid in invalid_inputs {
             fs::write(&metadata, &invalid)?;
             let lock_before = fs::read(&lock)?;
-            assert!(RuntimeSlot::claim(project.path(), Some(1), false).is_err());
+            drop(RuntimeSlot::claim(project.path(), Some(1), false).unwrap_err());
             assert_eq!(fs::read(&metadata)?, invalid);
             assert_eq!(fs::read(&lock)?, lock_before);
         }

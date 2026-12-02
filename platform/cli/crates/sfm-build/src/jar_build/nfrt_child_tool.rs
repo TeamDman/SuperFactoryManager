@@ -426,6 +426,7 @@ fn validate_patch_configuration(
 mod original_patch_directory_tests {
     use super::NeoformPatchConfig;
     use super::original_neoform_patch_prefix;
+    use crate::source_projection::provenance::sha256;
 
     #[test]
     fn actual_26_parent_reproduces_legacy_failure_and_reads_shared_directory() -> eyre::Result<()> {
@@ -433,7 +434,7 @@ mod original_patch_directory_tests {
         // The fixture adds one final LF; the archive entry has none.
         let original = fixture.strip_suffix('\n').unwrap_or(fixture).as_bytes();
         assert_eq!(
-            crate::source_projection::provenance::sha256(original),
+            sha256(original),
             "sha256:48e374b748a41985182aac160a0fdf625e037d85e8e12e482ef44b6ceaee4a59"
         );
         let error = facet_json::from_slice::<NeoformPatchConfig>(original)
@@ -455,8 +456,8 @@ mod original_patch_directory_tests {
         let joined = br#"{"data":{"patches":{"joined":"patches/","client":"client/"}}}"#;
         assert_eq!(original_neoform_patch_prefix(shared, "26.1.2")?, "patches/");
         assert_eq!(original_neoform_patch_prefix(joined, "1.21.1")?, "patches/");
-        assert!(original_neoform_patch_prefix(shared, "1.21.1").is_err());
-        assert!(original_neoform_patch_prefix(joined, "26.1.2").is_err());
+        drop(original_neoform_patch_prefix(shared, "1.21.1").unwrap_err());
+        drop(original_neoform_patch_prefix(joined, "26.1.2").unwrap_err());
         Ok(())
     }
 
@@ -474,12 +475,12 @@ mod original_patch_directory_tests {
                 String::from_utf8_lossy(bytes)
             );
         }
-        assert!(
+        drop(
             original_neoform_patch_prefix(
                 br#"{"data":{"patches":{"client":"patches/"}}}"#,
-                "1.21.1"
+                "1.21.1",
             )
-            .is_err()
+            .unwrap_err(),
         );
     }
 }
@@ -907,20 +908,20 @@ mod patch_source_tests {
                     .snapshot_relative_path,
                 path
             );
-            assert!(unique_patch_parent(&development, "original_schema2_pin", node).is_err());
+            drop(unique_patch_parent(&development, "original_schema2_pin", node).unwrap_err());
             let mut released = development.clone();
             for row in &mut released {
                 row.origin = "original_schema2_pin".to_owned();
             }
-            assert!(unique_patch_parent(&released, "original_schema2_pin", node).is_ok());
-            assert!(unique_patch_parent(&released, "captured_schema4_pin", node).is_err());
+            unique_patch_parent(&released, "original_schema2_pin", node).unwrap();
+            drop(unique_patch_parent(&released, "captured_schema4_pin", node).unwrap_err());
             let mut duplicate = development.clone();
             duplicate.extend(development.clone());
-            assert!(unique_patch_parent(&duplicate, "captured_schema4_pin", node).is_err());
-            assert!(unique_patch_parent(&[], "captured_schema4_pin", node).is_err());
+            drop(unique_patch_parent(&duplicate, "captured_schema4_pin", node).unwrap_err());
+            drop(unique_patch_parent(&[], "captured_schema4_pin", node).unwrap_err());
         }
-        assert!(unique_patch_parent(&development, "captured_schema4_pin", "other").is_err());
-        assert!(unique_patch_parent(&development, "unreviewed", "patch").is_err());
+        drop(unique_patch_parent(&development, "captured_schema4_pin", "other").unwrap_err());
+        drop(unique_patch_parent(&development, "unreviewed", "patch").unwrap_err());
     }
 }
 
@@ -985,16 +986,16 @@ mod parser_binding_tests {
             );
         }
         let duplicate = [inputs[0].clone(), inputs[0].clone()];
-        assert!(
+        drop(
             parser_binding_snapshot("maven:org.example:library:1@null", &duplicate, &sealed)
-                .is_err()
+                .unwrap_err(),
         );
     }
 
     #[test]
     fn parser_requires_publication_and_rejects_arbitrary_owned_paths() {
         let mut sealed = BTreeMap::new();
-        assert!(parser_binding_snapshot("node:rename/output", &[], &sealed).is_err());
+        drop(parser_binding_snapshot("node:rename/output", &[], &sealed).unwrap_err());
         sealed.insert(
             ("rename".to_owned(), "output".to_owned()),
             "inputs/generated/0001.bin".to_owned(),

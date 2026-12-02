@@ -108,7 +108,7 @@ mod tests {
         for value in ["a", "7", "TeamDman", "a-b-c", "FixtureAuthor"] {
             assert_eq!(GitHubUsername::parse(value)?.as_str(), value);
         }
-        assert!(GitHubUsername::parse(&"a".repeat(39)).is_ok());
+        GitHubUsername::parse(&"a".repeat(39)).unwrap();
         Ok(())
     }
 
@@ -131,7 +131,7 @@ mod tests {
         ] {
             assert!(GitHubUsername::parse(value).is_err(), "{value:?}");
         }
-        assert!(GitHubUsername::parse(&"a".repeat(40)).is_err());
+        drop(GitHubUsername::parse(&"a".repeat(40)).unwrap_err());
     }
 
     #[test]

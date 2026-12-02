@@ -2,6 +2,8 @@ use super::input::ComparisonInput;
 use super::request::ComparisonRequest;
 use super::*;
 use crate::cancellation::CancellationToken;
+use crate::git_fixture;
+use crate::release_report::comparison_render;
 use crate::source_projection::oracle_compare::ComparisonPolicy;
 use crate::source_projection::provenance::sha256;
 use std::collections::BTreeMap;
@@ -30,16 +32,16 @@ fn write(root: &Path, path: &str, bytes: &[u8]) {
     fs::write(path, bytes).unwrap();
 }
 fn pinned_fixture(root: &Path, bytes: &[u8]) -> (ComparisonInput, String) {
-    crate::git_fixture::init(root);
+    git_fixture::init(root);
     write(root, "A.txt", bytes);
-    crate::git_fixture::stage(root, "A.txt");
-    let commit = crate::git_fixture::commit(root, "synthetic comparison fixture");
-    let blob = crate::git_fixture::object_at(root, &commit, "A.txt").to_string();
+    git_fixture::stage(root, "A.txt");
+    let commit = git_fixture::commit(root, "synthetic comparison fixture");
+    let blob = git_fixture::object_at(root, &commit, "A.txt").to_string();
     (
         ComparisonInput::PinnedGit {
             repository: root.to_str().unwrap().to_owned(),
             commit,
-            prefix: "".into(),
+            prefix: String::new(),
         },
         blob,
     )
@@ -99,8 +101,8 @@ fn directory_git_equivalence_retains_distinct_provenance() {
         report.right.identity.snapshot_sha256
     );
     assert!(report.differences[0].exact_equal);
-    assert!(!report.right.identity.evidence["commit"].is_empty());
-    assert!(!report.right.identity.evidence["tree"].is_empty());
+    assert_ne!(report.right.identity.evidence["commit"], "");
+    assert_ne!(report.right.identity.evidence["tree"], "");
 }
 #[test]
 fn missing_git_objects_are_errors_never_absent_files() {
@@ -113,18 +115,18 @@ fn missing_git_objects_are_errors_never_absent_files() {
             .join(&oid[2..]),
     )
     .unwrap();
-    assert!(snapshot(&input, &CancellationToken::new()).is_err());
+    drop(snapshot(&input, &CancellationToken::new()).unwrap_err());
     if let ComparisonInput::PinnedGit { repository, .. } = input {
-        assert!(
+        drop(
             snapshot(
                 &ComparisonInput::PinnedGit {
                     repository,
                     commit: "1111111111111111111111111111111111111111".into(),
-                    prefix: "".into(),
+                    prefix: String::new(),
                 },
-                &CancellationToken::new()
+                &CancellationToken::new(),
             )
-            .is_err()
+            .unwrap_err(),
         );
     }
 }
@@ -135,12 +137,12 @@ fn git_requires_full_commit_and_safe_prefix() {
     if let ComparisonInput::PinnedGit { prefix, .. } = &mut input {
         *prefix = "../escape".into();
     }
-    assert!(snapshot(&input, &CancellationToken::new()).is_err());
+    drop(snapshot(&input, &CancellationToken::new()).unwrap_err());
     if let ComparisonInput::PinnedGit { commit, prefix, .. } = &mut input {
         prefix.clear();
         commit.truncate(8);
     }
-    assert!(snapshot(&input, &CancellationToken::new()).is_err());
+    drop(snapshot(&input, &CancellationToken::new()).unwrap_err());
 }
 #[test]
 fn rejects_traversal_reserved_names_case_and_file_directory_collisions() {
@@ -167,7 +169,7 @@ fn rejects_traversal_reserved_names_case_and_file_directory_collisions() {
             .into_iter()
             .map(|path| (path.into(), file.clone()))
             .collect();
-        assert!(super::adapters::seal(input.clone(), BTreeMap::new(), vec![], files).is_err());
+        drop(super::adapters::seal(input.clone(), BTreeMap::new(), vec![], files).unwrap_err());
     }
 }
 #[test]
@@ -183,7 +185,7 @@ fn normalization_declares_transformations_and_keeps_raw_evidence() {
     let diff = &report.differences[0];
     assert_eq!(diff.status, "allowed-byte-difference");
     assert!(!diff.exact_equal && diff.normalized_equal);
-    assert!(!diff.transformations.is_empty());
+    assert_ne!(diff.transformations.len(), 0);
     assert_eq!(report.right.files["A.txt"].bytes, b"a\r\n");
     assert_ne!(
         report.left.identity.content_sha256,
@@ -214,18 +216,18 @@ fn prepare_readonly_no_overwrite_no_overlap_and_escaped_html() {
     assert!(html.contains("&lt;script&gt;"));
     assert!(!html.contains("<script>alert("));
     assert!(html.contains("source-link") && html.contains("comparison-status"));
-    assert!(prepare(&request, &output, &CancellationToken::new()).is_err());
-    assert!(prepare(&request, &left.join("inside"), &CancellationToken::new()).is_err());
+    drop(prepare(&request, &output, &CancellationToken::new()).unwrap_err());
+    drop(prepare(&request, &left.join("inside"), &CancellationToken::new()).unwrap_err());
 }
 #[test]
 fn unsupported_schemas_are_rejected() {
     let temp = tempfile::tempdir().unwrap();
     let mut request = request(directory(temp.path()), directory(temp.path()));
     request.schema = "other".into();
-    assert!(compare(&request, &CancellationToken::new()).is_err());
+    drop(compare(&request, &CancellationToken::new()).unwrap_err());
     request.schema = "sfm:source-comparison-request@1".into();
     request.policy.schema_version = 2;
-    assert!(compare(&request, &CancellationToken::new()).is_err());
+    drop(compare(&request, &CancellationToken::new()).unwrap_err());
 }
 #[cfg(unix)]
 #[test]
@@ -345,8 +347,7 @@ fn unique_path_only_moves_are_one_logical_file_and_ambiguous_copies_stay_separat
         moved.new_path.as_deref(),
         Some("src/new/ToughCableHorizontal.java")
     );
-    let html = crate::release_report::comparison_render::render(&report, &CancellationToken::new())
-        .unwrap();
+    let html = comparison_render::render(&report, &CancellationToken::new()).unwrap();
     assert!(
         html.contains("comparison-review-payload")
             && html.contains("review-undo")
@@ -380,7 +381,7 @@ fn comparison_identity_binds_policy_and_inputs_and_cancelled_prepare_publishes_n
     let cancellation = CancellationToken::new();
     cancellation.request_cancel("fixture cancellation");
     let output = temp.path().join("cancelled");
-    assert!(prepare(&request, &output, &cancellation).is_err());
+    drop(prepare(&request, &output, &cancellation).unwrap_err());
     assert!(!output.exists());
 }
 

@@ -72,6 +72,7 @@ mod tests {
     use crate::cli::output::OutputFormat;
     use crate::cli::symbol::SymbolListUsagesArgs;
     use crate::cli::symbol::SymbolShowDefinitionArgs;
+    use crate::jar_build::engine::select_project_source_cache;
     use crate::jar_build::hash::ContentHash;
     use crate::jar_build::hash::ContentHashAlgorithm;
     use crate::java_analysis::JavaAnalysisScenarioFixture;
@@ -93,20 +94,20 @@ mod tests {
             .join("platform/minecraft/projections/1.19.2");
         let main_root = project_root.join("src/main/java/example");
         let toolchain_root = project_root.join("gradle");
-        std::fs::create_dir_all(&main_root).expect("main source root");
-        std::fs::create_dir_all(&toolchain_root).expect("toolchain root");
-        std::fs::write(
+        fs::create_dir_all(&main_root).expect("main source root");
+        fs::create_dir_all(&toolchain_root).expect("toolchain root");
+        fs::write(
             project_root.join("settings.gradle"),
             "rootProject.name = 'sfm'\n",
         )
         .expect("Gradle settings");
         write_project_catalog_fixture(temporary.path(), "1.19.2", "1.19.2").unwrap();
-        std::fs::write(
+        fs::write(
             toolchain_root.join("java-toolchain.gradle"),
             "JavaLanguageVersion.of(17)\n",
         )
         .expect("Java release");
-        std::fs::write(
+        fs::write(
             main_root.join("Example.java"),
             "package example; public class Example { public int value; public int get() { return value; } }",
         )
@@ -137,11 +138,16 @@ mod tests {
         workspace.repo_root = Some(PathBuf::from("."));
         let resolved = workspace
             .clone()
-            .resolve(&Default::default(), temporary.path(), app_home, None)
+            .resolve(
+                &MinecraftToolchainEnvironment::default(),
+                temporary.path(),
+                app_home,
+                None,
+            )
             .unwrap();
         assert_eq!(resolved.workspace.context.branch, "project:1.19.2");
         assert!(resolved.generated_project);
-        assert!(resolved.workspace.classpath_entries.is_empty());
+        assert_eq!(resolved.workspace.classpath_entries.len(), 0);
         assert_eq!(
             resolved.project_root,
             Some(fs::canonicalize(&project_root).unwrap())
@@ -152,7 +158,7 @@ mod tests {
             workspace: workspace.clone(),
         }
         .invoke_in(
-            &Default::default(),
+            &MinecraftToolchainEnvironment::default(),
             &CancellationToken::new(),
             temporary.path(),
             app_home,
@@ -178,7 +184,7 @@ mod tests {
             workspace: workspace.clone(),
         }
         .invoke_in(
-            &Default::default(),
+            &MinecraftToolchainEnvironment::default(),
             &CancellationToken::new(),
             temporary.path(),
             app_home,
@@ -202,7 +208,7 @@ mod tests {
             workspace,
         }
         .invoke_in(
-            &Default::default(),
+            &MinecraftToolchainEnvironment::default(),
             &CancellationToken::new(),
             temporary.path(),
             app_home,
@@ -228,22 +234,15 @@ mod tests {
         let project_root = temporary
             .path()
             .join("platform/minecraft/projections/1.19.2");
-        std::fs::write(
+        fs::write(
             project_root.join("src/main/java/example/Use.java"),
             "package example; import dep.External; public class Use { External value; }",
         )
         .unwrap();
         let cache_root = temporary.path().join("sfm-toolchain-data");
-        drop(
-            crate::jar_build::engine::select_project_source_cache(
-                &project_root,
-                None,
-                &CancellationToken::new(),
-            )
-            .unwrap(),
-        );
+        drop(select_project_source_cache(&project_root, None, &CancellationToken::new()).unwrap());
         let jar_path = cache_root.join("minecraft-toolchain/maven/dep/library.jar");
-        std::fs::create_dir_all(jar_path.parent().unwrap()).unwrap();
+        fs::create_dir_all(jar_path.parent().unwrap()).unwrap();
         let mut archive = ZipWriter::new(Cursor::new(Vec::new()));
         archive
             .start_file("dep/External.class", SimpleFileOptions::default())
@@ -252,9 +251,9 @@ mod tests {
             .write_all(&[0xca, 0xfe, 0xba, 0xbe, 0, 0, 0, 61, 0, 1, 0, 1])
             .unwrap();
         let bytes = archive.finish().unwrap().into_inner();
-        std::fs::write(&jar_path, &bytes).unwrap();
+        fs::write(&jar_path, &bytes).unwrap();
         let hash = ContentHash::from_bytes(&bytes, ContentHashAlgorithm::Blake3);
-        std::fs::write(
+        fs::write(
             project_root.join("sfm-toolchain.lock.json"),
             format!(
                 r#"{{"schema_version":4,"platform":{{"minecraft_dependency":"minecraft","loader_dependency":"loader"}},"policy":{{"allow_local_artifact_cache":false}},"repositories":[{{"id":"fixture","url":"https://repo.example/"}}],"features":[],"profiles":[{{"id":"gradle","features":[]}},{{"id":"rust-toolchain","features":[]}}],"dependencies":[{{"id":"minecraft","kind":"minecraft","role":"platform","components":[{{"id":"main","declaration":{{"acquisition":{{"toolchain":{{"kind":"minecraft","requested_version":"1.19.2"}}}},"scopes":["compile"],"artifact_treatment":"plain","data_run_policy":"include"}},"derived_checks":{{"artifact_id":"mc","expected_hash":"{hash}","cache_path":"$sfm-cache/minecraft/versions/1.19.2/version.json"}},"source_providers":[]}}]}},{{"id":"loader","kind":"loader","role":"platform","components":[{{"id":"main","declaration":{{"acquisition":{{"toolchain":{{"kind":"loader","requested_version":"1"}}}},"scopes":["compile"],"artifact_treatment":"plain","data_run_policy":"include"}},"derived_checks":{{"artifact_id":"dep-library","resolved_coordinate":"dep:library:1","expected_hash":"{hash}","cache_path":"$sfm-cache/maven/dep/library.jar"}},"source_providers":[]}}]}}],"artifacts":[{{"id":"mc","owner":{{"dependency_id":"minecraft","component_id":"main"}},"purposes":["build"],"hash":"{hash}","cache_path":"$sfm-cache/minecraft/versions/1.19.2/version.json","provenance":"remote-http"}},{{"id":"dep-library","owner":{{"dependency_id":"loader","component_id":"main"}},"purposes":["build"],"coordinate":"dep:library:1","hash":"{hash}","cache_path":"$sfm-cache/maven/dep/library.jar","provenance":"remote-maven"}}]}}"#
@@ -277,7 +276,7 @@ mod tests {
                     workspace: workspace.clone(),
                 }
                 .invoke_in(
-                    &Default::default(),
+                    &MinecraftToolchainEnvironment::default(),
                     &CancellationToken::new(),
                     temporary.path(),
                     app_home,
@@ -300,7 +299,7 @@ mod tests {
                     workspace,
                 }
                 .invoke_in(
-                    &Default::default(),
+                    &MinecraftToolchainEnvironment::default(),
                     &CancellationToken::new(),
                     temporary.path(),
                     app_home,
@@ -328,26 +327,14 @@ mod tests {
             .path()
             .join("platform/minecraft/projections/1.19.2");
         let cache_root = temporary.path().join("sfm-toolchain-data");
-        drop(
-            crate::jar_build::engine::select_project_source_cache(
-                &project_root,
-                None,
-                &CancellationToken::new(),
-            )
-            .unwrap(),
-        );
+        drop(select_project_source_cache(&project_root, None, &CancellationToken::new()).unwrap());
         let jar_path = cache_root.join("minecraft-toolchain/maven/dep/library.jar");
-        std::fs::create_dir_all(jar_path.parent().unwrap()).unwrap();
-        let mut archive = ZipWriter::new(Cursor::new(Vec::new()));
-        archive
-            .start_file("dep/External.class", SimpleFileOptions::default())
-            .unwrap();
-        archive.write_all(&member_classfile()).unwrap();
-        let jar = archive.finish().unwrap().into_inner();
-        std::fs::write(&jar_path, &jar).unwrap();
+        fs::create_dir_all(jar_path.parent().unwrap()).unwrap();
+        let jar = member_classfile_jar(&member_classfile());
+        fs::write(&jar_path, &jar).unwrap();
         let pin = |jar: &[u8]| {
             let hash = ContentHash::from_bytes(jar, ContentHashAlgorithm::Blake3);
-            std::fs::write(
+            fs::write(
                 project_root.join("sfm-toolchain.lock.json"),
                 format!(
                     r#"{{"schema_version":4,"platform":{{"minecraft_dependency":"minecraft","loader_dependency":"loader"}},"policy":{{"allow_local_artifact_cache":false}},"repositories":[{{"id":"fixture","url":"https://repo.example/"}}],"features":[],"profiles":[{{"id":"gradle","features":[]}},{{"id":"rust-toolchain","features":[]}}],"dependencies":[{{"id":"minecraft","kind":"minecraft","role":"platform","components":[{{"id":"main","declaration":{{"acquisition":{{"toolchain":{{"kind":"minecraft","requested_version":"1.19.2"}}}},"scopes":["compile"],"artifact_treatment":"plain","data_run_policy":"include"}},"derived_checks":{{"artifact_id":"mc","expected_hash":"{hash}","cache_path":"$sfm-cache/minecraft/versions/1.19.2/version.json"}},"source_providers":[]}}]}},{{"id":"loader","kind":"loader","role":"platform","components":[{{"id":"main","declaration":{{"acquisition":{{"toolchain":{{"kind":"loader","requested_version":"1"}}}},"scopes":["compile"],"artifact_treatment":"plain","data_run_policy":"include"}},"derived_checks":{{"artifact_id":"dep-library","resolved_coordinate":"dep:library:1","expected_hash":"{hash}","cache_path":"$sfm-cache/maven/dep/library.jar"}},"source_providers":[]}}]}}],"artifacts":[{{"id":"mc","owner":{{"dependency_id":"minecraft","component_id":"main"}},"purposes":["build"],"hash":"{hash}","cache_path":"$sfm-cache/minecraft/versions/1.19.2/version.json","provenance":"remote-http"}},{{"id":"dep-library","owner":{{"dependency_id":"loader","component_id":"main"}},"purposes":["build"],"coordinate":"dep:library:1","hash":"{hash}","cache_path":"$sfm-cache/maven/dep/library.jar","provenance":"remote-maven"}}]}}"#
@@ -374,7 +361,7 @@ mod tests {
                         workspace: workspace.clone(),
                     }
                     .invoke_in(
-                        &Default::default(),
+                        &MinecraftToolchainEnvironment::default(),
                         &CancellationToken::new(),
                         temporary.path(),
                         app_home,
@@ -400,7 +387,7 @@ mod tests {
                 assert!(!json.contains("dep.External.get()I"), "{json}");
                 assert!(!json.contains("dep.External.get(I)I"), "{json}");
 
-                std::fs::write(&jar_path, b"stale cached JAR").unwrap();
+                fs::write(&jar_path, b"stale cached JAR").unwrap();
                 let stale = definition("get()I");
                 assert_eq!(stale.exit_code(), 5);
                 let json = stale
@@ -412,13 +399,8 @@ mod tests {
 
                 let mut truncated_class = member_classfile();
                 truncated_class.pop();
-                let mut archive = ZipWriter::new(Cursor::new(Vec::new()));
-                archive
-                    .start_file("dep/External.class", SimpleFileOptions::default())
-                    .unwrap();
-                archive.write_all(&truncated_class).unwrap();
-                let truncated_jar = archive.finish().unwrap().into_inner();
-                std::fs::write(&jar_path, &truncated_jar).unwrap();
+                let truncated_jar = member_classfile_jar(&truncated_class);
+                fs::write(&jar_path, &truncated_jar).unwrap();
                 pin(&truncated_jar);
                 let malformed = definition("get()I");
                 assert_eq!(malformed.exit_code(), 5);
@@ -429,6 +411,15 @@ mod tests {
                 assert!(json.contains("selected classfile is invalid"), "{json}");
             },
         );
+    }
+
+    fn member_classfile_jar(classfile: &[u8]) -> Vec<u8> {
+        let mut archive = ZipWriter::new(Cursor::new(Vec::new()));
+        archive
+            .start_file("dep/External.class", SimpleFileOptions::default())
+            .unwrap();
+        archive.write_all(classfile).unwrap();
+        archive.finish().unwrap().into_inner()
     }
 
     fn member_classfile() -> Vec<u8> {
@@ -481,7 +472,12 @@ mod tests {
             .join("platform/minecraft/projections/1.19.2");
         let resolved = workspace
             .clone()
-            .resolve(&Default::default(), temporary.path(), app_home, None)
+            .resolve(
+                &MinecraftToolchainEnvironment::default(),
+                temporary.path(),
+                app_home,
+                None,
+            )
             .unwrap();
         let source_file = resolved
             .workspace
@@ -491,7 +487,7 @@ mod tests {
             .expect("generated Java source");
         let source_path = source_file.root_relative_path.clone();
         let source_root_id = Some(source_file.root_id.clone());
-        let text = std::fs::read_to_string(&source_file.absolute_path).unwrap();
+        let text = fs::read_to_string(&source_file.absolute_path).unwrap();
         let class_column =
             u64::try_from(text.find("class Example").unwrap() + "class ".len() + 1).unwrap();
         let usage_column = u64::try_from(text.rfind("value").unwrap() + 1).unwrap();
@@ -505,7 +501,7 @@ mod tests {
             workspace: workspace.clone(),
         }
         .invoke_in(
-            &Default::default(),
+            &MinecraftToolchainEnvironment::default(),
             &CancellationToken::new(),
             temporary.path(),
             app_home,
@@ -529,7 +525,7 @@ mod tests {
             workspace,
         }
         .invoke_in(
-            &Default::default(),
+            &MinecraftToolchainEnvironment::default(),
             &CancellationToken::new(),
             temporary.path(),
             app_home,
@@ -562,7 +558,12 @@ mod tests {
         workspace.project_root = Some(PathBuf::from("missing-project"));
         let missing = workspace
             .clone()
-            .resolve(&Default::default(), temporary.path(), app_home, None)
+            .resolve(
+                &MinecraftToolchainEnvironment::default(),
+                temporary.path(),
+                app_home,
+                None,
+            )
             .err()
             .expect("missing project root must fail");
         assert_eq!(
@@ -584,7 +585,12 @@ mod tests {
         )
         .unwrap();
         let invalid = workspace
-            .resolve(&Default::default(), temporary.path(), app_home, None)
+            .resolve(
+                &MinecraftToolchainEnvironment::default(),
+                temporary.path(),
+                app_home,
+                None,
+            )
             .err()
             .expect("malformed project catalog must fail");
         assert!(

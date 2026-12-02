@@ -74,8 +74,7 @@ fn common_key(files: &[HeldForgePreparationInput]) -> String {
         17,
         Some("official"),
         Some("1.19.2"),
-    )
-    .expect("fixture recipe source regions");
+    );
     finish_fingerprint(
         hash,
         "remap",
@@ -170,7 +169,7 @@ fn remap_raw_lock_checks_actual_authored_and_generated_files() -> Result<()> {
 }
 
 #[test]
-fn remap_requires_the_exact_reviewed_shaded_specialsource_identity() -> Result<()> {
+fn remap_requires_the_exact_reviewed_shaded_specialsource_identity() {
     let pin = ContentHash::from_bytes(b"selected tool", ContentHashAlgorithm::Blake3);
     assert!(reviewed_remap_identity(
         Some(SPECIALSOURCE_REVIEWED_COORDINATE),
@@ -196,5 +195,4 @@ fn remap_requires_the_exact_reviewed_shaded_specialsource_identity() -> Result<(
         pin,
         "other.Main"
     ));
-    Ok(())
 }

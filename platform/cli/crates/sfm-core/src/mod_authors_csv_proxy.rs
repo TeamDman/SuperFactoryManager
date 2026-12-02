@@ -109,12 +109,12 @@ mod tests {
         assert_eq!(json, r#"{"mod_authors":"TeamDman,another-author"}"#);
         let reparsed: Fixture = facet_json::from_str(&json)?;
         assert_eq!(reparsed.mod_authors, fixture.mod_authors);
-        assert!(
+        drop(
             RawGradlePropertiesDocument::parse("")?
                 .deserialize::<Fixture>()
-                .is_err()
+                .unwrap_err(),
         );
-        assert!(facet_json::from_str::<Fixture>(r#"{"mod_authors":"Fixture author"}"#).is_err());
+        facet_json::from_str::<Fixture>(r#"{"mod_authors":"Fixture author"}"#).unwrap_err();
         Ok(())
     }
 }

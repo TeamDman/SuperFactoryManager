@@ -67,7 +67,7 @@ mod tests {
         let tracker: ModIssueTracker = value.parse()?;
         assert_eq!(tracker.as_str(), value);
         assert_eq!(tracker.url().as_url().scheme(), "https");
-        assert!(ModIssueTracker::parse("https://example.invalid/issues").is_err());
+        drop(ModIssueTracker::parse("https://example.invalid/issues").unwrap_err());
         Ok(())
     }
 }

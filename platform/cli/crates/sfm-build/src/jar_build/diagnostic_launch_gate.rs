@@ -262,6 +262,10 @@ fn read_token(root: &Path, name: &str) -> eyre::Result<Option<String>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::process::Command;
+    use std::sync::Arc;
+    use std::sync::Barrier;
+    use std::thread;
 
     fn make_gate(root: &Path) -> DiagnosticLaunchGate {
         DiagnosticLaunchGate::ready_with_identity(
@@ -284,10 +288,10 @@ mod tests {
         assert!(ready.contains("fixture-session"));
         let root = temp.path().to_path_buf();
         let token = gate.token.clone();
-        let controller = std::thread::spawn(move || {
+        let controller = thread::spawn(move || {
             fs::write(root.join("sfm-armed.txt"), &token).unwrap();
             while !root.join("sfm-arm-ack.json").exists() {
-                std::thread::yield_now();
+                thread::yield_now();
             }
             fs::write(root.join("sfm-release.txt"), &token).unwrap();
         });
@@ -296,7 +300,7 @@ mod tests {
         controller.join().unwrap();
         #[cfg(windows)]
         {
-            let mut child = std::process::Command::new("cmd")
+            let mut child = Command::new("cmd")
                 .args(["/C", "exit", "0"])
                 .spawn()
                 .unwrap();
@@ -366,10 +370,10 @@ mod tests {
     #[test]
     fn concurrent_owners_cannot_claim_one_gate_directory() {
         let temp = tempfile::tempdir().unwrap();
-        let barrier = std::sync::Arc::new(std::sync::Barrier::new(2));
+        let barrier = Arc::new(Barrier::new(2));
         let root = temp.path().to_path_buf();
-        let first = std::thread::spawn({
-            let barrier = barrier.clone();
+        let first = thread::spawn({
+            let barrier = Arc::clone(&barrier);
             let root = root.clone();
             move || {
                 barrier.wait();
@@ -379,7 +383,7 @@ mod tests {
                 .is_ok()
             }
         });
-        let second = std::thread::spawn(move || {
+        let second = thread::spawn(move || {
             barrier.wait();
             DiagnosticLaunchGate::ready_with_identity(
                 &root, "second", &root, "second", &root, &root,

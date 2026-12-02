@@ -40,6 +40,12 @@ impl DependencyRemapAttempt {
 
 #[cfg(test)]
 mod tests {
+    use crate::jar_build::engine::RetainedSpecialSourceScratch;
+    use crate::jar_build::engine::SPECIALSOURCE_LAUNCH_CWD_LIMIT;
+    use crate::jar_build::engine::require_specialsource_normal_absolute_path;
+    use crate::jar_build::engine::specialsource_dependency_arguments;
+    use crate::jar_build::engine::specialsource_path_utf16_units;
+    use std::env;
     use super::*;
     use std::fs;
 
@@ -52,7 +58,7 @@ mod tests {
         let (_verified_base, _base_ancestry) = make_held_directory(&base)?.unwrap();
         let attempt = DependencyRemapAttempt::create(&base, &key)?.unwrap();
         for (_, path) in &attempt.outputs {
-            crate::jar_build::engine::require_specialsource_normal_absolute_path(path)?;
+            require_specialsource_normal_absolute_path(path)?;
             assert!(
                 path.parent()
                     .unwrap()
@@ -65,17 +71,17 @@ mod tests {
         }
         let input = root.path().join("input.jar");
         let mapping = root.path().join("mapping.tsrg");
-        let args = crate::jar_build::engine::specialsource_dependency_arguments(
+        let args = specialsource_dependency_arguments(
             &input,
             &attempt.outputs[0].1,
             &mapping,
         )?;
         assert_eq!(args[3], attempt.outputs[0].1.to_str().unwrap());
         let scratch =
-            crate::jar_build::engine::RetainedSpecialSourceScratch::create(&std::env::temp_dir())?;
+            RetainedSpecialSourceScratch::create(&env::temp_dir())?;
         assert!(
-            crate::jar_build::engine::specialsource_path_utf16_units(&scratch.path)?
-                < crate::jar_build::engine::SPECIALSOURCE_LAUNCH_CWD_LIMIT
+            specialsource_path_utf16_units(&scratch.path)?
+                < SPECIALSOURCE_LAUNCH_CWD_LIMIT
         );
         assert_ne!(scratch.path, attempt.outputs[0].1.parent().unwrap());
         assert!(!attempt.outputs.iter().any(|(_, path)| path.exists()));

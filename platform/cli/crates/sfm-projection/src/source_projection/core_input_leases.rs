@@ -187,6 +187,7 @@ mod tests {
     use std::fs;
     use std::os::windows::fs::OpenOptionsExt as _;
     use std::os::windows::process::CommandExt as _;
+    use std::process::Command;
     use windows::Win32::Storage::FileSystem::FILE_SHARE_DELETE;
     use windows::Win32::Storage::FileSystem::FILE_SHARE_WRITE;
     use windows::Win32::Storage::FileSystem::FILE_WRITE_DATA;
@@ -214,7 +215,7 @@ mod tests {
                 .custom_flags((FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT).0)
                 .open(&directory)
         };
-        assert!(write_directory().is_err());
+        write_directory().unwrap_err();
         fs::write(&file, b"edited").unwrap();
         assert_eq!(fs::read(&file).unwrap(), b"edited");
         let new_file = directory.join("new.java");
@@ -231,9 +232,9 @@ mod tests {
         let fixture = tempfile::tempdir().unwrap();
         fs::write(fixture.path().join("file"), b"data").unwrap();
         let mut leases = DirectoryLeases::default();
-        assert!(leases.prepare(fixture.path(), "file/child").is_err());
-        assert!(leases.prepare(fixture.path(), "../escape").is_err());
-        assert!(leases.prepare(fixture.path(), "missing/child").is_err());
+        drop(leases.prepare(fixture.path(), "file/child").unwrap_err());
+        drop(leases.prepare(fixture.path(), "../escape").unwrap_err());
+        drop(leases.prepare(fixture.path(), "missing/child").unwrap_err());
     }
 
     #[test]
@@ -261,7 +262,7 @@ mod tests {
         // cmd's mklink interprets forward slashes as switches; normalize the
         // private fixture argument through Path components without lossy text.
         let link = root.join("src/junction").components().collect::<PathBuf>();
-        let output = std::process::Command::new("cmd.exe")
+        let output = Command::new("cmd.exe")
             .args(["/d", "/c", "mklink", "/J"])
             .arg(&link)
             .arg(&outside)
@@ -279,10 +280,10 @@ mod tests {
             .err()
             .unwrap();
         assert!(format!("{error:#}").contains("reparse point"));
-        assert!(
+        drop(
             super::super::core_inputs::CoreInputSnapshot::default()
                 .read(&root, "src/junction")
-                .is_err()
+                .unwrap_err(),
         );
         let error = super::super::core_inputs::discover_core_source_files(&root)
             .err()

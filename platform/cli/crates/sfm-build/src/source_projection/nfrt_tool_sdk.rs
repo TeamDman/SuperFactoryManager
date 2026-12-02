@@ -15,6 +15,8 @@ use eyre::Result;
 use eyre::ensure;
 use sha2::Digest;
 use sha2::Sha256;
+#[cfg(test)]
+use std::cell::Cell;
 use std::fmt::Write as _;
 use std::fs::File;
 use std::io::Read;
@@ -204,7 +206,7 @@ impl NfrtToolSdk {
 
 #[cfg(test)]
 std::thread_local! {
-    static SDK_DIGEST_CALLS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    static SDK_DIGEST_CALLS: Cell<usize> = const { Cell::new(0) };
 }
 
 fn digest_file(file: &mut File, expected: u64) -> Result<String> {
@@ -235,6 +237,7 @@ fn digest_file(file: &mut File, expected: u64) -> Result<String> {
 mod tests {
     use super::*;
     use std::fs;
+    use std::io;
     use std::os::windows::fs::OpenOptionsExt as _;
 
     fn write_fixture(home: &Path) -> Result<()> {
@@ -275,7 +278,7 @@ mod tests {
         Ok(NfrtToolSdk {
             executable: home.join("bin/java.exe"),
             files,
-            identity: crate::source_projection::provenance::sha256(evidence.as_bytes()),
+            identity: provenance::sha256(evidence.as_bytes()),
             _ancestry: ancestry,
         })
     }
@@ -288,30 +291,28 @@ mod tests {
         write_fixture(&home)?;
         SDK_DIGEST_CALLS.with(|calls| calls.set(0));
         let mut sdk = held_fixture(&home)?;
-        assert_eq!(SDK_DIGEST_CALLS.with(std::cell::Cell::get), 4);
+        assert_eq!(SDK_DIGEST_CALLS.with(Cell::get), 4);
         let identity = sdk.identity().to_owned();
         for relative in ["bin/java.exe", "bin/javac.exe", "release", "lib/modules"] {
             let path = home.join(relative);
             let original = fs::read(&path)?;
-            assert!(
-                fs::OpenOptions::new()
-                    .write(true)
-                    .share_mode(7)
-                    .open(&path)
-                    .is_err()
-            );
+            fs::OpenOptions::new()
+                .write(true)
+                .share_mode(7)
+                .open(&path)
+                .unwrap_err();
             assert!(fs::rename(&path, path.with_extension("replacement")).is_err());
             assert!(fs::remove_file(&path).is_err());
             sdk.recheck()?;
             assert_eq!(fs::read(&path)?, original);
         }
         assert_eq!(sdk.identity(), identity);
-        assert_eq!(SDK_DIGEST_CALLS.with(std::cell::Cell::get), 4);
+        assert_eq!(SDK_DIGEST_CALLS.with(Cell::get), 4);
         drop(sdk);
         fs::write(home.join("lib/modules"), b"changed modules after drop")?;
         let fresh = held_fixture(&home)?;
         assert_ne!(fresh.identity(), identity);
-        assert_eq!(SDK_DIGEST_CALLS.with(std::cell::Cell::get), 8);
+        assert_eq!(SDK_DIGEST_CALLS.with(Cell::get), 8);
         Ok(())
     }
 
@@ -325,16 +326,13 @@ mod tests {
             .write(true)
             .share_mode(7)
             .open(home.join("lib/modules"))?;
-        let error = match held_fixture(&home) {
-            Ok(_) => {
-                eyre::bail!("preexisting writable SDK handle was admitted");
-            }
-            Err(error) => error,
+        let Err(error) = held_fixture(&home) else {
+            eyre::bail!("preexisting writable SDK handle was admitted");
         };
         assert_eq!(
             error
-                .downcast_ref::<std::io::Error>()
-                .and_then(std::io::Error::raw_os_error),
+                .downcast_ref::<io::Error>()
+                .and_then(io::Error::raw_os_error),
             Some(32)
         );
         drop(writer);

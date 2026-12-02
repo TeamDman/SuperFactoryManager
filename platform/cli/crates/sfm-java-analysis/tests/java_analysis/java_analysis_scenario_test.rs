@@ -4,6 +4,14 @@ use eyre::Context as _;
 use eyre::bail;
 use facet::Facet;
 use gix::bstr::ByteSlice as _;
+use gix::discover::upwards::Options as DiscoveryOptions;
+use gix::index::State;
+use gix::open::Options as GixOpenOptions;
+use gix::open::Permissions;
+use gix::open::permissions::Config;
+use gix::sec::Permission;
+use gix::sec::trust::Mapping;
+use gix::worktree::stack::state::ignore::Source;
 use sfm::cli::Cli;
 use sfm::cli::InvocationHomes;
 use sfm::cli::jar::BranchSelector;
@@ -33,6 +41,7 @@ use sfm_java_analysis::java_analysis::JavaClasspathMode;
 use sfm_java_analysis::java_analysis::JavaInteractionClassificationStatus;
 use sfm_java_analysis::java_analysis::JavaInteractionMapOutcome;
 use sfm_java_analysis::java_analysis::JavaInteractionMapRequest;
+use sfm_java_analysis::java_analysis::JavaInteractionMapResult;
 use sfm_java_analysis::java_analysis::JavaSourceSpanOutput;
 use sfm_java_analysis::java_analysis::JavaSourceWorkspace;
 use sfm_java_analysis::java_analysis::JavaSymbolDefinitionOutput;
@@ -50,9 +59,16 @@ use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 use std::fmt::Write as _;
 use std::fs;
+use std::io;
 use std::io::Write as _;
+use std::mem;
 use std::path::Path;
 use std::path::PathBuf;
+use std::slice;
+use std::sync::Arc;
+use std::sync::Barrier;
+use std::sync::OnceLock;
+use std::thread;
 
 const EXPECTED_FILE: &str = "output-expected.json";
 const ACTUAL_FILE: &str = "output-actual.json";
@@ -79,11 +95,17 @@ struct JavaInteractionMapScenarioSummary {
     schema: String,
     outcome: JavaInteractionMapOutcome,
     semantic_kinds_complete: bool,
+    #[facet(flatten)]
+    navigation: JavaInteractionMapNavigationChecks,
+    workspace_inventory_complete: bool,
+    exact_regressions: Vec<JavaInteractionMapScenarioRegression>,
+}
+
+#[derive(Facet, Clone, Debug, Eq, PartialEq)]
+struct JavaInteractionMapNavigationChecks {
     relations_complete: bool,
     strict_non_whitespace_complete: bool,
     reciprocity_complete: bool,
-    workspace_inventory_complete: bool,
-    exact_regressions: Vec<JavaInteractionMapScenarioRegression>,
 }
 
 #[test]
@@ -92,7 +114,7 @@ fn java_analysis_scenarios() -> eyre::Result<()> {
 }
 
 fn verify_all_scenario_policies() -> eyre::Result<()> {
-    static POLICY: std::sync::OnceLock<Result<(), String>> = std::sync::OnceLock::new();
+    static POLICY: OnceLock<Result<(), String>> = OnceLock::new();
     POLICY
         .get_or_init(|| check_scenario_inventory().map_err(|error| format!("{error:#}")))
         .as_ref()
@@ -190,13 +212,13 @@ fn java_analysis_scenario_cache_is_thread_scoped() -> eyre::Result<()> {
     let second = tempfile::tempdir()?;
     let first_path = first.path().to_path_buf();
     let second_path = second.path().to_path_buf();
-    let barrier = std::sync::Arc::new(std::sync::Barrier::new(2));
+    let barrier = Arc::new(Barrier::new(2));
     let threads = [first_path.clone(), second_path.clone()]
         .into_iter()
         .map(|cache_path| {
             let jdk_source_tree = jdk_source_tree.clone();
-            let barrier = barrier.clone();
-            std::thread::spawn(move || {
+            let barrier = Arc::clone(&barrier);
+            thread::spawn(move || {
                 with_java_analysis_scenario_fixture(
                     JavaAnalysisScenarioFixture {
                         jdk_source_tree,
@@ -467,7 +489,7 @@ fn assert_java_interaction_map_semantic_matrix(homes: &InvocationHomes) -> eyre:
     let workspace = JavaSourceWorkspace::resolve(
         homes.host(),
         BranchSelector::from("1.19.2".to_owned()),
-        std::slice::from_ref(&source_root),
+        slice::from_ref(&source_root),
         JavaClasspathMode::Isolated,
         &scenario,
         homes.app_home(),
@@ -507,6 +529,18 @@ fn assert_java_interaction_map_semantic_matrix(homes: &InvocationHomes) -> eyre:
         DefinitionAtPositionEngineLimits::default(),
     )?;
     let result = engine.analyze_interaction_map(&request, &CancellationToken::new())?;
+    let actual = summarize_semantic_matrix(&result, &text, &expected_workspace_files);
+    let expected: JavaInteractionMapScenarioSummary =
+        facet_json::from_str(&fs::read_to_string(scenario.join(EXPECTED_FILE))?)?;
+    assert_eq!(actual, expected);
+    Ok(())
+}
+
+fn summarize_semantic_matrix(
+    result: &JavaInteractionMapResult,
+    text: &str,
+    expected_workspace_files: &BTreeSet<(String, String)>,
+) -> JavaInteractionMapScenarioSummary {
     let kinds = result
         .regions
         .iter()
@@ -549,6 +583,31 @@ fn assert_java_interaction_map_semantic_matrix(homes: &InvocationHomes) -> eyre:
     ]
     .into_iter()
     .all(|required| relation_kinds.contains(required));
+    let (strict_non_whitespace_complete, reciprocity_complete) =
+        semantic_navigation_coverage(result, text);
+    let actual_workspace_files = result
+        .files
+        .iter()
+        .filter(|file| file.resolver_id == "workspace")
+        .map(|file| (file.report_path.clone(), file.source_set.clone()))
+        .collect::<BTreeSet<_>>();
+    let workspace_inventory_complete = *expected_workspace_files == actual_workspace_files;
+    let exact_regressions = semantic_matrix_regressions(result, text);
+    JavaInteractionMapScenarioSummary {
+        schema: "sfm.java-interaction-map-scenario-summary/1".to_owned(),
+        outcome: result.outcome,
+        semantic_kinds_complete,
+        navigation: JavaInteractionMapNavigationChecks {
+            relations_complete,
+            strict_non_whitespace_complete,
+            reciprocity_complete,
+        },
+        workspace_inventory_complete,
+        exact_regressions,
+    }
+}
+
+fn semantic_navigation_coverage(result: &JavaInteractionMapResult, text: &str) -> (bool, bool) {
     let classifications = result
         .classifications
         .iter()
@@ -591,14 +650,14 @@ fn assert_java_interaction_map_semantic_matrix(homes: &InvocationHomes) -> eyre:
                 && definition.source_region_id == reference.destination_region_id
                 && definition.destination_region_id == reference.source_region_id
         });
-    let actual_workspace_files = result
-        .files
-        .iter()
-        .filter(|file| file.resolver_id == "workspace")
-        .map(|file| (file.report_path.clone(), file.source_set.clone()))
-        .collect::<BTreeSet<_>>();
-    let workspace_inventory_complete = expected_workspace_files == actual_workspace_files;
-    let exact_regressions = [
+    (strict_non_whitespace_complete, reciprocity_complete)
+}
+
+fn semantic_matrix_regressions(
+    result: &JavaInteractionMapResult,
+    text: &str,
+) -> Vec<JavaInteractionMapScenarioRegression> {
+    [
         "LexerAdapter",
         "@Mod",
         "LocalizationEntry",
@@ -626,21 +685,7 @@ fn assert_java_interaction_map_semantic_matrix(homes: &InvocationHomes) -> eyre:
             covered,
         }
     })
-    .collect::<Vec<_>>();
-    let actual = JavaInteractionMapScenarioSummary {
-        schema: "sfm.java-interaction-map-scenario-summary/1".to_owned(),
-        outcome: result.outcome,
-        semantic_kinds_complete,
-        relations_complete,
-        strict_non_whitespace_complete,
-        reciprocity_complete,
-        workspace_inventory_complete,
-        exact_regressions,
-    };
-    let expected: JavaInteractionMapScenarioSummary =
-        facet_json::from_str(&fs::read_to_string(scenario.join(EXPECTED_FILE))?)?;
-    assert_eq!(actual, expected);
-    Ok(())
+    .collect::<Vec<_>>()
 }
 
 fn scenario_directories() -> eyre::Result<Vec<PathBuf>> {
@@ -722,7 +767,7 @@ fn run_scenario(scenario: &Path) -> eyre::Result<()> {
             .keys()
             .chain(after.keys())
             .filter(|path| before.get(*path) != after.get(*path))
-            .collect::<std::collections::BTreeSet<_>>();
+            .collect::<BTreeSet<_>>();
         bail!(
             "production CLI mutated scenario inputs in {}: {}",
             scenario.display(),
@@ -733,7 +778,15 @@ fn run_scenario(scenario: &Path) -> eyre::Result<()> {
                 .join(", ")
         );
     }
-    let actual = canonicalize_scenario_json(&rendered, scenario)
+    check_scenario_output(scenario, &rendered, actual_exit_code)
+}
+
+fn check_scenario_output(
+    scenario: &Path,
+    rendered: &str,
+    actual_exit_code: u8,
+) -> eyre::Result<()> {
+    let actual = canonicalize_scenario_json(rendered, scenario)
         .wrap_err_with(|| format!("scenario output was not valid JSON: {}", scenario.display()))?;
     let actual_path = scenario.join(ACTUAL_FILE);
     write_atomically(&actual_path, actual.as_bytes())?;
@@ -755,7 +808,7 @@ fn run_scenario(scenario: &Path) -> eyre::Result<()> {
             })?;
             (expected, expected_exit_code)
         }
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {
             bail!(snapshot_acceptance_guidance(
                 scenario,
                 "expected snapshot is missing"
@@ -825,67 +878,7 @@ fn publish_partial_index_fixture(
     });
 
     let indexed_source = fs::read_to_string(scenario.join("Indexed.java"))?;
-    let first_name = indexed_source
-        .find("Indexed")
-        .ok_or_else(|| eyre::eyre!("dependency fixture lacks its type declaration"))?;
-    let second_name = indexed_source
-        .rfind("Indexed")
-        .ok_or_else(|| eyre::eyre!("dependency fixture lacks its type usage"))?;
-    let declaration_start = indexed_source
-        .find("public final class")
-        .ok_or_else(|| eyre::eyre!("dependency fixture lacks its class declaration"))?;
-    let declaration_end = indexed_source
-        .rfind('}')
-        .ok_or_else(|| eyre::eyre!("dependency fixture lacks its closing brace"))?
-        + 1;
-    eyre::ensure!(first_name != second_name);
-    let span = |start: usize, end: usize| -> JavaSourceSpanOutput {
-        let position = |offset: usize| {
-            let prefix = &indexed_source[..offset];
-            (
-                1 + prefix.bytes().filter(|byte| *byte == b'\n').count() as u64,
-                1 + prefix
-                    .rsplit('\n')
-                    .next()
-                    .unwrap_or_default()
-                    .chars()
-                    .count() as u64,
-            )
-        };
-        let (start_line, start_column) = position(start);
-        let (end_line, end_column) = position(end);
-        JavaSourceSpanOutput {
-            path: "dependency/scenario/Indexed.java".to_owned(),
-            source_set: "dependency:scenario:partial".to_owned(),
-            source_hash: blake3_content_hash(&indexed_source),
-            start_byte: start as u64,
-            end_byte: end as u64,
-            start_line,
-            start_column,
-            end_line,
-            end_column,
-        }
-    };
-    let symbol = JavaSymbolIdentityOutput {
-        kind: JavaSymbolKind::Class,
-        owner: "fixture".to_owned(),
-        name: "Indexed".to_owned(),
-        descriptor: None,
-        qualified_name: "fixture.Indexed".to_owned(),
-    };
-    let definition = JavaSymbolDefinitionOutput {
-        symbol: symbol.clone(),
-        identifier_span: span(first_name, first_name + "Indexed".len()),
-        declaration_span: span(declaration_start, declaration_end),
-        confidence: ResolutionConfidence::Resolved,
-    };
-    let usage = JavaSymbolUsageOutput {
-        target: symbol,
-        kind: JavaUsageKind::TypeReference,
-        span: span(second_name, second_name + "Indexed".len()),
-        confidence: ResolutionConfidence::Resolved,
-    };
-
+    let (definition, usage) = partial_index_fixture_records(&indexed_source)?;
     let mut payload = tempfile::NamedTempFile::new_in(&cache_home.0)?;
     writeln!(
         payload,
@@ -943,6 +936,72 @@ fn publish_partial_index_fixture(
         "Partial index definition and usage did not decode from the published stream"
     );
     Ok(identity.digest)
+}
+
+fn partial_index_fixture_records(
+    indexed_source: &str,
+) -> eyre::Result<(JavaSymbolDefinitionOutput, JavaSymbolUsageOutput)> {
+    let first_name = indexed_source
+        .find("Indexed")
+        .ok_or_else(|| eyre::eyre!("dependency fixture lacks its type declaration"))?;
+    let second_name = indexed_source
+        .rfind("Indexed")
+        .ok_or_else(|| eyre::eyre!("dependency fixture lacks its type usage"))?;
+    let declaration_start = indexed_source
+        .find("public final class")
+        .ok_or_else(|| eyre::eyre!("dependency fixture lacks its class declaration"))?;
+    let declaration_end = indexed_source
+        .rfind('}')
+        .ok_or_else(|| eyre::eyre!("dependency fixture lacks its closing brace"))?
+        + 1;
+    eyre::ensure!(first_name != second_name);
+    let span = |start: usize, end: usize| -> JavaSourceSpanOutput {
+        let position = |offset: usize| {
+            let prefix = &indexed_source[..offset];
+            (
+                1 + prefix.bytes().filter(|byte| *byte == b'\n').count() as u64,
+                1 + prefix
+                    .rsplit('\n')
+                    .next()
+                    .unwrap_or_default()
+                    .chars()
+                    .count() as u64,
+            )
+        };
+        let (start_line, start_column) = position(start);
+        let (end_line, end_column) = position(end);
+        JavaSourceSpanOutput {
+            path: "dependency/scenario/Indexed.java".to_owned(),
+            source_set: "dependency:scenario:partial".to_owned(),
+            source_hash: blake3_content_hash(indexed_source),
+            start_byte: start as u64,
+            end_byte: end as u64,
+            start_line,
+            start_column,
+            end_line,
+            end_column,
+        }
+    };
+    let symbol = JavaSymbolIdentityOutput {
+        kind: JavaSymbolKind::Class,
+        owner: "fixture".to_owned(),
+        name: "Indexed".to_owned(),
+        descriptor: None,
+        qualified_name: "fixture.Indexed".to_owned(),
+    };
+    let definition = JavaSymbolDefinitionOutput {
+        symbol: symbol.clone(),
+        identifier_span: span(first_name, first_name + "Indexed".len()),
+        declaration_span: span(declaration_start, declaration_end),
+        confidence: ResolutionConfidence::Resolved,
+    };
+    let usage = JavaSymbolUsageOutput {
+        target: symbol,
+        kind: JavaUsageKind::TypeReference,
+        span: span(second_name, second_name + "Indexed".len()),
+        confidence: ResolutionConfidence::Resolved,
+    };
+    Ok((definition, usage))
 }
 
 fn assert_scenario_inputs(
@@ -1173,7 +1232,7 @@ fn tokenize_restricted_powershell_command(command: &str) -> eyre::Result<Vec<Str
             Quote::None => match character {
                 character if character.is_whitespace() => {
                     if token_started {
-                        tokens.push(std::mem::take(&mut token));
+                        tokens.push(mem::take(&mut token));
                         token_started = false;
                     }
                 }
@@ -1250,20 +1309,20 @@ fn verify_snapshot_git_policy_batch(paths: &[(PathBuf, PathBuf)]) -> eyre::Resul
     let Some((first, _)) = paths.first() else {
         return Ok(());
     };
-    let mut permissions = gix::open::Permissions::isolated();
-    permissions.config = gix::open::permissions::Config::all();
+    let mut permissions = Permissions::isolated();
+    permissions.config = Config::all();
     permissions.config.env = false;
     // Do not spawn Git to discover its installation configuration.
     permissions.config.git_binary = false;
-    permissions.env.home = gix::sec::Permission::Allow;
-    permissions.env.xdg_config_home = gix::sec::Permission::Allow;
-    let options = gix::open::Options::default().permissions(permissions);
+    permissions.env.home = Permission::Allow;
+    permissions.env.xdg_config_home = Permission::Allow;
+    let options = GixOpenOptions::default().permissions(permissions);
     let repository: gix::Repository = gix::ThreadSafeRepository::discover_opts(
         first
             .parent()
             .ok_or_else(|| eyre::eyre!("actual snapshot has no parent"))?,
-        Default::default(),
-        gix::sec::trust::Mapping {
+        DiscoveryOptions::default(),
+        Mapping {
             full: options.clone(),
             reduced: options,
         },
@@ -1282,17 +1341,17 @@ fn verify_snapshot_git_policy_batch(paths: &[(PathBuf, PathBuf)]) -> eyre::Resul
         .iter()
         .map(|(actual, expected)| {
             Ok((
-                repository_relative_path(&repository_root, actual)?,
-                repository_relative_path(&repository_root, expected)?,
+                repository_relative_path(repository_root, actual)?,
+                repository_relative_path(repository_root, expected)?,
             ))
         })
         .collect::<eyre::Result<Vec<_>>>()?;
     // Match --no-index: deleted ignore files must not reappear from the index.
-    let empty_index = gix::index::State::new(repository.object_hash());
+    let empty_index = State::new(repository.object_hash());
     let mut excludes = repository.excludes(
         &empty_index,
         None,
-        gix::worktree::stack::state::ignore::Source::WorktreeThenIdMappingIfNotSkipped,
+        Source::WorktreeThenIdMappingIfNotSkipped,
     )?;
     for (actual, expected) in relative {
         if tracked.contains(actual.as_bytes()) {
@@ -1825,7 +1884,7 @@ impl<'a> JsonParser<'a> {
                 self.position += 1;
             }
         }
-        Ok(std::str::from_utf8(&self.input[start..self.position])?.to_owned())
+        Ok(str::from_utf8(&self.input[start..self.position])?.to_owned())
     }
 
     fn require_digit(&mut self, part: &str) -> eyre::Result<()> {
@@ -1840,7 +1899,7 @@ impl<'a> JsonParser<'a> {
     }
 
     fn utf8_slice(&self, start: usize, end: usize) -> eyre::Result<&str> {
-        std::str::from_utf8(&self.input[start..end]).wrap_err("JSON string was not UTF-8")
+        str::from_utf8(&self.input[start..end]).wrap_err("JSON string was not UTF-8")
     }
 
     fn skip_whitespace(&mut self) {

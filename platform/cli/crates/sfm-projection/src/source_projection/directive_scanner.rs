@@ -530,9 +530,9 @@ mod tests {
         );
 
         let allowed = vec!["features.a"; 32].join(" and ");
-        assert!(scan(&format!("{{% if {allowed} %}}\n{{% endif %}}\n")).is_ok());
+        scan(&format!("{{% if {allowed} %}}\n{{% endif %}}\n")).unwrap();
         let refused = vec!["features.a"; 33].join(" and ");
-        assert!(scan(&format!("{{% if {refused} %}}\n{{% endif %}}\n")).is_err());
+        drop(scan(&format!("{{% if {refused} %}}\n{{% endif %}}\n")).unwrap_err());
     }
 
     #[test]
@@ -562,9 +562,9 @@ mod tests {
             }
         }
         let allowed = vec!["features.a"; 32].join(" or ");
-        assert!(scan(&format!("{{% if {allowed} %}}\n{{% endif %}}\n")).is_ok());
+        scan(&format!("{{% if {allowed} %}}\n{{% endif %}}\n")).unwrap();
         let refused = vec!["features.a"; 33].join(" or ");
-        assert!(scan(&format!("{{% if {refused} %}}\n{{% endif %}}\n")).is_err());
+        drop(scan(&format!("{{% if {refused} %}}\n{{% endif %}}\n")).unwrap_err());
     }
 
     #[test]
@@ -652,12 +652,10 @@ mod tests {
             "future_field",
             "features.enabled",
         ] {
-            assert!(
-                scan(&format!(
-                    "{{% case {selector} %}}\n{{% when 'value' %}}\n{{% endcase %}}\n"
-                ))
-                .is_ok()
-            );
+            scan(&format!(
+                "{{% case {selector} %}}\n{{% when 'value' %}}\n{{% endcase %}}\n"
+            ))
+            .unwrap();
         }
         for selector in ["'literal'", "42", "projection..name", "bad-field"] {
             let error = scan(&format!("before\n{{% case {selector} %}}\n"))

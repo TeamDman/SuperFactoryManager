@@ -424,12 +424,10 @@ mod tests {
             LocalDependencyImage::capture_home(fixture.path(), &sha256(b"core-sdk"), &cancel)?;
         let identity = first.identity().to_owned();
         assert_eq!(first.input_count, 2);
-        assert!(
-            fs::OpenOptions::new()
-                .write(true)
-                .open(fixture.path().join("bin/jvm.dll"))
-                .is_err()
-        );
+        fs::OpenOptions::new()
+            .write(true)
+            .open(fixture.path().join("bin/jvm.dll"))
+            .unwrap_err();
         assert!(fs::rename(fixture.path().join("bin"), fixture.path().join("moved")).is_err());
         drop(first);
         fs::write(
@@ -459,13 +457,13 @@ mod tests {
             fixture.path().join("bin/jvm.dll"),
             fixture.path().join("bin/alias.dll"),
         )?;
-        assert!(
+        drop(
             LocalDependencyImage::capture_home(
                 fixture.path(),
                 &sha256(b"core-sdk"),
-                &CancellationToken::new()
+                &CancellationToken::new(),
             )
-            .is_err()
+            .unwrap_err(),
         );
         Ok(())
     }
@@ -589,13 +587,13 @@ mod tests {
                 .contains("stop SDK image membership recheck")
         );
         let mut seen = MAX_ENTRIES;
-        assert!(
+        drop(
             selected_entries(
                 &fixture.path().join("bin"),
                 &mut seen,
-                &CancellationToken::new()
+                &CancellationToken::new(),
             )
-            .is_err()
+            .unwrap_err(),
         );
         Ok(())
     }

@@ -243,13 +243,14 @@ mod tests {
 
     #[test]
     fn directory_symlink_cannot_supply_a_selected_or_omitted_output() -> Result<()> {
+        use std::os::windows::fs::symlink_dir;
         let temp = tempdir()?;
         let root = temp.path().join("root");
         let external = temp.path().join("external");
         fs::create_dir(&root)?;
         fs::create_dir(&external)?;
         #[cfg(windows)]
-        if let Err(error) = std::os::windows::fs::symlink_dir(&external, root.join("src")) {
+        if let Err(error) = symlink_dir(&external, root.join("src")) {
             if error.raw_os_error() == Some(1314) {
                 return Ok(());
             }

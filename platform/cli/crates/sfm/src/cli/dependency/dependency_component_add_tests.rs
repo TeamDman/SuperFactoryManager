@@ -3,9 +3,13 @@ use crate::branch_targets::BranchName;
 use crate::branch_targets::WorktreePath;
 use crate::branch_targets::WorktreeTarget;
 use crate::cli::dependency::dependency_add_cli::ArtifactFetcher;
+use crate::dependency_inventory::DependencyInventory;
 use crate::jar_build::hash::ContentHash;
 use crate::jar_build::hash::ContentHashAlgorithm;
 use crate::toolchain_lockfile_schema::read_current;
+use crate::toolchain_lockfile_schema::version::v4::ArtifactLockfileV4;
+use std::fs;
+use std::path::Path;
 
 struct FixtureFetcher {
     expected_url: String,
@@ -48,14 +52,12 @@ fn adding_mekanism_api_preserves_main_component() {
             .artifacts
             .retain(|artifact| artifact.id != artifact_id);
     }
-    let input = crate::toolchain_lockfile_schema::version::v4::ArtifactLockfileV4::from_v3(
-        lockfile.clone(),
-    )
-    .to_canonical_json()
-    .expect("fixture JSON");
+    let input = ArtifactLockfileV4::from_v3(lockfile.clone())
+        .to_canonical_json()
+        .expect("fixture JSON");
     let lockfile_path = directory.path().join("sfm-toolchain.lock.json");
-    std::fs::write(&lockfile_path, &input).expect("fixture lockfile");
-    let inventory = crate::dependency_inventory::DependencyInventory {
+    fs::write(&lockfile_path, &input).expect("fixture lockfile");
+    let inventory = DependencyInventory {
         target: WorktreeTarget {
             branch: BranchName::from("1.19.2"),
             worktree_path: WorktreePath::from(directory.path().to_path_buf()),
@@ -115,10 +117,9 @@ fn adding_mekanism_api_preserves_main_component() {
     assert_mekanism_api_component(&lockfile_path);
 }
 
-fn assert_mekanism_api_component(lockfile_path: &std::path::Path) {
-    let written =
-        read_current(&std::fs::read_to_string(lockfile_path).expect("updated lockfile read"))
-            .expect("updated v3 lockfile");
+fn assert_mekanism_api_component(lockfile_path: &Path) {
+    let written = read_current(&fs::read_to_string(lockfile_path).expect("updated lockfile read"))
+        .expect("updated v3 lockfile");
     let mekanism = written
         .dependencies
         .iter()

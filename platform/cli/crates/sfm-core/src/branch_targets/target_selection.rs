@@ -81,6 +81,7 @@ mod tests {
     use crate::branch_targets::WorktreePath;
     use crate::branch_targets::WorktreeTarget;
     use std::path::PathBuf;
+    use std::slice;
 
     #[test]
     fn exact_target_cardinality_reports_zero_one_and_multiple() {
@@ -91,7 +92,7 @@ mod tests {
 
         let one = target("1.19.2");
         assert_eq!(
-            require_single_worktree_target(&query, std::slice::from_ref(&one)).expect("one target"),
+            require_single_worktree_target(&query, slice::from_ref(&one)).expect("one target"),
             one
         );
 

@@ -654,7 +654,7 @@ mod tests {
         let migrated = ArtifactLockfileV4::from_v3(v3);
         assert_eq!(migrated.schema_version, SCHEMA_VERSION);
         assert!(migrated.jdk_pins.is_none());
-        assert!(migrated.features.is_empty());
+        assert_eq!(migrated.features.len(), 0);
         assert_eq!(migrated.profiles.len(), 2);
         let _ = migrated.effective_lockfile("gradle").unwrap_err();
     }
@@ -732,11 +732,11 @@ mod tests {
                     .ends_with("client/terminal/SFMVoxTerminalService.java")
         }));
 
-        assert!(
+        assert_eq!(
             lockfile
                 .effective_source_excludes("rust-toolchain")
-                .expect("Rust exclusions should project")
-                .is_empty()
+                .expect("Rust exclusions should project"),
+            []
         );
     }
 
@@ -786,7 +786,7 @@ mod tests {
     #[test]
     fn jdk_pin_validation_rejects_ambiguous_and_incomplete_catalogs() {
         let mut lockfile: ArtifactLockfileV4 = facet_json::from_str(CHECKED_IN_LOCKFILE).unwrap();
-        assert!(lockfile.validate().is_ok());
+        lockfile.validate().unwrap();
 
         lockfile.jdk_pins = Some(Vec::new());
         assert!(
@@ -847,7 +847,7 @@ mod tests {
             .replace("windows-x64", "linux-x64")
             .replace(".zip", ".tar.gz");
         lockfile.jdk_pins = Some(vec![linux]);
-        assert!(lockfile.validate().is_ok());
+        lockfile.validate().unwrap();
 
         let mut invalid = pin.clone();
         invalid.artifacts[0].url = invalid.artifacts[0].url.replace("jbrsdk-", "jbr-");

@@ -1823,41 +1823,27 @@ mod tests {
             pinned
         );
 
-        let mut invalid = manifest.clone();
-        invalid.presets[0]
-            .target_features
-            .insert("missing".into(), vec!["touch_display".into()]);
-        assert!(
-            invalid
-                .validate()
-                .unwrap_err()
-                .to_string()
-                .contains("unselected")
-        );
+        assert_invalid_target_feature_combinations(&manifest);
+    }
 
-        let mut invalid = manifest.clone();
-        invalid.presets[0]
-            .target_features
-            .insert("26.1.2".into(), vec!["touch_display".into()]);
-        assert!(
-            invalid
-                .validate()
-                .unwrap_err()
-                .to_string()
-                .contains("unsupported")
-        );
-
-        let mut invalid = manifest.clone();
-        invalid.presets[0]
-            .target_features
-            .insert("1.19.2".into(), vec!["missing".into()]);
-        assert!(
-            invalid
-                .validate()
-                .unwrap_err()
-                .to_string()
-                .contains("unknown ID")
-        );
+    fn assert_invalid_target_feature_combinations(manifest: &SourceProjectionManifest) {
+        for (target, feature, message) in [
+            ("missing", "touch_display", "unselected"),
+            ("26.1.2", "touch_display", "unsupported"),
+            ("1.19.2", "missing", "unknown ID"),
+        ] {
+            let mut invalid = manifest.clone();
+            invalid.presets[0]
+                .target_features
+                .insert(target.into(), vec![feature.into()]);
+            assert!(
+                invalid
+                    .validate()
+                    .unwrap_err()
+                    .to_string()
+                    .contains(message)
+            );
+        }
 
         let mut invalid = manifest.clone();
         invalid.presets[0]

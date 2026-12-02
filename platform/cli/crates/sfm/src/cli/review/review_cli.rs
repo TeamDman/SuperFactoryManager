@@ -1599,6 +1599,8 @@ mod tests {
     use crate::cli::output::OutputFormat;
     use crate::git_fixture;
     use crate::release_review_v1::test_support;
+    use std::collections::BTreeSet;
+    use std::fs;
 
     #[test]
     fn freshness_schema_is_shared_with_java_without_requiring_the_completion_corpus() {
@@ -1627,13 +1629,13 @@ mod tests {
     fn working_tree_creation_roundtrips_without_committing_or_clobbering() {
         let repository = tempfile::tempdir().unwrap();
         git_fixture::init(repository.path());
-        std::fs::create_dir(repository.path().join("src")).unwrap();
-        std::fs::write(repository.path().join("src/A.java"), "class A {}\n").unwrap();
+        fs::create_dir(repository.path().join("src")).unwrap();
+        fs::write(repository.path().join("src/A.java"), "class A {}\n").unwrap();
         git_fixture::stage(repository.path(), ".");
         git_fixture::commit(repository.path(), "baseline");
         let head = git_fixture::head(repository.path());
-        let index = std::fs::read(repository.path().join(".git/index")).unwrap();
-        std::fs::write(repository.path().join("src/New.java"), "class New {}\n").unwrap();
+        let index = read(repository.path().join(".git/index")).unwrap();
+        fs::write(repository.path().join("src/New.java"), "class New {}\n").unwrap();
         let args = || ReviewSessionCreateArgs {
             file: "capture.sfm-review.json".into(),
             branch: "1.19.2".into(),
@@ -1654,19 +1656,19 @@ mod tests {
         assert!(output.contains("working_tree_capture"));
         assert!(!output.contains("candidate_commit"));
         let path = repository.path().join("capture.sfm-review.json");
-        let saved = std::fs::read_to_string(&path).unwrap();
+        let saved = read_to_string(&path).unwrap();
         let review = release_review_v1::parse(&saved).unwrap();
         assert_eq!(review.review_units.len(), 1);
         assert_eq!(
             review.review_units[0].path_after.as_deref(),
             Some("src/New.java")
         );
-        assert!(args().invoke_in(repository.path()).is_err());
-        assert_eq!(saved, std::fs::read_to_string(&path).unwrap());
+        drop(args().invoke_in(repository.path()).unwrap_err());
+        assert_eq!(saved, read_to_string(&path).unwrap());
         let nested = repository.path().join("review-copies/nested");
-        std::fs::create_dir_all(&nested).unwrap();
+        create_dir_all(&nested).unwrap();
         let copied = nested.join("renamed.sfm-review.json");
-        std::fs::copy(&path, &copied).unwrap();
+        fs::copy(&path, &copied).unwrap();
         let relationships =
             inspect_repository_relationships(&nested, &copied, &review.repository_bindings)
                 .expect("repository relationships");
@@ -1684,7 +1686,7 @@ mod tests {
                 .iter()
                 .any(|diagnostic| diagnostic.code == "capture.scope-exact")
         );
-        std::fs::write(
+        fs::write(
             repository.path().join("src/New.java"),
             "class New { int changed; }\n",
         )
@@ -1710,26 +1712,23 @@ mod tests {
                     .contains("observed when disk was captured")
         }));
         assert_eq!(
-            std::fs::canonicalize(&relationships[0].repository_root).unwrap(),
-            std::fs::canonicalize(repository.path()).unwrap(),
+            canonicalize(&relationships[0].repository_root).unwrap(),
+            canonicalize(repository.path()).unwrap(),
         );
-        assert_eq!(saved, std::fs::read_to_string(&copied).unwrap());
+        assert_eq!(saved, read_to_string(&copied).unwrap());
         assert_eq!(head, git_fixture::head(repository.path()));
-        assert_eq!(
-            index,
-            std::fs::read(repository.path().join(".git/index")).unwrap()
-        );
+        assert_eq!(index, read(repository.path().join(".git/index")).unwrap());
         let mut invalid = args();
         invalid.candidate = Some("HEAD".into());
-        assert!(invalid.invoke_in(repository.path()).is_err());
+        drop(invalid.invoke_in(repository.path()).unwrap_err());
     }
 
     #[test]
     fn creation_pins_a_real_git_range_reconciles_it_and_refuses_to_clobber() {
         let repository = tempfile::tempdir().expect("temporary Git repository");
         git_fixture::init(repository.path());
-        std::fs::create_dir_all(repository.path().join("src")).expect("source directory");
-        std::fs::write(
+        create_dir_all(repository.path().join("src")).expect("source directory");
+        fs::write(
             repository.path().join("src/Example.java"),
             "class Example { int value() { return 1; } }\n",
         )
@@ -1737,7 +1736,7 @@ mod tests {
         git_fixture::stage(repository.path(), ".");
         git_fixture::commit(repository.path(), "before");
         let before = git_fixture::head(repository.path());
-        std::fs::write(
+        fs::write(
             repository.path().join("src/Example.java"),
             "class Example { int value() { return 2; } }\n",
         )
@@ -1767,10 +1766,9 @@ mod tests {
         assert!(rendered.contains(&candidate));
         assert!(rendered.contains("\"reconciliation_complete\": true"));
         let review_path = repository.path().join(&output);
-        let document = release_review_v1::parse(
-            &std::fs::read_to_string(&review_path).expect("portable review file"),
-        )
-        .expect("canonical release-review document");
+        let document =
+            release_review_v1::parse(&read_to_string(&review_path).expect("portable review file"))
+                .expect("canonical release-review document");
         assert_eq!(document.repository_bindings[0].before_commit, before);
         assert_eq!(
             document.repository_bindings[0].git_candidate().unwrap(),
@@ -1787,8 +1785,8 @@ mod tests {
     fn refresh_clears_stale_generation_and_refuses_source_affecting_divergence() {
         let repository = tempfile::tempdir().expect("temporary Git repository");
         git_fixture::init(repository.path());
-        std::fs::create_dir_all(repository.path().join("src")).expect("source directory");
-        std::fs::write(
+        create_dir_all(repository.path().join("src")).expect("source directory");
+        fs::write(
             repository.path().join("src/Example.java"),
             "class Example { int value() { return 1; } }\n",
         )
@@ -1796,7 +1794,7 @@ mod tests {
         git_fixture::stage(repository.path(), ".");
         git_fixture::commit(repository.path(), "before");
         let before = git_fixture::head(repository.path());
-        std::fs::write(
+        fs::write(
             repository.path().join("src/Example.java"),
             "class Example { int value() { return 2; } }\n",
         )
@@ -1828,7 +1826,7 @@ mod tests {
                 comment.provenance.version = "git-materializer-v1:stale".to_owned();
             }
         }
-        std::fs::write(
+        fs::write(
             &path,
             release_review_v1::to_canonical_json(&stale).expect("stale canonical review"),
         )
@@ -1861,7 +1859,7 @@ mod tests {
                 comment.provenance.producer == release_review_materialize::PRODUCER_ID
             })
             .map(|comment| comment.id.as_str())
-            .collect::<std::collections::BTreeSet<_>>();
+            .collect::<BTreeSet<_>>();
         assert_eq!(generated_ids.len(), document.review_units.len());
 
         git_fixture::stage(repository.path(), "docs/reviews/refresh.sfm-review.json");
@@ -1878,16 +1876,20 @@ mod tests {
             .expect("review-evidence refresh output");
         assert!(rendered.contains("review_evidence_only"));
 
-        let accepted_bytes = std::fs::read(&path).expect("accepted refresh bytes");
-        std::fs::write(
-            repository.path().join("src/Example.java"),
+        assert_refresh_refuses_diverged_source(repository.path(), relative, &path);
+    }
+
+    fn assert_refresh_refuses_diverged_source(repository: &Path, relative: PathBuf, path: &Path) {
+        let accepted_bytes = read(path).expect("accepted refresh bytes");
+        fs::write(
+            repository.join("src/Example.java"),
             "class Example { int value() { return 3; } }\n",
         )
         .expect("diverged source");
-        git_fixture::stage(repository.path(), "src/Example.java");
-        git_fixture::commit(repository.path(), "source divergence");
+        git_fixture::stage(repository, "src/Example.java");
+        git_fixture::commit(repository, "source divergence");
         let refused = ReviewSessionRefreshArgs { file: relative }
-            .invoke_in(repository.path())
+            .invoke_in(repository)
             .expect("typed refresh refusal");
         assert_eq!(refused.exit_code(), REVIEW_NOT_COMPLETE_EXIT_CODE);
         let rendered = refused
@@ -1898,7 +1900,7 @@ mod tests {
         assert!(rendered.contains("refresh.repository-diverged"));
         assert!(rendered.contains("source_affecting_divergence"));
         assert_eq!(
-            std::fs::read(path).expect("review bytes after refusal"),
+            read(path).expect("review bytes after refusal"),
             accepted_bytes,
             "unsafe refresh must not replace the review document"
         );
@@ -1908,7 +1910,7 @@ mod tests {
     fn query_and_status_use_typed_output_and_fail_closed_exit_status() {
         let directory = tempfile::tempdir().expect("temporary review directory");
         let ready_path = directory.path().join("ready.sfm-review.json");
-        std::fs::write(
+        fs::write(
             &ready_path,
             release_review_v1::to_canonical_json(&test_support::exact_document())
                 .expect("ready fixture"),
@@ -1950,7 +1952,7 @@ mod tests {
         assert!(rendered.contains("ambient.repository-unavailable"));
 
         let incomplete_path = directory.path().join("incomplete.sfm-review.json");
-        std::fs::write(
+        fs::write(
             &incomplete_path,
             release_review_v1::to_canonical_json(&test_support::in_progress_document())
                 .expect("incomplete fixture"),
@@ -1964,7 +1966,7 @@ mod tests {
         assert_eq!(incomplete.exit_code(), REVIEW_NOT_COMPLETE_EXIT_CODE);
 
         let stale_path = directory.path().join("stale.sfm-review.json");
-        std::fs::write(
+        fs::write(
             &stale_path,
             release_review_v1::to_canonical_json(&test_support::stale_document())
                 .expect("stale fixture"),
@@ -1982,8 +1984,7 @@ mod tests {
     fn status_accepts_exact_and_review_evidence_only_ambient_commits() {
         let repository = tempfile::tempdir().expect("temporary Git repository");
         git_fixture::init(repository.path());
-        std::fs::write(repository.path().join("README.md"), "candidate\n")
-            .expect("candidate content");
+        fs::write(repository.path().join("README.md"), "candidate\n").expect("candidate content");
         git_fixture::stage(repository.path(), ".");
         git_fixture::commit(repository.path(), "candidate");
         let candidate = git_fixture::head(repository.path());
@@ -1994,7 +1995,7 @@ mod tests {
             .to_string();
         let relative_review_path = PathBuf::from("docs/reviews/ready.sfm-review.json");
         let review_path = repository.path().join(&relative_review_path);
-        std::fs::create_dir_all(review_path.parent().expect("review parent"))
+        create_dir_all(review_path.parent().expect("review parent"))
             .expect("create review directory");
         let mut document = test_support::fully_reviewed_document();
         let binding = &mut document.repository_bindings[0];
@@ -2005,7 +2006,7 @@ mod tests {
         binding.candidate_tree = Some(tree);
         binding.review_evidence_paths =
             vec![relative_review_path.to_string_lossy().replace('\\', "/")];
-        std::fs::write(
+        fs::write(
             &review_path,
             release_review_v1::to_canonical_json(&document).expect("canonical ready document"),
         )
@@ -2025,7 +2026,7 @@ mod tests {
         assert!(exact_json.contains("\"source_dirty\": false"));
 
         let untracked = repository.path().join("NewUncommitted.java");
-        std::fs::write(&untracked, "class NewUncommitted {}\n").expect("untracked source");
+        fs::write(&untracked, "class NewUncommitted {}\n").expect("untracked source");
         let dirty = ReviewSessionStatusArgs {
             file: relative_review_path.clone(),
         }
@@ -2042,10 +2043,10 @@ mod tests {
         assert!(dirty_json.contains("\"status\": \"stale\""));
         assert_eq!(git_fixture::head(repository.path()), candidate);
         assert_eq!(
-            std::fs::read_to_string(&review_path).expect("unchanged review"),
+            read_to_string(&review_path).expect("unchanged review"),
             release_review_v1::to_canonical_json(&document).expect("canonical original")
         );
-        std::fs::remove_file(&untracked).expect("remove disposable source fixture");
+        fs::remove_file(&untracked).expect("remove disposable source fixture");
 
         git_fixture::stage(repository.path(), ".");
         git_fixture::commit(repository.path(), "review evidence");
@@ -2067,11 +2068,11 @@ mod tests {
     fn target_only_creation_is_small_and_resolution_preserves_file_and_git_index() {
         let repository = tempfile::tempdir().unwrap();
         git_fixture::init(repository.path());
-        std::fs::write(repository.path().join("A.java"), "class A {}\n").unwrap();
+        fs::write(repository.path().join("A.java"), "class A {}\n").unwrap();
         git_fixture::stage(repository.path(), ".");
         git_fixture::commit(repository.path(), "baseline");
-        let index = std::fs::read(repository.path().join(".git/index")).unwrap();
-        std::fs::write(
+        let index = read(repository.path().join(".git/index")).unwrap();
+        fs::write(
             repository.path().join("New.java"),
             "// do not persist browsing bytes\n".repeat(3000),
         )
@@ -2089,9 +2090,9 @@ mod tests {
         };
         args().invoke_ledger_in(repository.path()).unwrap();
         let file = repository.path().join("live.sfm-review.json");
-        let text = std::fs::read_to_string(&file).unwrap();
+        let text = read_to_string(&file).unwrap();
         assert!(text.len() < 2500, "new ledger size: {}", text.len());
-        let ledger = crate::release_review_ledger::parse(&text).unwrap();
+        let ledger = parse(&text).unwrap();
         assert!(!ledger.state.review_session.title.contains("HEAD"));
         assert!(
             ledger
@@ -2107,19 +2108,16 @@ mod tests {
                 .title
                 .ends_with("live working tree")
         );
-        assert!(ledger.evidence.documents.is_empty());
-        assert!(ledger.state.review_session.comments.is_empty());
+        assert_eq!(ledger.evidence.documents.len(), 0);
+        assert_eq!(ledger.state.review_session.comments.len(), 0);
         let resolved = read_review_document_at(&file).unwrap();
         assert_eq!(1, resolved.review_units.len());
         assert_eq!(
             Some("New.java"),
             resolved.review_units[0].path_after.as_deref()
         );
-        assert_eq!(text, std::fs::read_to_string(&file).unwrap());
-        assert_eq!(
-            index,
-            std::fs::read(repository.path().join(".git/index")).unwrap()
-        );
+        assert_eq!(text, read_to_string(&file).unwrap());
+        assert_eq!(index, read(repository.path().join(".git/index")).unwrap());
         assert!(
             args().invoke_ledger_in(repository.path()).is_err(),
             "creation cannot replace an existing review"

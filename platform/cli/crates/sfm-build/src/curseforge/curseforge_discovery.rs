@@ -384,6 +384,7 @@ mod tests {
     use super::*;
     use crate::curseforge::CurseforgeProjectFileId;
     use crate::curseforge::CurseforgeSortableGameVersion;
+    use reqwest::blocking::Client as BlockingClient;
     use std::io::Read;
     use std::io::Write;
     use std::net::TcpListener;
@@ -491,7 +492,7 @@ mod tests {
 
     #[test]
     fn exact_project_and_file_requests_surface_not_found_responses() {
-        let client = reqwest::blocking::Client::builder()
+        let client = BlockingClient::builder()
             .no_proxy()
             .build()
             .expect("test HTTP client");

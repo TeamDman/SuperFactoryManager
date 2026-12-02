@@ -70,6 +70,12 @@ pub(super) fn extend<'a>(
 }
 #[cfg(test)]
 mod tests {
+    use crate::cancellation::CancellationToken;
+    use crate::source_comparison::input::ComparisonInput;
+    use crate::source_comparison::snapshot;
+    use std::collections::BTreeMap;
+    use std::fs;
+    use std::path::Path;
     #[test]
     fn advancement_move_requires_unique_tail_and_full_content_match() {
         let a = "src/generated/resources/data/minecraft/advancement/recipes/misc/tough_cable_horizontal.json";
@@ -109,21 +115,21 @@ mod tests {
             let file = base.join(format!(
                 "src/generated/resources/data/{namespace}/advancement/recipes/misc/cable.json"
             ));
-            std::fs::create_dir_all(file.parent().unwrap()).unwrap();
-            std::fs::write(file,format!(r#"{{"criteria":{{"recipe":"{namespace}:cable"}},"rewards":{{"recipes":["{namespace}:cable"]}}}}"#)).unwrap();
+            fs::create_dir_all(file.parent().unwrap()).unwrap();
+            fs::write(file,format!(r#"{{"criteria":{{"recipe":"{namespace}:cable"}},"rewards":{{"recipes":["{namespace}:cable"]}}}}"#)).unwrap();
         }
-        let capture = |base: &std::path::Path| {
-            crate::source_comparison::snapshot(
-                &crate::source_comparison::input::ComparisonInput::Directory {
+        let capture = |base: &Path| {
+            snapshot(
+                &ComparisonInput::Directory {
                     root: base.to_string_lossy().into_owned(),
                 },
-                &crate::cancellation::CancellationToken::new(),
+                &CancellationToken::new(),
             )
             .unwrap()
         };
         let a = capture(&left);
         let b = capture(&right);
-        let mut moves = std::collections::BTreeMap::new();
+        let mut moves = BTreeMap::new();
         super::extend(&a, &b, &mut moves);
         assert!(moves.is_empty());
     }

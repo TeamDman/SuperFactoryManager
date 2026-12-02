@@ -311,12 +311,12 @@ mod tests {
             assert_eq!(selection.variant.name(), "platform-declared@1");
         }
         assert_eq!(env, before);
-        assert!(select("linux-aarch64", &recipe(&tasks, &env)).is_err());
+        select("linux-aarch64", &recipe(&tasks, &env)).unwrap_err();
         let mut portable = recipe(&tasks, &env);
         portable.output = Path::new("java\\target\\teamy-vox-java-0.10.0-rc.7.jar");
-        assert!(select("linux-x64", &portable).is_ok());
+        select("linux-x64", &portable).unwrap();
         portable.output = Path::new("java//target/teamy-vox-java-0.10.0-rc.7.jar");
-        assert!(select("linux-x64", &portable).is_err());
+        select("linux-x64", &portable).unwrap_err();
     }
 
     #[test]
@@ -330,7 +330,7 @@ mod tests {
                 .runtime,
             WINDOWS_RUNTIME
         );
-        assert!(select("linux-x64", &recipe(&tasks, &env)).is_err());
+        select("linux-x64", &recipe(&tasks, &env)).unwrap_err();
     }
 
     #[test]
@@ -365,28 +365,28 @@ mod tests {
     fn protected_coordinate_cannot_downgrade_to_generic_cargo() {
         assert!(needs_contract(COORDINATE, &BTreeMap::new()).unwrap());
         let tasks = TASKS.map(str::to_owned);
-        assert!(select("windows-x64", &recipe(&tasks, &BTreeMap::new())).is_err());
-        assert!(needs_contract("other:artifact:1", &environment(false)).is_err());
+        select("windows-x64", &recipe(&tasks, &BTreeMap::new())).unwrap_err();
+        needs_contract("other:artifact:1", &environment(false)).unwrap_err();
         assert!(!needs_contract("other:artifact:1", &BTreeMap::new()).unwrap());
         let env = environment(true);
         let mut r = recipe(&tasks, &env);
         r.commit = "1315e4441da7512dd35579387df5af3c8ca2c9b0";
-        assert!(select("linux-x64", &r).is_err());
+        select("linux-x64", &r).unwrap_err();
         r.commit = COMMIT;
         r.remote = "https://unreviewed.invalid/vox";
-        assert!(select("linux-x64", &r).is_err());
+        select("linux-x64", &r).unwrap_err();
         r.remote = REMOTE;
         r.output = Path::new("../java/target/teamy-vox-java-0.10.0-rc.7.jar");
-        assert!(select("linux-x64", &r).is_err());
+        select("linux-x64", &r).unwrap_err();
     }
 
     #[test]
     fn protected_dispatch_refuses_gradle_before_effects_even_without_marker() {
         assert!(require_dispatch(COORDINATE, &BTreeMap::new(), false).is_err());
         assert!(require_dispatch(COORDINATE, &environment(true), false).is_err());
-        assert!(require_dispatch(COORDINATE, &environment(true), true).is_ok());
+        require_dispatch(COORDINATE, &environment(true), true).unwrap();
         assert!(require_dispatch("other:artifact:1", &environment(false), false).is_err());
-        assert!(require_dispatch("other:artifact:1", &BTreeMap::new(), false).is_ok());
+        require_dispatch("other:artifact:1", &BTreeMap::new(), false).unwrap();
     }
 
     #[test]
@@ -464,7 +464,7 @@ mod tests {
     #[test]
     fn trust_and_ambient_controls_are_not_discarded_to_force_a_launch() {
         assert!(require_supported_trust(true).is_err());
-        assert!(require_supported_trust(false).is_ok());
+        require_supported_trust(false).unwrap();
         for name in AMBIENT_CONTROLS {
             for value in ["", "private directive"] {
                 assert_eq!(
@@ -486,23 +486,20 @@ mod tests {
             .env(LINUX_KEY, LINUX_RUNTIME);
         configure_child(selected, Path::new("/verified/sdk"), &mut command).unwrap();
         let env: BTreeMap<_, _> = command.get_envs().collect();
+        assert_eq!(env[OsStr::new(LEGACY_KEY)], Some(OsStr::new(LINUX_RUNTIME)));
         assert_eq!(
-            env[std::ffi::OsStr::new(LEGACY_KEY)],
-            Some(std::ffi::OsStr::new(LINUX_RUNTIME))
-        );
-        assert_eq!(
-            env[std::ffi::OsStr::new("JAVA_HOME")],
-            Some(std::ffi::OsStr::new("/verified/sdk"))
+            env[OsStr::new("JAVA_HOME")],
+            Some(OsStr::new("/verified/sdk"))
         );
         for name in AMBIENT_CONTROLS.into_iter().chain([WINDOWS_KEY, LINUX_KEY]) {
-            assert_eq!(env[std::ffi::OsStr::new(name)], None);
+            assert_eq!(env[OsStr::new(name)], None);
         }
         let mut overridden = Command::new("must-not-launch");
         overridden.env("JAVA_TOOL_OPTIONS", "private directive");
         assert!(configure_child(selected, Path::new("/verified/sdk"), &mut overridden).is_err());
         assert_eq!(
             overridden.get_envs().next().unwrap().1,
-            Some(std::ffi::OsStr::new("private directive"))
+            Some(OsStr::new("private directive"))
         );
     }
 }

@@ -1,4 +1,5 @@
 use super::*;
+use crate::source_projection::provenance::sha256;
 fn metadata_fixture() -> eyre::Result<(
     tempfile::TempDir,
     Resolver,
@@ -9,64 +10,7 @@ fn metadata_fixture() -> eyre::Result<(
     let cache = temp.path().join("maven");
     fs::create_dir(&cache)?;
     let repository = "https://repo.maven.apache.org/maven2/";
-    let poms = [
-        (
-            "parent",
-            "1",
-            r"<project><modelVersion>4.0.0</modelVersion><groupId>org.example</groupId><artifactId>parent</artifactId><version>1</version><properties><lib.version>2</lib.version></properties></project>",
-        ),
-        (
-            "bom",
-            "1",
-            r"<project><modelVersion>4.0.0</modelVersion><parent><groupId>org.example</groupId><artifactId>parent</artifactId><version>1</version></parent><artifactId>bom</artifactId><version>1</version><dependencyManagement><dependencies><dependency><groupId>org.example</groupId><artifactId>lib</artifactId><version>${lib.version}</version></dependency></dependencies></dependencyManagement></project>",
-        ),
-        (
-            "root",
-            "1",
-            r"<project><modelVersion>4.0.0</modelVersion><parent><groupId>org.example</groupId><artifactId>parent</artifactId><version>1</version></parent><artifactId>root</artifactId><version>1</version><dependencyManagement><dependencies><dependency><groupId>org.example</groupId><artifactId>bom</artifactId><version>1</version><type>pom</type><scope>import</scope></dependency></dependencies></dependencyManagement><dependencies><dependency><groupId>org.example</groupId><artifactId>lib</artifactId></dependency></dependencies></project>",
-        ),
-        (
-            "lib",
-            "2",
-            r"<project><modelVersion>4.0.0</modelVersion><groupId>org.example</groupId><artifactId>lib</artifactId><version>2</version></project>",
-        ),
-        (
-            "unused",
-            "9",
-            r"<project><modelVersion>4.0.0</modelVersion><groupId>org.example</groupId><artifactId>unused</artifactId><version>9</version></project>",
-        ),
-    ];
-    let mut pins = Vec::new();
-    for (artifact, version, raw) in poms {
-        let coordinate = MavenCoordinate::parse(&format!("org.example:{artifact}:{version}@pom"))?;
-        let path = maven_cache_path_for(&cache, &coordinate);
-        fs::create_dir_all(
-            path.parent()
-                .ok_or_else(|| eyre::eyre!("fixture parent missing"))?,
-        )?;
-        fs::write(&path, raw)?;
-        let relative = path
-            .strip_prefix(&cache)?
-            .to_string_lossy()
-            .replace('\\', "/");
-        pins.push(maven_metadata_pin::MavenMetadataPin {
-            coordinate: coordinate.to_string(),
-            url: format!("{repository}{relative}"),
-            sha256: crate::source_projection::provenance::sha256(raw.as_bytes()),
-            bytes: raw.len() as u64,
-            path: relative,
-            retrieved_utc: "2026-10-10T00:00:00Z".into(),
-        });
-    }
-    let catalog = maven_metadata_catalog::MavenMetadataCatalog {
-        schema: "sfm:maven_metadata_provision@1".into(),
-        repository: repository.into(),
-        artifacts: pins,
-    };
-    fs::write(
-        cache.join("maven-metadata-pins.json"),
-        facet_json::to_string(&catalog)?,
-    )?;
+    write_metadata_fixture_catalog(&cache, repository)?;
     let coordinates = ["org.example:root:1", "org.example:lib:2"]
         .into_iter()
         .map(MavenCoordinate::parse)
@@ -114,6 +58,68 @@ fn metadata_fixture() -> eyre::Result<(
         CancellationToken::new(),
     )?;
     Ok((temp, resolver, frozen, vec![coordinates[0].clone()]))
+}
+
+fn write_metadata_fixture_catalog(cache: &Path, repository: &str) -> eyre::Result<()> {
+    let poms = [
+        (
+            "parent",
+            "1",
+            r"<project><modelVersion>4.0.0</modelVersion><groupId>org.example</groupId><artifactId>parent</artifactId><version>1</version><properties><lib.version>2</lib.version></properties></project>",
+        ),
+        (
+            "bom",
+            "1",
+            r"<project><modelVersion>4.0.0</modelVersion><parent><groupId>org.example</groupId><artifactId>parent</artifactId><version>1</version></parent><artifactId>bom</artifactId><version>1</version><dependencyManagement><dependencies><dependency><groupId>org.example</groupId><artifactId>lib</artifactId><version>${lib.version}</version></dependency></dependencies></dependencyManagement></project>",
+        ),
+        (
+            "root",
+            "1",
+            r"<project><modelVersion>4.0.0</modelVersion><parent><groupId>org.example</groupId><artifactId>parent</artifactId><version>1</version></parent><artifactId>root</artifactId><version>1</version><dependencyManagement><dependencies><dependency><groupId>org.example</groupId><artifactId>bom</artifactId><version>1</version><type>pom</type><scope>import</scope></dependency></dependencies></dependencyManagement><dependencies><dependency><groupId>org.example</groupId><artifactId>lib</artifactId></dependency></dependencies></project>",
+        ),
+        (
+            "lib",
+            "2",
+            r"<project><modelVersion>4.0.0</modelVersion><groupId>org.example</groupId><artifactId>lib</artifactId><version>2</version></project>",
+        ),
+        (
+            "unused",
+            "9",
+            r"<project><modelVersion>4.0.0</modelVersion><groupId>org.example</groupId><artifactId>unused</artifactId><version>9</version></project>",
+        ),
+    ];
+    let mut pins = Vec::new();
+    for (artifact, version, raw) in poms {
+        let coordinate = MavenCoordinate::parse(&format!("org.example:{artifact}:{version}@pom"))?;
+        let path = maven_cache_path_for(cache, &coordinate);
+        fs::create_dir_all(
+            path.parent()
+                .ok_or_else(|| eyre::eyre!("fixture parent missing"))?,
+        )?;
+        fs::write(&path, raw)?;
+        let relative = path
+            .strip_prefix(cache)?
+            .to_string_lossy()
+            .replace('\\', "/");
+        pins.push(maven_metadata_pin::MavenMetadataPin {
+            coordinate: coordinate.to_string(),
+            url: format!("{repository}{relative}"),
+            sha256: sha256(raw.as_bytes()),
+            bytes: raw.len() as u64,
+            path: relative,
+            retrieved_utc: "2026-10-10T00:00:00Z".into(),
+        });
+    }
+    let catalog = maven_metadata_catalog::MavenMetadataCatalog {
+        schema: "sfm:maven_metadata_provision@1".into(),
+        repository: repository.into(),
+        artifacts: pins,
+    };
+    fs::write(
+        cache.join("maven-metadata-pins.json"),
+        facet_json::to_string(&catalog)?,
+    )?;
+    Ok(())
 }
 #[test]
 fn consumed_metadata_exports_parent_bom_and_transitive_but_omits_unused_rows() -> eyre::Result<()> {

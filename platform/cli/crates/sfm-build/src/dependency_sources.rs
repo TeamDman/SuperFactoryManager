@@ -813,6 +813,9 @@ mod tests {
     use crate::toolchain_lockfile_schema::version::v3::MavenSourceDeclarationV3;
     use crate::toolchain_lockfile_schema::version::v3::MavenSourceDerivedChecksV3;
     use crate::toolchain_lockfile_schema::version::v3::MavenSourceProviderV3;
+    use gix::objs::Tree;
+    use gix::objs::tree::Entry as TreeEntry;
+    use std::fs;
     use std::sync::atomic::AtomicUsize;
     use std::time::Duration;
 
@@ -828,7 +831,7 @@ mod tests {
             SourceStatus::Acquired
         );
         assert_eq!(acquired_preflight.roots.len(), 1);
-        assert!(acquired_preflight.missing.is_empty());
+        assert_eq!(acquired_preflight.missing.len(), 0);
 
         let missing_cache = tempfile::tempdir().expect("missing cache");
         let mut missing = fixture(CacheHome(missing_cache.path().to_path_buf()));
@@ -838,7 +841,7 @@ mod tests {
             missing_preflight.components[0].status,
             SourceStatus::Missing
         );
-        assert!(missing_preflight.roots.is_empty());
+        assert_eq!(missing_preflight.roots.len(), 0);
         assert_eq!(missing_preflight.missing[0].reason, "missing");
 
         let stale_cache = tempfile::tempdir().expect("stale cache");
@@ -1182,14 +1185,14 @@ mod tests {
         let tree_path = inventory
             .local_path(&provider.derived_checks.tree_cache_path)
             .expect("checked fixture inventory");
-        std::fs::create_dir_all(repository_path.parent().expect("repository parent"))
+        fs::create_dir_all(repository_path.parent().expect("repository parent"))
             .expect("repository cache parent");
         let repository = gix::init_bare(&repository_path).expect("synthetic Git repository");
         let source = b"package example; class Example {}\n";
         let blob = repository.write_blob(source).expect("source blob").detach();
         let mut tree = repository
-            .write_object(gix::objs::Tree {
-                entries: vec![gix::objs::tree::Entry {
+            .write_object(Tree {
+                entries: vec![TreeEntry {
                     mode: EntryKind::Blob.into(),
                     filename: "Example.java".into(),
                     oid: blob,
@@ -1199,8 +1202,8 @@ mod tests {
             .detach();
         for segment in ["java", "main", "src"] {
             tree = repository
-                .write_object(gix::objs::Tree {
-                    entries: vec![gix::objs::tree::Entry {
+                .write_object(Tree {
+                    entries: vec![TreeEntry {
                         mode: EntryKind::Tree.into(),
                         filename: segment.into(),
                         oid: tree,
@@ -1230,9 +1233,9 @@ mod tests {
         };
         selected.derived_checks.commit = commit.clone();
         let source_root = tree_path.join("src/main/java");
-        std::fs::create_dir_all(&source_root).expect("source root");
-        std::fs::write(source_root.join("Example.java"), source).expect("source file");
-        std::fs::write(tree_path.join(".sfm-git-commit"), commit).expect("completion marker");
+        fs::create_dir_all(&source_root).expect("source root");
+        fs::write(source_root.join("Example.java"), source).expect("source file");
+        fs::write(tree_path.join(".sfm-git-commit"), commit).expect("completion marker");
     }
 
     fn set_stale_maven_provider(inventory: &mut DependencyInventory) {
@@ -1260,15 +1263,14 @@ mod tests {
         let archive = inventory
             .local_path(&provider.derived_checks.archive_cache_path)
             .expect("checked fixture inventory");
-        std::fs::create_dir_all(archive.parent().expect("archive parent")).expect("archive parent");
-        std::fs::write(archive, b"stale").expect("stale archive");
+        fs::create_dir_all(archive.parent().expect("archive parent")).expect("archive parent");
+        fs::write(archive, b"stale").expect("stale archive");
     }
 
     fn write_platform_source_catalog(repo: &Path) {
         let catalog = repo.join(CATALOG_PATH);
-        std::fs::create_dir_all(catalog.parent().expect("catalog parent"))
-            .expect("catalog directory");
-        std::fs::write(
+        fs::create_dir_all(catalog.parent().expect("catalog parent")).expect("catalog directory");
+        fs::write(
             catalog,
             fixture_catalog_json(
                 r#"{

@@ -11,6 +11,10 @@ use super::projection_definition::SUPPORTED_TARGETS;
 use eyre::Result;
 use eyre::WrapErr;
 use eyre::ensure;
+#[cfg(test)]
+use sfm_core::gradle_dot_properties_file_content::GradleDotPropertiesFileContent;
+#[cfg(test)]
+use sfm_core::sfm_gradle_dot_properties_file_content::SfmGradleDotPropertiesFileContent;
 use std::collections::BTreeMap;
 use std::fs;
 use std::io::Read;
@@ -29,40 +33,31 @@ fn workspace_repository() -> Result<&'static Path> {
 /// # Panics
 /// Panics when the checked-in fixture or requested target is invalid.
 #[must_use]
-#[cfg_attr(
-    not(test),
-    expect(
-        clippy::expect_used,
-        reason = "Fixture setup failures must fail the caller's test."
-    )
-)]
 pub fn projected_test_lock(target: &str, _schema: u8) -> &'static [u8] {
     static LOCKS: OnceLock<BTreeMap<String, Vec<u8>>> = OnceLock::new();
     let locks = LOCKS.get_or_init(|| {
-        let repo = workspace_repository().expect("locate lock fixture repository");
-        let catalog = CoreCatalog::load(repo, repo).expect("load lock fixture catalog");
-        let metadata = CoreProjectInputs::for_catalog(&catalog).expect("load target metadata");
-        let output = "sfm-toolchain.lock.json";
-        let inventory =
-            CoreFileInventory::discover_paths(&repo.join(CORE_ROOT), [output.to_owned()])
-                .expect("discover canonical lock");
-        let source = read_bounded(&repo.join(CORE_ROOT).join(output), MAX_CORE_FILE_BYTES)
-            .expect("read canonical lock");
-        let mut locks = BTreeMap::new();
-        for (target, _) in SUPPORTED_TARGETS {
-            let context = catalog
-                .context(&format!("sfm-4.35.0/mc-{target}"))
-                .expect("resolve fixture projection");
-            let selection = super::core_inputs::select_core_inputs(&metadata, &context, &inventory)
-                .expect("select canonical lock");
-            let artifact =
-                render_core_input(output, &selection.inputs[output], source.clone(), &context)
-                    .expect("render target lock");
-            locks.insert(target.to_owned(), artifact.output_bytes);
-        }
-        locks
+        load_projected_test_locks()
+            .unwrap_or_else(|error| panic!("prepare projected lock fixtures: {error:#}"))
     });
     &locks[target]
+}
+
+fn load_projected_test_locks() -> Result<BTreeMap<String, Vec<u8>>> {
+    let repo = workspace_repository()?;
+    let catalog = CoreCatalog::load(repo, repo)?;
+    let metadata = CoreProjectInputs::for_catalog(&catalog)?;
+    let output = "sfm-toolchain.lock.json";
+    let inventory = CoreFileInventory::discover_paths(&repo.join(CORE_ROOT), [output.to_owned()])?;
+    let source = read_bounded(&repo.join(CORE_ROOT).join(output), MAX_CORE_FILE_BYTES)?;
+    let mut locks = BTreeMap::new();
+    for (target, _) in SUPPORTED_TARGETS {
+        let context = catalog.context(&format!("sfm-4.35.0/mc-{target}"))?;
+        let selection = super::core_inputs::select_core_inputs(&metadata, &context, &inventory)?;
+        let artifact =
+            render_core_input(output, &selection.inputs[output], source.clone(), &context)?;
+        locks.insert(target.to_owned(), artifact.output_bytes);
+    }
+    Ok(locks)
 }
 
 #[cfg(test)]
@@ -91,10 +86,7 @@ fn all_project_properties() -> eyre::Result<BTreeMap<String, Vec<u8>>> {
 #[test]
 fn gradle_dot_properties_file_content_accepts_all_projections() -> eyre::Result<()> {
     for (key, bytes) in all_project_properties()? {
-        let properties =
-            crate::gradle_dot_properties_file_content::GradleDotPropertiesFileContent::from_bytes(
-                &bytes,
-            )
+        let properties = GradleDotPropertiesFileContent::from_bytes(&bytes)
             .map_err(|error| eyre::eyre!("{key}: {error}"))?;
         assert_eq!(properties.mod_id.as_str(), "sfm");
         assert_eq!(
@@ -108,7 +100,7 @@ fn gradle_dot_properties_file_content_accepts_all_projections() -> eyre::Result<
 #[test]
 fn sfm_gradle_dot_properties_file_content_accepts_all_projections() -> eyre::Result<()> {
     for (key, bytes) in all_project_properties()? {
-        crate::sfm_gradle_dot_properties_file_content::SfmGradleDotPropertiesFileContent::from_bytes(&bytes)
+        SfmGradleDotPropertiesFileContent::from_bytes(&bytes)
             .map_err(|error| eyre::eyre!("{key}: {error}"))?;
     }
     Ok(())

@@ -1255,7 +1255,7 @@ mod tests {
         ] {
             assert!(!template.contains(forbidden));
         }
-        assert!(consolidate(&variants, &ConsolidationOptions::default()).is_err());
+        drop(consolidate(&variants, &ConsolidationOptions::default()).unwrap_err());
     }
 
     #[test]
@@ -1443,15 +1443,15 @@ mod tests {
             variant("b", "26.1.2", false, Some("class Example {\nnewer();\n}\n")),
         ];
         let result = consolidate(&variants, &options()).unwrap();
-        assert!(
+        drop(
             result
                 .membership
                 .includes("1.20.1", &variants[0].features)
-                .is_err()
+                .unwrap_err(),
         );
         let mut unseen = variants[0].features.clone();
         unseen.insert("packet_computation".to_owned(), true);
-        assert!(result.membership.includes("1.19.2", &unseen).is_err());
+        drop(result.membership.includes("1.19.2", &unseen).unwrap_err());
         let identity = consolidate(
             &[variant(
                 "identity",
@@ -1464,7 +1464,7 @@ mod tests {
         .unwrap();
         assert!(identity.membership.includes("1.19.2", &unseen).unwrap());
         unseen.insert("unknown_feature".to_owned(), true);
-        assert!(identity.membership.includes("1.19.2", &unseen).is_err());
+        drop(identity.membership.includes("1.19.2", &unseen).unwrap_err());
     }
 
     #[test]
@@ -1495,7 +1495,7 @@ mod tests {
                 "console_tools".to_owned(),
             ]),
         };
-        assert!(consolidate(&variants, &broad).is_err());
+        drop(consolidate(&variants, &broad).unwrap_err());
         let report = preview_regions(&variants).unwrap();
         assert_eq!(report.regions.len(), 2);
         let mut decisions = BTreeMap::new();
@@ -1662,14 +1662,14 @@ mod tests {
         );
         let mut forged = report.clone();
         forged.regions[0].alternatives[0].payload_sha256 = "wrong".to_owned();
-        assert!(consolidate_reviewed(&variants, &forged, &choices).is_err());
-        assert!(consolidate_reviewed(&variants, &report, &BTreeMap::new()).is_err());
+        drop(consolidate_reviewed(&variants, &forged, &choices).unwrap_err());
+        drop(consolidate_reviewed(&variants, &report, &BTreeMap::new()).unwrap_err());
         let mut extra = choices;
         extra.insert(
             "unknown-region".to_owned(),
             ReviewedRegionOwnership::default(),
         );
-        assert!(consolidate_reviewed(&variants, &report, &extra).is_err());
+        drop(consolidate_reviewed(&variants, &report, &extra).unwrap_err());
     }
 
     #[test]
@@ -1751,20 +1751,16 @@ mod tests {
                 variant.source.as_ref().unwrap()
             );
         }
-        assert!(
-            facet_json::from_str::<RegionReviewReport>(&report_json.replacen(
-                '{',
-                "{\"unexpected\":true,",
-                1
-            ))
-            .is_err()
-        );
-        assert!(
-            facet_json::from_str::<ReviewedRegionOwnership>(
-                r#"{"allowed_features":[],"subregions":[],"unexpected":true}"#
-            )
-            .is_err()
-        );
+        facet_json::from_str::<RegionReviewReport>(&report_json.replacen(
+            '{',
+            "{\"unexpected\":true,",
+            1,
+        ))
+        .unwrap_err();
+        facet_json::from_str::<ReviewedRegionOwnership>(
+            r#"{"allowed_features":[],"subregions":[],"unexpected":true}"#,
+        )
+        .unwrap_err();
     }
 
     #[test]

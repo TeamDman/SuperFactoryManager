@@ -849,7 +849,7 @@ mod tests {
             .highlight(&request, &CancellationToken::new())
             .expect("first highlight");
         assert_eq!(first.outcome, SyntaxHighlightOutcome::Highlighted);
-        assert!(!first.spans.is_empty());
+        assert_ne!(first.spans.len(), 0);
         assert!(
             first
                 .spans
@@ -1039,7 +1039,7 @@ mod tests {
             .expect("bounded capture result");
         assert_eq!(result.outcome, SyntaxHighlightOutcome::Failed);
         assert_eq!(result.diagnostics[0].code, "syntax.capture-limit-exceeded");
-        assert!(result.spans.is_empty());
+        assert_eq!(result.spans.len(), 0);
     }
 
     #[test]

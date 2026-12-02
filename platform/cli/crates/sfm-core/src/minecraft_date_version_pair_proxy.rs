@@ -115,7 +115,7 @@ mod tests {
                 NaiveDate::from_ymd_opt(year, 1, 1).unwrap(),
                 MinecraftVersion::parse("1.19.2")?,
             ));
-            assert!(MinecraftDateVersionPairProxy::try_from(&pair).is_err());
+            MinecraftDateVersionPairProxy::try_from(&pair).unwrap_err();
         }
         assert!(
             MinecraftDateVersionPairProxy::try_from(&None::<(NaiveDate, MinecraftVersion)>)
@@ -170,7 +170,7 @@ mod tests {
         assert_eq!(date, NaiveDate::from_ymd_opt(2022, 11, 27).unwrap());
         assert_eq!(version.as_str(), "1.19.2");
         let raw = RawGradlePropertiesDocument::parse("mapping_version=2023.02.29-1.19.2\n")?;
-        assert!(raw.deserialize::<Fixture>().is_err());
+        drop(raw.deserialize::<Fixture>().unwrap_err());
         assert!(
             RawGradlePropertiesDocument::parse("")?
                 .deserialize::<Fixture>()?
@@ -187,16 +187,14 @@ mod tests {
             facet_json::to_string(&fixture)?,
             r#"{"mapping_version":"2022.11.27-1.19.2"}"#
         );
-        for json in [r#"{}"#, r#"{"mapping_version":null}"#] {
+        for json in [r"{}", r#"{"mapping_version":null}"#] {
             let fixture: Fixture = facet_json::from_str(json)?;
             assert!(fixture.mapping_version.is_none());
             let encoded = facet_json::to_string(&fixture)?;
             let reparsed: Fixture = facet_json::from_str(&encoded)?;
             assert!(reparsed.mapping_version.is_none());
         }
-        assert!(
-            facet_json::from_str::<Fixture>(r#"{"mapping_version":"2023.02.29-1.19.2"}"#).is_err()
-        );
+        facet_json::from_str::<Fixture>(r#"{"mapping_version":"2023.02.29-1.19.2"}"#).unwrap_err();
         Ok(())
     }
 }

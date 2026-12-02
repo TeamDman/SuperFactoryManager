@@ -1165,7 +1165,10 @@ mod tests {
     use crate::java_analysis::JavaClasspathMode;
     use crate::java_analysis::JavaSourceRootAuthority;
     use crate::java_analysis::JavaSourceRootOutput;
+    use crate::java_analysis::JdkSourceDomainState;
     use crate::java_analysis::blake3_content_hash;
+    use std::fs;
+    use std::io;
     use std::io::Cursor;
 
     struct ChunkedReader {
@@ -1174,7 +1177,7 @@ mod tests {
     }
 
     impl Read for ChunkedReader {
-        fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
             let count = buf.len().min(self.maximum_chunk);
             self.inner.read(&mut buf[..count])
         }
@@ -1433,7 +1436,7 @@ mod tests {
                 .expect("Java interaction-map result frame");
         assert_eq!(
             &server_bytes[..4],
-            &((server_bytes.len() - 4) as u32).to_le_bytes()
+            &u32::try_from(server_bytes.len() - 4).unwrap().to_le_bytes()
         );
         assert!(server_bytes.len() <= DEFAULT_SYMBOL_SERVER_MAX_FRAME_BYTES);
         assert_eq!(
@@ -1584,9 +1587,9 @@ mod tests {
         let temporary = tempfile::tempdir().expect("managed source fixture");
         let workspace_root = temporary.path().join("workspace");
         let jdk_root = temporary.path().join("jdk-source");
-        std::fs::create_dir_all(&workspace_root).expect("workspace root");
-        std::fs::create_dir_all(jdk_root.join("java.base/java/lang")).expect("JDK source root");
-        std::fs::write(
+        fs::create_dir_all(&workspace_root).expect("workspace root");
+        fs::create_dir_all(jdk_root.join("java.base/java/lang")).expect("JDK source root");
+        fs::write(
             jdk_root.join("java.base/java/lang/String.java"),
             "package java.lang; public final class String {}\n",
         )
@@ -1632,7 +1635,7 @@ mod tests {
             files: Vec::new(),
             diagnostics: Vec::new(),
             classpath_entries: Vec::new(),
-            jdk_sources: crate::java_analysis::JdkSourceDomainState::Disabled,
+            jdk_sources: JdkSourceDomainState::Disabled,
         };
 
         let projected = SymbolServerWorkspaceOutput::from_workspace(&workspace, None, 5)
@@ -1668,7 +1671,7 @@ mod tests {
             .context
             .source_roots
             .retain(|root| root.kind != JavaSourceRootKind::Jdk);
-        let ready = crate::java_analysis::JdkSourceDomainState::ready_from_tree("17", &jdk_root)
+        let ready = JdkSourceDomainState::ready_from_tree("17", &jdk_root)
             .expect("ready JDK source domain");
         ready.apply_to_context(&mut portable_workspace.context);
         let portable_root = portable_workspace

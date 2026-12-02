@@ -1,3 +1,4 @@
+use std::iter;
 use super::ArtifactId;
 use super::ArtifactPlan;
 use super::ArtifactProvenance;
@@ -118,7 +119,7 @@ fn mapping_hash_prefix_collision_refuses_before_scheduling() -> eyre::Result<()>
         other_mapping,
     )?;
     assert_eq!(first.remapped, other.remapped);
-    assert!(DependencyDeobfProducer::select(vec![first, other]).is_err());
+    drop(DependencyDeobfProducer::select(vec![first, other]).unwrap_err());
     Ok(())
 }
 
@@ -159,7 +160,7 @@ fn run_one_worker_fixture(rows: &[DependencyDeobfProducer]) -> eyre::Result<Vec<
             },
         )
     });
-    Ok(std::iter::once(first).chain(rest).collect())
+    Ok(iter::once(first).chain(rest).collect())
 }
 
 #[test]
@@ -171,10 +172,10 @@ fn duplicate_remap_cross_pool_cycle_is_bounded_and_selected_jobs_complete() -> e
         producer(before.path(), 2, "independent")?,
     ];
     let results = run_one_worker_fixture(&unselected)?;
-    assert!(results[0].is_ok());
+    results[0].as_ref().unwrap();
     let timeout = results[1].as_ref().unwrap_err().to_string();
     assert!(timeout.contains("Timed out"), "{timeout}");
-    assert!(results[2].is_ok());
+    results[2].as_ref().unwrap();
 
     let after = tempfile::tempdir()?;
     let selected = DependencyDeobfProducer::select(vec![

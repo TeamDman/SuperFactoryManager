@@ -43,6 +43,7 @@ impl JdkAddArgs {
 #[cfg(test)]
 mod tests {
     use super::JdkAddArgs;
+    use crate::jar_build::MinecraftToolchainEnvironment;
     use crate::paths::AppHome;
     use crate::paths::InvocationDirectory;
     use std::path::PathBuf;
@@ -56,7 +57,11 @@ mod tests {
             id: "jbr17".to_owned(),
             home: PathBuf::from("missing-jdk"),
         }
-        .invoke_in(&Default::default(), &invocation_dir, &app_home)
+        .invoke_in(
+            &MinecraftToolchainEnvironment::default(),
+            &invocation_dir,
+            &app_home,
+        )
         .unwrap_err();
         assert!(error.to_string().contains("JDK home is not a directory"));
         assert!(

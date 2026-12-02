@@ -9,6 +9,7 @@ use super::VersionScope;
 use super::WorktreePath;
 use super::WorktreeTarget;
 use arbitrary::Arbitrary;
+use std::fs;
 use std::path::Path;
 use std::path::PathBuf;
 
@@ -340,8 +341,8 @@ impl TestDir {
 
 fn write_gradle_properties(worktree: &Path, minecraft_version: &str) {
     let minecraft_dir = worktree.join("platform").join("minecraft");
-    std::fs::create_dir_all(&minecraft_dir).expect("minecraft dir should be created");
-    std::fs::write(
+    fs::create_dir_all(&minecraft_dir).expect("minecraft dir should be created");
+    fs::write(
         minecraft_dir.join("gradle.properties"),
         format!("minecraft_version={minecraft_version}\n"),
     )

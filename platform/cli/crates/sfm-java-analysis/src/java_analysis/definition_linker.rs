@@ -754,6 +754,7 @@ mod tests {
     use crate::java_analysis::definition_equivalence::compare_definition_indexes;
     use crate::java_analysis::extract_java_file_facts;
     use crate::java_analysis::extract_java_file_facts_from_text;
+    use std::fs;
 
     fn context() -> JavaAnalysisContextOutput {
         JavaAnalysisContextOutput {
@@ -960,12 +961,12 @@ mod tests {
         let temporary = tempfile::tempdir().unwrap();
         let a_path = temporary.path().join("A.java");
         let b_path = temporary.path().join("B.java");
-        std::fs::write(
+        fs::write(
             &a_path,
             "package p; import java.util.List; class A { B echo(B value) { return value; } List<B> many(B... values) { return null; } }",
         )
         .unwrap();
-        std::fs::write(&b_path, "package p; class B {}").unwrap();
+        fs::write(&b_path, "package p; class B {}").unwrap();
         let workspace = JavaSourceWorkspace {
             context: context(),
             root_authorities: Vec::new(),

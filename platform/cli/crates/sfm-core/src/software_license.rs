@@ -74,7 +74,7 @@ mod tests {
             SoftwareLicense::Declared(SoftwareLicenseDeclaration::parse("All Rights Reserved")?)
         );
         for value in ["", " MPL-2.0", "MPL-2.0 ", "MPL\n2", "MPL\0"] {
-            assert!(SoftwareLicense::parse(value).is_err());
+            drop(SoftwareLicense::parse(value).unwrap_err());
         }
         Ok(())
     }

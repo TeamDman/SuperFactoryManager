@@ -524,7 +524,8 @@ mod tests {
         let selected = select_configured_component(&inventory, "minecraft/main")?;
         let component = &inventory.lockfile.dependencies[selected.dependency_index].components
             [selected.component_index];
-        let [SourceProviderV3::PlatformPipeline(original)] = &component.source_providers[..] else {
+        let [SourceProviderV3::PlatformPipeline(original)] = component.source_providers.as_slice()
+        else {
             panic!("expected a locked catalog platform provider");
         };
         let roots = vec!["net/minecraft".to_owned()];
