@@ -13,6 +13,9 @@ use eyre::eyre;
 
 /// Compute fail-closed review readiness and the non-circular semantic hash.
 ///
+/// Deferral grants no approval. Deferred units without effective approval remain
+/// in `remaining` and block readiness, and deferred IDs are reported as witnesses.
+///
 /// # Errors
 ///
 /// Returns an error when the document is invalid or cannot be canonicalized.

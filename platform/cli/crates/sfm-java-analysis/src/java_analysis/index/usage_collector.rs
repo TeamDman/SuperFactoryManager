@@ -1,3 +1,4 @@
+use super::MAX_AST_WALK_DEPTH;
 use super::collect_type_declarations::qualify_name;
 use super::collected_file_usages::CollectedFileUsages;
 use super::field_declaration::FieldDeclaration;
@@ -45,6 +46,7 @@ struct UsageCollector<'a> {
     discarded_usage_candidates: u64,
     cancellation_token: Option<&'a CancellationToken>,
     visited_nodes: usize,
+    walk_depth: usize,
     cancelled: bool,
 }
 
@@ -182,7 +184,7 @@ impl UsageCollector<'_> {
     }
 
     fn visit(&mut self, node: Node<'_>) {
-        if self.cancelled {
+        if self.cancelled || self.walk_depth >= MAX_AST_WALK_DEPTH {
             return;
         }
         self.visited_nodes = self.visited_nodes.saturating_add(1);
@@ -197,6 +199,7 @@ impl UsageCollector<'_> {
         if is_nonsemantic_literal_or_comment(node.kind()) {
             return;
         }
+        self.walk_depth += 1;
         match node.kind() {
             "package_declaration" | "import_declaration" => {}
             kind if is_type_declaration(kind) => self.visit_type_declaration(node),
@@ -217,6 +220,7 @@ impl UsageCollector<'_> {
             "identifier" => self.visit_unqualified_identifier(node),
             _ => self.visit_children(node),
         }
+        self.walk_depth -= 1;
     }
 
     fn visit_type_declaration(&mut self, node: Node<'_>) {
@@ -295,7 +299,7 @@ impl UsageCollector<'_> {
             let value_type = raw_type.clone().or_else(|| {
                 declarator
                     .child_by_field_name("value")
-                    .and_then(|value| self.expression_type(value))
+                    .and_then(|value| self.expression_type(value, self.walk_depth))
             });
             self.register_binding(
                 name,
@@ -479,7 +483,7 @@ impl UsageCollector<'_> {
             if object.kind() == "this" {
                 self.owners.last().cloned()
             } else {
-                self.expression_type(object)
+                self.expression_type(object, self.walk_depth)
             }
         });
         if let Some(owner) = owner {
@@ -524,7 +528,7 @@ impl UsageCollector<'_> {
                     .map_or_default(named_children);
                 let argument_types = arguments
                     .iter()
-                    .map(|argument| self.expression_type(*argument))
+                    .map(|argument| self.expression_type(*argument, self.walk_depth))
                     .collect::<Vec<_>>();
                 let all_arguments_resolved = argument_types.iter().all(Option::is_some);
                 let declared_constructors = self.visible_methods(&owner, "<init>");
@@ -696,7 +700,7 @@ impl UsageCollector<'_> {
             .unwrap_or("<unknown>")
             .to_owned();
         let span = self.file().span(name_node);
-        match self.resolve_invocation(node) {
+        match self.resolve_invocation(node, self.walk_depth) {
             Ok(Some((method, confidence))) => self.record_usage(JavaSymbolUsageOutput {
                 target: method.symbol().clone(),
                 kind: JavaUsageKind::Invocation,
@@ -752,7 +756,7 @@ impl UsageCollector<'_> {
                 None,
             )
         };
-        let Some(owner) = self.expression_type(object) else {
+        let Some(owner) = self.expression_type(object, self.walk_depth) else {
             self.visit_children(node);
             return;
         };
@@ -1049,6 +1053,7 @@ impl UsageCollector<'_> {
     fn resolve_invocation(
         &self,
         node: Node<'_>,
+        depth: usize,
     ) -> Result<Option<(&MethodDeclaration, ResolutionConfidence)>, MemberResolutionFailure> {
         let Some(name_node) = node.child_by_field_name("name") else {
             return Ok(None);
@@ -1062,7 +1067,7 @@ impl UsageCollector<'_> {
                 if object.kind() == "this" {
                     self.owners.last().cloned()
                 } else {
-                    self.expression_type(object)
+                    self.expression_type(object, depth + 1)
                 }
             },
         );
@@ -1087,7 +1092,7 @@ impl UsageCollector<'_> {
             .map_or_default(named_children);
         let argument_types = arguments
             .iter()
-            .map(|argument| self.expression_type(*argument))
+            .map(|argument| self.expression_type(*argument, depth + 1))
             .collect::<Vec<_>>();
         let all_arguments_resolved = argument_types.iter().all(Option::is_some);
         let mut candidates = owners
@@ -1162,7 +1167,10 @@ impl UsageCollector<'_> {
         clippy::too_many_lines,
         reason = "the Java grammar's expression variants are clearer as one exhaustive dispatcher"
     )]
-    fn expression_type(&self, node: Node<'_>) -> Option<String> {
+    fn expression_type(&self, node: Node<'_>, depth: usize) -> Option<String> {
+        if depth >= MAX_AST_WALK_DEPTH {
+            return None;
+        }
         match node.kind() {
             "identifier" => {
                 let name = self.file().text(node)?;
@@ -1214,9 +1222,8 @@ impl UsageCollector<'_> {
                 .and_then(|type_node| self.file().text(type_node))
                 .and_then(|raw_type| self.resolve_type(raw_type).ok())
                 .map(|resolved| resolved.qualified_name),
-            "parenthesized_expression" => {
-                first_named_child(node).and_then(|expression| self.expression_type(expression))
-            }
+            "parenthesized_expression" => first_named_child(node)
+                .and_then(|expression| self.expression_type(expression, depth + 1)),
             "field_access" => {
                 if let Some(resolved) = self.resolve_qualified_type_expression(node) {
                     return Some(resolved.qualified_name);
@@ -1228,7 +1235,7 @@ impl UsageCollector<'_> {
                     if object.kind() == "this" {
                         self.owners.last().cloned()
                     } else {
-                        self.expression_type(object)
+                        self.expression_type(object, depth + 1)
                     }
                 })?;
                 let fields = self.visible_fields(&owner, field_name);
@@ -1237,13 +1244,13 @@ impl UsageCollector<'_> {
                     .flatten()
             }
             "method_invocation" => self
-                .resolve_invocation(node)
+                .resolve_invocation(node, depth)
                 .ok()
                 .flatten()
                 .and_then(|(method, _)| method.return_type.clone()),
             "array_access" => node
                 .child_by_field_name("array")
-                .and_then(|array| self.expression_type(array))
+                .and_then(|array| self.expression_type(array, depth + 1))
                 .and_then(|array_type| array_type.strip_suffix("[]").map(ToOwned::to_owned)),
             "decimal_integer_literal"
             | "hex_integer_literal"
@@ -1310,6 +1317,7 @@ pub(super) fn collect_file_usages_with_limits<'a>(
         discarded_usage_candidates: 0,
         cancellation_token,
         visited_nodes: 0,
+        walk_depth: 0,
         cancelled: false,
     };
     collector.collect_import_usages();

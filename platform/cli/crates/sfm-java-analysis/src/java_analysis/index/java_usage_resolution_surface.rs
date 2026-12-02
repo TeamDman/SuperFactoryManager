@@ -9,6 +9,7 @@ use crate::cancellation::CancellationToken;
 use crate::java_analysis::JavaSourceFile;
 use crate::java_analysis::JavaSymbolIdentityOutput;
 use crate::java_analysis::JavaSymbolKind;
+use crate::java_analysis::analysis_build_gate::AnalysisBuildGate;
 use crate::java_analysis::syntax::JavaSyntaxFile;
 use crate::java_analysis::usage_at_position::USAGE_AT_POSITION_MAX_RESULTS;
 use eyre::Ok as eyre_ok;
@@ -21,10 +22,8 @@ use std::collections::BTreeSet;
 use std::num::NonZeroUsize;
 use std::sync::Arc;
 use std::sync::Mutex;
-use std::sync::TryLockError;
+use std::sync::PoisonError;
 use std::thread::available_parallelism;
-use std::thread::park_timeout;
-use std::time::Duration;
 use std::time::Instant;
 
 /// Exact-target reference results cached against one immutable linked surface.
@@ -36,6 +35,7 @@ use std::time::Instant;
 /// resolver still verifies every retained row.
 pub(crate) struct JavaUsageResolutionSurface {
     targets: Mutex<UsageTargetCache>,
+    target_build: AnalysisBuildGate,
     pool: ThreadPool,
 }
 
@@ -48,6 +48,7 @@ impl JavaUsageResolutionSurface {
             .build()?;
         Ok(Arc::new(Self {
             targets: Mutex::new(UsageTargetCache::default()),
+            target_build: AnalysisBuildGate::default(),
             pool,
         }))
     }
@@ -60,19 +61,8 @@ impl JavaUsageResolutionSurface {
         target: &JavaSymbolIdentityOutput,
         cancellation_token: &CancellationToken,
     ) -> Result<(UsageAtPositionScan, JavaUsageResolutionTelemetry)> {
-        cancellation_token.bail_if_cancelled()?;
-        let mut targets = loop {
-            match self.targets.try_lock() {
-                Ok(targets) => break targets,
-                Err(TryLockError::WouldBlock) => {
-                    cancellation_token.bail_if_cancelled()?;
-                    park_timeout(Duration::from_millis(2));
-                }
-                Err(TryLockError::Poisoned(poisoned)) => {
-                    break poisoned.into_inner();
-                }
-            }
-        };
+        let _single_flight = self.target_build.acquire(cancellation_token)?;
+        let mut targets = self.targets.lock().unwrap_or_else(PoisonError::into_inner);
         if let Some(cached) = targets.get(target) {
             let (cache_entries, cache_retained_bytes, cache_evictions) = targets.telemetry();
             return Ok((

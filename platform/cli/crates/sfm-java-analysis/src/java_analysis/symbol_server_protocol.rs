@@ -1043,19 +1043,6 @@ pub fn read_symbol_server_frame(
     read_frame(reader, maximum)
 }
 
-/// Write and flush one client frame.
-///
-/// # Errors
-///
-/// Returns an error for encoding, bounds, or I/O failure.
-pub fn write_symbol_server_client_frame(
-    writer: &mut impl Write,
-    frame: &SymbolServerClientFrame,
-    maximum: usize,
-) -> Result<(), SymbolServerProtocolError> {
-    write_frame(writer, frame, maximum)
-}
-
 /// Write and flush one server frame.
 ///
 /// # Errors

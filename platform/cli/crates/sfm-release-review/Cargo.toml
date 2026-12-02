@@ -19,7 +19,6 @@ sfm-java-analysis = { path = "../sfm-java-analysis" }
 base64.workspace = true
 blake3.workspace = true
 chrono.workspace = true
-directories-next.workspace = true
 dunce.workspace = true
 eyre.workspace = true
 facet.workspace = true

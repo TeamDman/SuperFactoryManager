@@ -5,6 +5,7 @@ use super::ArtifactPurpose;
 use super::BuildMode;
 use super::BuildOptions;
 use super::CompareOptions;
+use super::ErrorAction;
 use super::RunKind;
 use super::RunOptions;
 use super::RunTestAction;
@@ -625,8 +626,53 @@ fn execute_targets_parallel_with_cancellation(
     + Sync,
     cancellation_token: &CancellationToken,
 ) -> eyre::Result<TargetExecutionSummary> {
+    execute_parallel_targets(
+        targets,
+        action,
+        options.error_action,
+        limit,
+        cancellation_token,
+        |target, cancellation_token| {
+            let started_at = SystemTime::now();
+            let started = Instant::now();
+            let result = execute(options, target, cancellation_token);
+            let report =
+                TargetExecutionReport::from_result(target, started_at, started.elapsed(), &result);
+            let failed = result.is_err();
+            ((report, result), failed)
+        },
+        |results| {
+            cancellation_token.bail_if_cancelled()?;
+            let mut summary = TargetExecutionSummary::default();
+            for (target, (report, result)) in results {
+                summary.reports.push(report);
+                match result {
+                    Ok(plan) => summary.plans.push(plan),
+                    Err(error) if error.downcast_ref::<CacheHomeRequired>().is_some() => {
+                        return Err(error);
+                    }
+                    Err(error) => {
+                        tracing::error!(branch = %target.branch, error = %error, "target_failed");
+                        summary.failures.push(TargetFailure::new(&target, &error));
+                    }
+                }
+            }
+            Ok(summary)
+        },
+    )
+}
+
+fn execute_parallel_targets<R: Send, S: Default>(
+    targets: Vec<WorktreeTarget>,
+    action: &'static str,
+    error_action: ErrorAction,
+    limit: usize,
+    cancellation_token: &CancellationToken,
+    execute: impl Fn(&WorktreeTarget, &CancellationToken) -> (R, bool) + Sync,
+    finish: impl FnOnce(Vec<(WorktreeTarget, R)>) -> eyre::Result<S>,
+) -> eyre::Result<S> {
     if targets.is_empty() {
-        return Ok(TargetExecutionSummary::default());
+        return Ok(S::default());
     }
 
     let target_count = targets.len();
@@ -635,21 +681,19 @@ fn execute_targets_parallel_with_cancellation(
         action,
         worker_count,
         target_count,
-        error_action = %options.error_action,
+        error_action = %error_action,
         "parallel target execution starting"
     );
 
-    let queue = Arc::new(Mutex::new(
-        targets.into_iter().enumerate().collect::<VecDeque<_>>(),
-    ));
-    let stop_starting = Arc::new(AtomicBool::new(false));
-    let (sender, receiver) = mpsc::channel::<TargetExecutionResult>();
+    let queue = Mutex::new(targets.into_iter().enumerate().collect::<VecDeque<_>>());
+    let stop_starting = AtomicBool::new(false);
+    let (sender, receiver) = mpsc::channel();
 
-    thread::scope(|scope| {
+    let mut results = thread::scope(|scope| {
         let mut workers = Vec::with_capacity(worker_count);
         for worker_index in 0..worker_count {
-            let queue = Arc::clone(&queue);
-            let stop_starting = Arc::clone(&stop_starting);
+            let queue = &queue;
+            let stop_starting = &stop_starting;
             let sender = sender.clone();
             let execute = &execute;
             let cancellation_token = cancellation_token.clone();
@@ -660,13 +704,11 @@ fn execute_targets_parallel_with_cancellation(
                     {
                         break;
                     }
-                    let target = {
-                        let mut queue = queue.lock().map_err(|_poisoned| {
-                            eyre::eyre!("Target execution queue was poisoned")
-                        })?;
-                        queue.pop_front()
-                    };
-                    let Some((target_index, target)) = target else {
+                    let next = queue
+                        .lock()
+                        .map_err(|_poisoned| eyre::eyre!("Target execution queue was poisoned"))?
+                        .pop_front();
+                    let Some((target_index, target)) = next else {
                         break;
                     };
 
@@ -677,28 +719,11 @@ fn execute_targets_parallel_with_cancellation(
                         worktree = %target.worktree_path.display(),
                     )
                     .entered();
-                    let started_at = SystemTime::now();
-                    let started = Instant::now();
-                    let result = execute(options, &target, &cancellation_token);
-                    let report = TargetExecutionReport::from_result(
-                        &target,
-                        started_at,
-                        started.elapsed(),
-                        &result,
-                    );
-                    let failed = result.is_err();
-                    if failed && !options.error_action.should_continue() {
+                    let (result, failed) = execute(&target, &cancellation_token);
+                    if failed && !error_action.should_continue() {
                         stop_starting.store(true, AtomicOrdering::Release);
                     }
-                    if sender
-                        .send(TargetExecutionResult {
-                            target_index,
-                            target,
-                            report,
-                            result,
-                        })
-                        .is_err()
-                    {
+                    if sender.send((target_index, (target, result))).is_err() {
                         break;
                     }
                 }
@@ -707,47 +732,16 @@ fn execute_targets_parallel_with_cancellation(
         }
         drop(sender);
 
-        let mut results = receiver.into_iter().collect::<Vec<_>>();
+        let results = receiver.into_iter().collect::<Vec<_>>();
         for worker in workers {
             worker
                 .join()
                 .map_err(|_panic| eyre::eyre!("Target execution worker panicked"))??;
         }
-        results.sort_by_key(|result| result.target_index);
-
-        cancellation_token.bail_if_cancelled()?;
-        collect_target_execution_results(results)
-    })
-}
-
-fn collect_target_execution_results(
-    results: Vec<TargetExecutionResult>,
-) -> eyre::Result<TargetExecutionSummary> {
-    let mut plans = Vec::new();
-    let mut failures = Vec::new();
-    let mut reports = Vec::new();
-    for result in results {
-        reports.push(result.report);
-        match result.result {
-            Ok(plan) => plans.push(plan),
-            Err(error) if error.downcast_ref::<CacheHomeRequired>().is_some() => {
-                return Err(error);
-            }
-            Err(error) => {
-                tracing::error!(
-                    branch = %result.target.branch,
-                    error = %error,
-                    "target_failed"
-                );
-                failures.push(TargetFailure::new(&result.target, &error));
-            }
-        }
-    }
-    Ok(TargetExecutionSummary {
-        plans,
-        failures,
-        reports,
-    })
+        Ok::<_, eyre::Report>(results)
+    })?;
+    results.sort_by_key(|(target_index, _)| *target_index);
+    finish(results.into_iter().map(|(_, result)| result).collect())
 }
 
 fn execute_build_target(
@@ -1440,98 +1434,28 @@ fn execute_compare_targets_parallel(
     limit: usize,
     cancellation_token: &CancellationToken,
 ) -> eyre::Result<CompareExecutionSummary> {
-    if targets.is_empty() {
-        return Ok(CompareExecutionSummary::default());
-    }
-
-    let target_count = targets.len();
-    let worker_count = limit.min(target_count);
-    tracing::info!(
-        action = "sfm_jar_compare_target",
-        worker_count,
-        target_count,
-        error_action = %options.error_action,
-        "parallel target execution starting"
-    );
-
-    let queue = Arc::new(Mutex::new(
-        targets.into_iter().enumerate().collect::<VecDeque<_>>(),
-    ));
-    let stop_starting = Arc::new(AtomicBool::new(false));
-    let (sender, receiver) = mpsc::channel::<CompareExecutionResult>();
-
-    thread::scope(|scope| {
-        let mut workers = Vec::with_capacity(worker_count);
-        for worker_index in 0..worker_count {
-            let queue = Arc::clone(&queue);
-            let stop_starting = Arc::clone(&stop_starting);
-            let sender = sender.clone();
-            let cancellation_token = cancellation_token.clone();
-            workers.push(scope.spawn(move || -> eyre::Result<()> {
-                loop {
-                    if stop_starting.load(AtomicOrdering::Acquire)
-                        || cancellation_token.is_cancelled()
-                    {
-                        break;
-                    }
-                    let target = {
-                        let mut queue = queue.lock().map_err(|_poisoned| {
-                            eyre::eyre!("Target execution queue was poisoned")
-                        })?;
-                        queue.pop_front()
-                    };
-                    let Some((target_index, target)) = target else {
-                        break;
-                    };
-
-                    let _worker_span = tracing::info_span!(
-                        "sfm_parallel_worker",
-                        worker = worker_index,
-                        branch = %target.branch,
-                        worktree = %target.worktree_path.display(),
-                    )
-                    .entered();
-                    let result = compare_target(options, &target);
-                    let failed = result
-                        .as_ref()
-                        .map_or(true, |report| !report.report.matches);
-                    if failed && !options.error_action.should_continue() {
-                        stop_starting.store(true, AtomicOrdering::Release);
-                    }
-                    if sender
-                        .send(CompareExecutionResult {
-                            target_index,
-                            target,
-                            result,
-                        })
-                        .is_err()
-                    {
-                        break;
-                    }
-                }
-                Ok(())
-            }));
-        }
-        drop(sender);
-
-        let mut results = receiver.into_iter().collect::<Vec<_>>();
-        for worker in workers {
-            worker
-                .join()
-                .map_err(|_panic| eyre::eyre!("Target execution worker panicked"))??;
-        }
-        results.sort_by_key(|result| result.target_index);
-
-        let mut reports = Vec::new();
-        let mut failures = Vec::new();
-        for result in results {
-            record_compare_result(&result.target, result.result, &mut reports, &mut failures);
-        }
-
-        cancellation_token.bail_if_cancelled()?;
-
-        Ok(CompareExecutionSummary { reports, failures })
-    })
+    execute_parallel_targets(
+        targets,
+        "sfm_jar_compare_target",
+        options.error_action,
+        limit,
+        cancellation_token,
+        |target, _cancellation_token| {
+            let result = compare_target(options, target);
+            let failed = result
+                .as_ref()
+                .map_or(true, |report| !report.report.matches);
+            (result, failed)
+        },
+        |results| {
+            let mut summary = CompareExecutionSummary::default();
+            for (target, result) in results {
+                record_compare_result(&target, result, &mut summary.reports, &mut summary.failures);
+            }
+            cancellation_token.bail_if_cancelled()?;
+            Ok(summary)
+        },
+    )
 }
 
 fn record_compare_result(
@@ -1735,101 +1659,31 @@ fn execute_artifact_audit_targets_parallel(
     limit: usize,
     cancellation_token: &CancellationToken,
 ) -> eyre::Result<ArtifactAuditExecutionSummary> {
-    if targets.is_empty() {
-        return Ok(ArtifactAuditExecutionSummary::default());
-    }
-
-    let target_count = targets.len();
-    let worker_count = limit.min(target_count);
-    tracing::info!(
-        action = "sfm_jar_artifact_audit_target",
-        worker_count,
-        target_count,
-        error_action = %options.error_action,
-        "parallel target execution starting"
-    );
-
-    let queue = Arc::new(Mutex::new(
-        targets.into_iter().enumerate().collect::<VecDeque<_>>(),
-    ));
-    let stop_starting = Arc::new(AtomicBool::new(false));
-    let (sender, receiver) = mpsc::channel::<ArtifactAuditExecutionResult>();
-
-    thread::scope(|scope| {
-        let mut workers = Vec::with_capacity(worker_count);
-        for worker_index in 0..worker_count {
-            let queue = Arc::clone(&queue);
-            let stop_starting = Arc::clone(&stop_starting);
-            let sender = sender.clone();
-            let cancellation_token = cancellation_token.clone();
-            workers.push(scope.spawn(move || -> eyre::Result<()> {
-                loop {
-                    if stop_starting.load(AtomicOrdering::Acquire)
-                        || cancellation_token.is_cancelled()
-                    {
-                        break;
-                    }
-                    let target = {
-                        let mut queue = queue.lock().map_err(|_poisoned| {
-                            eyre::eyre!("Target execution queue was poisoned")
-                        })?;
-                        queue.pop_front()
-                    };
-                    let Some((target_index, target)) = target else {
-                        break;
-                    };
-
-                    let _worker_span = tracing::info_span!(
-                        "sfm_parallel_worker",
-                        worker = worker_index,
-                        branch = %target.branch,
-                        worktree = %target.worktree_path.display(),
-                    )
-                    .entered();
-                    let result = audit_artifacts_for_target(options, &target, &cancellation_token);
-                    let failed = result.as_ref().map_or(true, |report| !report.report.passed);
-                    if failed && !options.error_action.should_continue() {
-                        stop_starting.store(true, AtomicOrdering::Release);
-                    }
-                    if sender
-                        .send(ArtifactAuditExecutionResult {
-                            target_index,
-                            target,
-                            result,
-                        })
-                        .is_err()
-                    {
-                        break;
-                    }
-                }
-                Ok(())
-            }));
-        }
-        drop(sender);
-
-        let mut results = receiver.into_iter().collect::<Vec<_>>();
-        for worker in workers {
-            worker
-                .join()
-                .map_err(|_panic| eyre::eyre!("Target execution worker panicked"))??;
-        }
-        results.sort_by_key(|result| result.target_index);
-
-        let mut reports = Vec::new();
-        let mut failures = Vec::new();
-        for result in results {
-            record_artifact_audit_result(
-                &result.target,
-                result.result,
-                &mut reports,
-                &mut failures,
-            );
-        }
-
-        cancellation_token.bail_if_cancelled()?;
-
-        Ok(ArtifactAuditExecutionSummary { reports, failures })
-    })
+    execute_parallel_targets(
+        targets,
+        "sfm_jar_artifact_audit_target",
+        options.error_action,
+        limit,
+        cancellation_token,
+        |target, cancellation_token| {
+            let result = audit_artifacts_for_target(options, target, cancellation_token);
+            let failed = result.as_ref().map_or(true, |report| !report.report.passed);
+            (result, failed)
+        },
+        |results| {
+            let mut summary = ArtifactAuditExecutionSummary::default();
+            for (target, result) in results {
+                record_artifact_audit_result(
+                    &target,
+                    result,
+                    &mut summary.reports,
+                    &mut summary.failures,
+                );
+            }
+            cancellation_token.bail_if_cancelled()?;
+            Ok(summary)
+        },
+    )
 }
 
 fn record_artifact_audit_result(
@@ -2460,24 +2314,10 @@ struct CompareExecutionSummary {
     failures: Vec<TargetFailure>,
 }
 
-#[derive(Debug)]
-struct CompareExecutionResult {
-    target_index: usize,
-    target: WorktreeTarget,
-    result: eyre::Result<TargetJarCompareReport>,
-}
-
 #[derive(Debug, Default)]
 struct ArtifactAuditExecutionSummary {
     reports: Vec<TargetArtifactAuditReport>,
     failures: Vec<TargetFailure>,
-}
-
-#[derive(Debug)]
-struct ArtifactAuditExecutionResult {
-    target_index: usize,
-    target: WorktreeTarget,
-    result: eyre::Result<TargetArtifactAuditReport>,
 }
 
 #[derive(Debug, Default)]
@@ -2485,14 +2325,6 @@ struct TargetExecutionSummary {
     plans: Vec<BuildPlan>,
     failures: Vec<TargetFailure>,
     reports: Vec<TargetExecutionReport>,
-}
-
-#[derive(Debug)]
-struct TargetExecutionResult {
-    target_index: usize,
-    target: WorktreeTarget,
-    report: TargetExecutionReport,
-    result: eyre::Result<BuildPlan>,
 }
 
 #[derive(Debug)]

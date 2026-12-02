@@ -1,3 +1,4 @@
+mod analysis_build_gate;
 mod definition_at_position;
 mod definition_at_position_engine;
 #[cfg(test)]

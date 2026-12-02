@@ -5,4 +5,4 @@ pub mod toolchain_lockfile_schema;
 pub mod toolchain_lockfile_write;
 
 pub use model::*;
-use sfm_core::paths;
+pub(crate) use sfm_core::paths;

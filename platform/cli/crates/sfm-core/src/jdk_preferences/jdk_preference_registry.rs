@@ -213,17 +213,6 @@ impl JdkPreferenceRegistry {
     pub fn list(&self) -> eyre::Result<Vec<JdkPreference>> {
         Ok(self.read()?.entries)
     }
-
-    /// Return the registered home for a logical ID. Callers verify the runtime
-    /// against their selected lockfile pin separately.
-    ///
-    /// # Errors
-    /// Fails on malformed IDs or corrupt/inaccessible preferences.
-    pub fn lookup_home(&self, logical_id: &str) -> eyre::Result<Option<PathBuf>> {
-        Ok(self
-            .show(logical_id)?
-            .map(|entry| PathBuf::from(entry.home)))
-    }
 }
 
 struct MutationLock {

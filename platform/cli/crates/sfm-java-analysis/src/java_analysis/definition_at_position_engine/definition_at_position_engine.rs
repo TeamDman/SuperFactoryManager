@@ -42,6 +42,7 @@ use crate::java_analysis::JavaUsageResolutionTelemetry;
 use crate::java_analysis::JavaUsageSourceSnapshot;
 use crate::java_analysis::UsageAtPositionRequest;
 use crate::java_analysis::UsageAtPositionResult;
+use crate::java_analysis::analysis_build_gate::AnalysisBuildGate;
 use crate::java_analysis::blake3_content_hash;
 use crate::java_analysis::build_java_interaction_map;
 use crate::java_analysis::content_hash_with_expected_algorithm;
@@ -65,10 +66,7 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::sync::Arc;
 use std::sync::Mutex;
-use std::sync::MutexGuard;
 use std::sync::PoisonError;
-use std::sync::TryLockError;
-use std::thread::park_timeout;
 use std::time::Duration;
 use std::time::Instant;
 
@@ -90,7 +88,7 @@ pub struct DefinitionAtPositionEngine {
     /// hold this only long enough to perform the lookup; cache misses retain it
     /// through fact collection/linking/publication so two concurrent requests
     /// cannot duplicate the largest retained analysis object.
-    resolution_build: Mutex<()>,
+    resolution_build: AnalysisBuildGate,
 }
 
 impl DefinitionAtPositionEngine {
@@ -177,7 +175,7 @@ impl DefinitionAtPositionEngine {
             limits,
             cache: Mutex::new(FactCache::default()),
             resolution_cache: Mutex::new(ResolutionSurfaceCache::default()),
-            resolution_build: Mutex::new(()),
+            resolution_build: AnalysisBuildGate::default(),
         })
     }
 
@@ -232,24 +230,6 @@ impl DefinitionAtPositionEngine {
         (cache.hits, cache.misses)
     }
 
-    fn lock_resolution_build<'engine>(
-        &'engine self,
-        cancellation_token: &CancellationToken,
-    ) -> EyreResult<MutexGuard<'engine, ()>> {
-        loop {
-            match self.resolution_build.try_lock() {
-                Ok(guard) => return Ok(guard),
-                Err(TryLockError::WouldBlock) => {
-                    cancellation_token.bail_if_cancelled()?;
-                    park_timeout(Duration::from_millis(2));
-                }
-                Err(TryLockError::Poisoned(poisoned)) => {
-                    return Ok(poisoned.into_inner());
-                }
-            }
-        }
-    }
-
     fn resolution_surface_cache_key(
         workspace_generation: u64,
         keys: &[FactCacheKey],
@@ -284,7 +264,7 @@ impl DefinitionAtPositionEngine {
     ) -> EyreResult<AcquiredResolutionSurface> {
         let surface_key =
             Self::resolution_surface_cache_key(workspace_generation, &source_snapshot.keys);
-        let _single_flight = self.lock_resolution_build(cancellation_token)?;
+        let _single_flight = self.resolution_build.acquire(cancellation_token)?;
         if let Some((surface, usage_slot)) = self
             .resolution_cache
             .lock()
@@ -1022,10 +1002,16 @@ impl DefinitionAtPositionEngine {
             reparsed_files = reparsed_files.saturating_add(1);
             let retained_bytes = source_len
                 .saturating_add(facet_json::to_string(&parsed).map_or(0, |encoded| encoded.len()));
+            let parsed = Arc::new(parsed);
             self.cache
                 .lock()
                 .unwrap_or_else(PoisonError::into_inner)
-                .insert(key.clone(), parsed.clone(), retained_bytes, self.limits);
+                .insert(
+                    key.clone(),
+                    Arc::clone(&parsed),
+                    retained_bytes,
+                    self.limits,
+                );
             facts.push(parsed);
         }
         Ok(DefinitionFactSnapshot {
@@ -1074,7 +1060,7 @@ impl DefinitionAtPositionEngine {
 
     fn link_facts(
         &self,
-        mut facts: Vec<JavaFileFacts>,
+        facts: Vec<Arc<JavaFileFacts>>,
         source_files: usize,
         cancellation_token: &CancellationToken,
     ) -> EyreResult<(JavaLiveDefinitionSurface, u64)> {
@@ -1088,7 +1074,7 @@ impl DefinitionAtPositionEngine {
             .iter()
             .map(|source_set| source_set.id.clone())
             .collect::<Vec<_>>();
-        let mut jdk_facts = self.workspace.jdk_sources.facts_for_project(
+        let jdk_facts = self.workspace.jdk_sources.facts_for_project(
             &facts,
             first_jdk_sequence,
             &visible_source_sets,
@@ -1098,11 +1084,10 @@ impl DefinitionAtPositionEngine {
         external_resolution.extend(jdk_resolution_definitions(&jdk_facts));
         external_resolution.sort();
         external_resolution.dedup();
-        facts.append(&mut jdk_facts);
-        let expected_files = facts.len();
+        let expected_files = facts.len() + jdk_facts.len();
         let mut linker =
             JavaDefinitionLinker::new(self.workspace.context.clone(), &external_resolution);
-        for file_facts in facts {
+        for file_facts in facts.into_iter().chain(jdk_facts.into_iter().map(Arc::new)) {
             cancellation_token.bail_if_cancelled()?;
             linker.ingest(file_facts)?;
         }

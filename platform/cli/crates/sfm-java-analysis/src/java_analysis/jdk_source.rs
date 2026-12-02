@@ -37,6 +37,7 @@ use crate::toolchain_lockfile_schema::version::v4::JdkPinV4;
 use eyre::Context as _;
 use facet::Facet;
 use rayon::prelude::*;
+use std::borrow::Borrow;
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 use std::fs;
@@ -188,7 +189,7 @@ impl JdkSourceDomainState {
 
     pub(crate) fn facts_for_project(
         &self,
-        project_facts: &[JavaFileFacts],
+        project_facts: &[impl Borrow<JavaFileFacts>],
         first_sequence: u64,
         visible_source_sets: &[String],
         cancellation_token: &CancellationToken,
@@ -647,14 +648,14 @@ impl JdkSourceDomain {
 
     fn facts_for_project(
         &self,
-        project_facts: &[JavaFileFacts],
+        project_facts: &[impl Borrow<JavaFileFacts>],
         first_sequence: u64,
         visible_source_sets: &[String],
         cancellation_token: &CancellationToken,
     ) -> eyre::Result<Vec<JavaFileFacts>> {
         cancellation_token.bail_if_cancelled()?;
         let mut candidate_names = BTreeSet::new();
-        for facts in project_facts {
+        for facts in project_facts.iter().map(Borrow::borrow) {
             for import in &facts.direct_type_imports {
                 candidate_names.insert(import.qualified_name.clone());
             }
@@ -685,6 +686,7 @@ impl JdkSourceDomain {
         }
         let existing_paths = project_facts
             .iter()
+            .map(Borrow::borrow)
             .filter(|facts| facts.file.source_set == self.source_set)
             .filter_map(|facts| {
                 facts

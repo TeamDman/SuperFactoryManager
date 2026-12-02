@@ -372,18 +372,6 @@ pub fn encode_syntax_server_client_frame(
     encode_frame(frame, maximum)
 }
 
-/// Encode one server frame including its u32 little-endian length prefix.
-///
-/// # Errors
-///
-/// Returns an error when JSON encoding fails or the payload exceeds `maximum`.
-pub fn encode_syntax_server_frame(
-    frame: &SyntaxServerFrame,
-    maximum: usize,
-) -> Result<Vec<u8>, SyntaxServerProtocolError> {
-    encode_frame(frame, maximum)
-}
-
 /// Read and decode one client frame. Clean EOF before a header returns `None`.
 ///
 /// # Errors
@@ -406,19 +394,6 @@ pub fn read_syntax_server_frame(
     maximum: usize,
 ) -> Result<Option<SyntaxServerFrame>, SyntaxServerProtocolError> {
     read_frame(reader, maximum)
-}
-
-/// Write and flush one client frame.
-///
-/// # Errors
-///
-/// Returns an error for encoding, bounds, or I/O failure.
-pub fn write_syntax_server_client_frame(
-    writer: &mut impl Write,
-    frame: &SyntaxServerClientFrame,
-    maximum: usize,
-) -> Result<(), SyntaxServerProtocolError> {
-    write_frame(writer, frame, maximum)
 }
 
 /// Write and flush one server frame.

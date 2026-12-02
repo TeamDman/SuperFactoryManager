@@ -21,6 +21,7 @@ use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 use std::iter::once;
 use std::slice::from_ref as slice_from_ref;
+use std::sync::Arc;
 
 pub(crate) struct JavaDefinitionLinker {
     context: JavaAnalysisContextOutput,
@@ -172,7 +173,8 @@ impl JavaDefinitionLinker {
         linker
     }
 
-    pub(crate) fn ingest(&mut self, facts: JavaFileFacts) -> eyre::Result<()> {
+    pub(crate) fn ingest(&mut self, facts: impl Into<Arc<JavaFileFacts>>) -> eyre::Result<()> {
+        let facts = facts.into();
         facts.validate()?;
         let sequence = facts.file.sequence;
         if self.files.contains_key(&sequence) {
@@ -213,10 +215,25 @@ impl JavaDefinitionLinker {
             },
         );
         self.files.insert(sequence, facts.file.clone());
-        self.diagnostics.extend(facts.diagnostics);
+        let (diagnostics, types, fields, callables) = match Arc::try_unwrap(facts) {
+            Ok(JavaFileFacts {
+                diagnostics,
+                types,
+                fields,
+                callables,
+                ..
+            }) => (diagnostics, types, fields, callables),
+            Err(shared) => (
+                shared.diagnostics.clone(),
+                shared.types.clone(),
+                shared.fields.clone(),
+                shared.callables.clone(),
+            ),
+        };
+        self.diagnostics.extend(diagnostics);
 
         let mut inserted_type_names = BTreeSet::new();
-        for definition in facts.types {
+        for definition in types {
             inserted_type_names.extend(self.insert_type(&LinkTypeDeclaration {
                 qualified_name: definition.symbol.qualified_name.clone(),
                 source_set: definition.identifier_span.source_set.clone(),
@@ -226,11 +243,10 @@ impl JavaDefinitionLinker {
         }
 
         let mut new_member_keys = Vec::new();
-        for member in facts
-            .fields
+        for member in fields
             .into_iter()
             .map(RawMemberFact::Field)
-            .chain(facts.callables.into_iter().map(RawMemberFact::Callable))
+            .chain(callables.into_iter().map(RawMemberFact::Callable))
         {
             let key = member.key(sequence);
             if self.members.insert(key.clone(), member.clone()).is_some() {

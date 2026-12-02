@@ -6,6 +6,7 @@ use crate::java_analysis::JavaFileFacts;
 use eyre::Result;
 use eyre::bail;
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 #[derive(Default)]
 pub(super) struct FactCache {
@@ -57,7 +58,7 @@ impl FactCache {
         Ok(true)
     }
 
-    pub(super) fn get(&mut self, key: &FactCacheKey) -> Option<JavaFileFacts> {
+    pub(super) fn get(&mut self, key: &FactCacheKey) -> Option<Arc<JavaFileFacts>> {
         self.access_clock = self.access_clock.saturating_add(1);
         let Some(entry) = self.entries.get_mut(key) else {
             self.misses = self.misses.saturating_add(1);
@@ -65,13 +66,13 @@ impl FactCache {
         };
         entry.last_access = self.access_clock;
         self.hits = self.hits.saturating_add(1);
-        Some(entry.facts.clone())
+        Some(Arc::clone(&entry.facts))
     }
 
     pub(super) fn insert(
         &mut self,
         key: FactCacheKey,
-        facts: JavaFileFacts,
+        facts: Arc<JavaFileFacts>,
         retained_bytes: usize,
         limits: DefinitionAtPositionEngineLimits,
     ) {

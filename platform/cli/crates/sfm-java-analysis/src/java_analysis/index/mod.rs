@@ -66,3 +66,5 @@ pub(crate) use snapshot_definition_span_resolver::definition_at_position_span;
 pub(crate) use validate_definition_request::validate_definition_document_projection;
 pub(crate) use validate_definition_request::validate_definition_request_workspace;
 pub(crate) use validate_definition_request::validate_definition_request_workspace_identity;
+
+const MAX_AST_WALK_DEPTH: usize = 256;

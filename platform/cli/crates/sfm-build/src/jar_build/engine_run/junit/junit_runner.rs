@@ -110,18 +110,6 @@ pub(in crate::jar_build::engine) fn execute_junit_tests_with_context(
     )?
     .with_cache_owner(plan.cache_owner.clone())
     .with_build_environment(&plan.host, &plan.java_trust);
-    let test_resolver = Resolver::new(
-        plan.maven_cache_dir.clone(),
-        plan.repositories.clone(),
-        plan.refresh,
-        plan.allow_local_artifact_cache,
-        plan.artifact_sources.clone(),
-        plan.lockfile.clone(),
-        plan.lockfile.clone(),
-        context.cancellation_token.clone(),
-    )?
-    .with_cache_owner(plan.cache_owner.clone())
-    .with_build_environment(&plan.host, &plan.java_trust);
     context.bail_if_cancelled()?;
 
     let antlr_classpath = resolve_antlr_classpath(context, &locked_resolver)?;
@@ -135,7 +123,7 @@ pub(in crate::jar_build::engine) fn execute_junit_tests_with_context(
         )?;
         prepared.classpath(true)
     } else {
-        resolve_test_dependency_classpath(context, &test_resolver, TestClasspathKind::Compile)?
+        resolve_test_dependency_classpath(context, &locked_resolver, TestClasspathKind::Compile)?
     };
     context.bail_if_cancelled()?;
 
@@ -198,8 +186,12 @@ pub(in crate::jar_build::engine) fn execute_junit_tests_with_context(
         (prepared.classpath(false), prepared.console())
     } else {
         (
-            resolve_test_dependency_classpath(context, &test_resolver, TestClasspathKind::Runtime)?,
-            resolve_junit_console_standalone(context, &test_resolver)?.cache_path,
+            resolve_test_dependency_classpath(
+                context,
+                &locked_resolver,
+                TestClasspathKind::Runtime,
+            )?,
+            resolve_junit_console_standalone(context, &locked_resolver)?.cache_path,
         )
     };
     context.bail_if_cancelled()?;

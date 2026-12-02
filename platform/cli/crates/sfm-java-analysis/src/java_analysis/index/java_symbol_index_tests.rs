@@ -64,6 +64,41 @@ fn index(mut files: Vec<JavaSyntaxFile>) -> JavaSymbolIndex {
     JavaSymbolIndex::build_from_parsed(context, files, visibility)
 }
 
+#[test]
+fn deeply_nested_java_bounds_index_walks_and_keeps_shallow_siblings() {
+    let depth = super::super::MAX_AST_WALK_DEPTH * 2;
+    let source = format!(
+        "class Example {{ int shallow; void test() {{ shallow++; var value = {}1{}; {} class TooDeep {{ int deepField; }} shallow++; {} }} int tail; }}",
+        "(".repeat(depth),
+        ")".repeat(depth),
+        "{".repeat(depth),
+        "}".repeat(depth),
+    );
+    let file = parsed("Example.java", "scenario", &source);
+    assert!(!file.tree.root_node().has_error());
+    let index = index(vec![file]);
+    assert!(
+        index
+            .definitions
+            .iter()
+            .any(|row| row.symbol.name == "tail")
+    );
+    assert!(
+        index
+            .definitions
+            .iter()
+            .all(|row| !matches!(row.symbol.name.as_str(), "TooDeep" | "deepField"))
+    );
+    assert_eq!(
+        index
+            .usages
+            .iter()
+            .filter(|row| row.target.name == "shallow" && row.kind == JavaUsageKind::FieldReference)
+            .count(),
+        1
+    );
+}
+
 fn selector(terms: &[&str]) -> JavaSymbolSelector {
     JavaSymbolSelector::parse_terms(
         &terms

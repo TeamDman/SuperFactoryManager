@@ -1,3 +1,4 @@
+use super::MAX_AST_WALK_DEPTH;
 use super::indexed_declaration::IndexedDeclaration;
 use super::type_declaration::TypeDeclaration;
 use crate::java_analysis::JavaSymbolDefinitionOutput;
@@ -25,7 +26,13 @@ pub(super) const fn is_type_kind(kind: JavaSymbolKind) -> bool {
 pub(super) fn collect_type_declarations(files: &[JavaSyntaxFile]) -> Vec<TypeDeclaration> {
     let mut declarations = Vec::new();
     for file in files {
-        collect_type_declarations_from_node(file, file.tree.root_node(), None, &mut declarations);
+        collect_type_declarations_from_node(
+            file,
+            file.tree.root_node(),
+            0,
+            None,
+            &mut declarations,
+        );
     }
     declarations.sort();
     declarations
@@ -34,10 +41,11 @@ pub(super) fn collect_type_declarations(files: &[JavaSyntaxFile]) -> Vec<TypeDec
 fn collect_type_declarations_from_node(
     file: &JavaSyntaxFile,
     node: Node<'_>,
+    depth: usize,
     enclosing_owner: Option<&str>,
     declarations: &mut Vec<TypeDeclaration>,
 ) {
-    if is_nonsemantic_literal_or_comment(node.kind()) {
+    if depth >= MAX_AST_WALK_DEPTH || is_nonsemantic_literal_or_comment(node.kind()) {
         return;
     }
     if is_type_declaration(node.kind()) {
@@ -67,12 +75,18 @@ fn collect_type_declarations_from_node(
             })),
         });
         for child in named_children(node) {
-            collect_type_declarations_from_node(file, child, Some(&qualified_name), declarations);
+            collect_type_declarations_from_node(
+                file,
+                child,
+                depth + 1,
+                Some(&qualified_name),
+                declarations,
+            );
         }
         return;
     }
     for child in named_children(node) {
-        collect_type_declarations_from_node(file, child, enclosing_owner, declarations);
+        collect_type_declarations_from_node(file, child, depth + 1, enclosing_owner, declarations);
     }
 }
 

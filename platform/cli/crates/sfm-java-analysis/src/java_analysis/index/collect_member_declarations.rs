@@ -1,3 +1,4 @@
+use super::MAX_AST_WALK_DEPTH;
 use super::collect_type_declarations::qualify_name;
 use super::field_declaration::FieldDeclaration;
 use super::indexed_declaration::IndexedDeclaration;
@@ -40,6 +41,7 @@ pub(super) fn collect_member_declarations(
             file,
             file_index,
             file.tree.root_node(),
+            0,
             None,
             &mut raw_fields,
             &mut raw_methods,
@@ -209,11 +211,12 @@ fn collect_raw_members(
     file: &JavaSyntaxFile,
     file_index: usize,
     node: Node<'_>,
+    depth: usize,
     enclosing_owner: Option<&str>,
     fields: &mut Vec<RawFieldDeclaration>,
     methods: &mut Vec<RawMethodDeclaration>,
 ) {
-    if is_nonsemantic_literal_or_comment(node.kind()) {
+    if depth >= MAX_AST_WALK_DEPTH || is_nonsemantic_literal_or_comment(node.kind()) {
         return;
     }
     if is_type_declaration(node.kind()) {
@@ -249,13 +252,29 @@ fn collect_raw_members(
                     }
                     _ => {}
                 }
-                collect_raw_members(file, file_index, member, Some(&owner), fields, methods);
+                collect_raw_members(
+                    file,
+                    file_index,
+                    member,
+                    depth + 1,
+                    Some(&owner),
+                    fields,
+                    methods,
+                );
             }
         }
         return;
     }
     for child in named_children(node) {
-        collect_raw_members(file, file_index, child, enclosing_owner, fields, methods);
+        collect_raw_members(
+            file,
+            file_index,
+            child,
+            depth + 1,
+            enclosing_owner,
+            fields,
+            methods,
+        );
     }
 }
 

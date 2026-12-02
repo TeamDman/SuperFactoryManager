@@ -711,22 +711,6 @@ impl SessionStoreV1 {
         }
     }
 
-    /// Resolve the platform-local application-data path for a session id.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error when no platform application-data directory exists.
-    pub fn for_session_id(session_id: &str) -> eyre::Result<Self> {
-        let project = directories_next::ProjectDirs::from("ca", "teamdman", "SFM")
-            .ok_or_else(|| eyre!("application-data directory is unavailable"))?;
-        Ok(Self::new(
-            project
-                .data_local_dir()
-                .join("review-sessions")
-                .join(format!("{}.json", sha256(session_id.as_bytes()))),
-        ))
-    }
-
     /// Atomically save both the active and last-valid session files.
     ///
     /// # Errors

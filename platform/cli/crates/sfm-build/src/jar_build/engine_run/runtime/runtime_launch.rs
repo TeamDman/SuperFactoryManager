@@ -126,7 +126,7 @@ pub(in crate::jar_build::engine) fn execute_run(
 
     let context = ExecutionContext::new(plan, cancellation_token.clone())?;
     let mut owned_log = None;
-    execute_run_with_context(
+    launch_run_with_context(
         &context,
         snapshot,
         kind,
@@ -137,14 +137,11 @@ pub(in crate::jar_build::engine) fn execute_run(
             owned_console_log: &mut owned_log,
             build_holds: None,
         },
+        true,
     )?;
     Ok(owned_log)
 }
 
-#[expect(
-    clippy::too_many_lines,
-    reason = "Run launch orchestration intentionally mirrors Forge userdev config shape."
-)]
 pub(in crate::jar_build::engine) fn execute_run_with_context(
     context: &ExecutionContext<'_>,
     snapshot: &BuildSnapshotReceipt,
@@ -152,6 +149,22 @@ pub(in crate::jar_build::engine) fn execute_run_with_context(
     run_options: &RunOptions,
     dry_run: bool,
     state: RunLaunchState<'_>,
+) -> eyre::Result<()> {
+    launch_run_with_context(context, snapshot, kind, run_options, dry_run, state, false)
+}
+
+#[expect(
+    clippy::too_many_lines,
+    reason = "Run launch orchestration intentionally mirrors Forge userdev config shape."
+)]
+fn launch_run_with_context(
+    context: &ExecutionContext<'_>,
+    snapshot: &BuildSnapshotReceipt,
+    kind: RunKind,
+    run_options: &RunOptions,
+    dry_run: bool,
+    state: RunLaunchState<'_>,
+    projection_plan_checked: bool,
 ) -> eyre::Result<()> {
     let RunLaunchState {
         build_cache_lock,
@@ -179,7 +192,7 @@ pub(in crate::jar_build::engine) fn execute_run_with_context(
             "--inspection-workspace with --puppet requires a development projection with the reviewed Explorer runtime, panel and workspace controls"
         );
     }
-    if plan.identity.is_catalog_owned() {
+    if !projection_plan_checked && plan.identity.is_catalog_owned() {
         ensure_projection_client_plan(plan)?;
     }
     let run_config_started = Instant::now();
