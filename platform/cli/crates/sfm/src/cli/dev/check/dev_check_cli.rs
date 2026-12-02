@@ -130,7 +130,14 @@ impl DevCheckArgs {
                 "clippy",
                 stage_command(
                     "clippy",
-                    &["--workspace", "--all-features", "--", "-D", "warnings"],
+                    &[
+                        "--workspace",
+                        "--all-targets",
+                        "--all-features",
+                        "--",
+                        "-D",
+                        "warnings",
+                    ],
                 ),
             ),
             (
