@@ -1,0 +1,13 @@
+use crate::jar_build::hash::ContentHash;
+use std::path::PathBuf;
+
+#[derive(Debug)]
+pub(super) struct GamePuppetPreviewTerminalArtifact {
+    pub(super) puppet_name: String,
+    pub(super) variant: String,
+    pub(super) artifact_name: String,
+    pub(super) kind: String,
+    pub(super) relative_path: PathBuf,
+    pub(super) bytes: u64,
+    pub(super) hash: ContentHash,
+}

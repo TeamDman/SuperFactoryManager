@@ -20,16 +20,12 @@ pub(super) use super::artifact_audit_report::ArtifactAuditReport;
 pub(super) use super::artifact_audit_severity::ArtifactAuditSeverity;
 use super::authenticated_minecraft_inputs;
 use super::build_snapshot_receipt::BuildSnapshotReceipt;
-use super::game_puppet_preview_artifact_root;
 use super::hash::ContentHash;
 use super::hash::ContentHashAlgorithm;
 use super::json_branch_name::JsonBranchName;
 use super::json_minecraft_version::JsonMinecraftVersion;
 use super::json_path::JsonOptionalPath;
 use super::json_path::JsonPath;
-#[cfg(windows)]
-use super::runtime_session::OwnedSessionInputs;
-use super::runtime_session::RuntimeSession;
 pub(super) use super::target_artifact_audit_report::TargetArtifactAuditReport;
 use crate::artifact_lock::ArtifactLock;
 use crate::artifact_lock::ArtifactReadLock;
@@ -42,8 +38,6 @@ use crate::branch_targets::select_required_worktree_targets;
 use crate::cancellation::CancellationToken;
 use crate::colour::stable_color;
 use crate::file_identity;
-use crate::git_read;
-use crate::jar_build;
 use crate::jar_build::MinecraftToolchainEnvironment;
 use crate::jar_build::java_mitigation;
 use crate::java_source_catalog;
@@ -64,8 +58,6 @@ use crate::source_projection::catalog_owned_project::CatalogOwnedProject;
 use crate::source_projection::projection_definitions::CATALOG_PATH;
 use crate::terminal_output::stdout_line;
 use crate::toolchain_lockfile_schema;
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
 use chrono::Local;
 use color_eyre::owo_colors::OwoColorize;
 use eyre::Context;
@@ -88,7 +80,6 @@ pub(crate) use sfm_lockfile::SourceBuildSystem;
 pub use sfm_lockfile::SourceGitProvenance;
 pub(crate) use sfm_lockfile::WeakArtifactValidation;
 use std::cmp::Ordering;
-use std::cmp::Reverse;
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 use std::collections::VecDeque;
@@ -103,33 +94,24 @@ use std::fs;
 use std::fs::File;
 use std::fs::OpenOptions;
 use std::io;
-use std::io::BufRead;
-use std::io::BufReader;
 use std::io::Cursor;
-use std::io::IsTerminal as _;
 use std::io::Read;
 use std::io::Seek;
 use std::io::Write;
 use std::iter::once;
 #[cfg(not(target_os = "linux"))]
 use std::marker::PhantomData;
-use std::num::NonZeroU16;
-use std::num::NonZeroU32;
 use std::path::Component;
 use std::path::Path;
 use std::path::PathBuf;
 use std::path::Prefix;
-use std::process::Child;
 use std::process::Command;
-use std::process::ExitStatus;
-use std::process::Stdio;
 use std::process::id as process_id;
 use std::slice::from_ref;
 use std::str::from_utf8;
 use std::sync::Arc;
 use std::sync::Mutex;
 use std::sync::atomic::AtomicBool;
-use std::sync::atomic::AtomicUsize;
 use std::sync::atomic::Ordering as AtomicOrdering;
 use std::sync::mpsc;
 use std::thread;
@@ -169,6 +151,9 @@ mod xml_node;
 
 use self::resolve::Resolver;
 use self::resolve::maven_cache_path_for;
+
+// Runner modules retain the engine target used before the split.
+const ENGINE_TRACE_TARGET: &str = module_path!();
 
 const VERSION_MANIFEST_URL: &str =
     "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json";
@@ -2616,7 +2601,129 @@ use forge_recipe_inputs::locked_forge_recipe;
 #[cfg(windows)]
 include!("engine_check_development_forge_cache.rs");
 include!("engine_projection_operation.rs");
-include!("engine_run.rs");
+#[path = "engine_run/mod.rs"]
+mod engine_run;
+#[path = "run_launch_policy.rs"]
+mod run_launch_policy;
+#[path = "run_launch_state.rs"]
+mod run_launch_state;
+#[cfg(test)]
+use super::run_kind::game_puppet_launch_timeout;
+use engine_run::BuildTarget;
+use engine_run::CancellableOutput;
+use engine_run::DependencyRemapHold;
+use engine_run::ExecutionContext;
+use engine_run::ForgeBuildHolds;
+use engine_run::ForgeDevHold;
+use engine_run::ForgeInputHold;
+use engine_run::ForgeRunConfig;
+pub(crate) use engine_run::GamePuppetPreviewCamera;
+pub use engine_run::GamePuppetPreviewCaptureProfile;
+pub use engine_run::GamePuppetPreviewManifest;
+pub(crate) use engine_run::GamePuppetPreviewManifestArtifact;
+pub use engine_run::GamePuppetPreviewManifestCapture;
+pub(crate) use engine_run::GamePuppetPreviewManifestTerminalArtifact;
+pub(crate) use engine_run::GamePuppetPreviewSourceIdentity;
+pub use engine_run::GamePuppetPreviewVariantObservation;
+pub(crate) use engine_run::GamePuppetPreviewViewport;
+pub use engine_run::GamePuppetPreviewViewportCrop;
+use engine_run::McpHold;
+use engine_run::ProcessSpawnReport;
+use engine_run::SelectedDependencyRemap;
+#[cfg(test)]
+use engine_run::apply_client_automation_timing_properties;
+#[cfg(test)]
+use engine_run::apply_client_projection_key_property;
+#[cfg(test)]
+use engine_run::apply_client_title_screen_property;
+#[cfg(test)]
+use engine_run::apply_game_puppet_filter_property;
+#[cfg(test)]
+use engine_run::apply_game_puppet_game_test_property;
+#[cfg(test)]
+use engine_run::apply_game_test_filter_property;
+#[cfg(test)]
+use engine_run::build_junit_runtime_classpath;
+#[cfg(all(test, windows))]
+use engine_run::cache_path_in_launch_value;
+#[cfg(test)]
+use engine_run::capture_mutable_launch_input;
+#[cfg(test)]
+use engine_run::clean_gametest_server_world;
+#[cfg(test)]
+use engine_run::dependency_selected_for_run;
+use engine_run::ensure_forge_gradle_execution_supported;
+use engine_run::ensure_run_refmap_remapping_file;
+use engine_run::execute_build;
+use engine_run::execute_build_with_context;
+use engine_run::execute_game_test_bisect;
+use engine_run::execute_junit_tests;
+use engine_run::execute_junit_tests_with_context;
+use engine_run::execute_project_build;
+use engine_run::execute_run;
+use engine_run::execute_run_with_context;
+#[cfg(test)]
+use engine_run::extract_client_puppet_failure;
+#[cfg(test)]
+use engine_run::extract_client_puppet_pass_count;
+#[cfg(test)]
+use engine_run::extract_failed_gametest_names;
+#[cfg(test)]
+use engine_run::extract_sfm_game_test_names;
+use engine_run::finish_project_build;
+#[cfg(test)]
+use engine_run::game_puppet_preview_source_identity;
+#[cfg(test)]
+use engine_run::is_api_classifier;
+pub use engine_run::junit_summary_from_log;
+#[cfg(test)]
+use engine_run::launch_authority_matches;
+#[cfg(test)]
+use engine_run::neogradle_has_mod_descriptor;
+#[cfg(test)]
+use engine_run::observe_process_spawn_result;
+#[cfg(test)]
+use engine_run::partition_game_test_candidates;
+pub use engine_run::png_dimensions;
+#[cfg(test)]
+use engine_run::prepare_client_automation_options;
+#[cfg(test)]
+use engine_run::prepare_gametest_loader_config;
+use engine_run::prepare_project_compile;
+#[cfg(test)]
+use engine_run::preview_program_args;
+#[cfg(test)]
+use engine_run::preview_runtime_owns_capture_options;
+use engine_run::publish_owned_preview_console;
+#[cfg(test)]
+use engine_run::read_owned_game_test_bisect_log;
+#[cfg(test)]
+use engine_run::release_launch_preparation_lock;
+#[cfg(test)]
+use engine_run::replace_launch_path;
+#[cfg(test)]
+use engine_run::rewrite_captured_launch_value;
+#[cfg(all(test, windows))]
+use engine_run::rewrite_owned_launch_values;
+#[cfg(test)]
+use engine_run::rewrite_owned_launch_values_with_shared_roots;
+use engine_run::run_command_capture_output;
+#[cfg(test)]
+use engine_run::run_dependency_configurations;
+#[cfg(test)]
+use engine_run::run_max_launch_attempts;
+#[cfg(test)]
+use engine_run::set_minecraft_option;
+pub(super) use engine_run::should_include_plain_run_dependencies;
+pub(super) use engine_run::should_include_project_run_dependencies;
+use engine_run::trace_subprocess_bytes;
+#[cfg(test)]
+use engine_run::trace_subprocess_line;
+#[cfg(test)]
+use engine_run::validate_game_puppet_completion;
+#[cfg(test)]
+use engine_run::write_junit_runner_argfile;
+use run_launch_state::RunLaunchState;
 include!("engine_test_maven_metadata.rs");
 #[cfg(test)]
 #[path = "engine_test_maven_metadata_tests.rs"]

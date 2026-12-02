@@ -350,6 +350,11 @@ impl CatalogReleaseArtifactReceipt {
                 include_bytes!("../../jar_build/engine_execute.rs").as_slice(),
             ),
             (
+                "execution_context",
+                include_bytes!("../../jar_build/engine_run/build_execution/execution_context.rs")
+                    .as_slice(),
+            ),
+            (
                 "class_parser",
                 include_bytes!("../../jar_build/engine_sources.rs").as_slice(),
             ),

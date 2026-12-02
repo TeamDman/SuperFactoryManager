@@ -35,7 +35,7 @@ mod named_forge_jar_tests {
                 .is_err()
             );
         }
-        let run_source = include_str!("engine_run.rs");
+        let run_source = include_str!("engine_run/build_execution/project_build.rs");
         assert!(run_source.contains("validate_named_native_build_target(plan, target)?;"));
         let package_source = include_str!("engine_execute.rs");
         let package_tokens: String = package_source
@@ -425,7 +425,10 @@ mod named_forge_jar_tests {
             assert_eq!(args[8], "--live");
         }
         let producer = include_str!("engine_execute.rs");
-        let admission = include_str!("engine_named_jar.rs");
+        let admission = concat!(
+            include_str!("engine_named_jar.rs"),
+            include_str!("engine_run/build_execution/execution_context.rs"),
+        );
         assert!(producer.contains("} = context.selected_package_input_paths()?"));
         // Ignore formatting in this source check, never in live argument admission.
         let compact_admission = admission.split_whitespace().collect::<String>();
