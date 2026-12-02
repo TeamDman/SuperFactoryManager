@@ -219,7 +219,9 @@ fn select_invocation_homes(
             }
             _ => homes,
         },
-        cli::Command::Github(_) => homes.with_github_notes_directory(temporary_directory),
+        cli::Command::Github(_) | cli::Command::Source(_) => {
+            homes.with_github_notes_directory(temporary_directory)
+        }
         _ => homes,
     };
 

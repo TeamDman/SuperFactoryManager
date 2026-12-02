@@ -13,6 +13,9 @@ mod release;
 
 pub use curseforge_args_cli::*;
 pub use curseforge_auth_cli::*;
+pub(crate) use curseforge_cli::fetch_game_versions;
+pub(crate) use curseforge_cli::resolve_project_id;
+pub(crate) use curseforge_cli::upload_project_file_bytes;
 pub use curseforge_minecraft_cli::*;
 pub use curseforge_minecraft_version_cli::*;
 pub use curseforge_minecraft_version_list_cli::*;

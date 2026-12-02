@@ -30,6 +30,7 @@ pub use catalog_release_artifact_readiness::CatalogReleaseArtifactReadiness;
 pub(crate) use catalog_release_artifact_receipt::CatalogReleaseArtifactReceipt;
 pub use catalog_release_changelog::CatalogReleaseChangelog;
 pub use catalog_release_collection_plan::CatalogReleaseCollectionPlan;
+pub use catalog_release_compatibility::CatalogReleaseCompatibility;
 pub use catalog_release_plan::CatalogReleasePlan;
 pub use catalog_release_preparation::CatalogReleasePreparation;
 pub use catalog_release_provider_payloads::CatalogReleaseProviderPayloads;
@@ -38,7 +39,7 @@ pub use catalog_release_provider_request::CatalogReleaseProviderRequest;
 pub use catalog_release_request::CatalogReleaseRequest;
 pub use catalog_release_tag_plan::CatalogReleaseTagPlan;
 pub use catalog_release_version::CatalogReleaseVersion;
-pub(crate) use verified_catalog_release_artifact::VerifiedCatalogReleaseArtifact;
+pub use verified_catalog_release_artifact::VerifiedCatalogReleaseArtifact;
 
 #[cfg(any(test, feature = "test-fixtures"))]
 pub mod catalog_release_fixture;
@@ -52,5 +53,3 @@ mod catalog_release_artifact_tests;
 
 #[cfg(any(test, feature = "test-fixtures"))]
 pub mod catalog_release_artifact_fixture;
-#[cfg(feature = "test-fixtures")]
-pub use catalog_release_compatibility::CatalogReleaseCompatibility;

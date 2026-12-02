@@ -4,9 +4,9 @@ use facet::Facet;
 /// or commit-binding authority, and no Git references are created.
 #[derive(Debug, Facet)]
 pub struct CatalogReleaseTagPlan {
-    pub(super) name: String,
-    pub(super) commit: String,
-    pub(super) working_tree_clean: bool,
-    pub(super) existing_object_id: Option<String>,
-    pub(super) created: bool,
+    pub name: String,
+    pub commit: String,
+    pub working_tree_clean: bool,
+    pub existing_object_id: Option<String>,
+    pub created: bool,
 }

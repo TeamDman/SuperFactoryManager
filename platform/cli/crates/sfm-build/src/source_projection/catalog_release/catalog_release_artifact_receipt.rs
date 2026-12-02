@@ -314,7 +314,7 @@ impl CatalogReleaseArtifactReceipt {
                     .is_some_and(|byte| byte.is_ascii_alphanumeric())
                 && parts[2]
                     .bytes()
-                    .all(|byte| byte.is_ascii_alphanumeric() || b"._-".contains(&byte)),
+                    .all(|byte| byte.is_ascii_alphanumeric() || b"._- ()".contains(&byte)),
             "release JAR must be a portable direct build/libs/*.jar leaf in the selected projection"
         );
         Ok(())

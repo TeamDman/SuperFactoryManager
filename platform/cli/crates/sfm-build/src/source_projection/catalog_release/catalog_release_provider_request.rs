@@ -55,7 +55,11 @@ impl CatalogReleaseProviderRequest {
         &self.catalog_sha256
     }
 
-    pub(super) fn resolve_names(&self, names: &[String]) -> Result<Vec<CurseforgeGameVersionId>> {
+    /// Resolve `CurseForge` numeric game-version IDs from their display names.
+    ///
+    /// # Errors
+    /// Returns an error if any requested name is missing or ambiguous in the catalog.
+    pub fn resolve_names(&self, names: &[String]) -> Result<Vec<CurseforgeGameVersionId>> {
         CurseforgeGameVersionId::resolve_game_version_ids(
             &CurseforgeGameVersionId::build_index(&self.game_versions),
             names,

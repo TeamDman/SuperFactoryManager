@@ -159,10 +159,14 @@ impl CatalogReleasePreparation {
         })
     }
 
-    fn tag_plan(root: &Path, metadata: &CatalogReleasePlan) -> Result<CatalogReleaseTagPlan> {
+    /// Observe the single release tag (`<mod_version>`) against the repository's current HEAD.
+    ///
+    /// # Errors
+    /// Returns an error if the Git worktree, HEAD commit, tag reference, or clean status cannot be inspected.
+    pub fn observe_release_tag(root: &Path, mod_version: &str) -> Result<CatalogReleaseTagPlan> {
         let repository = baseline_worktree(root)?;
         let commit = repository.head_id()?.to_string();
-        let name = format!("{}-{}", metadata.mod_version(), metadata.target_id());
+        let name = mod_version.to_owned();
         let reference = format!("refs/tags/{name}");
         let existing_object_id = repository
             .try_find_reference(reference.as_str())?
@@ -177,6 +181,10 @@ impl CatalogReleasePreparation {
             existing_object_id,
             created: false,
         })
+    }
+
+    fn tag_plan(root: &Path, metadata: &CatalogReleasePlan) -> Result<CatalogReleaseTagPlan> {
+        Self::observe_release_tag(root, metadata.mod_version())
     }
 }
 

@@ -209,14 +209,8 @@ fn tag_plan_observes_clean_and_annotated_tag_states_without_changing_refs() -> R
     assert!(first.contains("\"existing_object_id\":null"));
     assert!(!first.contains("\"eligible\":"));
     assert_eq!(before, inventory(fixture.repository())?);
-    git(&[
-        "tag",
-        "--annotate",
-        "4.35.0-1.19.2",
-        "-m",
-        "Existing fixture tag",
-    ])?;
-    let tag_object = String::from_utf8(git(&["rev-parse", "refs/tags/4.35.0-1.19.2"])?)?;
+    git(&["tag", "--annotate", "4.35.0", "-m", "Existing fixture tag"])?;
+    let tag_object = String::from_utf8(git(&["rev-parse", "refs/tags/4.35.0"])?)?;
     let head = String::from_utf8(git(&["rev-parse", "HEAD"])?)?;
     assert_ne!(
         tag_object, head,

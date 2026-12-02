@@ -16,7 +16,7 @@ use eyre::ensure;
 /// artifact bytes. No upload capability or credentials are acquired. The local
 /// receipt remains unsigned and is not hostile-writer build attestation.
 #[derive(Debug)]
-pub(crate) struct VerifiedCatalogReleaseArtifact {
+pub struct VerifiedCatalogReleaseArtifact {
     metadata: CatalogReleasePlan,
     project: CatalogOwnedProject,
     receipt: CatalogReleaseArtifactReceipt,
@@ -33,7 +33,7 @@ impl VerifiedCatalogReleaseArtifact {
     /// recipes/producer, unsafe or replaced files, incomplete archives and
     /// cancellation. This operation never creates logs, caches or build files;
     /// the invoking CLI retains its normal cache-home logging.
-    pub(crate) fn verify(
+    pub fn verify(
         request: &CatalogReleaseRequest,
         jar_relative: &str,
         cancellation: &CancellationToken,
@@ -119,29 +119,39 @@ impl VerifiedCatalogReleaseArtifact {
         Ok(())
     }
 
-    pub(crate) fn metadata(&self) -> &CatalogReleasePlan {
+    #[must_use]
+    pub fn metadata(&self) -> &CatalogReleasePlan {
         &self.metadata
     }
-    pub(crate) fn relative_path(&self) -> &str {
+    #[must_use]
+    pub fn relative_path(&self) -> &str {
         &self.relative
     }
-    pub(crate) fn sha256(&self) -> &str {
+    #[must_use]
+    pub fn sha256(&self) -> &str {
         self.receipt.jar_sha256()
     }
-    pub(crate) fn bytes(&self) -> u64 {
+    #[must_use]
+    pub fn bytes(&self) -> u64 {
         self.receipt.jar_bytes()
     }
-    pub(crate) fn receipt_sha256(&self) -> &str {
+    #[must_use]
+    pub fn jar_bytes(&self) -> &[u8] {
+        self.artifact.bytes()
+    }
+    #[must_use]
+    pub fn receipt_sha256(&self) -> &str {
         &self.receipt_sha256
     }
-    pub(crate) fn into_metadata(self) -> CatalogReleasePlan {
+    #[must_use]
+    pub fn into_metadata(self) -> CatalogReleasePlan {
         self.metadata
     }
 
     /// # Errors
     /// Refuses drift in retained objects, current selected inputs or the native
     /// recipe configuration immediately before the caller emits its report.
-    pub(crate) fn recheck(&self) -> Result<()> {
+    pub fn recheck(&self) -> Result<()> {
         self.cancellation.bail_if_cancelled()?;
         self.project.recheck()?;
         self.receipt

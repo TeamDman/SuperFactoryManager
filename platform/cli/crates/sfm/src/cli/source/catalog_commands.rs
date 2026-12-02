@@ -41,7 +41,7 @@ pub enum SourceCommand {
     ComparePrepare(SourceComparisonArgs),
     /// Query declared issue relevance for one file in an explicitly selected input.
     References(super::references_cli::SourceReferencesArgs),
-    /// Inspect exact catalog-selected release metadata without publishing.
+    /// Inspect, prepare, and publish catalog-selected releases.
     Release(CatalogReleaseArgs),
     /// Assemble a local HTML release report from explicit evidence.
     ReleaseReport(ReleaseReportArgs),
@@ -85,7 +85,7 @@ impl SourceArgs {
             SourceCommand::ComparePrepare(args) => args.invoke(cancellation, invocation_dir),
             SourceCommand::References(args) => args.invoke(cancellation),
             SourceCommand::ReleaseReport(args) => args.invoke(cancellation),
-            SourceCommand::Release(args) => args.invoke_in(cancellation, invocation_dir),
+            SourceCommand::Release(args) => args.invoke_in(cancellation, invocation_dir, homes),
             SourceCommand::Project(args) => args.invoke_in(cancellation, invocation_dir, homes),
             SourceCommand::Projection(args) => {
                 args.invoke_in(invocation_dir, homes.app_home(), cancellation)

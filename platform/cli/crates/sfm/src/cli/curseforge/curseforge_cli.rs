@@ -105,7 +105,7 @@ pub(super) fn get_default_project_id(app_home: &AppHome) -> eyre::Result<Cursefo
         .wrap_err_with(|| format!("Invalid project id in default project file: '{trimmed}'"))
 }
 
-pub(super) fn resolve_project_id(
+pub(crate) fn resolve_project_id(
     project: Option<u64>,
     app_home: &AppHome,
 ) -> eyre::Result<CurseforgeProjectId> {
@@ -449,6 +449,45 @@ pub(super) fn amend_file_changelog(
     Ok(())
 }
 
+pub(crate) fn upload_project_file_bytes(
+    client: &CurseforgeHttpClient,
+    project_id: CurseforgeProjectId,
+    file_name: &str,
+    jar_bytes: Vec<u8>,
+    metadata: &UploadMetadata,
+) -> eyre::Result<CurseforgeProjectFileId> {
+    let metadata_json =
+        facet_json::to_string(metadata).wrap_err("Failed to encode upload metadata JSON")?;
+
+    let file_part = multipart::Part::bytes(jar_bytes)
+        .file_name(file_name.to_owned())
+        .mime_str("application/java-archive")
+        .wrap_err("Failed to construct CurseForge JAR upload part")?;
+    let form = multipart::Form::new()
+        .text("metadata", metadata_json)
+        .part("file", file_part);
+
+    let url = format!("{CURSEFORGE_API_ROOT}/projects/{project_id}/upload-file");
+    let response = client
+        .post(&url)?
+        .multipart(form)
+        .send()
+        .wrap_err_with(|| format!("Failed to upload jar to CurseForge: {file_name}"))?;
+
+    let status = response.status();
+    let body = response
+        .text()
+        .wrap_err("Failed to read upload response from CurseForge")?;
+
+    if !status.is_success() {
+        eyre::bail!("CurseForge upload failed for {file_name} ({status}): {body}");
+    }
+
+    let parsed: CurseforgeUploadResponse =
+        facet_json::from_str(&body).wrap_err("Failed to parse upload response JSON")?;
+    Ok(parsed.id)
+}
+
 pub(super) fn upload_project_file(
     client: &CurseforgeHttpClient,
     project_id: CurseforgeProjectId,
@@ -631,7 +670,7 @@ pub(super) fn parse_mc_version_from_jar_name(jar_path: &Path) -> eyre::Result<St
     Ok(version.to_string())
 }
 
-pub(super) fn fetch_game_versions(
+pub(crate) fn fetch_game_versions(
     client: &CurseforgeHttpClient,
 ) -> eyre::Result<Vec<CurseforgeGameVersion>> {
     let url = format!("{CURSEFORGE_API_ROOT}/game/versions");

@@ -14,7 +14,8 @@ pub struct CatalogReleaseChangelog {
 }
 
 impl CatalogReleaseChangelog {
-    pub(crate) fn content(&self) -> &str {
+    #[must_use]
+    pub fn content(&self) -> &str {
         &self.content
     }
 
