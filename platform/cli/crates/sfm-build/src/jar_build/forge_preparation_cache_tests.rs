@@ -1,10 +1,9 @@
-use std::thread;
 use super::*;
-use crate::cancellation::CancellationToken;
 use eyre::Result;
 use std::sync::Arc;
 use std::sync::atomic::AtomicUsize;
 use std::sync::atomic::Ordering;
+use std::thread;
 
 #[test]
 fn forced_mcp_rebuild_does_not_force_forge() {
@@ -76,14 +75,16 @@ fn mcp_shared_hit_holds_verified_inputs_without_project_copies() -> Result<()> {
         assert!(!other_project.join(name).exists());
     }
     assert!(held.path("forge", "one.jar").is_none());
-    assert!(hold_shared_preparation(
-        &key,
-        "wrong-key",
-        "mcp",
-        &["one.jar", "two.jar", "three.tsrg"],
-        &|| Ok(()),
-    )?
-    .is_none());
+    assert!(
+        hold_shared_preparation(
+            &key,
+            "wrong-key",
+            "mcp",
+            &["one.jar", "two.jar", "three.tsrg"],
+            &|| Ok(()),
+        )?
+        .is_none()
+    );
     Ok(())
 }
 
@@ -121,7 +122,10 @@ fn forge_shared_hit_holds_mappings_and_dev_jar_without_project_copies() -> Resul
         .expect("verified shared dev JAR");
     assert_eq!(fs::read(dev.path())?, b"dev_compile.jar");
     for name in ["srg_to_official.tsrg", "official_to_srg.tsrg"] {
-        assert_eq!(fs::read(mappings.path("forge", name).expect("mapping role"))?, name.as_bytes());
+        assert_eq!(
+            fs::read(mappings.path("forge", name).expect("mapping role"))?,
+            name.as_bytes()
+        );
         assert!(!project.join(name).exists());
     }
     assert!(!project.join("dev_compile.jar").exists());
@@ -271,9 +275,16 @@ fn same_length_payload_edits_are_detected_by_doctor_not_warm_forge_lookup() -> R
     let mut data = fs::read(&changed)?;
     data[0] ^= 1;
     fs::write(&changed, data)?;
-    assert!(super::project_compilation_cache::completed_payload(&entry, "fixture-key")?);
+    assert!(super::project_compilation_cache::completed_payload(
+        &entry,
+        "fixture-key"
+    )?);
     assert!(!super::project_compilation_cache::matches(
-        &entry, &entry.join("inputs.sha256"), "fixture-key", &[("payload", &payload)], || Ok(())
+        &entry,
+        &entry.join("inputs.sha256"),
+        "fixture-key",
+        &[("payload", &payload)],
+        || Ok(())
     )?);
     Ok(())
 }
@@ -340,7 +351,12 @@ fn forge_preparation_store_cancelled_check_is_an_error_before_any_entry_write() 
     let temp = tempfile::tempdir()?;
     let original = fixture_outputs(&temp.path().join("original"), 3)?;
     let key = make_directory(&temp.path().join("store/key"))?;
-    drop(publish(&key, "key", &original, || { eyre::bail!("cancelled"); }).unwrap_err());
+    drop(
+        publish(&key, "key", &original, || {
+            eyre::bail!("cancelled");
+        })
+        .unwrap_err(),
+    );
     assert_eq!(entry_directories(&key)?.unwrap().len(), 0);
     Ok(())
 }
@@ -538,10 +554,11 @@ fn forge_preparation_store_directory_admission_holds_created_ancestors_until_dro
     let parent = key.parent().unwrap();
     assert!(fs::rename(parent, parent.with_file_name("moved-base")).is_err());
     fs::OpenOptions::new()
-            .access_mode(FILE_WRITE_DATA.0)
-            .share_mode(7)
-            .custom_flags((FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT).0)
-            .open(&key).unwrap_err();
+        .access_mode(FILE_WRITE_DATA.0)
+        .share_mode(7)
+        .custom_flags((FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT).0)
+        .open(&key)
+        .unwrap_err();
     drop(held);
     fs::rename(&key, key.with_file_name("moved"))?;
     Ok(())

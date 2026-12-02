@@ -1,14 +1,10 @@
-use crate::jar_build::JavaTrustConfig;
+use super::*;
 use crate::jar_build::engine::escape_argfile_arg;
 use crate::jar_build::engine::join_classpath;
 use crate::jar_build::engine::junit_inputs::LaunchInputs;
-use crate::jar_build::hash::ContentHash;
-use crate::jar_build::java_trust::JavaTrust;
-use std::env;
-use std::ffi::OsStr;
-use std::process::Command;
-use super::*;
 use crate::jar_build::engine::junit_logging::JunitLogging;
+use crate::jar_build::hash::ContentHash;
+use std::ffi::OsStr;
 
 fn locked_log4j(name: &str, hash: &str) -> Result<PathBuf> {
     let path = PathBuf::from(env::var_os(name).ok_or_else(|| eyre::eyre!("Set {name}"))?);
@@ -22,8 +18,8 @@ fn locked_log4j(name: &str, hash: &str) -> Result<PathBuf> {
 
 fn run_java(java: &OsStr, argfile: &Path, cwd: &Path) -> Result<()> {
     let mut command = Command::new(java);
-    let trust = JavaTrustConfig::from_variables(env::vars_os())
-        .configure_java(&mut command, false, 25)?;
+    let trust =
+        JavaTrustConfig::from_variables(env::vars_os()).configure_java(&mut command, false, 25)?;
     let output = command
         .arg(format!("@{}", argfile.display()))
         .current_dir(cwd)
@@ -97,9 +93,7 @@ fn historical_junit_logging_actual_log4j_preserves_immutable_fixture_and_failed_
         Some(&fixture),
         Some(&logging),
     )?;
-    let launch = LaunchInputs::capture_for_directory(
-        &run, &identity,
-    )?;
+    let launch = LaunchInputs::capture_for_directory(&run, &identity)?;
     logging.recheck()?;
     run_java(&java, &argfile, fixture.root())?;
     logging.recheck()?;

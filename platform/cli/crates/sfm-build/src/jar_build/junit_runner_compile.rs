@@ -130,8 +130,8 @@ impl JunitRunnerCompile {
 
 #[cfg(test)]
 mod tests {
-    use crate::cancellation::CancellationToken;
     use super::*;
+    use crate::cancellation::CancellationToken;
 
     #[test]
     fn junit_runner_compiles_without_product_classpath_and_keeps_product_guards() -> Result<()> {
@@ -147,10 +147,7 @@ mod tests {
         fs::write(&console, b"selected console fixture; no JVM is authorized")?;
         fs::write(&source, SOURCE)?;
         fs::write(&held, b"held product fixture")?;
-        let mut context = super::super::ExecutionContext::new(
-            &plan,
-            CancellationToken::new(),
-        )?;
+        let mut context = super::super::ExecutionContext::new(&plan, CancellationToken::new())?;
         context.verify_compilation_outputs = true;
         context.held_neoform_compile_jar = Some(&held);
         let classes = runner.join("classes");

@@ -1,9 +1,56 @@
 use gix::path::from_bstr;
 use std::env;
 use std::error::Error;
+use std::ffi::OsStr;
+use std::fs;
+use std::fs::File;
+use std::io::BufWriter;
+use std::io::Write as _;
+use std::path::Path;
+use std::path::PathBuf;
 
 fn main() -> Result<(), Box<dyn Error>> {
+    write_execution_sources()?;
     add_git_revision()
+}
+
+fn write_execution_sources() -> Result<(), Box<dyn Error>> {
+    const SOURCE_DIR: &str = "src/jar_build/engine_execute";
+    println!("cargo:rerun-if-changed={SOURCE_DIR}");
+
+    let root = Path::new(SOURCE_DIR);
+    let mut directories = vec![PathBuf::new()];
+    let mut sources = Vec::new();
+    while let Some(directory) = directories.pop() {
+        for entry in fs::read_dir(root.join(&directory))? {
+            let entry = entry?;
+            let path = directory.join(entry.file_name());
+            let rel_path = root.join(&path);
+            if entry.file_type()?.is_dir() {
+                println!("cargo:rerun-if-changed={}", rel_path.display());
+                directories.push(path);
+            } else if path.extension() == Some(OsStr::new("rs")) {
+                println!("cargo:rerun-if-changed={}", rel_path.display());
+                let name = path.to_str().ok_or("invalid execution source path")?;
+                sources.push((name.replace('\\', "/"), path));
+            }
+        }
+    }
+    // The receipt hashes this manifest, including each relative path and its source bytes.
+    sources.sort_unstable_by(|left, right| left.0.cmp(&right.0));
+
+    let out_dir = env::var_os("OUT_DIR").ok_or("missing Cargo output directory")?;
+    let mut output = BufWriter::new(File::create(
+        PathBuf::from(out_dir).join("engine-execute-sources.bin"),
+    )?);
+    for (name, path) in sources {
+        output.write_all(name.as_bytes())?;
+        output.write_all(&[0])?;
+        output.write_all(&fs::read(root.join(path))?)?;
+        output.write_all(&[0])?;
+    }
+    output.flush()?;
+    Ok(())
 }
 
 /// In your code you can now access git revision using

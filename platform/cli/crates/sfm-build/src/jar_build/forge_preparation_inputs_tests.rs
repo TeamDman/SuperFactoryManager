@@ -1,8 +1,5 @@
 //! Synthetic input/capability cases; no actual SDK, Java tool or HTTP request.
 
-use std::cell::Cell;
-use std::ffi::OsString;
-use std::path::PathBuf;
 use super::ContentHash;
 use super::ContentHashAlgorithm;
 use super::DirectoryLeases;
@@ -19,9 +16,12 @@ use crate::cancellation::CancellationToken;
 use eyre::Result;
 use sha2::Digest as _;
 use sha2::Sha256;
+use std::cell::Cell;
+use std::ffi::OsString;
 use std::fs;
 use std::os::windows::fs::OpenOptionsExt as _;
 use std::path::Path;
+use std::path::PathBuf;
 
 #[test]
 fn held_version_directory_blocks_child_publication_until_release() -> Result<()> {
@@ -373,9 +373,7 @@ fn optional_admission_declines_bounded_capacity_and_all_java_overrides() {
             "present empty {name}"
         );
         assert!(
-            !environment_is_clean(
-                |candidate| (candidate == name).then(|| OsString::from("value"))
-            ),
+            !environment_is_clean(|candidate| (candidate == name).then(|| OsString::from("value"))),
             "present {name}"
         );
     }

@@ -1,17 +1,27 @@
 //! Persistent source view of the held Forge production. No project-local copy.
-use super::{Store, exists, fresh_directory, valid_generation};
+use super::Store;
+use super::exists;
+use super::fresh_directory;
+use super::valid_generation;
 use crate::cancellation::CancellationToken;
-use crate::file_identity::{FileIdentity, file_identity};
-use crate::jar_build::local_dependency_cache::linux_io::{Directory, HeldFile, readonly_owned};
-use eyre::{Result, ensure};
+use crate::file_identity::FileIdentity;
+use crate::file_identity::file_identity;
+use crate::jar_build::local_dependency_cache::linux_io::Directory;
+use crate::jar_build::local_dependency_cache::linux_io::HeldFile;
+use crate::jar_build::local_dependency_cache::linux_io::readonly_owned;
+use crate::source_archive::MAX_ENTRIES;
+use crate::source_archive::MAX_ENTRY_BYTES;
+use crate::source_archive::MAX_TOTAL_BYTES;
+use eyre::Result;
+use eyre::ensure;
 use std::collections::BTreeSet;
-use std::fs;
-use std::io::{Read as _, Write as _};
-use std::path::{Path, PathBuf};
-
-use crate::source_archive::{MAX_ENTRIES, MAX_ENTRY_BYTES, MAX_TOTAL_BYTES};
 use std::collections::HashSet;
+use std::fs;
+use std::io::Read as _;
+use std::io::Write as _;
 use std::path::Component;
+use std::path::Path;
+use std::path::PathBuf;
 impl Store {
     pub(in crate::jar_build::engine) fn materialize_sources(
         &self,

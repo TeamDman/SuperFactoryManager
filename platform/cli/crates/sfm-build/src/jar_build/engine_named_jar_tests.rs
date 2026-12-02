@@ -37,8 +37,9 @@ mod named_forge_jar_tests {
         }
         let run_source = include_str!("engine_run/build_execution/project_build.rs");
         assert!(run_source.contains("validate_named_native_build_target(plan, target)?;"));
-        let package_source = include_str!("engine_execute.rs");
-        let package_tokens: String = package_source
+        let package_source = include_str!("engine_execute/package/package_and_reobfuscate.rs");
+        let package_cache_source = include_str!("engine_execute/package/package_cache.rs");
+        let package_tokens: String = package_cache_source
             .chars()
             .filter(|character| !character.is_whitespace())
             .collect();
@@ -424,7 +425,7 @@ mod named_forge_jar_tests {
             assert_eq!(args[6], "--srg-in");
             assert_eq!(args[8], "--live");
         }
-        let producer = include_str!("engine_execute.rs");
+        let producer = include_str!("engine_execute/package/package_and_reobfuscate.rs");
         let admission = concat!(
             include_str!("engine_named_jar.rs"),
             include_str!("engine_run/build_execution/execution_context.rs"),

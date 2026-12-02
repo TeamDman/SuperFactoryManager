@@ -208,8 +208,8 @@ pub(super) fn audit_full(
 
 #[cfg(test)]
 mod tests {
-    use std::path::PathBuf;
     use super::*;
+    use std::path::PathBuf;
 
     fn pair() -> Result<(tempfile::TempDir, PathBuf)> {
         let root = tempfile::tempdir()?;

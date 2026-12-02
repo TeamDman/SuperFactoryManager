@@ -4,8 +4,8 @@
 //! Callers hold the project producer lock. Interrupted manifest writes are misses.
 
 use crate::file_identity;
-use std::collections::BTreeSet;
 use std::collections::BTreeMap;
+use std::collections::BTreeSet;
 #[cfg(windows)]
 use std::os::windows::io::AsRawHandle as _;
 #[cfg(windows)]

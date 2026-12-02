@@ -1,13 +1,39 @@
+use crate::jar_build::ArtifactId;
+use crate::jar_build::SourceIdentifierMappingPath;
+use crate::jar_build::SourceJarPath;
+use crate::jar_build::authenticated_minecraft_inputs;
+use crate::jar_build::engine::ENGINE_TRACE_TARGET;
+use crate::jar_build::engine::apply_mcp_joined_patches;
+use crate::jar_build::engine::copy_filtered_jar;
+use crate::jar_build::engine::download_compile_child;
+use crate::jar_build::engine::engine_mappings_compare_artifacts::generate_mojang_tsrg_mappings;
+use crate::jar_build::engine::engine_mappings_compare_artifacts::read_parchment_parameters;
+use crate::jar_build::engine::engine_run::ExecutionContext;
+use crate::jar_build::engine::extract_zip_entry_to_path;
+use crate::jar_build::engine::inject_mcp_sources;
+use crate::jar_build::engine::merge_zip_archives;
+use crate::jar_build::engine::patch_inner_class_access_in_jar;
+use crate::jar_build::engine::read_tsrg_original_classes;
+use crate::jar_build::engine::write_minecraft_libraries_cfg;
+use crate::jar_build::source_identifier_remapper::remap_source_jar_identifiers;
+use eyre::Context as _;
+use reqwest::blocking::Client;
+use std::fs;
+use std::path::Path;
+use tracing::info;
+use tracing::instrument;
+
 #[expect(
     clippy::too_many_lines,
     reason = "clean-slate MCP executor is being split incrementally"
 )]
-#[tracing::instrument(
+#[instrument(
+    target = ENGINE_TRACE_TARGET,
     level = "info",
     skip_all,
     fields(mc = %context.plan.minecraft_version)
 )]
-fn execute_mcp_config_joined_uncached(
+pub(in crate::jar_build::engine) fn execute_mcp_config_joined_uncached(
     context: &ExecutionContext<'_>,
     reuse_project_outputs: bool,
     owned_output_root: Option<&Path>,
@@ -24,11 +50,11 @@ fn execute_mcp_config_joined_uncached(
     fs::create_dir_all(&mcp_root)?;
     let output = mcp_root.join("patch").join("joined-patched-sources.jar");
     if reuse_project_outputs && output.is_file() && !context.plan.refresh {
-        tracing::info!(
+        info!(target: ENGINE_TRACE_TARGET,
             output = %output.display(),
             "mcp_config_joined cache hit"
         );
-        tracing::info!(
+        info!(target: ENGINE_TRACE_TARGET,
             "Build node execute-mcp-config-joined: reusing {}",
             output.display()
         );
@@ -40,7 +66,7 @@ fn execute_mcp_config_joined_uncached(
         )?;
         return Ok(());
     }
-    tracing::info!(
+    info!(target: ENGINE_TRACE_TARGET,
         output = %output.display(),
         refresh = context.plan.refresh,
         "mcp_config_joined cache miss"
@@ -221,12 +247,13 @@ fn execute_mcp_config_joined_uncached(
     clippy::too_many_lines,
     reason = "clean-slate Forge userdev executor is being split incrementally"
 )]
-#[tracing::instrument(
+#[instrument(
+    target = ENGINE_TRACE_TARGET,
     level = "info",
     skip_all,
     fields(mc = %context.plan.minecraft_version)
 )]
-fn execute_forge_userdev_uncached(
+pub(in crate::jar_build::engine) fn execute_forge_userdev_uncached(
     context: &ExecutionContext<'_>,
     reuse_project_outputs: bool,
     project_at_override: Option<&Path>,
@@ -255,11 +282,11 @@ fn execute_forge_userdev_uncached(
         && official_to_srg.is_file()
         && !context.plan.refresh
     {
-        tracing::info!(
+        info!(target: ENGINE_TRACE_TARGET,
             output = %output.display(),
             "forge_userdev cache hit"
         );
-        tracing::info!(
+        info!(target: ENGINE_TRACE_TARGET,
             "Build node execute-forge-userdev: reusing {}",
             output.display()
         );
@@ -275,7 +302,7 @@ fn execute_forge_userdev_uncached(
         )?;
         return Ok(());
     }
-    tracing::info!(
+    info!(target: ENGINE_TRACE_TARGET,
         output = %output.display(),
         refresh = context.plan.refresh,
         "forge_userdev cache miss"
@@ -382,7 +409,7 @@ fn execute_forge_userdev_uncached(
         ],
         &forge_root.join("remapSources"),
     )?;
-    super::source_identifier_remapper::remap_source_jar_identifiers(
+    remap_source_jar_identifiers(
         &SourceJarPath::new(official_sources.clone()),
         &SourceIdentifierMappingPath::new(srg_to_official.clone()),
         &SourceJarPath::new(deobfuscated_sources.clone()),

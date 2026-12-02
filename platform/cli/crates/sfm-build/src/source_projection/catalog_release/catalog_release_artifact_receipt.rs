@@ -347,7 +347,7 @@ impl CatalogReleaseArtifactReceipt {
             ),
             (
                 "execute",
-                include_bytes!("../../jar_build/engine_execute.rs").as_slice(),
+                include_bytes!(concat!(env!("OUT_DIR"), "/engine-execute-sources.bin")).as_slice(),
             ),
             (
                 "execution_context",

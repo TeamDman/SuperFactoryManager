@@ -1,7 +1,6 @@
 //! Explicit integrity checks and retirement of derived Forge dependency entries.
 
 use super::managed_remap_receipt;
-use std::io::Read as _;
 use super::project_compilation_cache;
 use crate::artifact_lock::ArtifactLock;
 use crate::cancellation::CancellationToken;
@@ -11,6 +10,7 @@ use crate::source_projection::checked_path::is_reparse;
 use eyre::Result;
 use eyre::ensure;
 use std::fs;
+use std::io::Read as _;
 use std::path::Path;
 use std::path::PathBuf;
 
@@ -251,7 +251,10 @@ mod tests {
         );
         drop(invalidate_forge_cache(root.path(), kind, "../escape", &cancel).unwrap_err());
         let removed = invalidate_forge_cache(root.path(), kind, &key, &cancel)?;
-        assert_eq!(dunce::simplified(&removed), dunce::simplified(&store.join(&key)));
+        assert_eq!(
+            dunce::simplified(&removed),
+            dunce::simplified(&store.join(&key))
+        );
         assert!(!store.join(&key).exists());
         assert!(
             !fs::read_dir(root.path())?.any(|entry| {

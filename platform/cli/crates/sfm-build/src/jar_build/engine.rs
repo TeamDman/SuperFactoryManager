@@ -10,7 +10,6 @@ use super::RunOptions;
 use super::RunTestAction;
 use super::RunTestOptions;
 use super::SourceCatalogQuery;
-use super::SourceIdentifierMappingPath;
 use super::SourceJarPath;
 use super::SourceOutputCacheRoot;
 use super::SourceOutputLayout;
@@ -28,6 +27,7 @@ use super::json_path::JsonOptionalPath;
 use super::json_path::JsonPath;
 pub(super) use super::target_artifact_audit_report::TargetArtifactAuditReport;
 use crate::artifact_lock::ArtifactLock;
+#[cfg(test)]
 use crate::artifact_lock::ArtifactReadLock;
 use crate::branch_selector::BranchSelector;
 use crate::branch_targets;
@@ -39,7 +39,6 @@ use crate::cancellation::CancellationToken;
 use crate::colour::stable_color;
 use crate::file_identity;
 use crate::jar_build::MinecraftToolchainEnvironment;
-use crate::jar_build::java_mitigation;
 use crate::java_source_catalog;
 use crate::java_source_catalog::JAVA_SOURCE_CATALOG;
 use crate::java_source_catalog::JavaBuildSourceGroup;
@@ -48,24 +47,19 @@ use crate::jdk_artifact_cache;
 use crate::paths::AppHome;
 use crate::paths::CacheHome;
 use crate::paths::CacheHomeRequired;
-use crate::payload_fetcher;
 use crate::source_archive::archive_payload_sha256;
 use crate::source_archive::extracted_tree_matches_archive;
 use crate::source_archive::matches_catalog_source_identity;
-use crate::source_git::materialize_source_build_checkout;
 use crate::source_projection;
 use crate::source_projection::catalog_owned_project::CatalogOwnedProject;
 use crate::source_projection::projection_definitions::CATALOG_PATH;
 use crate::terminal_output::stdout_line;
 use crate::toolchain_lockfile_schema;
-use chrono::Local;
 use color_eyre::owo_colors::OwoColorize;
 use eyre::Context;
 use facet::Facet;
 use rayon::prelude::*;
-use reqwest::StatusCode;
 use reqwest::blocking::Client;
-use sfm_core::gradle_inputs::java_toolchain_script_path;
 use sfm_core::gradle_inputs::source_exclude_list_path;
 use sfm_core::source_excludes::is_excluded_java_source as is_excluded_source;
 use sfm_core::source_excludes::read_version_source_excludes as read_source_excludes_for_minecraft_dir;
@@ -79,14 +73,12 @@ pub use sfm_lockfile::SourceBuildProvenance;
 pub(crate) use sfm_lockfile::SourceBuildSystem;
 pub use sfm_lockfile::SourceGitProvenance;
 pub(crate) use sfm_lockfile::WeakArtifactValidation;
-use std::cmp::Ordering;
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 use std::collections::VecDeque;
 #[cfg(not(target_os = "linux"))]
 use std::convert;
 use std::env;
-use std::ffi::OsStr;
 use std::ffi::OsString;
 use std::fmt;
 use std::fmt::Write as _;
@@ -98,7 +90,6 @@ use std::io::Cursor;
 use std::io::Read;
 use std::io::Seek;
 use std::io::Write;
-use std::iter::once;
 #[cfg(not(target_os = "linux"))]
 use std::marker::PhantomData;
 use std::path::Component;
@@ -107,7 +98,6 @@ use std::path::PathBuf;
 use std::path::Prefix;
 use std::process::Command;
 use std::process::id as process_id;
-use std::slice::from_ref;
 use std::str::from_utf8;
 use std::sync::Arc;
 use std::sync::Mutex;
@@ -119,7 +109,6 @@ use std::time::Duration;
 use std::time::Instant;
 use std::time::SystemTime;
 use std::time::UNIX_EPOCH;
-use tracing::info_span;
 use tracing::instrument;
 use zip::CompressionMethod;
 use zip::ZipArchive;
@@ -2611,11 +2600,8 @@ mod run_launch_state;
 use super::run_kind::game_puppet_launch_timeout;
 use engine_run::BuildTarget;
 use engine_run::CancellableOutput;
-use engine_run::DependencyRemapHold;
 use engine_run::ExecutionContext;
 use engine_run::ForgeBuildHolds;
-use engine_run::ForgeDevHold;
-use engine_run::ForgeInputHold;
 use engine_run::ForgeRunConfig;
 pub(crate) use engine_run::GamePuppetPreviewCamera;
 pub use engine_run::GamePuppetPreviewCaptureProfile;
@@ -2627,9 +2613,7 @@ pub(crate) use engine_run::GamePuppetPreviewSourceIdentity;
 pub use engine_run::GamePuppetPreviewVariantObservation;
 pub(crate) use engine_run::GamePuppetPreviewViewport;
 pub use engine_run::GamePuppetPreviewViewportCrop;
-use engine_run::McpHold;
 use engine_run::ProcessSpawnReport;
-use engine_run::SelectedDependencyRemap;
 #[cfg(test)]
 use engine_run::apply_client_automation_timing_properties;
 #[cfg(test)]
@@ -2653,7 +2637,6 @@ use engine_run::clean_gametest_server_world;
 #[cfg(test)]
 use engine_run::dependency_selected_for_run;
 use engine_run::ensure_forge_gradle_execution_supported;
-use engine_run::ensure_run_refmap_remapping_file;
 use engine_run::execute_build;
 use engine_run::execute_build_with_context;
 use engine_run::execute_game_test_bisect;
@@ -2725,10 +2708,131 @@ use engine_run::validate_game_puppet_completion;
 use engine_run::write_junit_runner_argfile;
 use run_launch_state::RunLaunchState;
 include!("engine_test_maven_metadata.rs");
+#[path = "junit_fixture.rs"]
+mod junit_fixture;
+#[path = "junit_logging.rs"]
+mod junit_logging;
+#[path = "junit_runner_compile.rs"]
+mod junit_runner_compile;
+#[path = "project_compilation_cache.rs"]
+mod project_compilation_cache;
+#[path = "project_compile_identity.rs"]
+mod project_compile_identity;
 #[cfg(test)]
 #[path = "engine_test_maven_metadata_tests.rs"]
 mod test_maven_metadata_tests;
-include!("engine_execute.rs");
+
+#[path = "dependency_deobf_producer.rs"]
+mod dependency_deobf_producer;
+#[cfg(test)]
+#[path = "dependency_deobf_producer_tests.rs"]
+mod dependency_deobf_producer_tests;
+#[cfg(test)]
+#[path = "dependency_remap_mapping_tests.rs"]
+mod dependency_remap_mapping_tests;
+
+use dependency_deobf_producer::DependencyDeobfProducer;
+
+#[cfg(windows)]
+#[path = "dependency_remap_cache.rs"]
+mod dependency_remap_cache;
+#[cfg(target_os = "linux")]
+#[path = "linux_forge_cache.rs"]
+mod linux_forge_cache;
+
+#[cfg(target_os = "linux")]
+pub(crate) use linux_forge_cache::doctor_linux_forge_cache;
+#[cfg(target_os = "linux")]
+pub(crate) use linux_forge_cache::invalidate_linux_forge_cache;
+
+#[cfg(windows)]
+#[path = "forge_preparation_cache.rs"]
+mod forge_preparation_cache;
+
+#[cfg(windows)]
+pub use forge_preparation_cache::audit_forge_cache;
+#[cfg(windows)]
+pub use forge_preparation_cache::invalidate_forge_cache;
+
+#[cfg(windows)]
+#[path = "forge_cache_migration.rs"]
+mod forge_cache_migration;
+#[cfg(windows)]
+pub use forge_cache_migration::migrate_forge_cache;
+#[cfg(windows)]
+use forge_preparation_cache::RemapAuditSummary;
+
+#[cfg(windows)]
+/// # Errors
+/// Returns an error if the managed remap cache or its records cannot be inspected.
+pub fn audit_managed_remaps(root: &Path, key: Option<&str>) -> eyre::Result<RemapAuditSummary> {
+    forge_preparation_cache::audit_managed_remaps(root, key)
+}
+
+#[path = "engine_execute/mod.rs"]
+mod engine_execute;
+use engine_execute::NodeOutputState;
+use engine_execute::NodeState;
+use engine_execute::PendingDependencyJar;
+#[cfg(test)]
+use engine_execute::add_loader_jarjar_entries;
+#[cfg(test)]
+use engine_execute::build_project_manifest;
+use engine_execute::cache_state_matches;
+use engine_execute::collect_files_under;
+use engine_execute::compile_optional_java_source_set;
+use engine_execute::copied_neogradle_dependency_output_path;
+use engine_execute::encoded_java_argfile;
+use engine_execute::execute_dependency_deobf;
+use engine_execute::execute_forge_userdev;
+#[cfg(target_os = "linux")]
+use engine_execute::execute_forge_userdev_uncached;
+use engine_execute::execute_mcp_config_joined;
+#[cfg(target_os = "linux")]
+use engine_execute::execute_mcp_config_joined_uncached;
+use engine_execute::execute_neoform_userdev;
+use engine_execute::execute_package_and_reobfuscate;
+use engine_execute::execute_project_compile;
+use engine_execute::expand_gradle_resource_template;
+use engine_execute::input_fingerprint;
+use engine_execute::java_tool_argfile_argument;
+use engine_execute::java_tool_argfile_transport;
+use engine_execute::java_tool_launch_cwd;
+use engine_execute::java_tool_option_host;
+use engine_execute::loader_dev_compile_jar;
+#[cfg(test)]
+use engine_execute::main_compilation_cache_matches;
+#[cfg(test)]
+use engine_execute::package_cache_matches;
+#[cfg(any(test, target_os = "linux"))]
+use engine_execute::parse_unique_srg_member_mappings;
+#[cfg(test)]
+use engine_execute::project_java_cache_reuse_allowed;
+#[cfg(test)]
+use engine_execute::read_unique_srg_member_mappings;
+use engine_execute::remapped_dependency_output_path;
+#[cfg(test)]
+use engine_execute::required_main_class_output;
+use engine_execute::required_minecraft_mapping_url;
+use engine_execute::requires_forge_dependency_deobf;
+use engine_execute::reset_cache_directory;
+use engine_execute::resolved_artifact_hash;
+use engine_execute::rewrite_srg_member_constants_in_jar;
+pub(super) use engine_execute::should_package_project_entry;
+use engine_execute::specialsource_dependency_output_path;
+use engine_execute::stage_optional_resource_source_set;
+#[cfg(test)]
+use engine_execute::stage_project_resources;
+use engine_execute::verified_java_cache_matches;
+#[cfg(test)]
+use engine_execute::verify_complete_dependency_jar;
+use engine_execute::write_cache_state;
+use engine_execute::write_java_tool_argument_file;
+#[cfg(test)]
+use engine_execute::write_package_cache_state;
+#[cfg(test)]
+use engine_execute::write_project_development_jar;
+use engine_execute::write_project_java_cache;
 include!("engine_specialsource_launch.rs");
 include!("engine_sources.rs");
 #[cfg(test)]
@@ -2736,7 +2840,91 @@ include!("engine_authenticated_library_batch_tests.rs");
 #[cfg(test)]
 include!("engine_authenticated_library_cache_tests.rs");
 include!("engine_source_catalog.rs");
-include!("engine_mappings_compare_artifacts.rs");
+#[path = "source_build_checkout.rs"]
+mod source_build_checkout;
+use source_build_checkout::SourceBuildCheckout;
+
+#[cfg(test)]
+#[path = "engine_tests.rs"]
+mod tests;
+
+#[cfg(test)]
+#[path = "engine_artifact_provenance_tests.rs"]
+mod artifact_provenance_tests;
+
+#[path = "engine_mappings_compare_artifacts/mod.rs"]
+mod engine_mappings_compare_artifacts;
+use engine_mappings_compare_artifacts::GuardedArtifactReadLock;
+use engine_mappings_compare_artifacts::MojangMethodMapping;
+#[cfg(test)]
+use engine_mappings_compare_artifacts::VerifiedProducerToolchain;
+use engine_mappings_compare_artifacts::acquire_artifact_path_lock_cancellable;
+use engine_mappings_compare_artifacts::acquire_artifact_path_read_lock_cancellable;
+#[cfg(test)]
+use engine_mappings_compare_artifacts::artifact_lock_path;
+use engine_mappings_compare_artifacts::artifact_provenance;
+#[cfg(test)]
+use engine_mappings_compare_artifacts::artifact_provenance_path;
+#[cfg(test)]
+use engine_mappings_compare_artifacts::build_artifact_lockfile;
+use engine_mappings_compare_artifacts::canonicalize_lenient;
+#[cfg(test)]
+use engine_mappings_compare_artifacts::cargo_source_build_target_dir;
+use engine_mappings_compare_artifacts::compare_jars;
+use engine_mappings_compare_artifacts::compare_version_text;
+#[cfg(test)]
+use engine_mappings_compare_artifacts::copy_file_to_path_checked;
+use engine_mappings_compare_artifacts::copy_file_to_path_checked_locked;
+use engine_mappings_compare_artifacts::download_text_optional;
+use engine_mappings_compare_artifacts::download_to_path;
+use engine_mappings_compare_artifacts::download_to_path_overwrite_locked;
+use engine_mappings_compare_artifacts::download_to_path_overwrite_with_expected_hash;
+use engine_mappings_compare_artifacts::emit_compare_report;
+use engine_mappings_compare_artifacts::existing_file_matches_hash;
+use engine_mappings_compare_artifacts::gradle_output_jar_path;
+use engine_mappings_compare_artifacts::javac_executable;
+#[cfg(test)]
+use engine_mappings_compare_artifacts::materialize_gradle_wrapper_source_build;
+use engine_mappings_compare_artifacts::materialize_source_build;
+#[cfg(test)]
+use engine_mappings_compare_artifacts::normalize_manifest_bytes;
+use engine_mappings_compare_artifacts::parse_maven_versions;
+use engine_mappings_compare_artifacts::plain_artifact;
+use engine_mappings_compare_artifacts::portable_cache_path;
+use engine_mappings_compare_artifacts::prepare_existing_artifact_for_reuse;
+use engine_mappings_compare_artifacts::print_plan_summary;
+#[cfg(test)]
+use engine_mappings_compare_artifacts::project_current_lockfile_for_audit;
+use engine_mappings_compare_artifacts::read_artifact_provenance;
+use engine_mappings_compare_artifacts::read_java_toolchain_release;
+use engine_mappings_compare_artifacts::read_json_file;
+use engine_mappings_compare_artifacts::read_optional_artifact_lockfile;
+use engine_mappings_compare_artifacts::read_properties;
+use engine_mappings_compare_artifacts::read_zip_json_entry;
+#[cfg(test)]
+use engine_mappings_compare_artifacts::refresh_maintained_lockfile_document;
+use engine_mappings_compare_artifacts::relative_zip_name;
+use engine_mappings_compare_artifacts::remote_exists;
+#[cfg(test)]
+use engine_mappings_compare_artifacts::replace_artifact_file;
+use engine_mappings_compare_artifacts::required_java_runtime_major;
+use engine_mappings_compare_artifacts::required_property;
+use engine_mappings_compare_artifacts::resolve_compare_paths;
+#[cfg(test)]
+use engine_mappings_compare_artifacts::run_verified_gradle_source_build;
+use engine_mappings_compare_artifacts::rust_output_jar_path;
+#[cfg(test)]
+use engine_mappings_compare_artifacts::source_build_provenance;
+use engine_mappings_compare_artifacts::source_git_provenance;
+use engine_mappings_compare_artifacts::write_artifact_lockfile;
+use engine_mappings_compare_artifacts::write_artifact_lockfile_with_extra_cache_paths;
+use engine_mappings_compare_artifacts::write_artifact_provenance;
+use engine_mappings_compare_artifacts::write_compare_reports;
+use engine_mappings_compare_artifacts::write_last_plan_output;
+use engine_mappings_compare_artifacts::write_requested_plan_outputs;
+use engine_mappings_compare_artifacts::write_runtime_mcp_csv_mappings;
+use engine_mappings_compare_artifacts::write_srg_to_named_mapping_file;
+use engine_mappings_compare_artifacts::write_unique_temp_file;
 
 /// Reuse the existing normalized comparator for review, allowing expected changes.
 /// Raw archive hashes and metadata fingerprints remain separate from payloads.

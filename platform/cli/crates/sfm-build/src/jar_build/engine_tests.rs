@@ -1,9 +1,23 @@
-use crate::jar_build::JavaTrustConfig;
+use super::ArtifactAuditIssueKind;
+use super::clean_gametest_server_world;
+use super::game_puppet_preview_source_identity;
+use super::prepare_catalog_identity;
 use crate::git_fixture;
+use crate::jar_build::JavaTrustConfig;
+use crate::jar_build::MinecraftToolchainEnvironment;
+use crate::jar_build::java_mitigation::DISABLE_BASE64_INTRINSICS;
+use crate::jar_build::java_mitigation::ENABLE_BASE64_INTRINSICS;
+use crate::jar_build::java_mitigation::IGNORE_UNRECOGNIZED_VM_OPTIONS;
 use crate::jar_build::source_build_external_inputs::staged_for_runner_test;
 use crate::jar_build::source_build_receipt::EXTERNAL_INPUTS_KEY;
 use crate::jar_build::source_build_receipt::RECEIPT_KEY;
+use crate::paths::AppHome;
+use crate::paths::CacheHome;
+use crate::source_cache::SourceCacheLayout;
+use crate::source_projection::catalog_owned_project::test_fixture::Fixture;
+use crate::source_projection::core_inputs::CORE_ROOT;
 use crate::source_projection::core_release_project_role_fixtures::projected_test_lock;
+use crate::source_projection::native_project_target::NATIVE_DEPENDENCY_PROFILE;
 use crate::source_projection::provenance::sha256;
 use crate::toolchain_lockfile_schema;
 use crate::toolchain_lockfile_schema::version::v3::ArtifactTreatmentV3;
@@ -18,20 +32,6 @@ use std::sync::Mutex;
 use std::sync::mpsc::sync_channel;
 use tracing::subscriber;
 use zip::write::SimpleFileOptions;
-use super::ArtifactAuditIssueKind;
-use super::clean_gametest_server_world;
-use super::game_puppet_preview_source_identity;
-use super::prepare_catalog_identity;
-use crate::jar_build::MinecraftToolchainEnvironment;
-use crate::jar_build::java_mitigation::DISABLE_BASE64_INTRINSICS;
-use crate::jar_build::java_mitigation::ENABLE_BASE64_INTRINSICS;
-use crate::jar_build::java_mitigation::IGNORE_UNRECOGNIZED_VM_OPTIONS;
-use crate::paths::AppHome;
-use crate::paths::CacheHome;
-use crate::source_cache::SourceCacheLayout;
-use crate::source_projection::catalog_owned_project::test_fixture::Fixture;
-use crate::source_projection::core_inputs::CORE_ROOT;
-use crate::source_projection::native_project_target::NATIVE_DEPENDENCY_PROFILE;
 
 #[test]
 fn engine_run_junit_argfile_disables_base64_intrinsics_before_classpath() -> eyre::Result<()> {
@@ -48,7 +48,11 @@ fn engine_run_junit_argfile_disables_base64_intrinsics_before_classpath() -> eyr
     let contents = fs::read_to_string(&path)?;
     assert_eq!(
         contents.lines().take(3).collect::<Vec<_>>(),
-        [IGNORE_UNRECOGNIZED_VM_OPTIONS, DISABLE_BASE64_INTRINSICS, "-cp"],
+        [
+            IGNORE_UNRECOGNIZED_VM_OPTIONS,
+            DISABLE_BASE64_INTRINSICS,
+            "-cp"
+        ],
     );
     Ok(())
 }
@@ -62,7 +66,10 @@ fn engine_execute_argfile_mitigates_only_the_jvm_arguments() -> eyre::Result<()>
         &["-Xmx512m"],
         "tool.jar",
         "example.Main",
-        &[ENABLE_BASE64_INTRINSICS.to_owned(), "an argument".to_owned()],
+        &[
+            ENABLE_BASE64_INTRINSICS.to_owned(),
+            "an argument".to_owned(),
+        ],
         Some(&MinecraftToolchainEnvironment::default()),
     )?;
     assert_eq!(fs::read_to_string(&path)?, contents);
@@ -351,7 +358,6 @@ use super::MinecraftPlan;
 use super::MinecraftVersionJson;
 use super::MojangVersionManifest;
 use super::NodeStatus;
-use super::ParchmentData;
 use super::Repository;
 use super::Resolver;
 use super::RunKind;
@@ -884,10 +890,7 @@ fn headless_game_test_world_is_private_flat_and_preserves_slot_world() -> eyre::
         fs::read(private_run.join("server.properties"))?,
         b"level-name=gametestserver\nlevel-type=minecraft\\:flat\n"
     );
-    assert_eq!(
-        fs::read(old_world.join("level.dat"))?,
-        b"existing world"
-    );
+    assert_eq!(fs::read(old_world.join("level.dat"))?, b"existing world");
     assert_eq!(
         fs::read(old_game_test_world.join("level.dat"))?,
         b"existing test world"
@@ -898,10 +901,7 @@ fn headless_game_test_world_is_private_flat_and_preserves_slot_world() -> eyre::
     fs::write(private_world.join("level.dat"), b"new test world")?;
     clean_gametest_server_world(&session, &private_run)?;
     assert!(!private_world.exists());
-    assert_eq!(
-        fs::read(old_world.join("level.dat"))?,
-        b"existing world"
-    );
+    assert_eq!(fs::read(old_world.join("level.dat"))?, b"existing world");
     assert_eq!(
         fs::read(old_game_test_world.join("level.dat"))?,
         b"existing test world"
@@ -965,7 +965,10 @@ fn game_puppet_preview_uses_its_own_selection_property_and_viewport() {
         &run_options,
     );
     assert!(!client_puppet_properties.contains_key("sfm.gamePuppet.gameTest"));
-    assert_eq!(preview_program_args(RunKind::ClientPuppet, &run_options).len(), 0);
+    assert_eq!(
+        preview_program_args(RunKind::ClientPuppet, &run_options).len(),
+        0
+    );
 }
 
 #[test]
@@ -1469,8 +1472,7 @@ fn detects_loader_toolchain_from_versioned_dependencies() {
         coordinate: MavenCoordinate::parse("net.minecraftforge:forge:1.19.2-43.4.0")
             .expect("coordinate should parse"),
         bundle: None,
-        artifact_treatment:
-            ArtifactTreatmentV3::Plain,
+        artifact_treatment: ArtifactTreatmentV3::Plain,
         data_run_policy: DataRunPolicyV3::Exclude,
     }];
     let forge_plan = resolve_loader_toolchain(&forge, "1.19.2", "43.4.0")
@@ -1486,8 +1488,7 @@ fn detects_loader_toolchain_from_versioned_dependencies() {
         coordinate: MavenCoordinate::parse("net.neoforged:forge:1.20.1-47.1.65")
             .expect("coordinate should parse"),
         bundle: None,
-        artifact_treatment:
-            ArtifactTreatmentV3::Plain,
+        artifact_treatment: ArtifactTreatmentV3::Plain,
         data_run_policy: DataRunPolicyV3::Exclude,
     }];
     let transitional_plan = resolve_loader_toolchain(&transitional_neoforge, "1.20.1", "47.1.65")
@@ -1506,8 +1507,7 @@ fn detects_loader_toolchain_from_versioned_dependencies() {
         coordinate: MavenCoordinate::parse("net.neoforged:neoforge:20.2.86")
             .expect("coordinate should parse"),
         bundle: None,
-        artifact_treatment:
-            ArtifactTreatmentV3::Plain,
+        artifact_treatment: ArtifactTreatmentV3::Plain,
         data_run_policy: DataRunPolicyV3::Exclude,
     }];
     let neogradle_plan = resolve_loader_toolchain(&neogradle, "1.20.2", "20.2.86")
@@ -1534,8 +1534,7 @@ fn forge_project_dependency_planning_includes_plain_compile_inputs() {
         coordinate: MavenCoordinate::parse("mekanism:Mekanism:1.19.2-10.3.8.477:api")
             .expect("coordinate should parse"),
         bundle: None,
-        artifact_treatment:
-            ArtifactTreatmentV3::Plain,
+        artifact_treatment: ArtifactTreatmentV3::Plain,
         data_run_policy: DataRunPolicyV3::Exclude,
     };
     assert!(super::should_plan_project_dependency(
@@ -1548,8 +1547,7 @@ fn forge_project_dependency_planning_includes_plain_compile_inputs() {
         coordinate: MavenCoordinate::parse("net.minecraftforge:forge:1.19.2-43.4.0")
             .expect("coordinate should parse"),
         bundle: None,
-        artifact_treatment:
-            ArtifactTreatmentV3::Plain,
+        artifact_treatment: ArtifactTreatmentV3::Plain,
         data_run_policy: DataRunPolicyV3::Exclude,
     };
     assert!(!super::should_plan_project_dependency(
@@ -1562,8 +1560,7 @@ fn forge_project_dependency_planning_includes_plain_compile_inputs() {
         coordinate: MavenCoordinate::parse("org.junit.jupiter:junit-jupiter-api:5.10.0")
             .expect("coordinate should parse"),
         bundle: None,
-        artifact_treatment:
-            ArtifactTreatmentV3::Plain,
+        artifact_treatment: ArtifactTreatmentV3::Plain,
         data_run_policy: DataRunPolicyV3::Exclude,
     };
     assert!(!super::should_plan_project_dependency(
@@ -1577,8 +1574,7 @@ fn forge_deobfuscation_only_transforms_loader_managed_mods() {
     let mut dependency = DependencyPlan {
         configuration: "implementation".to_owned(),
         bundle: None,
-        artifact_treatment:
-            ArtifactTreatmentV3::Plain,
+        artifact_treatment: ArtifactTreatmentV3::Plain,
         data_run_policy: DataRunPolicyV3::Exclude,
         notation: "example:api:1".to_owned(),
         resolved_notation: "example:api:1".to_owned(),
@@ -1588,8 +1584,7 @@ fn forge_deobfuscation_only_transforms_loader_managed_mods() {
         dynamic_version: false,
     };
     assert!(!super::requires_forge_dependency_deobf(&dependency));
-    dependency.artifact_treatment =
-        ArtifactTreatmentV3::LoaderManagedMod;
+    dependency.artifact_treatment = ArtifactTreatmentV3::LoaderManagedMod;
     assert!(super::requires_forge_dependency_deobf(&dependency));
 }
 
@@ -1687,15 +1682,12 @@ fn bundled_dependency(
 ) -> DependencyPlan {
     DependencyPlan {
         configuration: "jarJar".to_string(),
-        bundle: Some(
-            BundlePolicyV3 {
-                accepted_version_range: accepted_version_range.to_string(),
-                artifact_version: artifact_version.to_string(),
-                is_obfuscated: false,
-            },
-        ),
-        artifact_treatment:
-            ArtifactTreatmentV3::Plain,
+        bundle: Some(BundlePolicyV3 {
+            accepted_version_range: accepted_version_range.to_string(),
+            artifact_version: artifact_version.to_string(),
+            is_obfuscated: false,
+        }),
+        artifact_treatment: ArtifactTreatmentV3::Plain,
         data_run_policy: DataRunPolicyV3::Exclude,
         notation: coordinate.to_string(),
         resolved_notation: coordinate.to_string(),
@@ -1722,10 +1714,10 @@ fn v3_dependency_projection_preserves_semantic_treatment_and_scope() {
         .collect();
     assert_eq!(cc.len(), 2);
     assert!(cc.iter().all(|dependency| dependency.loader_managed()));
-    assert!(cc.iter().all(|dependency| {
-        dependency.data_run_policy
-            == DataRunPolicyV3::Include
-    }));
+    assert!(
+        cc.iter()
+            .all(|dependency| { dependency.data_run_policy == DataRunPolicyV3::Include })
+    );
     assert_eq!(
         cc.iter()
             .map(|dependency| dependency.configuration.as_str())
@@ -1749,10 +1741,7 @@ fn v3_dependency_projection_preserves_semantic_treatment_and_scope() {
         .expect("Vox Java projection");
     assert_eq!(vox_java.configuration, "implementation");
     assert!(!vox_java.loader_managed());
-    assert_eq!(
-        vox_java.data_run_policy,
-        DataRunPolicyV3::Include
-    );
+    assert_eq!(vox_java.data_run_policy, DataRunPolicyV3::Include);
     let solo_smoke_plain: Vec<_> = projected
         .iter()
         .filter(|dependency| {
@@ -1942,8 +1931,7 @@ fn migrated_common_cache_lockfile_does_not_duplicate_old_cache_entries() {
     plan.dependencies = vec![DependencyPlan {
         configuration: "implementation".to_string(),
         bundle: None,
-        artifact_treatment:
-            ArtifactTreatmentV3::Plain,
+        artifact_treatment: ArtifactTreatmentV3::Plain,
         data_run_policy: DataRunPolicyV3::Include,
         notation: "g:a:1".to_string(),
         resolved_notation: "g:a:1".to_string(),
@@ -2921,10 +2909,20 @@ fn cached_artifact_repairs_source_build_provenance_from_the_lock() {
             .as_deref(),
         Some(output_path.as_path())
     );
-    assert_source_build_provenance_requires_pom(&resolver, &coordinate, test_dir.path.join("maven-cache"), lockfile);
+    assert_source_build_provenance_requires_pom(
+        &resolver,
+        &coordinate,
+        test_dir.path.join("maven-cache"),
+        lockfile,
+    );
 }
 
-fn assert_source_build_provenance_requires_pom(resolver: &Resolver, coordinate: &MavenCoordinate, maven_cache: PathBuf, mut malformed: ArtifactLockfile) {
+fn assert_source_build_provenance_requires_pom(
+    resolver: &Resolver,
+    coordinate: &MavenCoordinate,
+    maven_cache: PathBuf,
+    mut malformed: ArtifactLockfile,
+) {
     assert!(
         resolver
             .resolve_pom_runtime_dependencies(coordinate)
@@ -3432,10 +3430,8 @@ fn facet_json_serializes_plan_without_embedded_lockfile() {
         dependencies: vec![DependencyPlan {
             configuration: "implementation".to_string(),
             bundle: None,
-            artifact_treatment:
-                ArtifactTreatmentV3::Plain,
-            data_run_policy:
-                DataRunPolicyV3::Include,
+            artifact_treatment: ArtifactTreatmentV3::Plain,
+            data_run_policy: DataRunPolicyV3::Include,
             notation: "g:a:1".to_string(),
             resolved_notation: "g:a:1".to_string(),
             source: DependencySource::Maven,
@@ -3582,8 +3578,7 @@ fn artifact_portability_audit_reads_dependency_provenance() {
     plan.dependencies = vec![DependencyPlan {
         configuration: "implementation".to_string(),
         bundle: None,
-        artifact_treatment:
-            ArtifactTreatmentV3::Plain,
+        artifact_treatment: ArtifactTreatmentV3::Plain,
         data_run_policy: DataRunPolicyV3::Include,
         notation: "example:local-only:1.0.0".to_string(),
         resolved_notation: "example:local-only:1.0.0".to_string(),
@@ -3705,8 +3700,8 @@ fn artifact_audit_reads_a_catalog_lock_without_flat_gradle_properties() -> eyre:
 
 #[test]
 fn artifact_audit_reader_accepts_checked_in_schema_v4_lockfile() {
-    let lockfile_path =
-        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/sample-v4-sfm-toolchain.lock.json");
+    let lockfile_path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../tests/fixtures/sample-v4-sfm-toolchain.lock.json");
     let lockfile = read_optional_artifact_lockfile(&lockfile_path, None)
         .expect("schema-v4 lockfile should parse")
         .expect("checked-in lockfile should exist");
@@ -4009,15 +4004,6 @@ fn facet_json_parses_mcp_config_shape() {
         mcp.functions["rename"].version.as_deref(),
         Some("net.minecraftforge:ForgeAutoRenamingTool:0.1.22:all")
     );
-}
-
-#[test]
-fn facet_json_parses_parchment_config_shape() {
-    let parchment: ParchmentData = facet_json::from_str(
-            r#"{"classes":[{"name":"net/minecraft/Test","methods":[{"name":"run","descriptor":"()V","parameters":[{"index":1,"name":"level"}]}]}]}"#,
-        )
-        .expect("parchment should parse");
-    assert_eq!(parchment.classes[0].methods[0].parameters[0].name, "level");
 }
 
 #[test]
@@ -4486,9 +4472,9 @@ fn write_test_artifact_lockfile(
     artifacts: Vec<ArtifactLockEntry>,
     _dependencies: Vec<DependencyLockEntry>,
 ) {
-
     let mc_path = common_cache.join("minecraft/versions/1.19.2/version.json");
-    let loader_path = common_cache.join("maven/net/minecraftforge/forge/1.19.2-43.4.0/forge-1.19.2-43.4.0-userdev.jar");
+    let loader_path = common_cache
+        .join("maven/net/minecraftforge/forge/1.19.2-43.4.0/forge-1.19.2-43.4.0-userdev.jar");
     fs::create_dir_all(mc_path.parent().expect("mc parent")).expect("mc dir");
     fs::create_dir_all(loader_path.parent().expect("loader parent")).expect("loader dir");
     fs::write(&mc_path, b"{}").expect("mc file");
@@ -4571,8 +4557,11 @@ fn write_test_artifact_lockfile(
     .expect("lockfile should be written");
 }
 
-fn test_artifact_lockfile(lock_artifacts: Vec<v3::ArtifactV3>, mc_hash: ContentHash, loader_hash: ContentHash) -> v4::ArtifactLockfileV4 {
-
+fn test_artifact_lockfile(
+    lock_artifacts: Vec<v3::ArtifactV3>,
+    mc_hash: ContentHash,
+    loader_hash: ContentHash,
+) -> v4::ArtifactLockfileV4 {
     v4::ArtifactLockfileV4 {
         schema_version: 4,
         platform: v3::PlatformV3 {
@@ -4765,10 +4754,7 @@ fn producer_pinned_gradle_direct_invocation_refuses_before_checkout() {
     let checkout = fixture.path().join("checkout");
     let repository = fixture.path().join("repository");
     let mut environment = BTreeMap::new();
-    environment.insert(
-        RECEIPT_KEY.to_owned(),
-        "a".repeat(64),
-    );
+    environment.insert(RECEIPT_KEY.to_owned(), "a".repeat(64));
     let build = SourceBuildProvenance {
         build_system: SourceBuildSystem::GradleWrapper,
         tasks: vec!["jar".to_owned()],
@@ -4806,14 +4792,8 @@ fn verified_gradle_runner_uses_owned_offline_inputs_and_retains_stage() -> eyre:
         b"@echo off\r\necho %* > invocation-args.txt\r\necho %GRADLE_USER_HOME% > invocation-home.txt\r\necho %JAVA_HOME% > invocation-java.txt\r\necho %BUILD_NUMBER% > invocation-build.txt\r\nif defined SFM_PRODUCER_RECEIPT_SHA256 > invocation-receipt.txt echo set\r\nmkdir build\\libs 2>NUL\r\n> build\\libs\\output.jar echo synthetic output\r\n",
     )?;
     let mut environment = BTreeMap::new();
-    environment.insert(
-        RECEIPT_KEY.to_owned(),
-        "a".repeat(64),
-    );
-    environment.insert(
-        EXTERNAL_INPUTS_KEY.to_owned(),
-        "b".repeat(64),
-    );
+    environment.insert(RECEIPT_KEY.to_owned(), "a".repeat(64));
+    environment.insert(EXTERNAL_INPUTS_KEY.to_owned(), "b".repeat(64));
     environment.insert("BUILD_NUMBER".to_owned(), "86".to_owned());
     let build = SourceBuildProvenance {
         build_system: SourceBuildSystem::GradleWrapper,
@@ -4869,14 +4849,8 @@ fn verified_gradle_runner_refuses_unlisted_environment_before_spawn() -> eyre::R
     fs::create_dir(&java_home)?;
     fs::write(&gradle, b"@echo off\r\necho ran > unexpectedly-ran.txt\r\n")?;
     let mut environment = BTreeMap::new();
-    environment.insert(
-        RECEIPT_KEY.to_owned(),
-        "a".repeat(64),
-    );
-    environment.insert(
-        EXTERNAL_INPUTS_KEY.to_owned(),
-        "b".repeat(64),
-    );
+    environment.insert(RECEIPT_KEY.to_owned(), "a".repeat(64));
+    environment.insert(EXTERNAL_INPUTS_KEY.to_owned(), "b".repeat(64));
     environment.insert("GRADLE_USER_HOME".to_owned(), "untrusted".to_owned());
     let build = SourceBuildProvenance {
         build_system: SourceBuildSystem::GradleWrapper,
@@ -5072,7 +5046,10 @@ fn legacy_source_exclusions_keep_existing_file_and_fingerprint_semantics() {
         Some(exclusions),
     );
     assert_eq!(
-        super::read_source_excludes(&context, "gametest").unwrap().len(), 0
+        super::read_source_excludes(&context, "gametest")
+            .unwrap()
+            .len(),
+        0
     );
     assert_eq!(
         super::source_exclusion_fingerprint_path(&context, "gametest").unwrap(),
@@ -5223,12 +5200,7 @@ fn catalog_release_packaging_properties(target: &str) -> BTreeMap<String, String
 fn catalog_release_packaging_fixture_plan(
     target: &str,
     environment: &str,
-) -> eyre::Result<(
-    Fixture,
-    BuildPlan,
-)> {
-    use crate::source_projection::catalog_owned_project::test_fixture::Fixture;
-    use crate::source_projection::native_project_target::NATIVE_DEPENDENCY_PROFILE;
+) -> eyre::Result<(Fixture, BuildPlan)> {
     use crate::source_projection::projection_definition::SUPPORTED_TARGETS;
     let mut fixture = Fixture::new_for_target(target);
     let slot = SUPPORTED_TARGETS
@@ -5305,7 +5277,6 @@ fn catalog_release_packaging_resource_context(plan: &BuildPlan) -> ExecutionCont
 
 #[test]
 fn catalog_release_packaging_rejects_two_sources_for_one_owned_resource() -> eyre::Result<()> {
-    use crate::source_projection::catalog_owned_project::test_fixture::Fixture;
     use crate::source_projection::core_inputs::CORE_ROOT;
     use crate::source_projection::projection_definition::SUPPORTED_TARGETS;
     let mut fixture = Fixture::new_for_target("1.20");
@@ -5648,8 +5619,7 @@ fn runtime_pom_traversal_retains_loader_managed_mods_and_requires_plain_library_
             configuration: configuration.to_owned(),
             bundle: None,
             artifact_treatment: ArtifactTreatmentV3::LoaderManagedMod,
-            data_run_policy:
-                DataRunPolicyV3::Exclude,
+            data_run_policy: DataRunPolicyV3::Exclude,
             notation: "org.appliedenergistics:guideme:21.1.1".to_owned(),
             resolved_notation: "org.appliedenergistics:guideme:21.1.1".to_owned(),
             source: DependencySource::Maven,
@@ -6035,25 +6005,31 @@ fn runtime_launch_input_bounds_and_unresolved_paths_fail_closed() -> eyre::Resul
     let large = plan.cache_dir.join("too-large.jar");
     fs::File::create(&large)?.set_len(1024 * 1024 * 1024 + 1)?;
     let mut captured = BTreeMap::new();
-    drop(super::capture_mutable_launch_input(
+    drop(
+        super::capture_mutable_launch_input(
             &context,
             &session,
             &large,
             &mut captured,
             false,
-            &mut (0, 0)
-        ).unwrap_err());
+            &mut (0, 0),
+        )
+        .unwrap_err(),
+    );
     assert!(captured.is_empty());
     let unpinned = root.join("unbound.jar");
     fs::write(&unpinned, b"not a pinned shared artifact")?;
-    drop(super::capture_mutable_launch_input(
+    drop(
+        super::capture_mutable_launch_input(
             &context,
             &session,
             &unpinned,
             &mut captured,
             false,
-            &mut (0, 0)
-        ).unwrap_err());
+            &mut (0, 0),
+        )
+        .unwrap_err(),
+    );
     let mut args = vec![format!(
         "-Dmissing={}",
         plan.cache_dir.join("missing.jar").display()
@@ -6796,9 +6772,7 @@ fn puppet_preview_fingerprint_tracks_development_rendering_and_rejects_stale_own
         "1.19.2",
         "sfm-toolchain.lock.json",
         "sfm-toolchain.lock.json",
-        projected_test_lock(
-            "1.19.2", 4,
-        ),
+        projected_test_lock("1.19.2", 4),
         false,
     )?;
     let key = Fixture::key(0, "dev");

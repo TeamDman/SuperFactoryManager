@@ -1,6 +1,6 @@
-use std::fs;
 use super::parse_unique_srg_member_mappings;
 use super::read_unique_srg_member_mappings;
+use std::fs;
 
 #[test]
 fn dependency_remap_captured_mapping_matches_legacy_parser_without_rereading_changed_bytes()

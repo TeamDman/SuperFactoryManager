@@ -1,4 +1,3 @@
-use std::iter;
 use super::ArtifactId;
 use super::ArtifactPlan;
 use super::ArtifactProvenance;
@@ -11,6 +10,7 @@ use super::dependency_deobf_producer::DependencyDeobfProducer;
 use crate::artifact_lock::ArtifactLock;
 use crate::artifact_lock::ArtifactLockWaitPolicy;
 use std::fs;
+use std::iter;
 use std::path::Path;
 use std::sync::atomic::AtomicBool;
 use std::sync::atomic::Ordering;

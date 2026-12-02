@@ -1,5 +1,3 @@
-use std::io;
-use std::time::Instant;
 use super::ArtifactProvenance;
 use super::ArtifactSource;
 use super::ContentHash;
@@ -9,12 +7,14 @@ use super::read_artifact_provenance;
 use super::write_artifact_provenance;
 use eyre::Context as _;
 use std::fs;
+use std::io;
 use std::io::Read;
 use std::sync::atomic::AtomicBool;
 use std::sync::atomic::Ordering;
 use std::sync::mpsc;
 use std::thread;
 use std::time::Duration;
+use std::time::Instant;
 use std::time::UNIX_EPOCH;
 
 fn receipt(label: &str, padding: usize) -> ArtifactProvenance {

@@ -1,10 +1,10 @@
 //! Owned data layout for historical `JUnit` filesystem fixtures.
 //! Selected source bytes remain test data, never new product dependencies.
 use super::BuildPlan;
-use crate::jar_build::build_snapshot_receipt::open_read;
 use crate::cancellation::CancellationToken;
 use crate::jar_build::build_snapshot_receipt::checked_descendant;
 use crate::jar_build::build_snapshot_receipt::ensure_owned_directory;
+use crate::jar_build::build_snapshot_receipt::open_read;
 use crate::jar_build::build_snapshot_receipt::read_bounded;
 use crate::jar_build::nfrt_preparation_phase::NfrtPreparationPhase;
 use crate::source_projection;
@@ -105,7 +105,7 @@ impl FixtureObservation {
             );
             for parent in path.ancestors().skip(1) {
                 match fs::symlink_metadata(parent) {
-                    Err(error) if error.kind() == ErrorKind::NotFound => {},
+                    Err(error) if error.kind() == ErrorKind::NotFound => {}
                     result => {
                         result?;
                         checked_directory(parent)?;
@@ -621,8 +621,9 @@ fn verify(
                 "JUnit fixture manifest is not a regular file"
             );
             ensure!(
-                FixtureObservation::read(&super::project_compilation_cache::open_read(entry.path())?)?
-                    == text.as_bytes(),
+                FixtureObservation::read(&super::project_compilation_cache::open_read(
+                    entry.path()
+                )?)? == text.as_bytes(),
                 "JUnit fixture manifest changed"
             );
             saw_manifest = true;
@@ -631,8 +632,9 @@ fn verify(
                 .files
                 .get(&relative)
                 .ok_or_else(|| eyre::eyre!("JUnit fixture contains an unexpected file"))?;
-            let bytes =
-                FixtureObservation::read(&super::project_compilation_cache::open_read(entry.path())?)?;
+            let bytes = FixtureObservation::read(&super::project_compilation_cache::open_read(
+                entry.path(),
+            )?)?;
             ensure!(
                 bytes.len() as u64 == expected.bytes && sha256(&bytes) == expected.sha256,
                 "JUnit fixture output bytes changed"

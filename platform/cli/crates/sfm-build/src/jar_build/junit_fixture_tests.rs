@@ -1,3 +1,4 @@
+use super::*;
 use crate::jar_build::JavaTrustConfig;
 use crate::jar_build::java_trust::JavaTrust;
 use crate::source_projection::catalog_owned_project::test_fixture::Fixture;
@@ -5,7 +6,6 @@ use crate::source_projection::core_release_project_role_fixtures::projected_test
 use crate::source_projection::projection_definitions::CATALOG_PATH;
 use std::env;
 use std::process::Command;
-use super::*;
 
 #[path = "junit_logging_java_tests.rs"]
 mod logging_java_tests;
@@ -252,26 +252,18 @@ fn historical_junit_fixture_refuses_source_and_output_links() -> Result<()> {
     Ok(())
 }
 
-fn source_plan() -> Result<(
-    Fixture,
-    BuildPlan,
-)> {
-    use crate::source_projection::catalog_owned_project::test_fixture::Fixture;
+fn source_plan() -> Result<(Fixture, BuildPlan)> {
     use crate::source_projection::native_project_target::NATIVE_DEPENDENCY_PROFILE;
     let mut fixture = Fixture::new_for_target("1.19.2");
     fixture.set_project_file_for(
         "1.19.2",
         "sfm-toolchain.lock.json",
         "sfm-toolchain.lock.json",
-        projected_test_lock(
-            "1.19.2", 4,
-        ),
+        projected_test_lock("1.19.2", 4),
         false,
     )?;
     let key = "sfm-4.34.0/mc-1.19.2";
-    let catalog = fixture
-        .repository()
-        .join(CATALOG_PATH);
+    let catalog = fixture.repository().join(CATALOG_PATH);
     let before = fs::read_to_string(&catalog)?;
     let old = facet_json::to_string(&Fixture::key(0, "release"))?;
     assert_eq!(before.matches(&old).count(), 1);
@@ -282,8 +274,7 @@ fn source_plan() -> Result<(
     fixture.publish(key);
     let checked = fixture.collect(key)?.check_current()?;
     let mut plan = super::super::tests::minimal_plan_for_paths();
-    plan.identity =
-        super::super::prepare_catalog_identity(checked, NATIVE_DEPENDENCY_PROFILE)?;
+    plan.identity = super::super::prepare_catalog_identity(checked, NATIVE_DEPENDENCY_PROFILE)?;
     plan.minecraft_dir = plan.identity.minecraft_dir();
     plan.cache_dir = fixture.repository().join("separate/owned-cache");
     fs::create_dir_all(&plan.cache_dir)?;
@@ -371,8 +362,8 @@ public class FixturePathProbe {
 "#,
     )?;
     let mut command = Command::new(java);
-    let trust = JavaTrustConfig::from_variables(env::vars_os())
-        .configure_java(&mut command, false, 25)?;
+    let trust =
+        JavaTrustConfig::from_variables(env::vars_os()).configure_java(&mut command, false, 25)?;
     let output = command
         .arg(&probe)
         .arg(fixture.root())

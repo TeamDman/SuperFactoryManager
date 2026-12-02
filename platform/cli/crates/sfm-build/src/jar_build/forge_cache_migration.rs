@@ -3,7 +3,6 @@
 #[path = "forge_cache_migration_tests.rs"]
 mod tests;
 use super::ArtifactLock;
-use std::io;
 use super::NodeState;
 use super::forge_preparation_cache::make_held_directory;
 use super::forge_preparation_cache::managed_remap_receipt;
@@ -26,6 +25,7 @@ use sha2::Sha256;
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 use std::fs;
+use std::io;
 use std::path::Path;
 use std::path::PathBuf;
 use zip::ZipArchive;
@@ -492,7 +492,10 @@ fn find_recorded_remap(
             return Ok(candidate);
         }
     }
-    eyre::bail!("Recorded remap for {notation} is absent from {}", store.display());
+    eyre::bail!(
+        "Recorded remap for {notation} is absent from {}",
+        store.display()
+    );
 }
 
 fn migrate_dependency_remaps(

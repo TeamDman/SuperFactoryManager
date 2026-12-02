@@ -1,10 +1,8 @@
 //! Synthetic Windows pair-store fixtures; no Java, downloads, or SDK products.
 #![cfg(windows)]
 
-use std::path::Component;
 use super::managed_remap_receipt::MissingSeal;
 use super::*;
-use crate::cancellation::CancellationToken;
 use crate::file_identity::file_identity;
 use eyre::Result;
 
@@ -300,7 +298,9 @@ fn remap_equal_pair_outside_project_is_refused_before_the_current_fast_path() ->
     let project = make_directory(&temp.path().join("project"))?;
     let outside = produced_pair(&temp.path().join("outside"))?;
     drop(materialize_outputs(&project, &produced, &outside, &|| Ok(()), PHASE).unwrap_err());
-    drop(restore_completed(&entry, FINGERPRINT, &project, &outside, &|| Ok(()), PHASE).unwrap_err());
+    drop(
+        restore_completed(&entry, FINGERPRINT, &project, &outside, &|| Ok(()), PHASE).unwrap_err(),
+    );
     assert_pair_bytes(&produced, &outside)?;
     assert_eq!(fs::read_dir(project)?.count(), 0);
     Ok(())
@@ -323,7 +323,10 @@ fn remap_traversal_destination_is_refused_even_when_resolved_bytes_equal_the_pai
     );
     let traversal = pair_paths(&traversal_root);
     drop(materialize_outputs(&project, &produced, &traversal, &|| Ok(()), PHASE).unwrap_err());
-    drop(restore_completed(&entry, FINGERPRINT, &project, &traversal, &|| Ok(()), PHASE).unwrap_err());
+    drop(
+        restore_completed(&entry, FINGERPRINT, &project, &traversal, &|| Ok(()), PHASE)
+            .unwrap_err(),
+    );
     assert_pair_bytes(&produced, &outputs)
 }
 
@@ -339,7 +342,10 @@ fn remap_hardlinked_destination_counterpart_is_refused_before_any_pair_write() -
         let alias = temp.path().join("outside-alias.jar");
         fs::hard_link(&outputs[selected].1, &alias)?;
         drop(materialize_outputs(&project, &produced, &outputs, &|| Ok(()), PHASE).unwrap_err());
-        drop(restore_completed(&entry, FINGERPRINT, &project, &outputs, &|| Ok(()), PHASE).unwrap_err());
+        drop(
+            restore_completed(&entry, FINGERPRINT, &project, &outputs, &|| Ok(()), PHASE)
+                .unwrap_err(),
+        );
         assert_eq!(fs::read(alias)?, fs::read(&produced[selected].1)?);
         assert_pair_bytes(&produced, &outputs)?;
     }

@@ -637,8 +637,10 @@ mod selective_tests {
         write(&output_payloads[1].1, b"compiled-consumer")?;
         let key = fixture_dir(&root.path().join("key"))?;
         let entry =
-            forge_preparation_cache::publish_entry(&key, "pair-fixture", &output_payloads, || Ok(()))?
-                .ok_or_else(|| eyre::eyre!("fixture pair publication unavailable"))?;
+            forge_preparation_cache::publish_entry(&key, "pair-fixture", &output_payloads, || {
+                Ok(())
+            })?
+            .ok_or_else(|| eyre::eyre!("fixture pair publication unavailable"))?;
         let project = fixture_dir(&root.path().join("project"))?;
         let destinations = vec![
             ("specialsource.jar", project.join("specialsource.jar")),

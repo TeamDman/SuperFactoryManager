@@ -689,7 +689,9 @@ fn output_paths(
                 ("dev_compile.jar", root.join("classes/dev-compile.jar")),
             ]
         }
-        _ => { eyre::bail!("Unsupported preparation kind"); },
+        _ => {
+            eyre::bail!("Unsupported preparation kind");
+        }
     })
 }
 
@@ -972,8 +974,7 @@ pub(super) fn adopt_legacy_directory(
         );
         let mut selected = destination.join(&name);
         if selected.try_exists()? {
-            selected =
-                destination.join(format!("entry-migrated-{:032x}", rand::random::<u128>()));
+            selected = destination.join(format!("entry-migrated-{:032x}", rand::random::<u128>()));
         }
         fs::rename(&source, &selected)?;
     }
