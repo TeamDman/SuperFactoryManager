@@ -82,7 +82,6 @@ mod test_maven_metadata;
 #[cfg(test)]
 mod test_maven_metadata_tests;
 #[cfg(test)]
-#[path = "../engine_tests.rs"]
 mod tests;
 #[path = "../xml_node.rs"]
 mod xml_node;

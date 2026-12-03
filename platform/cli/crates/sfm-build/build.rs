@@ -44,6 +44,10 @@ fn write_source_manifest(
             let path = directory.join(entry.file_name());
             let rel_path = root.join(&path);
             if entry.file_type()?.is_dir() {
+                // Test modules are outside the release artifact recipe.
+                if path == Path::new("tests") {
+                    continue;
+                }
                 writeln!(cargo, "cargo:rerun-if-changed={}", rel_path.display())?;
                 directories.push(path);
             } else if path.extension() == Some(OsStr::new("rs")) {
