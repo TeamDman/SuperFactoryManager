@@ -71,7 +71,7 @@ mod project_compilation_cache;
 #[path = "../project_compile_identity.rs"]
 mod project_compile_identity;
 mod projection;
-#[path = "../resolve.rs"]
+#[path = "../resolve/mod.rs"]
 mod resolve;
 #[path = "../source_build_checkout.rs"]
 mod source_build_checkout;

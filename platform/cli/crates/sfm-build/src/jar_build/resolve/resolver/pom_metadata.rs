@@ -1,9 +1,11 @@
+use super::super::maven_cache_path::maven_cache_path_for;
 use super::Resolver;
-use super::maven_cache_path_for;
+use crate::jar_build::engine::ArtifactSource;
 use crate::jar_build::engine::MavenCoordinate;
 use crate::jar_build::engine::acquire_artifact_path_read_lock_cancellable;
 use crate::jar_build::engine::maven_metadata_catalog::MavenMetadataCatalog;
 use crate::jar_build::engine::maven_metadata_trace::MavenMetadataTrace;
+use crate::jar_build::engine::maven_pom_model;
 use crate::jar_build::engine::maven_pom_model::validate_coordinate;
 use crate::source_projection;
 use eyre::Context as _;
@@ -17,13 +19,79 @@ use std::path::Component;
 use std::path::Path;
 use zip::ZipArchive;
 use zip::result;
+
+impl Resolver {
+    pub(in crate::jar_build::engine) fn resolve_pom_runtime_dependencies(
+        &self,
+        coordinate: &MavenCoordinate,
+    ) -> eyre::Result<Vec<MavenCoordinate>> {
+        self.pom_runtime_dependencies(coordinate, |pom| self.read_pinned_pom(pom))
+    }
+    pub(in crate::jar_build::engine) fn resolve_pom_runtime_dependencies_export(
+        &self,
+        coordinate: &MavenCoordinate,
+        trace: &mut MavenMetadataTrace,
+    ) -> eyre::Result<Vec<MavenCoordinate>> {
+        self.pom_runtime_dependencies(coordinate, |pom| {
+            self.read_pinned_pom_traced(pom, Some(&mut *trace))
+        })
+    }
+    fn pom_runtime_dependencies(
+        &self,
+        coordinate: &MavenCoordinate,
+        read: impl FnMut(&MavenCoordinate) -> eyre::Result<String>,
+    ) -> eyre::Result<Vec<MavenCoordinate>> {
+        self.cancellation_token.bail_if_cancelled()?;
+        let coordinate_text = coordinate.to_string();
+        if let Some(entry) = self
+            .lockfile
+            .as_ref()
+            .and_then(|lock| {
+                lock.artifacts
+                    .iter()
+                    .find(|entry| entry.coordinate.as_deref() == Some(coordinate_text.as_str()))
+            })
+            .filter(|entry| entry.source == ArtifactSource::SourceBuild)
+        {
+            let path = maven_cache_path_for(&self.cache_dir, coordinate);
+            let _guard = acquire_artifact_path_read_lock_cancellable(
+                self.cache_owner.as_deref(),
+                &path,
+                &self.cancellation_token,
+            )?;
+            let raw = bounded_regular_read(&path, &self.cache_dir, 64 * 1024 * 1024)
+                .wrap_err_with(|| format!("source-built dependency {coordinate} requires its exact cached artifact at {}", path.display()))?;
+            let actual = ContentHash::from_bytes(&raw, entry.hash.algorithm);
+            eyre::ensure!(
+                actual == entry.hash,
+                "source-built dependency {coordinate} hash mismatch: actual {actual}, locked {}",
+                entry.hash
+            );
+            tracing::debug!(target: "sfm_build::jar_build::engine::resolve", coordinate = %coordinate, "Verified locked source-built dependency with empty POM closure");
+            return Ok(Vec::new());
+        }
+
+        if coordinate.group == "curse.maven"
+            || coordinate.classifier.is_some()
+            || coordinate.extension != "jar"
+        {
+            return Ok(Vec::new());
+        }
+
+        maven_pom_model::runtime_dependencies(coordinate, read)
+    }
+}
+
 impl Resolver {
     // POM discovery is deliberately cache-only. Public metadata provisioning is a
     // separate reviewed operation; an offline test never silently fetches parents.
-    pub(super) fn read_pinned_pom(&self, coordinate: &MavenCoordinate) -> eyre::Result<String> {
+    pub(in crate::jar_build::engine::resolve) fn read_pinned_pom(
+        &self,
+        coordinate: &MavenCoordinate,
+    ) -> eyre::Result<String> {
         self.read_pinned_pom_traced(coordinate, None)
     }
-    pub(super) fn read_pinned_pom_traced(
+    pub(in crate::jar_build::engine::resolve) fn read_pinned_pom_traced(
         &self,
         coordinate: &MavenCoordinate,
         mut trace: Option<&mut MavenMetadataTrace>,
@@ -167,7 +235,11 @@ impl Resolver {
         Ok(None)
     }
 }
-pub(super) fn bounded_regular_read(path: &Path, root: &Path, budget: u64) -> eyre::Result<Vec<u8>> {
+pub(in crate::jar_build::engine::resolve) fn bounded_regular_read(
+    path: &Path,
+    root: &Path,
+    budget: u64,
+) -> eyre::Result<Vec<u8>> {
     let relative = path.strip_prefix(root)?;
     let mut current = root.to_path_buf();
     for component in relative.components() {
