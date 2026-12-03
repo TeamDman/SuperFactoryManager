@@ -2,7 +2,6 @@ mod audit_warning_report;
 mod audited_source_file;
 mod branch_source_audit_report;
 mod detected_source_location;
-#[path = "font_render_surface_audit.rs"]
 mod font_render_audit;
 mod problem_emitter_location;
 mod source_audit_command;

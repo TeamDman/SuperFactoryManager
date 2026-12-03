@@ -230,7 +230,7 @@ impl Fixture {
         )?;
         sync_catalog_projection(
             &root,
-            &collected.identity,
+            collected.identity(),
             &collected.artifacts,
             SyncMode::Apply,
         )?;
