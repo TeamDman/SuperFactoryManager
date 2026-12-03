@@ -9,7 +9,17 @@ mod symbol_serve_cli;
 mod symbol_show_definition_cli;
 
 pub use symbol_cli::*;
-pub use symbol_index_cli::*;
+use symbol_index_cli::DependencySymbolQuery;
+pub use symbol_index_cli::SYMBOL_INDEX_STATUS_SCHEMA;
+pub use symbol_index_cli::SymbolIndexArgs;
+pub use symbol_index_cli::SymbolIndexCommand;
+pub use symbol_index_cli::SymbolIndexRefreshArgs;
+pub use symbol_index_cli::SymbolIndexShowArgs;
+pub use symbol_index_cli::SymbolIndexStatusOutput;
+use symbol_index_cli::SymbolQueryIndex;
+use symbol_index_cli::build_query_index;
+use symbol_index_cli::load_definition_at_position_dependencies;
+pub use symbol_index_cli::scenario_dependency_index_inputs;
 pub use symbol_list_cli::*;
 pub use symbol_list_usages_cli::*;
 pub use symbol_move_cli::*;
