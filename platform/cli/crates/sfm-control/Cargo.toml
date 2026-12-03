@@ -15,10 +15,7 @@ autobins = false
 directories-next.workspace = true
 eyre.workspace = true
 facet.workspace = true
-facet-csv.workspace = true
 facet-json.workspace = true
-facet-pretty.workspace = true
-figue.workspace = true
 tokio.workspace = true
 vox.workspace = true
 vox-codegen = { workspace = true, optional = true }

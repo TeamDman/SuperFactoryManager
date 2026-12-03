@@ -1,5 +1,14 @@
 use crate::cancellation::CancellationToken;
 use crate::cli::InvocationHomes;
+use crate::cli::control::ActionArgs;
+use crate::cli::control::ExplorerArgs;
+use crate::cli::control::InstanceArgs;
+use crate::cli::control::InvokeArgs;
+use crate::cli::control::LogsArgs;
+use crate::cli::control::ManagerArgs;
+use crate::cli::control::PacketArgs;
+use crate::cli::control::SpatialArgs;
+use crate::cli::control::TerminalArgs;
 use crate::cli::curseforge::CurseforgeArgs;
 use crate::cli::curseforge::CurseforgeCommand;
 use crate::cli::github::GithubArgs;
@@ -16,16 +25,6 @@ use crate::paths::InvocationDirectory;
 use facet::Facet;
 use figue::FigueBuiltins;
 use figue::{self as args};
-use sfm_control::cli::ActionArgs;
-use sfm_control::cli::Command as ControlCommand;
-use sfm_control::cli::ExplorerArgs;
-use sfm_control::cli::InstanceArgs;
-use sfm_control::cli::InvokeArgs;
-use sfm_control::cli::LogsArgs;
-use sfm_control::cli::ManagerArgs;
-use sfm_control::cli::PacketArgs;
-use sfm_control::cli::SpatialArgs;
-use sfm_control::cli::TerminalArgs;
 use std::path::Path;
 use tokio::runtime::Builder as RuntimeBuilder;
 
@@ -179,15 +178,15 @@ impl Command {
             None
         };
         let result = match self {
-            Command::Instance(args) => invoke_control(ControlCommand::Instance(args)),
-            Command::Explorer(args) => invoke_control(ControlCommand::Explorer(args)),
-            Command::Packet(args) => invoke_control(ControlCommand::Packet(args)),
-            Command::Spatial(args) => invoke_control(ControlCommand::Spatial(args)),
-            Command::Invoke(args) => invoke_control(ControlCommand::Invoke(args)),
-            Command::Action(args) => invoke_control(ControlCommand::Action(args)),
-            Command::Logs(args) => invoke_control(ControlCommand::Logs(args)),
-            Command::Manager(args) => invoke_control(ControlCommand::Manager(args)),
-            Command::Terminal(args) => invoke_control(ControlCommand::Terminal(args)),
+            Command::Instance(args) => invoke_control(args.invoke()),
+            Command::Explorer(args) => invoke_control(args.invoke()),
+            Command::Packet(args) => invoke_control(args.invoke()),
+            Command::Spatial(args) => invoke_control(args.invoke()),
+            Command::Invoke(args) => invoke_control(args.invoke()),
+            Command::Action(args) => invoke_control(args.invoke()),
+            Command::Logs(args) => invoke_control(args.invoke()),
+            Command::Manager(args) => invoke_control(args.invoke()),
+            Command::Terminal(args) => invoke_control(async { args.invoke() }),
             Command::Audit(args) => legacy_output(args.invoke_in(invocation_dir, homes.app_home())),
             Command::Dev(args) => {
                 args.invoke(invocation_dir, homes.app_home(), &cancellation_token)
@@ -277,11 +276,11 @@ fn legacy_output(result: eyre::Result<()>) -> eyre::Result<CliOutput> {
     Ok(CliOutput::none())
 }
 
-fn invoke_control(command: ControlCommand) -> eyre::Result<CliOutput> {
+fn invoke_control(
+    command: impl Future<Output = eyre::Result<CliOutput>>,
+) -> eyre::Result<CliOutput> {
     let runtime = RuntimeBuilder::new_multi_thread().enable_all().build()?;
-    runtime
-        .block_on(sfm_control::invoke_command(command))
-        .map(CliOutput::from_control)
+    runtime.block_on(Box::pin(command))
 }
 
 #[cfg(test)]

@@ -6,6 +6,7 @@ mod cli;
 mod cli_to_args_tests;
 pub mod client;
 pub mod container;
+pub mod control;
 pub mod curseforge;
 pub mod dependency;
 pub mod dev;

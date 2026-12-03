@@ -1,29 +1,22 @@
+mod cli_output_value;
+mod facet_cli_output;
+mod output_format;
+mod silent_cli_output;
+mod structured_json_cli_output;
+
+use cli_output_value::CliOutputValue;
 use core::fmt::Debug;
 use core::fmt::Formatter;
 use core::fmt::Result as FmtResult;
 use eyre::Context as _;
 use facet::Facet;
-use facet_pretty::ColorMode;
-use facet_pretty::PrettyPrinter;
-use sfm_control::output::CliOutput as ControlOutput;
-use sfm_control::output::OutputFormat as ControlFormat;
+use facet_cli_output::FacetCliOutput;
+pub use output_format::OutputFormat;
+use silent_cli_output::SilentCliOutput;
 use std::io::IsTerminal as _;
 use std::io::Write;
 use std::io::stdout as io_stdout;
-
-/// Supported renderings for typed command output.
-#[derive(Facet, Clone, Copy, Debug, Default, PartialEq, Eq)]
-#[facet(rename_all = "kebab-case")]
-#[repr(u8)]
-pub enum OutputFormat {
-    /// Human-readable Facet pretty output.
-    #[default]
-    Text,
-    /// Machine-readable JSON output.
-    Json,
-    /// Machine-readable CSV output.
-    Csv,
-}
+use structured_json_cli_output::StructuredJsonCliOutput;
 
 /// A command result whose presentation is selected once at the CLI boundary.
 pub struct CliOutput {
@@ -40,21 +33,33 @@ impl Debug for CliOutput {
     }
 }
 
-trait CliOutputValue {
-    fn render(&self, format: OutputFormat, stdout_is_terminal: bool) -> eyre::Result<String>;
-}
-
-struct FacetCliOutput<T> {
-    value: T,
-    csv_renderer: Option<fn(&T) -> eyre::Result<String>>,
-}
-
 impl CliOutput {
-    pub(crate) fn from_control(output: ControlOutput) -> Self {
+    /// A streaming command already wrote its complete protocol output.
+    #[must_use]
+    pub fn silent(exit_code: u8) -> Self {
         Self {
-            exit_code: output.exit_code(),
-            value: Some(Box::new(output)),
+            value: Some(Box::new(SilentCliOutput)),
+            exit_code,
         }
+    }
+
+    /// Build one output whose JSON surface is an already-versioned object.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when `json` is not one complete JSON object.
+    pub fn structured_json(json: String, text: String, exit_code: u8) -> eyre::Result<Self> {
+        let trimmed = json.trim();
+        eyre::ensure!(
+            trimmed.starts_with('{') && trimmed.ends_with('}'),
+            "structured command JSON must be an object"
+        );
+        let _: facet_json::RawJson<'_> = facet_json::from_str_borrowed(trimmed)
+            .wrap_err("structured command JSON is malformed")?;
+        Ok(Self {
+            value: Some(Box::new(StructuredJsonCliOutput { json, text })),
+            exit_code,
+        })
     }
 
     /// Return a result for a legacy command that already owns its output.
@@ -188,43 +193,6 @@ impl Default for CliOutput {
     }
 }
 
-impl<T> CliOutputValue for FacetCliOutput<T>
-where
-    T: Facet<'static> + 'static,
-{
-    fn render(&self, format: OutputFormat, stdout_is_terminal: bool) -> eyre::Result<String> {
-        match format {
-            OutputFormat::Text => Ok(PrettyPrinter::new()
-                .with_colors(if stdout_is_terminal {
-                    ColorMode::Always
-                } else {
-                    ColorMode::Never
-                })
-                .format(&self.value)),
-            OutputFormat::Json => facet_json::to_string_pretty(&self.value)
-                .wrap_err("failed to serialize command output as JSON"),
-            OutputFormat::Csv => self.csv_renderer.map_or_else(
-                || {
-                    facet_csv::to_string(&self.value)
-                        .wrap_err("failed to serialize command output as CSV")
-                },
-                |render| render(&self.value),
-            ),
-        }
-    }
-}
-
-impl CliOutputValue for ControlOutput {
-    fn render(&self, format: OutputFormat, stdout_is_terminal: bool) -> eyre::Result<String> {
-        let format = match format {
-            OutputFormat::Text => ControlFormat::Text,
-            OutputFormat::Json => ControlFormat::Json,
-            OutputFormat::Csv => ControlFormat::Csv,
-        };
-        self.render(format, stdout_is_terminal)
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::CliOutput;
@@ -301,5 +269,58 @@ mod tests {
             .expect("mutation CSV rendering")
             .expect("typed mutation output");
         assert!(csv.contains("unsupported,4"));
+    }
+
+    #[test]
+    fn structured_packet_output_has_stable_text_and_direct_json_surfaces() {
+        let json = r#"{"schema":"sfm.packet.list/1","entries":[]}"#;
+        let text = "packet-action: list\nschema: sfm.packet.list/1";
+        let output = CliOutput::structured_json(json.to_owned(), text.to_owned(), 0)
+            .expect("valid structured JSON");
+        assert_eq!(
+            output
+                .render(Some(OutputFormat::Json), false)
+                .expect("JSON")
+                .as_deref(),
+            Some(json)
+        );
+        assert_eq!(
+            output
+                .render(Some(OutputFormat::Text), false)
+                .expect("text")
+                .as_deref(),
+            Some(text)
+        );
+        drop(output.render(Some(OutputFormat::Csv), false).unwrap_err());
+    }
+
+    #[test]
+    fn structured_packet_output_rejects_invalid_json() {
+        let error = CliOutput::structured_json("not-json".to_owned(), "text".to_owned(), 0)
+            .expect_err("structured output requires an object");
+        assert_eq!(
+            error.to_string(),
+            "structured command JSON must be an object"
+        );
+    }
+
+    #[test]
+    fn streaming_output_has_no_pretty_or_csv_footer() {
+        for format in [OutputFormat::Text, OutputFormat::Json, OutputFormat::Csv] {
+            let report = CliOutput::silent(1);
+            assert_eq!(
+                report
+                    .render(Some(format), true)
+                    .expect("silent output")
+                    .as_deref(),
+                Some("")
+            );
+            let mut bytes = Vec::new();
+            report
+                .emit_to(&mut bytes, Some(format), true)
+                .expect("silent output");
+            assert_eq!(bytes.len(), 0);
+        }
+        assert_eq!(CliOutput::silent(1).exit_code(), 1);
     }
 }

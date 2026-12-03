@@ -1,3 +1,4 @@
+pub use crate::instance::DiscoveredInstanceOutput;
 use crate::protocol::CONTROL_PROTOCOL_VERSION;
 use crate::protocol::SfmControlClient;
 use crate::protocol::SfmControlDescribeRequest;
@@ -31,24 +32,6 @@ pub enum InstanceHealth {
     Stale,
     Unreachable,
     Malformed,
-}
-
-#[derive(Clone, Debug, Facet)]
-pub(crate) struct DiscoveredInstanceOutput {
-    pub descriptor_path: String,
-    pub health: InstanceHealth,
-    pub detail: String,
-    pub default_target: bool,
-    pub instance_id: String,
-    pub process_id: u32,
-    pub sfm_version: String,
-    pub minecraft_version: String,
-    pub focused: bool,
-    pub focus_seen: bool,
-    pub last_focus_epoch_millis: i64,
-    pub current_screen: String,
-    pub world_label: String,
-    pub capabilities: Vec<String>,
 }
 
 #[derive(Clone, Debug)]

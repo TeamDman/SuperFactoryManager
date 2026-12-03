@@ -1,17 +1,20 @@
-pub mod cli;
+pub mod action;
 pub mod client;
+mod dimension_resource_location;
 pub mod discovery;
 pub mod explorer;
-pub mod output;
+pub mod instance;
+mod instance_target;
+pub mod invoke;
+#[path = "game_logs/mod.rs"]
+pub mod logs;
+pub mod manager;
+pub mod packet;
 pub mod protocol;
 pub mod spatial;
+mod structured_action;
+mod structured_json_report;
 pub mod terminal_worker;
 
-/// Dispatch a live-game control command on the caller's Tokio runtime.
-///
-/// # Errors
-///
-/// Returns an error when discovery, transport, or command execution fails.
-pub async fn invoke_command(command: cli::Command) -> eyre::Result<output::CliOutput> {
-    command.invoke().await
-}
+pub use instance_target::InstanceTarget;
+pub use structured_json_report::StructuredJsonReport;

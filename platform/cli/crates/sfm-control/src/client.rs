@@ -3,8 +3,6 @@ use crate::discovery::uuid_like_request_id;
 use crate::protocol::CONTROL_PROTOCOL_VERSION;
 use crate::protocol::EXPLORER_CONTROL_CAPABILITY;
 use crate::protocol::SfmControlClient;
-use crate::protocol::SfmControlExplorerIfNoMatch;
-use crate::protocol::SfmControlExplorerOperation;
 use crate::protocol::SfmControlExplorerOperationRequest;
 use crate::protocol::SfmControlExplorerOperationResult;
 use crate::protocol::SfmControlInvokeClientActionRequest;
@@ -18,14 +16,9 @@ use tokio::time::timeout;
 
 const INVOCATION_TIMEOUT: Duration = Duration::from_secs(10);
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) struct ExplorerOperationInput {
-    pub operation: SfmControlExplorerOperation,
-    pub explorer_selector: String,
-    pub canonical_path: String,
-    pub setting_value: String,
-    pub if_no_match: SfmControlExplorerIfNoMatch,
-}
+mod explorer_operation_input;
+
+pub(crate) use explorer_operation_input::ExplorerOperationInput;
 
 pub(crate) async fn invoke_client_action(
     instance: &LiveInstance,
@@ -207,6 +200,8 @@ mod tests {
     use crate::protocol::SfmControlDescribeResult;
     use crate::protocol::SfmControlDispatcher;
     use crate::protocol::SfmControlError;
+    use crate::protocol::SfmControlExplorerIfNoMatch;
+    use crate::protocol::SfmControlExplorerOperation;
     use crate::protocol::SfmControlExplorerOperationStatus;
     use crate::protocol::SfmControlExplorerTargetOutcome;
     use crate::protocol::SfmControlExplorerTargetResult;
