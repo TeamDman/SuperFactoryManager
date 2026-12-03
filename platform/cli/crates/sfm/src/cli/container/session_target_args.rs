@@ -1,6 +1,6 @@
-use crate::container_build::SessionTarget;
 use facet::Facet;
 use figue as args;
+use sfm_container::container_build::SessionTarget;
 use std::path::PathBuf;
 #[derive(Debug, Facet)]
 pub struct SessionTargetArgs {

@@ -1,6 +1,6 @@
 use crate::cli::client::load_client_targets;
-use crate::paths::AppHome;
 use facet::Facet;
+use sfm_core::paths::AppHome;
 use tracing::info;
 use tracing::warn;
 

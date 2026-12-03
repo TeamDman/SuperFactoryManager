@@ -1,6 +1,6 @@
 use super::*;
-use crate::jar_build::MinecraftToolchainEnvironment;
-use crate::jar_build::apply_java4shell_mitigation_to_command;
+use sfm_build::jar_build::MinecraftToolchainEnvironment;
+use sfm_build::jar_build::apply_java4shell_mitigation_to_command;
 use std::ffi::OsString;
 use std::fs;
 use std::iter;
@@ -68,7 +68,7 @@ impl InspectionWorkspaceTestsArgs {
         invocation_dir: &Path,
         host: &MinecraftToolchainEnvironment,
     ) -> Result<CliOutput> {
-        let base = crate::paths::InvocationDirectory::new(invocation_dir)?;
+        let base = sfm_core::paths::InvocationDirectory::new(invocation_dir)?;
         self.projection = base.resolve(&self.projection)?;
         self.native_javac_args = base.resolve(&self.native_javac_args)?;
         self.main_classes = base.resolve(&self.main_classes)?;

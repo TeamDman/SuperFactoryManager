@@ -1,7 +1,7 @@
-use crate::cli::jar::BranchSelector;
-use crate::paths::AppHome;
 use facet::Facet;
 use figue as args;
+use sfm_build::branch_selector::BranchSelector;
+use sfm_core::paths::AppHome;
 
 /// Arguments for launching tracked Prism client instances.
 #[derive(Facet, Debug)]

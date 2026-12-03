@@ -1,10 +1,10 @@
 use super::DependencyArtifactAcceptArgs;
 use super::DependencyArtifactImportArgs;
-use crate::cancellation::CancellationToken;
-use crate::paths::AppHome;
-use crate::paths::CacheHome;
 use facet::Facet;
 use figue as args;
+use sfm_core::cancellation::CancellationToken;
+use sfm_core::paths::AppHome;
+use sfm_core::paths::CacheHome;
 
 #[derive(Facet, Debug)]
 pub struct DependencyArtifactArgs {

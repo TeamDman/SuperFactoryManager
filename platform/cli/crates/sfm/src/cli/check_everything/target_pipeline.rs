@@ -1,7 +1,7 @@
 use super::context_state::ContextState;
-use crate::cancellation::CancellationToken;
-use crate::jar_build::engine::PreparedProjection;
 use eyre::Result;
+use sfm_build::jar_build::engine::PreparedProjection;
+use sfm_core::cancellation::CancellationToken;
 use std::cell::OnceCell;
 
 pub(super) struct TargetPipeline<'a> {

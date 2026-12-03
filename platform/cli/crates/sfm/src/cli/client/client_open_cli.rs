@@ -1,5 +1,5 @@
-use crate::paths::AppHome;
 use facet::Facet;
+use sfm_core::paths::AppHome;
 
 /// Arguments for opening the configured client launcher without launching an instance.
 #[derive(Facet, Debug)]

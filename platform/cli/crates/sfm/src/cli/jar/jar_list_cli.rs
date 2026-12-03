@@ -1,7 +1,7 @@
 use crate::cli::jar::get_jar_dir;
-use crate::paths::AppHome;
-use crate::terminal_output::stdout_line;
 use facet::Facet;
+use sfm_core::paths::AppHome;
+use sfm_core::terminal_output::stdout_line;
 use std::ffi::OsStr;
 
 /// Arguments for listing jars in the configured jar directory.

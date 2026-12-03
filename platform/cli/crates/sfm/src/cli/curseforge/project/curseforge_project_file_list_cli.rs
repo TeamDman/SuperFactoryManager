@@ -2,14 +2,14 @@
 
 use super::super::curseforge_cli::fetch_project_files;
 use super::super::curseforge_cli::resolve_project_id;
-use super::super::read_popular_minecraft_versions;
-use crate::curseforge::CurseforgeApiSecret;
-use crate::curseforge::CurseforgeDiscovery;
-use crate::curseforge::CurseforgeHttpClient;
-use crate::curseforge::CurseforgeProjectFileItem;
-use crate::paths::AppHome;
 use facet::Facet;
 use figue as args;
+use sfm_build::curseforge::CurseforgeApiSecret;
+use sfm_build::curseforge::CurseforgeDiscovery;
+use sfm_build::curseforge::CurseforgeHttpClient;
+use sfm_build::curseforge::CurseforgeProjectFileItem;
+use sfm_build::popular_minecraft_versions::read_popular_minecraft_versions;
+use sfm_core::paths::AppHome;
 use std::fmt::Debug;
 use std::fmt::Formatter;
 use std::fmt::Result as FmtResult;

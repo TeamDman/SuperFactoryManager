@@ -1,8 +1,8 @@
 use super::catalog_release_provider::CatalogReleaseProvider;
 use super::catalog_release_publish_outcome::CatalogReleasePublishOutcome;
 use super::catalog_release_publish_target_report::CatalogReleasePublishTargetReport;
-use crate::source_projection::catalog_release::CatalogReleaseTagPlan;
 use facet::Facet;
+use sfm_build::source_projection::catalog_release::CatalogReleaseTagPlan;
 
 /// Structured report emitted by `sfm source release publish` for both dry-run and live runs.
 #[derive(Debug, Facet)]

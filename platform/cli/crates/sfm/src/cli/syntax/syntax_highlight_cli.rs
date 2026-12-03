@@ -1,12 +1,12 @@
-use crate::cancellation::CancellationToken;
 use crate::cli::output::CliOutput;
-use crate::syntax_highlight::DEFAULT_SYNTAX_HIGHLIGHT_MAX_SOURCE_BYTES;
-use crate::syntax_highlight::DEFAULT_SYNTAX_HIGHLIGHT_MAX_SPANS;
-use crate::syntax_highlight::SyntaxHighlightEngine;
-use crate::syntax_highlight::SyntaxHighlightEngineLimits;
-use crate::syntax_highlight::SyntaxHighlightRequest;
 use facet::Facet;
 use figue::{self as args};
+use sfm_core::cancellation::CancellationToken;
+use sfm_core::syntax_highlight::DEFAULT_SYNTAX_HIGHLIGHT_MAX_SOURCE_BYTES;
+use sfm_core::syntax_highlight::DEFAULT_SYNTAX_HIGHLIGHT_MAX_SPANS;
+use sfm_core::syntax_highlight::SyntaxHighlightEngine;
+use sfm_core::syntax_highlight::SyntaxHighlightEngineLimits;
+use sfm_core::syntax_highlight::SyntaxHighlightRequest;
 use std::io::Read;
 use std::io::stdin;
 

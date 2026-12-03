@@ -1,8 +1,8 @@
-use crate::cli::repo_root::get_legacy_release_repo_root;
-use crate::paths::AppHome;
 use eyre::Result;
 use eyre::WrapErr;
 use eyre::bail;
+use sfm_core::paths::AppHome;
+use sfm_core::repo_root::get_legacy_release_repo_root;
 use std::fs;
 use std::io::ErrorKind;
 use std::path::Path;

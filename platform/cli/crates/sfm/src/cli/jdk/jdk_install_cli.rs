@@ -1,17 +1,17 @@
 //! Install only the exact SDK selected by a checked catalog project.
-use crate::cancellation::CancellationToken;
-use crate::jdk::JdkSource;
-use crate::jdk::host_jbrsdk_platform;
-use crate::jdk::select_jdk_source;
-use crate::jdk_artifact_cache::install_verified_pinned_jbrsdk;
-use crate::jdk_install_control::InstallControl;
-use crate::source_projection::catalog_owned_project::collect_catalog_project;
-use crate::source_projection::checked_path::checked_directory;
-use crate::source_projection::sfm_repo_path::SfmRepoPath;
-use crate::toolchain_lockfile_schema::read_jdk_pins;
 use eyre::ensure;
 use facet::Facet;
 use figue as args;
+use sfm_build::jdk::JdkSource;
+use sfm_build::jdk::host_jbrsdk_platform;
+use sfm_build::jdk::select_jdk_source;
+use sfm_build::jdk_artifact_cache::install_verified_pinned_jbrsdk;
+use sfm_build::jdk_install_control::InstallControl;
+use sfm_core::cancellation::CancellationToken;
+use sfm_lockfile::toolchain_lockfile_schema::read_jdk_pins;
+use sfm_projection::catalog_owned_project::collect_catalog_project;
+use sfm_projection::checked_path::checked_directory;
+use sfm_projection::sfm_repo_path::SfmRepoPath;
 use std::fs::symlink_metadata;
 use std::io::ErrorKind;
 use std::path::Component;

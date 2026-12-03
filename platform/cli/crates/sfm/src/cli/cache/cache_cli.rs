@@ -10,11 +10,11 @@ use super::CacheReportArgs;
 use super::CacheRootArgs;
 use super::CacheVerifyJdkArgs;
 use super::CacheVerifyRemapsArgs;
-use crate::cancellation::CancellationToken;
 use crate::cli::InvocationHomes;
-use crate::paths::InvocationDirectory;
 use facet::Facet;
 use figue as args;
+use sfm_core::cancellation::CancellationToken;
+use sfm_core::paths::InvocationDirectory;
 
 /// Arguments for cache directory commands.
 #[derive(Facet, Debug)]

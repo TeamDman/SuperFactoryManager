@@ -12,7 +12,7 @@ use super::args;
 use super::ensure;
 use super::prepare;
 use super::write_workspace;
-use crate::source_projection::oracle_compare::ComparisonPolicy;
+use sfm_projection::oracle_compare::ComparisonPolicy;
 
 #[derive(Debug, Facet)]
 pub struct InspectionReleaseArgs {
@@ -62,7 +62,7 @@ impl InspectionReleaseArgs {
         cancellation: &CancellationToken,
         invocation_dir: &Path,
     ) -> Result<CliOutput> {
-        let base = crate::paths::InvocationDirectory::new(invocation_dir)?;
+        let base = sfm_core::paths::InvocationDirectory::new(invocation_dir)?;
         self.repo_root = base.resolve(&self.repo_root)?;
         self.output = base.resolve(&self.output)?;
         ensure!(

@@ -1,7 +1,7 @@
-use crate::cancellation::CancellationToken;
-use crate::paths::InvocationDirectory;
 use facet::Facet;
 use figue as args;
+use sfm_core::cancellation::CancellationToken;
+use sfm_core::paths::InvocationDirectory;
 use std::path::PathBuf;
 
 #[derive(Facet, Debug)]
@@ -29,8 +29,8 @@ impl CacheMigrateForgeArgs {
         directory: &InvocationDirectory<'_>,
         cancel: &CancellationToken,
     ) -> eyre::Result<()> {
-        use crate::jar_build::engine::migrate_forge_cache;
-        use crate::terminal_output::stdout_line;
+        use sfm_build::jar_build::engine::migrate_forge_cache;
+        use sfm_core::terminal_output::stdout_line;
         let pinned = self
             .pinned_jdk_home
             .as_deref()

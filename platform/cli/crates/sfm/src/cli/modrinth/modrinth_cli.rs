@@ -4,21 +4,21 @@
 //! https://docs.modrinth.com/api/operations/createversion/
 //! https://modrinth.com/mod/super-factory-manager/versions Project ID - aecUorJQ
 
-use crate::branch_targets::BranchQuery;
-use crate::branch_targets::select_required_minecraft_versions;
-use crate::modrinth::MODRINTH_API_ROOT;
-use crate::modrinth::ModrinthAmendVersionPayload;
-use crate::modrinth::ModrinthCreateVersionPayload;
-use crate::modrinth::ModrinthProjectVersion;
-use crate::modrinth::ModrinthProjectVersionFile;
-use crate::modrinth::ModrinthReleasePlan;
-use crate::modrinth::ModrinthVersionUpload;
-use crate::modrinth::create_version;
-use crate::paths::AppHome;
-use crate::terminal_output::stdout_prompt;
-use crate::worktree::parse_version;
 use eyre::Context;
 use reqwest::blocking::Client;
+use sfm_build::modrinth::MODRINTH_API_ROOT;
+use sfm_build::modrinth::ModrinthAmendVersionPayload;
+use sfm_build::modrinth::ModrinthCreateVersionPayload;
+use sfm_build::modrinth::ModrinthProjectVersion;
+use sfm_build::modrinth::ModrinthProjectVersionFile;
+use sfm_build::modrinth::ModrinthReleasePlan;
+use sfm_build::modrinth::ModrinthVersionUpload;
+use sfm_build::modrinth::create_version;
+use sfm_core::branch_targets::BranchQuery;
+use sfm_core::branch_targets::select_required_minecraft_versions;
+use sfm_core::paths::AppHome;
+use sfm_core::terminal_output::stdout_prompt;
+use sfm_core::worktree::parse_version;
 use sha1::Digest;
 use sha1::Sha1;
 use std::collections::BTreeSet;
@@ -489,8 +489,8 @@ pub(super) fn compute_wrapped_release_changelog(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::modrinth::create_version_with;
     use reqwest::StatusCode;
+    use sfm_build::modrinth::create_version_with;
     use std::fs;
 
     #[test]

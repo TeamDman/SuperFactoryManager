@@ -1,7 +1,7 @@
 use super::GithubReleaseCommand;
-use crate::paths::AppHome;
 use facet::Facet;
 use figue as args;
+use sfm_core::paths::AppHome;
 use std::path::Path;
 
 /// Arguments for GitHub release operations.

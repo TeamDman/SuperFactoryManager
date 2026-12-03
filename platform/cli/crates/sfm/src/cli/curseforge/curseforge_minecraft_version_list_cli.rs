@@ -1,15 +1,15 @@
 #![allow(clippy::doc_markdown)]
 
 use super::curseforge_cli::fetch_game_versions;
-use crate::branch_targets::select_required_minecraft_versions;
-use crate::cli::jar::BranchSelector;
-use crate::curseforge::CurseforgeApiSecret;
-use crate::curseforge::CurseforgeHttpClient;
-use crate::curseforge::CurseforgeVersionRow;
-use crate::paths::AppHome;
-use crate::worktree::parse_version;
 use facet::Facet;
 use figue as args;
+use sfm_build::branch_selector::BranchSelector;
+use sfm_build::curseforge::CurseforgeApiSecret;
+use sfm_build::curseforge::CurseforgeHttpClient;
+use sfm_build::curseforge::CurseforgeVersionRow;
+use sfm_core::branch_targets::select_required_minecraft_versions;
+use sfm_core::paths::AppHome;
+use sfm_core::worktree::parse_version;
 use std::fmt::Debug;
 use std::fmt::Formatter;
 use std::fmt::Result as FmtResult;

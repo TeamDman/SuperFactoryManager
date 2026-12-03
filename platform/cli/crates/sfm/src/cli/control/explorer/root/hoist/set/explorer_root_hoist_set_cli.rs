@@ -1,10 +1,10 @@
-use super::ExplorerRootHoistMode;
 use crate::cli::control::TargetArgs;
 use crate::cli::control::explorer::explorer_operation::invoke_explorer_command;
 use crate::cli::output::CliOutput;
 use facet::Facet;
 use figue as args;
 use sfm_control::explorer::ExplorerOperation;
+use sfm_control::explorer::ExplorerRootHoistMode;
 
 #[derive(Debug, Facet)]
 pub struct ExplorerRootHoistSetArgs {

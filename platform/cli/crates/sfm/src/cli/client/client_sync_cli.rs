@@ -1,10 +1,10 @@
-use crate::cli::jar::BranchSelector;
-use crate::jar_build::MinecraftToolchainEnvironment;
-use crate::paths::AppHome;
-use crate::paths::CacheHome;
-use crate::prism::PrismLoaderSelection;
 use facet::Facet;
 use figue as args;
+use sfm_build::branch_selector::BranchSelector;
+use sfm_build::jar_build::MinecraftToolchainEnvironment;
+use sfm_build::prism::PrismLoaderSelection;
+use sfm_core::paths::AppHome;
+use sfm_core::paths::CacheHome;
 use std::path::PathBuf;
 
 /// Arguments for synchronizing Prism Launcher SFM verification instances.

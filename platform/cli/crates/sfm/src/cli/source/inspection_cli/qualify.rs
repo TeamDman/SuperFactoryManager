@@ -1,6 +1,6 @@
 use super::*;
-use crate::jar_build::MinecraftToolchainEnvironment;
-use crate::jar_build::apply_java4shell_mitigation_to_command;
+use sfm_build::jar_build::MinecraftToolchainEnvironment;
+use sfm_build::jar_build::apply_java4shell_mitigation_to_command;
 use std::ffi::OsStr;
 use std::fs;
 use std::iter;
@@ -156,7 +156,7 @@ impl InspectionQualifyArgs {
         invocation_dir: &Path,
         host: &MinecraftToolchainEnvironment,
     ) -> Result<CliOutput> {
-        let base = crate::paths::InvocationDirectory::new(invocation_dir)?;
+        let base = sfm_core::paths::InvocationDirectory::new(invocation_dir)?;
         self.java_home = base.resolve(&self.java_home)?;
         self.projection = self
             .projection

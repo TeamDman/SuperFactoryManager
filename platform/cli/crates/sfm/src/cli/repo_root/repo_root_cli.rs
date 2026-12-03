@@ -2,12 +2,11 @@ use super::RepoRootOpenArgs;
 use super::RepoRootSetArgs;
 use super::RepoRootShowArgs;
 use super::RepoRootUnsetArgs;
-use crate::paths::AppHome;
-use crate::paths::InvocationDirectory;
 use facet::Facet;
 use figue as args;
+use sfm_core::paths::AppHome;
+use sfm_core::paths::InvocationDirectory;
 pub(super) use sfm_core::repo_root::REPO_ROOT_FILE;
-pub use sfm_core::repo_root::get_repo_root;
 
 /// Arguments for repo root commands.
 #[derive(Facet, Debug)]

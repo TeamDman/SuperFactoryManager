@@ -1,6 +1,7 @@
-use crate::paths::AppHome;
-use crate::terminal_output::stdout_line;
 use facet::Facet;
+use sfm_core::paths::AppHome;
+use sfm_core::repo_root::get_repo_root;
+use sfm_core::terminal_output::stdout_line;
 
 /// Arguments for showing the configured repo root.
 #[derive(Facet, Debug)]
@@ -11,7 +12,7 @@ impl RepoRootShowArgs {
     ///
     /// Returns an error if the repo root cannot be read or stdout cannot be written.
     pub fn invoke(self, app_home: &AppHome) -> eyre::Result<()> {
-        let path = super::get_repo_root(app_home)?;
+        let path = get_repo_root(app_home)?;
         stdout_line(path.display())
     }
 }

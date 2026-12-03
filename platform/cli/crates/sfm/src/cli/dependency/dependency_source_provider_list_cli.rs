@@ -1,11 +1,11 @@
 use super::DependencySourceSelectionArgs;
 use super::dependency_source_workspace::DependencySourceWorkspace;
-use crate::cancellation::CancellationToken;
-use crate::paths::AppHome;
-use crate::paths::CacheHome;
-use crate::terminal_output::stdout_line;
 use facet::Facet;
 use figue as args;
+use sfm_core::cancellation::CancellationToken;
+use sfm_core::paths::AppHome;
+use sfm_core::paths::CacheHome;
+use sfm_core::terminal_output::stdout_line;
 
 #[derive(Facet, Debug)]
 pub struct DependencySourceProviderListArgs {

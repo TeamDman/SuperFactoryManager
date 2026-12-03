@@ -1,12 +1,12 @@
 use super::super::logging_init::configured_subscriber;
 use super::*;
-use crate::cancellation::install_ctrlc_handler;
 use crate::cli::Cli;
 use crate::cli::InvocationHomes;
 use crate::logging::init_logging;
-use crate::paths::AppHome;
-use crate::paths::CacheHome;
-use crate::paths::InvocationDirectory;
+use sfm_core::cancellation::install_ctrlc_handler;
+use sfm_core::paths::AppHome;
+use sfm_core::paths::CacheHome;
+use sfm_core::paths::InvocationDirectory;
 use std::collections::BTreeMap;
 use std::env;
 use std::io;

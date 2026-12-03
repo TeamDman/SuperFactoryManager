@@ -1,10 +1,10 @@
-use crate::cancellation::CancellationToken;
-use crate::source_projection::provenance::sha256;
-use crate::source_projection::sync::MANIFEST_FILE;
-use crate::terminal_output::stdout_line;
 use eyre::Result;
 use eyre::WrapErr;
 use eyre::ensure;
+use sfm_core::cancellation::CancellationToken;
+use sfm_core::terminal_output::stdout_line;
+use sfm_projection::provenance::sha256;
+use sfm_projection::sync::MANIFEST_FILE;
 use std::fs;
 use std::path::Path;
 use std::path::PathBuf;

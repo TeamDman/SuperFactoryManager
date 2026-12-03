@@ -2,10 +2,10 @@ use crate::cli::Cli;
 use crate::cli::Command;
 use crate::cli::audit::AuditArgs;
 use crate::cli::global_args::GlobalArgs;
-use crate::cli::jar::BranchSelector;
-use crate::source_audit::SourceLanguage;
-use crate::source_audit::SourceLineLimit;
 use figue::ToArgs;
+use sfm_build::branch_selector::BranchSelector;
+use sfm_projection::source_audit::SourceLanguage;
+use sfm_projection::source_audit::SourceLineLimit;
 use std::ffi::OsString;
 
 fn args_to_strings(args: Vec<OsString>) -> Vec<String> {

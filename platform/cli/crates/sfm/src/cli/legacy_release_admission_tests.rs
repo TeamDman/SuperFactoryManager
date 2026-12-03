@@ -1,11 +1,11 @@
 use super::Cli;
 use super::InvocationHomes;
 use super::legacy_release_admission::LegacyReleaseAdmission;
-use crate::cancellation::CancellationToken;
-use crate::paths::AppHome;
-use crate::paths::CacheHome;
-use crate::paths::InvocationDirectory;
 use eyre::Result;
+use sfm_core::cancellation::CancellationToken;
+use sfm_core::paths::AppHome;
+use sfm_core::paths::CacheHome;
+use sfm_core::paths::InvocationDirectory;
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;

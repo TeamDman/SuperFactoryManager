@@ -1,12 +1,12 @@
-use crate::cancellation::CancellationToken;
 use crate::cli::output::CliOutput;
-use crate::source_projection::catalog_release::CatalogReleasePlan;
-use crate::source_projection::catalog_release::CatalogReleaseRequest;
-use crate::source_projection::catalog_release::CatalogReleaseVersion;
 use eyre::Result;
 use eyre::WrapErr;
 use facet::Facet;
 use figue as args;
+use sfm_build::source_projection::catalog_release::CatalogReleasePlan;
+use sfm_build::source_projection::catalog_release::CatalogReleaseRequest;
+use sfm_build::source_projection::catalog_release::CatalogReleaseVersion;
+use sfm_core::cancellation::CancellationToken;
 use std::path::Path;
 use std::path::PathBuf;
 

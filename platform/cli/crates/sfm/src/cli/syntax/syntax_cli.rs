@@ -1,10 +1,10 @@
 use super::SyntaxAuditArgs;
 use super::SyntaxHighlightArgs;
 use super::SyntaxServeArgs;
-use crate::cancellation::CancellationToken;
 use crate::cli::output::CliOutput;
 use facet::Facet;
 use figue::{self as args};
+use sfm_core::cancellation::CancellationToken;
 use std::path::Path;
 
 #[derive(Facet, Debug)]

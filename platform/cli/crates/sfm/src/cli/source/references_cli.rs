@@ -1,11 +1,11 @@
-use crate::cancellation::CancellationToken;
 use crate::cli::output::CliOutput;
-use crate::source_comparison;
-use crate::source_comparison::file_reference_query::FileReferenceQuery;
-use crate::source_comparison::input::ComparisonInput;
-use crate::source_projection::checked_path::validate_relative_path;
 use facet::Facet;
 use figue::{self as args};
+use sfm_core::cancellation::CancellationToken;
+use sfm_projection::checked_path::validate_relative_path;
+use sfm_release_review::source_comparison;
+use sfm_release_review::source_comparison::file_reference_query::FileReferenceQuery;
+use sfm_release_review::source_comparison::input::ComparisonInput;
 use std::fs::File;
 use std::io::Read as _;
 use std::path::PathBuf;

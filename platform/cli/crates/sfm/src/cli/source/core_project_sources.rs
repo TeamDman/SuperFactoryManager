@@ -2,20 +2,20 @@
 use super::CoreProjectCompileArgs;
 use super::CoreProjectSelectionArgs;
 use super::admit_named_project;
-use crate::cancellation::CancellationToken;
 use crate::cli::InvocationHomes;
 use crate::cli::output::CliOutput;
-use crate::jar_build::NamedCompileOptions;
-use crate::jar_build::SourceOutputLayout;
-use crate::jar_build::engine::invoke_named_source_outputs;
-use crate::jar_build::engine::preflight_named_source_output_target;
-use crate::jar_build::engine::validate_named_source_output_project;
-use crate::source_projection::core_catalog::CoreCatalog;
-use crate::source_projection::projection_environment::ProjectionEnvironment;
 use eyre::Result;
 use eyre::ensure;
 use facet::Facet;
 use figue as args;
+use sfm_build::jar_build::NamedCompileOptions;
+use sfm_build::jar_build::SourceOutputLayout;
+use sfm_build::jar_build::engine::invoke_named_source_outputs;
+use sfm_build::jar_build::engine::preflight_named_source_output_target;
+use sfm_build::jar_build::engine::validate_named_source_output_project;
+use sfm_core::cancellation::CancellationToken;
+use sfm_projection::core_catalog::CoreCatalog;
+use sfm_projection::projection_environment::ProjectionEnvironment;
 use std::path::Path;
 use std::path::PathBuf;
 

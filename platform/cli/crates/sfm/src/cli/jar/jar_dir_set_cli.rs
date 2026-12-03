@@ -1,7 +1,7 @@
-use crate::paths::AppHome;
-use crate::paths::InvocationDirectory;
 use facet::Facet;
 use figue as args;
+use sfm_core::paths::AppHome;
+use sfm_core::paths::InvocationDirectory;
 use std::path::Path;
 use std::path::PathBuf;
 

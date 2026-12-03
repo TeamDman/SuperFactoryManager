@@ -1,18 +1,18 @@
-use crate::cancellation::CancellationToken;
 use crate::cli::InvocationHomes;
 use crate::cli::jar::JarBuildOptionsArgs;
-use crate::jar_build::ClientAutomationTooling;
-use crate::jar_build::ClientRunOptions;
-use crate::jar_build::ClientTitleScreen;
-use crate::jar_build::GamePuppetKeepOpen;
-use crate::jar_build::GamePuppetPreviewOptions;
-use crate::jar_build::RunAction;
-use crate::jar_build::RunCommand;
-use crate::jar_build::RunRequest;
-use crate::jar_build::RuntimeLaunchOptions;
-use crate::paths::InvocationDirectory;
 use facet::Facet;
 use figue as args;
+use sfm_build::jar_build::ClientAutomationTooling;
+use sfm_build::jar_build::ClientRunOptions;
+use sfm_build::jar_build::ClientTitleScreen;
+use sfm_build::jar_build::GamePuppetKeepOpen;
+use sfm_build::jar_build::GamePuppetPreviewOptions;
+use sfm_build::jar_build::RunAction;
+use sfm_build::jar_build::RunCommand;
+use sfm_build::jar_build::RunRequest;
+use sfm_build::jar_build::RuntimeLaunchOptions;
+use sfm_core::cancellation::CancellationToken;
+use sfm_core::paths::InvocationDirectory;
 use std::fs::canonicalize;
 use std::path::Path;
 use std::path::PathBuf;
@@ -324,7 +324,7 @@ fn resolve_hotswap_port(enabled: bool, port: Option<u16>) -> eyre::Result<Option
 mod inspection_launch_tests {
     use super::resolve_inspection_file;
     use super::validate_inspection_launch;
-    use crate::paths::InvocationDirectory;
+    use sfm_core::paths::InvocationDirectory;
     use std::fs;
     use std::path::Path;
 

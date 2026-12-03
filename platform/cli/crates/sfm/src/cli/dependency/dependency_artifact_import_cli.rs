@@ -1,32 +1,32 @@
 //! Manual admission of an exact, already locked source-built artifact.
-use crate::artifact_lock::ArtifactLock;
-use crate::cancellation::CancellationToken;
-use crate::dependency_inventory::DependencyInventory;
-use crate::jar_build::engine::select_project_source_cache_with_home;
-use crate::jar_build::source_build_generation;
-use crate::jar_build::source_build_receipt;
-use crate::paths::CacheHome;
-use crate::paths::InvocationDirectory;
-use crate::payload_fetcher::write_payload_atomically;
-use crate::source_projection::catalog_owned_project::CatalogOwnedProject;
-use crate::source_projection::catalog_owned_project::collect_catalog_project;
-use crate::source_projection::context::ProjectionContext;
-use crate::source_projection::core_catalog::CoreCatalog;
-use crate::source_projection::projection_environment::ProjectionEnvironment;
-use crate::source_projection::render_java_source;
-use crate::source_projection::sfm_repo_path::SfmRepoPath;
-use crate::terminal_output::stdout_line;
-use crate::toolchain_lockfile_schema::parse_document;
-use crate::toolchain_lockfile_schema::version::v3::ArtifactProvenanceV3;
-use crate::toolchain_lockfile_schema::version::v3::ArtifactV3;
-use crate::toolchain_lockfile_schema::version::v3::DependencyComponentV3;
-use crate::toolchain_lockfile_schema::version::v3::DependencyV3;
-use crate::toolchain_lockfile_write::write_lockfile_atomically;
 use eyre::Context;
 use eyre::ensure;
 use facet::Facet;
 use figue as args;
+use sfm_build::dependency_inventory::DependencyInventory;
+use sfm_build::jar_build::engine::select_project_source_cache_with_home;
+use sfm_build::jar_build::source_build_generation;
+use sfm_build::jar_build::source_build_receipt;
+use sfm_core::artifact_lock::ArtifactLock;
+use sfm_core::cancellation::CancellationToken;
 use sfm_core::hash::ContentHash;
+use sfm_core::paths::CacheHome;
+use sfm_core::paths::InvocationDirectory;
+use sfm_core::payload_fetcher::write_payload_atomically;
+use sfm_core::terminal_output::stdout_line;
+use sfm_lockfile::toolchain_lockfile_schema::parse_document;
+use sfm_lockfile::toolchain_lockfile_schema::version::v3::ArtifactProvenanceV3;
+use sfm_lockfile::toolchain_lockfile_schema::version::v3::ArtifactV3;
+use sfm_lockfile::toolchain_lockfile_schema::version::v3::DependencyComponentV3;
+use sfm_lockfile::toolchain_lockfile_schema::version::v3::DependencyV3;
+use sfm_lockfile::toolchain_lockfile_write::write_lockfile_atomically;
+use sfm_projection::catalog_owned_project::CatalogOwnedProject;
+use sfm_projection::catalog_owned_project::collect_catalog_project;
+use sfm_projection::context::ProjectionContext;
+use sfm_projection::core_catalog::CoreCatalog;
+use sfm_projection::projection_environment::ProjectionEnvironment;
+use sfm_projection::render_java_source;
+use sfm_projection::sfm_repo_path::SfmRepoPath;
 use sha2::Digest as _;
 use std::fs;
 use std::path::Component;
@@ -629,10 +629,10 @@ fn sha256(bytes: &[u8]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::branch_targets::BranchName;
-    use crate::branch_targets::WorktreePath;
-    use crate::branch_targets::WorktreeTarget;
-    use crate::toolchain_lockfile_schema::read_current;
+    use sfm_core::branch_targets::BranchName;
+    use sfm_core::branch_targets::WorktreePath;
+    use sfm_core::branch_targets::WorktreeTarget;
+    use sfm_lockfile::toolchain_lockfile_schema::read_current;
 
     fn fixture() -> (
         tempfile::TempDir,

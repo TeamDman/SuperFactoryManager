@@ -5,12 +5,12 @@ use super::DependencySourceProviderArgs;
 use super::DependencySourceSearchArgs;
 use super::DependencySourceSelectionArgs;
 use super::dependency_source_workspace::DependencySourceWorkspace;
-use crate::cancellation::CancellationToken;
 use crate::cli::InvocationHomes;
-use crate::jar_build::engine::select_branch_source_cache_with_home;
-use crate::jar_build::engine::select_project_source_cache_with_home;
 use facet::Facet;
 use figue as args;
+use sfm_build::jar_build::engine::select_branch_source_cache_with_home;
+use sfm_build::jar_build::engine::select_project_source_cache_with_home;
+use sfm_core::cancellation::CancellationToken;
 use std::path::Path;
 use std::path::PathBuf;
 

@@ -10,12 +10,12 @@ use super::projection_catalog_cli::SourceShowArgs;
 use super::release_report_cli::ReleaseReportArgs;
 use super::simplify_cli::SimplifyArgs;
 use super::source_trace_cli::SourceTraceArgs;
-use crate::cancellation::CancellationToken;
 use crate::cli::InvocationHomes;
 use crate::cli::output::CliOutput;
 use eyre::Result;
 use facet::Facet;
 use figue::{self as args};
+use sfm_core::cancellation::CancellationToken;
 use std::path::Path;
 
 #[derive(Debug, Facet)]

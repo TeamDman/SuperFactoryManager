@@ -6,14 +6,14 @@ use super::DependencyRefreshArgs;
 use super::DependencyRemoveArgs;
 use super::DependencyShowArgs;
 use super::DependencySourceArgs;
-use crate::cancellation::CancellationToken;
 use crate::cli::InvocationHomes;
-use crate::cli::jar::BranchSelector;
-use crate::jar_build::engine::select_branch_source_cache_with_home;
-use crate::paths::CacheHome;
-use crate::paths::InvocationDirectory;
 use facet::Facet;
 use figue as args;
+use sfm_build::branch_selector::BranchSelector;
+use sfm_build::jar_build::engine::select_branch_source_cache_with_home;
+use sfm_core::cancellation::CancellationToken;
+use sfm_core::paths::CacheHome;
+use sfm_core::paths::InvocationDirectory;
 use std::path::Path;
 
 #[derive(Facet, Debug)]

@@ -1,15 +1,15 @@
 //! Explicit expensive audit of every managed dependency remap entry.
 
 use super::cache_report_cli::checked_existing_root;
-#[cfg(windows)]
-use crate::jar_build::engine::audit_managed_remaps;
-use crate::jar_build::engine::resolve_native_cache_path;
-use crate::paths::CacheHome;
-use crate::source_projection::sfm_repo_path::SfmRepoPath;
-use crate::terminal_output::stdout_line;
 use eyre::ensure;
 use facet::Facet;
 use figue as args;
+#[cfg(windows)]
+use sfm_build::jar_build::engine::audit_managed_remaps;
+use sfm_build::jar_build::engine::resolve_native_cache_path;
+use sfm_core::paths::CacheHome;
+use sfm_core::terminal_output::stdout_line;
+use sfm_projection::sfm_repo_path::SfmRepoPath;
 use std::path::PathBuf;
 
 #[derive(Facet, Debug)]

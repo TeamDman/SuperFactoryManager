@@ -3,10 +3,10 @@ use super::RunCompileArgs;
 use super::RunDataArgs;
 use super::RunHotswapArgs;
 use super::RunServerArgs;
-use crate::cancellation::CancellationToken;
 use crate::cli::InvocationHomes;
 use facet::Facet;
 use figue as args;
+use sfm_core::cancellation::CancellationToken;
 use std::path::Path;
 
 /// Arguments for clean-slate build-backed run commands.

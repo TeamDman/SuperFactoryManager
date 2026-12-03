@@ -1,9 +1,9 @@
-use crate::cancellation::CancellationToken;
-use crate::jar_build::DependencyCacheKind;
-use crate::paths::InvocationDirectory;
 use eyre::Result;
 use facet::Facet;
 use figue as args;
+use sfm_build::jar_build::DependencyCacheKind;
+use sfm_core::cancellation::CancellationToken;
+use sfm_core::paths::InvocationDirectory;
 use std::path::PathBuf;
 use std::slice::from_ref;
 
@@ -27,12 +27,12 @@ impl CacheDoctorArgs {
         invocation_dir: &InvocationDirectory<'_>,
         cancel: &CancellationToken,
     ) -> Result<()> {
-        use crate::jar_build::doctor_neoform_cache;
-        #[cfg(windows)]
-        use crate::jar_build::engine::audit_forge_cache;
-        use crate::source_projection::checked_path::checked_directory;
-        use crate::terminal_output::stdout_line;
         use eyre::ensure;
+        use sfm_build::jar_build::doctor_neoform_cache;
+        #[cfg(windows)]
+        use sfm_build::jar_build::engine::audit_forge_cache;
+        use sfm_core::terminal_output::stdout_line;
+        use sfm_projection::checked_path::checked_directory;
 
         ensure!(
             self.key.is_none() || self.kind.is_some(),
@@ -64,7 +64,7 @@ impl CacheDoctorArgs {
             }
             #[cfg(not(windows))]
             {
-                use crate::jar_build::engine::doctor_linux_forge_cache;
+                use sfm_build::jar_build::engine::doctor_linux_forge_cache;
                 let verified = doctor_linux_forge_cache(&root, kind, self.key.as_deref(), cancel)?;
                 ensure!(
                     self.key.is_none() || !verified.is_empty(),

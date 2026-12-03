@@ -1,10 +1,10 @@
-use crate::cancellation::CancellationToken;
 use crate::cli::output::CliOutput;
-use crate::jar_build::engine::junit_inputs::preflight;
-use crate::paths::CacheHome;
-use crate::source_projection::sfm_repo_path::SfmRepoPath;
 use facet::Facet;
 use figue as args;
+use sfm_build::jar_build::engine::junit_inputs::preflight;
+use sfm_core::cancellation::CancellationToken;
+use sfm_core::paths::CacheHome;
+use sfm_projection::sfm_repo_path::SfmRepoPath;
 use std::path::Path;
 use std::path::PathBuf;
 

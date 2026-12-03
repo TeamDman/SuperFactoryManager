@@ -1,6 +1,6 @@
-use crate::source_projection::catalog_project_metadata::CatalogProjectMetadata;
-use crate::source_projection::core_catalog::CoreCatalog;
 use eyre::Result;
+use sfm_projection::catalog_project_metadata::CatalogProjectMetadata;
+use sfm_projection::core_catalog::CoreCatalog;
 use std::sync::Arc;
 use std::sync::OnceLock;
 

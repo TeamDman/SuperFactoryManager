@@ -1,7 +1,7 @@
 use super::ModrinthReleaseArgs;
-use crate::paths::AppHome;
 use facet::Facet;
 use figue as args;
+use sfm_core::paths::AppHome;
 use std::ffi::OsString;
 
 /// Arguments for Modrinth release-related commands.
@@ -57,7 +57,7 @@ impl ModrinthCommand {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::cli::jar::BranchSelector;
+    use sfm_build::branch_selector::BranchSelector;
 
     fn publication(token: Option<String>) -> ModrinthArgs {
         ModrinthArgs {

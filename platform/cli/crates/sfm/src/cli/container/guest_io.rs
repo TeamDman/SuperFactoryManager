@@ -1,9 +1,9 @@
 use crate::cli::jar::JarBuildOptionsArgs;
-use crate::jar_build::ErrorAction;
 use eyre::Result;
 use eyre::ensure;
 use eyre::eyre;
 use facet::Facet;
+use sfm_build::jar_build::ErrorAction;
 use std::fs::File;
 use std::fs::{self};
 use std::io::Read;

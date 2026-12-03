@@ -1,14 +1,14 @@
 use super::DependencySourceSelectionArgs;
 use super::dependency_source_workspace::DependencySourceWorkspace;
-use crate::branch_targets::WorktreeTarget;
-use crate::branch_targets::discover_worktree_targets;
-use crate::dependency_inventory::DependencyInventory;
-use crate::paths::AppHome;
-use crate::paths::CacheHome;
-use crate::terminal_output::stdout_line;
-use crate::toolchain_lockfile_schema::version::v3::SourceProviderV3;
 use facet::Facet;
 use figue as args;
+use sfm_build::dependency_inventory::DependencyInventory;
+use sfm_core::branch_targets::WorktreeTarget;
+use sfm_core::branch_targets::discover_worktree_targets;
+use sfm_core::paths::AppHome;
+use sfm_core::paths::CacheHome;
+use sfm_core::terminal_output::stdout_line;
+use sfm_lockfile::toolchain_lockfile_schema::version::v3::SourceProviderV3;
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::Path;
@@ -343,12 +343,12 @@ const fn status_label(present: bool) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::branch_targets::BranchName;
-    use crate::branch_targets::WorktreePath;
-    use crate::toolchain_lockfile_schema::read_current;
-    use crate::toolchain_lockfile_schema::version::v3::GitSourceDeclarationV3;
-    use crate::toolchain_lockfile_schema::version::v3::GitSourceDerivedChecksV3;
-    use crate::toolchain_lockfile_schema::version::v3::GitSourceProviderV3;
+    use sfm_core::branch_targets::BranchName;
+    use sfm_core::branch_targets::WorktreePath;
+    use sfm_lockfile::toolchain_lockfile_schema::read_current;
+    use sfm_lockfile::toolchain_lockfile_schema::version::v3::GitSourceDeclarationV3;
+    use sfm_lockfile::toolchain_lockfile_schema::version::v3::GitSourceDerivedChecksV3;
+    use sfm_lockfile::toolchain_lockfile_schema::version::v3::GitSourceProviderV3;
 
     #[test]
     fn cleanup_audits_candidates_without_establishing_global_orphans() {

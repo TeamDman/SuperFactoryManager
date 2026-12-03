@@ -1,9 +1,9 @@
 #![allow(clippy::doc_markdown)]
 
 use super::CurseforgeMinecraftVersionArgs;
-use crate::paths::AppHome;
 use facet::Facet;
 use figue as args;
+use sfm_core::paths::AppHome;
 
 /// Arguments for CurseForge Minecraft metadata operations.
 #[derive(Facet, Debug)]

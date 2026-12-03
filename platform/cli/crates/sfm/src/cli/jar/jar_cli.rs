@@ -8,10 +8,10 @@ use super::JarListArgs;
 use super::JarPlanArgs;
 use super::JarUpdateClientsArgs;
 use super::JarUpdateServersArgs;
-use crate::cancellation::CancellationToken;
 use crate::cli::InvocationHomes;
 use facet::Facet;
 use figue as args;
+use sfm_core::cancellation::CancellationToken;
 use std::path::Path;
 
 /// Arguments for jar directory and release artifact commands.

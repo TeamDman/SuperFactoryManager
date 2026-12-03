@@ -1,7 +1,7 @@
-use crate::paths::AppHome;
-use crate::terminal_output::stdout_line;
 use eyre::Context;
 use facet::Facet;
+use sfm_core::paths::AppHome;
+use sfm_core::terminal_output::stdout_line;
 use std::fs::remove_file;
 use tracing::info;
 

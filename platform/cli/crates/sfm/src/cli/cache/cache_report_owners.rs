@@ -1,11 +1,11 @@
 use super::ExpectedPaths;
 use super::expected_paths;
 use super::unavailable_lock_reason;
-use crate::branch_targets::WorktreeTarget;
-use crate::dependency_inventory::DependencyInventory;
-use crate::paths::CacheHome;
-use crate::source_projection::core_catalog::CoreCatalog;
-use crate::worktree::get_worktrees;
+use sfm_build::dependency_inventory::DependencyInventory;
+use sfm_core::branch_targets::WorktreeTarget;
+use sfm_core::paths::CacheHome;
+use sfm_core::worktree::get_worktrees;
+use sfm_projection::core_catalog::CoreCatalog;
 use std::path::Path;
 
 /// Readable cache claims and the owners whose unavailable locks prevent retirement.

@@ -1,13 +1,13 @@
 //! Additive run files; only the small latest pointer is replaced.
 
 use super::LoggingConfig;
-use crate::cancellation::CancellationToken;
-use crate::file_identity::file_identity;
 use chrono::Utc;
 use eyre::Result;
 use eyre::WrapErr as _;
 use eyre::ensure;
 use facet::Facet;
+use sfm_core::cancellation::CancellationToken;
+use sfm_core::file_identity::file_identity;
 use std::fs::File;
 use std::fs::OpenOptions;
 use std::fs::{self};

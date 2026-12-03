@@ -1,5 +1,5 @@
 use super::catalog_release_provider::CatalogReleaseProvider;
-use crate::source_projection::catalog_release::CatalogReleaseVersion;
+use sfm_build::source_projection::catalog_release::CatalogReleaseVersion;
 use std::fmt;
 use std::path::PathBuf;
 

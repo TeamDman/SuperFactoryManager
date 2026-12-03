@@ -1,6 +1,6 @@
-use crate::paths::AppHome;
-use crate::terminal_output::stdout_line;
 use facet::Facet;
+use sfm_core::paths::AppHome;
+use sfm_core::terminal_output::stdout_line;
 
 /// Arguments for showing the configured jar directory path.
 #[derive(Facet, Debug)]

@@ -1,7 +1,7 @@
-use crate::cancellation::CancellationToken;
-use crate::paths::InvocationDirectory;
 use facet::Facet;
 use figue as args;
+use sfm_core::cancellation::CancellationToken;
+use sfm_core::paths::InvocationDirectory;
 use std::path::PathBuf;
 
 #[derive(Facet, Debug)]
@@ -18,9 +18,9 @@ impl CacheMigrateNeoformArgs {
         invocation: &InvocationDirectory<'_>,
         cancel: &CancellationToken,
     ) -> eyre::Result<()> {
-        use crate::jar_build::migrate_neoform_cache;
-        use crate::source_projection::checked_path::checked_directory;
-        use crate::terminal_output::stdout_line;
+        use sfm_build::jar_build::migrate_neoform_cache;
+        use sfm_core::terminal_output::stdout_line;
+        use sfm_projection::checked_path::checked_directory;
 
         let root = checked_directory(&invocation.resolve(&self.cache_root)?)?;
         let migrated = migrate_neoform_cache(&root, cancel)?;

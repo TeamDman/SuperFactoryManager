@@ -3,16 +3,16 @@
 //! The conventional BLAKE3 output is 32 bytes. Explicit `--length 20` produces
 //! the existing lockfile `ContentHash` identity without changing that format.
 
-use crate::cancellation::CancellationToken;
 use crate::cli::output::CliOutput;
-use crate::file_identity::FileIdentity;
-use crate::file_identity::file_identity;
-use crate::sfm_path::SfmPath;
 use eyre::Result;
 use eyre::WrapErr;
 use eyre::ensure;
 use facet::Facet;
 use figue::{self as args};
+use sfm_core::cancellation::CancellationToken;
+use sfm_core::file_identity::FileIdentity;
+use sfm_core::file_identity::file_identity;
+use sfm_core::sfm_path::SfmPath;
 use sha2::Digest as _;
 use std::fs;
 use std::io::ErrorKind;
@@ -373,10 +373,10 @@ mod tests {
     use crate::cli::Command;
     use crate::cli::InvocationHomes;
     use crate::cli::output::OutputFormat;
-    use crate::paths::AppHome;
-    use crate::paths::CacheHome;
     use sfm_core::hash::ContentHash;
     use sfm_core::hash::ContentHashAlgorithm;
+    use sfm_core::paths::AppHome;
+    use sfm_core::paths::CacheHome;
     use std::io;
     use std::io::Cursor;
     use std::io::Write;

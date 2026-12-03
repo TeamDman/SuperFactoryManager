@@ -1,4 +1,4 @@
-use crate::cancellation::CancellationToken;
+use sfm_core::cancellation::CancellationToken;
 use std::sync::atomic::AtomicBool;
 use std::sync::atomic::Ordering;
 use tracing::Id;

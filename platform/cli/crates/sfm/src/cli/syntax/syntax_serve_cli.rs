@@ -1,11 +1,11 @@
-use crate::cancellation::CancellationToken;
 use crate::cli::output::CliOutput;
-use crate::syntax_highlight::SyntaxHighlightEngineLimits;
-use crate::syntax_highlight::SyntaxServerIdentity;
-use crate::syntax_highlight::SyntaxServerLimits;
-use crate::syntax_highlight::SyntaxServerRuntimeSummary;
-use crate::syntax_highlight::run_syntax_server_runtime;
 use facet::Facet;
+use sfm_core::cancellation::CancellationToken;
+use sfm_core::syntax_highlight::SyntaxHighlightEngineLimits;
+use sfm_core::syntax_highlight::SyntaxServerIdentity;
+use sfm_core::syntax_highlight::SyntaxServerLimits;
+use sfm_core::syntax_highlight::SyntaxServerRuntimeSummary;
+use sfm_core::syntax_highlight::run_syntax_server_runtime;
 use std::io::Read;
 use std::io::Result as IoResult;
 use std::io::Write;

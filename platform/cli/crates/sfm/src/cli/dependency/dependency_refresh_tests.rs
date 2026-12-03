@@ -1,9 +1,9 @@
 use super::*;
-use crate::branch_targets::BranchName;
-use crate::branch_targets::WorktreePath;
-use crate::branch_targets::WorktreeTarget;
-use crate::toolchain_lockfile_schema::read_current;
+use sfm_core::branch_targets::BranchName;
+use sfm_core::branch_targets::WorktreePath;
+use sfm_core::branch_targets::WorktreeTarget;
 use sfm_core::hash;
+use sfm_lockfile::toolchain_lockfile_schema::read_current;
 use std::fs;
 
 struct FixtureFetcher {

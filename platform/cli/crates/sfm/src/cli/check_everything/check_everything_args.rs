@@ -12,21 +12,21 @@ use super::selection::selected_stages;
 use super::selection::selection_pattern;
 use super::stage::Stage;
 use super::summary::Summary;
-use crate::artifact_lock::ArtifactLock;
-use crate::artifact_lock::ArtifactLockWaitPolicy;
-use crate::cancellation::CancellationToken;
 use crate::cli::InvocationHomes;
 use crate::cli::output::CliOutput;
 use crate::cli::source::catalog_release_distance::JarDistanceArgs;
-use crate::jar_build::engine::preflight_named_jar_output_name;
-use crate::jar_build::engine::resolve_native_cache_path;
-use crate::source_projection::core_catalog::CoreCatalog;
-use crate::source_projection::provenance::sha256;
-use crate::source_projection::verify_matrix::verify_selected;
 use eyre::Result;
 use eyre::ensure;
 use facet::Facet;
 use figue as args;
+use sfm_build::jar_build::engine::preflight_named_jar_output_name;
+use sfm_build::jar_build::engine::resolve_native_cache_path;
+use sfm_core::artifact_lock::ArtifactLock;
+use sfm_core::artifact_lock::ArtifactLockWaitPolicy;
+use sfm_core::cancellation::CancellationToken;
+use sfm_projection::core_catalog::CoreCatalog;
+use sfm_projection::provenance::sha256;
+use sfm_projection::verify_matrix::verify_selected;
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
@@ -172,8 +172,8 @@ impl CheckEverythingArgs {
         ensure!(self.build_workers > 0, "--build-workers must be positive");
         let build_workers = self.build_workers.min(selected.len());
         let distance = if let Some(published_inventory) = self.published_inventory {
-            use crate::source_projection::projection_definition::SUPPORTED_TARGETS;
-            use crate::source_projection::projection_environment::ProjectionEnvironment;
+            use sfm_projection::projection_definition::SUPPORTED_TARGETS;
+            use sfm_projection::projection_environment::ProjectionEnvironment;
             let same_release_family = selected.iter().all(|key| {
                 key.split_once('/')
                     .is_some_and(|(family, _)| family == self.projection)

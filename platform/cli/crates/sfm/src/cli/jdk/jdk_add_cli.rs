@@ -1,11 +1,11 @@
-use crate::jar_build::MinecraftToolchainEnvironment;
-use crate::jdk::resolve_java;
-use crate::jdk_preferences::JdkPreferenceRegistry;
-use crate::paths::AppHome;
-use crate::paths::InvocationDirectory;
-use crate::terminal_output::stdout_line;
 use facet::Facet;
 use figue as args;
+use sfm_build::jar_build::MinecraftToolchainEnvironment;
+use sfm_build::jdk::resolve_java;
+use sfm_core::jdk_preferences::JdkPreferenceRegistry;
+use sfm_core::paths::AppHome;
+use sfm_core::paths::InvocationDirectory;
+use sfm_core::terminal_output::stdout_line;
 use std::path::PathBuf;
 
 /// Register an installed machine-local JDK under a logical name.
@@ -43,9 +43,9 @@ impl JdkAddArgs {
 #[cfg(test)]
 mod tests {
     use super::JdkAddArgs;
-    use crate::jar_build::MinecraftToolchainEnvironment;
-    use crate::paths::AppHome;
-    use crate::paths::InvocationDirectory;
+    use sfm_build::jar_build::MinecraftToolchainEnvironment;
+    use sfm_core::paths::AppHome;
+    use sfm_core::paths::InvocationDirectory;
     use std::path::PathBuf;
 
     #[test]

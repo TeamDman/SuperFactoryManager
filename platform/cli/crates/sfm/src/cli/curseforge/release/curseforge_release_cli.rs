@@ -4,10 +4,10 @@ use super::CurseforgeReleaseAmendArgs;
 use super::CurseforgeReleaseCheckArgs;
 use super::CurseforgeReleaseNowArgs;
 use super::CurseforgeReleaseValidateArgs;
-use crate::curseforge::CurseforgeDiscovery;
-use crate::paths::AppHome;
 use facet::Facet;
 use figue as args;
+use sfm_build::curseforge::CurseforgeDiscovery;
+use sfm_core::paths::AppHome;
 
 /// Arguments for CurseForge release operations.
 #[derive(Facet, Debug)]

@@ -1,9 +1,9 @@
 use super::LoaderListArgs;
-use crate::jar_build::MinecraftToolchainEnvironment;
-use crate::paths::AppHome;
-use crate::paths::CacheHome;
 use facet::Facet;
 use figue as args;
+use sfm_build::jar_build::MinecraftToolchainEnvironment;
+use sfm_core::paths::AppHome;
+use sfm_core::paths::CacheHome;
 
 /// Arguments for Prism loader metadata commands.
 #[derive(Facet, Debug)]

@@ -1,8 +1,8 @@
 use crate::cli::jar::get_jar_dir;
-use crate::paths::AppHome;
-use crate::worktree::get_sorted_worktrees;
 use eyre::Context;
 use facet::Facet;
+use sfm_core::paths::AppHome;
+use sfm_core::worktree::get_sorted_worktrees;
 use std::fs::copy;
 use std::fs::create_dir_all;
 use tracing::info;

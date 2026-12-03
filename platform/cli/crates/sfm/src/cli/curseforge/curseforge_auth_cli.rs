@@ -1,11 +1,11 @@
 use crate::cli::InvocationHomes;
-use crate::curseforge::discovery_cleanup;
-use crate::curseforge::discovery_login;
-use crate::curseforge::discovery_logout;
-use crate::curseforge::discovery_status;
-use crate::terminal_output::stdout_line;
 use facet::Facet;
 use figue as args;
+use sfm_build::curseforge::discovery_cleanup;
+use sfm_build::curseforge::discovery_login;
+use sfm_build::curseforge::discovery_logout;
+use sfm_build::curseforge::discovery_status;
+use sfm_core::terminal_output::stdout_line;
 
 /// Explicit authorization for repeated read-only discovery.
 #[derive(Facet, Debug)]

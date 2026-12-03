@@ -1,8 +1,8 @@
 use super::super::CoreProjectArgs;
 use super::super::CoreProjectCommand;
 use super::*;
-use crate::paths::AppHome;
-use crate::paths::CacheHome;
+use sfm_core::paths::AppHome;
+use sfm_core::paths::CacheHome;
 
 fn test_homes(root: &Path) -> InvocationHomes {
     InvocationHomes::new(

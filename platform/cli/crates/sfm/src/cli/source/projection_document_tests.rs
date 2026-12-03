@@ -1,10 +1,3 @@
-use super::core_catalog::fixture_catalog_json;
-use super::core_catalog::write_project_catalog_fixture;
-use super::projection_definitions::CATALOG_PATH;
-use super::projections_document::ProjectionCatalogV1;
-use super::projections_document::pinned_catalog_context_identity;
-use super::sfm_repo_path::SfmRepoPath;
-use crate::cancellation::CancellationToken;
 use crate::cli::InvocationHomes;
 use crate::cli::source::SourceArgs;
 use crate::cli::source::SourceCommand;
@@ -12,8 +5,18 @@ use crate::cli::source::SourceProjectionArgs;
 use crate::cli::source::SourceProjectionCheckArgs;
 use crate::cli::source::SourceProjectionCommand;
 use crate::cli::source::SourceRenderArgs;
-use crate::paths::AppHome;
 use eyre::Result;
+use sfm_core::cancellation::CancellationToken;
+use sfm_core::paths::AppHome;
+use sfm_projection::core_catalog::CoreCatalog;
+use sfm_projection::core_catalog::fixture_catalog_json;
+use sfm_projection::core_catalog::write_project_catalog_fixture;
+use sfm_projection::oracle_bindings::OracleBindings;
+use sfm_projection::oracle_bindings::ProjectionOracle;
+use sfm_projection::projection_definitions::CATALOG_PATH;
+use sfm_projection::projections_document::ProjectionCatalogV1;
+use sfm_projection::projections_document::pinned_catalog_context_identity;
+use sfm_projection::sfm_repo_path::SfmRepoPath;
 use std::fs;
 use tempfile::tempdir;
 
@@ -45,22 +48,21 @@ fn editing_an_oracle_preserves_the_generation_context() -> Result<()> {
     let fixture = tempdir()?;
     let _ = write_project_catalog_fixture(fixture.path(), PROJECTION, "1.19.2")?;
     let file = fixture.path().join(CATALOG_PATH);
-    let before = super::core_catalog::CoreCatalog::load(fixture.path(), fixture.path())?;
+    let before = CoreCatalog::load(fixture.path(), fixture.path())?;
     let identity = before.catalog.context_identity(PROJECTION)?;
     let mut changed = before;
-    changed.catalog.0.get_mut(PROJECTION).unwrap().oracle =
-        Some(super::oracle_bindings::ProjectionOracle {
-            reference: "refs/tags/fixture".into(),
-            commit: "a".repeat(40),
-            tree: "b".repeat(40),
-            source_prefix: "platform/minecraft".into(),
-            expected_files: 1,
-            inventory_identity: format!("sha256:{}", "c".repeat(64)),
-        });
+    changed.catalog.0.get_mut(PROJECTION).unwrap().oracle = Some(ProjectionOracle {
+        reference: "refs/tags/fixture".into(),
+        commit: "a".repeat(40),
+        tree: "b".repeat(40),
+        source_prefix: "platform/minecraft".into(),
+        expected_files: 1,
+        inventory_identity: format!("sha256:{}", "c".repeat(64)),
+    });
     fs::write(file, changed.to_document_json()?)?;
-    let after = super::core_catalog::CoreCatalog::load(fixture.path(), fixture.path())?;
+    let after = CoreCatalog::load(fixture.path(), fixture.path())?;
     assert_eq!(identity, after.catalog.context_identity(PROJECTION)?);
-    let bindings = super::oracle_bindings::OracleBindings::from_catalog(&after)?;
+    let bindings = OracleBindings::from_catalog(&after)?;
     assert_eq!(bindings.bindings.len(), 1);
     assert_eq!(bindings.bindings[0].projection, PROJECTION);
     Ok(())

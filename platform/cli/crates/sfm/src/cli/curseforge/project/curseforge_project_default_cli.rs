@@ -2,9 +2,9 @@
 
 use super::CurseforgeProjectDefaultSetArgs;
 use super::CurseforgeProjectDefaultShowArgs;
-use crate::paths::AppHome;
 use facet::Facet;
 use figue as args;
+use sfm_core::paths::AppHome;
 
 /// Arguments for CurseForge default-project operations.
 #[derive(Facet, Debug)]

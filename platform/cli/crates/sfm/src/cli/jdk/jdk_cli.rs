@@ -3,12 +3,12 @@ use super::JdkInstallArgs;
 use super::JdkListArgs;
 use super::JdkRemoveArgs;
 use super::JdkShowArgs;
-use crate::cancellation::CancellationToken;
 use crate::cli::InvocationHomes;
 use crate::cli::output::CliOutput;
-use crate::paths::InvocationDirectory;
 use facet::Facet;
 use figue as args;
+use sfm_core::cancellation::CancellationToken;
+use sfm_core::paths::InvocationDirectory;
 
 /// Arguments for managed SDK installation, discovery and machine-local preferences.
 #[derive(Facet, Debug)]

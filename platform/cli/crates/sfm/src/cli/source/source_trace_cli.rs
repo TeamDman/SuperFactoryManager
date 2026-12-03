@@ -1,15 +1,15 @@
 //! Read-only current-template lookup for one generated project file.
 
 use crate::cli::output::CliOutput;
-use crate::source_projection::checked_path::checked_directory;
-use crate::source_projection::checked_path::validate_relative_path;
-use crate::source_projection::core_catalog::CoreCatalog;
-use crate::source_projection::manifestation::read_output;
-use crate::source_projection::manifestation::render_output;
-use crate::source_projection::provenance::sha256;
 use eyre::Result;
 use facet::Facet;
 use figue::{self as args};
+use sfm_projection::checked_path::checked_directory;
+use sfm_projection::checked_path::validate_relative_path;
+use sfm_projection::core_catalog::CoreCatalog;
+use sfm_projection::manifestation::read_output;
+use sfm_projection::manifestation::render_output;
+use sfm_projection::provenance::sha256;
 use std::path::PathBuf;
 
 #[derive(Debug, Facet)]
@@ -95,8 +95,8 @@ fn trace(args: &SourceTraceArgs) -> Result<SourceTraceReport> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::source_projection::core_catalog::write_project_catalog_fixture;
-    use crate::source_projection::core_inputs::CORE_ROOT;
+    use sfm_projection::core_catalog::write_project_catalog_fixture;
+    use sfm_projection::core_inputs::CORE_ROOT;
     use std::fs;
 
     fn fixture() -> (tempfile::TempDir, SourceTraceArgs) {

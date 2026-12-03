@@ -1,7 +1,7 @@
 use super::session_command::SessionCommand;
-use crate::container_build::SessionRequest;
 use facet::Facet;
 use figue as args;
+use sfm_container::container_build::SessionRequest;
 use std::path::Path;
 #[derive(Debug, Facet)]
 pub struct SessionArgs {

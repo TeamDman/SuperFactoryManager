@@ -1,10 +1,10 @@
 #![allow(clippy::doc_markdown)]
 
 use super::CurseforgeProjectFileListArgs;
-use crate::curseforge::CurseforgeDiscovery;
-use crate::paths::AppHome;
 use facet::Facet;
 use figue as args;
+use sfm_build::curseforge::CurseforgeDiscovery;
+use sfm_core::paths::AppHome;
 
 /// Arguments for CurseForge project file operations.
 #[derive(Facet, Debug)]

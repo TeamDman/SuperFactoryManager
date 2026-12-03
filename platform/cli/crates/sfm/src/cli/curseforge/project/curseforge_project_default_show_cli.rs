@@ -1,8 +1,8 @@
 #![allow(clippy::doc_markdown)]
 
 use super::super::curseforge_cli::get_default_project_id;
-use crate::paths::AppHome;
 use facet::Facet;
+use sfm_core::paths::AppHome;
 
 /// Arguments for showing the default CurseForge project ID.
 #[derive(Facet, Debug)]

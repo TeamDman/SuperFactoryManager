@@ -7,8 +7,8 @@ use crate::cli::dependency::DependencySourceArgs;
 use crate::cli::dependency::DependencySourceCommand;
 use crate::cli::dependency::DependencySourceSelection;
 use crate::cli::global_args::GlobalArgs;
-use crate::dependency_sources::SourceProviderFilter;
 use figue::ToArgs;
+use sfm_build::dependency_sources::SourceProviderFilter;
 use std::path::Path;
 use std::path::PathBuf;
 
@@ -98,8 +98,8 @@ impl SourceAcquisitionRecommendation {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::cli::jar::BranchSelector;
-    use crate::dependency_sources::DependencySourceProviderSelector;
+    use sfm_build::branch_selector::BranchSelector;
+    use sfm_build::dependency_sources::DependencySourceProviderSelector;
     #[test]
     fn typed_target_and_all_recommendations_roundtrip_through_figue() {
         let recommendations = [

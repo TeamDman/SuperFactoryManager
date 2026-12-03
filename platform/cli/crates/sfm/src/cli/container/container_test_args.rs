@@ -1,6 +1,6 @@
-use crate::container_build::ContainerTestRequest;
 use facet::Facet;
 use figue as args;
+use sfm_container::container_build::ContainerTestRequest;
 use std::path::Path;
 use std::path::PathBuf;
 #[derive(Debug, Facet)]

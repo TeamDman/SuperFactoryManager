@@ -1,23 +1,23 @@
 use super::dependency_context::load_inventory;
-use crate::cancellation::CancellationToken;
-use crate::cli::jar::BranchSelector;
-use crate::dependency_inventory::DependencyInventory;
-use crate::dependency_inventory::kind_label;
-use crate::dependency_inventory::resolved_version;
-use crate::dependency_inventory::role_label;
-use crate::dependency_inventory::scope_label;
-use crate::paths::AppHome;
-use crate::paths::CacheHome;
-use crate::source_provider::SourceProviderView;
-use crate::terminal_output::stdout_line;
-use crate::toolchain_lockfile_schema::version::v3::ArtifactTreatmentV3;
-use crate::toolchain_lockfile_schema::version::v3::ComponentAcquisitionV3;
-use crate::toolchain_lockfile_schema::version::v3::DataRunPolicyV3;
-use crate::toolchain_lockfile_schema::version::v3::DependencyComponentV3;
-use crate::toolchain_lockfile_schema::version::v3::DependencyV3;
-use crate::toolchain_lockfile_schema::version::v3::SourceProviderV3;
 use facet::Facet;
 use figue as args;
+use sfm_build::branch_selector::BranchSelector;
+use sfm_build::dependency_inventory::DependencyInventory;
+use sfm_build::dependency_inventory::kind_label;
+use sfm_build::dependency_inventory::resolved_version;
+use sfm_build::dependency_inventory::role_label;
+use sfm_build::dependency_inventory::scope_label;
+use sfm_build::source_provider::SourceProviderView;
+use sfm_core::cancellation::CancellationToken;
+use sfm_core::paths::AppHome;
+use sfm_core::paths::CacheHome;
+use sfm_core::terminal_output::stdout_line;
+use sfm_lockfile::toolchain_lockfile_schema::version::v3::ArtifactTreatmentV3;
+use sfm_lockfile::toolchain_lockfile_schema::version::v3::ComponentAcquisitionV3;
+use sfm_lockfile::toolchain_lockfile_schema::version::v3::DataRunPolicyV3;
+use sfm_lockfile::toolchain_lockfile_schema::version::v3::DependencyComponentV3;
+use sfm_lockfile::toolchain_lockfile_schema::version::v3::DependencyV3;
+use sfm_lockfile::toolchain_lockfile_schema::version::v3::SourceProviderV3;
 use std::path::Path;
 
 #[derive(Facet, Debug)]
@@ -263,12 +263,12 @@ const fn data_policy_label(policy: DataRunPolicyV3) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::format_dependency;
-    use crate::branch_targets::BranchName;
-    use crate::branch_targets::WorktreePath;
-    use crate::branch_targets::WorktreeTarget;
-    use crate::dependency_inventory::DependencyInventory;
-    use crate::paths::CacheHome;
-    use crate::toolchain_lockfile_schema::read_current;
+    use sfm_build::dependency_inventory::DependencyInventory;
+    use sfm_core::branch_targets::BranchName;
+    use sfm_core::branch_targets::WorktreePath;
+    use sfm_core::branch_targets::WorktreeTarget;
+    use sfm_core::paths::CacheHome;
+    use sfm_lockfile::toolchain_lockfile_schema::read_current;
     use std::path::PathBuf;
 
     #[test]

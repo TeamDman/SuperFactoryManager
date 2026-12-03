@@ -1,10 +1,10 @@
-use crate::cancellation::CancellationToken;
 use crate::cli::InvocationHomes;
 use crate::cli::source::CoreProjectSelectionArgs;
-use crate::paths::InvocationDirectory;
 use eyre::Result;
 use facet::Facet;
 use figue as args;
+use sfm_core::cancellation::CancellationToken;
+use sfm_core::paths::InvocationDirectory;
 use std::path::PathBuf;
 
 #[derive(Facet, Debug)]
@@ -29,8 +29,8 @@ impl CacheCheckForgeArgs {
     ) -> Result<()> {
         use crate::cli::source::CoreProjectCompileArgs;
         use crate::cli::source::check_development_forge_cache;
-        use crate::source_projection::native_project_target::NATIVE_DEPENDENCY_PROFILE;
-        use crate::terminal_output::stdout_line;
+        use sfm_core::terminal_output::stdout_line;
+        use sfm_projection::native_project_target::NATIVE_DEPENDENCY_PROFILE;
 
         self.project.resolve_root(dir.as_path(), homes.app_home())?;
         let args = CoreProjectCompileArgs {

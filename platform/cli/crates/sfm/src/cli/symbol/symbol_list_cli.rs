@@ -1,13 +1,13 @@
 use super::SymbolQueryWorkspaceArgs;
-use crate::cancellation::CancellationToken;
 use crate::cli::output::CliOutput;
-use crate::jar_build::MinecraftToolchainEnvironment;
-use crate::java_analysis::JavaSymbolGlob;
-use crate::java_analysis::SymbolListOutput;
-use crate::paths::AppHome;
-use crate::paths::CacheHome;
 use facet::Facet;
 use figue::{self as args};
+use sfm_build::jar_build::MinecraftToolchainEnvironment;
+use sfm_core::cancellation::CancellationToken;
+use sfm_core::paths::AppHome;
+use sfm_core::paths::CacheHome;
+use sfm_java_analysis::java_analysis::JavaSymbolGlob;
+use sfm_java_analysis::java_analysis::SymbolListOutput;
 use std::path::Path;
 
 #[derive(Facet, Debug)]
@@ -72,12 +72,12 @@ mod tests {
     use crate::cli::output::OutputFormat;
     use crate::cli::symbol::SymbolListUsagesArgs;
     use crate::cli::symbol::SymbolShowDefinitionArgs;
-    use crate::jar_build::engine::select_project_source_cache;
-    use crate::java_analysis::JavaAnalysisScenarioFixture;
-    use crate::java_analysis::with_java_analysis_scenario_fixture;
-    use crate::source_projection::core_catalog::write_project_catalog_fixture;
+    use sfm_build::jar_build::engine::select_project_source_cache;
     use sfm_core::hash::ContentHash;
     use sfm_core::hash::ContentHashAlgorithm;
+    use sfm_java_analysis::java_analysis::JavaAnalysisScenarioFixture;
+    use sfm_java_analysis::java_analysis::with_java_analysis_scenario_fixture;
+    use sfm_projection::core_catalog::write_project_catalog_fixture;
     use std::fs;
     use std::io::Cursor;
     use std::io::Error as IoError;

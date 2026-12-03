@@ -1,10 +1,10 @@
 use super::SourceProjectionCommand;
-use crate::cancellation::CancellationToken;
 use crate::cli::output::CliOutput;
-use crate::paths::AppHome;
 use eyre::Result;
 use facet::Facet;
 use figue as args;
+use sfm_core::cancellation::CancellationToken;
+use sfm_core::paths::AppHome;
 use std::path::Path;
 
 /// Work with projections generated from the core templates.

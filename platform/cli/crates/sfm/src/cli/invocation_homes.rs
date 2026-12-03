@@ -1,18 +1,18 @@
 use super::invocation_executable::InvocationExecutable;
-use crate::curseforge::CurseforgeDiscovery;
-use crate::jar_build::InvocationContext;
-use crate::jar_build::MinecraftToolchainEnvironment;
-use crate::jar_build::java_trust::JavaTrustConfig;
-use crate::paths::AppHome;
-#[cfg(test)]
-use crate::paths::CACHE_ROOT_FILE;
-use crate::paths::CacheHome;
-use crate::paths::CacheHomeRequired;
-use crate::paths::CacheHomeSource;
-use crate::paths::SelectedCacheHome;
 use eyre::Report;
 use eyre::Result;
 use eyre::eyre;
+use sfm_build::curseforge::CurseforgeDiscovery;
+use sfm_build::jar_build::InvocationContext;
+use sfm_build::jar_build::MinecraftToolchainEnvironment;
+use sfm_build::jar_build::java_trust::JavaTrustConfig;
+use sfm_core::paths::AppHome;
+#[cfg(test)]
+use sfm_core::paths::CACHE_ROOT_FILE;
+use sfm_core::paths::CacheHome;
+use sfm_core::paths::CacheHomeRequired;
+use sfm_core::paths::CacheHomeSource;
+use sfm_core::paths::SelectedCacheHome;
 use std::ffi::OsStr;
 use std::ffi::OsString;
 use std::fmt;
@@ -222,9 +222,9 @@ impl InvocationHomes {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::cancellation::CancellationToken;
     use crate::cli::Cli;
-    use crate::paths::InvocationDirectory;
+    use sfm_core::cancellation::CancellationToken;
+    use sfm_core::paths::InvocationDirectory;
     use std::fs;
     use std::sync::Arc;
     use std::sync::Barrier;

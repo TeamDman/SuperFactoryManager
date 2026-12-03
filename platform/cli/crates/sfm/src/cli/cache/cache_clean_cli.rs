@@ -1,8 +1,8 @@
-use crate::paths::CacheHomeSource;
-use crate::paths::SelectedCacheHome;
 use eyre::bail;
 use eyre::ensure;
 use facet::Facet;
+use sfm_core::paths::CacheHomeSource;
+use sfm_core::paths::SelectedCacheHome;
 use std::fs::read_dir;
 use std::fs::remove_dir_all;
 use std::fs::remove_file;
@@ -82,9 +82,9 @@ impl CacheCleanArgs {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::paths::AppHome;
-    use crate::paths::CACHE_ROOT_FILE;
-    use crate::paths::CacheHome;
+    use sfm_core::paths::AppHome;
+    use sfm_core::paths::CACHE_ROOT_FILE;
+    use sfm_core::paths::CacheHome;
     use std::fs;
 
     #[test]

@@ -1,12 +1,12 @@
-use crate::cancellation::CancellationToken;
 use crate::cli::output::CliOutput;
-use crate::paths::AppHome;
-use crate::source_projection::sfm_repo_path::SfmRepoPath;
 use eyre::Result;
 use eyre::WrapErr;
 use eyre::ensure;
 use facet::Facet;
 use figue as args;
+use sfm_core::cancellation::CancellationToken;
+use sfm_core::paths::AppHome;
+use sfm_projection::sfm_repo_path::SfmRepoPath;
 use std::fs::File;
 use std::io::Read;
 use std::io::Seek;

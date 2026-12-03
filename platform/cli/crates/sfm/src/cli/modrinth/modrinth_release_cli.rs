@@ -2,9 +2,9 @@ use super::ModrinthReleaseAmendArgs;
 use super::ModrinthReleaseCheckArgs;
 use super::ModrinthReleaseNowArgs;
 use super::ModrinthReleaseValidateArgs;
-use crate::paths::AppHome;
 use facet::Facet;
 use figue as args;
+use sfm_core::paths::AppHome;
 
 /// Arguments for Modrinth release operations.
 #[derive(Facet, Debug)]

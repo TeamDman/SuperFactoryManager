@@ -1,10 +1,10 @@
-use crate::jar_build::projection_preview_artifact_root;
-use crate::paths::AppHome;
-use crate::source_projection::core_catalog::CoreCatalog;
-use crate::terminal_output::stdout_line;
 use eyre::Context;
 use facet::Facet;
 use figue as args;
+use sfm_build::jar_build::projection_preview_artifact_root;
+use sfm_core::paths::AppHome;
+use sfm_core::terminal_output::stdout_line;
+use sfm_projection::core_catalog::CoreCatalog;
 use std::path::Path;
 use std::path::PathBuf;
 
@@ -125,9 +125,9 @@ fn require_complete_preview_artifact_root(
 mod tests {
     use super::require_complete_preview_artifact_root;
     use super::resolve_existing_preview_artifact_root;
-    use crate::jar_build::projection_preview_artifact_root;
-    use crate::paths::AppHome;
-    use crate::source_projection::core_catalog::write_project_catalog_fixture;
+    use sfm_build::jar_build::projection_preview_artifact_root;
+    use sfm_core::paths::AppHome;
+    use sfm_projection::core_catalog::write_project_catalog_fixture;
     use std::fs;
     use std::path::Path;
     use tempfile::tempdir;

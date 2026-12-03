@@ -1,15 +1,15 @@
 use super::dependency_context::load_inventory;
-use crate::cancellation::CancellationToken;
-use crate::cli::jar::BranchSelector;
-use crate::dependency_inventory::DependencyInventory;
-use crate::paths::AppHome;
-use crate::paths::CacheHome;
-use crate::terminal_output::stdout_line;
-use crate::toolchain_lockfile_schema::version::v3::DependencyRoleV3;
-use crate::toolchain_lockfile_schema::version::v3::SourceProviderV3;
-use crate::toolchain_lockfile_write::write_lockfile_atomically;
 use facet::Facet;
 use figue as args;
+use sfm_build::branch_selector::BranchSelector;
+use sfm_build::dependency_inventory::DependencyInventory;
+use sfm_core::cancellation::CancellationToken;
+use sfm_core::paths::AppHome;
+use sfm_core::paths::CacheHome;
+use sfm_core::terminal_output::stdout_line;
+use sfm_lockfile::toolchain_lockfile_schema::version::v3::DependencyRoleV3;
+use sfm_lockfile::toolchain_lockfile_schema::version::v3::SourceProviderV3;
+use sfm_lockfile::toolchain_lockfile_write::write_lockfile_atomically;
 use std::collections::BTreeSet;
 
 #[derive(Facet, Debug)]

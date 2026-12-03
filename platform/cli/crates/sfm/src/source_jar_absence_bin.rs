@@ -1,9 +1,9 @@
 //! Read-only disabled-feature absence check for an already-built release JAR.
 
 use eyre::WrapErr;
-use sfm::source_projection::manifest::SourceProjectionManifest;
-use sfm::source_projection::release_jar_absence::check_jar_reader;
-use sfm::terminal_output::stdout_line;
+use sfm_core::terminal_output::stdout_line;
+use sfm_projection::manifest::SourceProjectionManifest;
+use sfm_projection::release_jar_absence::check_jar_reader;
 use std::collections::BTreeMap;
 use std::env::args_os;
 use std::ffi::OsString;

@@ -1,12 +1,12 @@
-use crate::cancellation::CancellationToken;
 use crate::cli::output::CliOutput;
-use crate::paths::AppHome;
-use crate::source_projection::catalog_project_metadata::CatalogProjectMetadata;
-use crate::source_projection::core_catalog::CoreCatalog;
-use crate::source_projection::projection_check_result::ProjectionCheckResult;
 use eyre::Result;
 use facet::Facet;
 use figue as args;
+use sfm_core::cancellation::CancellationToken;
+use sfm_core::paths::AppHome;
+use sfm_projection::catalog_project_metadata::CatalogProjectMetadata;
+use sfm_projection::core_catalog::CoreCatalog;
+use sfm_projection::projection_check_result::ProjectionCheckResult;
 use std::path::Path;
 use std::path::PathBuf;
 

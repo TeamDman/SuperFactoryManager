@@ -1,11 +1,11 @@
 use crate::cli::InvocationHomes;
-use crate::container_build::ContainerBuildProfile;
-use crate::container_build::ContainerBuildRequest;
-use crate::container_build::ContainerEngine;
-use crate::container_build::ContainerTransport;
-use crate::source_projection::sfm_repo_path::SfmRepoPath;
 use facet::Facet;
 use figue as args;
+use sfm_container::container_build::ContainerBuildProfile;
+use sfm_container::container_build::ContainerBuildRequest;
+use sfm_container::container_build::ContainerEngine;
+use sfm_container::container_build::ContainerTransport;
+use sfm_projection::sfm_repo_path::SfmRepoPath;
 use std::path::Path;
 use std::path::PathBuf;
 

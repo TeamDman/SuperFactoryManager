@@ -1,11 +1,11 @@
-use crate::paths::AppHome;
-use crate::paths::InvocationDirectory;
-use crate::source_projection::projection_definitions::CATALOG_PATH;
-use crate::terminal_output::stdout_line;
 use eyre::Context;
 use eyre::ensure;
 use facet::Facet;
 use figue as args;
+use sfm_core::paths::AppHome;
+use sfm_core::paths::InvocationDirectory;
+use sfm_core::terminal_output::stdout_line;
+use sfm_projection::projection_definitions::CATALOG_PATH;
 use std::io::Write;
 use std::path::PathBuf;
 use tracing::info;
@@ -63,9 +63,9 @@ impl RepoRootSetArgs {
 #[cfg(test)]
 mod tests {
     use super::RepoRootSetArgs;
-    use crate::cli::repo_root::get_repo_root;
-    use crate::paths::AppHome;
-    use crate::paths::InvocationDirectory;
+    use sfm_core::paths::AppHome;
+    use sfm_core::paths::InvocationDirectory;
+    use sfm_core::repo_root::get_repo_root;
     use std::fs::create_dir;
     use std::path::PathBuf;
 

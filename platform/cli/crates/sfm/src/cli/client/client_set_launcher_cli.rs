@@ -1,6 +1,6 @@
-use crate::paths::AppHome;
 use facet::Facet;
 use figue as args;
+use sfm_core::paths::AppHome;
 use std::path::PathBuf;
 
 /// Arguments for setting the client launcher path.

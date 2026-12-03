@@ -1,9 +1,5 @@
 //! Compare the 4.35.0 recipe migration with its tracked release control.
-use crate::cancellation::CancellationToken;
 use crate::cli::output::CliOutput;
-use crate::source_projection::core_catalog::CoreCatalog;
-use crate::source_projection::projection_definition::SUPPORTED_TARGETS;
-use crate::source_projection::projection_environment::ProjectionEnvironment;
 use eyre::Result;
 use eyre::WrapErr;
 use eyre::ensure;
@@ -11,6 +7,10 @@ use facet::Facet;
 use facet_value::Value;
 use figue as args;
 use regex::Regex;
+use sfm_core::cancellation::CancellationToken;
+use sfm_projection::core_catalog::CoreCatalog;
+use sfm_projection::projection_definition::SUPPORTED_TARGETS;
+use sfm_projection::projection_environment::ProjectionEnvironment;
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 use std::fs;

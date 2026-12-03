@@ -1,8 +1,8 @@
 use super::*;
-use crate::paths::InvocationDirectory;
-use crate::release_report::archive_tree::unpack_entries;
-use crate::release_report::document::ReleaseReportDocument;
-use crate::source_projection::checked_path::validate_relative_path;
+use sfm_core::paths::InvocationDirectory;
+use sfm_projection::checked_path::validate_relative_path;
+use sfm_release_review::release_report::archive_tree::unpack_entries;
+use sfm_release_review::release_report::document::ReleaseReportDocument;
 use std::fs;
 use std::process;
 use std::time::Duration;

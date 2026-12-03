@@ -1,5 +1,5 @@
-use crate::paths::CacheHome;
 use facet::Facet;
+use sfm_core::paths::CacheHome;
 use std::fs::create_dir_all;
 
 /// Arguments for opening the cache directory.

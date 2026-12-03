@@ -1,6 +1,6 @@
-use crate::paths::CacheHome;
-use crate::terminal_output::stdout_line;
 use facet::Facet;
+use sfm_core::paths::CacheHome;
+use sfm_core::terminal_output::stdout_line;
 
 /// Arguments for showing the cache directory path.
 #[derive(Facet, Debug)]

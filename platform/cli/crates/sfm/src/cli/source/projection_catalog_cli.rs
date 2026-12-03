@@ -5,23 +5,23 @@
 //! project generation, release-compatibility proof, or compilation operation.
 
 use crate::cli::output::CliOutput;
-use crate::paths::AppHome;
-use crate::source_projection::checked_path::validate_relative_path;
-use crate::source_projection::context::ProjectionContext;
-use crate::source_projection::core_catalog::CoreCatalog as LoadedCatalog;
-use crate::source_projection::core_catalog::read_bounded_catalog_input;
-use crate::source_projection::core_file_inventory::CoreFileInventory;
-use crate::source_projection::core_inputs::CoreProjectInputs;
-use crate::source_projection::core_inputs::authored_input_path;
-use crate::source_projection::core_inputs::render_core_input;
-use crate::source_projection::core_inputs::select_core_inputs;
-use crate::source_projection::projection_definitions::CATALOG_PATH;
-use crate::source_projection::provenance::sha256;
-use crate::source_projection::render_java_source;
 use eyre::Result;
 use eyre::WrapErr;
 use facet::Facet;
 use figue::{self as args};
+use sfm_core::paths::AppHome;
+use sfm_projection::checked_path::validate_relative_path;
+use sfm_projection::context::ProjectionContext;
+use sfm_projection::core_catalog::CoreCatalog as LoadedCatalog;
+use sfm_projection::core_catalog::read_bounded_catalog_input;
+use sfm_projection::core_file_inventory::CoreFileInventory;
+use sfm_projection::core_inputs::CoreProjectInputs;
+use sfm_projection::core_inputs::authored_input_path;
+use sfm_projection::core_inputs::render_core_input;
+use sfm_projection::core_inputs::select_core_inputs;
+use sfm_projection::projection_definitions::CATALOG_PATH;
+use sfm_projection::provenance::sha256;
+use sfm_projection::render_java_source;
 use std::collections::BTreeMap;
 use std::path::Path;
 use std::path::PathBuf;
@@ -333,9 +333,9 @@ fn load_catalog_for(
 mod tests {
     use super::*;
     use crate::cli::output::OutputFormat;
-    use crate::source_projection::core_catalog::MAX_CATALOG_INPUT_BYTES as MAX_INPUT_BYTES;
-    use crate::source_projection::core_catalog::fixture_catalog_json;
-    use crate::source_projection::legacy_test_fixture::read;
+    use sfm_projection::core_catalog::MAX_CATALOG_INPUT_BYTES as MAX_INPUT_BYTES;
+    use sfm_projection::core_catalog::fixture_catalog_json;
+    use sfm_projection::legacy_test_fixture::read;
     use std::collections::BTreeSet;
     use std::fs;
     #[cfg(unix)]
@@ -868,8 +868,8 @@ mod tests {
 #[cfg(test)]
 mod changelog_order_tests {
     use super::*;
-    use crate::source_projection::legacy_test_fixture::read;
-    use crate::source_projection::projection_definition::SUPPORTED_TARGETS;
+    use sfm_projection::legacy_test_fixture::read;
+    use sfm_projection::projection_definition::SUPPORTED_TARGETS;
     use std::fs;
 
     #[test]

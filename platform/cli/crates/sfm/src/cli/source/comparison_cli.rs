@@ -1,13 +1,13 @@
-use crate::cancellation::CancellationToken;
 use crate::cli::output::CliOutput;
-use crate::paths::InvocationDirectory;
-use crate::source_comparison::preparation_receipt::ComparisonPreparationReceipt;
-use crate::source_comparison::prepare;
-use crate::source_comparison::request::ComparisonRequest;
 use eyre::Result;
 use eyre::ensure;
 use facet::Facet;
 use figue::{self as args};
+use sfm_core::cancellation::CancellationToken;
+use sfm_core::paths::InvocationDirectory;
+use sfm_release_review::source_comparison::preparation_receipt::ComparisonPreparationReceipt;
+use sfm_release_review::source_comparison::prepare;
+use sfm_release_review::source_comparison::request::ComparisonRequest;
 use std::fs::File;
 use std::io::Read as _;
 use std::path::Path;
@@ -58,10 +58,10 @@ impl SourceComparisonArgs {
 #[cfg(test)]
 mod tests {
     use super::SourceComparisonArgs;
-    use crate::cancellation::CancellationToken;
-    use crate::source_comparison::input::ComparisonInput;
-    use crate::source_comparison::request::ComparisonRequest;
+    use sfm_core::cancellation::CancellationToken;
     use sfm_projection::oracle_compare::ComparisonPolicy;
+    use sfm_release_review::source_comparison::input::ComparisonInput;
+    use sfm_release_review::source_comparison::request::ComparisonRequest;
     use std::fs;
 
     #[test]

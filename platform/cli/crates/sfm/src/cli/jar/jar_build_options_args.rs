@@ -1,21 +1,21 @@
-use crate::jar_build::ArtifactResolutionOptions;
-use crate::jar_build::BuildCacheOptions;
-use crate::jar_build::BuildExecutionOptions;
-use crate::jar_build::BuildSelection;
-use crate::jar_build::ErrorAction;
-use crate::jar_build::Parallelism;
-use crate::jar_build::ProjectBuildOptions;
-use crate::jar_build::ProjectBuildRequest;
-use crate::jar_build::ProjectTargets;
-use crate::jar_build::SourceCatalogQuery;
-use crate::jar_build::SourceCatalogRequest;
-use crate::jar_build::TargetBatchOptions;
-use crate::paths::AppHome;
-use crate::paths::InvocationDirectory;
-use crate::source_projection::ProjectionName;
-use crate::source_projection::sfm_repo_path::SfmRepoPath;
 use facet::Facet;
 use figue as args;
+use sfm_build::jar_build::ArtifactResolutionOptions;
+use sfm_build::jar_build::BuildCacheOptions;
+use sfm_build::jar_build::BuildExecutionOptions;
+use sfm_build::jar_build::BuildSelection;
+use sfm_build::jar_build::ErrorAction;
+use sfm_build::jar_build::Parallelism;
+use sfm_build::jar_build::ProjectBuildOptions;
+use sfm_build::jar_build::ProjectBuildRequest;
+use sfm_build::jar_build::ProjectTargets;
+use sfm_build::jar_build::SourceCatalogQuery;
+use sfm_build::jar_build::SourceCatalogRequest;
+use sfm_build::jar_build::TargetBatchOptions;
+use sfm_core::paths::AppHome;
+use sfm_core::paths::InvocationDirectory;
+use sfm_projection::ProjectionName;
+use sfm_projection::sfm_repo_path::SfmRepoPath;
 use std::path::Path;
 use std::path::PathBuf;
 
@@ -197,8 +197,8 @@ impl JarBuildOptionsArgs {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::source_projection::core_catalog::write_project_catalog_fixture;
     use sfm_core::repo_root::REPO_ROOT_FILE;
+    use sfm_projection::core_catalog::write_project_catalog_fixture;
     use std::fs;
 
     #[test]

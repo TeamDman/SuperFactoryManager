@@ -1,9 +1,9 @@
-use crate::cancellation::CancellationToken;
 use crate::cli::output::CliOutput;
-use crate::paths::InvocationDirectory;
-use crate::syntax_highlight::audit_repository;
 use facet::Facet;
 use figue::{self as args};
+use sfm_core::cancellation::CancellationToken;
+use sfm_core::paths::InvocationDirectory;
+use sfm_core::syntax_highlight::audit_repository;
 use std::path::Path;
 use std::path::PathBuf;
 
@@ -30,10 +30,10 @@ impl SyntaxAuditArgs {
 #[cfg(test)]
 mod tests {
     use super::SyntaxAuditArgs;
-    use crate::cancellation::CancellationToken;
     use crate::cli::output::OutputFormat;
-    use crate::syntax_highlight::SyntaxCoverageReport;
     use eyre::eyre;
+    use sfm_core::cancellation::CancellationToken;
+    use sfm_core::syntax_highlight::SyntaxCoverageReport;
     use std::fs;
 
     #[test]

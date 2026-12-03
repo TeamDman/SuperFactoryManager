@@ -1,19 +1,19 @@
 //! Read-only analysis of actual generated Java, not template fragments.
 
-use crate::cancellation::CancellationToken;
 use crate::cli::output::CliOutput;
-use crate::java_analysis::syntax::JAVA_PARSER_FINGERPRINT;
-use crate::source_projection::checked_path::checked_file;
-use crate::source_projection::checked_path::validate_relative_path;
-use crate::source_projection::core_catalog::CoreCatalog;
-use crate::source_projection::provenance::sha256;
-use crate::source_projection::simplify::Comparison;
-use crate::source_projection::simplify::ParsedJava;
-use crate::source_projection::simplify::{self};
 use eyre::Result;
 use eyre::ensure;
 use facet::Facet;
 use figue::{self as args};
+use sfm_core::cancellation::CancellationToken;
+use sfm_java_analysis::java_analysis::syntax::JAVA_PARSER_FINGERPRINT;
+use sfm_projection::checked_path::checked_file;
+use sfm_projection::checked_path::validate_relative_path;
+use sfm_projection::core_catalog::CoreCatalog;
+use sfm_projection::provenance::sha256;
+use sfm_projection::simplify::Comparison;
+use sfm_projection::simplify::ParsedJava;
+use sfm_projection::simplify::{self};
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 use std::fs;
@@ -286,8 +286,8 @@ fn load_java(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::source_projection::core_catalog::fixture_catalog_json;
-    use crate::source_projection::projection_definitions::CATALOG_PATH;
+    use sfm_projection::core_catalog::fixture_catalog_json;
+    use sfm_projection::projection_definitions::CATALOG_PATH;
     const FILE: &str = "src/main/java/A.java";
 
     #[test]

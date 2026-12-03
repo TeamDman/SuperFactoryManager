@@ -1,10 +1,10 @@
 use super::run_mode::RunMode;
 use super::stage::Stage;
-use crate::source_projection::projection_definition::ProjectionDefinition;
-use crate::source_projection::projection_definitions::ProjectionDefinitions;
 use eyre::Result;
 use eyre::ensure;
 use glob::Pattern;
+use sfm_projection::projection_definition::ProjectionDefinition;
+use sfm_projection::projection_definitions::ProjectionDefinitions;
 use std::collections::BTreeMap;
 
 pub(super) fn select_keys(
@@ -94,10 +94,10 @@ mod tests {
     use super::select_keys;
     use super::selected_stages;
     use super::selection_pattern;
-    use crate::mod_version::ModVersion;
-    use crate::source_projection::projection_definition::ProjectionDefinition;
-    use crate::source_projection::projection_environment::ProjectionEnvironment;
     use glob::Pattern;
+    use sfm_core::mod_version::ModVersion;
+    use sfm_projection::projection_definition::ProjectionDefinition;
+    use sfm_projection::projection_environment::ProjectionEnvironment;
     use std::collections::BTreeMap;
     #[test]
     fn selects_project_or_version_patterns() {

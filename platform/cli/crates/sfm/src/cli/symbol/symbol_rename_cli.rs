@@ -1,10 +1,10 @@
 use super::SymbolWorkspaceArgs;
 use super::parse_mutation_request;
 use crate::cli::output::CliOutput;
-use crate::java_analysis::SymbolCommandOutcome;
-use crate::java_analysis::SymbolMutationUnsupportedOutput;
 use facet::Facet;
 use figue::{self as args};
+use sfm_java_analysis::java_analysis::SymbolCommandOutcome;
+use sfm_java_analysis::java_analysis::SymbolMutationUnsupportedOutput;
 use std::path::PathBuf;
 
 #[derive(Facet, Debug)]

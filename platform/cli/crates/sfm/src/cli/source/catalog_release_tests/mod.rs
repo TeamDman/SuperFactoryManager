@@ -1,12 +1,12 @@
-use crate::cancellation::CancellationToken;
 use crate::cli::Cli;
 use crate::cli::InvocationHomes;
 use crate::cli::output::OutputFormat;
-use crate::paths::AppHome;
-use crate::paths::CacheHome;
-use crate::source_projection::catalog_release::catalog_release_fixture::CatalogReleaseFixture;
-use crate::source_projection::catalog_release::catalog_release_fixture::inventory;
 use eyre::Result;
+use sfm_build::source_projection::catalog_release::catalog_release_fixture::CatalogReleaseFixture;
+use sfm_build::source_projection::catalog_release::catalog_release_fixture::inventory;
+use sfm_core::cancellation::CancellationToken;
+use sfm_core::paths::AppHome;
+use sfm_core::paths::CacheHome;
 use std::path::Path;
 mod preparation;
 

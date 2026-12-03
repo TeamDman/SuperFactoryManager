@@ -4,7 +4,7 @@ use crate::cli::Command;
 use crate::cli::dependency::DependencyArgs;
 use crate::cli::dependency::DependencyCommand;
 use crate::cli::dependency::DependencySourceSelection;
-use crate::cli::jar::BranchSelector;
+use sfm_build::branch_selector::BranchSelector;
 
 const PROJECTION: &str = "sfm-4.35.0/mc-1.21.1";
 const BRANCH: &str = "1.21.1";

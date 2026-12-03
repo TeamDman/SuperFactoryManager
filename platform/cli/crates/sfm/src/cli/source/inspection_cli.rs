@@ -1,28 +1,6 @@
 //! Native Explorer evidence: comparisons are roots, pairs have representation children.
 
-use crate::cancellation::CancellationToken;
 use crate::cli::output::CliOutput;
-use crate::java_analysis::validate_method_descriptor;
-use crate::release_report::archive_tree::entries_for_inspection;
-use crate::release_report::class_entry::ClassEntry;
-use crate::release_report::class_evidence::ClassEvidence;
-use crate::release_report::whitespace_review::basis as whitespace_review_basis;
-use crate::release_review_java_diff::produce_java_structured_diff;
-use crate::release_review_surface_v1::ReviewFilePairV1;
-use crate::release_review_surface_v1::ReviewSurfaceKindV1;
-use crate::release_review_surface_v1::ReviewSurfaceLimitsV1;
-use crate::release_review_surface_v1::ReviewSurfaceRequestV1;
-use crate::release_review_surface_v1::ReviewSurfaceSourceV1;
-use crate::release_review_text_diff::produce_text_diff;
-use crate::release_review_v1::ChangeOperationV1;
-use crate::source_comparison::DirectoryLimits;
-use crate::source_comparison::compare_with_limits;
-use crate::source_comparison::file::ComparisonFile;
-use crate::source_comparison::input::ComparisonInput;
-use crate::source_comparison::report::ComparisonReport;
-use crate::source_comparison::request::ComparisonRequest;
-use crate::source_projection::provenance::sha256;
-use crate::source_projection::reference_associations::ReferenceAssociations;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use eyre::Result;
@@ -33,6 +11,28 @@ use gix::diff::blob::Algorithm;
 use gix::diff::blob::InternedInput;
 use gix::diff::blob::diff_with_slider_heuristics;
 use gix::diff::blob::unified_diff::ContextSize;
+use sfm_core::cancellation::CancellationToken;
+use sfm_java_analysis::java_analysis::validate_method_descriptor;
+use sfm_projection::provenance::sha256;
+use sfm_projection::reference_associations::ReferenceAssociations;
+use sfm_release_review::release_report::archive_tree::entries_for_inspection;
+use sfm_release_review::release_report::class_entry::ClassEntry;
+use sfm_release_review::release_report::class_evidence::ClassEvidence;
+use sfm_release_review::release_report::whitespace_review::basis as whitespace_review_basis;
+use sfm_release_review::release_review_java_diff::produce_java_structured_diff;
+use sfm_release_review::release_review_surface_v1::ReviewFilePairV1;
+use sfm_release_review::release_review_surface_v1::ReviewSurfaceKindV1;
+use sfm_release_review::release_review_surface_v1::ReviewSurfaceLimitsV1;
+use sfm_release_review::release_review_surface_v1::ReviewSurfaceRequestV1;
+use sfm_release_review::release_review_surface_v1::ReviewSurfaceSourceV1;
+use sfm_release_review::release_review_text_diff::produce_text_diff;
+use sfm_release_review::release_review_v1::ChangeOperationV1;
+use sfm_release_review::source_comparison::DirectoryLimits;
+use sfm_release_review::source_comparison::compare_with_limits;
+use sfm_release_review::source_comparison::file::ComparisonFile;
+use sfm_release_review::source_comparison::input::ComparisonInput;
+use sfm_release_review::source_comparison::report::ComparisonReport;
+use sfm_release_review::source_comparison::request::ComparisonRequest;
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 use std::env;
@@ -199,7 +199,7 @@ impl InspectionArgs {
         cancellation: &CancellationToken,
         invocation_dir: &Path,
     ) -> Result<CliOutput> {
-        let base = crate::paths::InvocationDirectory::new(invocation_dir)?;
+        let base = sfm_core::paths::InvocationDirectory::new(invocation_dir)?;
         self.request = base.resolve(&self.request)?;
         self.output = base.resolve(&self.output)?;
         ensure!(

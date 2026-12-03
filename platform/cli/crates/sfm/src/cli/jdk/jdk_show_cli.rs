@@ -1,8 +1,8 @@
-use crate::jdk_preferences::JdkPreferenceRegistry;
-use crate::paths::AppHome;
-use crate::terminal_output::stdout_line;
 use facet::Facet;
 use figue as args;
+use sfm_core::jdk_preferences::JdkPreferenceRegistry;
+use sfm_core::paths::AppHome;
+use sfm_core::terminal_output::stdout_line;
 
 /// Show a machine-local JDK registration without claiming pin compatibility.
 #[derive(Facet, Debug)]

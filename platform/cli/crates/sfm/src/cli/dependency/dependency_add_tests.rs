@@ -1,12 +1,12 @@
 use super::*;
-use crate::branch_targets::BranchName;
-use crate::branch_targets::WorktreePath;
-use crate::branch_targets::WorktreeTarget;
-use crate::curseforge::CurseforgeMod;
-use crate::curseforge::CurseforgeSortableGameVersion;
-use crate::toolchain_lockfile_schema::read_current;
-use crate::toolchain_lockfile_schema::version::v4::ArtifactLockfileV4;
+use sfm_build::curseforge::CurseforgeMod;
+use sfm_build::curseforge::CurseforgeSortableGameVersion;
+use sfm_core::branch_targets::BranchName;
+use sfm_core::branch_targets::WorktreePath;
+use sfm_core::branch_targets::WorktreeTarget;
 use sfm_core::hash;
+use sfm_lockfile::toolchain_lockfile_schema::read_current;
+use sfm_lockfile::toolchain_lockfile_schema::version::v4::ArtifactLockfileV4;
 use std::fs;
 use std::path::Path;
 

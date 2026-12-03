@@ -44,6 +44,7 @@ use tempfile::tempdir;
 
 fn semantic_matrix_fixture() -> (TempDir, JavaSourceWorkspace, JavaInteractionMapRequest) {
     let source_root = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../sfm")
         .join("tests")
         .join("java_analysis")
         .join("interaction_map_scenarios")

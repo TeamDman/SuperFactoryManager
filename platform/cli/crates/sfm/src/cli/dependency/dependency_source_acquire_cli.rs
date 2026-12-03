@@ -1,17 +1,17 @@
 use super::DependencySourceSelectionArgs;
 use super::dependency_source_workspace::DependencySourceWorkspace;
-use crate::cancellation::CancellationToken;
 use crate::cli::InvocationHomes;
-use crate::cli::jar::BranchSelector;
-use crate::dependency_sources::DependencySourceProviderSelector;
-use crate::dependency_sources::SourceProviderFilter;
-use crate::dependency_sources::acquire_selected_sources;
-use crate::dependency_sources::acquisition_targets;
-use crate::jar_build::Parallelism;
-use crate::paths::CacheHome;
-use crate::terminal_output::stdout_line;
 use facet::Facet;
 use figue as args;
+use sfm_build::branch_selector::BranchSelector;
+use sfm_build::dependency_sources::DependencySourceProviderSelector;
+use sfm_build::dependency_sources::SourceProviderFilter;
+use sfm_build::dependency_sources::acquire_selected_sources;
+use sfm_build::dependency_sources::acquisition_targets;
+use sfm_build::jar_build::Parallelism;
+use sfm_core::cancellation::CancellationToken;
+use sfm_core::paths::CacheHome;
+use sfm_core::terminal_output::stdout_line;
 use std::io;
 use std::path::PathBuf;
 
@@ -73,7 +73,7 @@ impl DependencySourceAcquireArgs {
             &branch,
             parallelism,
             cancellation_token,
-            crate::dependency_sources::SourceAcquisitionEnvironment {
+            sfm_build::dependency_sources::SourceAcquisitionEnvironment {
                 app_home: homes.app_home(),
                 host: homes.host(),
                 java_trust: homes.java_trust(),

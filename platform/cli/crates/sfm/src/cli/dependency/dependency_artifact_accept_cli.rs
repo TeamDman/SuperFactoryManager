@@ -1,20 +1,20 @@
 use super::dependency_context::load_inventory;
-use crate::cancellation::CancellationToken;
-use crate::cli::jar::BranchSelector;
-use crate::dependency_inventory::DependencyInventory;
-use crate::paths::AppHome;
-use crate::paths::CacheHome;
-use crate::terminal_output::stdout_line;
-use crate::toolchain_lockfile_schema::parse_document;
-use crate::toolchain_lockfile_schema::version::v3::ArtifactV3;
-use crate::toolchain_lockfile_schema::version::v3::DependencyV3;
-use crate::toolchain_lockfile_schema::version::v3::WeakArtifactValidationV3;
-use crate::toolchain_lockfile_write::write_lockfile_atomically;
 use eyre::Context;
 use facet::Facet;
 use figue as args;
+use sfm_build::branch_selector::BranchSelector;
+use sfm_build::dependency_inventory::DependencyInventory;
+use sfm_core::cancellation::CancellationToken;
 use sfm_core::hash::ContentHash;
 use sfm_core::hash::ContentHashAlgorithm;
+use sfm_core::paths::AppHome;
+use sfm_core::paths::CacheHome;
+use sfm_core::terminal_output::stdout_line;
+use sfm_lockfile::toolchain_lockfile_schema::parse_document;
+use sfm_lockfile::toolchain_lockfile_schema::version::v3::ArtifactV3;
+use sfm_lockfile::toolchain_lockfile_schema::version::v3::DependencyV3;
+use sfm_lockfile::toolchain_lockfile_schema::version::v3::WeakArtifactValidationV3;
+use sfm_lockfile::toolchain_lockfile_write::write_lockfile_atomically;
 use std::fs::read;
 use std::io::Cursor;
 use std::io::Read;
@@ -276,11 +276,11 @@ fn metadata_assignment(content: &str, key: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::branch_targets::BranchName;
-    use crate::branch_targets::WorktreePath;
-    use crate::branch_targets::WorktreeTarget;
-    use crate::toolchain_lockfile_schema::read_current;
-    use crate::toolchain_lockfile_schema::version::v4::ArtifactLockfileV4;
+    use sfm_core::branch_targets::BranchName;
+    use sfm_core::branch_targets::WorktreePath;
+    use sfm_core::branch_targets::WorktreeTarget;
+    use sfm_lockfile::toolchain_lockfile_schema::read_current;
+    use sfm_lockfile::toolchain_lockfile_schema::version::v4::ArtifactLockfileV4;
     use std::fs;
 
     #[test]

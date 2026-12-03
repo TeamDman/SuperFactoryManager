@@ -1,8 +1,8 @@
 use super::CurseforgeModFilesArgs;
 use super::CurseforgeModSearchArgs;
-use crate::curseforge::CurseforgeDiscovery;
 use facet::Facet;
 use figue as args;
+use sfm_build::curseforge::CurseforgeDiscovery;
 
 /// Read-only `CurseForge` mod discovery commands.
 #[derive(Facet, Debug)]

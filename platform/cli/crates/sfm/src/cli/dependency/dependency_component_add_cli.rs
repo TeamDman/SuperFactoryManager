@@ -2,15 +2,15 @@ use super::DependencyAddArgs;
 use super::dependency_add_cli::add_component;
 use super::dependency_add_cli::http_fetcher;
 use super::dependency_context::load_inventory;
-use crate::cancellation::CancellationToken;
-use crate::cli::jar::BranchSelector;
-use crate::paths::AppHome;
-use crate::paths::CacheHome;
-use crate::terminal_output::stdout_line;
-use crate::toolchain_lockfile_schema::version::v3::ArtifactTreatmentV3;
-use crate::toolchain_lockfile_schema::version::v3::DependencyScopeV3;
 use facet::Facet;
 use figue as args;
+use sfm_build::branch_selector::BranchSelector;
+use sfm_core::cancellation::CancellationToken;
+use sfm_core::paths::AppHome;
+use sfm_core::paths::CacheHome;
+use sfm_core::terminal_output::stdout_line;
+use sfm_lockfile::toolchain_lockfile_schema::version::v3::ArtifactTreatmentV3;
+use sfm_lockfile::toolchain_lockfile_schema::version::v3::DependencyScopeV3;
 
 #[derive(Facet, Debug)]
 pub struct DependencyComponentAddArgs {

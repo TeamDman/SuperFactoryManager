@@ -1,7 +1,7 @@
-use crate::cli::jar::BranchSelector;
-use crate::dependency_inventory::DependencyInventory;
-use crate::paths::AppHome;
-use crate::paths::CacheHome;
+use sfm_build::branch_selector::BranchSelector;
+use sfm_build::dependency_inventory::DependencyInventory;
+use sfm_core::paths::AppHome;
+use sfm_core::paths::CacheHome;
 
 pub(super) fn load_inventory(
     branch: BranchSelector,

@@ -1,13 +1,13 @@
-use crate::cancellation::CancellationToken;
 use crate::cli::output::CliOutput;
 use crate::cli::test::java_fixture::headless_contract;
 use crate::cli::test::java_fixture::run_fixture;
-use crate::jar_build::MinecraftToolchainEnvironment;
-use crate::paths::AppHome;
-use crate::source_projection::action_services;
-use crate::source_projection::core_catalog::CoreCatalog;
 use facet::Facet;
 use figue as args;
+use sfm_build::jar_build::MinecraftToolchainEnvironment;
+use sfm_core::cancellation::CancellationToken;
+use sfm_core::paths::AppHome;
+use sfm_projection::action_services;
+use sfm_projection::core_catalog::CoreCatalog;
 use std::path::Path;
 use std::path::PathBuf;
 

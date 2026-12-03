@@ -1,8 +1,8 @@
 use super::session_target_args::SessionTargetArgs;
-use crate::container_build::SessionRequest;
-use crate::container_build::SessionStopRequest;
 use facet::Facet;
 use figue as args;
+use sfm_container::container_build::SessionRequest;
+use sfm_container::container_build::SessionStopRequest;
 use std::path::Path;
 use std::path::PathBuf;
 #[derive(Debug, Facet)]

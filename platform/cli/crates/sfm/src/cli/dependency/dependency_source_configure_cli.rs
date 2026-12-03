@@ -1,29 +1,29 @@
 use super::DependencySourceSelectionArgs;
 use super::dependency_source_workspace::DependencySourceWorkspace;
-use crate::cancellation::CancellationToken;
-use crate::dependency_inventory::DependencyInventory;
-use crate::dependency_sources::select_platform_source_projection;
-use crate::jar_build::MinecraftToolchainEnvironment;
-use crate::paths::AppHome;
-use crate::paths::CacheHome;
-use crate::payload_fetcher::http_fetcher;
-use crate::source_decompile::configure_decompile_sources;
-use crate::source_git::configure_git_sources;
-use crate::source_git::validate_requested_git_revision;
-use crate::source_maven::configure_maven_sources;
-use crate::terminal_output::stdout_line;
-use crate::toolchain_lockfile_schema::version::v3::ComponentAcquisitionV3;
-use crate::toolchain_lockfile_schema::version::v3::DependencyComponentV3;
-use crate::toolchain_lockfile_schema::version::v3::DependencyKindV3;
-use crate::toolchain_lockfile_schema::version::v3::DependencyV3;
-use crate::toolchain_lockfile_schema::version::v3::PlatformPipelineSourceDeclarationV3;
-use crate::toolchain_lockfile_schema::version::v3::PlatformPipelineSourceDerivedChecksV3;
-use crate::toolchain_lockfile_schema::version::v3::PlatformPipelineSourceProviderV3;
-use crate::toolchain_lockfile_schema::version::v3::SourceProviderV3;
-use crate::toolchain_lockfile_schema::version::v3::ToolchainComponentKindV3;
-use crate::toolchain_lockfile_write::write_lockfile_atomically;
 use facet::Facet;
 use figue as args;
+use sfm_build::dependency_inventory::DependencyInventory;
+use sfm_build::dependency_sources::select_platform_source_projection;
+use sfm_build::jar_build::MinecraftToolchainEnvironment;
+use sfm_build::source_decompile::configure_decompile_sources;
+use sfm_build::source_git::configure_git_sources;
+use sfm_build::source_git::validate_requested_git_revision;
+use sfm_build::source_maven::configure_maven_sources;
+use sfm_core::cancellation::CancellationToken;
+use sfm_core::paths::AppHome;
+use sfm_core::paths::CacheHome;
+use sfm_core::payload_fetcher::http_fetcher;
+use sfm_core::terminal_output::stdout_line;
+use sfm_lockfile::toolchain_lockfile_schema::version::v3::ComponentAcquisitionV3;
+use sfm_lockfile::toolchain_lockfile_schema::version::v3::DependencyComponentV3;
+use sfm_lockfile::toolchain_lockfile_schema::version::v3::DependencyKindV3;
+use sfm_lockfile::toolchain_lockfile_schema::version::v3::DependencyV3;
+use sfm_lockfile::toolchain_lockfile_schema::version::v3::PlatformPipelineSourceDeclarationV3;
+use sfm_lockfile::toolchain_lockfile_schema::version::v3::PlatformPipelineSourceDerivedChecksV3;
+use sfm_lockfile::toolchain_lockfile_schema::version::v3::PlatformPipelineSourceProviderV3;
+use sfm_lockfile::toolchain_lockfile_schema::version::v3::SourceProviderV3;
+use sfm_lockfile::toolchain_lockfile_schema::version::v3::ToolchainComponentKindV3;
+use sfm_lockfile::toolchain_lockfile_write::write_lockfile_atomically;
 use std::path::PathBuf;
 
 #[expect(
@@ -479,8 +479,8 @@ fn select_component_index(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::cli::jar::BranchSelector;
-    use crate::source_projection::core_catalog::write_project_catalog_fixture;
+    use sfm_build::branch_selector::BranchSelector;
+    use sfm_projection::core_catalog::write_project_catalog_fixture;
     use std::fs;
 
     #[test]

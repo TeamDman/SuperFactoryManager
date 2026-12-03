@@ -37,16 +37,10 @@ zip.workspace = true
 windows.workspace = true
 
 [dev-dependencies]
-figue.workspace = true
 sfm-core = { path = "../sfm-core", features = ["test-fixtures"] }
 sfm-lockfile = { path = "../sfm-lockfile", features = ["test-fixtures"] }
 sfm-projection = { path = "../sfm-projection", features = ["test-fixtures"] }
 arbitrary.workspace = true
-sfm = { path = "../sfm" }
-
-[[test]]
-name = "java_analysis_scenarios"
-path = "tests/java_analysis/java_analysis_scenario_test.rs"
 
 [lints]
 workspace = true

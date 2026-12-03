@@ -1,7 +1,7 @@
-use crate::colour::stable_color;
 use crate::logging::captured_fields::CapturedFields;
 use crate::logging::terminal_span_fields::TerminalSpanFields;
 use color_eyre::owo_colors::OwoColorize;
+use sfm_core::colour::stable_color;
 use sfm_core::terminal_hyperlink::TerminalTextExt;
 use sfm_core::terminal_hyperlink::vscode_file_uri_for_path;
 use std::fmt::Debug;

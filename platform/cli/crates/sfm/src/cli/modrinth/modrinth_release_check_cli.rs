@@ -6,14 +6,14 @@ use super::modrinth_cli::get_ordered_release_jars;
 use super::modrinth_cli::read_mod_version;
 use super::modrinth_cli::resolve_project_id;
 use super::modrinth_cli::to_normalized_set;
-use crate::cli::jar::BranchSelector;
 use crate::cli::jar::get_jar_dir;
-use crate::cli::repo_root::get_repo_root;
-use crate::modrinth::ModrinthHttpClient;
-use crate::paths::AppHome;
 use color_eyre::owo_colors::OwoColorize;
 use facet::Facet;
 use figue as args;
+use sfm_build::branch_selector::BranchSelector;
+use sfm_build::modrinth::ModrinthHttpClient;
+use sfm_core::paths::AppHome;
+use sfm_core::repo_root::get_repo_root;
 use tracing::info;
 
 /// Arguments for checking computed Modrinth release metadata.

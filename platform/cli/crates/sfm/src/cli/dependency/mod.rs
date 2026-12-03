@@ -21,7 +21,6 @@ mod dependency_source_selection;
 mod dependency_source_selection_args;
 mod dependency_source_workspace;
 
-pub use crate::dependency_sources::DependencySourceProviderSelector;
 pub use dependency_add_cli::DependencyAddArgs;
 pub use dependency_artifact_accept_cli::DependencyArtifactAcceptArgs;
 pub use dependency_artifact_cli::DependencyArtifactArgs;

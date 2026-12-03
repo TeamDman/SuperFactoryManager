@@ -31,7 +31,6 @@ pub use explorer::root::ExplorerRootCommand;
 pub use explorer::root::add::ExplorerRootAddArgs;
 pub use explorer::root::hoist::ExplorerRootHoistArgs;
 pub use explorer::root::hoist::ExplorerRootHoistCommand;
-pub use explorer::root::hoist::set::ExplorerRootHoistMode;
 pub use explorer::root::hoist::set::ExplorerRootHoistSetArgs;
 pub use explorer::root::list::ExplorerRootListArgs;
 pub use explorer::root::remove::ExplorerRootRemoveArgs;

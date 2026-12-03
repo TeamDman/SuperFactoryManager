@@ -1,7 +1,7 @@
 use super::super::guest_io::create;
 use super::super::guest_io::read;
-use crate::source_projection::provenance::sha256;
 use facet::Facet;
+use sfm_projection::provenance::sha256;
 use std::path::Path;
 
 #[derive(Debug, Facet)]

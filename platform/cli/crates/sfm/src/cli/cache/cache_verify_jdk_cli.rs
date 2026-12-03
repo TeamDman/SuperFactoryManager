@@ -1,16 +1,16 @@
 //! Explicit expensive audit of a selected projection's managed JBRSDK cache.
 
-use crate::jar_build::engine::resolve_native_cache_path;
-use crate::jdk::host_jbrsdk_platform;
-use crate::jdk_artifact_cache::audit_pinned_jbrsdk_zip;
-use crate::paths::CacheHome;
-use crate::paths::InvocationDirectory;
-use crate::source_projection::core_catalog::CoreCatalog;
-use crate::terminal_output::stdout_line;
-use crate::toolchain_lockfile_schema::read_jdk_pins;
 use eyre::Context as _;
 use facet::Facet;
 use figue as args;
+use sfm_build::jar_build::engine::resolve_native_cache_path;
+use sfm_build::jdk::host_jbrsdk_platform;
+use sfm_build::jdk_artifact_cache::audit_pinned_jbrsdk_zip;
+use sfm_core::paths::CacheHome;
+use sfm_core::paths::InvocationDirectory;
+use sfm_core::terminal_output::stdout_line;
+use sfm_lockfile::toolchain_lockfile_schema::read_jdk_pins;
+use sfm_projection::core_catalog::CoreCatalog;
 use std::fs;
 use std::path::PathBuf;
 

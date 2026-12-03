@@ -1,8 +1,8 @@
 use super::HomeOpenArgs;
 use super::HomePathArgs;
-use crate::paths::AppHome;
 use facet::Facet;
 use figue as args;
+use sfm_core::paths::AppHome;
 
 /// Arguments for home directory commands.
 #[derive(Facet, Debug)]

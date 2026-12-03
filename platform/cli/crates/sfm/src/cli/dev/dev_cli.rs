@@ -1,9 +1,9 @@
 use super::check::DevCheckArgs;
-use crate::cancellation::CancellationToken;
 use crate::cli::output::CliOutput;
-use crate::paths::AppHome;
 use facet::Facet;
 use figue as args;
+use sfm_core::cancellation::CancellationToken;
+use sfm_core::paths::AppHome;
 use std::path::Path;
 
 #[derive(Debug, Facet)]

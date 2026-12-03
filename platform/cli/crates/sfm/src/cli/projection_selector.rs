@@ -1,8 +1,8 @@
-use crate::paths::AppHome;
-use crate::source_projection::checked_path::checked_directory;
-use crate::source_projection::core_catalog::CoreCatalog;
 use eyre::Result;
 use eyre::WrapErr as _;
+use sfm_core::paths::AppHome;
+use sfm_projection::checked_path::checked_directory;
+use sfm_projection::core_catalog::CoreCatalog;
 use std::path::Path;
 use std::path::PathBuf;
 
@@ -22,8 +22,8 @@ pub(super) fn resolve_projection_root(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::source_projection::core_catalog::write_project_catalog_fixture;
     use sfm_core::repo_root::REPO_ROOT_FILE;
+    use sfm_projection::core_catalog::write_project_catalog_fixture;
     use std::fs;
 
     #[test]
@@ -89,11 +89,11 @@ mod tests {
     #[cfg(any(windows, target_os = "linux"))]
     #[test]
     fn projection_source_inspection_works_without_a_configured_legacy_checkout() -> Result<()> {
-        use crate::cancellation::CancellationToken;
         use crate::cli::Cli;
         use crate::cli::InvocationHomes;
-        use crate::paths::AppHome;
-        use crate::paths::CacheHome;
+        use sfm_core::cancellation::CancellationToken;
+        use sfm_core::paths::AppHome;
+        use sfm_core::paths::CacheHome;
 
         let invocation = tempfile::tempdir()?;
         let checkout = invocation.path().join("checkout");

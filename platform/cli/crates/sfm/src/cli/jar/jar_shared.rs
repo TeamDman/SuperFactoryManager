@@ -1,7 +1,7 @@
-use crate::branch_targets::MinecraftVersion;
 use crate::cli::jar::get_jar_dir;
-use crate::paths::AppHome;
 use eyre::Context;
+use sfm_core::branch_targets::MinecraftVersion;
+use sfm_core::paths::AppHome;
 use std::ffi::OsStr;
 use std::fs::copy;
 use std::fs::create_dir_all;

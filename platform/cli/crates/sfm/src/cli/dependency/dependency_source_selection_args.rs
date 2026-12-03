@@ -1,7 +1,7 @@
 use super::DependencySourceSelection;
-use crate::cli::jar::BranchSelector;
 use facet::Facet;
 use figue as args;
+use sfm_build::branch_selector::BranchSelector;
 use std::path::PathBuf;
 
 #[derive(Clone, Debug, Default, Eq, Facet, PartialEq)]

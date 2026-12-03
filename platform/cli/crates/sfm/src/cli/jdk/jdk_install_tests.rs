@@ -2,12 +2,12 @@ use super::*;
 use crate::cli::InvocationHomes;
 use crate::cli::jdk::JdkArgs;
 use crate::cli::jdk::JdkCommand;
-use crate::paths::AppHome;
-use crate::paths::CacheHome;
-use crate::paths::InvocationDirectory;
-use crate::source_projection::catalog_owned_project::test_fixture::Fixture;
-use crate::source_projection::core_catalog::CoreCatalog;
-use crate::source_projection::projection_environment::ProjectionEnvironment;
+use sfm_core::paths::AppHome;
+use sfm_core::paths::CacheHome;
+use sfm_core::paths::InvocationDirectory;
+use sfm_projection::catalog_owned_project::test_fixture::Fixture;
+use sfm_projection::core_catalog::CoreCatalog;
+use sfm_projection::projection_environment::ProjectionEnvironment;
 use sha2::Digest as _;
 
 fn published_sdk_project(fixture: &Fixture) -> eyre::Result<PathBuf> {
@@ -27,12 +27,10 @@ fn published_sdk_project(fixture: &Fixture) -> eyre::Result<PathBuf> {
 #[test]
 fn public_sdk_install_dispatch_returns_verified_offline_home_without_running_java()
 -> eyre::Result<()> {
-    let made = crate::jdk_artifact_cache::sdk_tar_test_fixture();
+    let made = sfm_build::jdk_artifact_cache::sdk_tar_test_fixture();
     let sha = format!("{:x}", sha2::Sha512::digest(&made));
     let original = std::str::from_utf8(
-        crate::source_projection::core_release_project_role_fixtures::projected_test_lock(
-            "26.1.2", 4,
-        ),
+        sfm_projection::core_release_project_role_fixtures::projected_test_lock("26.1.2", 4),
     )?;
     let pins = read_jdk_pins(original)?.expect("fixture pins");
     let old_sha = &pins[0]
@@ -100,9 +98,7 @@ fn sdk_only_install_checks_source_pin_root_rate_and_cancellation_before_cache_ef
         "26.1.2",
         "sfm-toolchain.lock.json",
         "sfm-toolchain.lock.json",
-        crate::source_projection::core_release_project_role_fixtures::projected_test_lock(
-            "26.1.2", 4,
-        ),
+        sfm_projection::core_release_project_role_fixtures::projected_test_lock("26.1.2", 4),
         false,
     )?;
     let project = published_sdk_project(&fixture)?;
@@ -148,9 +144,7 @@ fn sdk_only_install_checks_source_pin_root_rate_and_cancellation_before_cache_ef
     assert!(!args.cache_root.exists());
     std::fs::write(
         project.join("sfm-toolchain.lock.json"),
-        crate::source_projection::core_release_project_role_fixtures::projected_test_lock(
-            "26.1.2", 4,
-        ),
+        sfm_projection::core_release_project_role_fixtures::projected_test_lock("26.1.2", 4),
     )?;
     args.cache_root = fixture.repository().join("must-not-create-sdk");
     assert!(args.install(&cancel, fixture.repository()).is_err());

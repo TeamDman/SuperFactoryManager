@@ -1,8 +1,8 @@
 use super::DependencySourceSelectionArgs;
 use super::dependency_source_workspace::DependencySourceWorkspace;
-use crate::cli::jar::BranchSelector;
 use crate::cli::projection_selector::resolve_projection_root;
-use crate::paths::AppHome;
+use sfm_build::branch_selector::BranchSelector;
+use sfm_core::paths::AppHome;
 use std::path::Path;
 use std::path::PathBuf;
 

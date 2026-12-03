@@ -1,14 +1,14 @@
 use super::super::guest_io::json;
-use crate::jar_build::SourceBuildProvenance;
-use crate::jar_build::SourceGitProvenance;
-use crate::jar_build::source_build_receipt::RECEIPT_KEY;
-use crate::jar_build::source_build_receipt::{self};
-use crate::source_projection::checked_path::checked_file;
 use eyre::Result;
 use eyre::ensure;
 use eyre::eyre;
 use facet::Facet;
+use sfm_build::jar_build::SourceBuildProvenance;
+use sfm_build::jar_build::SourceGitProvenance;
+use sfm_build::jar_build::source_build_receipt::RECEIPT_KEY;
+use sfm_build::jar_build::source_build_receipt::{self};
 use sfm_core::hash::ContentHash;
+use sfm_projection::checked_path::checked_file;
 use std::collections::BTreeMap;
 use std::path::Path;
 

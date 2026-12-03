@@ -1,10 +1,10 @@
 use super::catalog_release_command::CatalogReleaseCommand;
-use crate::cancellation::CancellationToken;
 use crate::cli::InvocationHomes;
 use crate::cli::output::CliOutput;
 use eyre::Result;
 use facet::Facet;
 use figue as args;
+use sfm_core::cancellation::CancellationToken;
 use std::path::Path;
 
 #[derive(Debug, Facet)]

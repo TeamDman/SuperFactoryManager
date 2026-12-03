@@ -1,5 +1,5 @@
-use crate::paths::AppHome;
 use facet::Facet;
+use sfm_core::paths::AppHome;
 use std::fs::create_dir_all;
 
 /// Arguments for opening the configured jar directory.

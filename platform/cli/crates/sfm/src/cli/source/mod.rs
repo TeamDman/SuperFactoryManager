@@ -14,6 +14,8 @@ mod catalog_release_publish_outcome;
 mod catalog_release_publish_report;
 mod catalog_release_publish_request;
 mod catalog_release_publish_target_report;
+#[cfg(test)]
+mod catalog_release_tests;
 mod comparison_cli;
 mod core_project_cli;
 mod core_project_gradle;
@@ -22,6 +24,8 @@ pub(crate) use core_project_cli::check_development_forge_cache;
 mod inspection_cli;
 mod projection;
 mod projection_catalog_cli;
+#[cfg(test)]
+mod projection_document_tests;
 mod references_cli;
 mod release_report_cli;
 mod simplify_cli;

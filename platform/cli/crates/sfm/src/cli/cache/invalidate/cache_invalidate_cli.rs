@@ -1,9 +1,9 @@
-use crate::cancellation::CancellationToken;
-use crate::jar_build::DependencyCacheKind;
-use crate::paths::InvocationDirectory;
 use eyre::Result;
 use facet::Facet;
 use figue as args;
+use sfm_build::jar_build::DependencyCacheKind;
+use sfm_core::cancellation::CancellationToken;
+use sfm_core::paths::InvocationDirectory;
 use std::path::PathBuf;
 
 #[derive(Facet, Debug)]
@@ -27,9 +27,9 @@ impl CacheInvalidateArgs {
         cancel: &CancellationToken,
     ) -> Result<()> {
         #[cfg(windows)]
-        use crate::jar_build::engine::invalidate_forge_cache;
-        use crate::jar_build::invalidate_neoform_cache;
-        use crate::terminal_output::stdout_line;
+        use sfm_build::jar_build::engine::invalidate_forge_cache;
+        use sfm_build::jar_build::invalidate_neoform_cache;
+        use sfm_core::terminal_output::stdout_line;
         let root = invocation_dir.resolve(&self.cache_root)?;
         cancel.bail_if_cancelled()?;
         if self.kind == DependencyCacheKind::Neoform {
@@ -47,7 +47,7 @@ impl CacheInvalidateArgs {
         }
         #[cfg(not(windows))]
         {
-            use crate::jar_build::engine::invalidate_linux_forge_cache;
+            use sfm_build::jar_build::engine::invalidate_linux_forge_cache;
             let retired = invalidate_linux_forge_cache(&root, self.kind, &self.key, cancel)?;
             stdout_line(format!("{:?} {}: retired = {retired}", self.kind, self.key))
         }

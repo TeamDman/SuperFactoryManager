@@ -1,6 +1,6 @@
-use crate::paths::AppHome;
 use facet::Facet;
 use figue as args;
+use sfm_core::paths::AppHome;
 
 /// Arguments for untracking client directories.
 #[derive(Facet, Debug)]

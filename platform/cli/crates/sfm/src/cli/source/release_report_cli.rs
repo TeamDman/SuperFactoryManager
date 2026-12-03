@@ -1,9 +1,9 @@
-use crate::cancellation::CancellationToken;
 use crate::cli::output::CliOutput;
-use crate::release_report::render;
-use crate::release_report::request::ReleaseReportRequest;
 use facet::Facet;
 use figue as args;
+use sfm_core::cancellation::CancellationToken;
+use sfm_release_review::release_report::render;
+use sfm_release_review::release_report::request::ReleaseReportRequest;
 use std::path::PathBuf;
 
 /// Render a local, single HTML release report from explicit reviewed evidence.

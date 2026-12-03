@@ -1,9 +1,9 @@
-use crate::jar_build::MinecraftToolchainEnvironment;
-use crate::jdk::list_jdks;
-use crate::jdk_preferences::JdkPreferenceRegistry;
-use crate::paths::AppHome;
-use crate::terminal_output::stdout_line;
 use facet::Facet;
+use sfm_build::jar_build::MinecraftToolchainEnvironment;
+use sfm_build::jdk::list_jdks;
+use sfm_core::jdk_preferences::JdkPreferenceRegistry;
+use sfm_core::paths::AppHome;
+use sfm_core::terminal_output::stdout_line;
 
 /// Arguments for listing registered and discovered JDKs.
 #[derive(Facet, Debug)]

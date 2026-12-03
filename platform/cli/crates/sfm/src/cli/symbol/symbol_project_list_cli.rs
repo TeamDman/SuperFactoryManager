@@ -1,18 +1,18 @@
 use super::resolve_invocation_path;
-use crate::cancellation::CancellationToken;
 use crate::cli::output::CliOutput;
 use crate::cli::projection_selector::resolve_projection_root;
-use crate::jar_build::MinecraftToolchainEnvironment;
-use crate::jar_build::engine::select_project_source_cache_with_home;
-use crate::java_analysis::JavaSourceWorkspace;
-use crate::java_analysis::JavaSymbolGlob;
-use crate::java_analysis::JavaSymbolIndex;
-use crate::java_analysis::SymbolListOutput;
-use crate::java_analysis::scan_generated_dependency_type;
-use crate::paths::AppHome;
-use crate::paths::CacheHome;
 use facet::Facet;
 use figue::{self as args};
+use sfm_build::jar_build::MinecraftToolchainEnvironment;
+use sfm_build::jar_build::engine::select_project_source_cache_with_home;
+use sfm_core::cancellation::CancellationToken;
+use sfm_core::paths::AppHome;
+use sfm_core::paths::CacheHome;
+use sfm_java_analysis::java_analysis::JavaSourceWorkspace;
+use sfm_java_analysis::java_analysis::JavaSymbolGlob;
+use sfm_java_analysis::java_analysis::JavaSymbolIndex;
+use sfm_java_analysis::java_analysis::SymbolListOutput;
+use sfm_java_analysis::java_analysis::scan_generated_dependency_type;
 use std::path::Path;
 use std::path::PathBuf;
 
@@ -163,9 +163,9 @@ impl SymbolProjectListArgs {
 mod tests {
     use super::*;
     use crate::cli::output::OutputFormat;
-    use crate::jdk::host_jbrsdk_platform;
-    use crate::source_projection::core_catalog::write_project_catalog_fixture;
-    use crate::toolchain_lockfile_schema::version::v4::ArtifactLockfileV4;
+    use sfm_build::jdk::host_jbrsdk_platform;
+    use sfm_lockfile::toolchain_lockfile_schema::version::v4::ArtifactLockfileV4;
+    use sfm_projection::core_catalog::write_project_catalog_fixture;
     use sha2::Digest as _;
     use sha2::Sha512;
     use std::fs;

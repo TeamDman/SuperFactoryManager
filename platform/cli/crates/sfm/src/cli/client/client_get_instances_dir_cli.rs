@@ -1,5 +1,5 @@
-use crate::paths::AppHome;
 use facet::Facet;
+use sfm_core::paths::AppHome;
 
 /// Arguments for showing the configured Prism Launcher instances directory.
 #[derive(Facet, Debug)]

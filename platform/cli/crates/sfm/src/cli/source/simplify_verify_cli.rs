@@ -1,30 +1,30 @@
 //! Isolated worker loop: current template -> memory -> immutable Git oracle.
 
-use crate::cancellation::CancellationToken;
 use crate::cli::output::CliOutput;
-use crate::sfm_gradle_dot_properties_file_content::SfmGradleDotPropertiesFileContent;
-use crate::source_projection::checked_path::validate_relative_path;
-use crate::source_projection::core_catalog::CoreCatalog;
-use crate::source_projection::core_catalog::read_bounded_catalog_input;
-use crate::source_projection::core_inputs::CORE_ROOT;
-use crate::source_projection::core_inputs::CoreProjectInputs;
-use crate::source_projection::core_inputs::authored_input_path;
-use crate::source_projection::core_inputs::discover_core_source_files;
-use crate::source_projection::core_inputs::select_core_inputs;
-use crate::source_projection::oracle_bindings::OracleBindings;
-use crate::source_projection::oracle_git::OracleGitRepository;
-use crate::source_projection::projection_definitions::CATALOG_PATH;
-use crate::source_projection::projections_document::pinned_catalog_context_identity;
-use crate::source_projection::provenance::sha256;
-use crate::source_projection::render_java_source;
-use crate::source_projection::simplify::Comparison;
-use crate::source_projection::simplify::ComparisonClassification;
-use crate::source_projection::simplify::ParsedJava;
-use crate::source_projection::simplify::{self};
 use eyre::Result;
 use eyre::ensure;
 use facet::Facet;
 use figue::{self as args};
+use sfm_core::cancellation::CancellationToken;
+use sfm_core::sfm_gradle_dot_properties_file_content::SfmGradleDotPropertiesFileContent;
+use sfm_projection::checked_path::validate_relative_path;
+use sfm_projection::core_catalog::CoreCatalog;
+use sfm_projection::core_catalog::read_bounded_catalog_input;
+use sfm_projection::core_inputs::CORE_ROOT;
+use sfm_projection::core_inputs::CoreProjectInputs;
+use sfm_projection::core_inputs::authored_input_path;
+use sfm_projection::core_inputs::discover_core_source_files;
+use sfm_projection::core_inputs::select_core_inputs;
+use sfm_projection::oracle_bindings::OracleBindings;
+use sfm_projection::oracle_git::OracleGitRepository;
+use sfm_projection::projection_definitions::CATALOG_PATH;
+use sfm_projection::projections_document::pinned_catalog_context_identity;
+use sfm_projection::provenance::sha256;
+use sfm_projection::render_java_source;
+use sfm_projection::simplify::Comparison;
+use sfm_projection::simplify::ComparisonClassification;
+use sfm_projection::simplify::ParsedJava;
+use sfm_projection::simplify::{self};
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -447,8 +447,8 @@ fn oracle_location(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::git_fixture;
-    use crate::gradle_dot_properties_file_content::test_content;
+    use sfm_core::git_fixture;
+    use sfm_core::gradle_dot_properties_file_content::test_content;
     use std::fs;
 
     const FILE: &str = "src/main/java/A.java";

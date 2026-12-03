@@ -1,4 +1,3 @@
-use crate::cancellation::CancellationToken;
 use crate::cli::InvocationHomes;
 use crate::cli::control::ActionArgs;
 use crate::cli::control::ExplorerArgs;
@@ -21,10 +20,11 @@ use crate::cli::modrinth::ModrinthArgs;
 use crate::cli::modrinth::ModrinthCommand;
 use crate::cli::output::CliOutput;
 use crate::logging::LoggingConfig;
-use crate::paths::InvocationDirectory;
 use facet::Facet;
 use figue::FigueBuiltins;
 use figue::{self as args};
+use sfm_core::cancellation::CancellationToken;
+use sfm_core::paths::InvocationDirectory;
 use std::path::Path;
 use tokio::runtime::Builder as RuntimeBuilder;
 
@@ -290,13 +290,13 @@ mod tests {
     use crate::cli::jar::JarArgs;
     use crate::cli::jar::JarBuildOptionsArgs;
     use crate::cli::jar::JarCommand;
-    use crate::jar_build::BuildSelection;
-    use crate::jar_build::ClientPuppetKeepOpen;
-    use crate::jar_build::Parallelism;
-    use crate::paths::AppHome;
-    use crate::source_projection::core_catalog::write_project_catalog_fixture;
-    use crate::source_projection::sfm_repo_path::SfmRepoPath;
     use gix::init as init_repository;
+    use sfm_build::jar_build::BuildSelection;
+    use sfm_build::jar_build::ClientPuppetKeepOpen;
+    use sfm_build::jar_build::Parallelism;
+    use sfm_core::paths::AppHome;
+    use sfm_projection::core_catalog::write_project_catalog_fixture;
+    use sfm_projection::sfm_repo_path::SfmRepoPath;
     use std::path::Path;
     use tempfile::tempdir;
 

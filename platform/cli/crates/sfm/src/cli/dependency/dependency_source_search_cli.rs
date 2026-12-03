@@ -1,21 +1,21 @@
-use super::DependencySourceProviderSelector;
 use super::DependencySourceSelection;
 use super::DependencySourceSelectionArgs;
 use super::dependency_source_workspace::DependencySourceWorkspace;
-use crate::cancellation::CancellationToken;
 use crate::cli::dependency_source_recommendation::SourceAcquisitionRecommendation;
-use crate::dependency_inventory::DependencyInventory;
-use crate::dependency_sources::SearchableSourceRoot;
-use crate::dependency_sources::SourcePreflight;
-use crate::dependency_sources::SourceProviderFilter;
-use crate::dependency_sources::SourceProviderSelection;
-use crate::dependency_sources::preflight_sources;
-use crate::paths::AppHome;
-use crate::paths::CacheHome;
-use crate::terminal_output::stderr_line;
-use crate::terminal_output::stdout_line;
 use facet::Facet;
 use figue as args;
+use sfm_build::dependency_inventory::DependencyInventory;
+use sfm_build::dependency_sources::DependencySourceProviderSelector;
+use sfm_build::dependency_sources::SearchableSourceRoot;
+use sfm_build::dependency_sources::SourcePreflight;
+use sfm_build::dependency_sources::SourceProviderFilter;
+use sfm_build::dependency_sources::SourceProviderSelection;
+use sfm_build::dependency_sources::preflight_sources;
+use sfm_core::cancellation::CancellationToken;
+use sfm_core::paths::AppHome;
+use sfm_core::paths::CacheHome;
+use sfm_core::terminal_output::stderr_line;
+use sfm_core::terminal_output::stdout_line;
 use std::path::Path;
 use std::process::Command;
 
@@ -213,20 +213,20 @@ fn ripgrep_output(pattern: &str, root: &Path) -> eyre::Result<Option<String>> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::branch_targets::BranchName;
-    use crate::branch_targets::WorktreePath;
-    use crate::branch_targets::WorktreeTarget;
-    use crate::cli::jar::BranchSelector;
-    use crate::dependency_sources::UnavailableSource as MissingSource;
-    use crate::source_git::acquire_locked_git_sources;
-    use crate::toolchain_lockfile_schema::read_current;
-    use crate::toolchain_lockfile_schema::version::v3::GitSourceDeclarationV3;
-    use crate::toolchain_lockfile_schema::version::v3::GitSourceDerivedChecksV3;
-    use crate::toolchain_lockfile_schema::version::v3::GitSourceProviderV3;
-    use crate::toolchain_lockfile_schema::version::v3::SourceProviderV3;
     use gix::objs::Tree;
     use gix::objs::tree::Entry as TreeEntry;
     use gix::objs::tree::EntryKind;
+    use sfm_build::branch_selector::BranchSelector;
+    use sfm_build::dependency_sources::UnavailableSource as MissingSource;
+    use sfm_build::source_git::acquire_locked_git_sources;
+    use sfm_core::branch_targets::BranchName;
+    use sfm_core::branch_targets::WorktreePath;
+    use sfm_core::branch_targets::WorktreeTarget;
+    use sfm_lockfile::toolchain_lockfile_schema::read_current;
+    use sfm_lockfile::toolchain_lockfile_schema::version::v3::GitSourceDeclarationV3;
+    use sfm_lockfile::toolchain_lockfile_schema::version::v3::GitSourceDerivedChecksV3;
+    use sfm_lockfile::toolchain_lockfile_schema::version::v3::GitSourceProviderV3;
+    use sfm_lockfile::toolchain_lockfile_schema::version::v3::SourceProviderV3;
     use std::fs;
     use std::path::PathBuf;
 

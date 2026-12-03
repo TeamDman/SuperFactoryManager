@@ -262,7 +262,7 @@ mod tests {
 
     #[test]
     fn mutation_csv_exposes_unsupported_outcome_and_public_status() {
-        use crate::java_analysis::SymbolMutationUnsupportedOutput;
+        use sfm_java_analysis::java_analysis::SymbolMutationUnsupportedOutput;
         let report = SymbolMutationUnsupportedOutput::new("rename", "example.A", "RenamedA");
         let csv = CliOutput::facet_with_status(report, 4)
             .render(Some(OutputFormat::Csv), false)

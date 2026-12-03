@@ -2,7 +2,6 @@ use super::context_state::ContextState;
 use super::jar_preservation::generated_jars;
 use super::jar_preservation::preserve_generated_jar;
 use super::stage::Stage;
-use crate::cancellation::CancellationToken;
 use crate::cli::output::CliOutput;
 use crate::cli::source::CoreProjectArgs;
 use crate::cli::source::CoreProjectCommand;
@@ -10,6 +9,7 @@ use crate::cli::source::CoreProjectCompileArgs;
 use crate::cli::source::CoreProjectSelectionArgs;
 use eyre::Result;
 use eyre::ensure;
+use sfm_core::cancellation::CancellationToken;
 use std::path::Path;
 use std::path::PathBuf;
 

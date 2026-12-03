@@ -1,10 +1,10 @@
 #![allow(clippy::doc_markdown)]
 
 use super::super::curseforge_cli::CURSEFORGE_DEFAULT_PROJECT_FILE;
-use crate::paths::AppHome;
 use eyre::Context;
 use facet::Facet;
 use figue as args;
+use sfm_core::paths::AppHome;
 use std::fs::write;
 use tracing::info;
 
