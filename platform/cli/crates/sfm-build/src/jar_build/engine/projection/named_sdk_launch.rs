@@ -1,0 +1,342 @@
+use super::named_sdk_launch_spelling::NamedSdkLaunchSpelling;
+use crate::cancellation::CancellationToken;
+use crate::jdk;
+use std::ffi::OsString;
+use std::fs;
+use std::fs::File;
+use std::io;
+use std::io::Read;
+use std::io::Seek;
+use std::path::Component;
+use std::path::Path;
+use std::path::PathBuf;
+#[cfg(windows)]
+use std::path::Prefix;
+use std::time::SystemTime;
+
+// Checked launch spelling for explicit named-native SDKs only.
+// The legacy JDK resolver/discovery and frozen dependency pins are unchanged.
+// This is not a JVM, DLL, process, or network sandbox.
+const NAMED_SDK_JVM_OVERRIDE_NAMES: [&str; 3] =
+    ["JAVA_TOOL_OPTIONS", "JDK_JAVA_OPTIONS", "_JAVA_OPTIONS"];
+
+pub(in crate::jar_build::engine) fn refuse_named_sdk_jvm_overrides(
+    mut value: impl FnMut(&str) -> Option<OsString>,
+) -> eyre::Result<()> {
+    for name in NAMED_SDK_JVM_OVERRIDE_NAMES {
+        eyre::ensure!(
+            value(name).is_none_or(|value| value.is_empty()),
+            "named SDK version probe refuses nonempty {name}; its value is not logged or erased"
+        );
+    }
+    Ok(())
+}
+
+pub(in crate::jar_build::engine) fn normal_named_sdk_spelling(
+    canonical: &Path,
+) -> eyre::Result<PathBuf> {
+    let normal = dunce::simplified(canonical).to_path_buf();
+    require_named_sdk_launch_path(&normal)?;
+    Ok(normal)
+}
+
+pub(in crate::jar_build::engine) fn require_named_sdk_launch_path(path: &Path) -> eyre::Result<()> {
+    eyre::ensure!(
+        path.is_absolute()
+            && !path
+                .components()
+                .any(|part| matches!(part, Component::ParentDir | Component::CurDir)),
+        "named SDK launch path must be absolute without traversal"
+    );
+    let text = path
+        .to_str()
+        .ok_or_else(|| eyre::eyre!("named SDK launch path must be Unicode"))?;
+    eyre::ensure!(
+        !text.contains(['\r', '\n', '\0']),
+        "named SDK launch path contains a control character"
+    );
+    #[cfg(windows)]
+    require_named_sdk_windows_launch_path(path, text)?;
+    Ok(())
+}
+
+#[cfg(windows)]
+fn require_named_sdk_windows_launch_path(path: &Path, text: &str) -> eyre::Result<()> {
+    eyre::ensure!(
+        matches!(path.components().next(), Some(Component::Prefix(prefix))
+            if matches!(prefix.kind(), Prefix::Disk(_))),
+        "named SDK cannot be expressed as an unambiguous normal local disk path; no prefix stripping, SDK replacement or fallback is permitted"
+    );
+    eyre::ensure!(
+        text.encode_utf16().count() < 260,
+        "named SDK launch path is not shorter than 260 UTF-16 units; no SDK replacement or fallback is permitted"
+    );
+    Ok(())
+}
+
+pub(in crate::jar_build::engine) fn named_sdk_spelling_metadata_matches(
+    metadata: &fs::Metadata,
+    bytes: u64,
+    modified: SystemTime,
+) -> bool {
+    metadata.is_file() && metadata.len() == bytes && metadata.modified().ok() == Some(modified)
+}
+
+pub(in crate::jar_build::engine) fn stream_named_sdk_spelling_hash(
+    file: &File,
+    cancellation: &CancellationToken,
+) -> eyre::Result<blake3::Hash> {
+    let mut borrowed = file;
+    borrowed.seek(io::SeekFrom::Start(0))?;
+    let mut hasher = blake3::Hasher::new();
+    let mut buffer = [0_u8; 16_384];
+    loop {
+        cancellation.bail_if_cancelled()?;
+        let bytes = borrowed.read(&mut buffer)?;
+        if bytes == 0 {
+            break;
+        }
+        hasher.update(&buffer[..bytes]);
+    }
+    cancellation.bail_if_cancelled()?;
+    Ok(hasher.finalize())
+}
+
+// The resolver callback cannot grant authority or replace any checks. It is
+// called only after all existing SDK inputs are checked, and both spellings
+// and their held identities/bytes are checked again before returning.
+pub(in crate::jar_build::engine) fn resolve_named_java_with_verified_spelling(
+    home: &Path,
+    cancellation: &CancellationToken,
+    resolve: impl FnOnce(&Path) -> eyre::Result<jdk::ResolvedJava>,
+) -> eyre::Result<jdk::ResolvedJava> {
+    let checked = NamedSdkLaunchSpelling::capture(home, cancellation)?;
+    cancellation.bail_if_cancelled()?;
+    let resolved = resolve(&checked.launch_home)?;
+    checked.recheck(cancellation)?;
+    checked.require_resolved_paths(&resolved)?;
+    Ok(resolved)
+}
+
+#[cfg(test)]
+mod named_sdk_launch_spelling_tests {
+    use super::*;
+    use crate::file_identity::file_identity;
+    use crate::jdk::ResolvedJava;
+    use std::cell::Cell;
+
+    fn fixture() -> eyre::Result<(tempfile::TempDir, PathBuf)> {
+        let directory = tempfile::tempdir()?;
+        let home = directory.path().join("checked sdk with spaces");
+        fs::create_dir_all(home.join("bin"))?;
+        fs::create_dir_all(home.join("lib"))?;
+        for relative in [
+            if cfg!(windows) {
+                "bin/java.exe"
+            } else {
+                "bin/java"
+            },
+            if cfg!(windows) {
+                "bin/javac.exe"
+            } else {
+                "bin/javac"
+            },
+            "release",
+            "lib/modules",
+        ] {
+            fs::write(home.join(relative), b"not-an-executable-fixture")?;
+        }
+        Ok((directory, home))
+    }
+
+    fn synthetic_resolution(home: &Path) -> ResolvedJava {
+        ResolvedJava {
+            executable: home
+                .join("bin")
+                .join(if cfg!(windows) { "java.exe" } else { "java" }),
+            home: Some(home.to_path_buf()),
+            version_output: "synthetic-no-process-started".to_owned(),
+            major_version: 17,
+            selection: "explicit-java-home".to_owned(),
+            pin_url: None,
+            pin_sha512: None,
+        }
+    }
+
+    #[test]
+    fn canonical_and_launch_spellings_identify_the_same_four_original_inputs() -> eyre::Result<()> {
+        let (_directory, home) = fixture()?;
+        let canonical = fs::canonicalize(&home)?;
+        let checked = NamedSdkLaunchSpelling::capture(&canonical, &CancellationToken::new())?;
+        assert_eq!(checked.canonical_home, canonical);
+        assert_eq!(fs::canonicalize(&checked.launch_home)?, canonical);
+        assert_eq!(checked.inputs.len(), 4);
+        for input in &checked.inputs {
+            assert_eq!(
+                file_identity(&File::open(&input.canonical_path)?)?,
+                file_identity(&File::open(&input.launch_path)?)?,
+            );
+            assert_eq!(
+                fs::read(&input.canonical_path)?,
+                fs::read(&input.launch_path)?
+            );
+        }
+        #[cfg(windows)]
+        assert!(!checked.launch_home.to_string_lossy().starts_with(r"\\?\"));
+        checked.recheck(&CancellationToken::new())
+    }
+
+    #[test]
+    fn selected_runtime_fields_and_explicit_override_pin_semantics_are_preserved()
+    -> eyre::Result<()> {
+        let (_directory, home) = fixture()?;
+        let checked = NamedSdkLaunchSpelling::capture(&home, &CancellationToken::new())?;
+        let expected = synthetic_resolution(&checked.launch_home);
+        let result = resolve_named_java_with_verified_spelling(
+            &home,
+            &CancellationToken::new(),
+            |actual_home| {
+                assert_eq!(actual_home, checked.launch_home);
+                Ok(synthetic_resolution(actual_home))
+            },
+        )?;
+        assert_eq!(result.executable, expected.executable);
+        assert_eq!(result.home, expected.home);
+        assert_eq!(result.version_output, expected.version_output);
+        assert_eq!(result.major_version, expected.major_version);
+        assert_eq!(result.selection, expected.selection);
+        assert_eq!(result.pin_url, expected.pin_url);
+        assert_eq!(result.pin_sha512, expected.pin_sha512);
+        Ok(())
+    }
+
+    #[test]
+    fn missing_input_is_refused_before_the_resolver_callback() -> eyre::Result<()> {
+        let directory = tempfile::tempdir()?;
+        let home = directory.path().join("missing sdk");
+        let called = Cell::new(false);
+        let result = resolve_named_java_with_verified_spelling(
+            &home,
+            &CancellationToken::new(),
+            |actual_home| {
+                called.set(true);
+                Ok(synthetic_resolution(actual_home))
+            },
+        );
+        drop(result.unwrap_err());
+        assert!(!called.get());
+        assert_eq!(fs::read_dir(directory.path())?.count(), 0);
+        Ok(())
+    }
+
+    #[test]
+    fn same_size_input_change_during_probe_is_refused_without_repair() -> eyre::Result<()> {
+        let (_directory, home) = fixture()?;
+        let path = home.join("lib/modules");
+        let original = fs::read(&path)?;
+        let changed = vec![b'x'; original.len()];
+        let result = resolve_named_java_with_verified_spelling(
+            &home,
+            &CancellationToken::new(),
+            |actual_home| {
+                fs::write(&path, &changed)?;
+                Ok(synthetic_resolution(actual_home))
+            },
+        );
+        drop(result.unwrap_err());
+        assert_eq!(fs::read(path)?, changed);
+        Ok(())
+    }
+
+    #[test]
+    fn equal_byte_replacement_during_probe_is_refused_by_file_identity() -> eyre::Result<()> {
+        let (_directory, home) = fixture()?;
+        let path = home.join("release");
+        let retained = home.join("retained-release");
+        let original = fs::read(&path)?;
+        let result = resolve_named_java_with_verified_spelling(
+            &home,
+            &CancellationToken::new(),
+            |actual_home| {
+                fs::rename(&path, &retained)?;
+                fs::write(&path, &original)?;
+                Ok(synthetic_resolution(actual_home))
+            },
+        );
+        drop(result.unwrap_err());
+        assert_eq!(fs::read(&path)?, original);
+        assert_eq!(fs::read(retained)?, original);
+        Ok(())
+    }
+
+    #[test]
+    fn resolver_cannot_replace_the_checked_sdk_home_or_runtime_path() -> eyre::Result<()> {
+        let (_directory, home) = fixture()?;
+        for replace_home in [false, true] {
+            let result = resolve_named_java_with_verified_spelling(
+                &home,
+                &CancellationToken::new(),
+                |actual_home| {
+                    let mut resolved = synthetic_resolution(actual_home);
+                    if replace_home {
+                        resolved.home = Some(actual_home.join("different sdk"));
+                    } else {
+                        resolved.executable = actual_home.join("bin/different-runtime");
+                    }
+                    Ok(resolved)
+                },
+            );
+            drop(result.unwrap_err());
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn cancellation_is_observed_before_the_resolver_callback() -> eyre::Result<()> {
+        let (_directory, home) = fixture()?;
+        let cancellation = CancellationToken::new();
+        cancellation.request_cancel("synthetic cancellation before any version probe");
+        let called = Cell::new(false);
+        let result =
+            resolve_named_java_with_verified_spelling(&home, &cancellation, |actual_home| {
+                called.set(true);
+                Ok(synthetic_resolution(actual_home))
+            });
+        drop(result.unwrap_err());
+        assert!(!called.get());
+        Ok(())
+    }
+
+    #[test]
+    fn jvm_override_refusal_reports_only_the_name_without_mutating_environment() {
+        for name in NAMED_SDK_JVM_OVERRIDE_NAMES {
+            let error = refuse_named_sdk_jvm_overrides(|candidate| {
+                (candidate == name).then(|| OsString::from("sensitive-value-not-for-logs"))
+            })
+            .unwrap_err();
+            assert!(error.to_string().contains(name));
+            assert!(!error.to_string().contains("sensitive-value-not-for-logs"));
+        }
+        refuse_named_sdk_jvm_overrides(|_| None).unwrap();
+        refuse_named_sdk_jvm_overrides(|_| Some(OsString::new())).unwrap();
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn unsafe_verbatim_or_long_paths_are_not_stripped_or_substituted() {
+        for path in [
+            r"\\?\C:\NUL",
+            r"\\?\UNC\server\share\sdk",
+            r"\\?\GLOBALROOT\Device\path\sdk",
+            r"\\?\C:\sdk with trailing space ",
+        ] {
+            assert!(
+                normal_named_sdk_spelling(Path::new(path)).is_err(),
+                "{path}"
+            );
+        }
+        let long = format!(r"C:\{}\bin\java.exe", "x".repeat(260));
+        assert!(require_named_sdk_launch_path(Path::new(&long)).is_err());
+        require_named_sdk_launch_path(Path::new(r"C:\sdk with spaces\bin\java.exe")).unwrap();
+    }
+}

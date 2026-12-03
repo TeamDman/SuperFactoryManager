@@ -1,0 +1,927 @@
+#[cfg(test)]
+use super::retained_special_source_scratch::RetainedSpecialSourceScratch;
+#[cfg(test)]
+use super::retained_special_source_scratch::open_specialsource_directory;
+#[cfg(test)]
+use super::reviewed_special_source_file::ReviewedSpecialSourceFile;
+#[cfg(test)]
+use super::reviewed_special_source_recipe::ReviewedSpecialSourceRecipe;
+#[cfg(test)]
+use super::reviewed_special_source_recipe::require_reviewed_specialsource_identity;
+#[cfg(test)]
+use super::reviewed_special_source_recipe::reviewed_specialsource_project_recipe;
+#[cfg(test)]
+use super::reviewed_special_source_recipe::reviewed_specialsource_recipe;
+#[cfg(test)]
+use super::special_source_launch_receipt::SpecialSourceLaunchReceipt;
+#[cfg(test)]
+use crate::jar_build::engine::engine_run::ProcessSpawnReport;
+#[cfg(test)]
+use crate::jar_build::engine::engine_run::observe_process_spawn_result;
+#[cfg(test)]
+use crate::jar_build::engine::model::LoaderToolchainKind;
+use crate::source_projection;
+use eyre::Context;
+#[cfg(test)]
+use facet::Facet;
+#[cfg(test)]
+use sfm_core::hash::ContentHash;
+#[cfg(test)]
+use sfm_core::hash::ContentHashAlgorithm;
+#[cfg(test)]
+use std::collections::BTreeMap;
+use std::ffi::OsString;
+use std::fs;
+use std::io;
+use std::path::Component;
+use std::path::Path;
+use std::path::PathBuf;
+use std::path::Prefix;
+
+// Reviewed adapter for four original named Compile dependency-remap recipes.
+// This is not a general Java cwd rewrite or an OS network sandbox.
+
+#[cfg(test)]
+pub(crate) const SPECIALSOURCE_RELEASE_1192_KEY: &str = "sfm-4.34.0/mc-1.19.2";
+
+#[cfg(test)]
+pub(crate) const SPECIALSOURCE_RELEASE_1192_RECIPE: &str =
+    "sfm:released-native-inputs/4.34.0/1.19.2@1";
+
+#[cfg(test)]
+pub(crate) const SPECIALSOURCE_RELEASE_1194_KEY: &str = "sfm-4.34.0/mc-1.19.4";
+
+#[cfg(test)]
+pub(crate) const SPECIALSOURCE_RELEASE_1194_RECIPE: &str =
+    "sfm:released-native-inputs/4.34.0/1.19.4@1";
+
+#[cfg(test)]
+pub(crate) const SPECIALSOURCE_RELEASE_120_KEY: &str = "sfm-4.34.0/mc-1.20";
+
+#[cfg(test)]
+pub(crate) const SPECIALSOURCE_RELEASE_120_RECIPE: &str =
+    "sfm:released-native-inputs/4.34.0/1.20@1";
+
+#[cfg(test)]
+pub(crate) const SPECIALSOURCE_RELEASE_1201_KEY: &str = "sfm-4.34.0/mc-1.20.1";
+
+#[cfg(test)]
+pub(crate) const SPECIALSOURCE_RELEASE_1201_RECIPE: &str =
+    "sfm:released-native-inputs/4.34.0/1.20.1@1";
+
+// The release recipe selects this shaded CLI. Its lock supplies the artifact checksum.
+pub(crate) const SPECIALSOURCE_REVIEWED_COORDINATE: &str = "net.md-5:SpecialSource:1.11.0:shaded";
+
+pub(crate) const SPECIALSOURCE_REVIEWED_MAIN: &str = "net.md_5.specialsource.SpecialSource";
+
+pub(crate) const SPECIALSOURCE_LAUNCH_CWD_LIMIT: usize = 240;
+
+pub(crate) const SPECIALSOURCE_LOCAL_FILE_LIMIT: u64 = 512 * 1024 * 1024;
+
+const SPECIALSOURCE_JVM_OVERRIDE_NAMES: [&str; 3] =
+    ["JAVA_TOOL_OPTIONS", "JDK_JAVA_OPTIONS", "_JAVA_OPTIONS"];
+
+pub(crate) fn refuse_specialsource_jvm_overrides(
+    mut value: impl FnMut(&str) -> Option<OsString>,
+) -> eyre::Result<()> {
+    for name in SPECIALSOURCE_JVM_OVERRIDE_NAMES {
+        eyre::ensure!(
+            value(name).is_none_or(|value| value.is_empty()),
+            "reviewed SpecialSource launch refuses nonempty {name}; its value is not logged or erased"
+        );
+    }
+    Ok(())
+}
+
+pub(crate) fn require_specialsource_normal_absolute_path(path: &Path) -> eyre::Result<&str> {
+    eyre::ensure!(
+        path.is_absolute()
+            && !path
+                .components()
+                .any(|part| matches!(part, Component::ParentDir | Component::CurDir)),
+        "reviewed SpecialSource requires an absolute path without traversal"
+    );
+    #[cfg(windows)]
+    eyre::ensure!(
+        !matches!(path.components().next(), Some(Component::Prefix(prefix))
+            if matches!(prefix.kind(), Prefix::Verbatim(_)
+                | Prefix::VerbatimDisk(_)
+                | Prefix::VerbatimUNC(_, _))),
+        "reviewed SpecialSource refuses verbatim path spelling; no silent executable or argument normalization is performed"
+    );
+    let text = path
+        .to_str()
+        .ok_or_else(|| eyre::eyre!("reviewed SpecialSource requires a Unicode path"))?;
+    eyre::ensure!(
+        !text.contains(['\r', '\n', '\0']),
+        "reviewed SpecialSource path contains a control character"
+    );
+    Ok(text)
+}
+
+pub(crate) fn specialsource_path_utf16_units(path: &Path) -> eyre::Result<usize> {
+    Ok(require_specialsource_normal_absolute_path(path)?
+        .encode_utf16()
+        .count())
+}
+
+pub(crate) fn specialsource_dependency_arguments(
+    input: &Path,
+    output: &Path,
+    mapping: &Path,
+) -> eyre::Result<Vec<String>> {
+    Ok(vec![
+        "--in-jar".to_owned(),
+        require_specialsource_normal_absolute_path(input)?.to_owned(),
+        "--out-jar".to_owned(),
+        require_specialsource_normal_absolute_path(output)?.to_owned(),
+        "--srg-in".to_owned(),
+        require_specialsource_normal_absolute_path(mapping)?.to_owned(),
+        "--live".to_owned(),
+    ])
+}
+
+pub(crate) fn create_specialsource_diagnostic_directory(
+    root: &Path,
+    directory: &Path,
+) -> eyre::Result<()> {
+    source_projection::checked_path::checked_directory(root)?;
+    let relative = directory
+        .strip_prefix(root)
+        .wrap_err("reviewed SpecialSource diagnostic directory is outside its original cache")?;
+    let mut current = root.to_path_buf();
+    for part in relative.components() {
+        let Component::Normal(name) = part else {
+            eyre::bail!("reviewed SpecialSource diagnostic path contains traversal");
+        };
+        current.push(name);
+        match fs::symlink_metadata(&current) {
+            Ok(_) => {}
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                match fs::create_dir(&current) {
+                    Ok(()) => {}
+                    Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
+                    Err(error) => return Err(error.into()),
+                }
+            }
+            Err(error) => return Err(error.into()),
+        }
+        source_projection::checked_path::checked_directory(&current)?;
+    }
+    Ok(())
+}
+
+pub(crate) fn keep_specialsource_scratch(owner: tempfile::TempDir) -> PathBuf {
+    owner.keep()
+}
+
+#[cfg(test)]
+mod reviewed_specialsource_launch_tests {
+    use super::*;
+    use crate::file_identity::file_identity;
+    use crate::source_projection::catalog_owned_project::CatalogOwnedProjectReceipt;
+    use crate::source_projection::catalog_owned_project::RECEIPT_SCHEMA;
+    use crate::source_projection::core_release_project_role_fixtures::projected_test_lock;
+    use crate::source_projection::projection_environment::ProjectionEnvironment;
+    use std::env;
+
+    fn is_reviewed_specialsource_projection(key: &str) -> bool {
+        reviewed_specialsource_recipe(key).is_some()
+    }
+
+    #[test]
+    fn exact_projection_selection_does_not_broaden_other_targets_or_dev() {
+        assert!(is_reviewed_specialsource_projection("sfm-4.34.0/mc-1.19.2"));
+        assert!(is_reviewed_specialsource_projection("sfm-4.34.0/mc-1.19.4"));
+        assert!(is_reviewed_specialsource_projection("sfm-4.34.0/mc-1.20"));
+        assert!(is_reviewed_specialsource_projection("sfm-4.34.0/mc-1.20.1"));
+        for target in ["1.20.2", "1.20.3", "1.20.4", "1.21.0", "1.21.1", "26.1.2"] {
+            assert!(!is_reviewed_specialsource_projection(&format!(
+                "sfm-4.34.0/mc-{target}"
+            )));
+        }
+        assert!(!is_reviewed_specialsource_projection("sfm-dev/mc-1.19.2"));
+        assert!(!is_reviewed_specialsource_projection("sfm-dev/mc-1.19.4"));
+        assert!(!is_reviewed_specialsource_projection("sfm-dev/mc-1.20"));
+        assert!(!is_reviewed_specialsource_projection("sfm-dev/mc-1.20.1"));
+        assert!(!is_reviewed_specialsource_projection("1.19.2"));
+        assert!(!is_reviewed_specialsource_projection("1.19.4"));
+        assert!(!is_reviewed_specialsource_projection("1.20"));
+        assert!(!is_reviewed_specialsource_projection(""));
+    }
+
+    fn ownership_fixture(recipe: ReviewedSpecialSourceRecipe) -> CatalogOwnedProjectReceipt {
+        // Pure guard input only: this is not a checked project or effect permit.
+        CatalogOwnedProjectReceipt {
+            schema: RECEIPT_SCHEMA.to_owned(),
+            scope: "synthetic-no-project-or-effects".to_owned(),
+            projection_key: recipe.projection_key.to_owned(),
+            environment: ProjectionEnvironment::Release,
+            target_id: recipe.target.to_owned(),
+            minecraft_version: recipe.target.to_owned(),
+            java_major: 17,
+            loader: "forge".to_owned(),
+            context_identity: "synthetic-context".to_owned(),
+            project_dir: format!("platform/minecraft/projections/{}", recipe.projection_key),
+            catalog_sha256: "synthetic-catalog".to_owned(),
+            feature_definitions_sha256: "synthetic-features".to_owned(),
+            legacy_project_inputs_sha256: None,
+            authored_source_inventory_sha256: "synthetic-authored".to_owned(),
+            generated_source_inventory_sha256: "synthetic-generated".to_owned(),
+            files: BTreeMap::new(),
+        }
+    }
+
+    #[test]
+    fn nested_partial_release_uses_the_same_exact_reviewed_recipe() {
+        let recipe = reviewed_specialsource_recipe(SPECIALSOURCE_RELEASE_1192_KEY).unwrap();
+        let mut ownership = ownership_fixture(recipe);
+        ownership.projection_key = "sfm-review/regex-overlap/mc-1.19.2".to_owned();
+        ownership.project_dir = format!(
+            "platform/minecraft/projections/{}",
+            ownership.projection_key
+        );
+        assert_eq!(
+            reviewed_specialsource_project_recipe(&ownership),
+            Some(recipe)
+        );
+        require_reviewed_specialsource_identity(
+            recipe,
+            &ownership,
+            "1.19.2",
+            &LoaderToolchainKind::ForgeGradleForge,
+            recipe.recipe_id,
+            (17, 17),
+        )
+        .unwrap();
+    }
+
+    #[test]
+    fn partial_release_recipe_selection_uses_context_not_directory_spelling() {
+        for key in [
+            SPECIALSOURCE_RELEASE_1192_KEY,
+            SPECIALSOURCE_RELEASE_1194_KEY,
+            SPECIALSOURCE_RELEASE_120_KEY,
+            SPECIALSOURCE_RELEASE_1201_KEY,
+        ] {
+            let recipe = reviewed_specialsource_recipe(key).unwrap();
+            let mut ownership = ownership_fixture(recipe);
+            // Even a version-looking directory name must not override context.
+            ownership.projection_key = "experiment/mc-26.1.2".to_owned();
+            ownership.project_dir =
+                "platform/minecraft/projections/experiment/mc-26.1.2".to_owned();
+            assert_eq!(
+                reviewed_specialsource_project_recipe(&ownership),
+                Some(recipe)
+            );
+            let validate = |owner| {
+                require_reviewed_specialsource_identity(
+                    recipe,
+                    owner,
+                    recipe.target,
+                    &recipe.loader_kind(),
+                    recipe.recipe_id,
+                    (17, 17),
+                )
+            };
+            validate(&ownership).unwrap();
+            let mut changed = ownership.clone();
+            changed.project_dir.push_str("/other");
+            assert!(validate(&changed).is_err());
+            let mut changed = ownership.clone();
+            changed.projection_key = "experiment/../escape".to_owned();
+            changed.project_dir = "platform/minecraft/projections/experiment/../escape".to_owned();
+            assert!(validate(&changed).is_err());
+            let mut changed = ownership.clone();
+            changed.environment = ProjectionEnvironment::Dev;
+            assert!(reviewed_specialsource_project_recipe(&changed).is_none());
+            assert!(validate(&changed).is_err());
+            let mut changed = ownership.clone();
+            changed.target_id = "26.1.2".to_owned();
+            assert!(reviewed_specialsource_project_recipe(&changed).is_none());
+            assert!(validate(&changed).is_err());
+        }
+    }
+
+    #[test]
+    fn all_reviewed_releases_supply_a_unique_shaded_specialsource_pin() {
+        #[derive(Facet)]
+        struct FrozenToolRow {
+            coordinate: String,
+            hash: String,
+        }
+        #[derive(Facet)]
+        struct FrozenLock {
+            artifacts: Vec<FrozenToolRow>,
+        }
+        for version in ["1.19.2", "1.19.4", "1.20", "1.20.1"] {
+            let bytes = projected_test_lock(version, 2);
+            let mut reformatted = b" \n".to_vec();
+            reformatted.extend_from_slice(bytes);
+            let lock: FrozenLock = facet_json::from_slice(&reformatted).unwrap();
+            let tools = lock
+                .artifacts
+                .iter()
+                .filter(|row| row.coordinate == SPECIALSOURCE_REVIEWED_COORDINATE)
+                .collect::<Vec<_>>();
+            assert_eq!(tools.len(), 1);
+            ContentHash::parse(&tools[0].hash).unwrap();
+        }
+    }
+
+    #[test]
+    fn reviewed_identity_refuses_each_mismatched_field_before_any_effect() {
+        use LoaderToolchainKind::ForgeGradleForge;
+        use LoaderToolchainKind::ForgeGradleNeoForgeGroup;
+        use LoaderToolchainKind::NeoGradleUserdev;
+
+        for key in [
+            SPECIALSOURCE_RELEASE_1192_KEY,
+            SPECIALSOURCE_RELEASE_1194_KEY,
+            SPECIALSOURCE_RELEASE_120_KEY,
+        ] {
+            let recipe = reviewed_specialsource_recipe(key).unwrap();
+            let original = ownership_fixture(recipe);
+            let other_target = if recipe.target == "1.20" {
+                "1.19.2"
+            } else {
+                "1.20"
+            };
+            let validate = |ownership: &CatalogOwnedProjectReceipt,
+                            plan_target: &str,
+                            loader: &LoaderToolchainKind,
+                            released: &str,
+                            sdk: (u32, u32)| {
+                require_reviewed_specialsource_identity(
+                    recipe,
+                    ownership,
+                    plan_target,
+                    loader,
+                    released,
+                    sdk,
+                )
+            };
+            let released = recipe.recipe_id;
+            validate(
+                &original,
+                recipe.target,
+                &LoaderToolchainKind::ForgeGradleForge,
+                released,
+                (17, 17),
+            )
+            .unwrap();
+            let mut wrong_projection = original.clone();
+            wrong_projection.projection_key = "sfm-dev/mc-1.19.4".to_owned();
+            let mut wrong_environment = original.clone();
+            wrong_environment.environment = ProjectionEnvironment::Dev;
+            let mut wrong_target = original.clone();
+            wrong_target.target_id = other_target.to_owned();
+            let mut wrong_minecraft = original.clone();
+            wrong_minecraft.minecraft_version = other_target.to_owned();
+            for changed in [
+                wrong_projection,
+                wrong_environment,
+                wrong_target,
+                wrong_minecraft,
+            ] {
+                assert!(
+                    validate(
+                        &changed,
+                        recipe.target,
+                        &LoaderToolchainKind::ForgeGradleForge,
+                        released,
+                        (17, 17)
+                    )
+                    .is_err()
+                );
+            }
+
+            for (target, loader, recipe_id, sdk) in [
+                (other_target, ForgeGradleForge, released, (17, 17)),
+                (recipe.target, ForgeGradleNeoForgeGroup, released, (17, 17)),
+                (recipe.target, NeoGradleUserdev, released, (17, 17)),
+                (recipe.target, ForgeGradleForge, "unknown-recipe", (17, 17)),
+                (recipe.target, ForgeGradleForge, released, (21, 17)),
+                (recipe.target, ForgeGradleForge, released, (17, 21)),
+            ] {
+                assert!(validate(&original, target, &loader, recipe_id, sdk).is_err());
+            }
+        }
+    }
+
+    #[test]
+    fn reviewed_mapping_and_failure_context_follow_the_exact_target() {
+        let cache = env::temp_dir().join("synthetic-cache-no-files-opened");
+        for key in [
+            SPECIALSOURCE_RELEASE_1192_KEY,
+            SPECIALSOURCE_RELEASE_1194_KEY,
+            SPECIALSOURCE_RELEASE_120_KEY,
+            SPECIALSOURCE_RELEASE_1201_KEY,
+        ] {
+            let recipe = reviewed_specialsource_recipe(key).unwrap();
+            assert_eq!(
+                recipe.mapping_path(&cache),
+                cache.join(format!(
+                    "forge/{}/mappings/srg_to_official.tsrg",
+                    recipe.target
+                ))
+            );
+            let other = if recipe.target == "1.19.2" {
+                "1.19.4"
+            } else {
+                "1.19.2"
+            };
+            assert_ne!(
+                recipe.mapping_path(&cache),
+                cache.join(format!("forge/{other}/mappings/srg_to_official.tsrg"))
+            );
+            assert_eq!(
+                recipe.failure_context,
+                format!(
+                    "Failed reviewed original{} SpecialSource launch",
+                    recipe.target.replace('.', "")
+                )
+            );
+        }
+    }
+
+    #[test]
+    fn original120_adapter_does_not_accept_another_released_recipe() {
+        let recipe = reviewed_specialsource_recipe(SPECIALSOURCE_RELEASE_120_KEY).unwrap();
+        let ownership = ownership_fixture(recipe);
+        for other_key in [
+            SPECIALSOURCE_RELEASE_1192_KEY,
+            SPECIALSOURCE_RELEASE_1194_KEY,
+        ] {
+            let other = reviewed_specialsource_recipe(other_key).unwrap();
+            assert!(
+                require_reviewed_specialsource_identity(
+                    recipe,
+                    &ownership,
+                    "1.20",
+                    &LoaderToolchainKind::ForgeGradleForge,
+                    other.recipe_id,
+                    (17, 17),
+                )
+                .is_err()
+            );
+        }
+        assert!(reviewed_specialsource_recipe("sfm-4.34.0/mc-1.20.2").is_none());
+        assert!(reviewed_specialsource_recipe("sfm-dev/mc-1.20").is_none());
+        assert!(reviewed_specialsource_recipe("sfm-4.34.0/mc-1.20/").is_none());
+    }
+
+    #[test]
+    fn original1201_adapter_requires_its_exact_neoforge_group_recipe() {
+        let recipe = reviewed_specialsource_recipe(SPECIALSOURCE_RELEASE_1201_KEY).unwrap();
+        let ownership = ownership_fixture(recipe);
+        let validate = |owner: &CatalogOwnedProjectReceipt,
+                        target: &str,
+                        loader: &LoaderToolchainKind,
+                        identity: &str,
+                        sdk: (u32, u32)| {
+            require_reviewed_specialsource_identity(recipe, owner, target, loader, identity, sdk)
+        };
+        let exact = recipe.recipe_id;
+        let loader = LoaderToolchainKind::ForgeGradleNeoForgeGroup;
+        validate(&ownership, "1.20.1", &loader, exact, (17, 17)).unwrap();
+        for wrong in [
+            LoaderToolchainKind::ForgeGradleForge,
+            LoaderToolchainKind::NeoGradleUserdev,
+        ] {
+            assert!(validate(&ownership, "1.20.1", &wrong, exact, (17, 17)).is_err());
+        }
+        for target in ["1.20", "1.20.2"] {
+            assert!(validate(&ownership, target, &loader, exact, (17, 17)).is_err());
+        }
+        for other_key in [
+            SPECIALSOURCE_RELEASE_1192_KEY,
+            SPECIALSOURCE_RELEASE_1194_KEY,
+            SPECIALSOURCE_RELEASE_120_KEY,
+        ] {
+            let other = reviewed_specialsource_recipe(other_key).unwrap();
+            assert!(validate(&ownership, "1.20.1", &loader, other.recipe_id, (17, 17)).is_err());
+        }
+        for sdk in [(21, 17), (17, 21)] {
+            assert!(validate(&ownership, "1.20.1", &loader, exact, sdk).is_err());
+        }
+        let mut changed = ownership.clone();
+        changed.environment = ProjectionEnvironment::Dev;
+        assert!(validate(&changed, "1.20.1", &loader, exact, (17, 17)).is_err());
+        changed = ownership.clone();
+        changed.projection_key = "sfm-dev/mc-1.20.1".to_owned();
+        assert!(validate(&changed, "1.20.1", &loader, exact, (17, 17)).is_err());
+        changed = ownership.clone();
+        changed.target_id = "1.20".to_owned();
+        assert!(validate(&changed, "1.20.1", &loader, exact, (17, 17)).is_err());
+        changed = ownership;
+        changed.minecraft_version = "1.20".to_owned();
+        assert!(validate(&changed, "1.20.1", &loader, exact, (17, 17)).is_err());
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn original1201_observed_failed_cwd_preserves_long_mapping_and_output_arguments() {
+        // The real named release1201 launch failed before child creation with
+        // OS error267 at 268 UTF-16 units. No machine-specific path is needed.
+        let root = Path::new(r"D:\fixture");
+        let suffix = r"dependencies\remap-work\the-one-probe-245211-4629624.jar";
+        let padding = "p".repeat(268 - root.to_str().unwrap().len() - suffix.len() - 2);
+        let cache = root.join(padding);
+        let failed_cwd = cache.join(suffix);
+        assert_eq!(specialsource_path_utf16_units(&failed_cwd).unwrap(), 268);
+        assert!(
+            specialsource_path_utf16_units(&failed_cwd).unwrap() >= SPECIALSOURCE_LAUNCH_CWD_LIMIT
+        );
+        let recipe = reviewed_specialsource_recipe(SPECIALSOURCE_RELEASE_1201_KEY).unwrap();
+        let mapping = recipe.mapping_path(&cache);
+        assert!(mapping.ends_with("forge/1.20.1/mappings/srg_to_official.tsrg"));
+        let input = Path::new(r"C:\fixture\locked-the-one-probe-245211-4629624.jar");
+        let output = cache.join("dependencies/specialsource/fixture.jar");
+        assert_eq!(
+            specialsource_dependency_arguments(input, &output, &mapping).unwrap(),
+            [
+                "--in-jar",
+                input.to_str().unwrap(),
+                "--out-jar",
+                output.to_str().unwrap(),
+                "--srg-in",
+                mapping.to_str().unwrap(),
+                "--live",
+            ]
+        );
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn original120_observed_failed_cwd_length_keeps_original_arguments() {
+        // The actual first exact-release120 attempt reported OS error267 at
+        // 266 UTF-16 units. Keep its machine-specific path in local logs only.
+        // This synthetic path regression does not spawn Java or open a cache.
+        let root = Path::new(r"D:\fixture");
+        let suffix = r"dependencies\remap-work\the-one-probe-245211-4579432.jar";
+        let padding = "p".repeat(266 - root.to_str().unwrap().len() - suffix.len() - 2);
+        let cache = root.join(padding);
+        let failed_cwd = cache.join(suffix);
+        assert_eq!(specialsource_path_utf16_units(&failed_cwd).unwrap(), 266);
+        assert!(
+            specialsource_path_utf16_units(&failed_cwd).unwrap() >= SPECIALSOURCE_LAUNCH_CWD_LIMIT
+        );
+        let recipe = reviewed_specialsource_recipe(SPECIALSOURCE_RELEASE_120_KEY).unwrap();
+        let mapping = recipe.mapping_path(&cache);
+        assert!(mapping.ends_with("forge/1.20/mappings/srg_to_official.tsrg"));
+        let input = Path::new(r"C:\fixture\locked-the-one-probe-245211-4579432.jar");
+        let output = cache.join("dependencies/specialsource/fixture.jar");
+        let args = specialsource_dependency_arguments(input, &output, &mapping).unwrap();
+        assert_eq!(args.len(), 7);
+        assert_eq!(args[0], "--in-jar");
+        assert_eq!(args[1], input.to_str().unwrap());
+        assert_eq!(args[2], "--out-jar");
+        assert_eq!(args[3], output.to_str().unwrap());
+        assert_eq!(args[4], "--srg-in");
+        assert_eq!(args[5], mapping.to_str().unwrap());
+        assert_eq!(args[6], "--live");
+    }
+
+    #[test]
+    fn nonempty_override_refuses_without_exposing_values() {
+        for refused in SPECIALSOURCE_JVM_OVERRIDE_NAMES {
+            let error = refuse_specialsource_jvm_overrides(|name| {
+                (name == refused).then(|| OsString::from("private-value-not-for-a-receipt"))
+            })
+            .unwrap_err();
+            assert!(error.to_string().contains(refused));
+            assert!(
+                !error
+                    .to_string()
+                    .contains("private-value-not-for-a-receipt")
+            );
+        }
+        refuse_specialsource_jvm_overrides(|_| None).unwrap();
+        refuse_specialsource_jvm_overrides(|_| Some(OsString::new())).unwrap();
+    }
+
+    #[test]
+    fn relative_paths_and_control_characters_refuse() {
+        drop(require_specialsource_normal_absolute_path(Path::new("relative.jar")).unwrap_err());
+        let root = env::temp_dir();
+        drop(require_specialsource_normal_absolute_path(&root.join("bad\n.jar")).unwrap_err());
+        drop(require_specialsource_normal_absolute_path(&root.join("bad\r.jar")).unwrap_err());
+    }
+
+    #[test]
+    fn fixed_arguments_keep_original_order_and_long_absolute_output() {
+        let root = env::temp_dir();
+        let input = root.join("input.jar");
+        let output = root.join("nested".repeat(55)).join("output.jar");
+        let mapping = root.join("mapping.tsrg");
+        let args = specialsource_dependency_arguments(&input, &output, &mapping).unwrap();
+        assert_eq!(
+            args,
+            [
+                "--in-jar",
+                input.to_str().unwrap(),
+                "--out-jar",
+                output.to_str().unwrap(),
+                "--srg-in",
+                mapping.to_str().unwrap(),
+                "--live"
+            ]
+        );
+        assert!(specialsource_path_utf16_units(&output).unwrap() > 260);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn verbatim_executable_or_argument_spelling_is_not_silently_changed() {
+        drop(
+            require_specialsource_normal_absolute_path(Path::new(r"\\?\C:\sdk\bin\java.exe"))
+                .unwrap_err(),
+        );
+        drop(
+            require_specialsource_normal_absolute_path(Path::new(r"\\?\C:\input.jar")).unwrap_err(),
+        );
+    }
+
+    #[test]
+    fn verified_file_rejects_directory_empty_tampering_and_replacement() {
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("input.bin");
+        let hash = ContentHash::from_bytes(b"abc", ContentHashAlgorithm::Blake3);
+        assert!(ReviewedSpecialSourceFile::read(temp.path(), &hash).is_err());
+        fs::write(&path, b"").unwrap();
+        assert!(ReviewedSpecialSourceFile::read(&path, &hash).is_err());
+        fs::write(&path, b"abc").unwrap();
+        let captured = ReviewedSpecialSourceFile::read(&path, &hash).unwrap();
+        fs::write(&path, b"xyz").unwrap();
+        assert!(captured.recheck().is_err());
+        fs::write(&path, b"abc").unwrap();
+        let captured = ReviewedSpecialSourceFile::read(&path, &hash).unwrap();
+        fs::rename(&path, temp.path().join("moved.bin")).unwrap();
+        fs::write(&path, b"abc").unwrap();
+        assert!(captured.recheck().is_err());
+    }
+
+    fn receipt_fixture(directory: &Path) -> SpecialSourceLaunchReceipt {
+        let path = directory.to_str().unwrap().to_owned();
+        SpecialSourceLaunchReceipt {
+            schema: "sfm:java_tool_launch_receipt@1".to_owned(),
+            invocation_id: "synthetic-no-child-created".to_owned(),
+            phase: "prepared".to_owned(),
+            projection_key: SPECIALSOURCE_RELEASE_1192_KEY.to_owned(),
+            context_identity: "synthetic-context".to_owned(),
+            preparation_identity: "synthetic-preparation".to_owned(),
+            recipe_id: SPECIALSOURCE_RELEASE_1192_RECIPE.to_owned(),
+            source_lock_sha256: "fixture-selected-lock".to_owned(),
+            cache_identity: "0".repeat(64),
+            sdk_identity: "synthetic-no-sdk-executed".to_owned(),
+            java_trust_sha256: None,
+            java_executable: directory
+                .join("java-not-executed")
+                .to_str()
+                .unwrap()
+                .to_owned(),
+            tool_coordinate: SPECIALSOURCE_REVIEWED_COORDINATE.to_owned(),
+            tool_content_hash: "fixture-selected-tool-pin".to_owned(),
+            main_class: SPECIALSOURCE_REVIEWED_MAIN.to_owned(),
+            input_coordinate: "synthetic:input:1".to_owned(),
+            input_content_hash: "synthetic-input-hash".to_owned(),
+            input_jar: directory
+                .join("input-not-opened.jar")
+                .to_str()
+                .unwrap()
+                .to_owned(),
+            mapping_content_hash: "synthetic-mapping-hash".to_owned(),
+            mapping_file: directory
+                .join("mappings-not-opened.tsrg")
+                .to_str()
+                .unwrap()
+                .to_owned(),
+            output_jar: directory
+                .join("output-not-created.jar")
+                .to_str()
+                .unwrap()
+                .to_owned(),
+            diagnostic_cwd: path.clone(),
+            diagnostic_cwd_utf16_units: path.encode_utf16().count(),
+            launch_cwd: path.clone(),
+            launch_cwd_utf16_units: path.encode_utf16().count(),
+            scratch_kept: true,
+            original_argfile: directory
+                .join("original-not-written.args")
+                .to_str()
+                .unwrap()
+                .to_owned(),
+            transport_argfile: directory
+                .join("transport-not-created.args")
+                .to_str()
+                .unwrap()
+                .to_owned(),
+            argfile_bytes: 0,
+            argfile_sha256: "synthetic-no-argfile".to_owned(),
+            child_created: false,
+            child_pid: None,
+            io_error_kind: None,
+            raw_os_error: None,
+            child_status: None,
+            cancelled: false,
+        }
+    }
+
+    #[test]
+    fn all_reviewed_receipts_keep_their_own_projection_recipe_lock_and_mapping() {
+        let fixture = tempfile::tempdir().unwrap();
+        for key in [
+            SPECIALSOURCE_RELEASE_1192_KEY,
+            SPECIALSOURCE_RELEASE_1194_KEY,
+            SPECIALSOURCE_RELEASE_120_KEY,
+        ] {
+            let recipe = reviewed_specialsource_recipe(key).unwrap();
+            let mut receipt = receipt_fixture(fixture.path());
+            receipt.projection_key = recipe.projection_key.to_owned();
+            receipt.recipe_id = recipe.recipe_id.to_owned();
+            receipt.source_lock_sha256 = format!("fixture-lock-{}", recipe.target);
+            receipt.mapping_file = recipe
+                .mapping_path(fixture.path())
+                .to_str()
+                .unwrap()
+                .to_owned();
+            let written: SpecialSourceLaunchReceipt =
+                facet_json::from_slice(&fs::read(receipt.persist().unwrap()).unwrap()).unwrap();
+            assert_eq!(written.projection_key, recipe.projection_key);
+            assert_eq!(written.recipe_id, recipe.recipe_id);
+            assert_eq!(written.source_lock_sha256, receipt.source_lock_sha256);
+            assert_eq!(
+                Path::new(&written.mapping_file),
+                recipe.mapping_path(fixture.path())
+            );
+            assert_eq!(written.tool_coordinate, SPECIALSOURCE_REVIEWED_COORDINATE);
+            assert_eq!(written.tool_content_hash, receipt.tool_content_hash);
+            assert_eq!(written.main_class, SPECIALSOURCE_REVIEWED_MAIN);
+            assert_eq!(written.phase, "prepared");
+            assert!(!written.child_created);
+            assert!(written.child_pid.is_none());
+            assert!(written.scratch_kept);
+        }
+    }
+
+    #[test]
+    fn numeric_spawn_error_is_durable_and_repeated_attempts_do_not_overwrite() {
+        let temp = tempfile::tempdir().unwrap();
+        let base = receipt_fixture(temp.path());
+        let mut persisted = None;
+        let result = observe_process_spawn_result(
+            Err::<u32, _>(io::Error::from_raw_os_error(267)),
+            |child| *child,
+            |report| {
+                persisted = Some(base.spawn_event(report).persist().unwrap());
+            },
+        );
+        assert_eq!(result.unwrap_err().raw_os_error(), Some(267));
+        let first = persisted.unwrap();
+        let first_bytes = fs::read(&first).unwrap();
+        let written: SpecialSourceLaunchReceipt = facet_json::from_slice(&first_bytes).unwrap();
+        assert_eq!(written.phase, "spawn_failed");
+        assert_eq!(written.raw_os_error, Some(267));
+        assert!(!written.child_created);
+        assert!(written.child_pid.is_none());
+        let second = written.persist().unwrap();
+        assert_ne!(first, second);
+        assert_eq!(fs::read(&first).unwrap(), first_bytes);
+        assert_eq!(fs::read(&second).unwrap(), first_bytes);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn long_diagnostic_directory_keeps_original_receipt_evidence() {
+        use std::os::windows::ffi::OsStrExt as _;
+
+        let fixture = tempfile::tempdir().unwrap();
+        let mut directory = dunce::simplified(fixture.path()).to_path_buf();
+        while directory.as_os_str().encode_wide().count() < 280 {
+            directory = directory.join("receipt-evidence-beyond-the-win32-path-boundary");
+            fs::create_dir(&directory).unwrap();
+        }
+        let prepared = receipt_fixture(&directory);
+        let original_directory = prepared.diagnostic_cwd.clone();
+        let first = prepared.persist().unwrap();
+        let first_bytes = fs::read(&first).unwrap();
+        let written: SpecialSourceLaunchReceipt = facet_json::from_slice(&first_bytes).unwrap();
+        assert_eq!(written.diagnostic_cwd, original_directory);
+        assert_eq!(written.phase, "prepared");
+        assert!(!written.child_created);
+        assert!(written.child_pid.is_none());
+        assert_eq!(
+            fs::canonicalize(first.parent().unwrap()).unwrap(),
+            fs::canonicalize(&directory).unwrap()
+        );
+
+        let failed = prepared.spawn_event(&ProcessSpawnReport {
+            child_pid: None,
+            io_error_kind: Some("Uncategorized".to_owned()),
+            raw_os_error: Some(267),
+        });
+        let second = failed.persist().unwrap();
+        assert_ne!(first, second);
+        assert_eq!(fs::read(&first).unwrap(), first_bytes);
+        let written: SpecialSourceLaunchReceipt =
+            facet_json::from_slice(&fs::read(second).unwrap()).unwrap();
+        assert_eq!(written.diagnostic_cwd, original_directory);
+        assert_eq!(written.phase, "spawn_failed");
+        assert_eq!(written.raw_os_error, Some(267));
+    }
+
+    #[test]
+    fn receipt_failure_does_not_replace_original_numeric_spawn_error() {
+        let temp = tempfile::tempdir().unwrap();
+        let base = receipt_fixture(&temp.path().join("not-created"));
+        let mut secondary = None;
+        let result = observe_process_spawn_result(
+            Err::<u32, _>(io::Error::from_raw_os_error(267)),
+            |child| *child,
+            |report| {
+                secondary = base.spawn_event(report).persist().err();
+            },
+        );
+        assert!(secondary.is_some());
+        assert_eq!(result.unwrap_err().raw_os_error(), Some(267));
+    }
+
+    #[test]
+    fn spawn_observer_preserves_success_and_missing_raw_error_is_not_zero() {
+        let mut report = None;
+        let result = observe_process_spawn_result(
+            Ok::<u32, io::Error>(1042),
+            |child| *child,
+            |observed| {
+                report = Some(observed.clone());
+            },
+        );
+        assert_eq!(result.unwrap(), 1042);
+        let report = report.unwrap();
+        assert_eq!(report.child_pid, Some(1042));
+        assert!(report.raw_os_error.is_none());
+        assert!(report.io_error_kind.is_none());
+        let mut report = None;
+        let result = observe_process_spawn_result(
+            Err::<u32, _>(io::Error::other("synthetic")),
+            |child| *child,
+            |observed| {
+                report = Some(observed.clone());
+            },
+        );
+        result.unwrap_err();
+        let report = report.unwrap();
+        assert!(report.child_pid.is_none());
+        assert!(report.raw_os_error.is_none());
+        assert!(report.io_error_kind.is_some());
+    }
+
+    #[test]
+    fn kept_scratch_owner_survives_drop_without_erasing_crash_evidence() {
+        let fixture = tempfile::tempdir().unwrap();
+        let owner = tempfile::tempdir_in(fixture.path()).unwrap();
+        let path = keep_specialsource_scratch(owner);
+        fs::write(path.join("hs_err_synthetic.log"), b"synthetic-no-jvm").unwrap();
+        assert_eq!(
+            fs::read(path.join("hs_err_synthetic.log")).unwrap(),
+            b"synthetic-no-jvm"
+        );
+        assert!(path.is_dir());
+        // Only the test-owned outer fixture performs automatic cleanup.
+    }
+
+    #[test]
+    fn scratch_recheck_refuses_new_unowned_members_and_replaced_directory() {
+        let fixture = tempfile::tempdir().unwrap();
+        let path = fixture.path().join("scratch");
+        fs::create_dir(&path).unwrap();
+        let held = open_specialsource_directory(&path).unwrap();
+        let identity = file_identity(&held).unwrap();
+        let scratch = RetainedSpecialSourceScratch {
+            path: path.clone(),
+            held,
+            identity,
+        };
+        scratch.recheck_empty().unwrap();
+        fs::write(path.join("unowned.bin"), b"synthetic").unwrap();
+        assert!(scratch.recheck_empty().is_err());
+        fs::rename(&path, fixture.path().join("moved")).unwrap();
+        fs::create_dir(&path).unwrap();
+        assert!(scratch.recheck_empty().is_err());
+    }
+
+    #[test]
+    fn diagnostic_creation_refuses_escape_and_a_regular_file_parent() {
+        let fixture = tempfile::tempdir().unwrap();
+        let outside = fixture.path().parent().unwrap().join("must-not-be-created");
+        assert!(create_specialsource_diagnostic_directory(fixture.path(), &outside).is_err());
+        let regular = fixture.path().join("regular.bin");
+        fs::write(&regular, b"synthetic").unwrap();
+        assert!(
+            create_specialsource_diagnostic_directory(fixture.path(), &regular.join("child"))
+                .is_err()
+        );
+        assert!(!regular.join("child").exists());
+    }
+}

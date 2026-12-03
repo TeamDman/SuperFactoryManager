@@ -2,8 +2,6 @@
 //! Windows directory/file guards remain live through the returned owner.
 
 use super::super::build_snapshot_receipt::ensure_owned_directory;
-use crate::paths::CACHE_ROOT_MARKER;
-use crate::paths::CACHE_ROOT_MARKER_CONTENT;
 use super::super::build_snapshot_receipt::same_path_spelling;
 #[cfg(any(windows, target_os = "linux"))]
 use super::super::local_dependency_cache::lease_ancestors;
@@ -15,6 +13,8 @@ use super::super::local_dependency_cache::lease_artifact_directory;
 use super::super::local_dependency_cache::open_read;
 use crate::cancellation::CancellationToken;
 use crate::jdk_artifact_cache::VerifiedPinnedJbrsdk;
+use crate::paths::CACHE_ROOT_MARKER;
+use crate::paths::CACHE_ROOT_MARKER_CONTENT;
 use crate::source_projection::checked_path::is_reparse;
 use crate::toolchain_lockfile_schema::version::v4::JdkArtifactV4;
 use crate::toolchain_lockfile_schema::version::v4::JdkPinV4;
@@ -578,7 +578,9 @@ fn validate_absolute_spelling(path: &Path) -> Result<()> {
                     "Native cache root rejects verbatim and device namespace aliases"
                 );
             }
-            _ => { eyre::bail!("Native cache root rejects dot and traversal components"); },
+            _ => {
+                eyre::bail!("Native cache root rejects dot and traversal components");
+            }
         }
     }
     Ok(())

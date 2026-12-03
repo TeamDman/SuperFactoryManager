@@ -343,7 +343,7 @@ impl CatalogReleaseArtifactReceipt {
         for (name, bytes) in [
             (
                 "engine",
-                include_bytes!("../../jar_build/engine.rs").as_slice(),
+                include_bytes!(concat!(env!("OUT_DIR"), "/engine-sources.bin")).as_slice(),
             ),
             (
                 "execute",
@@ -357,26 +357,6 @@ impl CatalogReleaseArtifactReceipt {
             (
                 "class_parser",
                 include_bytes!(concat!(env!("OUT_DIR"), "/engine-sources-sources.bin")).as_slice(),
-            ),
-            (
-                "named_package",
-                include_bytes!("../../jar_build/engine_named_jar.rs").as_slice(),
-            ),
-            (
-                "named_compile",
-                include_bytes!("../../jar_build/engine_named_compile.rs").as_slice(),
-            ),
-            (
-                "neoform",
-                include_bytes!("../../jar_build/engine_named_nfrt_compile.rs").as_slice(),
-            ),
-            (
-                "release_packaging",
-                include_bytes!("../../jar_build/engine_catalog_release_packaging.rs").as_slice(),
-            ),
-            (
-                "release_receipt_hook",
-                include_bytes!("../../jar_build/engine_catalog_release_receipt.rs").as_slice(),
             ),
             (
                 "receipt",

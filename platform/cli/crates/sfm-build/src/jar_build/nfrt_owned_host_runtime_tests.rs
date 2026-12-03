@@ -1,6 +1,6 @@
-use std::slice;
 use super::*;
 use crate::jar_build::nfrt_launch_contract::NfrtInputSnapshotExport;
+use std::slice;
 
 #[cfg(test)]
 fn actual_development_runtime() -> NfrtInputSnapshotExport {
@@ -19,8 +19,7 @@ fn actual_schema4_runtime_retains_exact_pin_and_source_origin() {
     // the old unconditional schema-2 comparison despite the exact hash.
     assert_ne!(development.origin, "original_schema2_pin");
     assert_eq!(
-        unique_runtime_snapshot(slice::from_ref(&development), "captured_schema4_pin")
-            .unwrap(),
+        unique_runtime_snapshot(slice::from_ref(&development), "captured_schema4_pin").unwrap(),
         "inputs/artifacts/0000.bin"
     );
     let mut released = development.clone();
@@ -39,10 +38,13 @@ fn actual_schema4_runtime_retains_exact_pin_and_source_origin() {
 fn runtime_source_refuses_missing_duplicate_changed_pin_and_other_version() {
     let original = actual_development_runtime();
     drop(unique_runtime_snapshot(&[], "captured_schema4_pin").unwrap_err());
-    drop(unique_runtime_snapshot(
+    drop(
+        unique_runtime_snapshot(
             &[original.clone(), original.clone()],
-            "captured_schema4_pin"
-        ).unwrap_err());
+            "captured_schema4_pin",
+        )
+        .unwrap_err(),
+    );
     let mut wrong_hash = original.clone();
     wrong_hash.full_sha256 = format!("sha256:{}", "0".repeat(64));
     let mut wrong_origin = original.clone();

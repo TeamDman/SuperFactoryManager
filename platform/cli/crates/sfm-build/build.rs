@@ -13,6 +13,11 @@ use std::path::PathBuf;
 fn main() -> Result<(), Box<dyn Error>> {
     let mut cargo = io::stdout().lock();
     write_source_manifest(
+        Path::new("src/jar_build/engine"),
+        "engine-sources.bin",
+        &mut cargo,
+    )?;
+    write_source_manifest(
         Path::new("src/jar_build/engine_execute"),
         "engine-execute-sources.bin",
         &mut cargo,

@@ -1593,7 +1593,9 @@ fn find_local_cached_artifact(
     None
 }
 
-include!("resolve_pom_metadata.rs");
+#[path = "resolve_pom_metadata.rs"]
+mod resolve_pom_metadata;
+use resolve_pom_metadata::bounded_regular_read;
 
 #[cfg(test)]
 mod producer_native_tests {

@@ -1,26 +1,26 @@
 //! Private Rust test child; no SDK, Java, shell, or descendant process is started.
 
-#[cfg(test)]
-use std::env;
-#[cfg(test)]
-use std::io;
-#[cfg(test)]
-use std::path::Path;
-#[cfg(test)]
-use std::process;
-#[cfg(test)]
-use std::thread;
 use super::OwnedChild;
 use eyre::Result;
 use eyre::ensure;
+#[cfg(test)]
+use std::env;
 use std::fs;
+#[cfg(test)]
+use std::io;
 use std::io::Write as _;
 use std::os::windows::io::AsHandle as _;
 use std::os::windows::io::AsRawHandle as _;
 use std::os::windows::io::OwnedHandle;
 use std::os::windows::process::CommandExt as _;
+#[cfg(test)]
+use std::path::Path;
+#[cfg(test)]
+use std::process;
 use std::process::Command;
 use std::process::Stdio;
+#[cfg(test)]
+use std::thread;
 use std::time::Duration;
 use std::time::Instant;
 use windows::Win32::Foundation::FILETIME;
@@ -143,7 +143,10 @@ impl ActiveChildFixture {
             !signals.path().join("expired").try_exists()?,
             "fixture self-expiry must not satisfy cancellation or cleanup"
         );
-        writeln!(io::stderr().lock(), "NFRT_ACTIVE_CHILD_REAPED pid={pid} creation={creation} exited={exited}")?;
+        writeln!(
+            io::stderr().lock(),
+            "NFRT_ACTIVE_CHILD_REAPED pid={pid} creation={creation} exited={exited}"
+        )?;
         Ok(())
     }
 }

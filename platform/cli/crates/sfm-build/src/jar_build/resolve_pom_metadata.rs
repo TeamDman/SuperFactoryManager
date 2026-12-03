@@ -1,24 +1,37 @@
+use super::Resolver;
+use super::maven_cache_path_for;
+use crate::jar_build::engine::MavenCoordinate;
+use crate::jar_build::engine::acquire_artifact_path_read_lock_cancellable;
+use crate::jar_build::engine::maven_metadata_catalog::MavenMetadataCatalog;
+use crate::jar_build::engine::maven_metadata_trace::MavenMetadataTrace;
+use crate::jar_build::engine::maven_pom_model::validate_coordinate;
+use crate::source_projection;
+use eyre::Context as _;
+use sfm_core::hash::ContentHash;
+use sfm_core::hash::ContentHashAlgorithm;
+use std::fs;
 use std::fs::File;
 use std::io::Cursor;
 use std::io::Read as _;
 use std::path::Component;
+use std::path::Path;
 use zip::ZipArchive;
 use zip::result;
 impl Resolver {
     // POM discovery is deliberately cache-only. Public metadata provisioning is a
     // separate reviewed operation; an offline test never silently fetches parents.
-    fn read_pinned_pom(&self, coordinate: &MavenCoordinate) -> eyre::Result<String> {
+    pub(super) fn read_pinned_pom(&self, coordinate: &MavenCoordinate) -> eyre::Result<String> {
         self.read_pinned_pom_traced(coordinate, None)
     }
-    fn read_pinned_pom_traced(
+    pub(super) fn read_pinned_pom_traced(
         &self,
         coordinate: &MavenCoordinate,
-        mut trace: Option<&mut super::maven_metadata_trace::MavenMetadataTrace>,
+        mut trace: Option<&mut MavenMetadataTrace>,
     ) -> eyre::Result<String> {
         if let Some(t) = trace.as_mut() {
             t.visit()?;
         }
-        super::maven_pom_model::validate_coordinate(coordinate)?;
+        validate_coordinate(coordinate)?;
         let path = maven_cache_path_for(&self.cache_dir, coordinate);
         let catalog_path = self.cache_dir.join("maven-metadata-pins.json");
         if catalog_path.exists() {
@@ -28,8 +41,7 @@ impl Resolver {
                 &self.cancellation_token,
             )?;
             let raw = bounded_regular_read(&catalog_path, &self.cache_dir, 2 * 1024 * 1024)?;
-            let catalog: super::maven_metadata_catalog::MavenMetadataCatalog =
-                facet_json::from_slice(&raw)?;
+            let catalog: MavenMetadataCatalog = facet_json::from_slice(&raw)?;
             eyre::ensure!(
                 catalog.schema == "sfm:maven_metadata_provision@1"
                     && catalog.artifacts.len() <= 4096,
@@ -155,7 +167,7 @@ impl Resolver {
         Ok(None)
     }
 }
-fn bounded_regular_read(path: &Path, root: &Path, budget: u64) -> eyre::Result<Vec<u8>> {
+pub(super) fn bounded_regular_read(path: &Path, root: &Path, budget: u64) -> eyre::Result<Vec<u8>> {
     let relative = path.strip_prefix(root)?;
     let mut current = root.to_path_buf();
     for component in relative.components() {

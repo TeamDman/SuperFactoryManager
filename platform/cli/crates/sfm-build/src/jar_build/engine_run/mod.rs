@@ -106,6 +106,8 @@ pub(super) use runtime::launch_path_rewrite::rewrite_captured_launch_value;
 pub(super) use runtime::launch_path_rewrite::rewrite_owned_launch_values;
 #[cfg(test)]
 pub(super) use runtime::launch_path_rewrite::rewrite_owned_launch_values_with_shared_roots;
+pub(super) use runtime::run_launch_policy;
+pub(super) use runtime::run_launch_state;
 #[cfg(test)]
 pub(super) use runtime::runtime_dependencies::dependency_selected_for_run;
 #[cfg(test)]

@@ -1,10 +1,10 @@
-use std::thread;
 use super::active_fixture::ActiveChildFixture;
 use super::active_fixture::assert_live_handle;
 use super::wait_for_child;
 use crate::cancellation::CancellationToken;
 use eyre::Result;
 use eyre::ensure;
+use std::thread;
 use std::time::Duration;
 use std::time::Instant;
 

@@ -1,14 +1,11 @@
 #![cfg(any(windows, target_os = "linux"))]
 
+use super::*;
 use crate::jdk_artifact_cache::acquire_verified_pinned_jbrsdk_zip;
-use crate::paths::CACHE_ROOT_MARKER;
-use crate::paths::CACHE_ROOT_MARKER_CONTENT;
 use crate::source_projection::provenance::sha256;
 use std::process::Command;
-use std::sync::Arc;
 use std::sync::Barrier;
 use std::thread;
-use super::*;
 
 fn fixture() -> Result<(tempfile::TempDir, PathBuf, PathBuf, PathBuf)> {
     let temporary = tempfile::tempdir()?;
@@ -128,7 +125,8 @@ fn native_cache_verified_pinned_sdk_accepts_exact_owned_child_and_holds_reader()
 fn native_cache_verified_pinned_sdk_rejects_wrong_root_and_pin_before_claim() -> Result<()> {
     let (_temporary, repository, source, root, pin, image) = verified_pinned_sdk_fixture()?;
     let other = root.parent().unwrap().join("other-native-cache");
-    drop(NativeCacheRoot::acquire_for_verified_pinned_sdk(
+    drop(
+        NativeCacheRoot::acquire_for_verified_pinned_sdk(
             &other,
             &repository,
             &source,
@@ -136,13 +134,16 @@ fn native_cache_verified_pinned_sdk_rejects_wrong_root_and_pin_before_claim() ->
             &pin,
             &pin.artifacts[0],
             &CancellationToken::new(),
-        ).unwrap_err());
+        )
+        .unwrap_err(),
+    );
     assert!(!other.exists());
 
     let (_temporary, repository, source, root, pin, image) = verified_pinned_sdk_fixture()?;
     let mut wrong_pin = pin.clone();
     wrong_pin.build = "b1367.23".to_owned();
-    drop(NativeCacheRoot::acquire_for_verified_pinned_sdk(
+    drop(
+        NativeCacheRoot::acquire_for_verified_pinned_sdk(
             &root,
             &repository,
             &source,
@@ -150,7 +151,9 @@ fn native_cache_verified_pinned_sdk_rejects_wrong_root_and_pin_before_claim() ->
             &wrong_pin,
             &pin.artifacts[0],
             &CancellationToken::new(),
-        ).unwrap_err());
+        )
+        .unwrap_err(),
+    );
     Ok(())
 }
 
@@ -170,14 +173,17 @@ fn native_cache_verified_pinned_sdk_rejects_tampered_image_and_marker() -> Resul
 
     let (_temporary, repository, source, root, pin, mut image) = verified_pinned_sdk_fixture()?;
     fs::write(root.join(MARKER), b"wrong owner")?;
-    drop(NativeCacheRoot::preflight_for_verified_pinned_sdk(
+    drop(
+        NativeCacheRoot::preflight_for_verified_pinned_sdk(
             &root,
             &repository,
             &source,
             &mut image,
             &pin,
             &pin.artifacts[0],
-        ).unwrap_err());
+        )
+        .unwrap_err(),
+    );
     Ok(())
 }
 
@@ -186,15 +192,19 @@ fn native_cache_verified_pinned_sdk_rejects_tampered_image_and_marker() -> Resul
 fn native_cache_verified_pinned_sdk_never_adopts_an_unmarked_cold_root() -> Result<()> {
     let (_temporary, repository, source, root, pin, mut image) = verified_pinned_sdk_fixture()?;
     fs::remove_file(root.join(MARKER))?;
-    drop(NativeCacheRoot::preflight_for_verified_pinned_sdk(
+    drop(
+        NativeCacheRoot::preflight_for_verified_pinned_sdk(
             &root,
             &repository,
             &source,
             &mut image,
             &pin,
             &pin.artifacts[0],
-        ).unwrap_err());
-    drop(NativeCacheRoot::acquire_for_verified_pinned_sdk(
+        )
+        .unwrap_err(),
+    );
+    drop(
+        NativeCacheRoot::acquire_for_verified_pinned_sdk(
             &root,
             &repository,
             &source,
@@ -202,7 +212,9 @@ fn native_cache_verified_pinned_sdk_never_adopts_an_unmarked_cold_root() -> Resu
             &pin,
             &pin.artifacts[0],
             &CancellationToken::new(),
-        ).unwrap_err());
+        )
+        .unwrap_err(),
+    );
     assert!(!root.join(MARKER).exists());
     Ok(())
 }
@@ -240,13 +252,16 @@ fn native_cache_rejects_unsafe_spelling_before_any_creation() -> Result<()> {
         parent.join("cache:alternate"),
     ] {
         drop(NativeCacheRoot::preflight(&selected, &repository, &source, &java).unwrap_err());
-        drop(NativeCacheRoot::acquire(
+        drop(
+            NativeCacheRoot::acquire(
                 &selected,
                 &repository,
                 &source,
                 &java,
-                &CancellationToken::new()
-            ).unwrap_err());
+                &CancellationToken::new(),
+            )
+            .unwrap_err(),
+        );
     }
     assert!(!parent.join("native-cache").exists());
     assert!(!parent.join("missing-parent").exists());
@@ -286,7 +301,9 @@ fn native_cache_rejects_repository_ancestor_and_project_sdk_overlap() -> Result<
     }
     let future_source = repository.join("future/projection");
     let future_parent = repository.join("future");
-    drop(NativeCacheRoot::preflight(&future_parent, &repository, &future_source, &java).unwrap_err());
+    drop(
+        NativeCacheRoot::preflight(&future_parent, &repository, &future_source, &java).unwrap_err(),
+    );
     assert!(!future_parent.exists());
     // A separate derived directory under the repository remains a valid choice.
     let sibling = repository.join("separate-derived-cache");
@@ -308,13 +325,16 @@ fn native_cache_never_claims_an_existing_unmarked_user_directory() -> Result<()>
     )?;
     drop(NativeCacheRoot::preflight(&cache, &repository, &source, &java).unwrap_err());
     let started = Instant::now();
-    drop(NativeCacheRoot::acquire(
+    drop(
+        NativeCacheRoot::acquire(
             &cache,
             &repository,
             &source,
             &java,
-            &CancellationToken::new()
-        ).unwrap_err());
+            &CancellationToken::new(),
+        )
+        .unwrap_err(),
+    );
     assert!(started.elapsed() < Duration::from_secs(30));
     assert_eq!(
         fs::read(cache.join("user-evidence.bin"))?,
@@ -352,8 +372,9 @@ fn native_cache_new_marker_is_exact_and_an_owned_root_can_be_reused() -> Result<
     assert_eq!(second.path(), first.path());
     #[cfg(windows)]
     OpenOptions::new()
-            .write(true)
-            .open(cache.join(MARKER)).unwrap_err();
+        .write(true)
+        .open(cache.join(MARKER))
+        .unwrap_err();
     drop(second);
     drop(first);
     drop(temporary);
@@ -367,13 +388,16 @@ fn native_cache_wrong_root_or_noncanonical_marker_is_not_repaired() -> Result<()
     fs::create_dir(&cache)?;
     let wrong = facet_json::to_string(&(SCHEMA.to_owned(), "some-other-root".to_owned()))?;
     fs::write(cache.join(MARKER), &wrong)?;
-    drop(NativeCacheRoot::acquire(
+    drop(
+        NativeCacheRoot::acquire(
             &cache,
             &repository,
             &source,
             &java,
-            &CancellationToken::new()
-        ).unwrap_err());
+            &CancellationToken::new(),
+        )
+        .unwrap_err(),
+    );
     assert_eq!(fs::read(cache.join(MARKER))?, wrong.as_bytes());
     let mut noncanonical = marker_bytes(&cache)?;
     noncanonical.push(b'\n');
@@ -393,13 +417,16 @@ fn native_cache_hardlinked_marker_is_refused_without_removing_evidence() -> Resu
     fs::write(&outside, &raw)?;
     fs::hard_link(&outside, cache.join(MARKER))?;
     drop(NativeCacheRoot::preflight(&cache, &repository, &source, &java).unwrap_err());
-    drop(NativeCacheRoot::acquire(
+    drop(
+        NativeCacheRoot::acquire(
             &cache,
             &repository,
             &source,
             &java,
-            &CancellationToken::new()
-        ).unwrap_err());
+            &CancellationToken::new(),
+        )
+        .unwrap_err(),
+    );
     assert_eq!(fs::read(&outside)?, raw);
     assert!(cache.join(MARKER).exists());
     Ok(())
@@ -437,8 +464,11 @@ fn native_cache_prepares_only_contained_normal_descendants() -> Result<()> {
         "NUL/child",
         "a/child.",
     ] {
-        drop(owner
-                .prepare_directory(relative, &CancellationToken::new()).unwrap_err());
+        drop(
+            owner
+                .prepare_directory(relative, &CancellationToken::new())
+                .unwrap_err(),
+        );
     }
     assert!(!cache.join("a").exists());
     assert!(!cache.parent().unwrap().join("escape").exists());
@@ -502,26 +532,35 @@ fn active_native_root_leases_nested_artifact_parents_without_retaining_them() ->
 
     let blocked = cache.join("minecraft-toolchain/maven/org/blocked");
     fs::write(&blocked, b"unrelated user file")?;
-    drop(NativeCacheRoot::guard_artifact_parent_if_owned(
+    drop(
+        NativeCacheRoot::guard_artifact_parent_if_owned(
             Some(&owner),
             &blocked.join("fixture.jar"),
             &CancellationToken::new(),
-        ).unwrap_err());
+        )
+        .unwrap_err(),
+    );
     assert_eq!(fs::read(&blocked)?, b"unrelated user file");
     let project = owner.prepare_directory("projects/fixture-key", &CancellationToken::new())?;
     let lock_parent = project.join(".locks");
     fs::write(&lock_parent, b"preexisting user bytes")?;
-    drop(owner
+    drop(
+        owner
             .guard_artifact_parent(
                 &lock_parent.join("build-cache.lock"),
-                &CancellationToken::new()
-            ).unwrap_err());
+                &CancellationToken::new(),
+            )
+            .unwrap_err(),
+    );
     assert_eq!(fs::read(&lock_parent)?, b"preexisting user bytes");
-    drop(NativeCacheRoot::guard_artifact_parent_if_owned(
+    drop(
+        NativeCacheRoot::guard_artifact_parent_if_owned(
             Some(&owner),
             &cache.join("minecraft-toolchain/../escape.jar"),
             &CancellationToken::new(),
-        ).unwrap_err());
+        )
+        .unwrap_err(),
+    );
     assert!(!cache.join("escape.jar").exists());
 
     // An independent legacy invocation has no access to this invocation’s lease.
@@ -562,8 +601,11 @@ fn native_cache_cancellation_preserves_unclaimed_and_claimed_roots() -> Result<(
         &CancellationToken::new(),
     )?;
     let raw = fs::read(cache.join(MARKER))?;
-    drop(owner
-            .prepare_directory("must-not-appear", &cancelled).unwrap_err());
+    drop(
+        owner
+            .prepare_directory("must-not-appear", &cancelled)
+            .unwrap_err(),
+    );
     assert!(!cache.join("must-not-appear").exists());
     assert_eq!(fs::read(cache.join(MARKER))?, raw);
     drop(owner);
@@ -676,9 +718,15 @@ fn native_cache_rejects_junction_roots_and_owned_descendant_aliases() -> Result<
         String::from_utf8_lossy(&output.stderr)
     );
     drop(NativeCacheRoot::preflight(&junction, &repository, &source, &java).unwrap_err());
-    drop(NativeCacheRoot::preflight(&junction.join("new-root"), &repository, &source, &java).unwrap_err());
-    drop(owner
-            .prepare_directory("linked/child", &CancellationToken::new()).unwrap_err());
+    drop(
+        NativeCacheRoot::preflight(&junction.join("new-root"), &repository, &source, &java)
+            .unwrap_err(),
+    );
+    drop(
+        owner
+            .prepare_directory("linked/child", &CancellationToken::new())
+            .unwrap_err(),
+    );
     assert_eq!(
         fs::read(target.join("sentinel.bin"))?,
         b"preserved outside target"
@@ -812,7 +860,10 @@ fn native_cache_normalized_future_source_keeps_traversal_and_overlap_rejections(
         assert!(!output.exists());
     }
     for relative in ["not-generated/../projection", "not-generated/./projection"] {
-        drop(NativeCacheRoot::preflight(&cache, &repository, &repository.join(relative), &java).unwrap_err());
+        drop(
+            NativeCacheRoot::preflight(&cache, &repository, &repository.join(relative), &java)
+                .unwrap_err(),
+        );
     }
     assert!(!cache.exists());
     assert!(!repository.join("not-generated").exists());
@@ -829,10 +880,7 @@ fn concurrent_same_version_projections_adopt_cli_cache_root_marker() -> Result<(
 
     let shared = repository.parent().unwrap().join("shared-user-cache");
     fs::create_dir(&shared)?;
-    fs::write(
-        shared.join(CACHE_ROOT_MARKER),
-        CACHE_ROOT_MARKER_CONTENT,
-    )?;
+    fs::write(shared.join(CACHE_ROOT_MARKER), CACHE_ROOT_MARKER_CONTENT)?;
 
     let barrier = Arc::new(Barrier::new(4));
     let mut handles = Vec::new();
@@ -866,11 +914,14 @@ fn concurrent_same_version_projections_adopt_cli_cache_root_marker() -> Result<(
     let unmarked = repository.parent().unwrap().join("arbitrary-unmarked");
     fs::create_dir(&unmarked)?;
     fs::write(unmarked.join("notes.txt"), b"user data")?;
-    drop(NativeCacheRoot::acquire_for_source(
+    drop(
+        NativeCacheRoot::acquire_for_source(
             &unmarked,
             &repository,
             &proj_a,
-            &CancellationToken::new()
-        ).unwrap_err());
+            &CancellationToken::new(),
+        )
+        .unwrap_err(),
+    );
     Ok(())
 }

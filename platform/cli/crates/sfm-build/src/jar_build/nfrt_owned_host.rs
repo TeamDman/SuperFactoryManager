@@ -516,6 +516,10 @@ fn finish_host(
     Ok(())
 }
 
-// Test registration is compiled only after this outer cfg admits it.
 #[cfg(test)]
-include!("nfrt_host_test_registration.rs");
+#[path = "nfrt_owned_host_runtime_tests.rs"]
+mod runtime_source_tests;
+
+#[cfg(all(test, windows))]
+#[path = "nfrt_owned_host_tests.rs"]
+mod active_child_tests;

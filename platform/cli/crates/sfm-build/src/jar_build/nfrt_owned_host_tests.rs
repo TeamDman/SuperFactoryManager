@@ -1,6 +1,3 @@
-use std::io;
-use std::sync::mpsc::sync_channel;
-use std::thread;
 use super::finish_host;
 use super::read_frame;
 use super::wait_success;
@@ -10,12 +7,15 @@ use crate::jar_build::nfrt_child_process::active_fixture::PIPE_MARKER;
 use crate::jar_build::nfrt_child_process::active_fixture::assert_live_handle;
 use eyre::Result;
 use eyre::ensure;
+use std::io;
 use std::io::BufRead;
 use std::io::BufReader;
 use std::io::Read as _;
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 use std::sync::atomic::Ordering;
+use std::sync::mpsc::sync_channel;
+use std::thread;
 use std::time::Duration;
 use std::time::Instant;
 

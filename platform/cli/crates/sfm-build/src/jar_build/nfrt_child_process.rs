@@ -147,6 +147,10 @@ fn wait_for_child(
     }
 }
 
-// The outer cfg excludes every registration token from production builds.
 #[cfg(all(test, windows))]
-include!("nfrt_child_test_registration.rs");
+#[path = "nfrt_active_child_fixture.rs"]
+pub(super) mod active_fixture;
+
+#[cfg(all(test, windows))]
+#[path = "nfrt_child_process_tests.rs"]
+mod active_child_tests;
