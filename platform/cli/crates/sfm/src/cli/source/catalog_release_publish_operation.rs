@@ -76,7 +76,6 @@ pub fn publish_catalog_release(
 
     let mut verified_targets = Vec::with_capacity(request.projections.len());
     let mut seen_target_ids = BTreeSet::new();
-    let mut shared_changelog: Option<String> = None;
 
     for projection in &request.projections {
         cancellation.bail_if_cancelled()?;
@@ -108,16 +107,6 @@ pub fn publish_catalog_release(
         let artifact =
             VerifiedCatalogReleaseArtifact::verify(&single_request, &jar_relative, cancellation)?;
         let compatibility = CatalogReleaseCompatibility::for_metadata(artifact.metadata())?;
-        let changelog = artifact.metadata().changelog().content().to_owned();
-        if let Some(expected_changelog) = &shared_changelog {
-            ensure!(
-                expected_changelog == &changelog,
-                "release changelog for '{}' differs from earlier selected projections",
-                projection
-            );
-        } else {
-            shared_changelog = Some(changelog);
-        }
         let curseforge_ids = offline_catalog
             .as_ref()
             .map(|catalog| catalog.resolve_names(&compatibility.curseforge_names))
@@ -130,8 +119,7 @@ pub fn publish_catalog_release(
         });
     }
 
-    let changelog = shared_changelog
-        .ok_or_else(|| eyre::eyre!("no verified catalog release projections were prepared"))?;
+    let changelog = combine_release_changelogs(&verified_targets)?;
     let mod_version = request.expected_mod_version.as_str().to_owned();
     let github_release_title = format!("v{mod_version}");
     let mut tag = CatalogReleasePreparation::observe_release_tag(&request.repo_root, &mod_version)?;
@@ -252,12 +240,12 @@ pub fn publish_catalog_release(
         github_release_published = true;
     }
 
-    let wrapped_changelog = format!("```\n{}\n```", changelog.trim());
     let mut modrinth_ids = vec![None; verified_targets.len()];
     if let Some(client) = &modrinth_client {
         for (index, target) in verified_targets.iter().enumerate() {
             cancellation.bail_if_cancelled()?;
             let metadata = target.artifact.metadata();
+            let target_changelog = format!("```\n{}\n```", metadata.changelog().content().trim());
             let display_name = format!(
                 "Super Factory Manager MC{} v{}",
                 metadata.target_id(),
@@ -266,7 +254,7 @@ pub fn publish_catalog_release(
             let payload = ModrinthCreateVersionPayload::for_release(
                 &display_name,
                 metadata.mod_version(),
-                &wrapped_changelog,
+                &target_changelog,
                 &[metadata.minecraft_version().to_owned()],
                 &target.compatibility.loader_slugs,
                 &request.modrinth_project,
@@ -299,6 +287,7 @@ pub fn publish_catalog_release(
         for (index, target) in verified_targets.iter().enumerate() {
             cancellation.bail_if_cancelled()?;
             let metadata = target.artifact.metadata();
+            let target_changelog = format!("```\n{}\n```", metadata.changelog().content().trim());
             let game_versions = target.curseforge_ids.clone().ok_or_else(|| {
                 eyre::eyre!(
                     "missing resolved CurseForge game version IDs for {}",
@@ -311,7 +300,7 @@ pub fn publish_catalog_release(
                 metadata.mod_version()
             );
             let upload_metadata = UploadMetadata {
-                changelog: wrapped_changelog.clone(),
+                changelog: target_changelog,
                 changelog_type: "markdown".to_owned(),
                 display_name,
                 game_versions,
@@ -618,6 +607,64 @@ where
     Ok(())
 }
 
+fn combine_release_changelogs(targets: &[VerifiedTarget]) -> Result<String> {
+    let entries: Vec<(&str, &str)> = targets
+        .iter()
+        .map(|target| {
+            let metadata = target.artifact.metadata();
+            (metadata.target_id(), metadata.changelog().content())
+        })
+        .collect();
+    combine_target_changelogs(&entries)
+}
+
+fn combine_target_changelogs(entries: &[(&str, &str)]) -> Result<String> {
+    let Some((_, first)) = entries.first() else {
+        bail!("no verified catalog release projections were prepared");
+    };
+    let first_trimmed = first.trim();
+    if entries
+        .iter()
+        .all(|(_, content)| content.trim() == first_trimmed)
+    {
+        return Ok((*first).to_owned());
+    }
+
+    let mut ordered_lines: Vec<String> = Vec::new();
+    let mut line_targets: Vec<Vec<&str>> = Vec::new();
+    for (target_id, content) in entries {
+        for raw_line in content.trim().lines() {
+            let line = raw_line.trim_end();
+            if line.is_empty() {
+                continue;
+            }
+            if let Some(position) = ordered_lines.iter().position(|existing| existing == line) {
+                if !line_targets[position].contains(target_id) {
+                    line_targets[position].push(target_id);
+                }
+            } else {
+                ordered_lines.push(line.to_owned());
+                line_targets.push(vec![*target_id]);
+            }
+        }
+    }
+
+    let total_targets = entries.len();
+    let mut combined = String::new();
+    for (line, targets_for_line) in ordered_lines.into_iter().zip(line_targets) {
+        if targets_for_line.len() == total_targets {
+            combined.push_str(&line);
+        } else {
+            combined.push_str(&line);
+            combined.push_str(" [MC ");
+            combined.push_str(&targets_for_line.join(", "));
+            combined.push(']');
+        }
+        combined.push('\n');
+    }
+    Ok(combined)
+}
+
 fn prompt_yes_no(message: &str) -> Result<bool> {
     stdout_prompt(format!("{message} "))?;
     let mut input = String::new();
@@ -737,6 +784,33 @@ mod tests {
             .unwrap_err()
             .to_string();
         assert!(error.contains("dirty working tree"), "{error}");
+        Ok(())
+    }
+
+    #[test]
+    fn combine_target_changelogs_preserves_shared_and_annotates_target_specific_lines() -> Result<()>
+    {
+        let identical = super::combine_target_changelogs(&[
+            ("1.19.2", "---- 4.35.0 ----\n-- Shared fix\n"),
+            ("1.20.1", "---- 4.35.0 ----\n-- Shared fix\n"),
+        ])?;
+        assert_eq!(identical, "---- 4.35.0 ----\n-- Shared fix\n");
+
+        let merged = super::combine_target_changelogs(&[
+            ("1.19.2", "---- 4.35.0 ----\n-- Shared fix\n"),
+            (
+                "1.20.3",
+                "---- 4.35.0 ----\n-- Shared fix\n-- NeoForge capability fix (#620)\n",
+            ),
+            (
+                "1.21.1",
+                "---- 4.35.0 ----\n-- Shared fix\n-- NeoForge capability fix (#620)\n",
+            ),
+        ])?;
+        assert_eq!(
+            merged,
+            "---- 4.35.0 ----\n-- Shared fix\n-- NeoForge capability fix (#620) [MC 1.20.3, 1.21.1]\n"
+        );
         Ok(())
     }
 }
