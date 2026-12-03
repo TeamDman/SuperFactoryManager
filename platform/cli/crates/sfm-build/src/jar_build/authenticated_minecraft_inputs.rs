@@ -5,14 +5,14 @@
 //! rows. There is no I/O, cache discovery, lock rewrite, asset/index recursion,
 //! live version-manifest discovery or external-tool permission here.
 
-use crate::jar_build::hash::ContentHash;
-use crate::jar_build::hash::ContentHashAlgorithm;
 use crate::source_projection::ProjectionName;
 use eyre::Result;
 use eyre::WrapErr;
 use eyre::ensure;
 use facet::Facet;
 use reqwest::Url;
+use sfm_core::hash::ContentHash;
+use sfm_core::hash::ContentHashAlgorithm;
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 use std::str::from_utf8;

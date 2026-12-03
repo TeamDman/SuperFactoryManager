@@ -2,6 +2,7 @@
 #[cfg(test)]
 mod named_forge_jar_tests {
     use crate::source_projection::provenance::sha256;
+    use sfm_core::hash;
     use std::ffi::OsString;
     use std::io;
     use super::*;
@@ -161,8 +162,8 @@ mod named_forge_jar_tests {
         fs::create_dir_all(&nested)?;
         assert!(require_named_jar_cache_tree_with_bounds(&root, 8, 1).is_err());
         require_named_jar_cache_tree_with_bounds(&root, 8, 2)?;
-        let one = ContentHash::from_bytes(b"one", ContentHashAlgorithm::Blake3);
-        let two = ContentHash::from_bytes(b"two", ContentHashAlgorithm::Blake3);
+        let one = hash::ContentHash::from_bytes(b"one", hash::ContentHashAlgorithm::Blake3);
+        let two = hash::ContentHash::from_bytes(b"two", hash::ContentHashAlgorithm::Blake3);
         let mut pins = BTreeMap::new();
         insert_named_jar_pin(&mut pins, first.clone(), one)?;
         insert_named_jar_pin(&mut pins, first.clone(), one)?;
@@ -202,7 +203,7 @@ mod named_forge_jar_tests {
         let path = temp.path().join("input.jar");
         let bytes = b"original bounded input";
         fs::write(&path, bytes)?;
-        let hash = ContentHash::from_bytes(bytes, ContentHashAlgorithm::Blake3);
+        let hash = hash::ContentHash::from_bytes(bytes, hash::ContentHashAlgorithm::Blake3);
         assert_eq!(capture_named_package_hash(&path)?, hash);
         let held = ReviewedSpecialSourceFile::read(&path, &hash)?;
         held.recheck()?;
@@ -215,7 +216,7 @@ mod named_forge_jar_tests {
         assert!(before_replacement.recheck().is_err());
         let empty = temp.path().join("empty.jar");
         fs::write(&empty, [])?;
-        let empty_hash = ContentHash::from_bytes(&[], ContentHashAlgorithm::Blake3);
+        let empty_hash = hash::ContentHash::from_bytes(&[], hash::ContentHashAlgorithm::Blake3);
         assert_eq!(
             empty_hash.to_string(),
             "blake3:af1349b9f5f9a1a6a0404dea36dcc9499bcb25c9"

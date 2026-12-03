@@ -15,6 +15,7 @@ pub mod gradle_inputs;
 pub mod gradle_properties_key;
 pub mod gradle_properties_value;
 pub mod gradle_properties_version_edit;
+pub mod hash;
 pub mod java_identifier;
 pub mod java_package_name;
 pub mod jdk_preferences;

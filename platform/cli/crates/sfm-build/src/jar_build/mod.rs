@@ -29,7 +29,6 @@ pub use game_puppet_preview_artifact_root::projection_preview_artifact_root;
 pub mod build_snapshot_receipt;
 mod derived_toolchain_cache;
 mod diagnostic_launch_gate;
-pub use sfm_lockfile::hash;
 mod minecraft_toolchain_environment;
 pub use minecraft_toolchain_environment::MinecraftToolchainEnvironment;
 mod java_max_heap_mib;

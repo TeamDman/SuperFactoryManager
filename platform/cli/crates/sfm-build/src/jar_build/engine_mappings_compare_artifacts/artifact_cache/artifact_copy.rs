@@ -5,8 +5,8 @@ use super::artifact_reuse::prepare_existing_artifact_for_reuse;
 use super::artifact_reuse::remove_bad_artifacts_for;
 #[cfg(test)]
 use super::guarded_artifact_lock::acquire_artifact_path_lock;
-use crate::jar_build::hash::ContentHash;
 use eyre::Context as _;
+use sfm_core::hash::ContentHash;
 use std::fs;
 use std::path::Path;
 

@@ -1,8 +1,8 @@
 use super::artifact_paths::artifact_file_name;
 use super::artifact_paths::unique_sibling_path;
 use crate::jar_build::engine::ENGINE_TRACE_TARGET;
-use crate::jar_build::hash::ContentHash;
 use eyre::Context as _;
+use sfm_core::hash::ContentHash;
 use std::ffi::OsStr;
 use std::fs;
 use std::path::Path;

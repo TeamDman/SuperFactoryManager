@@ -3,7 +3,7 @@ use crate::jar_build::engine::escape_argfile_arg;
 use crate::jar_build::engine::join_classpath;
 use crate::jar_build::engine::junit_inputs::LaunchInputs;
 use crate::jar_build::engine::junit_logging::JunitLogging;
-use crate::jar_build::hash::ContentHash;
+use sfm_core::hash::ContentHash;
 use std::ffi::OsStr;
 
 fn locked_log4j(name: &str, hash: &str) -> Result<PathBuf> {

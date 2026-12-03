@@ -2,10 +2,10 @@ use super::ArtifactSource;
 use super::SourceBuildProvenance;
 use super::SourceGitProvenance;
 use super::WeakArtifactValidation;
-use crate::hash::ContentHash;
 use crate::json_path::JsonOptionalPath;
 use crate::json_path::JsonPath;
 use facet::Facet;
+use sfm_core::hash::ContentHash;
 use std::path::PathBuf;
 
 #[derive(Clone, Debug, Facet)]

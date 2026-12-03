@@ -2,11 +2,11 @@ use crate::git_read;
 use crate::jar_build::engine::BuildPlan;
 use crate::jar_build::engine::BuildProjectIdentity;
 use crate::jar_build::engine::collect_files_under;
-use crate::jar_build::hash::ContentHash;
-use crate::jar_build::hash::ContentHashAlgorithm;
 use eyre::Context as _;
 use facet::Facet;
 use gix::status::UntrackedFiles;
+use sfm_core::hash::ContentHash;
+use sfm_core::hash::ContentHashAlgorithm;
 use std::path::Path;
 
 #[derive(Debug, Facet)]

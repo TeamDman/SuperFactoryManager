@@ -1,8 +1,6 @@
 //! Linux producer input authority: anchored no-follow paths plus full byte rechecks.
 #[path = "forge_preparation_input_hashes.rs"]
 mod hashes;
-use super::ContentHash;
-use super::ContentHashAlgorithm;
 use super::ForgePreparationCapture;
 use super::ForgePreparationInputRequest;
 use crate::cancellation::CancellationToken;
@@ -12,6 +10,8 @@ use crate::source_projection::core_input_leases::DirectoryLeases;
 use eyre::Result;
 use eyre::ensure;
 use hashes::ForgePreparationInputHashes;
+use sfm_core::hash::ContentHash;
+use sfm_core::hash::ContentHashAlgorithm;
 use sha2::Digest as _;
 use sha2::Sha256;
 use std::fs::File;

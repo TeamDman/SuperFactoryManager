@@ -377,8 +377,6 @@ fn replace_provider_derived_checks(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::hash::ContentHash;
-    use crate::hash::ContentHashAlgorithm;
     use crate::toolchain_lockfile_schema::version::v3::ArtifactTreatmentV3;
     use crate::toolchain_lockfile_schema::version::v3::DataRunPolicyV3;
     use crate::toolchain_lockfile_schema::version::v3::GitSourceDeclarationV3;
@@ -388,6 +386,8 @@ mod tests {
     use crate::toolchain_lockfile_schema::version::v3::MavenSourceDerivedChecksV3;
     use crate::toolchain_lockfile_schema::version::v3::MavenSourceProviderV3;
     use crate::toolchain_lockfile_schema::version::v4::ArtifactLockfileV4;
+    use sfm_core::hash::ContentHash;
+    use sfm_core::hash::ContentHashAlgorithm;
     use std::env;
     use std::path::PathBuf;
 

@@ -2,7 +2,6 @@ use crate::artifact_lock::ArtifactLock;
 use crate::cancellation::CancellationToken;
 use crate::dependency_inventory::DependencyInventory;
 use crate::dependency_sources::SourcePreflight;
-use crate::jar_build::hash::ContentHash;
 use crate::payload_fetcher::PayloadFetcher;
 use crate::source_cache::SourceCacheLayout;
 use crate::source_decompile::acquire_locked_artifact;
@@ -17,6 +16,7 @@ use crate::toolchain_lockfile_schema::version::v3::SourceProviderV3;
 use crate::toolchain_lockfile_schema::version::v3::ToolchainComponentKindV3;
 use eyre::Context;
 use facet::Facet;
+use sfm_core::hash::ContentHash;
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 use std::fs;
@@ -849,7 +849,7 @@ fn read_u32(bytes: &[u8], offset: usize) -> eyre::Result<u32> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::jar_build::hash::ContentHashAlgorithm;
+    use sfm_core::hash::ContentHashAlgorithm;
 
     #[test]
     fn parses_and_renders_a_minimal_external_interface() {

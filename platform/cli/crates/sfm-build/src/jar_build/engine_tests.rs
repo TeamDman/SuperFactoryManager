@@ -435,9 +435,9 @@ use crate::jar_build::ClientTitleScreen;
 use crate::jar_build::ErrorAction;
 use crate::jar_build::GamePuppetKeepOpen;
 use crate::jar_build::Parallelism;
-use crate::jar_build::hash::ContentHash;
-use crate::jar_build::hash::ContentHashAlgorithm;
 use reqwest::blocking::Client;
+use sfm_core::hash::ContentHash;
+use sfm_core::hash::ContentHashAlgorithm;
 use std::cmp::Ordering;
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
@@ -2174,7 +2174,7 @@ fn resolver_cache_hit_waits_for_writer_lock_before_reading() {
     assert!(started.elapsed() >= Duration::from_millis(40));
     assert_eq!(artifact.cache_path, cache_path);
     assert_eq!(
-        artifact.sha1,
+        artifact.content_hash,
         Some(ContentHash::from_bytes(
             b"cached",
             ContentHashAlgorithm::Blake3
@@ -2246,7 +2246,7 @@ fn resolver_reuses_validated_cursemaven_cache_offline() {
     assert!(!artifact.downloaded);
     assert_eq!(artifact.provenance.source, ArtifactSource::RemoteMaven);
     assert_eq!(artifact.repository.as_deref(), Some("cursemaven"));
-    assert_eq!(artifact.sha1, Some(hash));
+    assert_eq!(artifact.content_hash, Some(hash));
 }
 
 #[test]
@@ -2313,7 +2313,7 @@ fn resolver_refreshes_cursemaven_from_locked_url_before_repository_candidates() 
     assert_eq!(artifact.provenance.source, ArtifactSource::RemoteMaven);
     assert_eq!(artifact.repository.as_deref(), Some("CurseMaven"));
     assert_eq!(artifact.url.as_deref(), Some(url.as_str()));
-    assert_eq!(artifact.sha1, Some(hash));
+    assert_eq!(artifact.content_hash, Some(hash));
 }
 
 #[test]
@@ -4120,7 +4120,7 @@ fn minimal_artifact() -> ArtifactPlan {
         repository: Some("Forge".to_string()),
         url: Some("https://example.test/a.jar".to_string()),
         cache_path: PathBuf::from("a.jar"),
-        sha1: Some(ContentHash::from_bytes(
+        content_hash: Some(ContentHash::from_bytes(
             b"abc123",
             ContentHashAlgorithm::Blake3,
         )),
@@ -4457,8 +4457,8 @@ fn compare_report_fixture(matches: bool) -> JarCompareReport {
             compared: true,
             changed: false,
             ignored_implementation_timestamp: true,
-            gradle_sha1: Some(ContentHash::from_bytes(b"1", ContentHashAlgorithm::Blake3)),
-            rust_sha1: Some(ContentHash::from_bytes(b"1", ContentHashAlgorithm::Blake3)),
+            gradle_hash: Some(ContentHash::from_bytes(b"1", ContentHashAlgorithm::Blake3)),
+            rust_hash: Some(ContentHash::from_bytes(b"1", ContentHashAlgorithm::Blake3)),
         },
     }
 }
@@ -6650,7 +6650,7 @@ fn linux_existing_javac_warm_output_admission() -> eyre::Result<()> {
     let mut core = Vec::new();
     for name in ["bin/java", "bin/javac", "release", "lib/modules"] {
         core.extend_from_slice(
-            super::ContentHash::from_path(&home.join(name), super::ContentHashAlgorithm::Blake3)?
+            ContentHash::from_path(&home.join(name), ContentHashAlgorithm::Blake3)?
                 .to_string()
                 .as_bytes(),
         );

@@ -267,8 +267,6 @@ mod tests {
     use crate::branch_targets::BranchName;
     use crate::branch_targets::WorktreePath;
     use crate::branch_targets::WorktreeTarget;
-    use crate::jar_build::hash::ContentHash;
-    use crate::jar_build::hash::ContentHashAlgorithm;
     use crate::paths::CacheHome;
     use crate::source_archive::extract_zip_atomically;
     use crate::source_cache::SourceCacheLayout;
@@ -287,6 +285,8 @@ mod tests {
     use crate::toolchain_lockfile_schema::version::v3::PlatformPipelineSourceDerivedChecksV3;
     use crate::toolchain_lockfile_schema::version::v3::PlatformPipelineSourceProviderV3;
     use crate::toolchain_lockfile_schema::version::v3::ToolchainComponentKindV3;
+    use sfm_core::hash::ContentHash;
+    use sfm_core::hash::ContentHashAlgorithm;
     use std::io::Cursor;
     use std::io::Write;
     use zip::ZipWriter;

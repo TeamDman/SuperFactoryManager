@@ -112,7 +112,8 @@ struct ArtifactPlan {
     url: Option<String>,
     #[facet(proxy = JsonPath)]
     cache_path: PathBuf,
-    sha1: Option<ContentHash>,
+    #[facet(rename = "sha1")]
+    content_hash: Option<ContentHash>,
     downloaded: bool,
     required_for: ArtifactPurpose,
     provenance: ArtifactProvenance,
@@ -327,8 +328,10 @@ struct ManifestCompare {
     compared: bool,
     changed: bool,
     ignored_implementation_timestamp: bool,
-    gradle_sha1: Option<ContentHash>,
-    rust_sha1: Option<ContentHash>,
+    #[facet(rename = "gradle_sha1")]
+    gradle_hash: Option<ContentHash>,
+    #[facet(rename = "rust_sha1")]
+    rust_hash: Option<ContentHash>,
 }
 
 #[derive(Debug, Facet)]
@@ -361,7 +364,7 @@ struct JarJarVersion {
 #[derive(Debug)]
 struct NormalizedJar {
     entries: BTreeMap<String, ContentHash>,
-    manifest_sha1: Option<ContentHash>,
+    manifest_hash: Option<ContentHash>,
     total_entries: usize,
 }
 

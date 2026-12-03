@@ -373,10 +373,10 @@ mod tests {
     use crate::cli::Command;
     use crate::cli::InvocationHomes;
     use crate::cli::output::OutputFormat;
-    use crate::jar_build::hash::ContentHash;
-    use crate::jar_build::hash::ContentHashAlgorithm;
     use crate::paths::AppHome;
     use crate::paths::CacheHome;
+    use sfm_core::hash::ContentHash;
+    use sfm_core::hash::ContentHashAlgorithm;
     use std::io;
     use std::io::Cursor;
     use std::io::Write;

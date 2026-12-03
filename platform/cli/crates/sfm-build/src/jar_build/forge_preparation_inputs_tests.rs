@@ -1,7 +1,5 @@
 //! Synthetic input/capability cases; no actual SDK, Java tool or HTTP request.
 
-use super::ContentHash;
-use super::ContentHashAlgorithm;
 use super::DirectoryLeases;
 use super::ForgePreparationInputRequest;
 use super::ForgePreparationInputs;
@@ -14,6 +12,8 @@ use super::recipe_basis;
 use super::validate_selected_lock;
 use crate::cancellation::CancellationToken;
 use eyre::Result;
+use sfm_core::hash::ContentHash;
+use sfm_core::hash::ContentHashAlgorithm;
 use sha2::Digest as _;
 use sha2::Sha256;
 use std::cell::Cell;

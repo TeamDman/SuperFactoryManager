@@ -135,8 +135,8 @@ mod tests {
     use crate::jar_build::engine::GamePuppetPreviewManifestTerminalArtifact;
     use crate::jar_build::engine::GamePuppetPreviewSourceIdentity;
     use crate::jar_build::engine::GamePuppetPreviewViewport;
-    use crate::jar_build::hash::ContentHash;
-    use crate::jar_build::hash::ContentHashAlgorithm;
+    use sfm_core::hash::ContentHash;
+    use sfm_core::hash::ContentHashAlgorithm;
 
     #[test]
     fn preview_manifest_uses_facet_json_with_the_stable_external_field_names() {

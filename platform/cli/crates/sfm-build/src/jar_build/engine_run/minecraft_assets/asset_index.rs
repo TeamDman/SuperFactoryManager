@@ -2,9 +2,9 @@ use crate::cancellation::CancellationToken;
 use crate::jar_build::engine::MinecraftAssetIndexJson;
 use crate::jar_build::engine::acquire_named_frozen_download;
 use crate::jar_build::engine::native_cache_root;
-use crate::jar_build::hash::ContentHash;
-use crate::jar_build::hash::ContentHashAlgorithm;
 use reqwest::blocking::Client;
+use sfm_core::hash::ContentHash;
+use sfm_core::hash::ContentHashAlgorithm;
 use std::path::Path;
 
 const MAX_MINECRAFT_ASSET_INDEX_BYTES: u64 = 16 * 1024 * 1024;
@@ -53,9 +53,9 @@ mod asset_index_cache_tests {
     use crate::jar_build::engine::MinecraftAssetIndex;
     use crate::jar_build::engine::frozen_asset_index_name;
     use crate::jar_build::engine::frozen_version_metadata_path;
-    use crate::jar_build::hash::ContentHash;
-    use crate::jar_build::hash::ContentHashAlgorithm;
     use reqwest::blocking::Client;
+    use sfm_core::hash::ContentHash;
+    use sfm_core::hash::ContentHashAlgorithm;
     use std::fs;
     use std::path::Path;
 

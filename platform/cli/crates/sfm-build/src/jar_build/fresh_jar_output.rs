@@ -14,6 +14,7 @@ use crate::source_projection::core_input_leases::DirectoryLeases;
 use eyre::Result;
 use eyre::WrapErr as _;
 use eyre::ensure;
+use sfm_core::hash::ContentHash;
 use std::fs;
 use std::io;
 use std::io::Read as _;
@@ -300,7 +301,7 @@ impl FreshJarOutput {
                 && after.len() == expected_bytes
                 && after.modified()? == before.modified()?
                 && file_identity::file_identity(&destination)? == identity
-                && super::ContentHash::from_bytes(&raw, hash.algorithm) == hash,
+                && ContentHash::from_bytes(&raw, hash.algorithm) == hash,
             "fresh JAR completed copy changed bytes"
         );
         // The caller retains the destination against Windows write/delete

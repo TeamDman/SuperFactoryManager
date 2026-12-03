@@ -12,7 +12,6 @@ categories = ["development-tools"]
 
 [dependencies]
 sfm-core = { path = "../sfm-core" }
-sfm-lockfile = { path = "../sfm-lockfile" }
 sfm-projection = { path = "../sfm-projection" }
 sfm-build = { path = "../sfm-build" }
 sfm-java-analysis = { path = "../sfm-java-analysis" }
@@ -36,7 +35,6 @@ zip.workspace = true
 
 [dev-dependencies]
 sfm-core = { path = "../sfm-core", features = ["test-fixtures"] }
-sfm-lockfile = { path = "../sfm-lockfile", features = ["test-fixtures"] }
 sfm-projection = { path = "../sfm-projection", features = ["test-fixtures"] }
 
 [features]

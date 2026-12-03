@@ -73,11 +73,11 @@ mod tests {
     use crate::cli::symbol::SymbolListUsagesArgs;
     use crate::cli::symbol::SymbolShowDefinitionArgs;
     use crate::jar_build::engine::select_project_source_cache;
-    use crate::jar_build::hash::ContentHash;
-    use crate::jar_build::hash::ContentHashAlgorithm;
     use crate::java_analysis::JavaAnalysisScenarioFixture;
     use crate::java_analysis::with_java_analysis_scenario_fixture;
     use crate::source_projection::core_catalog::write_project_catalog_fixture;
+    use sfm_core::hash::ContentHash;
+    use sfm_core::hash::ContentHashAlgorithm;
     use std::fs;
     use std::io::Cursor;
     use std::io::Error as IoError;

@@ -1,6 +1,6 @@
 use super::*;
-use crate::jar_build::junit_summary_from_log;
 use base64::engine::general_purpose::STANDARD;
+use sfm_build::jar_build::junit_summary_from_log;
 use std::fs;
 #[test]
 fn internal_and_public_image_cache_profiles_do_not_collide() {

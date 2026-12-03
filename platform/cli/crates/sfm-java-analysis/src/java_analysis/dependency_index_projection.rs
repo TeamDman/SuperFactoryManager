@@ -583,11 +583,11 @@ mod tests {
     use crate::branch_targets::MinecraftVersion;
     use crate::branch_targets::WorktreePath;
     use crate::branch_targets::WorktreeTarget;
-    use crate::jar_build::hash::ContentHash;
-    use crate::jar_build::hash::ContentHashAlgorithm;
     use crate::java_analysis::JavaClasspathMode;
     use crate::paths::CacheHome;
     use crate::toolchain_lockfile_schema::read_current;
+    use sfm_core::hash::ContentHash;
+    use sfm_core::hash::ContentHashAlgorithm;
     use std::path::PathBuf;
     use std::sync::LazyLock;
 

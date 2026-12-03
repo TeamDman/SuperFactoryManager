@@ -42,7 +42,7 @@ pub fn check_named_forge_cache(
     eyre::ensure!(
         tool.is_some_and(
             |a| a.coordinate.as_deref() == Some(SPECIALSOURCE_REVIEWED_COORDINATE)
-                && a.sha1
+                && a.content_hash
                     .as_deref()
                     .is_some_and(|pin| ContentHash::parse(pin).is_ok())
         ),

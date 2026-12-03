@@ -8,13 +8,13 @@
 use super::nfrt_project_owner::DevelopmentNfrtSourceOwner;
 use super::nfrt_project_owner::NfrtProjectOwner;
 use super::provenance::sha256;
-use crate::jar_build::hash::ContentHash;
 use crate::toolchain_lockfile_schema::version::v3::ArtifactLockfileV3;
 use crate::toolchain_lockfile_schema::version::v3::ArtifactProvenanceV3;
 use crate::toolchain_lockfile_schema::version::v3::ArtifactV3;
 use eyre::Result;
 use eyre::ensure;
 use facet::Facet;
+use sfm_core::hash::ContentHash;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 

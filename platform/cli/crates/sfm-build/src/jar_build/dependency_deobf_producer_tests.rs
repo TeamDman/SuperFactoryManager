@@ -3,12 +3,12 @@ use super::ArtifactPlan;
 use super::ArtifactProvenance;
 use super::ArtifactPurpose;
 use super::ArtifactSource;
-use super::ContentHash;
-use super::ContentHashAlgorithm;
 use super::MavenCoordinate;
 use super::dependency_deobf_producer::DependencyDeobfProducer;
 use crate::artifact_lock::ArtifactLock;
 use crate::artifact_lock::ArtifactLockWaitPolicy;
+use sfm_core::hash::ContentHash;
+use sfm_core::hash::ContentHashAlgorithm;
 use std::fs;
 use std::iter;
 use std::path::Path;
@@ -30,7 +30,7 @@ fn producer(root: &Path, index: usize, name: &str) -> eyre::Result<DependencyDeo
             repository: Some("fixture".to_owned()),
             url: None,
             cache_path: root.join(format!("input-{name}.jar")),
-            sha1: Some(hash),
+            content_hash: Some(hash),
             downloaded: false,
             required_for: ArtifactPurpose::from(format!("configuration-{index}")),
             provenance: ArtifactProvenance {
@@ -80,9 +80,9 @@ fn same_output_refuses_different_full_pins_and_provenance() -> eyre::Result<()> 
     let first = producer(root.path(), 0, "shared")?;
     // A filename's shortened digest is not sufficient producer authority.
     let mut changed_hash = first.clone();
-    let mut hash = changed_hash.artifact.sha1.expect("fixture pin");
+    let mut hash = changed_hash.artifact.content_hash.expect("fixture pin");
     hash.value[19] ^= 1;
-    changed_hash.artifact.sha1 = Some(hash);
+    changed_hash.artifact.content_hash = Some(hash);
     let mut changed_coordinate = first.clone();
     changed_coordinate.coordinate = MavenCoordinate::parse("another:shared:1")?;
     let mut changed_provenance = first.clone();

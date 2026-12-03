@@ -4,9 +4,9 @@ use super::game_puppet_preview_data_artifact_metadata::parse_game_puppet_data_ar
 use super::preview_names::is_safe_preview_name;
 use super::preview_names::is_safe_variant_id;
 use crate::jar_build::engine::ENGINE_TRACE_TARGET;
-use crate::jar_build::hash::ContentHash;
-use crate::jar_build::hash::ContentHashAlgorithm;
 use eyre::Context as _;
+use sfm_core::hash::ContentHash;
+use sfm_core::hash::ContentHashAlgorithm;
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::Path;
@@ -178,8 +178,8 @@ mod tests {
     use super::MAX_GAME_PUPPET_ARTIFACT_BYTES;
     use super::publish_game_puppet_data_artifacts;
     use super::validate_game_puppet_data_artifact_payload;
-    use crate::jar_build::hash::ContentHash;
-    use crate::jar_build::hash::ContentHashAlgorithm;
+    use sfm_core::hash::ContentHash;
+    use sfm_core::hash::ContentHashAlgorithm;
     use std::fs;
     use std::path::Path;
     use tempfile::tempdir;

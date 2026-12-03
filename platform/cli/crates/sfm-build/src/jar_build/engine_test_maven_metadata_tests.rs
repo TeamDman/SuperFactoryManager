@@ -1,5 +1,6 @@
 use super::*;
 use crate::source_projection::provenance::sha256;
+use sfm_core::hash;
 fn metadata_fixture() -> eyre::Result<(
     tempfile::TempDir,
     Resolver,
@@ -27,9 +28,9 @@ fn metadata_fixture() -> eyre::Result<(
             source_relative_path: None,
             source_git: None,
             source_build: None,
-            hash: ContentHash::from_bytes(
+            hash: hash::ContentHash::from_bytes(
                 b"synthetic frozen jar witness",
-                ContentHashAlgorithm::Blake3,
+                hash::ContentHashAlgorithm::Blake3,
             ),
             weak: None,
         })

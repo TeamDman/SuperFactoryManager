@@ -5,8 +5,8 @@ use crate::jar_build::engine::ArtifactPlan;
 use crate::jar_build::engine::BuildPlan;
 use crate::jar_build::engine::MavenCoordinate;
 use crate::jar_build::engine::resolve::maven_cache_path_for;
-use crate::jar_build::hash::ContentHash;
-use crate::jar_build::hash::ContentHashAlgorithm;
+use sfm_core::hash::ContentHash;
+use sfm_core::hash::ContentHashAlgorithm;
 use sfm_lockfile::ArtifactLockEntry;
 use std::path::Path;
 use std::path::PathBuf;
@@ -79,7 +79,7 @@ pub(super) fn artifact_lock_entry_from_plan_artifact(
     plan: &BuildPlan,
     artifact: &ArtifactPlan,
 ) -> eyre::Result<ArtifactLockEntry> {
-    let actual_hash = artifact_actual_hash(&artifact.cache_path, artifact.sha1.as_ref())?;
+    let actual_hash = artifact_actual_hash(&artifact.cache_path, artifact.content_hash.as_ref())?;
     let provenance_actual_hash = if artifact.cache_path.is_file()
         && artifact.provenance.hash.algorithm == actual_hash.algorithm
     {

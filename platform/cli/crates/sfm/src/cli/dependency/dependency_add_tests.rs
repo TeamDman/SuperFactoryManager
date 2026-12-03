@@ -6,6 +6,7 @@ use crate::curseforge::CurseforgeMod;
 use crate::curseforge::CurseforgeSortableGameVersion;
 use crate::toolchain_lockfile_schema::read_current;
 use crate::toolchain_lockfile_schema::version::v4::ArtifactLockfileV4;
+use sfm_core::hash;
 use std::fs;
 use std::path::Path;
 
@@ -96,7 +97,7 @@ fn add_resolves_into_injected_cache_and_writes_complete_v3_declaration() {
     )
     .expect("dependency add");
 
-    let expected_hash = ContentHash::from_bytes(&bytes, ContentHashAlgorithm::Blake3);
+    let expected_hash = hash::ContentHash::from_bytes(&bytes, hash::ContentHashAlgorithm::Blake3);
     assert_eq!(report.hash, expected_hash);
     let written = read_current(&fs::read_to_string(lockfile_path).expect("updated lockfile read"))
         .expect("updated v3 lockfile");

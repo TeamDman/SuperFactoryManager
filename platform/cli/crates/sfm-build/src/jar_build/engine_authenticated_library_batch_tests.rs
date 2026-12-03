@@ -121,7 +121,7 @@ mod authenticated_library_batch_integration_tests {
                 repository: None,
                 url: Some(inputs.parent_url().to_owned()),
                 cache_path: runtime.join("synthetic-parent-not-read.json"),
-                sha1: Some(inputs.parent_hash()),
+                content_hash: Some(inputs.parent_hash()),
                 downloaded: false,
                 required_for: ArtifactPurpose::from("test-only-authenticated-child-selection"),
                 provenance: artifact_provenance(

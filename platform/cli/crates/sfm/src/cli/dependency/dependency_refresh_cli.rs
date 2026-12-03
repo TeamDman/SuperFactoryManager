@@ -11,8 +11,6 @@ use crate::curseforge::CurseforgeProjectFileId;
 use crate::curseforge::CurseforgeProjectId;
 use crate::curseforge::CurseforgeProjectMetadata;
 use crate::dependency_inventory::DependencyInventory;
-use crate::jar_build::hash::ContentHash;
-use crate::jar_build::hash::ContentHashAlgorithm;
 use crate::paths::AppHome;
 use crate::paths::CacheHome;
 use crate::terminal_output::stdout_line;
@@ -22,6 +20,8 @@ use crate::toolchain_lockfile_schema::version::v3::DependencyComponentV3;
 use crate::toolchain_lockfile_write::write_lockfile_atomically;
 use facet::Facet;
 use figue as args;
+use sfm_core::hash::ContentHash;
+use sfm_core::hash::ContentHashAlgorithm;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 

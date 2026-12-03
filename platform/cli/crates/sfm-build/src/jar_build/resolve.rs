@@ -35,8 +35,6 @@ use crate::cancellation::CancellationToken;
 use crate::jar_build;
 use crate::jar_build::JavaTrustConfig;
 use crate::jar_build::MinecraftToolchainEnvironment;
-use crate::jar_build::hash::ContentHash;
-use crate::jar_build::hash::ContentHashAlgorithm;
 use crate::source_cache::SourceCacheLayout;
 use crate::source_cache::local_cache_path;
 use crate::source_git::canonical_https_remote;
@@ -45,6 +43,8 @@ use crate::toolchain_lockfile_schema;
 use eyre::Context;
 use rayon::prelude::*;
 use reqwest::blocking::Client;
+use sfm_core::hash::ContentHash;
+use sfm_core::hash::ContentHashAlgorithm;
 use std::fs;
 use std::io::ErrorKind;
 use std::path::Path;
@@ -337,7 +337,7 @@ impl Resolver {
                 tracing::debug!(
                     coordinate = %coordinate,
                     cache_path = %artifact.cache_path.display(),
-                    hash = artifact.sha1.as_ref().map(ToString::to_string),
+                    hash = artifact.content_hash.as_ref().map(ToString::to_string),
                     "artifact cache hit"
                 );
                 return Ok(artifact);
@@ -514,7 +514,7 @@ impl Resolver {
             repository: provenance.repository.clone(),
             url: provenance.url.clone(),
             cache_path,
-            sha1: Some(hash),
+            content_hash: Some(hash),
             downloaded: false,
             required_for: required_for.clone(),
             provenance,
@@ -669,7 +669,7 @@ impl Resolver {
                 coordinate = %coordinate,
                 repository = artifact.repository.as_deref(),
                 cache_path = %artifact.cache_path.display(),
-                hash = artifact.sha1.as_ref().map(ToString::to_string),
+                hash = artifact.content_hash.as_ref().map(ToString::to_string),
                 "artifact downloaded"
             );
             return Ok(Some(artifact));
@@ -715,7 +715,7 @@ impl Resolver {
                     coordinate = %coordinate,
                     repository = artifact.repository.as_deref(),
                     cache_path = %artifact.cache_path.display(),
-                    hash = artifact.sha1.as_ref().map(ToString::to_string),
+                    hash = artifact.content_hash.as_ref().map(ToString::to_string),
                     "artifact downloaded from locked URL"
                 );
                 Ok(Some(artifact))
@@ -773,7 +773,7 @@ impl Resolver {
             cache_path = %artifact.cache_path.display(),
             source = ?artifact.provenance.source,
             original_path = artifact.provenance.original_path.as_ref().map(|path| path.display().to_string()),
-            hash = artifact.sha1.as_ref().map(ToString::to_string),
+            hash = artifact.content_hash.as_ref().map(ToString::to_string),
             "artifact copied from explicit artifact source"
         );
         Ok(Some(artifact))
@@ -808,7 +808,7 @@ impl Resolver {
             coordinate = %coordinate,
             cache_path = %artifact.cache_path.display(),
             source = ?artifact.provenance.source,
-            hash = artifact.sha1.as_ref().map(ToString::to_string),
+            hash = artifact.content_hash.as_ref().map(ToString::to_string),
             "artifact copied from local cache fallback"
         );
         Ok(Some(artifact))
@@ -859,7 +859,7 @@ impl Resolver {
         tracing::debug!(
             coordinate = %coordinate,
             cache_path = %artifact.cache_path.display(),
-            hash = artifact.sha1.as_ref().map(ToString::to_string),
+            hash = artifact.content_hash.as_ref().map(ToString::to_string),
             "artifact cache hit"
         );
         Ok(Some(artifact))
@@ -1087,7 +1087,7 @@ impl Resolver {
             coordinate: Some(coordinate.to_string()),
             repository: provenance.repository.clone(),
             url: provenance.url.clone(),
-            sha1: Some(hash),
+            content_hash: Some(hash),
             cache_path,
             downloaded: false,
             required_for: required_for.clone(),
@@ -1147,7 +1147,7 @@ impl Resolver {
             coordinate: Some(coordinate.to_string()),
             repository: Some(repo.name.clone()),
             url: Some(url),
-            sha1: Some(hash),
+            content_hash: Some(hash),
             cache_path,
             downloaded: true,
             required_for: required_for.clone(),
@@ -1184,7 +1184,7 @@ impl Resolver {
             coordinate: Some(coordinate.to_string()),
             repository: provenance.repository.clone(),
             url: provenance.url.clone(),
-            sha1: Some(hash),
+            content_hash: Some(hash),
             cache_path,
             downloaded: true,
             required_for: required_for.clone(),
@@ -1222,7 +1222,7 @@ impl Resolver {
             coordinate: Some(coordinate.to_string()),
             repository: Some(local_artifact.repository),
             url: Some(local_artifact.path.display().to_string()),
-            sha1: Some(hash),
+            content_hash: Some(hash),
             cache_path,
             downloaded: false,
             required_for: required_for.clone(),
@@ -1840,7 +1840,7 @@ mod producer_native_tests {
                     root.join("minecraft-toolchain").as_path(),
                     &plan.cache_path,
                     Some(notation),
-                    plan.sha1.unwrap(),
+                    plan.content_hash.unwrap(),
                     plan.provenance.source_git.as_ref(),
                     plan.provenance.source_build.as_ref()
                 )?

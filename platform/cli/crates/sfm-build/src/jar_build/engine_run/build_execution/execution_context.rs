@@ -69,8 +69,6 @@ use crate::jar_build::engine::specialsource_dependency_arguments;
 use crate::jar_build::engine::specialsource_dependency_output_path;
 use crate::jar_build::engine::specialsource_path_utf16_units;
 use crate::jar_build::engine::write_java_tool_argument_file;
-use crate::jar_build::hash::ContentHash;
-use crate::jar_build::hash::ContentHashAlgorithm;
 use crate::jar_build::java_mitigation;
 use crate::jar_build::java_trust::JavaTrust;
 #[cfg(target_os = "linux")]
@@ -84,6 +82,8 @@ use crate::jar_build::nfrt_launch_contract::PreparedNfrtInvocationInput;
 use eyre::Context as _;
 use rayon::prelude::IntoParallelRefIterator as _;
 use rayon::prelude::ParallelIterator as _;
+use sfm_core::hash::ContentHash;
+use sfm_core::hash::ContentHashAlgorithm;
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 use std::fs;
@@ -394,14 +394,14 @@ impl<'a> ExecutionContext<'a> {
                     )
                     .entered();
                     let exists = path.exists();
-                    let sha1 = path
+                    let content_hash = path
                         .is_file()
                         .then(|| ContentHash::from_path(path, ContentHashAlgorithm::Blake3))
                         .transpose()?;
                     Ok(NodeOutputState {
                         path: path.clone(),
                         exists,
-                        sha1,
+                        content_hash,
                     })
                 })
                 .collect::<Vec<eyre::Result<_>>>()

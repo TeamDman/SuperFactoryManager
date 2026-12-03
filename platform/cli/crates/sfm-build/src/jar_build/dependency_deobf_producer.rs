@@ -1,8 +1,8 @@
 use super::ArtifactPlan;
-use super::ContentHash;
 use super::MavenCoordinate;
 use super::remapped_dependency_output_path;
 use super::specialsource_dependency_output_path;
+use sfm_core::hash::ContentHash;
 use std::collections::BTreeMap;
 use std::path::Path;
 use std::path::PathBuf;
@@ -103,7 +103,7 @@ impl DependencyDeobfProducer {
 
     fn same_inputs(&self, other: &Self) -> bool {
         self.coordinate == other.coordinate
-            && self.artifact.sha1 == other.artifact.sha1
+            && self.artifact.content_hash == other.artifact.content_hash
             && self.artifact.provenance == other.artifact.provenance
             && self.artifact.cache_path == other.artifact.cache_path
             && self.mapping_hash == other.mapping_hash

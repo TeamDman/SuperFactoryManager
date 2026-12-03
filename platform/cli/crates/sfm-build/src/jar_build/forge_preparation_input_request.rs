@@ -1,6 +1,6 @@
 //! One internally selected producer input, never a user-supplied path admission.
 
-use super::ContentHash;
+use sfm_core::hash::ContentHash;
 use std::path::PathBuf;
 
 pub(super) struct ForgePreparationInputRequest {

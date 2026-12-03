@@ -4,8 +4,6 @@ use crate::dependency_inventory::AcquisitionStatus;
 use crate::dependency_inventory::DependencyInventory;
 use crate::jar_build::MinecraftToolchainEnvironment;
 use crate::jar_build::apply_java4shell_mitigation_to_command;
-use crate::jar_build::hash::ContentHash;
-use crate::jar_build::hash::ContentHashAlgorithm;
 use crate::jdk::ResolvedJava;
 use crate::jdk::resolve_java_for_lockfile;
 use crate::payload_fetcher::PayloadFetcher;
@@ -19,6 +17,8 @@ use crate::toolchain_lockfile_schema::version::v3::DecompileSourceDerivedChecksV
 use crate::toolchain_lockfile_schema::version::v3::DecompileSourceProviderV3;
 use eyre::Context;
 use facet::Facet;
+use sfm_core::hash::ContentHash;
+use sfm_core::hash::ContentHashAlgorithm;
 use sha2::Digest;
 use sha2::Sha256;
 use std::fs;

@@ -9,6 +9,7 @@ use crate::toolchain_lockfile_schema::version::v3::ArtifactProvenanceV3;
 use crate::toolchain_lockfile_schema::version::v3::ArtifactV3;
 use eyre::Result;
 use eyre::ensure;
+use sfm_core::hash::ContentHash;
 use std::sync::Arc;
 
 #[derive(Clone, Debug)]
@@ -55,7 +56,7 @@ impl NfrtRequestCatalog {
     pub(crate) fn transport_pin(
         &self,
         request: &NfrtArtifactRequest,
-    ) -> Result<(super::hash::ContentHash, bool)> {
+    ) -> Result<(ContentHash, bool)> {
         ensure!(
             self.0.artifact_pin(&request.request)? == request.pin.as_ref()
                 && request.request.artifact_index() == request.index,

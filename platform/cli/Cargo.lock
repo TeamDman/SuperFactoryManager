@@ -3536,6 +3536,7 @@ dependencies = [
  "regex",
  "reqwest 0.12.28",
  "semver",
+ "sha1",
  "sha2",
  "streaming-iterator",
  "teamy-facet",
@@ -3583,11 +3584,9 @@ dependencies = [
 name = "sfm-lockfile"
 version = "0.1.0"
 dependencies = [
- "blake3",
  "eyre",
  "reqwest 0.12.28",
  "sfm-core",
- "sha1",
  "teamy-facet",
  "teamy-facet-json",
  "tempfile",
@@ -3640,7 +3639,6 @@ dependencies = [
  "sfm-build",
  "sfm-core",
  "sfm-java-analysis",
- "sfm-lockfile",
  "sfm-projection",
  "sha1",
  "sha2",

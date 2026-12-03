@@ -3,7 +3,6 @@ use super::ArtifactPlan;
 use super::ArtifactPurpose;
 use super::ArtifactSource;
 use super::CatalogOwnedProject;
-use super::ContentHash;
 use super::LoaderToolchainKind;
 use super::artifact_provenance;
 use super::core_coordinates;
@@ -32,6 +31,7 @@ use crate::toolchain_lockfile_schema::version::v3::ToolchainComponentKindV3;
 use eyre::OptionExt as _;
 use eyre::Result;
 use eyre::ensure;
+use sfm_core::hash::ContentHash;
 use std::collections::BTreeMap;
 use std::path::Path;
 
@@ -144,7 +144,7 @@ fn recipe_pin(role: &str, pin: &ArtifactV3) -> RecipeArtifact {
     RecipeArtifact {
         id: role.to_owned(),
         coordinate: pin.coordinate.clone(),
-        sha1: Some(pin.hash.to_string()),
+        content_hash: Some(pin.hash.to_string()),
     }
 }
 
@@ -177,7 +177,7 @@ fn metadata_artifact(
             project.project_root(),
             common_cache,
         ),
-        sha1: Some(pin.hash),
+        content_hash: Some(pin.hash),
         downloaded: false,
         required_for: ArtifactPurpose::from("Forge recipe metadata"),
         provenance,

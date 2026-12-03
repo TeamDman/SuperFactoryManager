@@ -1,7 +1,6 @@
 use super::super::guest_io::json;
 use crate::jar_build::SourceBuildProvenance;
 use crate::jar_build::SourceGitProvenance;
-use crate::jar_build::hash::ContentHash;
 use crate::jar_build::source_build_receipt::RECEIPT_KEY;
 use crate::jar_build::source_build_receipt::{self};
 use crate::source_projection::checked_path::checked_file;
@@ -9,6 +8,7 @@ use eyre::Result;
 use eyre::ensure;
 use eyre::eyre;
 use facet::Facet;
+use sfm_core::hash::ContentHash;
 use std::collections::BTreeMap;
 use std::path::Path;
 

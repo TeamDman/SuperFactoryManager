@@ -2,7 +2,6 @@ use crate::branch_targets;
 use crate::branch_targets::BranchQuery;
 use crate::branch_targets::WorktreeTarget;
 use crate::branch_targets::select_single_worktree_target;
-use crate::jar_build;
 use crate::paths;
 use crate::paths::AppHome;
 use crate::paths::CacheHome;
@@ -22,6 +21,7 @@ use crate::toolchain_lockfile_schema::version::v3::DependencyRoleV3;
 use crate::toolchain_lockfile_schema::version::v3::DependencyScopeV3;
 use crate::toolchain_lockfile_schema::version::v3::DependencyV3;
 use eyre::Context;
+use sfm_core::hash::ContentHash;
 use std::fs::read_to_string;
 use std::path::Path;
 use std::path::PathBuf;
@@ -189,7 +189,7 @@ impl DependencyInventory {
     pub fn locked_file_status(
         &self,
         portable: &Path,
-        expected: jar_build::hash::ContentHash,
+        expected: ContentHash,
     ) -> eyre::Result<AcquisitionStatus> {
         Ok(AcquisitionStatus::from_locked_file(
             &self.local_path(portable)?,
@@ -245,11 +245,11 @@ pub enum AcquisitionStatus {
 }
 
 impl AcquisitionStatus {
-    fn from_locked_file(path: &Path, expected: jar_build::hash::ContentHash) -> Self {
+    fn from_locked_file(path: &Path, expected: ContentHash) -> Self {
         if !path.is_file() {
             return Self::Missing;
         }
-        match jar_build::hash::ContentHash::from_path(path, expected.algorithm) {
+        match ContentHash::from_path(path, expected.algorithm) {
             Ok(actual) if actual == expected => Self::Acquired,
             Ok(_) | Err(_) => Self::Stale,
         }
@@ -373,10 +373,9 @@ mod tests {
     use super::*;
     use crate::branch_targets::BranchName;
     use crate::branch_targets::WorktreePath;
-    use crate::jar_build::hash::ContentHash;
-    use crate::jar_build::hash::ContentHashAlgorithm;
     use crate::toolchain_lockfile_schema::version::v4::JdkArtifactV4;
     use crate::toolchain_lockfile_schema::version::v4::JdkPinV4;
+    use sfm_core::hash::ContentHashAlgorithm;
     use std::fs;
 
     #[test]

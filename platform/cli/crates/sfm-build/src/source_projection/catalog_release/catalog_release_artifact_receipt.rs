@@ -8,8 +8,6 @@ use super::pending_catalog_release_receipt::PendingCatalogReleaseReceipt;
 use crate::cancellation::CancellationToken;
 use crate::jar_build::engine::expand_catalog_release_metadata;
 use crate::jar_build::engine::verify_catalog_release_main_class;
-use crate::jar_build::hash::ContentHash;
-use crate::jar_build::hash::ContentHashAlgorithm;
 use crate::source_projection::catalog_owned_project::CatalogOwnedProject;
 #[cfg(any(test, feature = "test-fixtures"))]
 use crate::source_projection::catalog_owned_project::collect_catalog_project;
@@ -20,6 +18,8 @@ use eyre::Result;
 use eyre::WrapErr;
 use eyre::ensure;
 use facet::Facet;
+use sfm_core::hash::ContentHash;
+use sfm_core::hash::ContentHashAlgorithm;
 use sha2::Digest as _;
 use sha2::Sha256;
 use std::collections::BTreeSet;

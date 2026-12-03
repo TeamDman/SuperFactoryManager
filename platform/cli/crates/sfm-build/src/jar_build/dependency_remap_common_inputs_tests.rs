@@ -1,7 +1,5 @@
 //! Synthetic common authority/key tests without an SDK product or subprocess.
 
-use super::ContentHash;
-use super::ContentHashAlgorithm;
 use super::DirectoryLeases;
 use super::ForgePreparationInputRequest;
 use super::HeldForgePreparationInput;
@@ -13,6 +11,8 @@ use super::reviewed_remap_identity;
 use super::validate_selected_lock;
 use crate::cancellation::CancellationToken;
 use eyre::Result;
+use sfm_core::hash::ContentHash;
+use sfm_core::hash::ContentHashAlgorithm;
 use sha2::Digest as _;
 use sha2::Sha256;
 use std::fs;

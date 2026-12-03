@@ -801,8 +801,6 @@ mod tests {
     use crate::branch_targets::BranchName;
     use crate::branch_targets::WorktreePath;
     use crate::branch_targets::WorktreeTarget;
-    use crate::jar_build::hash::ContentHash;
-    use crate::jar_build::hash::ContentHashAlgorithm;
     use crate::paths::CacheHome;
     use crate::source_projection::core_catalog::fixture_catalog_json;
     use crate::source_projection::projection_definitions::CATALOG_PATH;
@@ -815,6 +813,8 @@ mod tests {
     use crate::toolchain_lockfile_schema::version::v3::MavenSourceProviderV3;
     use gix::objs::Tree;
     use gix::objs::tree::Entry as TreeEntry;
+    use sfm_core::hash::ContentHash;
+    use sfm_core::hash::ContentHashAlgorithm;
     use std::fs;
     use std::sync::atomic::AtomicUsize;
     use std::time::Duration;

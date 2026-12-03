@@ -1,3 +1,4 @@
+use super::ContentHashAlgorithm;
 use blake3::Hasher as Blake3Hasher;
 use core::fmt;
 use eyre::Context;
@@ -11,21 +12,10 @@ use std::str::from_utf8;
 use tracing::debug_span;
 use tracing::instrument;
 
-#[derive(Copy, Clone, Debug, Facet, PartialEq, Eq, Hash)]
-#[repr(u8)]
-pub enum ContentHashAlgorithm {
-    Sha1,
-    Blake3,
-}
-impl fmt::Display for ContentHashAlgorithm {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            ContentHashAlgorithm::Sha1 => write!(f, "sha1"),
-            ContentHashAlgorithm::Blake3 => write!(f, "blake3"),
-        }
-    }
-}
-
+/// A 160-bit digest for lockfiles, artifacts, and their persisted cache records.
+///
+/// The wire format stores 40 hex characters after either the `sha1:` or `blake3:` prefix.
+/// SHA-1 uses the complete digest and BLAKE3 uses the first 160 bits.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Copy, Facet)]
 #[facet(proxy = String)]
 pub struct ContentHash {

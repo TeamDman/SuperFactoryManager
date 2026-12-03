@@ -2,8 +2,6 @@ use crate::artifact_lock::ArtifactLock;
 use crate::cancellation::CancellationToken;
 use crate::dependency_inventory::AcquisitionStatus;
 use crate::dependency_inventory::DependencyInventory;
-use crate::jar_build::hash::ContentHash;
-use crate::jar_build::hash::ContentHashAlgorithm;
 use crate::payload_fetcher::PayloadFetcher;
 use crate::payload_fetcher::write_payload_atomically;
 use crate::source_archive::extract_zip_atomically;
@@ -14,6 +12,8 @@ use crate::toolchain_lockfile_schema::version::v3::DependencyComponentV3;
 use crate::toolchain_lockfile_schema::version::v3::MavenSourceDeclarationV3;
 use crate::toolchain_lockfile_schema::version::v3::MavenSourceDerivedChecksV3;
 use crate::toolchain_lockfile_schema::version::v3::MavenSourceProviderV3;
+use sfm_core::hash::ContentHash;
+use sfm_core::hash::ContentHashAlgorithm;
 use std::path::Component;
 use std::path::Path;
 

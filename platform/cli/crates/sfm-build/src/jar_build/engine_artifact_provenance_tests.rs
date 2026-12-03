@@ -1,11 +1,11 @@
 use super::ArtifactProvenance;
 use super::ArtifactSource;
-use super::ContentHash;
-use super::ContentHashAlgorithm;
 use super::artifact_provenance_path;
 use super::read_artifact_provenance;
 use super::write_artifact_provenance;
 use eyre::Context as _;
+use sfm_core::hash::ContentHash;
+use sfm_core::hash::ContentHashAlgorithm;
 use std::fs;
 use std::io;
 use std::io::Read;

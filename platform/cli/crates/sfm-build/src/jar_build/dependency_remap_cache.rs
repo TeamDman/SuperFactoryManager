@@ -5,7 +5,6 @@
 mod attempt;
 
 use super::ArtifactLock;
-use super::ContentHash;
 use super::DependencyDeobfProducer;
 use super::ExecutionContext;
 use super::forge_preparation_cache;
@@ -18,6 +17,7 @@ use crate::cancellation::CancellationToken;
 use crate::jar_build::forge_cache_recipe::forge_slot;
 use crate::jar_build::nfrt_preparation_phase::NfrtPreparationPhase;
 use attempt::DependencyRemapAttempt;
+use sfm_core::hash::ContentHash;
 use std::collections::BTreeMap;
 use std::path::Path;
 use std::path::PathBuf;

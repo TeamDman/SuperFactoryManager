@@ -2,6 +2,7 @@
 // Loopback fixtures acquire only synthetic bytes, never publisher artifacts.
 #[cfg(test)]
 mod authenticated_library_batch_cache_tests {
+    use sfm_core::hash;
     use std::io;
     use std::net::Ipv4Addr;
     use super::*;
@@ -19,7 +20,7 @@ mod authenticated_library_batch_cache_tests {
         let client = client()?;
         let cancellation = CancellationToken::new();
         let bytes = b"same immutable fixture bytes";
-        let expected = ContentHash::from_bytes(bytes, ContentHashAlgorithm::Sha1);
+        let expected = hash::ContentHash::from_bytes(bytes, hash::ContentHashAlgorithm::Sha1);
         for index in 0..32 {
             let path = root.path().join(format!("library-{index}.jar"));
             fs::write(&path, bytes)?;
@@ -54,7 +55,7 @@ mod authenticated_library_batch_cache_tests {
         let recovery = root.path().join("prior.bad.kept");
         fs::write(&path, b"corrupt!")?;
         fs::write(&recovery, b"do not replace")?;
-        let expected = ContentHash::from_bytes(b"original", ContentHashAlgorithm::Sha1);
+        let expected = hash::ContentHash::from_bytes(b"original", hash::ContentHashAlgorithm::Sha1);
         let checks = Cell::new(0);
         let error = acquire_named_frozen_download(
             None,
@@ -86,7 +87,7 @@ mod authenticated_library_batch_cache_tests {
         let path = root.path().join("library.jar");
         let bytes = b"original";
         fs::write(&path, bytes)?;
-        let expected = ContentHash::from_bytes(bytes, ContentHashAlgorithm::Sha1);
+        let expected = hash::ContentHash::from_bytes(bytes, hash::ContentHashAlgorithm::Sha1);
         let checks = Cell::new(0);
         let error = acquire_named_frozen_download(
             None,
@@ -116,7 +117,7 @@ mod authenticated_library_batch_cache_tests {
         let root = tempfile::tempdir()?;
         let path = root.path().join("missing.jar");
         let checks = Cell::new(0);
-        let expected = ContentHash::from_bytes(b"original", ContentHashAlgorithm::Sha1);
+        let expected = hash::ContentHash::from_bytes(b"original", hash::ContentHashAlgorithm::Sha1);
         let error = acquire_named_frozen_download(
             None,
             &CancellationToken::new(),
@@ -147,7 +148,7 @@ mod authenticated_library_batch_cache_tests {
         let checks = Cell::new(0);
         let cancellation = CancellationToken::new();
         cancellation.request_cancel("fixture cancellation");
-        let expected = ContentHash::from_bytes(b"original", ContentHashAlgorithm::Sha1);
+        let expected = hash::ContentHash::from_bytes(b"original", hash::ContentHashAlgorithm::Sha1);
         let error = acquire_named_frozen_download(
             None,
             &cancellation,
@@ -175,7 +176,7 @@ mod authenticated_library_batch_cache_tests {
         let path = root.path().join("directory.jar");
         fs::create_dir(&path)?;
         let checks = Cell::new(0);
-        let expected = ContentHash::from_bytes(b"original", ContentHashAlgorithm::Sha1);
+        let expected = hash::ContentHash::from_bytes(b"original", hash::ContentHashAlgorithm::Sha1);
         let error = acquire_named_frozen_download(
             None,
             &CancellationToken::new(),
@@ -245,7 +246,7 @@ mod authenticated_library_batch_cache_tests {
         let path = root.path().join("missing.jar");
         let bytes = b"original";
         let (url, server) = one_response(bytes)?;
-        let expected = ContentHash::from_bytes(bytes, ContentHashAlgorithm::Sha1);
+        let expected = hash::ContentHash::from_bytes(bytes, hash::ContentHashAlgorithm::Sha1);
         let checks = Cell::new(0);
         let result = acquire_named_frozen_download(
             None,
@@ -277,7 +278,7 @@ mod authenticated_library_batch_cache_tests {
         let path = root.path().join("missing.jar");
         let bytes = b"original";
         let (url, server) = one_response(bytes)?;
-        let expected = ContentHash::from_bytes(bytes, ContentHashAlgorithm::Sha1);
+        let expected = hash::ContentHash::from_bytes(bytes, hash::ContentHashAlgorithm::Sha1);
         let checks = Cell::new(0);
         let result = acquire_named_frozen_download(
             None,
@@ -315,7 +316,7 @@ mod authenticated_library_batch_cache_tests {
         let path = root.path().join("missing.jar");
         let bytes = b"original";
         let (url, server) = one_response(bytes)?;
-        let expected = ContentHash::from_bytes(bytes, ContentHashAlgorithm::Sha1);
+        let expected = hash::ContentHash::from_bytes(bytes, hash::ContentHashAlgorithm::Sha1);
         let checks = Cell::new(0);
         let result = acquire_named_frozen_download(
             None,

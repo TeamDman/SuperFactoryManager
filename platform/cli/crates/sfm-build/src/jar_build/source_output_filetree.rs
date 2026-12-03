@@ -2,10 +2,10 @@ use super::SourceFiletreePath;
 use super::SourceFiletreeStatePath;
 use super::SourceJarPath;
 use super::SourceOutputCacheRoot;
-use super::hash::ContentHash;
-use super::hash::ContentHashAlgorithm;
 use crate::source_archive;
 use eyre::Context;
+use sfm_core::hash::ContentHash;
+use sfm_core::hash::ContentHashAlgorithm;
 use std::fs;
 use std::io;
 

@@ -1,7 +1,7 @@
 use crate::jar_build::engine::MinecraftVersionJson;
-use crate::jar_build::hash::ContentHash;
 use crate::jar_build::library_platform::allows as library_allowed_on_host;
 use eyre::Result;
+use sfm_core::hash::ContentHash;
 use std::env;
 use std::path::Path;
 use std::path::PathBuf;

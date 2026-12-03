@@ -45,11 +45,11 @@ mod selected_common_cache_tests {
     use crate::jar_build::engine::engine_mappings_compare_artifacts::artifact_lock_path;
     use crate::jar_build::engine::native_cache_root::NativeCacheRoot;
     use crate::jar_build::engine::verify_named_download_bytes;
-    use crate::jar_build::hash::ContentHash;
-    use crate::jar_build::hash::ContentHashAlgorithm;
     use crate::paths::CacheHome;
     use eyre::Result;
     use reqwest::blocking::Client as BlockingClient;
+    use sfm_core::hash::ContentHash;
+    use sfm_core::hash::ContentHashAlgorithm;
     use std::fs;
     use std::io::ErrorKind;
     use std::io::Read;

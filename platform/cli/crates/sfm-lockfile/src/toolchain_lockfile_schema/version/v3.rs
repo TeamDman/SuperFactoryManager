@@ -1,10 +1,10 @@
 use crate::SourceBuildProvenance;
 use crate::SourceGitProvenance;
-use crate::hash::ContentHash;
 use crate::json_path::JsonPath;
 use crate::paths;
 use crate::toolchain_lockfile_schema::neoform::NeoformToolchain;
 use facet::Facet;
+use sfm_core::hash::ContentHash;
 use std::cmp::Ordering;
 use std::collections::BTreeSet;
 use std::mem::take;
@@ -1069,8 +1069,8 @@ fn portable_paths_equal(left: &Path, right: &Path) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::hash::ContentHashAlgorithm;
     use crate::toolchain_lockfile_schema::api::parse_document;
+    use sfm_core::hash::ContentHashAlgorithm;
 
     fn hash(seed: u8) -> ContentHash {
         ContentHash {

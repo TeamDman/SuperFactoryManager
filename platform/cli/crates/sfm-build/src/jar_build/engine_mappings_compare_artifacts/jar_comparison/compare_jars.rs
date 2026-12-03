@@ -60,24 +60,24 @@ pub(in crate::jar_build::engine) fn compare_jars(
     let changed_entries = common_entries
         .iter()
         .filter_map(|path| {
-            let gradle_sha1 = gradle.entries.get(path)?;
-            let rust_sha1 = rust.entries.get(path)?;
-            (gradle_sha1 != rust_sha1).then(|| ChangedEntry {
+            let gradle_hash = gradle.entries.get(path)?;
+            let rust_hash = rust.entries.get(path)?;
+            (gradle_hash != rust_hash).then(|| ChangedEntry {
                 path: path.clone(),
-                gradle_hash: *gradle_sha1,
-                rust_hash: *rust_sha1,
+                gradle_hash: *gradle_hash,
+                rust_hash: *rust_hash,
             })
         })
         .collect::<Vec<_>>();
 
-    let manifest_compared = gradle.manifest_sha1.is_some() || rust.manifest_sha1.is_some();
-    let manifest_changed = gradle.manifest_sha1 != rust.manifest_sha1;
+    let manifest_compared = gradle.manifest_hash.is_some() || rust.manifest_hash.is_some();
+    let manifest_changed = gradle.manifest_hash != rust.manifest_hash;
     let manifest = ManifestCompare {
         compared: manifest_compared,
         changed: manifest_changed,
         ignored_implementation_timestamp: !strict_manifest,
-        gradle_sha1: gradle.manifest_sha1,
-        rust_sha1: rust.manifest_sha1,
+        gradle_hash: gradle.manifest_hash,
+        rust_hash: rust.manifest_hash,
     };
 
     let matches = missing_entries.is_empty()

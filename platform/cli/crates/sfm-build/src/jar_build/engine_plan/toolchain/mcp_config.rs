@@ -53,7 +53,7 @@ pub(in crate::jar_build::engine) fn read_mcp_config(
             repository: artifact.repository.clone(),
             url: artifact.url.clone(),
             cache_path: artifact.cache_path.clone(),
-            sha1: artifact.sha1,
+            content_hash: artifact.content_hash,
             downloaded: artifact.downloaded,
             required_for: artifact.required_for.clone(),
             provenance: artifact.provenance.clone(),

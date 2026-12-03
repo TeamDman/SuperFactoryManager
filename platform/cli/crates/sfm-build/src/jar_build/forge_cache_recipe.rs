@@ -1,9 +1,9 @@
 //! Recipe inputs persisted in a build plan and used by Forge cache migration and lookup.
-use super::hash::ContentHash;
 use eyre::OptionExt as _;
 use eyre::Result;
 use eyre::ensure;
 use facet::Facet;
+use sfm_core::hash::ContentHash;
 use sha2::Digest as _;
 use sha2::Sha256;
 use std::env;
@@ -44,8 +44,8 @@ pub(crate) struct RecipeArtifact {
     pub(crate) id: String,
     #[facet(default)]
     pub(crate) coordinate: Option<String>,
-    #[facet(default, alias = "hash")]
-    pub(crate) sha1: Option<String>,
+    #[facet(default, rename = "sha1", alias = "hash")]
+    pub(crate) content_hash: Option<String>,
 }
 
 pub(crate) const MCP_ARTIFACTS: &[&str] = &[
@@ -206,7 +206,7 @@ impl RecipeArtifact {
         );
         field(
             hash,
-            self.sha1
+            self.content_hash
                 .as_deref()
                 .ok_or_else(|| eyre::eyre!("Missing artifact pin for {}", self.id))?
                 .as_bytes(),
@@ -231,14 +231,14 @@ fn field(hash: &mut Sha256, bytes: &[u8]) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::jar_build::hash::ContentHashAlgorithm;
+    use sfm_core::hash::ContentHashAlgorithm;
 
     #[test]
     fn unrelated_pins_do_not_rebuild_forge_and_remaps_bind_the_consumed_jar() -> Result<()> {
         let pin = |id: &str| RecipeArtifact {
             id: id.to_owned(),
             coordinate: None,
-            sha1: Some("first".to_owned()),
+            content_hash: Some("first".to_owned()),
         };
         let mut recipe = ForgeCacheRecipePlan {
             minecraft_version: "1.19.2".to_owned(),
@@ -280,7 +280,7 @@ mod tests {
             .iter_mut()
             .find(|pin| pin.id == "tool-specialsource")
             .unwrap()
-            .sha1 = Some("second".to_owned());
+            .content_hash = Some("second".to_owned());
         assert_ne!(remap, recipe.remap_recipe(&mapping)?);
         assert_eq!(forge, recipe.fingerprint("forge", Some(b"original AT"))?);
         assert_ne!(

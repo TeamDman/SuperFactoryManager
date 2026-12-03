@@ -1,8 +1,8 @@
 use super::game_puppet_preview_variant_observation::GamePuppetPreviewVariantObservation;
 use super::game_puppet_preview_viewport_crop::GamePuppetPreviewViewportCrop;
 use crate::jar_build::engine::GamePuppetPreviewCamera;
-use crate::jar_build::hash::ContentHash;
 use facet::Facet;
+use sfm_core::hash::ContentHash;
 
 #[derive(Debug, Facet)]
 pub struct GamePuppetPreviewManifestCapture {

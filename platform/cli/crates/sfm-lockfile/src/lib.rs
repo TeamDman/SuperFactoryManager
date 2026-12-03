@@ -1,4 +1,3 @@
-pub mod hash;
 pub mod json_path;
 mod model;
 pub mod toolchain_lockfile_schema;

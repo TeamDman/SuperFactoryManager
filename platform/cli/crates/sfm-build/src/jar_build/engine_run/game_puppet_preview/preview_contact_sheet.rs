@@ -128,8 +128,8 @@ mod tests {
     use super::super::game_puppet_preview_variant_observation::GamePuppetPreviewVariantObservation;
     use super::super::game_puppet_preview_viewport_crop::GamePuppetPreviewViewportCrop;
     use super::render_game_puppet_preview_contact_sheet;
-    use crate::jar_build::hash::ContentHash;
-    use crate::jar_build::hash::ContentHashAlgorithm;
+    use sfm_core::hash::ContentHash;
+    use sfm_core::hash::ContentHashAlgorithm;
     use std::path::PathBuf;
 
     #[test]

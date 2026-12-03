@@ -1,4 +1,4 @@
-use crate::jar_build::hash::ContentHash;
+use sfm_core::hash::ContentHash;
 use std::path::PathBuf;
 
 #[derive(Debug)]

@@ -40,8 +40,6 @@ mod tests;
 use super::super::ArtifactId;
 use super::super::ArtifactPlan;
 use super::super::BuildProjectIdentity;
-use super::super::ContentHash;
-use super::super::ContentHashAlgorithm;
 use super::super::ExecutionContext;
 use super::super::LoaderToolchainKind;
 use super::super::SPECIALSOURCE_REVIEWED_COORDINATE;
@@ -58,6 +56,8 @@ use crate::source_projection::catalog_owned_project::CatalogOwnedProject;
 use crate::source_projection::core_input_leases::DirectoryLeases;
 #[cfg(windows)]
 use crate::source_projection::core_input_leases::MAX_DIRECTORY_LEASES;
+use sfm_core::hash::ContentHash;
+use sfm_core::hash::ContentHashAlgorithm;
 #[cfg(target_os = "linux")]
 const MAX_DIRECTORY_LEASES: usize = 16_384;
 use capture::ForgePreparationCapture;
@@ -171,7 +171,7 @@ impl ForgePreparationInputs {
         let pin = |artifact: &ArtifactPlan| RecipeArtifact {
             id: artifact.id.to_string(),
             coordinate: artifact.coordinate.clone(),
-            sha1: artifact.sha1.map(|hash| hash.to_string()),
+            content_hash: artifact.content_hash.map(|hash| hash.to_string()),
         };
         let recipe = ForgeCacheRecipePlan {
             minecraft_version: plan.minecraft_version.to_string(),

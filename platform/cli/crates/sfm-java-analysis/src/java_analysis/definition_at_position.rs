@@ -12,8 +12,8 @@ use super::ResolutionConfidence;
 use super::SymbolQueryCompleteness;
 use eyre::WrapErr as _;
 use facet::Facet;
-use sha2::Digest as _;
-use sha2::Sha256;
+use sfm_core::hash::ContentDigest256;
+use sfm_core::hash::ContentDigest256Algorithm;
 use std::collections::BTreeSet;
 
 pub const DEFINITION_AT_POSITION_REQUEST_SCHEMA: &str = "sfm.definition-at-position-request/2";
@@ -825,12 +825,12 @@ pub fn definition_workspace_fingerprint(
 
 #[must_use]
 pub fn blake3_content_hash(text: &str) -> String {
-    format!("blake3:{}", blake3::hash(text.as_bytes()).to_hex())
+    ContentDigest256::from_bytes(text.as_bytes(), ContentDigest256Algorithm::Blake3).to_string()
 }
 
 #[must_use]
 pub fn sha256_content_hash(text: &str) -> String {
-    format!("sha256:{:x}", Sha256::digest(text.as_bytes()))
+    ContentDigest256::from_bytes(text.as_bytes(), ContentDigest256Algorithm::Sha256).to_string()
 }
 
 fn validate_content_hash(text: &str, expected: &str) -> eyre::Result<()> {
@@ -845,32 +845,12 @@ pub(crate) fn content_hash_with_expected_algorithm(
     text: &str,
     expected: &str,
 ) -> eyre::Result<String> {
-    validate_hash_shape(expected)?;
-    Ok(if expected.starts_with("blake3:") {
-        blake3_content_hash(text)
-    } else {
-        sha256_content_hash(text)
-    })
+    let expected = validate_hash_shape(expected)?;
+    Ok(ContentDigest256::from_bytes(text.as_bytes(), expected.algorithm).to_string())
 }
 
-fn validate_hash_shape(value: &str) -> eyre::Result<()> {
-    let (algorithm, digest) = value
-        .split_once(':')
-        .ok_or_else(|| eyre::eyre!("content hash must include an algorithm prefix"))?;
-    let expected_length = match algorithm {
-        "blake3" | "sha256" => 64,
-        _ => {
-            eyre::bail!("unsupported content-hash algorithm `{algorithm}`");
-        }
-    };
-    if digest.len() != expected_length
-        || !digest
-            .bytes()
-            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
-    {
-        eyre::bail!("content hash digest must be lowercase hexadecimal");
-    }
-    Ok(())
+fn validate_hash_shape(value: &str) -> eyre::Result<ContentDigest256> {
+    ContentDigest256::parse(value).map_err(eyre::Report::msg)
 }
 
 fn byte_offset_for_line_column(text: &str, line: u64, column: u64) -> eyre::Result<usize> {

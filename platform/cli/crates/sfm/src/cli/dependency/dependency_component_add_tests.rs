@@ -4,10 +4,10 @@ use crate::branch_targets::WorktreePath;
 use crate::branch_targets::WorktreeTarget;
 use crate::cli::dependency::dependency_add_cli::ArtifactFetcher;
 use crate::dependency_inventory::DependencyInventory;
-use crate::jar_build::hash::ContentHash;
-use crate::jar_build::hash::ContentHashAlgorithm;
 use crate::toolchain_lockfile_schema::read_current;
 use crate::toolchain_lockfile_schema::version::v4::ArtifactLockfileV4;
+use sfm_core::hash::ContentHash;
+use sfm_core::hash::ContentHashAlgorithm;
 use std::fs;
 use std::path::Path;
 

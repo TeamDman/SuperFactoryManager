@@ -1,5 +1,5 @@
-use crate::jar_build::hash::ContentHash;
 use facet::Facet;
+use sfm_core::hash::ContentHash;
 
 #[derive(Debug, Facet)]
 pub(crate) struct GamePuppetPreviewManifestArtifact {

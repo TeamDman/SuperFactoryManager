@@ -1,7 +1,7 @@
 use super::minecraft_library_downloads::MinecraftLibraryDownloads;
-use crate::jar_build;
-use crate::jar_build::library_rule::LibraryRule;
 use facet::Facet;
+use sfm_build::jar_build;
+use sfm_build::jar_build::library_rule::LibraryRule;
 #[derive(Debug, Facet)]
 pub(crate) struct MinecraftLibrary {
     pub name: String,

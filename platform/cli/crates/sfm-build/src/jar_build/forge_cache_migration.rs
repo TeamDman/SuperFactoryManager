@@ -11,8 +11,6 @@ use crate::cancellation::CancellationToken;
 use crate::jar_build::forge_cache_recipe::ForgeCacheRecipePlan;
 use crate::jar_build::forge_cache_recipe::forge_slot;
 use crate::jar_build::forge_cache_recipe::remap_fingerprint;
-use crate::jar_build::hash::ContentHash;
-use crate::jar_build::hash::ContentHashAlgorithm;
 use crate::source_projection::checked_path::checked_directory;
 use crate::source_projection::sfm_repo_path::SfmRepoPath;
 use eyre::OptionExt as _;
@@ -20,6 +18,8 @@ use eyre::Result;
 use eyre::WrapErr as _;
 use eyre::ensure;
 use facet::Facet;
+use sfm_core::hash::ContentHash;
+use sfm_core::hash::ContentHashAlgorithm;
 use sha2::Digest as _;
 use sha2::Sha256;
 use std::collections::BTreeMap;
@@ -122,7 +122,9 @@ fn find_entry(store: &Path, node: &NodeState, roles: &[(&str, &str)]) -> Result<
             ensure!(output.exists, "Recorded {role} was absent");
             expected.push((
                 *role,
-                output.sha1.ok_or_eyre("Missing historical output digest")?,
+                output
+                    .content_hash
+                    .ok_or_eyre("Missing historical output digest")?,
             ));
         }
     }
@@ -584,7 +586,7 @@ fn migrate_dependency_remaps(
             generation_id,
             &forge_slot(&recipe.minecraft_version, &dep.resolved_notation),
             &key,
-            || find_recorded_remap(&store, old_key, output.sha1, &dep.resolved_notation),
+            || find_recorded_remap(&store, old_key, output.content_hash, &dep.resolved_notation),
             cancel,
         )?;
         counted(changed);

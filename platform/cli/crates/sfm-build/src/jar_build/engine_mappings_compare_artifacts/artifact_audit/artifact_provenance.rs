@@ -9,12 +9,12 @@ use crate::jar_build::engine::ArtifactPlan;
 use crate::jar_build::engine::ArtifactProvenance;
 use crate::jar_build::engine::ENGINE_TRACE_TARGET;
 use crate::jar_build::engine::MavenCoordinate;
-use crate::jar_build::hash::ContentHash;
-use crate::jar_build::hash::ContentHashAlgorithm;
 use crate::payload_fetcher;
 use eyre::Context as _;
 use eyre::Result;
 use gix::remote::Direction;
+use sfm_core::hash::ContentHash;
+use sfm_core::hash::ContentHashAlgorithm;
 use sfm_lockfile::SourceBuildProvenance;
 use sfm_lockfile::SourceBuildSystem;
 use sfm_lockfile::SourceGitProvenance;
@@ -37,7 +37,7 @@ pub(in crate::jar_build::engine) fn plain_artifact(
         coordinate: None,
         repository: None,
         url: Some(url.to_string()),
-        sha1: Some(hash),
+        content_hash: Some(hash),
         cache_path,
         downloaded: true,
         required_for,

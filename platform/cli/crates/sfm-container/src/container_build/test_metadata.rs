@@ -1,11 +1,11 @@
 use super::artifact::put_bytes;
 use super::context_manifest::ContextManifest;
 use crate::cancellation::CancellationToken;
-use crate::jar_build;
-use crate::jar_build::test_maven_metadata_snapshot::TestMavenMetadataSnapshot;
 use crate::source_projection::checked_path::checked_directory;
 use crate::source_projection::provenance::sha256;
 use crate::toolchain_lockfile_schema::version::v3::ArtifactLockfileV3;
+use sfm_build::jar_build;
+use sfm_build::jar_build::test_maven_metadata_snapshot::TestMavenMetadataSnapshot;
 use std::ffi::OsStr;
 use std::path::Path;
 pub(super) const DERIVED_CATALOG: &str = "cache/minecraft-toolchain/maven/maven-metadata-pins.json";

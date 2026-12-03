@@ -1,6 +1,6 @@
 use super::game_puppet_preview_capture_metadata::GamePuppetPreviewCaptureMetadata;
 use super::game_puppet_preview_viewport_crop::GamePuppetPreviewViewportCrop;
-use crate::jar_build::hash::ContentHash;
+use sfm_core::hash::ContentHash;
 use std::path::PathBuf;
 
 #[derive(Debug)]

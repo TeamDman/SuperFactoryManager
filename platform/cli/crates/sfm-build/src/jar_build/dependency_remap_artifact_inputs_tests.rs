@@ -4,10 +4,10 @@ use super::DependencyRemapArtifactInputs;
 use super::ForgePreparationInputRequest;
 use super::valid_shared_key;
 use crate::cancellation::CancellationToken;
-use crate::jar_build::hash::ContentHash;
-use crate::jar_build::hash::ContentHashAlgorithm;
 use crate::source_projection::provenance::sha256;
 use eyre::Result;
+use sfm_core::hash::ContentHash;
+use sfm_core::hash::ContentHashAlgorithm;
 use std::fs;
 use std::path::Path;
 

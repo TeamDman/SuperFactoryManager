@@ -5,7 +5,6 @@
 
 use super::BuildOptions;
 use super::BuildPlan;
-use super::ContentHash;
 use super::MavenCoordinate;
 use super::maven_cache_path_for;
 use crate::cancellation::CancellationToken;
@@ -18,6 +17,7 @@ use crate::source_projection::projection_name::ProjectionName;
 use crate::toolchain_lockfile_schema;
 use crate::toolchain_lockfile_schema::version::v3::ArtifactLockfileV3;
 use facet::Facet;
+use sfm_core::hash::ContentHash;
 use std::collections::BTreeSet;
 use std::fs;
 use std::iter;

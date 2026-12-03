@@ -1,7 +1,7 @@
 use crate::jar_build::engine::NormalizedJar;
-use crate::jar_build::hash::ContentHash;
-use crate::jar_build::hash::ContentHashAlgorithm;
 use eyre::Context as _;
+use sfm_core::hash::ContentHash;
+use sfm_core::hash::ContentHashAlgorithm;
 use std::collections::BTreeMap;
 use std::fs;
 use std::io::Cursor;
@@ -22,7 +22,7 @@ pub(super) fn read_normalized_jar(
     let mut archive = ZipArchive::new(cursor)
         .wrap_err_with(|| format!("Failed to open jar {}", path.display()))?;
     let mut entries = BTreeMap::new();
-    let mut manifest_sha1 = None;
+    let mut manifest_hash = None;
     let mut total_entries = 0usize;
 
     for index in 0..archive.len() {
@@ -41,7 +41,7 @@ pub(super) fn read_normalized_jar(
 
         if name.eq_ignore_ascii_case("META-INF/MANIFEST.MF") {
             let normalized = normalize_manifest_bytes(&entry_bytes, strict_manifest);
-            manifest_sha1 = Some(ContentHash::from_bytes(
+            manifest_hash = Some(ContentHash::from_bytes(
                 normalized.as_bytes(),
                 ContentHashAlgorithm::Blake3,
             ));
@@ -55,7 +55,7 @@ pub(super) fn read_normalized_jar(
 
     Ok(NormalizedJar {
         entries,
-        manifest_sha1,
+        manifest_hash,
         total_entries,
     })
 }

@@ -3,6 +3,7 @@ use crate::branch_targets::BranchName;
 use crate::branch_targets::WorktreePath;
 use crate::branch_targets::WorktreeTarget;
 use crate::toolchain_lockfile_schema::read_current;
+use sfm_core::hash;
 use std::fs;
 
 struct FixtureFetcher {
@@ -75,7 +76,7 @@ fn targeted_refresh_updates_only_cc_tweaked_in_injected_cache() {
 
     assert_eq!(reports.len(), 1);
     assert_eq!(reports[0].old_hash, old_hash);
-    let expected_hash = ContentHash::from_bytes(&bytes, ContentHashAlgorithm::Blake3);
+    let expected_hash = hash::ContentHash::from_bytes(&bytes, hash::ContentHashAlgorithm::Blake3);
     assert_eq!(reports[0].new_hash, expected_hash);
     let written = read_current(&fs::read_to_string(lockfile_path).expect("updated lockfile read"))
         .expect("updated v3 lockfile");

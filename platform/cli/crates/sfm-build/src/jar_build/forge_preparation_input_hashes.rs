@@ -1,5 +1,5 @@
 //! Key digest, requested pin digests, and optional retained small raw bytes.
-use super::ContentHash;
+use sfm_core::hash::ContentHash;
 
 pub(super) struct ForgePreparationInputHashes {
     pub(super) sha256: String,

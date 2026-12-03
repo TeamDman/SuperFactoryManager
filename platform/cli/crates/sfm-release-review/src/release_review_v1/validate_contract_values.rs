@@ -1,7 +1,7 @@
 use eyre::Result;
 use eyre::eyre;
-use sfm_lockfile::hash::ContentHash;
-use sfm_lockfile::hash::ContentHashAlgorithm;
+use sfm_core::hash::ContentHash;
+use sfm_core::hash::ContentHashAlgorithm;
 use std::collections::BTreeSet;
 
 pub(super) fn require_text(value: &str, label: &str) -> Result<()> {

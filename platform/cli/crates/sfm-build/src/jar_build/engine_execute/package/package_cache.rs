@@ -63,7 +63,7 @@ pub(super) fn package_fingerprint_extras(context: &ExecutionContext<'_>) -> Vec<
     extras.extend(context.plan.artifacts.iter().map(|artifact| {
         format!(
             "artifact:{}:{:?}:{:?}:{:?}",
-            artifact.id, artifact.coordinate, artifact.url, artifact.sha1
+            artifact.id, artifact.coordinate, artifact.url, artifact.content_hash
         )
     }));
     extras.extend(context.plan.dependencies.iter().map(|dependency| {
