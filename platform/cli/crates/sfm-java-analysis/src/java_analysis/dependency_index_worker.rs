@@ -2200,7 +2200,7 @@ mod tests {
         .expect("real source worker shard");
         let output_bytes = fs::metadata(&output).expect("worker output metadata").len();
         let body = read_body(output).expect("typed real worker output");
-        eprintln!(
+        tracing::info!(
             "real dependency shard: files={} definitions={} diagnostics={} bytes={} elapsed_ms={}",
             WORKER_CHUNK_SIZE,
             body.definitions.len(),

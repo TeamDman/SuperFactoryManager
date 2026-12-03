@@ -11,6 +11,8 @@ use sfm_projection::localization_audit;
 use std::collections::BTreeMap;
 use std::env::args;
 use std::fs;
+use std::io;
+use std::io::Write as _;
 use std::path::Path;
 
 fn main() -> Result<()> {
@@ -26,12 +28,13 @@ fn main() -> Result<()> {
         }
         let report = localization_audit::compare(&inventory, &english, &candidate);
         fs::write(&args[3], facet_json::to_string_pretty(&report)?)?;
-        println!(
+        writeln!(
+            io::stdout().lock(),
             "{} missing; {} extra; {} placeholder problems",
             report.missing.len(),
             report.extra_observed.len(),
             report.placeholder_problems.len()
-        );
+        )?;
         return Ok(());
     }
     ensure!(
@@ -47,11 +50,12 @@ fn main() -> Result<()> {
     let artifacts = collect_core_artifacts(&core, &selection, &context)?;
     let report = localization_audit::audit(&args[1], &artifacts)?;
     fs::write(&args[2], facet_json::to_string_pretty(&report)?)?;
-    println!(
+    writeln!(
+        io::stdout().lock(),
         "{} required IDs; {} unresolved expressions; {} locales",
         report.inventory.required.len(),
         report.inventory.unresolved.len(),
         report.locales.len()
-    );
+    )?;
     Ok(())
 }

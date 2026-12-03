@@ -1,3 +1,4 @@
+use crate::terminal_output::stderr_line;
 use std::process::exit;
 use std::sync;
 mod cancellation_state;
@@ -27,7 +28,7 @@ pub fn install_ctrlc_handler() -> eyre::Result<CancellationToken> {
 }
 
 fn handle_ctrl_c(cancellation_token: &CancellationToken, state: &Mutex<CancellationState>) {
-    eprintln!("{}", "^C".red());
+    let _ = stderr_line("^C".red());
     let action = {
         let mut state = state.lock().unwrap_or_else(sync::PoisonError::into_inner);
         state.record_ctrl_c(Instant::now())

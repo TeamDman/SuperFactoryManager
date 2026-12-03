@@ -11,6 +11,7 @@ use crate::jar_build::SourceCatalogCommand;
 use crate::jar_build::SourceCatalogQuery;
 use facet::Facet;
 use figue as args;
+use std::io;
 use std::path::Path;
 
 mod action_services;
@@ -102,7 +103,7 @@ impl TestArgs {
                 },
                 cancellation_token,
             )
-            .invoke(),
+            .invoke(&mut io::stdout()),
             TestCommand::Show(args) => SourceCatalogCommand::new(
                 args.options
                     .into_options(BuildMode::Plan, app_home, invocation_dir)?
@@ -117,7 +118,7 @@ impl TestArgs {
                 },
                 cancellation_token,
             )
-            .invoke(),
+            .invoke(&mut io::stdout()),
         }?;
         Ok(CliOutput::none())
     }

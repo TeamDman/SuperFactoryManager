@@ -5,6 +5,7 @@ use crate::source_audit::SourceLanguage;
 use crate::source_audit::SourceLineLimit;
 use facet::Facet;
 use figue as args;
+use std::io;
 use std::path::Path;
 use std::path::PathBuf;
 
@@ -66,12 +67,13 @@ impl AuditArgs {
                 &branch.into_query(app_home)?,
                 self.version_surfaces,
                 app_home,
+                &mut io::stdout().lock(),
             );
         }
         let project_root = self
             .project_root
             .ok_or_else(|| eyre::eyre!("provide exactly one of --branch or --project-root"))?;
-        command.invoke_catalog_project(&invocation_dir.join(project_root))
+        command.invoke_catalog_project(&invocation_dir.join(project_root), &mut io::stdout().lock())
     }
 }
 

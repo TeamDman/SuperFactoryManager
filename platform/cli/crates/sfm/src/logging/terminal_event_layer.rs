@@ -60,14 +60,14 @@ where
         let event_fields = &fields;
         let prefix = render_prefix(event, &ctx, event_fields, self.decorate);
         let mut stderr = io::stderr().lock();
-        let e: io::Result<()> = (move || {
+        let e: io::Result<()> = (|| {
             write!(stderr, "[")?;
             prefix(&mut stderr)?;
             write!(stderr, "] ")?;
             write_event_body(&mut stderr, event_fields, event.metadata().name())
         })();
         if let Err(error) = e {
-            eprintln!("Failed to write log event to terminal: {error}");
+            let _ = writeln!(stderr, "Failed to write log event to terminal: {error}");
         }
     }
 }

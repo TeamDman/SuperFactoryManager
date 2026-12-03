@@ -24,6 +24,8 @@ use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 use std::ffi::OsStr;
 use std::fs;
+use std::io;
+use std::io::Write as _;
 use std::path::Path;
 use std::path::PathBuf;
 use std::process::Command;
@@ -359,8 +361,9 @@ fn run_hotswap_helper(
     let output = command
         .output()
         .wrap_err("Failed to launch hotswap helper")?;
-    print!("{}", String::from_utf8_lossy(&output.stdout));
-    eprint!("{}", String::from_utf8_lossy(&output.stderr));
+    let mut stderr = io::stderr().lock();
+    write!(stderr, "{}", String::from_utf8_lossy(&output.stdout))?;
+    write!(stderr, "{}", String::from_utf8_lossy(&output.stderr))?;
     if !output.status.success() {
         eyre::bail!(
             "hotswap application failed with {}; inspect the compatibility diagnostic above and restart the client if the change is unsupported",

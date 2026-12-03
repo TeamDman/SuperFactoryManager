@@ -250,7 +250,7 @@ pub(crate) fn with_owned_compiler_inputs<T>(
         child_pid = host.0.id(),
         "nfrt_preparation_process"
     );
-    eprintln!(
+    tracing::info!(
         "Owned NFRT host started pid={} root={}",
         host.0.id(),
         store.root().display()
@@ -306,7 +306,10 @@ pub(crate) fn with_owned_compiler_inputs<T>(
                                 host.0.try_wait()?.is_none(),
                                 "Owned host exited before completion"
                             );
-                            eprintln!("Owned NFRT host active: {}s", started.elapsed().as_secs());
+                            tracing::info!(
+                                "Owned NFRT host active: {}s",
+                                started.elapsed().as_secs()
+                            );
                         }
                         Err(mpsc::RecvTimeoutError::Disconnected) => {
                             eyre::bail!("Owned host pipe closed before completion");

@@ -55,7 +55,7 @@ impl Write for LogGuard<'_> {
 impl Drop for LogGuard<'_> {
     fn drop(&mut self) {
         if self.locked && self.file.unlock().is_err() {
-            eprintln!("Failed to unlock persistent log file");
+            let _ = writeln!(io::stderr().lock(), "Failed to unlock persistent log file");
         }
     }
 }

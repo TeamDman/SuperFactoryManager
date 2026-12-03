@@ -9,6 +9,8 @@ use crate::source_projection::provenance::sha256;
 use std::collections::BTreeMap;
 use std::env;
 use std::fs;
+use std::io;
+use std::io::Write as _;
 use std::path::Path;
 use std::path::PathBuf;
 use std::time::Duration;
@@ -373,11 +375,13 @@ RUN set -eu; test "$(id -u)" = 10001; test "$(awk '/^CapEff:/ {print $2}' /proc/
         identity.manifest_media_type,
         "application/vnd.oci.image.manifest.v1+json"
     );
-    eprintln!(
+    writeln!(
+        io::stderr().lock(),
         "SFM_PROBE_IMAGE {} {}",
         request.tag,
         facet_json::to_string(&identity).unwrap()
-    );
+    )
+    .unwrap();
 }
 
 #[test]

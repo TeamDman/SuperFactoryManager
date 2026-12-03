@@ -17,6 +17,10 @@ disallowed-types = [
 ]
 
 disallowed-macros = [
+  { path = "std::print", reason = "TeamyStyle: return typed CliOutput or write results to an explicit io::Write sink. Use tracing for diagnostics." },
+  { path = "std::println", reason = "TeamyStyle: return typed CliOutput or write results to an explicit io::Write sink. Use tracing for diagnostics." },
+  { path = "std::eprint", reason = "TeamyStyle: emit tracing events for diagnostics or use an explicit io::Write sink for raw output." },
+  { path = "std::eprintln", reason = "TeamyStyle: emit tracing events for diagnostics or use an explicit io::Write sink for raw output." },
   { path = "std::ptr::addr_of_mut", reason = "Use `&raw mut` or `&const` instead." },
   { path = "serde_json::json", reason = "Use facet_json value construction or typed Facet models instead.", allow-invalid = true },
 ]

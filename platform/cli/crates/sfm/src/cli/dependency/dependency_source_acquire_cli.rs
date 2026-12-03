@@ -12,6 +12,7 @@ use crate::paths::CacheHome;
 use crate::terminal_output::stdout_line;
 use facet::Facet;
 use figue as args;
+use std::io;
 use std::path::PathBuf;
 
 #[derive(Facet, Debug)]
@@ -71,13 +72,14 @@ impl DependencySourceAcquireArgs {
             &targets,
             &branch,
             parallelism,
-            java_home.as_deref(),
             cancellation_token,
             crate::dependency_sources::SourceAcquisitionEnvironment {
                 app_home: homes.app_home(),
                 host: homes.host(),
                 java_trust: homes.java_trust(),
+                java_home: java_home.as_deref(),
             },
+            &mut io::stdout(),
         )?;
         for target in &targets {
             for root in target.searchable_roots(&inventory)? {

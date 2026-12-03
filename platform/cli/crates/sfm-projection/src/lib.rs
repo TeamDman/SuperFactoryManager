@@ -62,5 +62,4 @@ use sfm_core::mod_version;
 use sfm_core::paths;
 use sfm_core::sfm_template;
 use sfm_core::terminal_hyperlink;
-use sfm_core::terminal_output;
 use sfm_lockfile::toolchain_lockfile_schema;

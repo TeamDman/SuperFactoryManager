@@ -221,7 +221,7 @@ fn read_profile(root: &Path, directory: &str, producer: &str) -> Result<Immutabl
     let sources = entry.join("sources.jar");
     let (class_file, _) = verified(&classes, Some(&manifest.classes), LIMIT)?;
     let (source_file, _) = verified(&sources, Some(&manifest.sources), LIMIT)?;
-    eprintln!(
+    tracing::info!(
         "Derived toolchain hit: authority=immutable-root-owned-profile key={directory} historical-production={} current-consumption=verified (not fresh execution)",
         manifest.production_contract_sha256
     );
@@ -236,7 +236,7 @@ pub(super) fn lookup(key: &ProfileKey) -> Option<ImmutableProfile> {
     match read_profile(Path::new(PROFILE), &key.directory, &key.producer) {
         Ok(profile) => Some(profile),
         Err(error) => {
-            eprintln!("Derived toolchain miss: {error:#}; using fresh owned execution");
+            tracing::info!("Derived toolchain miss: {error:#}; using fresh owned execution");
             None
         }
     }
@@ -312,11 +312,11 @@ pub(super) fn export(
     let key = &key.directory;
     publish(&staging, &root.join(key))?;
     fs::File::open(root)?.sync_all()?;
-    eprintln!(
+    tracing::info!(
         "SFM_DERIVED_EXPORT_COMMIT key={key} manifest_sha256={}",
         digest(manifest_text.as_bytes())
     );
-    eprintln!(
+    tracing::info!(
         "Derived toolchain exported candidate: key={key}; requires immutable image composition"
     );
     Ok(())

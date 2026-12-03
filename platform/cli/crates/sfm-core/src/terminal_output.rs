@@ -1,9 +1,8 @@
 use std::fmt::Display;
 use std::io;
 use std::io::Write as _;
-// todo(2026-06-16) this may be the wrong abstraction - instead of forbidding println to promote this, our println scenarios should be converted to accept a Writer instead which a top-level cli thing can responsibly print or pass stdout to?
 
-/// Write one raw command-result line to stdout.
+/// Write one raw command-result line from a legacy CLI adapter to stdout.
 ///
 /// # Errors
 ///
@@ -11,17 +10,6 @@ use std::io::Write as _;
 pub fn stdout_line(value: impl Display) -> eyre::Result<()> {
     let mut stdout = io::stdout().lock();
     writeln!(stdout, "{value}")?;
-    Ok(())
-}
-
-/// Write one raw blank command-result line to stdout.
-///
-/// # Errors
-///
-/// Returns an error when stdout cannot be written.
-pub fn stdout_blank_line() -> eyre::Result<()> {
-    let mut stdout = io::stdout().lock();
-    writeln!(stdout)?;
     Ok(())
 }
 

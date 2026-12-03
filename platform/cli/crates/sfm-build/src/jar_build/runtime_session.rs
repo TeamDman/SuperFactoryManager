@@ -880,9 +880,10 @@ mod tests {
             fs::read(first_live.slot.data_dir.join("world/level.dat"))?,
             b"owned world"
         );
-        println!(
+        writeln!(
+            io::stdout().lock(),
             "live changed-class witness: first={first_hash} second={second_hash}; first session retained while second JVM observed its new class"
-        );
+        )?;
         Ok(())
     }
 

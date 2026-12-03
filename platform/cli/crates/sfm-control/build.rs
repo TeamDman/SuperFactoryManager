@@ -1,10 +1,12 @@
 use std::env;
 use std::fs;
+use std::io;
+use std::io::Write as _;
 use std::path::PathBuf;
 
 fn main() -> eyre::Result<()> {
     let definition = "src/sfm_control.vox";
-    println!("cargo:rerun-if-changed={definition}");
+    writeln!(io::stdout().lock(), "cargo:rerun-if-changed={definition}")?;
     let service = fs::read_to_string(definition)?
         .parse::<proc_macro2::TokenStream>()
         .map_err(|error| eyre::eyre!("invalid Vox service tokens: {error}"))?;

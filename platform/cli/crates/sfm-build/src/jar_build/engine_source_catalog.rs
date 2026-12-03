@@ -26,31 +26,25 @@ struct StaticJavaCatalogEntry {
     dynamic: bool,
 }
 
-fn print_static_java_catalog_for_target(
+fn write_static_java_catalog_for_target(
     target: &WorktreeTarget,
     query: &SourceCatalogQuery,
+    output: &mut impl Write,
 ) -> eyre::Result<()> {
     let (minecraft_dir, minecraft_version) = static_catalog_target_parts(target)?;
     let entries = static_java_catalog(&minecraft_dir, minecraft_version, query.category)?;
-    print_static_java_catalog_entries(entries, query)
+    write_static_java_catalog_entries(entries, query, output)
 }
 
-fn print_static_java_catalog_for_project(
-    project_root: &Path,
-    query: &SourceCatalogQuery,
-) -> eyre::Result<()> {
-    let entries = static_java_catalog_for_project(project_root, query.category)?;
-    print_static_java_catalog_entries(entries, query)
-}
-
-fn print_static_java_catalog_entries(
+fn write_static_java_catalog_entries(
     entries: Vec<StaticJavaCatalogEntry>,
     query: &SourceCatalogQuery,
+    output: &mut (impl Write + ?Sized),
 ) -> eyre::Result<()> {
     match &query.action {
         SourceCatalogAction::List => {
             for entry in entries {
-                stdout_line(format_static_catalog_entry(&entry))?;
+                writeln!(output, "{}", format_static_catalog_entry(&entry))?;
             }
         }
         SourceCatalogAction::Show { id } => {
@@ -65,7 +59,7 @@ fn print_static_java_catalog_entries(
                 );
             }
             for entry in matches {
-                stdout_line(format_static_catalog_entry(&entry))?;
+                writeln!(output, "{}", format_static_catalog_entry(&entry))?;
             }
         }
     }

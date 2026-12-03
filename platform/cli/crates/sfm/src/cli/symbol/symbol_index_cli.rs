@@ -98,6 +98,7 @@ use std::collections::BTreeSet;
 use std::fs::canonicalize;
 use std::fs::read_dir;
 use std::fs::read_to_string;
+use std::io;
 use std::path::Component;
 use std::path::Path;
 use std::path::PathBuf;
@@ -785,13 +786,14 @@ impl SymbolIndexRefreshArgs {
                 &targets,
                 branch,
                 Parallelism::default(),
-                self.java_home.as_deref(),
                 cancellation_token,
                 crate::dependency_sources::SourceAcquisitionEnvironment {
                     app_home: homes.app_home(),
                     host: homes.host(),
                     java_trust: homes.java_trust(),
+                    java_home: self.java_home.as_deref(),
                 },
+                &mut io::stderr(),
             )?;
             preflight = preflight_resolved_index_sources(resolved, &filter)?;
         }

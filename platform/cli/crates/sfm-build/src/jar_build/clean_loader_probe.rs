@@ -5,7 +5,6 @@ use crate::jar_build::apply_java4shell_mitigation_to_command;
 use crate::jar_build::java_mitigation::append_java4shell_mitigation_to_argfile_text;
 use crate::jdk::resolve_java;
 use crate::paths::InvocationDirectory;
-use crate::terminal_output::stdout_line;
 use eyre::Context;
 use facet::Facet;
 use sha2::Digest;
@@ -109,6 +108,7 @@ impl CleanLoaderProbeCommand {
         host: &MinecraftToolchainEnvironment,
         arguments: &[String],
         directory: &InvocationDirectory<'_>,
+        output: &mut impl Write,
     ) -> eyre::Result<()> {
         self.cancellation_token.bail_if_cancelled()?;
         let options = self.options.resolve_paths(directory)?;
@@ -172,20 +172,25 @@ impl CleanLoaderProbeCommand {
             timed_out: false,
         };
 
-        stdout_line(format!(
+        writeln!(
+            output,
             "Clean loader probe release SHA-256: {}",
             report.release_sha256
-        ))?;
+        )?;
         for nested in &report.nested_artifacts {
-            stdout_line(format!(
+            writeln!(
+                output,
                 "Nested artifact {}:{}:{} at {} SHA-256 {}",
                 nested.group, nested.artifact, nested.artifact_version, nested.path, nested.sha256
-            ))?;
+            )?;
         }
 
         if options.plan_only {
             write_report_and_manifest(options.report_json.as_deref(), &report)?;
-            stdout_line("Plan-only: artifact passed; no installer or loader process was started.")?;
+            writeln!(
+                output,
+                "Plan-only: artifact passed; no installer or loader process was started."
+            )?;
             return Ok(());
         }
 
@@ -339,10 +344,11 @@ impl CleanLoaderProbeCommand {
                 launch_log.display()
             );
         }
-        stdout_line(format!(
+        writeln!(
+            output,
             "Clean production Forge launch observed {:?}; report status passed.",
             options.success_marker
-        ))?;
+        )?;
         Ok(())
     }
 }

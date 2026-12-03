@@ -1,5 +1,6 @@
 use super::api_namespace::ApiNamespace;
 use super::api_progress::ApiProgress;
+use sfm_core::terminal_output::stderr_text;
 use std::collections::BTreeMap;
 pub(super) const VERSION: &str = "6.0.2";
 pub(super) const MEMORY: u64 = 6 * 1024 * 1024 * 1024;
@@ -62,7 +63,7 @@ pub(super) fn progress(bytes: &[u8]) -> eyre::Result<()> {
         );
     }
     if let Some(stream) = row.stream {
-        eprint!("{stream}");
+        stderr_text(stream)?;
     }
     Ok(())
 }

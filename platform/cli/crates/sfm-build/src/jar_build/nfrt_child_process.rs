@@ -126,7 +126,7 @@ fn wait_for_child(
     node_id: &str,
     cancellation: &CancellationToken,
 ) -> Result<ExitStatus> {
-    eprintln!("NFRT child {} started pid={}", node_id, child.0.id());
+    tracing::info!("NFRT child {node_id} started pid={}", child.0.id());
     let started = Instant::now();
     let mut next_progress = Duration::from_secs(10);
     loop {
@@ -140,7 +140,7 @@ fn wait_for_child(
             "NFRT child exceeded its one-hour process bound"
         );
         if elapsed >= next_progress {
-            eprintln!("NFRT child {} running: {}s", node_id, elapsed.as_secs());
+            tracing::info!("NFRT child {node_id} running: {}s", elapsed.as_secs());
             next_progress += Duration::from_secs(10);
         }
         sleep(Duration::from_millis(100));

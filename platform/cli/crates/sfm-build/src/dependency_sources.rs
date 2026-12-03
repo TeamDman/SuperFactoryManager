@@ -26,6 +26,7 @@ use crate::toolchain_lockfile_schema::version::v3::DependencyV3;
 use crate::toolchain_lockfile_schema::version::v3::SourceProviderV3;
 use facet::Facet;
 use std::collections::VecDeque;
+use std::io::Write;
 use std::path::Path;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -391,6 +392,7 @@ pub struct SourceAcquisitionEnvironment<'a> {
     pub app_home: &'a AppHome,
     pub host: &'a MinecraftToolchainEnvironment,
     pub java_trust: &'a JavaTrustConfig,
+    pub java_home: Option<&'a Path>,
 }
 
 /// # Errors
@@ -400,9 +402,9 @@ pub fn acquire_selected_sources(
     targets: &[SourceAcquisitionTarget<'_>],
     branch: &BranchSelector,
     parallelism: Parallelism,
-    java_home: Option<&Path>,
     cancellation_token: &CancellationToken,
     environment: SourceAcquisitionEnvironment<'_>,
+    output: &mut (impl Write + Send),
 ) -> eyre::Result<()> {
     let platform = targets
         .iter()
@@ -428,9 +430,9 @@ pub fn acquire_selected_sources(
                 inventory,
                 branch.clone(),
                 platform.first().copied(),
-                java_home,
                 token,
                 environment,
+                output,
             )
         },
         |target, token| acquire_independent_source(environment.host, inventory, target, token),
@@ -441,7 +443,7 @@ fn coordinate_acquisition(
     targets: &[SourceAcquisitionTarget<'_>],
     parallelism: Parallelism,
     cancellation_token: &CancellationToken,
-    acquire_platform: impl Fn(&CancellationToken) -> eyre::Result<()>,
+    acquire_platform: impl FnOnce(&CancellationToken) -> eyre::Result<()>,
     acquire_independent: impl Fn(&SourceAcquisitionTarget<'_>, &CancellationToken) -> eyre::Result<()>
     + Sync,
 ) -> eyre::Result<()> {
@@ -598,9 +600,9 @@ fn acquire_platform_sources(
     inventory: &DependencyInventory,
     branch: BranchSelector,
     provider: Option<&toolchain_lockfile_schema::version::v3::PlatformPipelineSourceProviderV3>,
-    java_home: Option<&Path>,
     cancellation_token: &CancellationToken,
     environment: SourceAcquisitionEnvironment<'_>,
+    output: &mut (impl Write + Send),
 ) -> eyre::Result<()> {
     let projection = select_platform_source_projection(
         inventory.target.worktree_path.as_path(),
@@ -622,8 +624,7 @@ fn acquire_platform_sources(
             return Ok(());
         }
     }
-    let build =
-        platform_source_build_options(inventory, branch, projection, java_home, environment)?;
+    let build = platform_source_build_options(inventory, branch, projection, environment)?;
     if let Some(provider) =
         provider.filter(|provider| provider.derived_checks.catalog_projection.is_some())
     {
@@ -636,7 +637,7 @@ fn acquire_platform_sources(
             },
             cancellation_token.clone(),
         )
-        .invoke()?;
+        .invoke(output)?;
     }
     Ok(())
 }
@@ -679,7 +680,6 @@ fn platform_source_build_options(
     inventory: &DependencyInventory,
     branch: BranchSelector,
     projection: Option<&str>,
-    java_home: Option<&Path>,
     environment: SourceAcquisitionEnvironment<'_>,
 ) -> eyre::Result<jar_build::BuildOptions> {
     let (selection, cache_root, java_home) = if let Some(projection) = projection {
@@ -689,7 +689,7 @@ fn platform_source_build_options(
                 projections: vec![ProjectionName::parse(projection)?],
             },
             Some(inventory.cache_home.0.clone()),
-            java_home.map(Path::to_path_buf),
+            environment.java_home.map(Path::to_path_buf),
         )
     } else {
         (
@@ -974,6 +974,7 @@ mod tests {
             app_home: &AppHome(repo.path().join("app")),
             host: &MinecraftToolchainEnvironment::default(),
             java_trust: &JavaTrustConfig::default(),
+            java_home: None,
         };
         let java_override = repo.path().join("jdk");
 
@@ -988,8 +989,10 @@ mod tests {
                 &inventory,
                 BranchSelector("project:sfm-4.35.0/mc-1.21.1".to_owned()),
                 projection,
-                java_home,
-                environment,
+                SourceAcquisitionEnvironment {
+                    java_home,
+                    ..environment
+                },
             )
             .expect("catalog platform build options");
             let jar_build::BuildSelection::Projection { projections, .. } = build.selection else {

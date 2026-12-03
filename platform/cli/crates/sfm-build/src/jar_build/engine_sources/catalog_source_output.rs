@@ -6,7 +6,6 @@ use crate::jar_build::engine::LoaderToolchainKind;
 use crate::jar_build::source_output_filetree::materialize as materialize_source_filetree;
 use crate::source_archive::extracted_tree_matches_archive;
 use crate::source_archive::matches_catalog_source_identity;
-use crate::terminal_output::stdout_line;
 use eyre::Result;
 use std::fs;
 use std::io::ErrorKind;
@@ -17,6 +16,7 @@ use tempfile::NamedTempFile;
 pub(in crate::jar_build::engine) fn write_source_outputs(
     plans: &[BuildPlan],
     layout: SourceOutputLayout,
+    writer: &mut (impl Write + ?Sized),
 ) -> Result<()> {
     for plan in plans {
         if plan.loader_toolchain.kind == LoaderToolchainKind::NeoGradleUserdev
@@ -35,7 +35,7 @@ pub(in crate::jar_build::engine) fn write_source_outputs(
             )?
             .into_path_buf(),
         };
-        stdout_line(output.display())?;
+        writeln!(writer, "{}", output.display())?;
     }
     Ok(())
 }

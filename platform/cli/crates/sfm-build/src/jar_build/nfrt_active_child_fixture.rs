@@ -143,7 +143,7 @@ impl ActiveChildFixture {
             !signals.path().join("expired").try_exists()?,
             "fixture self-expiry must not satisfy cancellation or cleanup"
         );
-        eprintln!("NFRT_ACTIVE_CHILD_REAPED pid={pid} creation={creation} exited={exited}");
+        writeln!(io::stderr().lock(), "NFRT_ACTIVE_CHILD_REAPED pid={pid} creation={creation} exited={exited}")?;
         Ok(())
     }
 }
@@ -188,8 +188,11 @@ fn private_active_child_fixture() -> Result<()> {
     };
     let signals = Path::new(&directory);
     let pid = process::id().to_string();
-    print!("{PIPE_MARKER}unterminated-host-frame");
-    io::stdout().flush()?;
+    {
+        let mut output = io::stdout().lock();
+        write!(output, "{PIPE_MARKER}unterminated-host-frame")?;
+        output.flush()
+    }?;
     fs::write(signals.join("ready.tmp"), &pid)?;
     fs::rename(signals.join("ready.tmp"), signals.join("ready"))?;
     let started = Instant::now();

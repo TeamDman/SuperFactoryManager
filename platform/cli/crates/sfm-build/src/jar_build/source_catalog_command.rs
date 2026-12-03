@@ -1,6 +1,7 @@
 use super::BuildOptions;
 use super::SourceCatalogQuery;
 use crate::cancellation::CancellationToken;
+use std::io::Write;
 use std::path::PathBuf;
 
 #[derive(Debug)]
@@ -45,19 +46,21 @@ impl SourceCatalogCommand {
 
     /// # Errors
     ///
-    /// Returns an error if the selected branch or generated project cannot be catalogued.
-    pub fn invoke(self) -> eyre::Result<()> {
+    /// Returns an error if the selected sources cannot be catalogued or the result cannot be written.
+    pub fn invoke(self, output: &mut (impl Write + Send)) -> eyre::Result<()> {
         match self.target {
             SourceCatalogTarget::Branch(options) => super::engine::invoke_source_catalog(
                 &options,
                 &self.query,
                 &self.cancellation_token,
+                output,
             ),
             SourceCatalogTarget::GeneratedProject(project_root) => {
                 super::engine::invoke_project_source_catalog(
                     &project_root,
                     &self.query,
                     &self.cancellation_token,
+                    output,
                 )
             }
         }

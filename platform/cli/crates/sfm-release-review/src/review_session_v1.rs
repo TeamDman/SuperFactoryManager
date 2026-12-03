@@ -797,10 +797,6 @@ mod tests {
         let reparsed = parse(&canonical).expect("canonical output parses");
         assert_eq!(reparsed, session);
         assert_eq!(to_canonical_json(&reparsed).expect("rewrites"), canonical);
-        println!(
-            "SFM_REVIEW_SESSION_V1_CANONICAL_SHA256={}",
-            sha256(canonical.as_bytes())
-        );
         assert_eq!(
             sha256(canonical.as_bytes()),
             "a560e879a25c2d84f41ad1b322184921fe9241c46b0b6fe4f63387f4e9af2985"

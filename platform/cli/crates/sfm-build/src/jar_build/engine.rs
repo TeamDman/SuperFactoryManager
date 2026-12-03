@@ -47,7 +47,6 @@ use crate::source_archive::archive_payload_sha256;
 use crate::source_projection;
 use crate::source_projection::catalog_owned_project::CatalogOwnedProject;
 use crate::source_projection::projection_definitions::CATALOG_PATH;
-use crate::terminal_output::stdout_line;
 use crate::toolchain_lockfile_schema;
 use color_eyre::owo_colors::OwoColorize;
 use eyre::Context;
@@ -286,11 +285,12 @@ pub(crate) fn invoke_source_catalog(
     options: &BuildOptions,
     query: &SourceCatalogQuery,
     cancellation_token: &CancellationToken,
+    output: &mut (impl Write + Send),
 ) -> eyre::Result<()> {
     if matches!(options.selection, super::BuildSelection::Projection { .. }) {
         return invoke_projection_operation(
             options,
-            ProjectionOperation::Catalog(query),
+            ProjectionOperation::Catalog(query, &Mutex::new(output)),
             cancellation_token,
         );
     }
@@ -299,7 +299,7 @@ pub(crate) fn invoke_source_catalog(
     cancellation_token.bail_if_cancelled()?;
     for target in targets {
         cancellation_token.bail_if_cancelled()?;
-        print_static_java_catalog_for_target(&target, query)?;
+        write_static_java_catalog_for_target(&target, query, output)?;
     }
     Ok(())
 }
@@ -311,9 +311,11 @@ pub(crate) fn invoke_project_source_catalog(
     project_root: &Path,
     query: &SourceCatalogQuery,
     cancellation_token: &CancellationToken,
+    output: &mut impl Write,
 ) -> eyre::Result<()> {
     cancellation_token.bail_if_cancelled()?;
-    print_static_java_catalog_for_project(project_root, query)
+    let entries = static_java_catalog_for_project(project_root, query.category)?;
+    write_static_java_catalog_entries(entries, query, output)
 }
 
 #[tracing::instrument(
@@ -384,6 +386,7 @@ pub(crate) fn invoke_run_test(
 pub(crate) fn invoke_source_outputs(
     options: &SourceOutputOptions,
     cancellation_token: &CancellationToken,
+    output: &mut (impl Write + Send),
 ) -> eyre::Result<()> {
     if options.build.dry_run {
         eyre::bail!(
@@ -396,7 +399,7 @@ pub(crate) fn invoke_source_outputs(
     ) {
         return invoke_projection_operation(
             &options.build,
-            ProjectionOperation::SourceOutputs(options.layout),
+            ProjectionOperation::SourceOutputs(options.layout, &Mutex::new(output)),
             cancellation_token,
         );
     }
@@ -413,7 +416,7 @@ pub(crate) fn invoke_source_outputs(
     cancellation_token.bail_if_cancelled()?;
 
     write_requested_plan_outputs(&plans, options.build.plan_json.as_deref())?;
-    write_source_outputs(&plans, options.layout)?;
+    write_source_outputs(&plans, options.layout, output)?;
     finish_target_summary(
         "dependency source acquire",
         target_count,

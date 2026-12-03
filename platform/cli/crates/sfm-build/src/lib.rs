@@ -16,7 +16,6 @@ use sfm_core::paths;
 use sfm_core::payload_fetcher;
 use sfm_core::sfm_gradle_dot_properties_file_content;
 use sfm_core::sfm_mod_name;
-use sfm_core::terminal_output;
 use sfm_core::worktree;
 use sfm_lockfile::toolchain_lockfile_schema;
 pub mod branch_selector;

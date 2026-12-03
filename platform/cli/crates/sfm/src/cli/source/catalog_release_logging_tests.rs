@@ -14,6 +14,7 @@ use eyre::WrapErr;
 use std::env;
 use std::fs;
 use std::io;
+use std::io::Write as _;
 use std::path::Path;
 use std::path::PathBuf;
 use std::process::Command;
@@ -119,7 +120,7 @@ fn release_plan_logging_worker() -> Result<()> {
         Some(expected_cache.join("logs"))
     );
     assert!(logging.json_log_path.is_none());
-    println!("{CONFIGURATION_MARKER}");
+    writeln!(io::stdout().lock(), "{CONFIGURATION_MARKER}")?;
     if platform_default {
         return Ok(()); // Configuration-only: preserve the user's actual cache home.
     }

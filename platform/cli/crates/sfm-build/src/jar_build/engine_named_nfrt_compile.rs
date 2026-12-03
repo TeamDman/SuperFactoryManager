@@ -462,7 +462,7 @@ fn with_named_neoform_context<T>(
         match super::derived_toolchain_cache::key(project, &prepared, &mut sdk) {
             Ok(key) => key,
             Err(error) => {
-                eprintln!(
+                tracing::warn!(
                     "Derived toolchain key unavailable: {error:#}; using fresh owned execution"
                 );
                 None

@@ -908,7 +908,7 @@ mod tests {
             // the test runner; the production check is platform-independent.
             #[cfg(windows)]
             if error.kind() == io::ErrorKind::PermissionDenied {
-                eprintln!("skipping symlink test: Windows symlink privilege is unavailable");
+                tracing::info!("skipping symlink test: Windows symlink privilege is unavailable");
                 return;
             }
             panic!("could not create test directory symlink: {error}");

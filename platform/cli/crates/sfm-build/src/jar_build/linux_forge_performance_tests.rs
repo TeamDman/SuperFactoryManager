@@ -82,7 +82,7 @@ fn measure(
             .open(PathBuf::from(output).with_extension("samples.jsonl"))?;
         writeln!(file, "{}", facet_json::to_string(&sample)?)?;
     }
-    eprintln!(
+    tracing::info!(
         "benchmark phase={phase} remaps={remaps} wall_us={}",
         sample.wall_us
     );

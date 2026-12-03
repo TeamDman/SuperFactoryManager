@@ -5,6 +5,7 @@ use crate::jar_build::SourceCatalogCommand;
 use crate::jar_build::SourceCatalogQuery;
 use facet::Facet;
 use figue as args;
+use std::io;
 use std::path::Path;
 use std::path::PathBuf;
 
@@ -56,6 +57,6 @@ impl ProjectCatalogArgs {
             SourceCatalogQuery { category, action },
             cancellation_token,
         )
-        .invoke()
+        .invoke(&mut io::stdout())
     }
 }

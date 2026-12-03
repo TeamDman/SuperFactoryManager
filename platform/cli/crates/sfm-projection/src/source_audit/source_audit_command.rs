@@ -22,8 +22,6 @@ use crate::source_projection::projection_definitions::CATALOG_PATH;
 use crate::source_projection::sfm_repo_path::SfmRepoPath;
 use crate::terminal_hyperlink::TerminalTextExt;
 use crate::terminal_hyperlink::vscode_file_uri_for_path;
-use crate::terminal_output::stdout_blank_line;
-use crate::terminal_output::stdout_line;
 use color_eyre::owo_colors::OwoColorize;
 use eyre::Context;
 use facet_pretty::FacetPretty as _;
@@ -32,6 +30,7 @@ use gix::index::entry::Stage;
 use std::collections::BTreeMap;
 use std::fs::read_to_string;
 use std::io::ErrorKind;
+use std::io::Write;
 use std::path::Path;
 use std::path::PathBuf;
 use std::str::from_utf8;
@@ -78,6 +77,7 @@ impl SourceAuditCommand {
         branch: &BranchQuery,
         version_surfaces: bool,
         app_home: &AppHome,
+        output: &mut impl Write,
     ) -> eyre::Result<()> {
         let targets = select_required_worktree_targets(branch, app_home)?;
         let worktree_paths = targets
@@ -96,20 +96,20 @@ impl SourceAuditCommand {
             report.push_branch(branch_report);
         }
 
-        stdout_blank_line()?;
-        stdout_line("Source audit by branch:")?;
+        writeln!(output)?;
+        writeln!(output, "Source audit by branch:")?;
         for branch in &report.branches {
-            stdout_line(format!("  {}", branch.summary_line()))?;
+            writeln!(output, "  {}", branch.summary_line())?;
         }
 
-        stdout_blank_line()?;
-        stdout_line(report.final_summary_line())?;
-        emit_audit_warning_summary(&report, &worktree_paths)?;
+        writeln!(output)?;
+        writeln!(output, "{}", report.final_summary_line())?;
+        emit_audit_warning_summary(&report, &worktree_paths, output)?;
 
         if version_surfaces {
             let version_targets = include_version_surface_baseline(targets, app_home)?;
             let version_report = audit_version_surfaces(&version_targets)?;
-            emit_version_surface_report(&version_report)?;
+            emit_version_surface_report(&version_report, output)?;
         }
 
         Ok(())
@@ -119,7 +119,11 @@ impl SourceAuditCommand {
     ///
     /// Returns an error if the project root is relative, catalog ownership cannot be verified,
     /// or auditing or output fails.
-    pub fn invoke_catalog_project(&self, project_root: &Path) -> eyre::Result<()> {
+    pub fn invoke_catalog_project(
+        &self,
+        project_root: &Path,
+        output: &mut impl Write,
+    ) -> eyre::Result<()> {
         eyre::ensure!(
             project_root.is_absolute(),
             "source audit project root must be absolute; resolve relative paths at the invocation boundary"
@@ -130,12 +134,13 @@ impl SourceAuditCommand {
         let report = self.audit_catalog_project(&project, &label)?;
         project.recheck()?;
         let mut summary = SourceAuditReport::default();
-        stdout_line(report.summary_line())?;
+        writeln!(output, "{}", report.summary_line())?;
         summary.push_branch(report);
-        stdout_line(summary.final_summary_line())?;
+        writeln!(output, "{}", summary.final_summary_line())?;
         emit_audit_warning_summary(
             &summary,
             &BTreeMap::from([(label, project.repo_root().to_path_buf())]),
+            output,
         )
     }
 
@@ -324,6 +329,7 @@ impl SourceAuditCommand {
 fn emit_audit_warning_summary(
     report: &SourceAuditReport,
     worktree_paths: &BTreeMap<String, PathBuf>,
+    output: &mut impl Write,
 ) -> eyre::Result<()> {
     let warning_report = AuditWarningReport::from_warnings(
         report
@@ -335,16 +341,17 @@ fn emit_audit_warning_summary(
         return Ok(());
     }
 
-    stdout_blank_line()?;
-    stdout_line(format!(
+    writeln!(output)?;
+    writeln!(
+        output,
         "{} {} warning(s) in {} group(s); showing at most {} location(s) per group.",
         "Audit warnings:".yellow().bold(),
         warning_report.warning_count.to_string().yellow().bold(),
         warning_report.group_count.to_string().cyan(),
         AuditWarningReport::examples_per_group().to_string().cyan(),
-    ))?;
+    )?;
     for group in warning_report.groups {
-        stdout_blank_line()?;
+        writeln!(output)?;
         let omitted_occurrences = if group.omitted_occurrence_count == 0 {
             String::new()
         } else {
@@ -353,36 +360,39 @@ fn emit_audit_warning_summary(
                 group.omitted_occurrence_count.to_string().dimmed()
             )
         };
-        stdout_line(format!(
+        writeln!(
+            output,
             "{} {} — {} occurrence(s){}",
             "WARN".yellow().bold(),
             group.key.title().yellow().bold(),
             group.occurrence_count.to_string().cyan(),
             omitted_occurrences,
-        ))?;
-        stdout_line(group.header().pretty())?;
+        )?;
+        writeln!(output, "{}", group.header().pretty())?;
         for warning in &group.examples {
-            stdout_line(format!(
+            writeln!(
+                output,
                 "  {} {}",
                 "at".dimmed(),
                 render_warning_location(warning, worktree_paths),
-            ))?;
+            )?;
             if let Some(call_site) = warning.java_call_site() {
                 for line in java_call_frame_lines(call_site) {
-                    stdout_line(line)?;
+                    writeln!(output, "{line}")?;
                 }
             } else {
-                stdout_line(format!("    {}", warning.compact_detail().dimmed()))?;
+                writeln!(output, "    {}", warning.compact_detail().dimmed())?;
             }
         }
     }
     if warning_report.omitted_group_count != 0 {
-        stdout_blank_line()?;
-        stdout_line(format!(
+        writeln!(output)?;
+        writeln!(
+            output,
             "{} {} additional warning group(s) omitted.",
             "…".dimmed(),
             warning_report.omitted_group_count.to_string().dimmed(),
-        ))?;
+        )?;
     }
     Ok(())
 }
@@ -528,39 +538,47 @@ fn include_version_surface_baseline(
     Ok(targets)
 }
 
-fn emit_version_surface_report(report: &VersionSurfaceAuditReport) -> eyre::Result<()> {
-    stdout_blank_line()?;
-    stdout_line(format!(
+fn emit_version_surface_report(
+    report: &VersionSurfaceAuditReport,
+    output: &mut impl Write,
+) -> eyre::Result<()> {
+    writeln!(output)?;
+    writeln!(
+        output,
         "Version surface audit: baseline={} branches={} cli-warnings={} java-warnings={}",
         report.baseline_branch,
         report.branches.len(),
         report.cli_warning_count(),
         report.java_warning_count()
-    ))?;
+    )?;
     for branch in &report.branches {
-        stdout_line(format!(
+        writeln!(
+            output,
             "  {} cli-warnings={} java-warnings={}",
             branch.branch,
             branch.cli_warning_count(),
             branch.unbounded_java_changes.len()
-        ))?;
+        )?;
         if !branch.cli_source_matches_baseline {
-            stdout_line(format!(
+            writeln!(
+                output,
                 "  WARN CLI source differs from 1.19.2: branch={}",
                 branch.branch
-            ))?;
+            )?;
         }
         for commit in branch.cli_commits.iter().take(10) {
-            stdout_line(format!(
+            writeln!(
+                output,
                 "  WARN CLI change outside 1.19.2: branch={} commit={} {}",
                 branch.branch, commit.id, commit.subject
-            ))?;
+            )?;
         }
         for change in branch.unbounded_java_changes.iter().take(20) {
-            stdout_line(format!(
+            writeln!(
+                output,
                 "  WARN Java change outside @MCVersionDependentBehaviour: branch={} path={} base={} target={}",
                 branch.branch, change.path, change.base_range, change.target_range
-            ))?;
+            )?;
         }
         let shown_cli_warnings =
             branch.cli_commits.len().min(10) + usize::from(!branch.cli_source_matches_baseline);
@@ -569,9 +587,10 @@ fn emit_version_surface_report(report: &VersionSurfaceAuditReport) -> eyre::Resu
             .saturating_sub(shown_cli_warnings);
         let omitted_java = branch.unbounded_java_changes.len().saturating_sub(20);
         if omitted_cli > 0 || omitted_java > 0 {
-            stdout_line(format!(
+            writeln!(
+                output,
                 "  ... {omitted_cli} CLI and {omitted_java} Java warnings omitted"
-            ))?;
+            )?;
         }
     }
     Ok(())
@@ -886,7 +905,7 @@ mod tests {
     fn direct_catalog_audit_rejects_unresolved_relative_project_path() {
         let command = SourceAuditCommand::new(Vec::new(), None, true);
         let error = command
-            .invoke_catalog_project(Path::new("selected-projection"))
+            .invoke_catalog_project(Path::new("selected-projection"), &mut Vec::new())
             .unwrap_err()
             .to_string();
         assert!(error.contains("project root must be absolute"), "{error}");
@@ -923,7 +942,7 @@ mod tests {
         )?;
         assert!(
             command
-                .invoke_catalog_project(project.project_root())
+                .invoke_catalog_project(project.project_root(), &mut Vec::new())
                 .is_err()
         );
         Ok(())

@@ -4,25 +4,33 @@ use std::error::Error;
 use std::ffi::OsStr;
 use std::fs;
 use std::fs::File;
+use std::io;
 use std::io::BufWriter;
-use std::io::Write as _;
+use std::io::Write;
 use std::path::Path;
 use std::path::PathBuf;
 
 fn main() -> Result<(), Box<dyn Error>> {
+    let mut cargo = io::stdout().lock();
     write_source_manifest(
         Path::new("src/jar_build/engine_execute"),
         "engine-execute-sources.bin",
+        &mut cargo,
     )?;
     write_source_manifest(
         Path::new("src/jar_build/engine_sources"),
         "engine-sources-sources.bin",
+        &mut cargo,
     )?;
-    add_git_revision()
+    add_git_revision(&mut cargo)
 }
 
-fn write_source_manifest(root: &Path, output_name: &str) -> Result<(), Box<dyn Error>> {
-    println!("cargo:rerun-if-changed={}", root.display());
+fn write_source_manifest(
+    root: &Path,
+    output_name: &str,
+    cargo: &mut impl Write,
+) -> Result<(), Box<dyn Error>> {
+    writeln!(cargo, "cargo:rerun-if-changed={}", root.display())?;
     let mut directories = vec![PathBuf::new()];
     let mut sources = Vec::new();
     while let Some(directory) = directories.pop() {
@@ -31,10 +39,10 @@ fn write_source_manifest(root: &Path, output_name: &str) -> Result<(), Box<dyn E
             let path = directory.join(entry.file_name());
             let rel_path = root.join(&path);
             if entry.file_type()?.is_dir() {
-                println!("cargo:rerun-if-changed={}", rel_path.display());
+                writeln!(cargo, "cargo:rerun-if-changed={}", rel_path.display())?;
                 directories.push(path);
             } else if path.extension() == Some(OsStr::new("rs")) {
-                println!("cargo:rerun-if-changed={}", rel_path.display());
+                writeln!(cargo, "cargo:rerun-if-changed={}", rel_path.display())?;
                 let name = path.to_str().ok_or("invalid Rust source path")?;
                 sources.push((name.replace('\\', "/"), path));
             }
@@ -59,11 +67,11 @@ fn write_source_manifest(root: &Path, output_name: &str) -> Result<(), Box<dyn E
 /// ```rust
 /// let git_rev = option_env!("GIT_REVISION").unwrap_or("unknown");
 /// ```
-fn add_git_revision() -> Result<(), Box<dyn Error>> {
+fn add_git_revision(cargo: &mut impl Write) -> Result<(), Box<dyn Error>> {
     let repository =
         gix::discover(env::var_os("CARGO_MANIFEST_DIR").ok_or("missing Cargo manifest directory")?)
             .ok();
-    add_git_revision_inputs(repository.as_ref());
+    add_git_revision_inputs(repository.as_ref(), cargo)?;
 
     // `cargo install --path` builds from a temporary source copy without `.git`. The installer
     // captures its worktree revision before Cargo makes that copy and supplies this narrow override.
@@ -74,29 +82,38 @@ fn add_git_revision() -> Result<(), Box<dyn Error>> {
             .map_or_else(|| "unknown".to_owned(), |id| id.to_string())
     });
 
-    println!("cargo:rustc-env=GIT_REVISION={rev}");
+    writeln!(cargo, "cargo:rustc-env=GIT_REVISION={rev}")?;
     Ok(())
 }
 
 /// Re-run the build script when the current git revision changes.
-fn add_git_revision_inputs(repository: Option<&gix::Repository>) {
-    println!("cargo:rerun-if-env-changed=SFM_PROPAGATE_CHANGES_INSTALL_GIT_REVISION");
+fn add_git_revision_inputs(
+    repository: Option<&gix::Repository>,
+    cargo: &mut impl Write,
+) -> io::Result<()> {
+    writeln!(
+        cargo,
+        "cargo:rerun-if-env-changed=SFM_PROPAGATE_CHANGES_INSTALL_GIT_REVISION"
+    )?;
     if let Some(repo) = repository {
-        println!(
+        writeln!(
+            cargo,
             "cargo:rerun-if-changed={}",
             repo.git_dir().join("HEAD").display()
-        );
+        )?;
         if let Ok(Some(name)) = repo.head_name() {
-            println!(
+            writeln!(
+                cargo,
                 "cargo:rerun-if-changed={}",
                 repo.common_dir().join(from_bstr(name.as_bstr())).display()
-            );
+            )?;
             let packed_refs = repo.common_dir().join("packed-refs");
             if packed_refs.is_file() {
-                println!("cargo:rerun-if-changed={}", packed_refs.display());
+                writeln!(cargo, "cargo:rerun-if-changed={}", packed_refs.display())?;
             }
         }
     }
+    Ok(())
 }
 
 fn install_git_revision_override() -> Result<Option<String>, Box<dyn Error>> {

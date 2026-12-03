@@ -5,6 +5,7 @@ use crate::jar_build::CleanLoaderProbeOptions;
 use crate::paths::InvocationDirectory;
 use facet::Facet;
 use figue as args;
+use std::io;
 use std::path::Path;
 use std::path::PathBuf;
 use std::time::Duration;
@@ -100,6 +101,7 @@ impl JarCleanLoaderProbeArgs {
             homes.host(),
             homes.arguments(),
             &InvocationDirectory::new(invocation_dir)?,
+            &mut io::stdout().lock(),
         )
     }
 }

@@ -10,8 +10,8 @@ pub enum ProjectionOperation<'a> {
     Build,
     Run(RunKind, &'a RunOptions),
     Test(&'a RunTestOptions),
-    Catalog(&'a SourceCatalogQuery),
-    SourceOutputs(SourceOutputLayout),
+    Catalog(&'a SourceCatalogQuery, &'a Mutex<dyn Write + Send + 'a>),
+    SourceOutputs(SourceOutputLayout, &'a Mutex<dyn Write + Send + 'a>),
     CatalogPlatformSources(&'a Path, &'a str),
 }
 
@@ -118,8 +118,11 @@ fn invoke_projection_operation(
         "projection operations failed:\n{}",
         failures.join("\n")
     );
-    if let ProjectionOperation::SourceOutputs(layout) = operation {
-        write_source_outputs(&plans, layout)?;
+    if let ProjectionOperation::SourceOutputs(layout, output) = operation {
+        let mut writer = output
+            .lock()
+            .map_err(|error| eyre::eyre!("Cannot lock source output writer: {error}"))?;
+        write_source_outputs(&plans, layout, &mut *writer)?;
     }
     if let ProjectionOperation::CatalogPlatformSources(tree, hash) = operation {
         publish_catalog_platform_source(&plans, tree, hash)?;
@@ -332,8 +335,13 @@ fn execute_checked_projection(
                 .is_file(),
         )?;
     }
-    if let ProjectionOperation::Catalog(query) = operation {
-        print_static_java_catalog_for_project(&identity.minecraft_dir(), query)?;
+    if let ProjectionOperation::Catalog(query, output) = operation {
+        let entries = static_java_catalog_for_project(&identity.minecraft_dir(), query.category)?;
+        let mut writer = output
+            .lock()
+            .map_err(|error| eyre::eyre!("Cannot lock source output writer: {error}"))?;
+        write_static_java_catalog_entries(entries, query, &mut *writer)?;
+        drop(writer);
         identity.recheck()?;
         phase.complete();
         return Ok(None);
@@ -480,11 +488,11 @@ fn execute_prepared_projection_operation(
     };
     let target = match operation {
         ProjectionOperation::Build => BuildTarget::Jar,
-        ProjectionOperation::SourceOutputs(_)
+        ProjectionOperation::SourceOutputs(_, _)
         | ProjectionOperation::CatalogPlatformSources(_, _) => BuildTarget::SourceOutputs,
         ProjectionOperation::Run(_, _)
         | ProjectionOperation::Test(_)
-        | ProjectionOperation::Catalog(_) => BuildTarget::Run,
+        | ProjectionOperation::Catalog(_, _) => BuildTarget::Run,
     };
     let mut snapshot = None;
     let mut consume = |context: &ExecutionContext<'_>,
@@ -505,11 +513,20 @@ fn execute_prepared_projection_operation(
                 ProjectionOperation::CatalogPlatformSources(tree, hash) => {
                     publish_checked_catalog_source_archive(sources, tree, hash)?;
                 }
-                ProjectionOperation::SourceOutputs(SourceOutputLayout::Jar) => {
-                    stdout_line(sources.display())?;
-                }
-                ProjectionOperation::SourceOutputs(SourceOutputLayout::Filetree) => {
-                    print_neoform_source_filetree(held, sources)?;
+                ProjectionOperation::SourceOutputs(layout, output) => {
+                    // Materialize filetrees while the verified NeoForm source is held.
+                    let filetree;
+                    let path = match layout {
+                        SourceOutputLayout::Jar => sources,
+                        SourceOutputLayout::Filetree => {
+                            filetree = neoform_source_filetree_path(held, sources)?;
+                            &filetree
+                        }
+                    };
+                    let mut writer = output
+                        .lock()
+                        .map_err(|error| eyre::eyre!("Cannot lock source output writer: {error}"))?;
+                    writeln!(writer, "{}", path.display())?;
                 }
                 _ => execute_project_build(held, target, Instant::now())?,
             }
@@ -785,10 +802,6 @@ mod invocation_source_policy_tests {
         preflight_projection_source_checks(&loaded, &[dev, release], false).unwrap();
         Ok(())
     }
-}
-
-fn print_neoform_source_filetree(held: &ExecutionContext<'_>, sources: &Path) -> eyre::Result<()> {
-    stdout_line(neoform_source_filetree_path(held, sources)?.display())
 }
 
 fn neoform_source_filetree_path(

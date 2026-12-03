@@ -9,6 +9,7 @@ use crate::paths::CacheHome;
 use crate::paths::InvocationDirectory;
 use std::collections::BTreeMap;
 use std::env;
+use std::io;
 use std::process::Child;
 use std::process::Command;
 use std::process::Stdio;
@@ -366,7 +367,11 @@ fn persistent_log_process_worker() -> Result<()> {
             tracing::debug!(sequence, "worker record");
         }
     });
-    println!("LOG_TEST_PATH:{}", path.unwrap().display());
+    writeln!(
+        io::stdout().lock(),
+        "LOG_TEST_PATH:{}",
+        path.unwrap().display()
+    )?;
     Ok(())
 }
 

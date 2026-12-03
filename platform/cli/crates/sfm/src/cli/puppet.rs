@@ -11,6 +11,7 @@ use crate::jar_build::SourceCatalogCommand;
 use crate::jar_build::SourceCatalogQuery;
 use facet::Facet;
 use figue as args;
+use std::io;
 use std::path::Path;
 use std::path::PathBuf;
 
@@ -137,7 +138,7 @@ impl PuppetArgs {
                 },
                 cancellation_token,
             )
-            .invoke(),
+            .invoke(&mut io::stdout()),
             PuppetCommand::Show(args) => SourceCatalogCommand::new(
                 args.options
                     .into_options(BuildMode::Plan, app_home, invocation_dir)?
@@ -152,7 +153,7 @@ impl PuppetArgs {
                 },
                 cancellation_token,
             )
-            .invoke(),
+            .invoke(&mut io::stdout()),
             PuppetCommand::Artifacts(args) => args.invoke(invocation_dir, app_home),
             PuppetCommand::Matrix(args) => args.invoke(&cancellation_token, invocation_dir, homes),
         }
