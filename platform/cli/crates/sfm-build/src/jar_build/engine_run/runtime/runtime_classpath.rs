@@ -9,8 +9,8 @@ use super::runtime_jars::ensure_run_neoforge_dev_jars;
 use super::runtime_jars::ensure_runtime_mcp_csv_mappings;
 use crate::jar_build::ArtifactId;
 use crate::jar_build::ArtifactPurpose;
+use crate::jar_build::RunAction;
 use crate::jar_build::RunKind;
-use crate::jar_build::RunOptions;
 use crate::jar_build::engine::BuildPlan;
 use crate::jar_build::engine::ENGINE_TRACE_TARGET;
 use crate::jar_build::engine::ForgeUserdevConfig;
@@ -106,20 +106,20 @@ pub(super) fn resolve_forge_userdev_modules(
     skip_all,
     fields(
         mc = %context.plan.minecraft_version,
-        kind = kind.command_name(),
+        kind = action.kind().command_name(),
     )
 )]
 pub(super) fn resolve_run_classpath(
     context: &ExecutionContext<'_>,
     resolver: &Resolver,
-    kind: RunKind,
-    run_options: &RunOptions,
+    action: &RunAction,
 ) -> eyre::Result<RunClasspath> {
+    let kind = action.kind();
     if context.plan.loader_toolchain.kind == LoaderToolchainKind::NeoGradleUserdev {
         let _span =
             tracing::debug_span!(target: ENGINE_TRACE_TARGET, "resolve_run_classpath_neogradle")
                 .entered();
-        return resolve_neogradle_run_classpath(context, resolver, kind, run_options);
+        return resolve_neogradle_run_classpath(context, resolver, action);
     }
 
     let mut legacy = Vec::new();
@@ -146,25 +146,23 @@ pub(super) fn resolve_run_classpath(
         let _span = tracing::debug_span!(target: ENGINE_TRACE_TARGET, "resolve_run_classpath_forge_userdev_libraries").entered();
         legacy.extend(resolve_forge_userdev_libraries(context, resolver)?);
     };
-    if should_include_plain_run_dependencies(kind, run_options) {
+    if should_include_plain_run_dependencies(action) {
         let _span = tracing::debug_span!(target: ENGINE_TRACE_TARGET, "resolve_run_classpath_plain_dependencies").entered();
         legacy.extend(resolve_run_plain_dependencies(context, resolver, kind)?);
     } else {
         tracing::info!(target: ENGINE_TRACE_TARGET,
-            kind = kind.command_name(),
+            kind = action.kind().command_name(),
             "run kind does not include plain project runtime libraries"
         );
     }
 
-    let (userdev_mods, held_dependency_remaps) = if should_include_project_run_dependencies(
-        kind,
-        run_options,
-    ) {
+    let (userdev_mods, held_dependency_remaps) = if should_include_project_run_dependencies(action)
+    {
         let _span = tracing::debug_span!(target: ENGINE_TRACE_TARGET, "resolve_run_classpath_deobf_dependencies").entered();
         resolve_run_deobf_dependencies(context, resolver, kind)?
     } else {
         tracing::info!(target: ENGINE_TRACE_TARGET,
-            kind = kind.command_name(),
+            kind = action.kind().command_name(),
             "solo client launch: skipping deobfuscated dependency mod jars"
         );
         (Vec::new(), Vec::new())
@@ -198,9 +196,9 @@ pub(super) fn resolve_run_classpath(
 fn resolve_neogradle_run_classpath(
     context: &ExecutionContext<'_>,
     resolver: &Resolver,
-    kind: RunKind,
-    run_options: &RunOptions,
+    action: &RunAction,
 ) -> eyre::Result<RunClasspath> {
+    let kind = action.kind();
     let mut legacy = Vec::new();
     {
         let _span =
@@ -227,7 +225,7 @@ fn resolve_neogradle_run_classpath(
         legacy.extend(ensure_run_neoforge_dev_jars(context, kind)?);
     };
 
-    let (libraries, project_mods) = resolve_neogradle_run_dependencies(context, kind, run_options)?;
+    let (libraries, project_mods) = resolve_neogradle_run_dependencies(context, action)?;
     legacy.extend(libraries);
 
     let mut userdev_mods = Vec::new();

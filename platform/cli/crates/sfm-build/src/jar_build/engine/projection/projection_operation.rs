@@ -1,16 +1,17 @@
-use super::source_catalog::static_java_catalog_for_project;
-use super::source_catalog::write_static_java_catalog_entries;
 use crate::artifact_lock::ArtifactLock;
 use crate::cancellation::CancellationToken;
+use crate::jar_build::BuildExecutionOptions;
 use crate::jar_build::BuildMode;
-use crate::jar_build::BuildOptions;
 use crate::jar_build::BuildSelection;
+use crate::jar_build::InvocationContext;
 #[cfg(test)]
 use crate::jar_build::MinecraftToolchainEnvironment;
-use crate::jar_build::RunKind;
-use crate::jar_build::RunOptions;
+use crate::jar_build::ProjectBuildOptions;
+use crate::jar_build::ProjectBuildRequest;
+use crate::jar_build::ProjectTargets;
+use crate::jar_build::RunAction;
+use crate::jar_build::RunRequest;
 use crate::jar_build::RunTestOptions;
-use crate::jar_build::SourceCatalogQuery;
 use crate::jar_build::SourceJarPath;
 use crate::jar_build::SourceOutputCacheRoot;
 use crate::jar_build::SourceOutputLayout;
@@ -70,12 +71,30 @@ use std::time::Instant;
 
 #[derive(Clone, Copy)]
 pub enum ProjectionOperation<'a> {
-    Build,
-    Run(RunKind, &'a RunOptions),
+    Build {
+        mode: BuildMode,
+        output_name: Option<&'a str>,
+    },
+    Run(&'a RunRequest),
     Test(&'a RunTestOptions),
-    Catalog(&'a SourceCatalogQuery, &'a Mutex<dyn Write + Send + 'a>),
     SourceOutputs(SourceOutputLayout, &'a Mutex<dyn Write + Send + 'a>),
     CatalogPlatformSources(&'a Path, &'a str),
+}
+
+impl ProjectionOperation<'_> {
+    pub(super) const fn mode(self) -> BuildMode {
+        match self {
+            Self::Build { mode, .. } => mode,
+            _ => BuildMode::Build,
+        }
+    }
+
+    pub(super) const fn output_name(&self) -> Option<&str> {
+        match self {
+            Self::Build { output_name, .. } => *output_name,
+            _ => None,
+        }
+    }
 }
 
 pub(in crate::jar_build::engine) fn checked_projection_identity(
@@ -106,43 +125,104 @@ pub(in crate::jar_build::engine) fn checked_projection_identity(
 }
 
 pub(in crate::jar_build::engine) fn invoke_projection_operation(
-    options: &BuildOptions,
+    request: &ProjectBuildRequest,
+    invocation: &InvocationContext,
     operation: ProjectionOperation<'_>,
     cancellation: &CancellationToken,
 ) -> eyre::Result<()> {
+    let BuildSelection::Projection { repo_root, .. } = &request.targets.selection else {
+        eyre::bail!("projection operation requires projection selection");
+    };
+    let phase = ProjectionPreparationPhase::start(
+        projection_label(&request.targets)?,
+        "projection_operation",
+    );
+    let cache_root = resolve_native_cache_path(
+        repo_root.as_path(),
+        request.build.cache.root.as_deref(),
+        invocation.cache_home.as_ref(),
+    );
+    let plans = execute_projection_targets(
+        &request.targets,
+        cancellation,
+        |projections| preflight_projection_jar_output(operation, projections.len()),
+        |metadata, projection| {
+            let identity = checked_projection_identity(
+                metadata,
+                projection.as_str(),
+                request.targets.skip_source_checks,
+            )?;
+            execute_checked_projection(
+                request.build.execution,
+                projection.as_str(),
+                operation,
+                cancellation,
+                identity,
+                |identity| {
+                    prepare_projection_planning(
+                        &request.build,
+                        invocation,
+                        &cache_root,
+                        identity,
+                        cancellation,
+                    )
+                },
+            )
+            .map(Some)
+        },
+    )?;
+    if let ProjectionOperation::SourceOutputs(layout, output) = operation {
+        let mut writer = output
+            .lock()
+            .map_err(|error| eyre::eyre!("Cannot lock source output writer: {error}"))?;
+        write_source_outputs(&plans, layout, &mut *writer)?;
+    }
+    if let ProjectionOperation::CatalogPlatformSources(tree, hash) = operation {
+        publish_catalog_platform_source(&plans, tree, hash)?;
+    }
+    phase.complete();
+    Ok(())
+}
+
+pub(super) fn projection_label(targets: &ProjectTargets) -> eyre::Result<&str> {
+    let BuildSelection::Projection { projections, .. } = &targets.selection else {
+        eyre::bail!("projection operation requires projection selection");
+    };
+    match projections.as_slice() {
+        [] => {
+            eyre::bail!("specify at least one projection");
+        }
+        [projection] => Ok(projection.as_str()),
+        _ => Ok("multiple projections"),
+    }
+}
+
+pub(super) fn execute_projection_targets(
+    targets: &ProjectTargets,
+    cancellation: &CancellationToken,
+    preflight: impl FnOnce(&[ProjectionName]) -> eyre::Result<()>,
+    execute: impl Fn(&CatalogProjectMetadata, &ProjectionName) -> eyre::Result<Option<BuildPlan>> + Sync,
+) -> eyre::Result<Vec<BuildPlan>> {
     use rayon::prelude::*;
     let BuildSelection::Projection {
         repo_root,
         projections,
-    } = &options.selection
+    } = &targets.selection
     else {
         eyre::bail!("projection operation requires projection selection");
     };
-    let label = match projections.as_slice() {
-        [] => {
-            eyre::bail!("specify at least one projection");
-        }
-        [projection] => projection.as_str(),
-        _ => "multiple projections",
-    };
-    let phase = ProjectionPreparationPhase::start(label, "projection_operation");
-    preflight_projection_jar_output(options, operation, projections.len())?;
+    preflight(projections)?;
     let loaded = CoreCatalog::load_path(repo_root.clone())?;
-    preflight_projection_source_checks(&loaded, projections, options.skip_source_checks)?;
+    preflight_projection_source_checks(&loaded, projections, targets.skip_source_checks)?;
     let metadata = CatalogProjectMetadata::load(loaded)?;
-    let mut effective = options.clone();
-    effective.cache_root = Some(resolve_native_cache_path(
-        repo_root.as_path(),
-        options.cache_root.as_deref(),
-        options.cache_home.as_ref(),
-    ));
-    let options = &effective;
-    let limit = options
+    let limit = targets
+        .batch
         .parallelism
         .limit()
         .unwrap_or(1)
         .min(projections.len());
-    let pool = options
+    let pool = targets
+        .batch
         .parallelism
         .is_parallel()
         .then(|| rayon::ThreadPoolBuilder::new().num_threads(limit).build())
@@ -152,13 +232,8 @@ pub(in crate::jar_build::engine) fn invoke_projection_operation(
     for batch in projections.chunks(limit) {
         cancellation.bail_if_cancelled()?;
         let execute = |projection: &ProjectionName| {
-            execute_projection_operation(
-                options,
-                &metadata,
-                projection.as_str(),
-                operation,
-                cancellation,
-            )
+            cancellation.bail_if_cancelled()?;
+            execute(&metadata, projection)
         };
         let results = if let Some(pool) = &pool {
             pool.install(|| batch.par_iter().map(execute).collect::<Vec<_>>())
@@ -175,177 +250,55 @@ pub(in crate::jar_build::engine) fn invoke_projection_operation(
                 Err(error) => failures.push(format!("{}: {error:#}", projection.as_str())),
             }
         }
-        if !failures.is_empty() && !options.error_action.should_continue() {
+        if !failures.is_empty() && !targets.batch.error_action.should_continue() {
             break;
         }
     }
-    write_requested_plan_outputs(&plans, options.plan_json.as_deref())?;
+    write_requested_plan_outputs(&plans, targets.plan_json.as_deref())?;
     eyre::ensure!(
         failures.is_empty(),
         "projection operations failed:\n{}",
         failures.join("\n")
     );
-    if let ProjectionOperation::SourceOutputs(layout, output) = operation {
-        let mut writer = output
-            .lock()
-            .map_err(|error| eyre::eyre!("Cannot lock source output writer: {error}"))?;
-        write_source_outputs(&plans, layout, &mut *writer)?;
-    }
-    if let ProjectionOperation::CatalogPlatformSources(tree, hash) = operation {
-        publish_catalog_platform_source(&plans, tree, hash)?;
-    }
-    phase.complete();
-    Ok(())
+    Ok(plans)
 }
 
-pub(in crate::jar_build::engine) fn preflight_projection_jar_output(
-    options: &BuildOptions,
+pub(super) fn preflight_projection_jar_output(
     operation: ProjectionOperation<'_>,
     selected_count: usize,
 ) -> eyre::Result<()> {
-    if let Some(name) = options.output_name.as_deref() {
+    if let Some(name) = operation.output_name() {
         fresh_jar_output::validate_basename(name)?;
         eyre::ensure!(
-            matches!(operation, ProjectionOperation::Build) && selected_count == 1,
+            selected_count == 1,
             "--output-name requires exactly one projection and a jar build/plan operation"
         );
     }
     Ok(())
 }
 
-fn execute_projection_operation(
-    options: &BuildOptions,
-    metadata: &CatalogProjectMetadata,
-    key: &str,
-    operation: ProjectionOperation<'_>,
-    cancellation: &CancellationToken,
-) -> eyre::Result<Option<BuildPlan>> {
-    cancellation.bail_if_cancelled()?;
-    let identity = checked_projection_identity(metadata, key, options.skip_source_checks)?;
-    execute_checked_projection(options, key, operation, cancellation, identity, None)
-}
-
-pub(in crate::jar_build::engine) fn execute_checked_projection(
-    options: &BuildOptions,
+pub(super) fn execute_checked_projection(
+    execution: BuildExecutionOptions,
     key: &str,
     operation: ProjectionOperation<'_>,
     cancellation: &CancellationToken,
     identity: BuildProjectIdentity,
-    prepared: Option<&NativePlanningOptions>,
-) -> eyre::Result<Option<BuildPlan>> {
+    prepare: impl FnOnce(&BuildProjectIdentity) -> eyre::Result<NativePlanningOptions>,
+) -> eyre::Result<BuildPlan> {
     let phase = ProjectionPreparationPhase::start(key, "prepare_native_operation");
-    if let ProjectionOperation::Run(kind, _) = operation {
+    if let ProjectionOperation::Run(request) = operation {
         ensure_projection_smoke_supported(
-            kind,
+            request.action.kind(),
             identity
                 .minecraft_dir()
                 .join("src/main/java/ca/teamdman/sfm/client/handler/SFMClientSmokeRunHarness.java")
                 .is_file(),
         )?;
     }
-    if let ProjectionOperation::Catalog(query, output) = operation {
-        let entries = static_java_catalog_for_project(&identity.minecraft_dir(), query.category)?;
-        let mut writer = output
-            .lock()
-            .map_err(|error| eyre::eyre!("Cannot lock source output writer: {error}"))?;
-        write_static_java_catalog_entries(entries, query, &mut *writer)?;
-        drop(writer);
-        identity.recheck()?;
-        phase.complete();
-        return Ok(None);
-    }
-    execute_projection_identity_operation(
-        options,
-        key,
-        operation,
-        cancellation,
-        identity,
-        prepared,
-        phase,
-    )
-}
-
-pub(in crate::jar_build::engine) fn prepare_projection_planning(
-    options: &BuildOptions,
-    identity: &BuildProjectIdentity,
-    cancellation: &CancellationToken,
-) -> eyre::Result<NativePlanningOptions> {
-    let mut planning = NativePlanningOptions::from(options);
-    if let Some(path) = options.cache_root.as_deref() {
-        let minecraft_dir = identity.minecraft_dir();
-        if let Some(java_home) = options.java_home.as_deref() {
-            planning.derived_cache_root = Some(native_cache_root::NativeCacheRoot::acquire(
-                path,
-                identity.repository_root(),
-                &minecraft_dir,
-                java_home,
-                cancellation,
-            )?);
-        } else {
-            let required_major = if let Some(target) = identity.catalog_target() {
-                source_projection::native_project_target::native_tool_java_major(
-                    &target.receipt.target_id,
-                    &target.receipt.minecraft_version,
-                    target.receipt.java_major,
-                )?
-            } else {
-                eyre::bail!("selected projection has no checked Java toolchain requirement");
-            };
-            if let Some(selected) = select_named_pinned_sdk(
-                &options.host,
-                path,
-                identity.repository_root(),
-                &minecraft_dir,
-                required_major,
-                SdkAvailability::InstallIfMissing,
-                cancellation,
-            )? {
-                planning.java_home = Some(selected.home().to_path_buf());
-                planning.derived_cache_root = Some(selected.owner());
-                planning.pinned_sdk = Some(selected);
-            } else {
-                let java = jdk::resolve_exact_java_for_minecraft_dir(
-                    &options.host,
-                    &minecraft_dir,
-                    required_major,
-                    None,
-                    &CacheHome(path.to_path_buf()),
-                )?;
-                let home = java.home.ok_or_else(|| {
-                    eyre::eyre!(
-                        "selected Java {} has no JDK home; install a checked JDK or pass --java-home",
-                        java.executable.display()
-                    )
-                })?;
-                planning.derived_cache_root = Some(native_cache_root::NativeCacheRoot::acquire(
-                    path,
-                    identity.repository_root(),
-                    &minecraft_dir,
-                    &home,
-                    cancellation,
-                )?);
-                planning.java_home = Some(home);
-            }
-        }
-    }
-    Ok(planning)
-}
-
-fn execute_projection_identity_operation(
-    options: &BuildOptions,
-    key: &str,
-    operation: ProjectionOperation<'_>,
-    cancellation: &CancellationToken,
-    identity: BuildProjectIdentity,
-    prepared: Option<&NativePlanningOptions>,
-    phase: ProjectionPreparationPhase,
-) -> eyre::Result<Option<BuildPlan>> {
     let plan_phase = ProjectionPreparationPhase::start(key, "resolve_native_build_plan");
-    let mut planning = match prepared {
-        Some(planning) => planning.clone(),
-        None => prepare_projection_planning(options, &identity, cancellation)?,
-    };
-    planning.output_name.clone_from(&options.output_name);
+    let mut planning = prepare(&identity)?;
+    planning.mode = operation.mode();
+    planning.output_name = operation.output_name().map(str::to_owned);
     let plan = create_plan_for_project(&planning, &identity, cancellation)?;
     // A failed admitted attempt drops its plan/capability before strict retry.
     drop(identity);
@@ -357,30 +310,96 @@ fn execute_projection_identity_operation(
     );
     plan_phase.complete();
     phase.complete();
-    execute_prepared_projection_operation(options, key, operation, cancellation, plan)
+    execute_prepared_projection_operation(execution, key, operation, cancellation, plan)
+}
+
+pub(super) fn prepare_projection_planning(
+    build: &ProjectBuildOptions,
+    invocation: &InvocationContext,
+    cache_root: &Path,
+    identity: &BuildProjectIdentity,
+    cancellation: &CancellationToken,
+) -> eyre::Result<NativePlanningOptions> {
+    let mut planning = NativePlanningOptions::new(invocation, build, BuildMode::Build);
+    let minecraft_dir = identity.minecraft_dir();
+    if let Some(java_home) = build.java_home.as_deref() {
+        planning.derived_cache_root = Some(native_cache_root::NativeCacheRoot::acquire(
+            cache_root,
+            identity.repository_root(),
+            &minecraft_dir,
+            java_home,
+            cancellation,
+        )?);
+    } else {
+        let required_major = if let Some(target) = identity.catalog_target() {
+            source_projection::native_project_target::native_tool_java_major(
+                &target.receipt.target_id,
+                &target.receipt.minecraft_version,
+                target.receipt.java_major,
+            )?
+        } else {
+            eyre::bail!("selected projection has no checked Java toolchain requirement");
+        };
+        if let Some(selected) = select_named_pinned_sdk(
+            &invocation.host,
+            cache_root,
+            identity.repository_root(),
+            &minecraft_dir,
+            required_major,
+            SdkAvailability::InstallIfMissing,
+            cancellation,
+        )? {
+            planning.java_home = Some(selected.home().to_path_buf());
+            planning.derived_cache_root = Some(selected.owner());
+            planning.pinned_sdk = Some(selected);
+        } else {
+            let java = jdk::resolve_exact_java_for_minecraft_dir(
+                &invocation.host,
+                &minecraft_dir,
+                required_major,
+                None,
+                &CacheHome(cache_root.to_path_buf()),
+            )?;
+            let home = java.home.ok_or_else(|| {
+                eyre::eyre!(
+                    "selected Java {} has no JDK home; install a checked JDK or pass --java-home",
+                    java.executable.display()
+                )
+            })?;
+            planning.derived_cache_root = Some(native_cache_root::NativeCacheRoot::acquire(
+                cache_root,
+                identity.repository_root(),
+                &minecraft_dir,
+                &home,
+                cancellation,
+            )?);
+            planning.java_home = Some(home);
+        }
+    }
+    Ok(planning)
 }
 
 pub(in crate::jar_build::engine) fn execute_prepared_projection_operation(
-    options: &BuildOptions,
+    execution: BuildExecutionOptions,
     key: &str,
     operation: ProjectionOperation<'_>,
     cancellation: &CancellationToken,
     plan: BuildPlan,
-) -> eyre::Result<Option<BuildPlan>> {
+) -> eyre::Result<BuildPlan> {
     write_last_plan_output(&plan)?;
     print_plan_summary(&plan);
-    if matches!(options.mode, BuildMode::Plan)
-        || (options.dry_run
+    if matches!(operation.mode(), BuildMode::Plan)
+        || (execution.dry_run
             && matches!(
                 operation,
-                ProjectionOperation::Build | ProjectionOperation::Run(_, _)
+                ProjectionOperation::Build { .. } | ProjectionOperation::Run(_)
             ))
     {
-        return Ok(Some(plan));
+        return Ok(plan);
     }
     let lock_phase = ProjectionPreparationPhase::start(key, "acquire_native_build_cache_lock");
     let mut lock = Some(acquire_build_cache_lock(
-        options,
+        execution.wait_for_build_lock,
         &plan,
         "projection build/run/test",
     )?);
@@ -395,18 +414,16 @@ pub(in crate::jar_build::engine) fn execute_prepared_projection_operation(
         prepare_fresh_jar_output(&plan)?
     };
     let target = match operation {
-        ProjectionOperation::Build => BuildTarget::Jar,
+        ProjectionOperation::Build { .. } => BuildTarget::Jar,
         ProjectionOperation::SourceOutputs(_, _)
         | ProjectionOperation::CatalogPlatformSources(_, _) => BuildTarget::SourceOutputs,
-        ProjectionOperation::Run(_, _)
-        | ProjectionOperation::Test(_)
-        | ProjectionOperation::Catalog(_, _) => BuildTarget::Run,
+        ProjectionOperation::Run(_) | ProjectionOperation::Test(_) => BuildTarget::Run,
     };
     let mut snapshot = None;
     let mut consume = |context: &ExecutionContext<'_>,
                        build_holds: Option<&mut ForgeBuildHolds>| {
         consume_projection_runtime(
-            options,
+            execution.dry_run,
             context,
             operation,
             &mut lock,
@@ -446,7 +463,7 @@ pub(in crate::jar_build::engine) fn execute_prepared_projection_operation(
         let held = execute_build_with_context(
             &plan,
             &context,
-            options.explain_rebuild,
+            execution.explain_rebuild,
             target,
             cancellation,
         )?;
@@ -459,7 +476,7 @@ pub(in crate::jar_build::engine) fn execute_prepared_projection_operation(
         held.dependency_remaps.clear();
         consume(&context, Some(&mut held))?;
     }
-    Ok(Some(plan))
+    Ok(plan)
 }
 
 fn snapshot_for_consumer<'a>(
@@ -474,7 +491,7 @@ fn snapshot_for_consumer<'a>(
 }
 
 pub(in crate::jar_build::engine) fn consume_projection_runtime(
-    options: &BuildOptions,
+    dry_run: bool,
     context: &ExecutionContext<'_>,
     operation: ProjectionOperation<'_>,
     lock: &mut Option<ArtifactLock>,
@@ -484,8 +501,8 @@ pub(in crate::jar_build::engine) fn consume_projection_runtime(
     let plan = context.plan;
     let cancellation = &context.cancellation_token;
     match operation {
-        ProjectionOperation::Run(kind, run_options) => {
-            if run_options.client_hotswap_port.is_some() {
+        ProjectionOperation::Run(request) => {
+            if request.action.hotswap_port().is_some() {
                 jdk::ensure_hotswap_runtime(&plan.java.version_output)?;
             }
             let snapshot_started = Instant::now();
@@ -496,25 +513,26 @@ pub(in crate::jar_build::engine) fn consume_projection_runtime(
                 "warm_run_stage"
             );
             let mut owned_log = None;
-            let result = if run_options.game_test_bisect.is_some() {
+            let result = if let RunAction::GameTestServer(game_test) = &request.action
+                && game_test.game_test_bisect.is_some()
+            {
                 if let Some(held) = build_holds.as_deref_mut() {
                     held.release_prelaunch_input_owners(context)?;
                 }
                 execute_game_test_bisect(
                     context,
                     snapshot,
-                    kind,
-                    run_options,
-                    options.dry_run,
+                    &request.launch,
+                    game_test,
+                    dry_run,
                     lock,
                 )
             } else {
                 execute_run_with_context(
                     context,
                     snapshot,
-                    kind,
-                    run_options,
-                    options.dry_run,
+                    request,
+                    dry_run,
                     RunLaunchState {
                         build_cache_lock: lock,
                         owned_console_log: &mut owned_log,
@@ -522,8 +540,8 @@ pub(in crate::jar_build::engine) fn consume_projection_runtime(
                     },
                 )
             };
-            if matches!(kind, RunKind::GameTestPreview)
-                && !options.dry_run
+            if matches!(request.action, RunAction::GameTestPreview(_))
+                && !dry_run
                 && let Some(log) = owned_log
             {
                 publish_owned_preview_console(&log, &plan.minecraft_dir)?;
@@ -536,8 +554,8 @@ pub(in crate::jar_build::engine) fn consume_projection_runtime(
             result
         }
         ProjectionOperation::Test(test_options) => {
-            execute_junit_tests_with_context(context, options.dry_run, test_options)?;
-            if !options.dry_run {
+            execute_junit_tests_with_context(context, dry_run, test_options)?;
+            if !dry_run {
                 snapshot_for_consumer(snapshot, plan, cancellation)?;
             }
             Ok(())
@@ -590,9 +608,8 @@ pub(in crate::jar_build::engine) fn neoform_source_filetree_path(
 #[cfg(test)]
 mod invocation_source_policy_tests {
     use super::*;
-    use crate::jar_build::ErrorAction;
     use crate::jar_build::JavaTrustConfig;
-    use crate::jar_build::Parallelism;
+    use crate::jar_build::TargetBatchOptions;
     use crate::source_projection::catalog_owned_project::test_fixture::Fixture;
     use crate::source_projection::sfm_repo_path::SfmRepoPath;
     use std::slice;
@@ -604,34 +621,37 @@ mod invocation_source_policy_tests {
         let dev = ProjectionName::try_from(Fixture::key(0, "dev"))?;
         let release = ProjectionName::try_from(Fixture::key(0, "release"))?;
         let plan_json = fixture.repository().join("must-not-write-output-plan.json");
-        let mut options = BuildOptions {
+        let invocation = InvocationContext {
             host: MinecraftToolchainEnvironment::default(),
             java_trust: JavaTrustConfig::default(),
             app_home: AppHome(fixture.repository().join("app-home")),
             cache_home: None,
-            selection: BuildSelection::Projection {
-                repo_root: repo_root.clone(),
-                projections: vec![dev.clone(), release],
+        };
+        let mut options = ProjectBuildRequest {
+            targets: ProjectTargets {
+                selection: BuildSelection::Projection {
+                    repo_root: repo_root.clone(),
+                    projections: vec![dev.clone(), release],
+                },
+                skip_source_checks: false,
+                batch: TargetBatchOptions::default(),
+                plan_json: Some(plan_json.clone()),
             },
-            cache_root: None,
-            refresh: false,
-            skip_source_checks: false,
-            explain_rebuild: false,
-            plan_json: Some(plan_json.clone()),
-            output_name: Some("fresh.jar".to_owned()),
-            java_home: None,
-            dry_run: true,
-            allow_local_artifact_cache: false,
-            artifact_sources: Vec::new(),
-            require_portable_artifacts: false,
-            error_action: ErrorAction::Bail,
-            parallelism: Parallelism::Sequential,
-            wait_for_build_lock: false,
-            mode: BuildMode::Plan,
+            build: ProjectBuildOptions {
+                execution: BuildExecutionOptions {
+                    dry_run: true,
+                    ..Default::default()
+                },
+                ..Default::default()
+            },
         };
         let error = invoke_projection_operation(
             &options,
-            ProjectionOperation::Build,
+            &invocation,
+            ProjectionOperation::Build {
+                mode: BuildMode::Plan,
+                output_name: Some("fresh.jar"),
+            },
             &CancellationToken::new(),
         )
         .unwrap_err();
@@ -646,15 +666,18 @@ mod invocation_source_policy_tests {
                 .join("platform/minecraft/projections")
                 .exists()
         );
-        options.selection = BuildSelection::Projection {
+        options.targets.selection = BuildSelection::Projection {
             repo_root,
             projections: vec![dev],
         };
         for name in ["../escape.jar", "CON.jar", "fresh.jar:stream"] {
-            options.output_name = Some(name.to_owned());
             let error = invoke_projection_operation(
                 &options,
-                ProjectionOperation::Build,
+                &invocation,
+                ProjectionOperation::Build {
+                    mode: BuildMode::Plan,
+                    output_name: Some(name),
+                },
                 &CancellationToken::new(),
             )
             .unwrap_err();
@@ -682,34 +705,37 @@ mod invocation_source_policy_tests {
             assert!(preflight_projection_source_checks(&loaded, &keys, true).is_err());
         }
         let plan_json = fixture.repository().join("must-not-write-plan.json");
-        let options = BuildOptions {
+        let invocation = InvocationContext {
             host: MinecraftToolchainEnvironment::default(),
             java_trust: JavaTrustConfig::default(),
             app_home: AppHome(fixture.repository().join("app-home")),
             cache_home: None,
-            selection: BuildSelection::Projection {
-                repo_root: repo_root.clone(),
-                projections: vec![dev.clone(), release.clone()],
+        };
+        let options = ProjectBuildRequest {
+            targets: ProjectTargets {
+                selection: BuildSelection::Projection {
+                    repo_root: repo_root.clone(),
+                    projections: vec![dev.clone(), release.clone()],
+                },
+                skip_source_checks: true,
+                batch: TargetBatchOptions::default(),
+                plan_json: Some(plan_json.clone()),
             },
-            cache_root: None,
-            refresh: false,
-            skip_source_checks: true,
-            explain_rebuild: false,
-            plan_json: Some(plan_json.clone()),
-            output_name: None,
-            java_home: None,
-            dry_run: true,
-            allow_local_artifact_cache: false,
-            artifact_sources: Vec::new(),
-            require_portable_artifacts: false,
-            error_action: ErrorAction::Bail,
-            parallelism: Parallelism::Sequential,
-            wait_for_build_lock: false,
-            mode: BuildMode::Plan,
+            build: ProjectBuildOptions {
+                execution: BuildExecutionOptions {
+                    dry_run: true,
+                    ..Default::default()
+                },
+                ..Default::default()
+            },
         };
         let error = invoke_projection_operation(
             &options,
-            ProjectionOperation::Build,
+            &invocation,
+            ProjectionOperation::Build {
+                mode: BuildMode::Plan,
+                output_name: None,
+            },
             &CancellationToken::new(),
         )
         .unwrap_err();

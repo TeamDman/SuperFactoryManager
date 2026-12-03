@@ -1,12 +1,15 @@
 use super::fixtures::legacy_sha1_hash;
 use crate::cancellation::CancellationToken;
+use crate::jar_build::ClientPuppetOptions;
+use crate::jar_build::ClientRunOptions;
+use crate::jar_build::GameTestServerOptions;
+use crate::jar_build::RunAction;
 use crate::jar_build::engine;
 use crate::jar_build::engine::DependencyPlan;
 use crate::jar_build::engine::DependencySource;
 use crate::jar_build::engine::MinecraftVersionJson;
 use crate::jar_build::engine::Resolver;
 use crate::jar_build::engine::RunKind;
-use crate::jar_build::engine::RunOptions;
 use crate::jar_build::engine::minecraft_library_jars_from_version_json;
 use crate::jar_build::engine::run_dependency_configurations;
 use crate::jar_build::engine::should_include_plain_run_dependencies;
@@ -38,44 +41,36 @@ fn neogradle_routes_mod_descriptors_to_mod_discovery() -> eyre::Result<()> {
 
 #[test]
 fn solo_client_dependency_exclusion_applies_to_client_smoke() {
-    let solo_options = RunOptions {
-        client_solo: true,
-        ..RunOptions::default()
-    };
-    let normal_options = RunOptions::default();
-
     assert!(!should_include_project_run_dependencies(
-        RunKind::Client,
-        &solo_options
+        &RunAction::Client(ClientRunOptions {
+            client_solo: true,
+            ..Default::default()
+        })
     ));
     assert!(!should_include_project_run_dependencies(
-        RunKind::ClientSmoke,
-        &solo_options
+        &RunAction::ClientSmoke { solo: true }
+    ));
+    assert!(should_include_plain_run_dependencies(&RunAction::Client(
+        ClientRunOptions {
+            client_solo: true,
+            ..Default::default()
+        }
+    )));
+    assert!(should_include_plain_run_dependencies(
+        &RunAction::ClientSmoke { solo: true }
     ));
     assert!(should_include_plain_run_dependencies(
-        RunKind::Client,
-        &solo_options
-    ));
-    assert!(should_include_plain_run_dependencies(
-        RunKind::ClientSmoke,
-        &solo_options
-    ));
-    assert!(should_include_plain_run_dependencies(
-        RunKind::ClientPuppet,
-        &solo_options
+        &RunAction::ClientPuppet(ClientPuppetOptions::default())
     ));
     assert!(should_include_project_run_dependencies(
-        RunKind::ClientPuppet,
-        &solo_options
+        &RunAction::ClientPuppet(ClientPuppetOptions::default())
     ));
     assert!(should_include_project_run_dependencies(
-        RunKind::GameTestServer,
-        &solo_options
+        &RunAction::GameTestServer(GameTestServerOptions::default())
     ));
-    assert!(should_include_project_run_dependencies(
-        RunKind::Client,
-        &normal_options
-    ));
+    assert!(should_include_project_run_dependencies(&RunAction::Client(
+        ClientRunOptions::default()
+    )));
 }
 
 #[test]

@@ -1,10 +1,13 @@
 use super::build_cache_lock::acquire_build_cache_lock;
 use crate::branch_targets::WorktreeTarget;
 use crate::cancellation::CancellationToken;
+use crate::jar_build::BuildExecutionOptions;
 use crate::jar_build::BuildMode;
-use crate::jar_build::BuildOptions;
+use crate::jar_build::InvocationContext;
+use crate::jar_build::ProjectBuildRequest;
+use crate::jar_build::RunAction;
 use crate::jar_build::RunKind;
-use crate::jar_build::RunOptions;
+use crate::jar_build::RunRequest;
 use crate::jar_build::build_snapshot_receipt::BuildSnapshotPublicationRequest;
 use crate::jar_build::build_snapshot_receipt::BuildSnapshotReceipt;
 use crate::jar_build::build_snapshot_receipt::checked_descendant;
@@ -24,46 +27,51 @@ use crate::jar_build::nfrt_preparation_phase::NfrtPreparationPhase;
 use crate::jdk;
 
 pub(in crate::jar_build::engine) fn execute_run_target(
-    options: &BuildOptions,
-    kind: RunKind,
-    run_options: &RunOptions,
+    options: &ProjectBuildRequest,
+    invocation: &InvocationContext,
+    request: &RunRequest,
     target: &WorktreeTarget,
     cancellation_token: &CancellationToken,
 ) -> eyre::Result<BuildPlan> {
     cancellation_token.bail_if_cancelled()?;
-    let plan = create_plan_for_target(options, target, cancellation_token)?;
-    execute_prepared_run_target(options, kind, run_options, plan, cancellation_token)
+    let plan = create_plan_for_target(
+        options,
+        invocation,
+        BuildMode::Build,
+        target,
+        cancellation_token,
+    )?;
+    execute_prepared_run_target(options.build.execution, request, plan, cancellation_token)
 }
 
 pub(in crate::jar_build::engine) fn execute_prepared_run_target(
-    options: &BuildOptions,
-    kind: RunKind,
-    run_options: &RunOptions,
+    execution: BuildExecutionOptions,
+    request: &RunRequest,
     plan: BuildPlan,
     cancellation_token: &CancellationToken,
 ) -> eyre::Result<BuildPlan> {
-    if run_options.client_hotswap_port.is_some() {
+    if request.action.hotswap_port().is_some() {
         jdk::ensure_hotswap_runtime(&plan.java.version_output)?;
     }
     cancellation_token.bail_if_cancelled()?;
     write_last_plan_output(&plan)?;
     print_plan_summary(&plan);
-    if options.dry_run || matches!(options.mode, BuildMode::Plan) {
+    if execution.dry_run {
         tracing::info!(target: ENGINE_TRACE_TARGET,
-            kind = kind.command_name(),
+            kind = request.action.kind().command_name(),
             "Run plan prepared; compilation, success publication and runtime allocation were skipped"
         );
         return Ok(plan);
     }
     cancellation_token.bail_if_cancelled()?;
     let mut build_cache_lock = Some(acquire_build_cache_lock(
-        options,
+        execution.wait_for_build_lock,
         &plan,
-        kind.command_name(),
+        request.action.kind().command_name(),
     )?);
     execute_build(
         &plan,
-        options.explain_rebuild,
+        execution.explain_rebuild,
         BuildTarget::Run,
         cancellation_token,
     )?;
@@ -71,22 +79,23 @@ pub(in crate::jar_build::engine) fn execute_prepared_run_target(
     write_artifact_lockfile(&plan)?;
     cancellation_token.bail_if_cancelled()?;
     let snapshot = publish_run_snapshot(&plan, cancellation_token)?;
-    if run_options.game_test_bisect.is_some() {
+    if let RunAction::GameTestServer(game_test) = &request.action
+        && game_test.game_test_bisect.is_some()
+    {
         execute_game_test_bisect(
             &ExecutionContext::new(&plan, cancellation_token.clone())?,
             &snapshot,
-            kind,
-            run_options,
-            options.dry_run,
+            &request.launch,
+            game_test,
+            execution.dry_run,
             &mut build_cache_lock,
         )?;
     } else {
         let _owned_log = execute_run(
             &plan,
             &snapshot,
-            kind,
-            run_options,
-            options.dry_run,
+            request,
+            execution.dry_run,
             cancellation_token,
             &mut build_cache_lock,
         )?;
@@ -94,10 +103,7 @@ pub(in crate::jar_build::engine) fn execute_prepared_run_target(
     Ok(plan)
 }
 
-pub(in crate::jar_build::engine) fn releases_build_cache_lock_before_launch(
-    kind: RunKind,
-    _run_options: &RunOptions,
-) -> bool {
+pub(in crate::jar_build::engine) fn releases_build_cache_lock_before_launch(kind: RunKind) -> bool {
     !matches!(kind, RunKind::Test)
 }
 

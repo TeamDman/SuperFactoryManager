@@ -95,16 +95,11 @@ use super::ArtifactId;
 use super::ArtifactPurpose;
 #[cfg(test)]
 use super::BuildMode;
-use super::BuildOptions;
 #[cfg(test)]
 use super::RunKind;
 #[cfg(test)]
-use super::RunOptions;
-#[cfg(test)]
 use super::RunTestOptions;
 use super::authenticated_minecraft_inputs;
-#[cfg(test)]
-use super::run_kind::game_puppet_launch_timeout;
 use crate::artifact_lock::ArtifactLock;
 use crate::cancellation::CancellationToken;
 #[cfg(test)]

@@ -28,7 +28,9 @@ impl<'a> TargetPipeline<'a> {
                     PreparedProjection::new(
                         ctx.inputs.snapshot()?,
                         self.key,
-                        ctx.build_options(self.key)?,
+                        &ctx.build_options(),
+                        &ctx.homes.build_context(),
+                        false,
                         !ctx.fresh,
                         cancel,
                     )

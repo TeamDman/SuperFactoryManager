@@ -3,7 +3,6 @@ use crate::artifact_lock::ArtifactLock;
 use crate::cancellation::CancellationToken;
 use crate::cli::InvocationHomes;
 use crate::cli::jar::JarBuildOptionsArgs;
-use crate::jar_build::BuildMode;
 use crate::jar_build::MinecraftToolchainEnvironment;
 use crate::jar_build::RunTestAction;
 use crate::jar_build::RunTestCommand as JarBuildRunTestCommand;
@@ -151,27 +150,18 @@ impl RunHotswapArgs {
         }
         // Legacy explicit `run hotswap` still prepares first. Ordinary compile
         // and checks only publish a snapshot and never reach this apply path.
-        let mut options = self
-            .options
-            .clone()
-            .into_options_for_projections(
-                BuildMode::Build,
-                homes.app_home(),
-                invocation_dir,
-                repo_root,
-                projections,
-            )?
-            .with_environment(
-                homes.host(),
-                homes.java_trust(),
-                homes.available_cache_home(),
-            );
+        let mut options = self.options.clone().into_project_request_for_projections(
+            invocation_dir,
+            repo_root,
+            projections,
+        )?;
         let temporary = tempfile::tempdir()?;
         let plan_path = options
+            .targets
             .plan_json
             .clone()
             .unwrap_or_else(|| temporary.path().join("plan.json"));
-        options.plan_json = Some(plan_path.clone());
+        options.targets.plan_json = Some(plan_path.clone());
         JarBuildRunTestCommand::new(
             options,
             RunTestOptions {
@@ -182,6 +172,7 @@ impl RunHotswapArgs {
                 no_capture: false,
                 icon_coverage: None,
             },
+            homes.build_context(),
             cancellation,
         )
         .invoke()?;

@@ -4,6 +4,7 @@ pub(super) mod launch_path_rewrite;
 mod run_classpath;
 pub(in crate::jar_build::engine) mod run_launch_policy;
 pub(in crate::jar_build::engine) mod run_launch_state;
+mod runtime_artifact_freshness;
 pub(super) mod runtime_classpath;
 pub(super) mod runtime_dependencies;
 pub(super) mod runtime_jars;

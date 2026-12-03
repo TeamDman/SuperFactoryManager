@@ -1,12 +1,10 @@
 use crate::cancellation::CancellationToken;
 use crate::cli::InvocationHomes;
 use crate::cli::jar::JarBuildOptionsArgs;
-use crate::jar_build::BuildMode;
-use crate::jar_build::BuildOptions;
+use crate::jar_build::RunAction;
 use crate::jar_build::RunCommand;
-use crate::jar_build::RunKind;
-use crate::jar_build::RunOptions;
-use crate::paths::AppHome;
+use crate::jar_build::RunRequest;
+use crate::jar_build::RuntimeLaunchOptions;
 use facet::Facet;
 use figue as args;
 use std::path::Path;
@@ -26,15 +24,6 @@ pub struct RunServerArgs {
 }
 
 impl RunServerArgs {
-    pub(crate) fn into_options(
-        self,
-        mode: BuildMode,
-        app_home: &AppHome,
-        invocation_dir: &Path,
-    ) -> eyre::Result<BuildOptions> {
-        self.options.into_options(mode, app_home, invocation_dir)
-    }
-
     /// # Errors
     ///
     /// Returns an error if planning, building, or launching fails.
@@ -49,20 +38,19 @@ impl RunServerArgs {
             !self.share_runtime || self.runtime_slot.is_some(),
             "--share-runtime requires explicit --runtime-slot"
         );
-        let run_options = RunOptions {
+        let run_options = RuntimeLaunchOptions {
             runtime_slot: self.runtime_slot,
             share_runtime: self.share_runtime,
-            ..RunOptions::default()
+            ..RuntimeLaunchOptions::default()
         };
-        RunCommand::with_run_options(
-            self.into_options(BuildMode::Build, app_home, invocation_dir)?
-                .with_environment(
-                    homes.host(),
-                    homes.java_trust(),
-                    homes.available_cache_home(),
-                ),
-            RunKind::Server,
-            run_options,
+        RunCommand::new(
+            self.options
+                .into_project_request(app_home, invocation_dir)?,
+            RunRequest {
+                action: RunAction::Server,
+                launch: run_options,
+            },
+            homes.build_context(),
             cancellation_token,
         )
         .invoke()

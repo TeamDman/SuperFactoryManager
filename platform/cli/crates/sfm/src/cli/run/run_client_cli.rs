@@ -1,12 +1,15 @@
 use crate::cancellation::CancellationToken;
 use crate::cli::InvocationHomes;
 use crate::cli::jar::JarBuildOptionsArgs;
-use crate::jar_build::BuildMode;
+use crate::jar_build::ClientAutomationTooling;
+use crate::jar_build::ClientRunOptions;
 use crate::jar_build::ClientTitleScreen;
 use crate::jar_build::GamePuppetKeepOpen;
+use crate::jar_build::GamePuppetPreviewOptions;
+use crate::jar_build::RunAction;
 use crate::jar_build::RunCommand;
-use crate::jar_build::RunKind;
-use crate::jar_build::RunOptions;
+use crate::jar_build::RunRequest;
+use crate::jar_build::RuntimeLaunchOptions;
 use crate::paths::InvocationDirectory;
 use facet::Facet;
 use figue as args;
@@ -88,22 +91,16 @@ type ProjectionClientOptions = JarBuildOptionsArgs;
 impl ProjectionClientOptions {
     fn invoke(
         self,
-        kind: RunKind,
-        run_options: RunOptions,
+        request: RunRequest,
         cancellation: CancellationToken,
         invocation_dir: &Path,
         homes: &InvocationHomes,
     ) -> eyre::Result<()> {
         let app_home = homes.app_home();
-        RunCommand::with_run_options(
-            self.into_options(BuildMode::Build, app_home, invocation_dir)?
-                .with_environment(
-                    homes.host(),
-                    homes.java_trust(),
-                    homes.available_cache_home(),
-                ),
-            kind,
-            run_options,
+        RunCommand::new(
+            self.into_project_request(app_home, invocation_dir)?,
+            request,
+            homes.build_context(),
             cancellation,
         )
         .invoke()
@@ -148,7 +145,17 @@ impl RunClientArgs {
             keep_open,
         } = self;
         let client_hotswap_port = resolve_hotswap_port(hotswap, hotswap_port)?;
-        if let Some(puppet) = puppet {
+        let mut launch = RuntimeLaunchOptions {
+            runtime_slot,
+            share_runtime,
+            ..Default::default()
+        };
+        let tooling = ClientAutomationTooling::from_paths(
+            control_cli_source_root,
+            inspection_workspace,
+            inspection_javap,
+        );
+        let action = if let Some(puppet) = puppet {
             if text_editor || input_diag || title_screen.is_some() || solo {
                 eyre::bail!("--puppet cannot be combined with interactive client flags.");
             }
@@ -156,58 +163,30 @@ impl RunClientArgs {
             eyre::ensure!(!puppet.is_empty(), "puppet selector must not be empty");
             let (preview_width, preview_height) =
                 super::run_game_test_preview_cli::validate_viewport(width, height)?;
-            return options.invoke(
-                RunKind::GameTestPreview,
-                RunOptions {
-                    runtime_slot,
-                    share_runtime,
-                    game_puppet_filter: Some(puppet.to_owned()),
-                    game_puppet_game_test: super::normalize_game_puppet_game_test(game_test)?,
-                    game_puppet_keep_open: GamePuppetKeepOpen::from_cli(keep_open)?,
-                    game_puppet_viewport_selection: "declared".to_owned(),
-                    game_puppet_mute: mute,
-                    preview_width,
-                    preview_height,
-                    client_hotswap_port,
-                    control_cli_source_root,
-                    inspection_workspace,
-                    inspection_javap,
-                    ..RunOptions::default()
-                },
-                cancellation_token,
-                invocation_dir,
-                homes,
-            );
-        }
-        if smoke {
-            return options.invoke(
-                RunKind::ClientSmoke,
-                RunOptions {
-                    runtime_slot,
-                    share_runtime,
-                    client_solo: solo,
-                    diagnostic_launch_gate,
-                    ..RunOptions::default()
-                },
-                cancellation_token,
-                invocation_dir,
-                homes,
-            );
-        }
-        let title_screen = resolve_title_screen(title_screen, text_editor, input_diag)?;
-        options.invoke(
-            RunKind::Client,
-            RunOptions {
-                runtime_slot,
-                share_runtime,
-                client_title_screen: title_screen,
-                inspection_workspace,
-                inspection_javap,
-                control_cli_source_root,
+            RunAction::GameTestPreview(GamePuppetPreviewOptions {
+                game_puppet_filter: Some(puppet.to_owned()),
+                game_puppet_game_test: super::normalize_game_puppet_game_test(game_test)?,
+                game_puppet_keep_open: GamePuppetKeepOpen::from_cli(keep_open)?,
+                game_puppet_viewport_selection: "declared".to_owned(),
+                game_puppet_mute: mute,
+                preview_width,
+                preview_height,
+                client_hotswap_port,
+                tooling,
+            })
+        } else if smoke {
+            launch.diagnostic_launch_gate = diagnostic_launch_gate;
+            RunAction::ClientSmoke { solo }
+        } else {
+            RunAction::Client(ClientRunOptions {
+                client_title_screen: resolve_title_screen(title_screen, text_editor, input_diag)?,
                 client_solo: solo,
                 client_hotswap_port,
-                ..RunOptions::default()
-            },
+                tooling,
+            })
+        };
+        options.invoke(
+            RunRequest { action, launch },
             cancellation_token,
             invocation_dir,
             homes,

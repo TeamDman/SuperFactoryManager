@@ -1,19 +1,22 @@
 use super::java_imports::JavaImports;
 use super::java_imports::find_imports;
-use super::projection_operation::ProjectionOperation;
-use super::projection_operation::invoke_projection_operation;
+use super::projection_operation::checked_projection_identity;
+use super::projection_operation::execute_projection_targets;
+use super::projection_operation::projection_label;
 use super::static_java_catalog_entry::StaticJavaCatalogEntry;
 use super::static_java_catalog_entry::format_static_catalog_entry;
 use crate::branch_targets::WorktreeTarget;
 use crate::cancellation::CancellationToken;
-use crate::jar_build::BuildOptions;
 use crate::jar_build::BuildSelection;
+use crate::jar_build::InvocationContext;
+use crate::jar_build::ProjectTargets;
 use crate::jar_build::SourceCatalogAction;
 use crate::jar_build::SourceCatalogCategory;
 use crate::jar_build::SourceCatalogQuery;
 use crate::jar_build::engine::engine_mappings_compare_artifacts::relative_zip_name;
 use crate::jar_build::engine::engine_plan::resolve_build_targets;
 use crate::source_projection;
+use crate::source_projection::catalog_owned_project::ProjectionPreparationPhase;
 use arborium_java::language as java_language;
 use eyre::Context;
 use sfm_core::source_excludes::is_excluded_java_source as is_excluded_source;
@@ -32,20 +35,42 @@ use tree_sitter_patched_arborium::Parser;
 ///
 /// Returns an error when the requested source catalog cannot be resolved or queried.
 pub(crate) fn invoke_source_catalog(
-    options: &BuildOptions,
+    targets: &ProjectTargets,
+    invocation: &InvocationContext,
     query: &SourceCatalogQuery,
     cancellation_token: &CancellationToken,
     output: &mut (impl Write + Send),
 ) -> eyre::Result<()> {
-    if matches!(options.selection, BuildSelection::Projection { .. }) {
-        return invoke_projection_operation(
-            options,
-            ProjectionOperation::Catalog(query, &Mutex::new(output)),
+    if matches!(targets.selection, BuildSelection::Projection { .. }) {
+        let phase =
+            ProjectionPreparationPhase::start(projection_label(targets)?, "projection_operation");
+        let output = Mutex::new(output);
+        execute_projection_targets(
+            targets,
             cancellation_token,
-        );
+            |_| Ok(()),
+            |metadata, projection| {
+                let key = projection.as_str();
+                let identity =
+                    checked_projection_identity(metadata, key, targets.skip_source_checks)?;
+                let phase = ProjectionPreparationPhase::start(key, "prepare_native_operation");
+                let entries =
+                    static_java_catalog_for_project(&identity.minecraft_dir(), query.category)?;
+                let mut writer = output
+                    .lock()
+                    .map_err(|error| eyre::eyre!("Cannot lock source output writer: {error}"))?;
+                write_static_java_catalog_entries(entries, query, &mut **writer)?;
+                drop(writer);
+                identity.recheck()?;
+                phase.complete();
+                Ok(None)
+            },
+        )?;
+        phase.complete();
+        return Ok(());
     }
     cancellation_token.bail_if_cancelled()?;
-    let targets = resolve_build_targets(options)?;
+    let targets = resolve_build_targets(&targets.selection, &invocation.app_home)?;
     cancellation_token.bail_if_cancelled()?;
     for target in targets {
         cancellation_token.bail_if_cancelled()?;

@@ -4,7 +4,7 @@ use super::game_puppet_preview_data_artifact::GamePuppetPreviewDataArtifact;
 use super::game_puppet_preview_manifest_capture::GamePuppetPreviewManifestCapture;
 use super::game_puppet_preview_source_identity::game_puppet_preview_source_identity;
 use super::game_puppet_preview_terminal_artifact::GamePuppetPreviewTerminalArtifact;
-use crate::jar_build::RunOptions;
+use crate::jar_build::GamePuppetPreviewOptions;
 use crate::jar_build::engine::BuildPlan;
 use crate::jar_build::engine::GamePuppetPreviewManifestArtifact;
 use crate::jar_build::engine::GamePuppetPreviewManifestTerminalArtifact;
@@ -46,7 +46,7 @@ pub struct GamePuppetPreviewManifest {
 
 pub(super) fn render_game_puppet_preview_manifest(
     plan: &BuildPlan,
-    run_options: &RunOptions,
+    preview: &GamePuppetPreviewOptions,
     artifacts: &[GamePuppetPreviewArtifact],
     terminal_artifacts: &[GamePuppetPreviewTerminalArtifact],
     data_artifacts: &[GamePuppetPreviewDataArtifact],
@@ -62,15 +62,15 @@ pub(super) fn render_game_puppet_preview_manifest(
             .is_catalog_owned()
             .then(|| plan.target_label()),
         minecraft_version: plan.minecraft_version.as_ref().to_string(),
-        puppet_selection: run_options.game_puppet_filter.clone().unwrap_or_default(),
-        game_test: run_options.game_puppet_game_test.clone(),
+        puppet_selection: preview.game_puppet_filter.clone().unwrap_or_default(),
+        game_test: preview.game_puppet_game_test.clone(),
         source_identity: Some(game_puppet_preview_source_identity(plan)?),
         viewport: GamePuppetPreviewViewport {
-            width: run_options.preview_width,
-            height: run_options.preview_height,
+            width: preview.preview_width,
+            height: preview.preview_height,
         },
         viewport_role: "initial-launch-window".to_string(),
-        viewport_selection: run_options.game_puppet_viewport_selection.clone(),
+        viewport_selection: preview.game_puppet_viewport_selection.clone(),
         capture_profile: GamePuppetPreviewCaptureProfile {
             native_main_render_target: false,
             composition: "captioned-native-main-render-target".to_string(),

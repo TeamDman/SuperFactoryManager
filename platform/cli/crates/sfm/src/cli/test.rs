@@ -4,7 +4,6 @@ use crate::cli::jar::JarBuildOptionsArgs;
 use crate::cli::output::CliOutput;
 use crate::cli::run::RunTestArgs;
 use crate::cli::test_preflight_args::TestPreflightArgs;
-use crate::jar_build::BuildMode;
 use crate::jar_build::SourceCatalogAction;
 use crate::jar_build::SourceCatalogCategory;
 use crate::jar_build::SourceCatalogCommand;
@@ -90,32 +89,28 @@ impl TestArgs {
             TestCommand::Preflight(_) => unreachable!("handled above"),
             TestCommand::Run(args) => args.invoke(cancellation_token, invocation_dir, homes),
             TestCommand::List(args) => SourceCatalogCommand::new(
-                args.options
-                    .into_options(BuildMode::Plan, app_home, invocation_dir)?
-                    .with_environment(
-                        homes.host(),
-                        homes.java_trust(),
-                        homes.available_cache_home(),
-                    ),
-                SourceCatalogQuery {
-                    category: SourceCatalogCategory::Test,
-                    action: SourceCatalogAction::List,
-                },
+                args.options.into_catalog_request(
+                    SourceCatalogQuery {
+                        category: SourceCatalogCategory::Test,
+                        action: SourceCatalogAction::List,
+                    },
+                    app_home,
+                    invocation_dir,
+                )?,
+                homes.build_context(),
                 cancellation_token,
             )
             .invoke(&mut io::stdout()),
             TestCommand::Show(args) => SourceCatalogCommand::new(
-                args.options
-                    .into_options(BuildMode::Plan, app_home, invocation_dir)?
-                    .with_environment(
-                        homes.host(),
-                        homes.java_trust(),
-                        homes.available_cache_home(),
-                    ),
-                SourceCatalogQuery {
-                    category: SourceCatalogCategory::Test,
-                    action: SourceCatalogAction::Show { id: args.id },
-                },
+                args.options.into_catalog_request(
+                    SourceCatalogQuery {
+                        category: SourceCatalogCategory::Test,
+                        action: SourceCatalogAction::Show { id: args.id },
+                    },
+                    app_home,
+                    invocation_dir,
+                )?,
+                homes.build_context(),
                 cancellation_token,
             )
             .invoke(&mut io::stdout()),

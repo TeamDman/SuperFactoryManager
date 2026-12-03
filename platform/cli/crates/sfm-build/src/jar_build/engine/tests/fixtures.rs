@@ -5,18 +5,22 @@ use crate::branch_targets::WorktreePath;
 use crate::branch_targets::WorktreeTarget;
 use crate::cancellation::CancellationToken;
 use crate::jar_build;
+use crate::jar_build::BuildExecutionOptions;
 use crate::jar_build::ErrorAction;
+use crate::jar_build::InvocationContext;
 use crate::jar_build::JavaTrustConfig;
 use crate::jar_build::MinecraftToolchainEnvironment;
 use crate::jar_build::Parallelism;
+use crate::jar_build::ProjectBuildOptions;
+use crate::jar_build::ProjectBuildRequest;
+use crate::jar_build::ProjectTargets;
+use crate::jar_build::TargetBatchOptions;
 use crate::jar_build::engine::ArtifactId;
 use crate::jar_build::engine::ArtifactPlan;
 use crate::jar_build::engine::ArtifactPortabilityAudit;
 use crate::jar_build::engine::ArtifactProvenance;
 use crate::jar_build::engine::ArtifactPurpose;
 use crate::jar_build::engine::ArtifactSource;
-use crate::jar_build::engine::BuildMode;
-use crate::jar_build::engine::BuildOptions;
 use crate::jar_build::engine::BuildPlan;
 use crate::jar_build::engine::BuildProjectIdentity;
 use crate::jar_build::engine::ExecutionContext;
@@ -167,28 +171,33 @@ pub(in crate::jar_build::engine) fn minimal_plan_for_paths() -> BuildPlan {
     }
 }
 
-pub(super) fn test_build_options(parallelism: Parallelism) -> BuildOptions {
-    BuildOptions {
+pub(super) fn test_invocation() -> InvocationContext {
+    InvocationContext {
         host: MinecraftToolchainEnvironment::default(),
         java_trust: JavaTrustConfig::default(),
         app_home: AppHome(PathBuf::from("test-app-home")),
         cache_home: Some(CacheHome(PathBuf::from("test-cache"))),
-        selection: jar_build::BuildSelection::Worktree(BranchQuery::default()),
-        cache_root: None,
-        refresh: false,
-        skip_source_checks: false,
-        explain_rebuild: false,
-        plan_json: None,
-        output_name: None,
-        java_home: None,
-        dry_run: true,
-        allow_local_artifact_cache: false,
-        artifact_sources: Vec::new(),
-        require_portable_artifacts: false,
-        error_action: ErrorAction::Bail,
-        parallelism,
-        wait_for_build_lock: false,
-        mode: BuildMode::Plan,
+    }
+}
+
+pub(super) fn test_build_request(parallelism: Parallelism) -> ProjectBuildRequest {
+    ProjectBuildRequest {
+        targets: ProjectTargets {
+            selection: jar_build::BuildSelection::Worktree(BranchQuery::default()),
+            skip_source_checks: false,
+            plan_json: None,
+            batch: TargetBatchOptions {
+                error_action: ErrorAction::Bail,
+                parallelism,
+            },
+        },
+        build: ProjectBuildOptions {
+            execution: BuildExecutionOptions {
+                dry_run: true,
+                ..Default::default()
+            },
+            ..Default::default()
+        },
     }
 }
 

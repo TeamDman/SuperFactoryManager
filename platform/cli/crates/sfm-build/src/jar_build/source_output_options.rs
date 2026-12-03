@@ -1,8 +1,8 @@
-use super::BuildOptions;
+use super::ProjectBuildRequest;
 use super::SourceOutputLayout;
 
 #[derive(Clone, Debug)]
 pub struct SourceOutputOptions {
-    pub build: BuildOptions,
+    pub project: ProjectBuildRequest,
     pub layout: SourceOutputLayout,
 }

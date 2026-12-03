@@ -1,7 +1,7 @@
 #[cfg(windows)]
 use super::fixtures::catalog_release_packaging_resource_context;
 use super::fixtures::minimal_plan_for_paths;
-use super::fixtures::test_build_options;
+use super::fixtures::test_build_request;
 use super::fixtures::test_cancellation_token;
 use super::fixtures::test_worktree_target;
 use crate::artifact_lock::ArtifactLock;
@@ -33,10 +33,14 @@ fn build_cache_lock_acquires_when_uncontended() {
         .expect("test temp dir should be created");
     let mut plan = minimal_plan_for_paths();
     plan.cache_dir = test_dir.path().join("sfm-toolchain");
-    let options = test_build_options(Parallelism::Sequential);
+    let options = test_build_request(Parallelism::Sequential);
 
-    let lock = acquire_build_cache_lock(&options, &plan, "test build")
-        .expect("uncontended build cache lock should acquire");
+    let lock = acquire_build_cache_lock(
+        options.build.execution.wait_for_build_lock,
+        &plan,
+        "test build",
+    )
+    .expect("uncontended build cache lock should acquire");
 
     assert_eq!(lock.path(), build_cache_lock_path(&plan).as_path());
     assert!(build_cache_lock_path(&plan).is_file());
@@ -51,12 +55,16 @@ fn build_cache_lock_fails_fast_when_contended() {
         .expect("test temp dir should be created");
     let mut plan = minimal_plan_for_paths();
     plan.cache_dir = test_dir.path().join("sfm-toolchain");
-    let options = test_build_options(Parallelism::Sequential);
+    let options = test_build_request(Parallelism::Sequential);
     let held_lock =
         ArtifactLock::acquire(build_cache_lock_path(&plan), "held build cache").expect("held lock");
 
-    let error = acquire_build_cache_lock(&options, &plan, "test build")
-        .expect_err("contended build cache lock should fail fast");
+    let error = acquire_build_cache_lock(
+        options.build.execution.wait_for_build_lock,
+        &plan,
+        "test build",
+    )
+    .expect_err("contended build cache lock should fail fast");
     let message = error.to_string();
 
     assert!(message.contains("SFM build cache for branch 1.19.2 is already locked"));
@@ -72,8 +80,8 @@ fn build_cache_lock_waits_when_requested() {
         .expect("test temp dir should be created");
     let mut plan = minimal_plan_for_paths();
     plan.cache_dir = test_dir.path().join("sfm-toolchain");
-    let mut options = test_build_options(Parallelism::Sequential);
-    options.wait_for_build_lock = true;
+    let mut options = test_build_request(Parallelism::Sequential);
+    options.build.execution.wait_for_build_lock = true;
     let held_lock =
         ArtifactLock::acquire(build_cache_lock_path(&plan), "held build cache").expect("held lock");
     let release_thread = thread::spawn(move || {
@@ -82,8 +90,12 @@ fn build_cache_lock_waits_when_requested() {
     });
 
     let started = Instant::now();
-    let lock = acquire_build_cache_lock(&options, &plan, "test build")
-        .expect("wait mode should acquire after held lock drops");
+    let lock = acquire_build_cache_lock(
+        options.build.execution.wait_for_build_lock,
+        &plan,
+        "test build",
+    )
+    .expect("wait mode should acquire after held lock drops");
 
     assert!(started.elapsed() >= Duration::from_millis(30));
     drop(lock);
@@ -101,7 +113,7 @@ fn parallel_targets_return_plans_in_input_order() {
     }
     let (second_finished, await_second) = sync_channel(1);
     let await_second = Mutex::new(await_second);
-    let options = test_build_options(Parallelism::Parallel { limit: 2 });
+    let options = test_build_request(Parallelism::Parallel { limit: 2 });
     let cancellation_token = test_cancellation_token();
     let targets = vec![
         test_worktree_target("1.19.2", first_root.to_str().unwrap()),
@@ -109,12 +121,12 @@ fn parallel_targets_return_plans_in_input_order() {
     ];
 
     let summary = execute_targets_parallel(
-        &options,
+        &options.targets.batch,
         targets,
         "test_parallel_targets",
         2,
         &cancellation_token,
-        |_options, target, _cancellation_token| {
+        |target, _cancellation_token| {
             let mut plan = minimal_plan_for_paths();
             // Report generation scans this directory. Never inherit the
             // serialization fixture's example developer-cache path.
@@ -156,7 +168,7 @@ fn parallel_targets_return_plans_in_input_order() {
 #[test]
 fn parallel_targets_stop_starting_after_cancellation() {
     let fixture = tempfile::tempdir().unwrap();
-    let options = test_build_options(Parallelism::Parallel { limit: 1 });
+    let options = test_build_request(Parallelism::Parallel { limit: 1 });
     let targets = vec![
         test_worktree_target("1.19.2", fixture.path().join("first").to_str().unwrap()),
         test_worktree_target("1.20.1", fixture.path().join("second").to_str().unwrap()),
@@ -167,11 +179,11 @@ fn parallel_targets_stop_starting_after_cancellation() {
     let execute_started = Arc::clone(&started);
 
     let error = execute_targets_parallel_with_cancellation(
-        &options,
+        &options.targets.batch,
         targets,
         "test_parallel_cancelled_targets",
         1,
-        move |_options, target, _cancellation_token| {
+        move |target, _cancellation_token| {
             execute_started.fetch_add(1, AtomicOrdering::Relaxed);
             let mut plan = minimal_plan_for_paths();
             plan.cache_dir = target.worktree_path.join("cache");
@@ -309,13 +321,13 @@ fn held_forge_sdk_image_reuses_hold_and_rechecks_membership() -> eyre::Result<()
 #[test]
 fn missing_cache_requirement_survives_target_reports() -> eyre::Result<()> {
     for parallelism in [Parallelism::Sequential, Parallelism::Parallel { limit: 2 }] {
-        let options = test_build_options(parallelism);
+        let options = test_build_request(parallelism);
         let Err(error) = engine::execute_targets(
-            &options,
+            &options.targets.batch,
             vec![test_worktree_target("1.19.2", "fixture")],
             "cache-selection-fixture",
             &CancellationToken::new(),
-            |_, _, _| Err(engine::CacheHomeRequired.into()),
+            |_, _| Err(engine::CacheHomeRequired.into()),
         ) else {
             eyre::bail!("cache selection failure must propagate");
         };

@@ -1,5 +1,5 @@
+use crate::jar_build::RunAction;
 use crate::jar_build::RunKind;
-use crate::jar_build::RunOptions;
 use eyre::Context as _;
 use std::fs;
 use std::io;
@@ -83,10 +83,10 @@ pub(in crate::jar_build::engine) fn preview_runtime_owns_capture_options(
 pub(in crate::jar_build::engine) fn prepare_client_automation_options(
     minecraft_dir: &Path,
     working_dir: &Path,
-    kind: RunKind,
-    run_options: &RunOptions,
+    action: &RunAction,
     runtime_owns_capture_options: bool,
 ) -> eyre::Result<Option<PathBuf>> {
+    let kind = action.kind();
     if !matches!(
         kind,
         RunKind::ClientSmoke | RunKind::ClientPuppet | RunKind::GameTestPreview
@@ -119,8 +119,8 @@ pub(in crate::jar_build::engine) fn prepare_client_automation_options(
         updated = set_minecraft_option(&updated, "maxFps", "260");
     }
     updated = set_minecraft_option(&updated, "tutorialStep", "none");
-    if matches!(kind, RunKind::GameTestPreview) {
-        let master_volume = if run_options.game_puppet_mute {
+    if let RunAction::GameTestPreview(options) = action {
+        let master_volume = if options.game_puppet_mute {
             "0.0"
         } else {
             "1.0"

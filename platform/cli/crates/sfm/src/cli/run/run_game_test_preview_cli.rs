@@ -1,13 +1,16 @@
 use crate::cancellation::CancellationToken;
 use crate::cli::InvocationHomes;
 use crate::cli::jar::JarBuildOptionsArgs;
-use crate::jar_build::BuildMode;
-use crate::jar_build::BuildOptions;
+use crate::jar_build::ClientAutomationTooling;
 use crate::jar_build::GamePuppetKeepOpen;
+use crate::jar_build::GamePuppetPreviewOptions;
+use crate::jar_build::InvocationContext;
 use crate::jar_build::JavaMaxHeapMib;
+use crate::jar_build::ProjectBuildRequest;
+use crate::jar_build::RunAction;
 use crate::jar_build::RunCommand;
-use crate::jar_build::RunKind;
-use crate::jar_build::RunOptions;
+use crate::jar_build::RunRequest;
+use crate::jar_build::RuntimeLaunchOptions;
 use crate::paths::InvocationDirectory;
 use facet::Facet;
 use figue as args;
@@ -70,15 +73,10 @@ impl RunGameTestPreviewArgs {
     ) -> eyre::Result<()> {
         invoke_game_puppet(
             || {
-                Ok(self
-                    .options
-                    .into_options(BuildMode::Build, homes.app_home(), invocation_dir)?
-                    .with_environment(
-                        homes.host(),
-                        homes.java_trust(),
-                        homes.available_cache_home(),
-                    ))
+                self.options
+                    .into_project_request(homes.app_home(), invocation_dir)
             },
+            homes.build_context(),
             &self.puppet,
             self.game_test,
             self.width,
@@ -105,7 +103,8 @@ impl RunGameTestPreviewArgs {
     reason = "Figue represents a named optional value as absent, bare, or supplied, and this boundary keeps every shared puppet launch input explicit for its CLI adapters."
 )]
 pub(crate) fn invoke_game_puppet(
-    prepare_build_options: impl FnOnce() -> eyre::Result<BuildOptions>,
+    prepare_project: impl FnOnce() -> eyre::Result<ProjectBuildRequest>,
+    invocation: InvocationContext,
     puppet: &str,
     game_test: Option<String>,
     width: Option<u16>,
@@ -119,7 +118,8 @@ pub(crate) fn invoke_game_puppet(
     invocation_dir: &Path,
 ) -> eyre::Result<()> {
     invoke_game_puppet_with_hotswap(
-        prepare_build_options,
+        prepare_project,
+        invocation,
         puppet,
         game_test,
         width,
@@ -142,7 +142,8 @@ pub(crate) fn invoke_game_puppet(
     reason = "Shared launch boundary preserves the existing puppet adapters and optional JDWP port."
 )]
 pub(crate) fn invoke_game_puppet_with_hotswap(
-    prepare_build_options: impl FnOnce() -> eyre::Result<BuildOptions>,
+    prepare_project: impl FnOnce() -> eyre::Result<ProjectBuildRequest>,
+    invocation: InvocationContext,
     puppet: &str,
     game_test: Option<String>,
     width: Option<u16>,
@@ -175,22 +176,26 @@ pub(crate) fn invoke_game_puppet_with_hotswap(
             }
         })
         .transpose()?;
-    RunCommand::with_run_options(
-        prepare_build_options()?,
-        RunKind::GameTestPreview,
-        RunOptions {
-            java_max_heap_mib,
-            client_hotswap_port,
-            control_cli_source_root,
-            game_puppet_filter: Some(puppet_filter.to_string()),
-            game_puppet_game_test,
-            game_puppet_viewport_selection: viewport_selection,
-            game_puppet_keep_open,
-            game_puppet_mute: mute,
-            preview_width,
-            preview_height,
-            ..RunOptions::default()
+    RunCommand::new(
+        prepare_project()?,
+        RunRequest {
+            action: RunAction::GameTestPreview(GamePuppetPreviewOptions {
+                client_hotswap_port,
+                game_puppet_filter: Some(puppet_filter.to_string()),
+                game_puppet_game_test,
+                game_puppet_viewport_selection: viewport_selection,
+                game_puppet_keep_open,
+                game_puppet_mute: mute,
+                preview_width,
+                preview_height,
+                tooling: ClientAutomationTooling::from_paths(control_cli_source_root, None, None),
+            }),
+            launch: RuntimeLaunchOptions {
+                java_max_heap_mib,
+                ..Default::default()
+            },
         },
+        invocation,
         cancellation_token,
     )
     .invoke()

@@ -1,13 +1,9 @@
 use super::matrix_inputs::MatrixInputs;
 use crate::cancellation::CancellationToken;
 use crate::cli::InvocationHomes;
-use crate::jar_build::BuildMode;
-use crate::jar_build::BuildOptions;
-use crate::jar_build::BuildSelection;
-use crate::jar_build::ErrorAction;
-use crate::jar_build::Parallelism;
+use crate::jar_build::BuildCacheOptions;
+use crate::jar_build::ProjectBuildOptions;
 use crate::jar_build::engine::JunitAuthority;
-use crate::source_projection::ProjectionName;
 use crate::source_projection::core_catalog::CoreCatalog;
 use crate::source_projection::verify_matrix::ProjectionCounts;
 use eyre::Result;
@@ -56,31 +52,14 @@ impl ContextState<'_> {
             .map_err(|error| eyre::eyre!("{error}"))
     }
 
-    pub(super) fn build_options(&self, key: &str) -> Result<BuildOptions> {
-        Ok(BuildOptions {
-            app_home: self.homes.app_home().clone(),
-            host: self.homes.host().clone(),
-            java_trust: self.homes.java_trust().clone(),
-            cache_home: self.homes.available_cache_home().cloned(),
-            selection: BuildSelection::Projection {
-                repo_root: self.catalog.repo_root.clone(),
-                projections: vec![ProjectionName::parse(key)?],
+    pub(super) fn build_options(&self) -> ProjectBuildOptions {
+        ProjectBuildOptions {
+            cache: BuildCacheOptions {
+                root: self.cache_root.clone(),
+                refresh: false,
             },
-            cache_root: self.cache_root.clone(),
-            refresh: false,
-            skip_source_checks: false,
-            explain_rebuild: false,
-            plan_json: None,
-            output_name: None,
             java_home: self.java_home.clone(),
-            dry_run: false,
-            allow_local_artifact_cache: false,
-            artifact_sources: Vec::new(),
-            require_portable_artifacts: false,
-            error_action: ErrorAction::default(),
-            parallelism: Parallelism::default(),
-            wait_for_build_lock: false,
-            mode: BuildMode::Build,
-        })
+            ..Default::default()
+        }
     }
 }

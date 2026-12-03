@@ -1,4 +1,5 @@
 use super::super::build_execution::execution_context::ExecutionContext;
+use super::runtime_artifact_freshness::RuntimeArtifactFreshness;
 use crate::artifact_lock::ArtifactLock;
 use crate::jar_build::ArtifactId;
 use crate::jar_build::RunKind;
@@ -74,6 +75,47 @@ fn record_run_jar(output: &Path, input_state: &str) -> eyre::Result<()> {
     Ok(())
 }
 
+fn ensure_cached_runtime_artifact(
+    context: &ExecutionContext<'_>,
+    output: &Path,
+    lock_extension: &str,
+    label: &str,
+    freshness: RuntimeArtifactFreshness<'_>,
+    produce: impl FnOnce() -> eyre::Result<()>,
+) -> eyre::Result<()> {
+    let current = || match freshness {
+        RuntimeArtifactFreshness::RecordedInputs(inputs) => {
+            run_jar_current(output, inputs, context.plan.refresh)
+        }
+        _ if context.plan.refresh => Ok(false),
+        RuntimeArtifactFreshness::File => Ok(output.is_file()),
+        RuntimeArtifactFreshness::DirectoryFiles(names) => {
+            Ok(names.iter().all(|name| output.join(name).is_file()))
+        }
+    };
+    if current()? {
+        return Ok(());
+    }
+    let _ancestry = native_cache_root::NativeCacheRoot::guard_artifact_parent_if_owned(
+        context.plan.cache_owner.as_deref(),
+        output,
+        &context.cancellation_token,
+    )?;
+    let _lock = ArtifactLock::acquire_with_cancellation(
+        output.with_extension(lock_extension),
+        format!("{label} {}", output.display()),
+        context.cancellation_token.clone(),
+    )?;
+    if !current()? {
+        produce()?;
+        if let RuntimeArtifactFreshness::RecordedInputs(inputs) = freshness {
+            // The producer has published the file. Hash it once while holding its lock.
+            record_run_jar(output, inputs)?;
+        }
+    }
+    Ok(())
+}
+
 fn short_runtime_cache_key(state: &str) -> String {
     let digest =
         ContentHash::from_bytes(state.as_bytes(), ContentHashAlgorithm::Blake3).to_string();
@@ -117,35 +159,22 @@ fn build_split_neoforge_runtime(
     let state_key = short_runtime_cache_key(&minecraft_input_state);
     let minecraft_output =
         shared_runtime_dir.join(format!("minecraft-{neoforge_version}-{state_key}.jar"));
-    if !run_jar_current(
+    ensure_cached_runtime_artifact(
+        context,
         &minecraft_output,
-        &minecraft_input_state,
-        context.plan.refresh,
-    )? {
-        let _ancestry = native_cache_root::NativeCacheRoot::guard_artifact_parent_if_owned(
-            context.plan.cache_owner.as_deref(),
-            &minecraft_output,
-            &context.cancellation_token,
-        )?;
-        let _lock = ArtifactLock::acquire_with_cancellation(
-            minecraft_output.with_extension("jar.lock"),
-            format!("NeoForge split runtime jar {}", minecraft_output.display()),
-            context.cancellation_token.clone(),
-        )?;
-        if !run_jar_current(
-            &minecraft_output,
-            &minecraft_input_state,
-            context.plan.refresh,
-        )? {
+        "jar.lock",
+        "NeoForge split runtime jar",
+        RuntimeArtifactFreshness::RecordedInputs(&minecraft_input_state),
+        || {
             let _span = tracing::debug_span!(target: ENGINE_TRACE_TARGET,
                 "ensure_run_neoforge_write_split_minecraft_jar",
                 output = %minecraft_output.display()
             )
             .entered();
             write_run_neoforge_minecraft_dev_jar(input, universal, &minecraft_output)?;
-            record_run_jar(&minecraft_output, &minecraft_input_state)?;
-        }
-    }
+            Ok(())
+        },
+    )?;
     Ok(vec![minecraft_output, universal.to_owned()])
 }
 
@@ -209,27 +238,22 @@ pub(super) fn ensure_run_neoforge_dev_jars(
     };
     let state_key = short_runtime_cache_key(&input_state);
     let output = shared_runtime_dir.join(format!("neoforge-{neoforge_version}-{state_key}.jar"));
-    if !run_jar_current(&output, &input_state, context.plan.refresh)? {
-        let _ancestry = native_cache_root::NativeCacheRoot::guard_artifact_parent_if_owned(
-            context.plan.cache_owner.as_deref(),
-            &output,
-            &context.cancellation_token,
-        )?;
-        let _lock = ArtifactLock::acquire_with_cancellation(
-            output.with_extension("jar.lock"),
-            format!("NeoForge runtime jar {}", output.display()),
-            context.cancellation_token.clone(),
-        )?;
-        if !run_jar_current(&output, &input_state, context.plan.refresh)? {
+    ensure_cached_runtime_artifact(
+        context,
+        &output,
+        "jar.lock",
+        "NeoForge runtime jar",
+        RuntimeArtifactFreshness::RecordedInputs(&input_state),
+        || {
             let _span = tracing::debug_span!(target: ENGINE_TRACE_TARGET,
                 "ensure_run_neoforge_write_runtime_jar",
                 output = %output.display()
             )
             .entered();
             write_run_neoforge_dev_jar(&input, &neoforge_universal.cache_path, &output)?;
-            record_run_jar(&output, &input_state)?;
-        }
-    }
+            Ok(())
+        },
+    )?;
     Ok(vec![output])
 }
 
@@ -277,18 +301,13 @@ pub(super) fn ensure_run_forge_dev_jar(context: &ExecutionContext<'_>) -> eyre::
             "forge-{}-{forge_version}-{state_key}-dev-compile.jar",
             context.plan.minecraft_version
         ));
-    if !run_jar_current(&output, &input_state, context.plan.refresh)? {
-        let _ancestry = native_cache_root::NativeCacheRoot::guard_artifact_parent_if_owned(
-            context.plan.cache_owner.as_deref(),
-            &output,
-            &context.cancellation_token,
-        )?;
-        let _lock = ArtifactLock::acquire_with_cancellation(
-            output.with_extension("jar.lock"),
-            format!("Forge runtime dev jar {}", output.display()),
-            context.cancellation_token.clone(),
-        )?;
-        if !run_jar_current(&output, &input_state, context.plan.refresh)? {
+    ensure_cached_runtime_artifact(
+        context,
+        &output,
+        "jar.lock",
+        "Forge runtime dev jar",
+        RuntimeArtifactFreshness::RecordedInputs(&input_state),
+        || {
             let _span = tracing::debug_span!(target: ENGINE_TRACE_TARGET,
                 "ensure_run_forge_write_dev_jar",
                 input = %input.display(),
@@ -297,9 +316,9 @@ pub(super) fn ensure_run_forge_dev_jar(context: &ExecutionContext<'_>) -> eyre::
             .entered();
             write_run_forge_dev_jar(&input, &forge_universal.cache_path, &output)?;
             context.recheck_compiler_image()?;
-            record_run_jar(&output, &input_state)?;
-        }
-    }
+            Ok(())
+        },
+    )?;
     context.recheck_compiler_image()?;
     Ok(output)
 }
@@ -334,31 +353,23 @@ pub(in crate::jar_build::engine::engine_run) fn ensure_client_extra_jar(
         .plan
         .minecraft_version_cache_dir
         .join("client-extra.jar");
-    if output.is_file() && !context.plan.refresh {
-        return Ok(output);
-    }
-
-    let _ancestry = native_cache_root::NativeCacheRoot::guard_artifact_parent_if_owned(
-        context.plan.cache_owner.as_deref(),
+    ensure_cached_runtime_artifact(
+        context,
         &output,
-        &context.cancellation_token,
+        "jar.lock",
+        "client-extra jar",
+        RuntimeArtifactFreshness::File,
+        || {
+            let _span = tracing::debug_span!(target: ENGINE_TRACE_TARGET,
+                "ensure_client_extra_write_jar",
+                input = %client_jar.display(),
+                output = %output.display()
+            )
+            .entered();
+            write_client_extra_jar(&client_jar, &output)?;
+            Ok(())
+        },
     )?;
-    let _lock = ArtifactLock::acquire_with_cancellation(
-        output.with_extension("jar.lock"),
-        format!("client-extra jar {}", output.display()),
-        context.cancellation_token.clone(),
-    )?;
-    if output.is_file() && !context.plan.refresh {
-        return Ok(output);
-    }
-
-    let _span = tracing::debug_span!(target: ENGINE_TRACE_TARGET,
-        "ensure_client_extra_write_jar",
-        input = %client_jar.display(),
-        output = %output.display()
-    )
-    .entered();
-    write_client_extra_jar(&client_jar, &output)?;
     Ok(output)
 }
 
@@ -393,38 +404,24 @@ pub(super) fn ensure_runtime_mcp_csv_mappings(
             context.plan.minecraft_version
         ))
         .join(format!("mcp-mappings-{state_key}"));
-    if !context.plan.refresh
-        && output.join("fields.csv").is_file()
-        && output.join("methods.csv").is_file()
-    {
-        return Ok(output);
-    }
-
-    let _ancestry = native_cache_root::NativeCacheRoot::guard_artifact_parent_if_owned(
-        context.plan.cache_owner.as_deref(),
+    ensure_cached_runtime_artifact(
+        context,
         &output,
-        &context.cancellation_token,
+        "lock",
+        "Forge runtime MCP CSV mappings",
+        RuntimeArtifactFreshness::DirectoryFiles(&["fields.csv", "methods.csv"]),
+        || {
+            let _span = tracing::debug_span!(target: ENGINE_TRACE_TARGET,
+                "ensure_runtime_mcp_write_csv_mappings",
+                input = %input.display(),
+                output = %output.display()
+            )
+            .entered();
+            write_runtime_mcp_csv_mappings(&input, &output)?;
+            context.recheck_compiler_image()?;
+            Ok(())
+        },
     )?;
-    let _lock = ArtifactLock::acquire_with_cancellation(
-        output.with_extension("lock"),
-        format!("Forge runtime MCP CSV mappings {}", output.display()),
-        context.cancellation_token.clone(),
-    )?;
-    if !context.plan.refresh
-        && output.join("fields.csv").is_file()
-        && output.join("methods.csv").is_file()
-    {
-        return Ok(output);
-    }
-
-    let _span = tracing::debug_span!(target: ENGINE_TRACE_TARGET,
-        "ensure_runtime_mcp_write_csv_mappings",
-        input = %input.display(),
-        output = %output.display()
-    )
-    .entered();
-    write_runtime_mcp_csv_mappings(&input, &output)?;
-    context.recheck_compiler_image()?;
     Ok(output)
 }
 
@@ -456,32 +453,28 @@ pub(in crate::jar_build::engine) fn ensure_run_refmap_remapping_file(
             context.plan.minecraft_version
         ))
         .join(format!("run-refmap-remap-{state_key}.srg"));
-    if !context.plan.refresh && output.is_file() {
-        return Ok(output);
-    }
-
-    let _ancestry = native_cache_root::NativeCacheRoot::guard_artifact_parent_if_owned(
-        context.plan.cache_owner.as_deref(),
+    ensure_cached_runtime_artifact(
+        context,
         &output,
-        &context.cancellation_token,
+        "srg.lock",
+        "Forge runtime refmap remap",
+        RuntimeArtifactFreshness::File,
+        || {
+            write_srg_to_named_mapping_file(&input, &output)?;
+            context.recheck_compiler_image()?;
+            Ok(())
+        },
     )?;
-    let _lock = ArtifactLock::acquire_with_cancellation(
-        output.with_extension("srg.lock"),
-        format!("Forge runtime refmap remap {}", output.display()),
-        context.cancellation_token.clone(),
-    )?;
-    if !context.plan.refresh && output.is_file() {
-        return Ok(output);
-    }
-
-    write_srg_to_named_mapping_file(&input, &output)?;
-    context.recheck_compiler_image()?;
     Ok(output)
 }
 
 #[cfg(test)]
 mod tests {
+    use super::ContentHash;
+    use super::ContentHashAlgorithm;
     use super::ExecutionContext;
+    use super::RuntimeArtifactFreshness;
+    use super::ensure_cached_runtime_artifact;
     use super::ensure_client_extra_jar;
     use super::ensure_run_forge_dev_jar;
     use super::ensure_run_refmap_remapping_file;
@@ -521,6 +514,64 @@ mod tests {
         assert!(!run_jar_current(&output, "inputs-v1", false)?);
         record_run_jar(&output, "inputs-v1")?;
         assert!(run_jar_current(&output, "inputs-v1", false)?);
+        Ok(())
+    }
+
+    #[test]
+    fn cached_runtime_artifact_reuses_legacy_markers_and_refreshes_under_the_existing_lock()
+    -> eyre::Result<()> {
+        let temp = tempfile::tempdir()?;
+        let root = dunce::canonicalize(temp.path())?;
+        let output = root.join("run.jar");
+        let inputs = "upstream-hash\nruntime-v1\n";
+        let old_digest = ContentHash::from_bytes(b"original", ContentHashAlgorithm::Blake3);
+        fs::write(&output, b"original")?;
+        fs::write(output.with_extension("inputs.sha1"), inputs)?;
+        fs::write(
+            output.with_extension("output.blake3"),
+            old_digest.to_string(),
+        )?;
+
+        let mut plan = minimal_plan_for_paths();
+        plan.minecraft_dir = root;
+        plan.refresh = false;
+        let cancel = CancellationToken::new();
+        let context = ExecutionContext::new(&plan, cancel.clone())?;
+        let lock_path = output.with_extension("jar.lock");
+        ensure_cached_runtime_artifact(
+            &context,
+            &output,
+            "jar.lock",
+            "cached runtime fixture",
+            RuntimeArtifactFreshness::RecordedInputs(inputs),
+            || Err(eyre::eyre!("a valid legacy artifact must be reused")),
+        )?;
+        drop(context);
+
+        plan.refresh = true;
+        let context = ExecutionContext::new(&plan, cancel)?;
+        ensure_cached_runtime_artifact(
+            &context,
+            &output,
+            "jar.lock",
+            "cached runtime fixture",
+            RuntimeArtifactFreshness::RecordedInputs(inputs),
+            || {
+                assert!(ArtifactLock::try_acquire(&lock_path, "contending fixture")?.is_none());
+                fs::write(&output, b"refreshed")?;
+                Ok(())
+            },
+        )?;
+        let new_digest = ContentHash::from_bytes(b"refreshed", ContentHashAlgorithm::Blake3);
+        assert_eq!(
+            fs::read(output.with_extension("inputs.sha1"))?,
+            inputs.as_bytes()
+        );
+        assert_eq!(
+            fs::read_to_string(output.with_extension("output.blake3"))?,
+            new_digest.to_string()
+        );
+        assert_eq!(fs::read(&output)?, b"refreshed");
         Ok(())
     }
 

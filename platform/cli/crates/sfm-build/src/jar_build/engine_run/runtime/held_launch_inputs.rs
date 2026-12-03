@@ -2,7 +2,6 @@ use super::super::build_execution::execution_context::ExecutionContext;
 use crate::artifact_lock::ArtifactLock;
 use crate::file_identity;
 use crate::jar_build::RunKind;
-use crate::jar_build::RunOptions;
 use crate::jar_build::build_snapshot_receipt::checked_descendant;
 use crate::jar_build::build_snapshot_receipt::ensure_owned_directory;
 use crate::jar_build::build_snapshot_receipt::same_path_spelling;
@@ -45,10 +44,9 @@ pub(super) fn retain_launch_preparation_lock(
 
 pub(in crate::jar_build::engine) fn release_launch_preparation_lock(
     kind: RunKind,
-    options: &RunOptions,
     lock: &mut Option<ArtifactLock>,
 ) {
-    if releases_build_cache_lock_before_launch(kind, options) {
+    if releases_build_cache_lock_before_launch(kind) {
         drop(lock.take());
         tracing::info!(target: ENGINE_TRACE_TARGET,
             kind = kind.command_name(),

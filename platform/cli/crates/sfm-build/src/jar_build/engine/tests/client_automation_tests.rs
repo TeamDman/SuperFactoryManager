@@ -1,10 +1,13 @@
 use super::fixtures::catalog_release_packaging_fixture_plan;
 use super::fixtures::minimal_plan_for_paths;
 use crate::jar_build::ClientPuppetKeepOpen;
+use crate::jar_build::ClientPuppetOptions;
+use crate::jar_build::ClientRunOptions;
 use crate::jar_build::ClientTitleScreen;
 use crate::jar_build::GamePuppetKeepOpen;
+use crate::jar_build::GamePuppetPreviewOptions;
+use crate::jar_build::RunAction;
 use crate::jar_build::engine::RunKind;
-use crate::jar_build::engine::RunOptions;
 use crate::jar_build::engine::apply_client_automation_timing_properties;
 use crate::jar_build::engine::apply_client_projection_key_property;
 use crate::jar_build::engine::apply_client_title_screen_property;
@@ -12,7 +15,6 @@ use crate::jar_build::engine::apply_game_puppet_filter_property;
 use crate::jar_build::engine::apply_game_puppet_game_test_property;
 use crate::jar_build::engine::extract_client_puppet_failure;
 use crate::jar_build::engine::extract_client_puppet_pass_count;
-use crate::jar_build::engine::game_puppet_launch_timeout;
 use crate::jar_build::engine::game_puppet_preview_source_identity;
 use crate::jar_build::engine::prepare_catalog_identity;
 use crate::jar_build::engine::prepare_client_automation_options;
@@ -85,8 +87,7 @@ fn client_automation_options_disable_onboarding_and_focus_pause() {
     let prepared = prepare_client_automation_options(
         &minecraft_dir,
         &puppet_dir,
-        RunKind::ClientPuppet,
-        &RunOptions::default(),
+        &RunAction::ClientPuppet(ClientPuppetOptions::default()),
         false,
     )
     .expect("prepare client puppet options");
@@ -105,8 +106,7 @@ fn client_automation_options_disable_onboarding_and_focus_pause() {
     let untouched = prepare_client_automation_options(
         &minecraft_dir,
         &client_dir,
-        RunKind::Client,
-        &RunOptions::default(),
+        &RunAction::Client(ClientRunOptions::default()),
         false,
     )
     .expect("skip regular client options");
@@ -129,11 +129,10 @@ fn game_puppet_options_set_the_requested_master_volume() {
     prepare_client_automation_options(
         &minecraft_dir,
         &puppet_dir,
-        RunKind::GameTestPreview,
-        &RunOptions {
+        &RunAction::GameTestPreview(GamePuppetPreviewOptions {
             game_puppet_mute: true,
-            ..RunOptions::default()
-        },
+            ..Default::default()
+        }),
         false,
     )
     .expect("prepare muted puppet options");
@@ -143,11 +142,10 @@ fn game_puppet_options_set_the_requested_master_volume() {
     prepare_client_automation_options(
         &minecraft_dir,
         &puppet_dir,
-        RunKind::GameTestPreview,
-        &RunOptions {
+        &RunAction::GameTestPreview(GamePuppetPreviewOptions {
             game_puppet_mute: false,
-            ..RunOptions::default()
-        },
+            ..Default::default()
+        }),
         false,
     )
     .expect("prepare unmuted puppet options");
@@ -191,11 +189,29 @@ fn preview_runtime_option_ownership_requires_the_exact_selected_development_leas
 fn preview_runtime_lease_preserves_capture_options_and_legacy_runs_keep_overrides() {
     let test_dir = tempfile::tempdir().expect("create options fixture");
     let minecraft_dir = test_dir.path().join("minecraft");
-    for (index, (kind, runtime_owns_options, preserve)) in [
-        (RunKind::GameTestPreview, true, true),
-        (RunKind::GameTestPreview, false, false),
-        (RunKind::ClientSmoke, true, false),
-        (RunKind::ClientPuppet, true, false),
+    for (index, (action, runtime_owns_options, preserve)) in [
+        (
+            RunAction::GameTestPreview(GamePuppetPreviewOptions {
+                game_puppet_mute: true,
+                ..Default::default()
+            }),
+            true,
+            true,
+        ),
+        (
+            RunAction::GameTestPreview(GamePuppetPreviewOptions {
+                game_puppet_mute: true,
+                ..Default::default()
+            }),
+            false,
+            false,
+        ),
+        (RunAction::ClientSmoke { solo: false }, true, false),
+        (
+            RunAction::ClientPuppet(ClientPuppetOptions::default()),
+            true,
+            false,
+        ),
     ]
     .into_iter()
     .enumerate()
@@ -212,11 +228,7 @@ fn preview_runtime_lease_preserves_capture_options_and_legacy_runs_keep_override
             prepare_client_automation_options(
                 &minecraft_dir,
                 &working_dir,
-                kind,
-                &RunOptions {
-                    game_puppet_mute: true,
-                    ..RunOptions::default()
-                },
+                &action,
                 runtime_owns_options,
             )
             .expect("prepare client options"),
@@ -243,7 +255,7 @@ fn preview_runtime_lease_preserves_capture_options_and_legacy_runs_keep_override
         assert!(updated.contains("onboardAccessibility:false\n"));
         assert!(updated.contains("narrator:0\n"));
         assert!(updated.contains("tutorialStep:none\n"));
-        if matches!(kind, RunKind::GameTestPreview) {
+        if matches!(action, RunAction::GameTestPreview(_)) {
             assert!(updated.contains("soundCategory_master:0.0\n"));
         } else {
             assert!(updated.contains("soundCategory_master:0.25\n"));
@@ -262,8 +274,7 @@ fn preview_runtime_lease_does_not_seed_absent_capture_options() {
     prepare_client_automation_options(
         &minecraft_dir,
         &working_dir,
-        RunKind::GameTestPreview,
-        &RunOptions::default(),
+        &RunAction::GameTestPreview(GamePuppetPreviewOptions::default()),
         true,
     )
     .expect("prepare leased preview options");
@@ -277,30 +288,22 @@ fn preview_runtime_lease_does_not_seed_absent_capture_options() {
 
 #[test]
 fn game_puppet_preview_uses_its_own_selection_property_and_viewport() {
-    let run_options = RunOptions {
+    let action = RunAction::GameTestPreview(GamePuppetPreviewOptions {
         game_puppet_filter: Some(" move_1_stack_direct_walkthrough ".to_string()),
         game_puppet_game_test: Some(" move_1_stack_direct ".to_string()),
         preview_width: 1600,
         preview_height: 900,
-        ..RunOptions::default()
-    };
+        ..Default::default()
+    });
     let mut preview_properties = BTreeMap::new();
-    apply_game_puppet_filter_property(
-        &mut preview_properties,
-        RunKind::GameTestPreview,
-        &run_options,
-    );
+    apply_game_puppet_filter_property(&mut preview_properties, &action);
     assert_eq!(
         preview_properties
             .get("sfm.gamePuppetSelection")
             .map(String::as_str),
         Some("move_1_stack_direct_walkthrough")
     );
-    apply_game_puppet_game_test_property(
-        &mut preview_properties,
-        RunKind::GameTestPreview,
-        &run_options,
-    );
+    apply_game_puppet_game_test_property(&mut preview_properties, &action);
     assert_eq!(
         preview_properties
             .get("sfm.gamePuppet.gameTest")
@@ -308,7 +311,7 @@ fn game_puppet_preview_uses_its_own_selection_property_and_viewport() {
         Some("move_1_stack_direct")
     );
     assert_eq!(
-        preview_program_args(RunKind::GameTestPreview, &run_options),
+        preview_program_args(&action),
         vec![
             "--width".to_string(),
             "1600".to_string(),
@@ -320,18 +323,16 @@ fn game_puppet_preview_uses_its_own_selection_property_and_viewport() {
     let mut client_puppet_properties = BTreeMap::new();
     apply_game_puppet_filter_property(
         &mut client_puppet_properties,
-        RunKind::ClientPuppet,
-        &run_options,
+        &RunAction::ClientPuppet(ClientPuppetOptions::default()),
     );
     assert!(!client_puppet_properties.contains_key("sfm.gamePuppetSelection"));
     apply_game_puppet_game_test_property(
         &mut client_puppet_properties,
-        RunKind::ClientPuppet,
-        &run_options,
+        &RunAction::ClientPuppet(ClientPuppetOptions::default()),
     );
     assert!(!client_puppet_properties.contains_key("sfm.gamePuppet.gameTest"));
     assert_eq!(
-        preview_program_args(RunKind::ClientPuppet, &run_options).len(),
+        preview_program_args(&RunAction::ClientPuppet(ClientPuppetOptions::default())).len(),
         0
     );
 }
@@ -418,8 +419,7 @@ fn client_automation_timing_sets_expected_properties() {
     let mut default_properties = BTreeMap::new();
     apply_client_automation_timing_properties(
         &mut default_properties,
-        RunKind::ClientPuppet,
-        &RunOptions::default(),
+        &RunAction::ClientPuppet(ClientPuppetOptions::default()),
     );
     assert_eq!(
         default_properties
@@ -431,11 +431,10 @@ fn client_automation_timing_sets_expected_properties() {
     let mut forever_properties = BTreeMap::new();
     apply_client_automation_timing_properties(
         &mut forever_properties,
-        RunKind::ClientPuppet,
-        &RunOptions {
+        &RunAction::ClientPuppet(ClientPuppetOptions {
             client_puppet_keep_open: ClientPuppetKeepOpen::Forever,
-            ..RunOptions::default()
-        },
+            ..Default::default()
+        }),
     );
     assert_eq!(
         forever_properties
@@ -447,8 +446,7 @@ fn client_automation_timing_sets_expected_properties() {
     let mut preview_properties = BTreeMap::new();
     apply_client_automation_timing_properties(
         &mut preview_properties,
-        RunKind::GameTestPreview,
-        &RunOptions::default(),
+        &RunAction::GameTestPreview(GamePuppetPreviewOptions::default()),
     );
     assert_eq!(
         preview_properties
@@ -466,11 +464,10 @@ fn client_automation_timing_sets_expected_properties() {
     let mut preview_hold_properties = BTreeMap::new();
     apply_client_automation_timing_properties(
         &mut preview_hold_properties,
-        RunKind::GameTestPreview,
-        &RunOptions {
+        &RunAction::GameTestPreview(GamePuppetPreviewOptions {
             game_puppet_keep_open: GamePuppetKeepOpen::Countdown { seconds: 300 },
-            ..RunOptions::default()
-        },
+            ..Default::default()
+        }),
     );
     assert_eq!(
         preview_hold_properties
@@ -488,11 +485,7 @@ fn client_automation_timing_sets_expected_properties() {
     let mut client_properties = BTreeMap::new();
     apply_client_automation_timing_properties(
         &mut client_properties,
-        RunKind::Client,
-        &RunOptions {
-            client_puppet_keep_open: ClientPuppetKeepOpen::Countdown { seconds: 300 },
-            ..RunOptions::default()
-        },
+        &RunAction::Client(ClientRunOptions::default()),
     );
     assert!(!client_properties.contains_key("sfm.clientRun.keepOpenSeconds"));
 }
@@ -500,33 +493,35 @@ fn client_automation_timing_sets_expected_properties() {
 #[test]
 fn game_puppet_launch_timeout_keeps_the_watchdog_unless_held_forever() {
     assert_eq!(
-        game_puppet_launch_timeout(&RunOptions::default()),
+        RunAction::GameTestPreview(GamePuppetPreviewOptions::default()).launch_timeout(),
         Some(Duration::from_mins(15))
     );
     assert_eq!(
-        game_puppet_launch_timeout(&RunOptions {
+        RunAction::GameTestPreview(GamePuppetPreviewOptions {
             game_puppet_keep_open: GamePuppetKeepOpen::Countdown { seconds: 300 },
-            ..RunOptions::default()
-        }),
+            ..Default::default()
+        })
+        .launch_timeout(),
         Some(Duration::from_mins(20))
     );
     assert_eq!(
-        game_puppet_launch_timeout(&RunOptions {
+        RunAction::GameTestPreview(GamePuppetPreviewOptions {
             game_puppet_keep_open: GamePuppetKeepOpen::Forever,
-            ..RunOptions::default()
-        }),
+            ..Default::default()
+        })
+        .launch_timeout(),
         None
     );
 }
 
 #[test]
 fn client_title_screen_sets_title_screen_property() {
-    let run_options = RunOptions {
+    let action = RunAction::Client(ClientRunOptions {
         client_title_screen: Some(ClientTitleScreen::InputDiag),
-        ..RunOptions::default()
-    };
+        ..Default::default()
+    });
     let mut client_properties = BTreeMap::new();
-    apply_client_title_screen_property(&mut client_properties, RunKind::Client, &run_options);
+    apply_client_title_screen_property(&mut client_properties, &action);
     assert_eq!(
         client_properties
             .get("sfm.clientRun.titleScreen")
@@ -535,14 +530,16 @@ fn client_title_screen_sets_title_screen_property() {
     );
 
     let mut smoke_properties = BTreeMap::new();
-    apply_client_title_screen_property(&mut smoke_properties, RunKind::ClientSmoke, &run_options);
+    apply_client_title_screen_property(
+        &mut smoke_properties,
+        &RunAction::ClientSmoke { solo: false },
+    );
     assert!(!smoke_properties.contains_key("sfm.clientRun.titleScreen"));
 
     let mut disabled_properties = BTreeMap::new();
     apply_client_title_screen_property(
         &mut disabled_properties,
-        RunKind::Client,
-        &RunOptions::default(),
+        &RunAction::Client(ClientRunOptions::default()),
     );
     assert!(!disabled_properties.contains_key("sfm.clientRun.titleScreen"));
 }

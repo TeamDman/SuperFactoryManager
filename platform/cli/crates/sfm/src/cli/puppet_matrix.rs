@@ -3,7 +3,6 @@ use crate::cli::InvocationHomes;
 use crate::cli::jar::JarBuildOptionsArgs;
 use crate::cli::run::invoke_game_puppet;
 use crate::cli::run::normalize_game_puppet_game_test;
-use crate::jar_build::BuildMode;
 use crate::jar_build::ErrorAction;
 use crate::jar_build::GamePuppetPreviewManifest;
 use crate::jar_build::GamePuppetPreviewVariantObservation;
@@ -284,20 +283,13 @@ fn run_matrix_target(
     target_options.plan_json = None;
     invoke_game_puppet(
         || {
-            Ok(target_options
-                .into_options_for_projections(
-                    BuildMode::Build,
-                    homes.app_home(),
-                    invocation_dir,
-                    repo_root.clone(),
-                    vec![target.projection.clone()],
-                )?
-                .with_environment(
-                    homes.host(),
-                    homes.java_trust(),
-                    homes.available_cache_home(),
-                ))
+            target_options.into_project_request_for_projections(
+                invocation_dir,
+                repo_root.clone(),
+                vec![target.projection.clone()],
+            )
         },
+        homes.build_context(),
         puppet_selection,
         game_test,
         width,

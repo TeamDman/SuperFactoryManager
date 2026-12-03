@@ -7,8 +7,10 @@ use super::game_test_results::extract_sfm_game_test_names;
 use super::game_test_results::format_game_test_list;
 use crate::artifact_lock::ArtifactLock;
 use crate::cancellation::CancellationToken;
-use crate::jar_build::RunKind;
-use crate::jar_build::RunOptions;
+use crate::jar_build::GameTestServerOptions;
+use crate::jar_build::RunAction;
+use crate::jar_build::RunRequest;
+use crate::jar_build::RuntimeLaunchOptions;
 use crate::jar_build::build_snapshot_receipt::BuildSnapshotReceipt;
 use crate::jar_build::engine::ENGINE_TRACE_TARGET;
 use crate::jar_build::engine::run_launch_state::RunLaunchState;
@@ -27,20 +29,17 @@ use std::path::PathBuf;
 pub(in crate::jar_build::engine) fn execute_game_test_bisect(
     context: &ExecutionContext<'_>,
     snapshot: &BuildSnapshotReceipt,
-    kind: RunKind,
-    run_options: &RunOptions,
+    launch: &RuntimeLaunchOptions,
+    game_test: &GameTestServerOptions,
     dry_run: bool,
     build_cache_lock: &mut Option<ArtifactLock>,
 ) -> eyre::Result<()> {
     let plan = context.plan;
     let cancellation_token = &context.cancellation_token;
-    if !matches!(kind, RunKind::GameTestServer) {
-        eyre::bail!("Game-test bisection is only supported for runGameTestServer.");
-    }
     if dry_run {
         eyre::bail!("Game-test bisection launches Minecraft and does not support --dry-run.");
     }
-    let bisect_options = run_options
+    let bisect_options = game_test
         .game_test_bisect
         .as_ref()
         .ok_or_else(|| eyre::eyre!("Missing game-test bisection options"))?;
@@ -61,12 +60,12 @@ pub(in crate::jar_build::engine) fn execute_game_test_bisect(
 
     let mut run_count = 0usize;
     let baseline_selection =
-        initial_game_test_bisect_selection(&target, run_options.game_test_filter.as_deref());
+        initial_game_test_bisect_selection(&target, game_test.game_test_filter.as_deref());
     let baseline = run_game_test_bisect_attempt(
         context,
         snapshot,
-        kind,
-        run_options,
+        launch,
+        game_test,
         baseline_selection.as_deref(),
         &target,
         "baseline",
@@ -98,8 +97,8 @@ pub(in crate::jar_build::engine) fn execute_game_test_bisect(
     let target_only = run_game_test_bisect_attempt(
         context,
         snapshot,
-        kind,
-        run_options,
+        launch,
+        game_test,
         Some(&target_only_selection),
         &target,
         "target-only",
@@ -154,8 +153,8 @@ pub(in crate::jar_build::engine) fn execute_game_test_bisect(
             let attempt = run_game_test_bisect_attempt(
                 context,
                 snapshot,
-                kind,
-                run_options,
+                launch,
+                game_test,
                 Some(&selection),
                 &target,
                 &format!("subset-{}-of-{}", subset.len(), current.len()),
@@ -193,8 +192,8 @@ pub(in crate::jar_build::engine) fn execute_game_test_bisect(
             let attempt = run_game_test_bisect_attempt(
                 context,
                 snapshot,
-                kind,
-                run_options,
+                launch,
+                game_test,
                 Some(&selection),
                 &target,
                 &format!("complement-{}-of-{}", complement.len(), current.len()),
@@ -270,8 +269,8 @@ pub(in crate::jar_build::engine) fn execute_game_test_bisect(
 fn run_game_test_bisect_attempt(
     context: &ExecutionContext<'_>,
     snapshot: &BuildSnapshotReceipt,
-    kind: RunKind,
-    base_run_options: &RunOptions,
+    launch: &RuntimeLaunchOptions,
+    game_test: &GameTestServerOptions,
     selection: Option<&str>,
     target: &str,
     label: &str,
@@ -282,10 +281,12 @@ fn run_game_test_bisect_attempt(
     cancellation_token.bail_if_cancelled()?;
     *run_count += 1;
     let run_number = *run_count;
-    let attempt_options = RunOptions {
-        game_test_filter: selection.map(str::to_string),
-        game_test_bisect: base_run_options.game_test_bisect.clone(),
-        ..base_run_options.clone()
+    let request = RunRequest {
+        launch: launch.clone(),
+        action: RunAction::GameTestServer(GameTestServerOptions {
+            game_test_filter: selection.map(str::to_string),
+            ..game_test.clone()
+        }),
     };
     tracing::info!(target: ENGINE_TRACE_TARGET,
         "Game-test bisect run #{run_number}: {label}; selected {}.",
@@ -296,8 +297,7 @@ fn run_game_test_bisect_attempt(
     let launch_result = execute_run_with_context(
         context,
         snapshot,
-        kind,
-        &attempt_options,
+        &request,
         false,
         RunLaunchState {
             build_cache_lock,

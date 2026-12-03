@@ -1,6 +1,5 @@
 use super::super::build_execution::execution_context::ExecutionContext;
-use crate::jar_build::RunKind;
-use crate::jar_build::RunOptions;
+use crate::jar_build::RunAction;
 use eyre::Context as _;
 use std::collections::BTreeMap;
 use std::fs;
@@ -27,18 +26,10 @@ pub(in crate::jar_build::engine::engine_run) fn game_test_namespace_property(
 
 pub(in crate::jar_build::engine) fn apply_game_test_filter_property(
     properties: &mut BTreeMap<String, String>,
-    kind: RunKind,
-    run_options: &RunOptions,
+    action: &RunAction,
 ) {
-    if !matches!(
-        kind,
-        RunKind::ClientPuppet | RunKind::GameTestPreview | RunKind::GameTestServer
-    ) {
-        return;
-    }
-    let Some(selection) = run_options
-        .game_test_filter
-        .as_deref()
+    let Some(selection) = action
+        .game_test_filter()
         .map(str::trim)
         .filter(|selection| !selection.is_empty())
     else {

@@ -1,26 +1,22 @@
+use crate::jar_build::RunAction;
 use crate::jar_build::RunKind;
-use crate::jar_build::RunOptions;
 use std::collections::BTreeMap;
 
 pub(in crate::jar_build::engine) fn apply_client_automation_timing_properties(
     properties: &mut BTreeMap<String, String>,
-    kind: RunKind,
-    run_options: &RunOptions,
+    action: &RunAction,
 ) {
-    match kind {
-        RunKind::ClientPuppet => {
+    match action {
+        RunAction::ClientPuppet(options) => {
             properties.insert(
                 "sfm.clientRun.keepOpenSeconds".to_string(),
-                run_options.client_puppet_keep_open.property_seconds(),
+                options.client_puppet_keep_open.property_seconds(),
             );
         }
-        RunKind::GameTestPreview => {
+        RunAction::GameTestPreview(options) => {
             properties.insert(
                 "sfm.clientRun.keepOpenSeconds".to_string(),
-                run_options
-                    .game_puppet_keep_open
-                    .property_seconds()
-                    .to_string(),
+                options.game_puppet_keep_open.property_seconds().to_string(),
             );
             properties.insert(
                 "sfm.clientRun.titleExitSeconds".to_string(),
@@ -33,13 +29,12 @@ pub(in crate::jar_build::engine) fn apply_client_automation_timing_properties(
 
 pub(in crate::jar_build::engine) fn apply_game_puppet_filter_property(
     properties: &mut BTreeMap<String, String>,
-    kind: RunKind,
-    run_options: &RunOptions,
+    action: &RunAction,
 ) {
-    if !matches!(kind, RunKind::GameTestPreview) {
+    let RunAction::GameTestPreview(options) = action else {
         return;
-    }
-    let Some(selection) = run_options
+    };
+    let Some(selection) = options
         .game_puppet_filter
         .as_deref()
         .map(str::trim)
@@ -52,13 +47,12 @@ pub(in crate::jar_build::engine) fn apply_game_puppet_filter_property(
 
 pub(in crate::jar_build::engine) fn apply_game_puppet_game_test_property(
     properties: &mut BTreeMap<String, String>,
-    kind: RunKind,
-    run_options: &RunOptions,
+    action: &RunAction,
 ) {
-    if !matches!(kind, RunKind::GameTestPreview) {
+    let RunAction::GameTestPreview(options) = action else {
         return;
-    }
-    let Some(game_test) = run_options
+    };
+    let Some(game_test) = options
         .game_puppet_game_test
         .as_deref()
         .map(str::trim)
@@ -71,26 +65,24 @@ pub(in crate::jar_build::engine) fn apply_game_puppet_game_test_property(
 
 pub(in crate::jar_build::engine::engine_run) fn apply_game_puppet_viewport_selection_property(
     properties: &mut BTreeMap<String, String>,
-    kind: RunKind,
-    run_options: &RunOptions,
+    action: &RunAction,
 ) {
-    if matches!(kind, RunKind::GameTestPreview) {
+    if let RunAction::GameTestPreview(options) = action {
         properties.insert(
             "sfm.gamePuppet.viewportSelection".to_string(),
-            run_options.game_puppet_viewport_selection.clone(),
+            options.game_puppet_viewport_selection.clone(),
         );
     }
 }
 
 pub(in crate::jar_build::engine) fn apply_client_title_screen_property(
     properties: &mut BTreeMap<String, String>,
-    kind: RunKind,
-    run_options: &RunOptions,
+    action: &RunAction,
 ) {
-    if !matches!(kind, RunKind::Client) {
+    let RunAction::Client(options) = action else {
         return;
-    }
-    let Some(title_screen) = run_options.client_title_screen else {
+    };
+    let Some(title_screen) = options.client_title_screen else {
         return;
     };
     properties.insert(
@@ -115,17 +107,14 @@ pub(in crate::jar_build::engine) fn apply_client_projection_key_property(
     }
 }
 
-pub(in crate::jar_build::engine) fn preview_program_args(
-    kind: RunKind,
-    run_options: &RunOptions,
-) -> Vec<String> {
-    if !matches!(kind, RunKind::GameTestPreview) {
+pub(in crate::jar_build::engine) fn preview_program_args(action: &RunAction) -> Vec<String> {
+    let RunAction::GameTestPreview(options) = action else {
         return Vec::new();
-    }
+    };
     vec![
         "--width".to_string(),
-        run_options.preview_width.to_string(),
+        options.preview_width.to_string(),
         "--height".to_string(),
-        run_options.preview_height.to_string(),
+        options.preview_height.to_string(),
     ]
 }

@@ -3,7 +3,6 @@ use crate::cli::InvocationHomes;
 use crate::cli::jar::JarBuildOptionsArgs;
 use crate::cli::run::RunClientPuppetArgs;
 use crate::cli::run::RunGameTestServerArgs;
-use crate::jar_build::BuildMode;
 use crate::jar_build::SourceCatalogAction;
 use crate::jar_build::SourceCatalogCategory;
 use crate::jar_build::SourceCatalogCommand;
@@ -70,32 +69,28 @@ impl GameTestArgs {
                 args.invoke(cancellation_token, invocation_dir, homes)
             }
             GameTestCommand::List(args) => SourceCatalogCommand::new(
-                args.options
-                    .into_options(BuildMode::Plan, app_home, invocation_dir)?
-                    .with_environment(
-                        homes.host(),
-                        homes.java_trust(),
-                        homes.available_cache_home(),
-                    ),
-                SourceCatalogQuery {
-                    category: SourceCatalogCategory::GameTest,
-                    action: SourceCatalogAction::List,
-                },
+                args.options.into_catalog_request(
+                    SourceCatalogQuery {
+                        category: SourceCatalogCategory::GameTest,
+                        action: SourceCatalogAction::List,
+                    },
+                    app_home,
+                    invocation_dir,
+                )?,
+                homes.build_context(),
                 cancellation_token,
             )
             .invoke(&mut io::stdout()),
             GameTestCommand::Show(args) => SourceCatalogCommand::new(
-                args.options
-                    .into_options(BuildMode::Plan, app_home, invocation_dir)?
-                    .with_environment(
-                        homes.host(),
-                        homes.java_trust(),
-                        homes.available_cache_home(),
-                    ),
-                SourceCatalogQuery {
-                    category: SourceCatalogCategory::GameTest,
-                    action: SourceCatalogAction::Show { id: args.id },
-                },
+                args.options.into_catalog_request(
+                    SourceCatalogQuery {
+                        category: SourceCatalogCategory::GameTest,
+                        action: SourceCatalogAction::Show { id: args.id },
+                    },
+                    app_home,
+                    invocation_dir,
+                )?,
+                homes.build_context(),
                 cancellation_token,
             )
             .invoke(&mut io::stdout()),

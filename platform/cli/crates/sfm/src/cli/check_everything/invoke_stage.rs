@@ -4,8 +4,10 @@ use super::stage::Stage;
 use super::target_pipeline::TargetPipeline;
 use crate::cancellation::CancellationToken;
 use crate::cli::output::CliOutput;
-use crate::jar_build::RunKind;
-use crate::jar_build::RunOptions;
+use crate::jar_build::BuildMode;
+use crate::jar_build::GameTestServerOptions;
+use crate::jar_build::RunAction;
+use crate::jar_build::RunRequest;
 use crate::jar_build::RunTestAction;
 use crate::jar_build::RunTestOptions;
 use crate::jar_build::engine::CompiledProjection;
@@ -27,13 +29,11 @@ pub(super) fn invoke_stage(
 ) -> Result<(CliOutput, Option<PathBuf>)> {
     let key = target.key;
     cancellation.bail_if_cancelled()?;
-    let mut native = |operation: ProjectionOperation<'_>, output_name: Option<&str>| match compiled
-        .as_deref_mut()
-    {
+    let mut native = |operation: ProjectionOperation<'_>| match compiled.as_deref_mut() {
         Some(compiled) => compiled.invoke(operation),
         None => target
             .native(ctx, cancellation)?
-            .invoke(operation, output_name, cancellation),
+            .invoke(operation, cancellation),
     };
     match stage {
         Stage::Check => {
@@ -52,42 +52,32 @@ pub(super) fn invoke_stage(
             ))
         }
         Stage::Headless => {
-            native(
-                ProjectionOperation::Run(
-                    RunKind::GameTestServer,
-                    &RunOptions {
-                        game_test_filter: Some(ctx.filter.clone()),
-                        ..Default::default()
-                    },
-                ),
-                None,
-            )?;
+            native(ProjectionOperation::Run(&RunRequest::new(
+                RunAction::GameTestServer(GameTestServerOptions {
+                    game_test_filter: Some(ctx.filter.clone()),
+                    ..Default::default()
+                }),
+            )))?;
             Ok((CliOutput::facet("GameTest server passed"), None))
         }
         Stage::Junit => {
             let filter = ctx.junit_filter.clone();
-            native(
-                ProjectionOperation::Test(&RunTestOptions {
-                    authority: ctx.junit_authority(cancellation)?,
-                    executable: ctx.homes.executable().clone(),
-                    action: RunTestAction::Run,
-                    filter,
-                    ..Default::default()
-                }),
-                None,
-            )?;
+            native(ProjectionOperation::Test(&RunTestOptions {
+                authority: ctx.junit_authority(cancellation)?,
+                executable: ctx.homes.executable().clone(),
+                action: RunTestAction::Run,
+                filter,
+                ..Default::default()
+            }))?;
             Ok((CliOutput::facet("JUnit passed"), None))
         }
         Stage::Compile if ctx.output_name.is_some() => {
-            native(
-                ProjectionOperation::Test(&RunTestOptions {
-                    authority: ctx.junit_authority(cancellation)?,
-                    executable: ctx.homes.executable().clone(),
-                    action: RunTestAction::Compile,
-                    ..Default::default()
-                }),
-                None,
-            )?;
+            native(ProjectionOperation::Test(&RunTestOptions {
+                authority: ctx.junit_authority(cancellation)?,
+                executable: ctx.homes.executable().clone(),
+                action: RunTestAction::Compile,
+                ..Default::default()
+            }))?;
             Ok((CliOutput::facet("Compilation passed"), None))
         }
         Stage::Jar if ctx.output_name.is_some() => {
@@ -96,7 +86,10 @@ pub(super) fn invoke_stage(
                 .as_ref()
                 .ok_or_else(|| eyre::eyre!("missing candidate JAR name"))?;
             fs::create_dir_all(project.join("build/libs"))?;
-            native(ProjectionOperation::Build, Some(name))?;
+            native(ProjectionOperation::Build {
+                mode: BuildMode::Build,
+                output_name: Some(name),
+            })?;
             let artifact = project.join("build/libs").join(name);
             ensure!(
                 artifact.is_file(),

@@ -3,7 +3,6 @@
 //! Reads test classpath pins directly from each projection's unified schema-4
 //! `sfm-toolchain.lock.json` and verifies them against the shared Maven cache.
 
-use super::BuildOptions;
 use super::BuildPlan;
 use super::MavenCoordinate;
 use super::maven_cache_path_for;
@@ -308,20 +307,21 @@ fn collect_test_coordinates(lock: &ArtifactLockfileV3) -> eyre::Result<Vec<Strin
 }
 
 pub(in crate::jar_build::engine) fn enforce_selected(
-    options: &BuildOptions,
+    selection: &jar_build::BuildSelection,
+    cache_root: Option<&Path>,
     cancel: &CancellationToken,
 ) -> eyre::Result<Option<Arc<JunitAuthority>>> {
     let jar_build::BuildSelection::Projection {
         repo_root,
         projections,
-    } = &options.selection
+    } = selection
     else {
         return Ok(None);
     };
     JunitAuthority::capture(
         repo_root.as_path(),
         projections.iter().map(ProjectionName::as_str),
-        options.cache_root.as_deref(),
+        cache_root,
         cancel,
     )
 }

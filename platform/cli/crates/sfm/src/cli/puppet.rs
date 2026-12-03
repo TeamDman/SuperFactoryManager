@@ -4,7 +4,6 @@ use crate::cli::jar::JarBuildOptionsArgs;
 use crate::cli::puppet_artifacts::PuppetArtifactsArgs;
 use crate::cli::puppet_matrix::PuppetMatrixArgs;
 use crate::cli::run::invoke_game_puppet;
-use crate::jar_build::BuildMode;
 use crate::jar_build::SourceCatalogAction;
 use crate::jar_build::SourceCatalogCategory;
 use crate::jar_build::SourceCatalogCommand;
@@ -102,16 +101,8 @@ impl PuppetArgs {
         let app_home = homes.app_home();
         match self.command {
             PuppetCommand::Run(args) => invoke_game_puppet(
-                || {
-                    Ok(args
-                        .options
-                        .into_options(BuildMode::Build, app_home, invocation_dir)?
-                        .with_environment(
-                            homes.host(),
-                            homes.java_trust(),
-                            homes.available_cache_home(),
-                        ))
-                },
+                || args.options.into_project_request(app_home, invocation_dir),
+                homes.build_context(),
                 &args.puppet,
                 args.game_test,
                 args.width,
@@ -125,32 +116,28 @@ impl PuppetArgs {
                 invocation_dir,
             ),
             PuppetCommand::List(args) => SourceCatalogCommand::new(
-                args.options
-                    .into_options(BuildMode::Plan, app_home, invocation_dir)?
-                    .with_environment(
-                        homes.host(),
-                        homes.java_trust(),
-                        homes.available_cache_home(),
-                    ),
-                SourceCatalogQuery {
-                    category: SourceCatalogCategory::Puppet,
-                    action: SourceCatalogAction::List,
-                },
+                args.options.into_catalog_request(
+                    SourceCatalogQuery {
+                        category: SourceCatalogCategory::Puppet,
+                        action: SourceCatalogAction::List,
+                    },
+                    app_home,
+                    invocation_dir,
+                )?,
+                homes.build_context(),
                 cancellation_token,
             )
             .invoke(&mut io::stdout()),
             PuppetCommand::Show(args) => SourceCatalogCommand::new(
-                args.options
-                    .into_options(BuildMode::Plan, app_home, invocation_dir)?
-                    .with_environment(
-                        homes.host(),
-                        homes.java_trust(),
-                        homes.available_cache_home(),
-                    ),
-                SourceCatalogQuery {
-                    category: SourceCatalogCategory::Puppet,
-                    action: SourceCatalogAction::Show { id: args.id },
-                },
+                args.options.into_catalog_request(
+                    SourceCatalogQuery {
+                        category: SourceCatalogCategory::Puppet,
+                        action: SourceCatalogAction::Show { id: args.id },
+                    },
+                    app_home,
+                    invocation_dir,
+                )?,
+                homes.build_context(),
                 cancellation_token,
             )
             .invoke(&mut io::stdout()),

@@ -1,13 +1,11 @@
 use crate::cancellation::CancellationToken;
 use crate::cli::InvocationHomes;
 use crate::cli::jar::JarBuildOptionsArgs;
-use crate::jar_build::BuildMode;
-use crate::jar_build::BuildOptions;
 use crate::jar_build::ClientPuppetKeepOpen;
+use crate::jar_build::ClientPuppetOptions;
+use crate::jar_build::RunAction;
 use crate::jar_build::RunCommand;
-use crate::jar_build::RunKind;
-use crate::jar_build::RunOptions;
-use crate::paths::AppHome;
+use crate::jar_build::RunRequest;
 use crate::paths::InvocationDirectory;
 use facet::Facet;
 use figue as args;
@@ -35,15 +33,6 @@ pub struct RunClientPuppetArgs {
 }
 
 impl RunClientPuppetArgs {
-    pub(crate) fn into_options(
-        self,
-        mode: BuildMode,
-        app_home: &AppHome,
-        invocation_dir: &Path,
-    ) -> eyre::Result<BuildOptions> {
-        self.options.into_options(mode, app_home, invocation_dir)
-    }
-
     /// # Errors
     ///
     /// Returns an error if planning, building, launching, or game-test validation fails.
@@ -62,21 +51,15 @@ impl RunClientPuppetArgs {
             .map(|path| directory.resolve(path))
             .transpose()?;
         let client_puppet_keep_open = ClientPuppetKeepOpen::from_cli(self.keep_open.clone())?;
-        RunCommand::with_run_options(
-            self.into_options(BuildMode::Build, app_home, invocation_dir)?
-                .with_environment(
-                    homes.host(),
-                    homes.java_trust(),
-                    homes.available_cache_home(),
-                ),
-            RunKind::ClientPuppet,
-            RunOptions {
+        RunCommand::new(
+            self.options
+                .into_project_request(app_home, invocation_dir)?,
+            RunRequest::new(RunAction::ClientPuppet(ClientPuppetOptions {
                 control_cli_source_root,
                 game_test_filter: filter,
-                game_test_bisect: None,
                 client_puppet_keep_open,
-                ..RunOptions::default()
-            },
+            })),
+            homes.build_context(),
             cancellation_token,
         )
         .invoke()

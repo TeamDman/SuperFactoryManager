@@ -21,7 +21,6 @@ use super::super::game_test::game_test_results::extract_required_gametest_pass_c
 use super::super::game_test::game_test_results::extract_running_gametest_count;
 use super::super::game_test::game_test_world::clean_gametest_server_world;
 use super::super::game_test::game_test_world::prepare_gametest_loader_config;
-use super::super::junit::junit_runner::execute_junit_tests;
 use super::super::minecraft_assets::prepare_assets::prepare_minecraft_assets;
 use super::super::process::launch_process::run_launch_command;
 use super::forge_run_config::read_forge_run_config;
@@ -38,13 +37,12 @@ use super::runtime_classpath::run_lockfile_cache_artifact_paths;
 use super::runtime_classpath::run_mcp_mappings;
 use super::runtime_classpath::run_source_roots;
 use super::runtime_classpath::write_classpath_file;
-use super::runtime_dependencies::is_solo_client_like_launch;
 use super::runtime_jars::ensure_run_refmap_remapping_file;
 use crate::artifact_lock::ArtifactLock;
 use crate::cancellation::CancellationToken;
+use crate::jar_build::RunAction;
 use crate::jar_build::RunKind;
-use crate::jar_build::RunOptions;
-use crate::jar_build::RunTestOptions;
+use crate::jar_build::RunRequest;
 use crate::jar_build::build_snapshot_receipt::BuildSnapshotReceipt;
 use crate::jar_build::build_snapshot_receipt::ensure_owned_directory;
 use crate::jar_build::engine::BuildPlan;
@@ -91,7 +89,7 @@ pub(in crate::jar_build::engine) const fn run_max_launch_attempts(kind: RunKind)
     fields(
         branch = %plan.target_label(),
         mc = %plan.minecraft_version,
-        kind = kind.command_name(),
+        kind = request.action.kind().command_name(),
         loader = ?plan.loader_toolchain.kind,
         dry_run,
     )
@@ -99,8 +97,7 @@ pub(in crate::jar_build::engine) const fn run_max_launch_attempts(kind: RunKind)
 pub(in crate::jar_build::engine) fn execute_run(
     plan: &BuildPlan,
     snapshot: &BuildSnapshotReceipt,
-    kind: RunKind,
-    run_options: &RunOptions,
+    request: &RunRequest,
     dry_run: bool,
     cancellation_token: &CancellationToken,
     build_cache_lock: &mut Option<ArtifactLock>,
@@ -109,28 +106,12 @@ pub(in crate::jar_build::engine) fn execute_run(
         ensure_projection_client_plan(plan)?;
     }
     cancellation_token.bail_if_cancelled()?;
-    if matches!(kind, RunKind::Test) {
-        execute_junit_tests(
-            plan,
-            dry_run,
-            &RunTestOptions::default(),
-            cancellation_token,
-        )?;
-        return Ok((!dry_run).then(|| {
-            plan.cache_dir
-                .join("run")
-                .join(kind.command_name())
-                .join("console.log")
-        }));
-    }
-
     let context = ExecutionContext::new(plan, cancellation_token.clone())?;
     let mut owned_log = None;
     launch_run_with_context(
         &context,
         snapshot,
-        kind,
-        run_options,
+        request,
         dry_run,
         RunLaunchState {
             build_cache_lock,
@@ -145,12 +126,11 @@ pub(in crate::jar_build::engine) fn execute_run(
 pub(in crate::jar_build::engine) fn execute_run_with_context(
     context: &ExecutionContext<'_>,
     snapshot: &BuildSnapshotReceipt,
-    kind: RunKind,
-    run_options: &RunOptions,
+    request: &RunRequest,
     dry_run: bool,
     state: RunLaunchState<'_>,
 ) -> eyre::Result<()> {
-    launch_run_with_context(context, snapshot, kind, run_options, dry_run, state, false)
+    launch_run_with_context(context, snapshot, request, dry_run, state, false)
 }
 
 #[expect(
@@ -160,12 +140,13 @@ pub(in crate::jar_build::engine) fn execute_run_with_context(
 fn launch_run_with_context(
     context: &ExecutionContext<'_>,
     snapshot: &BuildSnapshotReceipt,
-    kind: RunKind,
-    run_options: &RunOptions,
+    request: &RunRequest,
     dry_run: bool,
     state: RunLaunchState<'_>,
     projection_plan_checked: bool,
 ) -> eyre::Result<()> {
+    let kind = request.action.kind();
+    let tooling = request.action.tooling();
     let RunLaunchState {
         build_cache_lock,
         owned_console_log,
@@ -173,13 +154,15 @@ fn launch_run_with_context(
     } = state;
     *owned_console_log = None;
     eyre::ensure!(
-        run_options.diagnostic_launch_gate.is_none()
+        request.launch.diagnostic_launch_gate.is_none()
             || (matches!(kind, RunKind::ClientSmoke) && !dry_run),
         "diagnostic launch gate requires a live client smoke run"
     );
     let run_started = Instant::now();
     let plan = context.plan;
-    if matches!(kind, RunKind::GameTestPreview) && run_options.inspection_workspace.is_some() {
+    if matches!(kind, RunKind::GameTestPreview)
+        && tooling.is_some_and(|tooling| tooling.inspection_workspace.is_some())
+    {
         let supported = matches!(&plan.identity, BuildProjectIdentity::Catalog { project, .. }
             if project.receipt().environment == source_projection::projection_environment::ProjectionEnvironment::Dev
             && (project.has_feature("dev_119") || project.has_feature("inspection_workspace"))
@@ -244,20 +227,20 @@ fn launch_run_with_context(
     );
 
     retain_launch_preparation_lock(context, build_cache_lock)?;
-    let roots = runtime_snapshot_roots(snapshot, kind, run_options);
+    let roots = runtime_snapshot_roots(snapshot, &request.action);
     #[cfg(windows)]
     let shared_session = if uses_shared_runtime_roots(
         &plan.loader_toolchain.kind,
         kind,
-        run_options.client_hotswap_port,
+        request.action.hotswap_port(),
     ) {
         RuntimeSession::prepare_shared(
             snapshot,
             kind.command_name(),
             &roots,
-            run_options.client_hotswap_port,
-            run_options.runtime_slot,
-            run_options.share_runtime,
+            request.action.hotswap_port(),
+            request.launch.runtime_slot,
+            request.launch.share_runtime,
             &context.cancellation_token,
         )?
     } else {
@@ -275,9 +258,9 @@ fn launch_run_with_context(
             snapshot,
             kind.command_name(),
             &roots,
-            run_options.client_hotswap_port,
-            run_options.runtime_slot,
-            run_options.share_runtime,
+            request.action.hotswap_port(),
+            request.launch.runtime_slot,
+            request.launch.share_runtime,
         )?
     };
     #[cfg(not(windows))]
@@ -285,14 +268,15 @@ fn launch_run_with_context(
         snapshot,
         kind.command_name(),
         &roots,
-        run_options.client_hotswap_port,
-        run_options.runtime_slot,
-        run_options.share_runtime,
+        request.action.hotswap_port(),
+        request.launch.runtime_slot,
+        request.launch.share_runtime,
     )?;
     let run_state_dir = session.receipt.state_dir();
     // A headless GameTest must not inherit a slot's mutable server world or
     // server.properties. Its private session has a fresh, flat test world.
-    let private_game_test = !run_options.share_runtime && matches!(kind, RunKind::GameTestServer);
+    let private_game_test =
+        !request.launch.share_runtime && matches!(kind, RunKind::GameTestServer);
     let working_dir = if private_game_test {
         session.receipt.session_dir.join(kind.working_dir_name())
     } else {
@@ -312,7 +296,7 @@ fn launch_run_with_context(
             plan.minecraft_version.as_str(),
         )?;
     }
-    if !run_options.share_runtime
+    if !request.launch.share_runtime
         && matches!(kind, RunKind::ClientPuppet | RunKind::GameTestPreview)
     {
         clean_client_automation_world(&plan.minecraft_dir, &working_dir, kind)?;
@@ -342,15 +326,14 @@ fn launch_run_with_context(
     let automation_options_path = prepare_client_automation_options(
         &plan.minecraft_dir,
         &working_dir,
-        kind,
-        run_options,
+        &request.action,
         runtime_owns_capture_options,
     )?;
     let mut game_puppet_control_cli = prepare_game_puppet_control_cli(
         &plan.host,
         plan.repository_root(),
         kind,
-        run_options.control_cli_source_root.as_deref(),
+        request.action.control_cli_source_root(),
         dry_run,
         &context.cancellation_token,
     )?;
@@ -375,7 +358,7 @@ fn launch_run_with_context(
     .with_build_environment(&plan.host, &plan.java_trust);
     let mut modules = resolve_forge_userdev_modules(context, &resolver)?;
     context.bail_if_cancelled()?;
-    let mut launch_classpath = resolve_run_classpath(context, &resolver, kind, run_options)?;
+    let mut launch_classpath = resolve_run_classpath(context, &resolver, &request.action)?;
     context.bail_if_cancelled()?;
     tracing::info!(target: ENGINE_TRACE_TARGET,
         phase = "warm_run_classpath_resolution",
@@ -519,10 +502,10 @@ fn launch_run_with_context(
             kind.game_test_max_program_run_millis().to_string(),
         );
     }
-    apply_game_test_filter_property(&mut properties, kind, run_options);
-    apply_game_puppet_filter_property(&mut properties, kind, run_options);
-    apply_game_puppet_game_test_property(&mut properties, kind, run_options);
-    apply_game_puppet_viewport_selection_property(&mut properties, kind, run_options);
+    apply_game_test_filter_property(&mut properties, &request.action);
+    apply_game_puppet_filter_property(&mut properties, &request.action);
+    apply_game_puppet_game_test_property(&mut properties, &request.action);
+    apply_game_puppet_viewport_selection_property(&mut properties, &request.action);
     apply_game_puppet_control_cli_property(&mut properties, kind, game_puppet_control_cli.as_ref());
     if let Some(seconds) = plan.host.value("SFM_CONTAINER_SESSION_SECONDS") {
         eyre::ensure!(
@@ -551,8 +534,10 @@ fn launch_run_with_context(
         .is_catalog_owned()
         .then(|| plan.target_label());
     apply_client_projection_key_property(&mut properties, kind, projection_key.as_deref());
-    apply_client_title_screen_property(&mut properties, kind, run_options);
-    if matches!(kind, RunKind::Client) || run_options.inspection_workspace.is_some() {
+    apply_client_title_screen_property(&mut properties, &request.action);
+    if matches!(kind, RunKind::Client)
+        || tooling.is_some_and(|tooling| tooling.inspection_workspace.is_some())
+    {
         let executable = plan
             .host
             .sfm_executable
@@ -560,13 +545,13 @@ fn launch_run_with_context(
             .to_string_lossy()
             .into_owned();
         properties.insert("sfm.inspection.executable".into(), executable.clone());
-        if let Some(path) = &run_options.inspection_javap {
+        if let Some(path) = tooling.and_then(|tooling| tooling.inspection_javap.as_ref()) {
             properties.insert(
                 "sfm.inspection.javap".into(),
                 path.to_string_lossy().into_owned(),
             );
         }
-        if let Some(path) = &run_options.inspection_workspace {
+        if let Some(path) = tooling.and_then(|tooling| tooling.inspection_workspace.as_ref()) {
             let property = if matches!(kind, RunKind::GameTestPreview) {
                 "sfm.inspection.puppetYieldWorkspace"
             } else {
@@ -576,8 +561,8 @@ fn launch_run_with_context(
             properties.insert("sfm.syntax.workerExecutable".into(), executable);
         }
     }
-    apply_client_automation_timing_properties(&mut properties, kind, run_options);
-    let launch_timeout = kind.launch_timeout(run_options);
+    apply_client_automation_timing_properties(&mut properties, &request.action);
+    let launch_timeout = request.action.launch_timeout();
 
     let mut jvm_args = properties
         .into_iter()
@@ -600,7 +585,7 @@ fn launch_run_with_context(
         "-XX:+AllowEnhancedClassRedefinition".to_string(),
         "-XX:+AllowRedefinitionToAddDeleteMethods".to_string(),
     ]);
-    if let Some(heap) = run_options.java_max_heap_mib {
+    if let Some(heap) = request.launch.java_max_heap_mib {
         jvm_args.push(heap.argument());
         tracing::info!(target: ENGINE_TRACE_TARGET,
             heap_mib = heap.mib(),
@@ -608,7 +593,7 @@ fn launch_run_with_context(
         );
     }
     if matches!(kind, RunKind::Client | RunKind::GameTestPreview)
-        && let Some(port) = run_options.client_hotswap_port
+        && let Some(port) = request.action.hotswap_port()
     {
         jvm_args.push(format!(
             "-agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=127.0.0.1:{port}"
@@ -622,7 +607,7 @@ fn launch_run_with_context(
         .map(|arg| replace_placeholders(arg, &replacements))
         .collect::<Vec<_>>();
     program_args.extend(kind_extra_program_args(plan, kind)?);
-    program_args.extend(preview_program_args(kind, run_options));
+    program_args.extend(preview_program_args(&request.action));
     if !matches!(kind, RunKind::Data) {
         program_args.extend(["--mixin.config".to_string(), "sfm.mixins.json".to_string()]);
     }
@@ -787,17 +772,17 @@ fn launch_run_with_context(
         elapsed_ms = run_started.elapsed().as_millis(),
         "warm_run_stage"
     );
-    release_launch_preparation_lock(kind, run_options, build_cache_lock);
+    release_launch_preparation_lock(kind, build_cache_lock);
     let launch_started = Instant::now();
     let max_launch_attempts = run_max_launch_attempts(kind);
     let mut launch_output = None;
     for attempt in 1..=max_launch_attempts {
         context.bail_if_cancelled()?;
-        if !run_options.share_runtime && matches!(kind, RunKind::GameTestServer) {
+        if !request.launch.share_runtime && matches!(kind, RunKind::GameTestServer) {
             clean_gametest_server_world(&session.receipt.session_dir, &working_dir)?;
             tracing::info!(target: ENGINE_TRACE_TARGET, "Game-test server attempt {attempt}/{max_launch_attempts}");
         }
-        if !run_options.share_runtime
+        if !request.launch.share_runtime
             && matches!(kind, RunKind::ClientPuppet | RunKind::GameTestPreview)
         {
             clean_client_automation_world(&plan.minecraft_dir, &working_dir, kind)?;
@@ -811,7 +796,7 @@ fn launch_run_with_context(
             &launch_log,
             RunLaunchPolicy {
                 timeout: launch_timeout,
-                diagnostic_launch_gate: run_options.diagnostic_launch_gate.as_deref(),
+                diagnostic_launch_gate: request.launch.diagnostic_launch_gate.as_deref(),
             },
         )
         .wrap_err_with(|| {
@@ -951,16 +936,16 @@ fn launch_run_with_context(
         }
         tracing::info!(target: ENGINE_TRACE_TARGET, "Validated client puppet completed {pass_count} required game tests.");
     }
-    if matches!(kind, RunKind::GameTestPreview) {
+    if let RunAction::GameTestPreview(preview) = &request.action {
         validate_game_puppet_completion(
             &launch_output.combined,
             &launch_log,
-            run_options.game_puppet_keep_open,
+            preview.game_puppet_keep_open,
         )?;
         let manifest = publish_game_puppet_preview_artifacts(
             plan,
             &working_dir,
-            run_options,
+            preview,
             &launch_output.combined,
         )?;
         tracing::info!(target: ENGINE_TRACE_TARGET,
@@ -1069,12 +1054,11 @@ mod successful_session_retirement_tests {
 
 fn runtime_snapshot_roots(
     snapshot: &BuildSnapshotReceipt,
-    kind: RunKind,
-    run_options: &RunOptions,
+    action: &RunAction,
 ) -> Vec<&'static str> {
     let mut roots = vec!["staged-resources", "classes"];
-    if !is_solo_client_like_launch(kind, run_options) {
-        roots.extend(match kind.optional_source_set() {
+    if !action.is_solo() {
+        roots.extend(match action.kind().optional_source_set() {
             "gametest" => ["gametest/resources", "gametest/classes"],
             "datagen" => ["datagen/resources", "datagen/classes"],
             _ => ["test/resources", "test/classes"],

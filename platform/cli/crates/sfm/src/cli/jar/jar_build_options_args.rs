@@ -1,10 +1,15 @@
-use crate::jar_build::BuildMode;
-use crate::jar_build::BuildOptions;
+use crate::jar_build::ArtifactResolutionOptions;
+use crate::jar_build::BuildCacheOptions;
+use crate::jar_build::BuildExecutionOptions;
 use crate::jar_build::BuildSelection;
 use crate::jar_build::ErrorAction;
-use crate::jar_build::JavaTrustConfig;
-use crate::jar_build::MinecraftToolchainEnvironment;
 use crate::jar_build::Parallelism;
+use crate::jar_build::ProjectBuildOptions;
+use crate::jar_build::ProjectBuildRequest;
+use crate::jar_build::ProjectTargets;
+use crate::jar_build::SourceCatalogQuery;
+use crate::jar_build::SourceCatalogRequest;
+use crate::jar_build::TargetBatchOptions;
 use crate::paths::AppHome;
 use crate::paths::InvocationDirectory;
 use crate::source_projection::ProjectionName;
@@ -83,22 +88,28 @@ pub struct JarBuildOptionsArgs {
 }
 
 impl JarBuildOptionsArgs {
-    pub(crate) fn into_options(
+    pub(crate) fn into_project_request(
         self,
-        mode: BuildMode,
         app_home: &AppHome,
         invocation_dir: &Path,
-    ) -> eyre::Result<BuildOptions> {
+    ) -> eyre::Result<ProjectBuildRequest> {
         let parallelism = Parallelism::from_cli(self.parallel)?;
         let (repo_root, projections) = self.projection_targets(invocation_dir, app_home)?;
-        self.build_options(
-            mode,
-            app_home,
-            invocation_dir,
-            repo_root,
-            projections,
-            parallelism,
-        )
+        self.project_request(invocation_dir, repo_root, projections, parallelism)
+    }
+
+    pub(crate) fn into_catalog_request(
+        self,
+        query: SourceCatalogQuery,
+        app_home: &AppHome,
+        invocation_dir: &Path,
+    ) -> eyre::Result<SourceCatalogRequest> {
+        // Catalog commands share the CLI flags and their path validation.
+        let project = self.into_project_request(app_home, invocation_dir)?;
+        Ok(SourceCatalogRequest {
+            targets: project.targets,
+            query,
+        })
     }
 
     pub(crate) fn projection_targets(
@@ -123,67 +134,62 @@ impl JarBuildOptionsArgs {
         Ok((repo_root, projections))
     }
 
-    pub(crate) fn into_options_for_projections(
+    pub(crate) fn into_project_request_for_projections(
         self,
-        mode: BuildMode,
-        app_home: &AppHome,
         invocation_dir: &Path,
         repo_root: SfmRepoPath,
         projections: Vec<ProjectionName>,
-    ) -> eyre::Result<BuildOptions> {
+    ) -> eyre::Result<ProjectBuildRequest> {
         let parallelism = Parallelism::from_cli(self.parallel)?;
-        self.build_options(
-            mode,
-            app_home,
-            invocation_dir,
-            repo_root,
-            projections,
-            parallelism,
-        )
+        self.project_request(invocation_dir, repo_root, projections, parallelism)
     }
 
-    fn build_options(
+    fn project_request(
         self,
-        mode: BuildMode,
-        app_home: &AppHome,
         invocation_dir: &Path,
         repo_root: SfmRepoPath,
         projections: Vec<ProjectionName>,
         parallelism: Parallelism,
-    ) -> eyre::Result<BuildOptions> {
+    ) -> eyre::Result<ProjectBuildRequest> {
         let directory = InvocationDirectory::new(invocation_dir)?;
-        Ok(BuildOptions {
-            host: MinecraftToolchainEnvironment::default(),
-            java_trust: JavaTrustConfig::default(),
-            app_home: app_home.clone(),
-            cache_home: None,
-            selection: BuildSelection::Projection {
-                repo_root,
-                projections,
+        Ok(ProjectBuildRequest {
+            targets: ProjectTargets {
+                selection: BuildSelection::Projection {
+                    repo_root,
+                    projections,
+                },
+                skip_source_checks: self.skip_source_checks,
+                plan_json: self
+                    .plan_json
+                    .as_deref()
+                    .map(|path| directory.resolve(path))
+                    .transpose()?,
+                batch: TargetBatchOptions {
+                    error_action: self.error_action,
+                    parallelism,
+                },
             },
-            cache_root: self.cache_root,
-            refresh: self.refresh,
-            skip_source_checks: self.skip_source_checks,
-            explain_rebuild: self.explain_rebuild,
-            plan_json: self
-                .plan_json
-                .as_deref()
-                .map(|path| directory.resolve(path))
-                .transpose()?,
-            output_name: None,
-            java_home: self.java_home,
-            dry_run: self.dry_run,
-            allow_local_artifact_cache: self.allow_local_artifact_cache,
-            artifact_sources: self
-                .artifact_sources
-                .iter()
-                .map(|path| directory.resolve(path))
-                .collect::<eyre::Result<Vec<_>>>()?,
-            require_portable_artifacts: self.require_portable_artifacts,
-            error_action: self.error_action,
-            parallelism,
-            wait_for_build_lock: self.wait_for_build_lock,
-            mode,
+            build: ProjectBuildOptions {
+                cache: BuildCacheOptions {
+                    root: self.cache_root,
+                    refresh: self.refresh,
+                },
+                artifacts: ArtifactResolutionOptions {
+                    allow_local_artifact_cache: self.allow_local_artifact_cache,
+                    artifact_sources: self
+                        .artifact_sources
+                        .iter()
+                        .map(|path| directory.resolve(path))
+                        .collect::<eyre::Result<Vec<_>>>()?,
+                    require_portable_artifacts: self.require_portable_artifacts,
+                },
+                execution: BuildExecutionOptions {
+                    explain_rebuild: self.explain_rebuild,
+                    dry_run: self.dry_run,
+                    wait_for_build_lock: self.wait_for_build_lock,
+                },
+                java_home: self.java_home,
+            },
         })
     }
 }
@@ -220,19 +226,19 @@ mod tests {
             parallel: None,
             wait_for_build_lock: false,
         }
-        .into_options(BuildMode::Build, &app_home, invocation_dir)?;
+        .into_project_request(&app_home, invocation_dir)?;
         assert_eq!(
-            options.plan_json,
+            options.targets.plan_json,
             Some(invocation_dir.join("reports/plan.json"))
         );
         assert_eq!(
-            options.artifact_sources,
+            options.build.artifacts.artifact_sources,
             [invocation_dir.join("local-maven")]
         );
         let BuildSelection::Projection {
             repo_root,
             projections,
-        } = options.selection
+        } = options.targets.selection
         else {
             panic!("expected projection build options");
         };

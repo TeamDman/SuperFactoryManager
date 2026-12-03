@@ -1,7 +1,3 @@
-use super::GamePuppetKeepOpen;
-use super::RunOptions;
-use std::time::Duration;
-
 #[derive(Clone, Copy, Debug)]
 pub enum RunKind {
     Client,
@@ -105,40 +101,4 @@ impl RunKind {
             _ => None,
         }
     }
-
-    pub(super) fn launch_timeout(self, run_options: &RunOptions) -> Option<Duration> {
-        match self {
-            Self::ClientSmoke => Some(Duration::from_mins(2)),
-            Self::ClientPuppet => client_puppet_launch_timeout(run_options),
-            Self::GameTestPreview => game_puppet_launch_timeout(run_options),
-            _ => None,
-        }
-    }
-}
-
-pub(super) fn game_puppet_launch_timeout(run_options: &RunOptions) -> Option<Duration> {
-    if matches!(
-        run_options.game_puppet_keep_open,
-        GamePuppetKeepOpen::Forever
-    ) {
-        return None;
-    }
-    let keep_open_seconds = run_options
-        .game_puppet_keep_open
-        .countdown_seconds()
-        .unwrap_or_default();
-    Some(
-        Duration::from_mins(15)
-            .checked_add(Duration::from_secs(keep_open_seconds))
-            .unwrap_or(Duration::MAX),
-    )
-}
-
-fn client_puppet_launch_timeout(run_options: &RunOptions) -> Option<Duration> {
-    let keep_open_seconds = run_options.client_puppet_keep_open.countdown_seconds()?;
-    Some(
-        Duration::from_mins(15)
-            .checked_add(Duration::from_secs(keep_open_seconds))
-            .unwrap_or(Duration::MAX),
-    )
 }

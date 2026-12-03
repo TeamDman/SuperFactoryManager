@@ -1,5 +1,6 @@
 use super::invocation_executable::InvocationExecutable;
 use crate::curseforge::CurseforgeDiscovery;
+use crate::jar_build::InvocationContext;
 use crate::jar_build::MinecraftToolchainEnvironment;
 use crate::jar_build::java_trust::JavaTrustConfig;
 use crate::paths::AppHome;
@@ -50,6 +51,15 @@ pub struct InvocationHomes {
 }
 
 impl InvocationHomes {
+    pub(crate) fn build_context(&self) -> InvocationContext {
+        InvocationContext {
+            app_home: self.app_home.clone(),
+            host: self.host.clone(),
+            java_trust: self.java_trust.clone(),
+            cache_home: self.available_cache_home().cloned(),
+        }
+    }
+
     pub(crate) fn with_available_parallelism(mut self, available: NonZeroUsize) -> Self {
         self.available_parallelism = available;
         self

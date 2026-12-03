@@ -3,7 +3,7 @@ use crate::cancellation::CancellationToken;
 use crate::cli::InvocationHomes;
 use crate::jar_build::BuildCommand;
 use crate::jar_build::BuildMode;
-use crate::jar_build::BuildOptions;
+use crate::jar_build::BuildRequest;
 use crate::paths::AppHome;
 use facet::Facet;
 use figue as args;
@@ -22,15 +22,18 @@ pub struct JarPlanArgs {
 }
 
 impl JarPlanArgs {
-    pub(crate) fn into_options(
+    pub(crate) fn into_request(
         self,
-        mode: BuildMode,
         app_home: &AppHome,
         invocation_dir: &Path,
-    ) -> eyre::Result<BuildOptions> {
-        let mut options = self.options.into_options(mode, app_home, invocation_dir)?;
-        options.output_name = self.output_name;
-        Ok(options)
+    ) -> eyre::Result<BuildRequest> {
+        Ok(BuildRequest {
+            project: self
+                .options
+                .into_project_request(app_home, invocation_dir)?,
+            mode: BuildMode::Plan,
+            output_name: self.output_name,
+        })
     }
 
     /// # Errors
@@ -42,12 +45,7 @@ impl JarPlanArgs {
         invocation_dir: &Path,
         homes: &InvocationHomes,
     ) -> eyre::Result<()> {
-        let mut options = self.into_options(BuildMode::Plan, homes.app_home(), invocation_dir)?;
-        options = options.with_environment(
-            homes.host(),
-            homes.java_trust(),
-            homes.available_cache_home(),
-        );
-        BuildCommand::new(options, cancellation_token).invoke()
+        let request = self.into_request(homes.app_home(), invocation_dir)?;
+        BuildCommand::new(request, homes.build_context(), cancellation_token).invoke()
     }
 }

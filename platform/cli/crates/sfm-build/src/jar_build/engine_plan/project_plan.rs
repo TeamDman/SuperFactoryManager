@@ -252,15 +252,15 @@ pub(in crate::jar_build::engine) fn create_plan_for_project(
             repository_count = repositories.len(),
             has_lockfile = lockfile.is_some(),
             has_materialization_lockfile = existing_lockfile.is_some(),
-            artifact_source_count = options.artifact_sources.len(),
+            artifact_source_count = options.artifacts.artifact_sources.len(),
         )
         .entered();
         let resolver = Resolver::new(
             maven_cache_dir.clone(),
             repositories.clone(),
             options.refresh,
-            options.allow_local_artifact_cache,
-            options.artifact_sources.clone(),
+            options.artifacts.allow_local_artifact_cache,
+            options.artifacts.artifact_sources.clone(),
             lockfile.clone(),
             existing_lockfile.clone(),
             cancellation_token.clone(),
@@ -568,8 +568,8 @@ pub(in crate::jar_build::engine) fn create_plan_for_project(
             java_release,
             refresh: options.refresh,
             rebuild_shared_mcp: false,
-            allow_local_artifact_cache: options.allow_local_artifact_cache,
-            artifact_sources: options.artifact_sources.clone(),
+            allow_local_artifact_cache: options.artifacts.allow_local_artifact_cache,
+            artifact_sources: options.artifacts.artifact_sources.clone(),
             properties,
             repositories,
             loader_toolchain,
@@ -606,7 +606,7 @@ pub(in crate::jar_build::engine) fn create_plan_for_project(
         let _span = tracing::debug_span!(
             target: ENGINE_TRACE_TARGET,
             "plan_finalize",
-            require_portable_artifacts = options.require_portable_artifacts,
+            require_portable_artifacts = options.artifacts.require_portable_artifacts,
             fresh_slate_portable = plan.artifact_portability.fresh_slate_portable,
         )
         .entered();
@@ -616,7 +616,7 @@ pub(in crate::jar_build::engine) fn create_plan_for_project(
                 plan.artifact_portability.non_portable_artifacts
             ));
         }
-        if options.require_portable_artifacts {
+        if options.artifacts.require_portable_artifacts {
             enforce_portable_artifacts(&plan)?;
         }
     }

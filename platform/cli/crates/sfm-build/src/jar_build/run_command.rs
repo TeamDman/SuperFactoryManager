@@ -1,37 +1,28 @@
-use super::BuildOptions;
-use super::RunKind;
-use super::RunOptions;
+use super::InvocationContext;
+use super::ProjectBuildRequest;
+use super::RunRequest;
 use crate::cancellation::CancellationToken;
 
 #[derive(Debug)]
 pub struct RunCommand {
-    options: BuildOptions,
-    kind: RunKind,
-    run_options: RunOptions,
+    options: ProjectBuildRequest,
+    request: RunRequest,
+    invocation: InvocationContext,
     cancellation_token: CancellationToken,
 }
 
 impl RunCommand {
     #[must_use]
     pub fn new(
-        options: BuildOptions,
-        kind: RunKind,
-        cancellation_token: CancellationToken,
-    ) -> Self {
-        Self::with_run_options(options, kind, RunOptions::default(), cancellation_token)
-    }
-
-    #[must_use]
-    pub fn with_run_options(
-        options: BuildOptions,
-        kind: RunKind,
-        run_options: RunOptions,
+        options: ProjectBuildRequest,
+        request: RunRequest,
+        invocation: InvocationContext,
         cancellation_token: CancellationToken,
     ) -> Self {
         Self {
             options,
-            kind,
-            run_options,
+            request,
+            invocation,
             cancellation_token,
         }
     }
@@ -42,8 +33,8 @@ impl RunCommand {
     pub fn invoke(self) -> eyre::Result<()> {
         super::engine::invoke_run(
             &self.options,
-            self.kind,
-            &self.run_options,
+            &self.invocation,
+            &self.request,
             &self.cancellation_token,
         )
     }

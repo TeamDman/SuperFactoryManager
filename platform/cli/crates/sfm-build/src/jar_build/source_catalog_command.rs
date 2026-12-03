@@ -1,14 +1,10 @@
-use super::BuildOptions;
+use super::InvocationContext;
 use super::SourceCatalogQuery;
+use super::SourceCatalogRequest;
+use super::source_catalog_target::SourceCatalogTarget;
 use crate::cancellation::CancellationToken;
 use std::io::Write;
 use std::path::PathBuf;
-
-#[derive(Debug)]
-enum SourceCatalogTarget {
-    Branch(Box<BuildOptions>),
-    GeneratedProject(PathBuf),
-}
 
 #[derive(Debug)]
 pub struct SourceCatalogCommand {
@@ -20,13 +16,16 @@ pub struct SourceCatalogCommand {
 impl SourceCatalogCommand {
     #[must_use]
     pub fn new(
-        options: BuildOptions,
-        query: SourceCatalogQuery,
+        request: SourceCatalogRequest,
+        invocation: InvocationContext,
         cancellation_token: CancellationToken,
     ) -> Self {
         Self {
-            target: SourceCatalogTarget::Branch(Box::new(options)),
-            query,
+            target: SourceCatalogTarget::Selected {
+                targets: Box::new(request.targets),
+                invocation,
+            },
+            query: request.query,
             cancellation_token,
         }
     }
@@ -49,8 +48,12 @@ impl SourceCatalogCommand {
     /// Returns an error if the selected sources cannot be catalogued or the result cannot be written.
     pub fn invoke(self, output: &mut (impl Write + Send)) -> eyre::Result<()> {
         match self.target {
-            SourceCatalogTarget::Branch(options) => super::engine::invoke_source_catalog(
-                &options,
+            SourceCatalogTarget::Selected {
+                targets,
+                invocation,
+            } => super::engine::invoke_source_catalog(
+                &targets,
+                &invocation,
                 &self.query,
                 &self.cancellation_token,
                 output,

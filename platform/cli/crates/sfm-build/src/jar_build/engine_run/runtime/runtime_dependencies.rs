@@ -2,8 +2,8 @@ use super::super::build_execution::execution_context::ExecutionContext;
 use super::super::build_execution::forge_build_holds::DependencyRemapHold;
 use crate::jar_build::ArtifactId;
 use crate::jar_build::ArtifactPurpose;
+use crate::jar_build::RunAction;
 use crate::jar_build::RunKind;
-use crate::jar_build::RunOptions;
 use crate::jar_build::engine::ENGINE_TRACE_TARGET;
 use crate::jar_build::engine::MavenCoordinate;
 use crate::jar_build::engine::copied_neogradle_dependency_output_path;
@@ -25,23 +25,13 @@ use std::path::Path;
 use std::path::PathBuf;
 use zip::ZipArchive;
 
-pub(in crate::jar_build) fn should_include_project_run_dependencies(
-    kind: RunKind,
-    run_options: &RunOptions,
-) -> bool {
-    !is_solo_client_like_launch(kind, run_options)
+pub(in crate::jar_build) fn should_include_project_run_dependencies(action: &RunAction) -> bool {
+    !action.is_solo()
 }
 
-pub(in crate::jar_build) fn should_include_plain_run_dependencies(
-    kind: RunKind,
-    run_options: &RunOptions,
-) -> bool {
-    should_include_project_run_dependencies(kind, run_options)
-        || matches!(kind, RunKind::Client | RunKind::ClientSmoke)
-}
-
-pub(super) fn is_solo_client_like_launch(kind: RunKind, run_options: &RunOptions) -> bool {
-    run_options.client_solo && matches!(kind, RunKind::Client | RunKind::ClientSmoke)
+pub(in crate::jar_build) fn should_include_plain_run_dependencies(action: &RunAction) -> bool {
+    should_include_project_run_dependencies(action)
+        || matches!(action, RunAction::Client(_) | RunAction::ClientSmoke { .. })
 }
 
 pub(super) fn resolve_run_plain_dependencies(
@@ -228,12 +218,12 @@ pub(super) fn resolve_run_deobf_dependencies(
 
 pub(super) fn resolve_neogradle_run_dependencies(
     context: &ExecutionContext<'_>,
-    kind: RunKind,
-    options: &RunOptions,
+    action: &RunAction,
 ) -> eyre::Result<(Vec<PathBuf>, Vec<PathBuf>)> {
     use toolchain_lockfile_schema::version::v3::ArtifactTreatmentV3;
-    let include_libraries = should_include_plain_run_dependencies(kind, options);
-    let include_mods = should_include_project_run_dependencies(kind, options);
+    let kind = action.kind();
+    let include_libraries = should_include_plain_run_dependencies(action);
+    let include_mods = should_include_project_run_dependencies(action);
     let _span =
         tracing::debug_span!(target: ENGINE_TRACE_TARGET, "resolve_neogradle_run_dependencies", kind = %kind.command_name())
             .entered();

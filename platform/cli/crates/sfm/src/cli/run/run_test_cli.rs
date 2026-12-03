@@ -1,7 +1,6 @@
 use crate::cancellation::CancellationToken;
 use crate::cli::InvocationHomes;
 use crate::cli::jar::JarBuildOptionsArgs;
-use crate::jar_build::BuildMode;
 use crate::jar_build::BuildSelection;
 use crate::jar_build::RunTestAction;
 use crate::jar_build::RunTestCommand as JarBuildRunTestCommand;
@@ -75,13 +74,7 @@ impl RunTestArgs {
         let action = command
             .as_ref()
             .map_or(RunTestAction::Run, RunTestCliCommand::action);
-        let options = options
-            .into_options(BuildMode::Build, app_home, invocation_dir)?
-            .with_environment(
-                homes.host(),
-                homes.java_trust(),
-                homes.available_cache_home(),
-            );
+        let options = options.into_project_request(app_home, invocation_dir)?;
         let icon_coverage = if let Some(label) = icon_coverage_run {
             eyre::ensure!(
                 command.is_none() && filter.is_none(),
@@ -97,7 +90,7 @@ impl RunTestArgs {
             let BuildSelection::Projection {
                 repo_root,
                 projections,
-            } = &options.selection
+            } = &options.targets.selection
             else {
                 eyre::bail!("icon coverage requires a catalog projection");
             };
@@ -120,6 +113,7 @@ impl RunTestArgs {
                 no_capture,
                 icon_coverage,
             },
+            homes.build_context(),
             cancellation_token,
         )
         .invoke()

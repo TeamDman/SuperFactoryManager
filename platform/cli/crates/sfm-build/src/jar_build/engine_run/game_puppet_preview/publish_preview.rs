@@ -13,7 +13,7 @@ use super::preview_names::is_safe_preview_name;
 use super::preview_names::is_safe_terminal_artifact_file_name;
 use super::preview_names::is_safe_variant_id;
 use super::preview_run_root::create_game_puppet_preview_run_root;
-use crate::jar_build::RunOptions;
+use crate::jar_build::GamePuppetPreviewOptions;
 use crate::jar_build::engine::BuildPlan;
 use crate::jar_build::engine::ENGINE_TRACE_TARGET;
 use crate::jar_build::game_puppet_preview_artifact_root;
@@ -45,7 +45,7 @@ pub(in crate::jar_build::engine) fn publish_owned_preview_console(
 pub(in crate::jar_build::engine::engine_run) fn publish_game_puppet_preview_artifacts(
     plan: &BuildPlan,
     working_dir: &Path,
-    run_options: &RunOptions,
+    preview: &GamePuppetPreviewOptions,
     launch_output: &str,
 ) -> eyre::Result<PathBuf> {
     plan.recheck_named_inputs()?;
@@ -63,10 +63,8 @@ pub(in crate::jar_build::engine::engine_run) fn publish_game_puppet_preview_arti
     };
     fs::create_dir_all(&artifact_root)
         .wrap_err_with(|| format!("Failed to create {}", artifact_root.display()))?;
-    let (_preview_run_id, preview_run_root) = create_game_puppet_preview_run_root(
-        &artifact_root,
-        run_options.game_puppet_filter.as_deref(),
-    )?;
+    let (_preview_run_id, preview_run_root) =
+        create_game_puppet_preview_run_root(&artifact_root, preview.game_puppet_filter.as_deref())?;
     let preview_run_relative_root = preview_run_root
         .strip_prefix(&artifact_root)
         .map(PathBuf::from)
@@ -275,7 +273,7 @@ pub(in crate::jar_build::engine::engine_run) fn publish_game_puppet_preview_arti
     let manifest_path = artifact_root.join("preview-manifest.json");
     let manifest = render_game_puppet_preview_manifest(
         plan,
-        run_options,
+        preview,
         &artifacts,
         &terminal_artifacts,
         &data_artifacts,

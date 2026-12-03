@@ -1,8 +1,11 @@
 use super::fixtures::TestDir;
 use super::fixtures::minimal_plan_for_paths;
-use super::fixtures::test_build_options;
+use super::fixtures::test_build_request;
+use super::fixtures::test_invocation;
 use crate::branch_targets::BranchName;
 use crate::cancellation::CancellationToken;
+use crate::jar_build::ArtifactResolutionOptions;
+use crate::jar_build::BuildRequest;
 #[cfg(any(windows, target_os = "linux"))]
 use crate::jar_build::JavaTrustConfig;
 #[cfg(any(windows, target_os = "linux"))]
@@ -361,9 +364,13 @@ fn fresh_jar_output_writer_requires_its_exact_admitted_private_path() -> eyre::R
 
 #[test]
 fn fresh_jar_output_worktree_selection_is_refused_before_planning() {
-    let mut options = test_build_options(Parallelism::Sequential);
-    options.output_name = Some("fresh.jar".to_owned());
-    let error = engine::invoke_build(&options, &CancellationToken::new()).unwrap_err();
+    let request = BuildRequest {
+        project: test_build_request(Parallelism::Sequential),
+        mode: BuildMode::Plan,
+        output_name: Some("fresh.jar".to_owned()),
+    };
+    let error =
+        engine::invoke_build(&request, &test_invocation(), &CancellationToken::new()).unwrap_err();
     assert!(
         error.to_string().contains("explicitly selected projection"),
         "{error:?}"
@@ -403,9 +410,7 @@ fn fresh_jar_output_worktree_external_cache_is_refused_before_planning() -> eyre
         mode: BuildMode::Plan,
         java_home: None,
         refresh: false,
-        allow_local_artifact_cache: false,
-        artifact_sources: Vec::new(),
-        require_portable_artifacts: false,
+        artifacts: ArtifactResolutionOptions::default(),
     };
     let identity = BuildProjectIdentity::Worktree {
         branch: BranchName::from("1.19.2"),

@@ -1,6 +1,9 @@
+use crate::jar_build::ClientPuppetOptions;
+use crate::jar_build::ClientRunOptions;
+use crate::jar_build::GameTestServerOptions;
+use crate::jar_build::RunAction;
+use crate::jar_build::RunKind;
 use crate::jar_build::engine;
-use crate::jar_build::engine::RunKind;
-use crate::jar_build::engine::RunOptions;
 use crate::jar_build::engine::apply_game_test_filter_property;
 use crate::jar_build::engine::clean_gametest_server_world;
 use crate::jar_build::engine::extract_failed_gametest_names;
@@ -12,16 +15,14 @@ use std::fs;
 
 #[test]
 fn game_test_run_filter_sets_selection_property_for_game_test_runners() {
-    let run_options = RunOptions {
+    let options = GameTestServerOptions {
         game_test_filter: Some(" wither_aggro_* ".to_string()),
         game_test_bisect: None,
-        ..RunOptions::default()
     };
     let mut server_properties = BTreeMap::new();
     apply_game_test_filter_property(
         &mut server_properties,
-        RunKind::GameTestServer,
-        &run_options,
+        &RunAction::GameTestServer(options.clone()),
     );
     assert_eq!(
         server_properties
@@ -31,7 +32,13 @@ fn game_test_run_filter_sets_selection_property_for_game_test_runners() {
     );
 
     let mut puppet_properties = BTreeMap::new();
-    apply_game_test_filter_property(&mut puppet_properties, RunKind::ClientPuppet, &run_options);
+    apply_game_test_filter_property(
+        &mut puppet_properties,
+        &RunAction::ClientPuppet(ClientPuppetOptions {
+            game_test_filter: options.game_test_filter,
+            ..Default::default()
+        }),
+    );
     assert_eq!(
         puppet_properties
             .get("sfm.gametestSelection")
@@ -40,18 +47,19 @@ fn game_test_run_filter_sets_selection_property_for_game_test_runners() {
     );
 
     let mut client_properties = BTreeMap::new();
-    apply_game_test_filter_property(&mut client_properties, RunKind::Client, &run_options);
+    apply_game_test_filter_property(
+        &mut client_properties,
+        &RunAction::Client(ClientRunOptions::default()),
+    );
     assert!(!client_properties.contains_key("sfm.gametestSelection"));
 
     let mut blank_properties = BTreeMap::new();
     apply_game_test_filter_property(
         &mut blank_properties,
-        RunKind::GameTestServer,
-        &RunOptions {
+        &RunAction::GameTestServer(GameTestServerOptions {
             game_test_filter: Some("  ".to_string()),
             game_test_bisect: None,
-            ..RunOptions::default()
-        },
+        }),
     );
     assert!(!blank_properties.contains_key("sfm.gametestSelection"));
 }

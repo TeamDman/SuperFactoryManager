@@ -1,5 +1,6 @@
 use super::named_source_output_report::NamedSourceOutputReport;
 use crate::cancellation::CancellationToken;
+use crate::jar_build::ArtifactResolutionOptions;
 use crate::jar_build::BuildMode;
 use crate::jar_build::SourceOutputLayout;
 use crate::jar_build::engine::NamedSourceOrigin;
@@ -79,9 +80,10 @@ pub fn invoke_named_source_outputs(
         mode: BuildMode::Build,
         java_home: Some(options.java_home.clone()),
         refresh: false,
-        allow_local_artifact_cache: false,
-        artifact_sources: Vec::new(),
-        require_portable_artifacts: true,
+        artifacts: ArtifactResolutionOptions {
+            require_portable_artifacts: true,
+            ..Default::default()
+        },
     };
     let plan = create_plan_for_project(&planning, &identity, cancellation)?;
     drop(identity);

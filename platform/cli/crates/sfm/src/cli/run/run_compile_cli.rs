@@ -1,7 +1,6 @@
 use crate::cancellation::CancellationToken;
 use crate::cli::InvocationHomes;
 use crate::cli::jar::JarBuildOptionsArgs;
-use crate::jar_build::BuildMode;
 use crate::jar_build::RunTestAction;
 use crate::jar_build::RunTestCommand as JarBuildRunTestCommand;
 use crate::jar_build::RunTestOptions;
@@ -29,12 +28,7 @@ impl RunCompileArgs {
         let app_home = homes.app_home();
         JarBuildRunTestCommand::new(
             self.options
-                .into_options(BuildMode::Build, app_home, invocation_dir)?
-                .with_environment(
-                    homes.host(),
-                    homes.java_trust(),
-                    homes.available_cache_home(),
-                ),
+                .into_project_request(app_home, invocation_dir)?,
             RunTestOptions {
                 authority: None,
                 executable: homes.executable().clone(),
@@ -43,6 +37,7 @@ impl RunCompileArgs {
                 no_capture: false,
                 icon_coverage: None,
             },
+            homes.build_context(),
             cancellation_token,
         )
         .invoke()

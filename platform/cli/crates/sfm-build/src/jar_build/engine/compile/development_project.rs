@@ -7,6 +7,7 @@ use super::named_compile_options::NamedCompileOptions;
 use super::native_planning_options::NativePlanningOptions;
 use crate::artifact_lock::ArtifactLock;
 use crate::cancellation::CancellationToken;
+use crate::jar_build::ArtifactResolutionOptions;
 use crate::jar_build::BuildMode;
 use crate::jar_build::RunKind;
 use crate::jar_build::engine::engine_mappings_compare_artifacts::write_last_plan_output;
@@ -145,9 +146,10 @@ pub fn invoke_development_project(
         mode: BuildMode::Build,
         java_home: Some(options.java_home.clone()),
         refresh: false,
-        allow_local_artifact_cache: false,
-        artifact_sources: Vec::new(),
-        require_portable_artifacts: true,
+        artifacts: ArtifactResolutionOptions {
+            require_portable_artifacts: true,
+            ..Default::default()
+        },
     };
     let mut plan = create_plan_for_project(&planning, &identity, cancellation)?;
     plan.rebuild_shared_mcp = options.rebuild_shared_mcp;

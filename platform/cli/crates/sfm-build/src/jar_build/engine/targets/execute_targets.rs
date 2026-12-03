@@ -3,8 +3,8 @@ use super::target_execution_summary::TargetExecutionSummary;
 use super::target_failure::TargetFailure;
 use crate::branch_targets::WorktreeTarget;
 use crate::cancellation::CancellationToken;
-use crate::jar_build::BuildOptions;
 use crate::jar_build::ErrorAction;
+use crate::jar_build::TargetBatchOptions;
 use crate::jar_build::engine::ENGINE_TRACE_TARGET;
 use crate::jar_build::engine::model::BuildPlan;
 use crate::paths::CacheHomeRequired;
@@ -18,13 +18,11 @@ use std::time::Instant;
 use std::time::SystemTime;
 
 pub(in crate::jar_build::engine) fn execute_targets(
-    options: &BuildOptions,
+    options: &TargetBatchOptions,
     targets: Vec<WorktreeTarget>,
     action: &'static str,
     cancellation_token: &CancellationToken,
-    execute: impl Fn(&BuildOptions, &WorktreeTarget, &CancellationToken) -> eyre::Result<BuildPlan>
-    + Send
-    + Sync,
+    execute: impl Fn(&WorktreeTarget, &CancellationToken) -> eyre::Result<BuildPlan> + Send + Sync,
 ) -> eyre::Result<TargetExecutionSummary> {
     let Some(limit) = options.parallelism.limit() else {
         return execute_targets_sequential(options, targets, cancellation_token, execute);
@@ -33,10 +31,10 @@ pub(in crate::jar_build::engine) fn execute_targets(
 }
 
 fn execute_targets_sequential(
-    options: &BuildOptions,
+    options: &TargetBatchOptions,
     targets: Vec<WorktreeTarget>,
     cancellation_token: &CancellationToken,
-    execute: impl Fn(&BuildOptions, &WorktreeTarget, &CancellationToken) -> eyre::Result<BuildPlan>,
+    execute: impl Fn(&WorktreeTarget, &CancellationToken) -> eyre::Result<BuildPlan>,
 ) -> eyre::Result<TargetExecutionSummary> {
     let mut plans = Vec::new();
     let mut failures = Vec::new();
@@ -46,7 +44,7 @@ fn execute_targets_sequential(
         cancellation_token.bail_if_cancelled()?;
         let started_at = SystemTime::now();
         let started = Instant::now();
-        let result = execute(options, &target, cancellation_token);
+        let result = execute(&target, cancellation_token);
         let report =
             TargetExecutionReport::from_result(&target, started_at, started.elapsed(), &result);
         reports.push(report);
@@ -75,14 +73,12 @@ fn execute_targets_sequential(
 }
 
 pub(in crate::jar_build::engine) fn execute_targets_parallel(
-    options: &BuildOptions,
+    options: &TargetBatchOptions,
     targets: Vec<WorktreeTarget>,
     action: &'static str,
     limit: usize,
     cancellation_token: &CancellationToken,
-    execute: impl Fn(&BuildOptions, &WorktreeTarget, &CancellationToken) -> eyre::Result<BuildPlan>
-    + Send
-    + Sync,
+    execute: impl Fn(&WorktreeTarget, &CancellationToken) -> eyre::Result<BuildPlan> + Send + Sync,
 ) -> eyre::Result<TargetExecutionSummary> {
     execute_targets_parallel_with_cancellation(
         options,
@@ -95,13 +91,11 @@ pub(in crate::jar_build::engine) fn execute_targets_parallel(
 }
 
 pub(in crate::jar_build::engine) fn execute_targets_parallel_with_cancellation(
-    options: &BuildOptions,
+    options: &TargetBatchOptions,
     targets: Vec<WorktreeTarget>,
     action: &'static str,
     limit: usize,
-    execute: impl Fn(&BuildOptions, &WorktreeTarget, &CancellationToken) -> eyre::Result<BuildPlan>
-    + Send
-    + Sync,
+    execute: impl Fn(&WorktreeTarget, &CancellationToken) -> eyre::Result<BuildPlan> + Send + Sync,
     cancellation_token: &CancellationToken,
 ) -> eyre::Result<TargetExecutionSummary> {
     execute_parallel_targets(
@@ -113,7 +107,7 @@ pub(in crate::jar_build::engine) fn execute_targets_parallel_with_cancellation(
         |target, cancellation_token| {
             let started_at = SystemTime::now();
             let started = Instant::now();
-            let result = execute(options, target, cancellation_token);
+            let result = execute(target, cancellation_token);
             let report =
                 TargetExecutionReport::from_result(target, started_at, started.elapsed(), &result);
             let failed = result.is_err();

@@ -3,8 +3,6 @@ use crate::cancellation::CancellationToken;
 use crate::dependency_inventory::DependencyInventory;
 use crate::dependency_inventory::SourceStatus;
 use crate::jar_build;
-use crate::jar_build::BuildMode;
-use crate::jar_build::ErrorAction;
 use crate::jar_build::JavaTrustConfig;
 use crate::jar_build::MinecraftToolchainEnvironment;
 use crate::jar_build::Parallelism;
@@ -566,7 +564,8 @@ fn execute_acquisition_tasks<T: Sync>(
 fn acquire_catalog_platform_sources(
     inventory: &DependencyInventory,
     provider: &toolchain_lockfile_schema::version::v3::PlatformPipelineSourceProviderV3,
-    build: &jar_build::BuildOptions,
+    build: &jar_build::ProjectBuildRequest,
+    invocation: &jar_build::InvocationContext,
     cancellation_token: &CancellationToken,
 ) -> eyre::Result<()> {
     let identity = if let Some(hash) = &provider.derived_checks.source_jar_sha256 {
@@ -579,6 +578,7 @@ fn acquire_catalog_platform_sources(
     let tree = inventory.local_path(&provider.derived_checks.tree_cache_path)?;
     jar_build::engine::invoke_catalog_platform_source_output(
         build,
+        invocation,
         &tree,
         &identity,
         cancellation_token,
@@ -624,17 +624,30 @@ fn acquire_platform_sources(
             return Ok(());
         }
     }
-    let build = platform_source_build_options(inventory, branch, projection, environment)?;
+    let build = platform_source_build_request(inventory, branch, projection, &environment)?;
+    let invocation = jar_build::InvocationContext {
+        app_home: environment.app_home.clone(),
+        host: environment.host.clone(),
+        java_trust: environment.java_trust.clone(),
+        cache_home: Some(inventory.cache_home.clone()),
+    };
     if let Some(provider) =
         provider.filter(|provider| provider.derived_checks.catalog_projection.is_some())
     {
-        acquire_catalog_platform_sources(inventory, provider, &build, cancellation_token)?;
+        acquire_catalog_platform_sources(
+            inventory,
+            provider,
+            &build,
+            &invocation,
+            cancellation_token,
+        )?;
     } else {
         SourceOutputCommand::new(
             SourceOutputOptions {
-                build,
+                project: build,
                 layout: SourceOutputLayout::Filetree,
             },
+            invocation,
             cancellation_token.clone(),
         )
         .invoke(output)?;
@@ -676,12 +689,12 @@ pub fn select_platform_source_projection<'a>(
     Ok(Some(selected_key))
 }
 
-fn platform_source_build_options(
+fn platform_source_build_request(
     inventory: &DependencyInventory,
     branch: BranchSelector,
     projection: Option<&str>,
-    environment: SourceAcquisitionEnvironment<'_>,
-) -> eyre::Result<jar_build::BuildOptions> {
+    environment: &SourceAcquisitionEnvironment<'_>,
+) -> eyre::Result<jar_build::ProjectBuildRequest> {
     let (selection, cache_root, java_home) = if let Some(projection) = projection {
         (
             jar_build::BuildSelection::Projection {
@@ -698,27 +711,21 @@ fn platform_source_build_options(
             None,
         )
     };
-    Ok(jar_build::BuildOptions {
-        app_home: environment.app_home.clone(),
-        host: environment.host.clone(),
-        java_trust: environment.java_trust.clone(),
-        cache_home: Some(inventory.cache_home.clone()),
-        selection,
-        cache_root,
-        refresh: false,
-        skip_source_checks: false,
-        explain_rebuild: false,
-        plan_json: None,
-        output_name: None,
-        java_home,
-        dry_run: false,
-        allow_local_artifact_cache: false,
-        artifact_sources: Vec::new(),
-        require_portable_artifacts: false,
-        error_action: ErrorAction::default(),
-        parallelism: Parallelism::Sequential,
-        wait_for_build_lock: false,
-        mode: BuildMode::Build,
+    Ok(jar_build::ProjectBuildRequest {
+        targets: jar_build::ProjectTargets {
+            selection,
+            skip_source_checks: false,
+            batch: jar_build::TargetBatchOptions::default(),
+            plan_json: None,
+        },
+        build: jar_build::ProjectBuildOptions {
+            cache: jar_build::BuildCacheOptions {
+                root: cache_root,
+                refresh: false,
+            },
+            java_home,
+            ..Default::default()
+        },
     })
 }
 
@@ -985,23 +992,24 @@ mod tests {
         )
         .expect("the locked provider covers this catalog target");
         for java_home in [None, Some(java_override.as_path())] {
-            let build = platform_source_build_options(
+            let build = platform_source_build_request(
                 &inventory,
                 BranchSelector("project:sfm-4.35.0/mc-1.21.1".to_owned()),
                 projection,
-                SourceAcquisitionEnvironment {
+                &SourceAcquisitionEnvironment {
                     java_home,
                     ..environment
                 },
             )
             .expect("catalog platform build options");
-            let jar_build::BuildSelection::Projection { projections, .. } = build.selection else {
+            let jar_build::BuildSelection::Projection { projections, .. } = build.targets.selection
+            else {
                 panic!("expected a catalog projection");
             };
             assert_eq!(projections.len(), 1);
             assert_eq!(projections[0].as_str(), "sfm-4.35.0/mc-1.21.1");
-            assert_eq!(build.cache_root.as_deref(), Some(cache.as_path()));
-            assert_eq!(build.java_home.as_deref(), java_home);
+            assert_eq!(build.build.cache.root.as_deref(), Some(cache.as_path()));
+            assert_eq!(build.build.java_home.as_deref(), java_home);
         }
     }
 

@@ -1,15 +1,16 @@
 use super::fixtures::minimal_plan_for_paths;
-use super::fixtures::test_build_options;
+use super::fixtures::test_build_request;
 use crate::artifact_lock::ArtifactLock;
 use crate::cancellation::CancellationToken;
 use crate::jar_build;
+use crate::jar_build::ClientRunOptions;
 use crate::jar_build::Parallelism;
+use crate::jar_build::RunAction;
+use crate::jar_build::RunRequest;
 use crate::jar_build::engine;
-use crate::jar_build::engine::BuildMode;
 use crate::jar_build::engine::BuildPlan;
 use crate::jar_build::engine::ExecutionContext;
 use crate::jar_build::engine::RunKind;
-use crate::jar_build::engine::RunOptions;
 use crate::jar_build::engine::build_cache_lock_path;
 use std::collections::BTreeMap;
 use std::fs;
@@ -27,14 +28,10 @@ fn live_launches_release_build_lock_after_snapshot_without_requiring_hotswap() {
         RunKind::GameTestServer,
         RunKind::Data,
     ] {
-        assert!(engine::releases_build_cache_lock_before_launch(
-            kind,
-            &RunOptions::default()
-        ));
+        assert!(engine::releases_build_cache_lock_before_launch(kind));
     }
     assert!(!engine::releases_build_cache_lock_before_launch(
-        RunKind::Test,
-        &RunOptions::default()
+        RunKind::Test
     ));
 }
 
@@ -68,28 +65,25 @@ fn assert_prepared_run_is_plan_only(projection_route: bool) -> eyre::Result<()> 
     plan.minecraft_dir = minecraft.clone();
     plan.cache_dir = cache.clone();
     plan.state_dir = cache.join("state");
-    let mut options = test_build_options(Parallelism::Sequential);
-    options.mode = BuildMode::Build;
-    options.dry_run = true;
+    let options = test_build_request(Parallelism::Sequential);
     // A late dry-run branch would fail at this producer lock before any external
     // compiler could be launched, making this a safe real-orchestration fixture.
     let _producer = ArtifactLock::acquire(build_cache_lock_path(&plan), "held fixture producer")?;
-    let run_options = RunOptions::default();
+    let request = RunRequest::new(RunAction::Client(ClientRunOptions::default()));
     let cancellation = CancellationToken::new();
     if projection_route {
         let result = engine::execute_prepared_projection_operation(
-            &options,
+            options.build.execution,
             "fixture/1.19.2",
-            engine::ProjectionOperation::Run(RunKind::Client, &run_options),
+            engine::ProjectionOperation::Run(&request),
             &cancellation,
             plan,
         )?;
-        assert!(result.is_some());
+        assert_eq!(result.cache_dir, cache);
     } else {
         engine::execute_prepared_run_target(
-            &options,
-            RunKind::Client,
-            &run_options,
+            options.build.execution,
+            &request,
             plan,
             &cancellation,
         )?;
@@ -222,11 +216,7 @@ fn runtime_launch_inputs_are_owned_before_producer_release_and_survive_next_buil
                 .chain(env.values())
                 .all(|value| !value.contains(&plan.cache_dir.display().to_string()))
         );
-        engine::release_launch_preparation_lock(
-            RunKind::Client,
-            &RunOptions::default(),
-            &mut producer,
-        );
+        engine::release_launch_preparation_lock(RunKind::Client, &mut producer);
         assert!(producer.is_none());
         // A new compile producer can own the same cache while this session's
         // inputs and persistent game data are still in use.

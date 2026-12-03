@@ -290,7 +290,6 @@ mod tests {
     use crate::cli::jar::JarArgs;
     use crate::cli::jar::JarBuildOptionsArgs;
     use crate::cli::jar::JarCommand;
-    use crate::jar_build::BuildMode;
     use crate::jar_build::BuildSelection;
     use crate::jar_build::ClientPuppetKeepOpen;
     use crate::jar_build::Parallelism;
@@ -325,18 +324,18 @@ mod tests {
             panic!("expected jar build command");
         };
         let app_home = AppHome(checkout.path().join("app-home"));
-        let options = command.into_options(BuildMode::Build, &app_home, &invocation_dir)?;
+        let options = command.into_request(&app_home, &invocation_dir)?;
         let BuildSelection::Projection {
             repo_root,
             projections,
-        } = options.selection
+        } = options.project.targets.selection
         else {
             panic!("expected projection build targets");
         };
         assert_eq!(repo_root, SfmRepoPath::try_from(checkout.path())?);
         assert!(matches!(projections.as_slice(), [name] if name.as_str() == projection));
         assert_eq!(
-            options.artifact_sources,
+            options.project.build.artifacts.artifact_sources,
             [invocation_dir.join("local-maven")]
         );
         Ok(())
@@ -359,7 +358,7 @@ mod tests {
         });
         let app_home = AppHome(invocation_dir.join("app-home"));
         let error = args
-            .into_options(BuildMode::Build, &app_home, invocation_dir)
+            .into_project_request(&app_home, invocation_dir)
             .expect_err("zero parallelism should fail before checking the fixture path");
         assert_eq!(error.to_string(), "--parallel must be greater than zero");
         Ok(())

@@ -5,7 +5,9 @@ use super::projection_operation::execute_checked_projection;
 use super::projection_operation::preflight_projection_jar_output;
 use super::projection_operation::prepare_projection_planning;
 use crate::cancellation::CancellationToken;
-use crate::jar_build::BuildOptions;
+use crate::jar_build::BuildExecutionOptions;
+use crate::jar_build::InvocationContext;
+use crate::jar_build::ProjectBuildOptions;
 use crate::jar_build::engine::ENGINE_TRACE_TARGET;
 use crate::jar_build::engine::compile::BuildProjectIdentity;
 use crate::jar_build::engine::compile::NativePlanningOptions;
@@ -27,7 +29,7 @@ use std::time::Instant;
 /// One target's checked source/recipe and admitted cache/JDK, held by its matrix lane.
 pub struct PreparedProjection {
     pub(in crate::jar_build::engine) key: String,
-    pub(in crate::jar_build::engine) options: BuildOptions,
+    execution: BuildExecutionOptions,
     pub(in crate::jar_build::engine) identity: BuildProjectIdentity,
     pub(in crate::jar_build::engine) planning: NativePlanningOptions,
 }
@@ -38,22 +40,25 @@ impl PreparedProjection {
     pub fn new(
         metadata: &CatalogProjectMetadata,
         key: &str,
-        mut options: BuildOptions,
+        options: &ProjectBuildOptions,
+        invocation: &InvocationContext,
+        skip_source_checks: bool,
         reuse_named_candidate: bool,
         cancellation: &CancellationToken,
     ) -> eyre::Result<Self> {
         cancellation.bail_if_cancelled()?;
-        let identity = checked_projection_identity(metadata, key, options.skip_source_checks)?;
-        options.cache_root = Some(resolve_native_cache_path(
+        let identity = checked_projection_identity(metadata, key, skip_source_checks)?;
+        let cache_root = resolve_native_cache_path(
             metadata.catalog.repo_root.as_path(),
-            options.cache_root.as_deref(),
-            options.cache_home.as_ref(),
-        ));
-        let mut planning = prepare_projection_planning(&options, &identity, cancellation)?;
+            options.cache.root.as_deref(),
+            invocation.cache_home.as_ref(),
+        );
+        let mut planning =
+            prepare_projection_planning(options, invocation, &cache_root, &identity, cancellation)?;
         planning.reuse_named_candidate = reuse_named_candidate && identity.is_catalog_release();
         Ok(Self {
             key: key.to_owned(),
-            options,
+            execution: options.execution,
             identity,
             planning,
         })
@@ -75,7 +80,11 @@ impl PreparedProjection {
         let mut planning = self.planning.clone();
         planning.output_name = output_name.map(str::to_owned);
         let plan = create_plan_for_project(&planning, &self.identity, cancellation)?;
-        let lock = acquire_build_cache_lock(&self.options, &plan, "matrix projection")?;
+        let lock = acquire_build_cache_lock(
+            self.execution.wait_for_build_lock,
+            &plan,
+            "matrix projection",
+        )?;
         write_last_plan_output(&plan)?;
         print_plan_summary(&plan);
         let context = ExecutionContext::new(&plan, cancellation.clone())?;
@@ -87,7 +96,7 @@ impl PreparedProjection {
                 "shared project compilation ready"
             );
             let mut compiled = CompiledProjection {
-                options: &self.options,
+                dry_run: self.execution.dry_run,
                 context: held_context,
                 holds,
                 lock: Some(lock),
@@ -110,7 +119,7 @@ impl PreparedProjection {
             let holds = execute_build_with_context(
                 &plan,
                 &context,
-                self.options.explain_rebuild,
+                self.execution.explain_rebuild,
                 BuildTarget::Compile,
                 cancellation,
             )?;
@@ -123,20 +132,17 @@ impl PreparedProjection {
     pub fn invoke(
         &self,
         operation: ProjectionOperation<'_>,
-        output_name: Option<&str>,
         cancellation: &CancellationToken,
     ) -> eyre::Result<()> {
         cancellation.bail_if_cancelled()?;
-        let mut options = self.options.clone();
-        options.output_name = output_name.map(str::to_owned);
-        preflight_projection_jar_output(&options, operation, 1)?;
+        preflight_projection_jar_output(operation, 1)?;
         execute_checked_projection(
-            &options,
+            self.execution,
             &self.key,
             operation,
             cancellation,
             self.identity.clone(),
-            Some(&self.planning),
+            |_| Ok(self.planning.clone()),
         )?;
         Ok(())
     }
