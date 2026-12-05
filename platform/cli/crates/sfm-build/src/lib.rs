@@ -40,6 +40,7 @@ pub mod source_git;
 pub mod source_maven;
 pub mod source_projection;
 pub mod source_provider;
+pub mod window_video_capture;
 pub const GIT_REVISION: &str = env!("GIT_REVISION");
 
 // Preserve the locked gix pack feature set for workspace tests.

@@ -112,6 +112,7 @@ impl PuppetArgs {
                 args.keep_open,
                 args.control_cli_source_root,
                 args.java_max_heap_mib,
+                None,
                 cancellation_token,
                 invocation_dir,
             ),

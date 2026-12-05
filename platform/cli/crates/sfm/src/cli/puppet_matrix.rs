@@ -299,6 +299,7 @@ fn run_matrix_target(
         None,
         control_cli_source_root.map(Path::to_path_buf),
         None,
+        None,
         cancellation_token,
         invocation_dir,
     )?;

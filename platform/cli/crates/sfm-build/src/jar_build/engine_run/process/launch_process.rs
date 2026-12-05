@@ -11,7 +11,11 @@ use crate::jar_build::engine::ENGINE_TRACE_TARGET;
 use crate::jar_build::engine::run_launch_policy::RunLaunchPolicy;
 use crate::jar_build::launch_argument_file;
 use crate::jar_build::runtime_session::RuntimeSession;
+use crate::window_video_capture::RunningWindowVideoCapture;
+use crate::window_video_capture::WindowCaptureTarget;
+use crate::window_video_capture::WindowVideoCaptureReceipt;
 use eyre::Context as _;
+use sfm_core::cancellation::CancellationToken;
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
@@ -50,6 +54,7 @@ pub(in crate::jar_build::engine::engine_run) fn run_launch_command(
     let RunLaunchPolicy {
         timeout,
         diagnostic_launch_gate,
+        video_recording,
     } = policy;
     let plan = context.plan;
     let cancellation_token = &context.cancellation_token;
@@ -100,6 +105,21 @@ pub(in crate::jar_build::engine::engine_run) fn run_launch_command(
         let _ = child.wait();
         return Err(error.wrap_err("Cannot record diagnostic JVM spawn"));
     }
+    let video_recorder = match video_recording {
+        Some(options) => match RunningWindowVideoCapture::start(
+            WindowCaptureTarget::Pid(child.id()),
+            options.clone(),
+            CancellationToken::clone(cancellation_token),
+        ) {
+            Ok(recorder) => Some(recorder),
+            Err(error) => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return Err(error.wrap_err("Cannot start window video recording"));
+            }
+        },
+        None => None,
+    };
 
     let stdout = child
         .stdout
@@ -163,6 +183,7 @@ pub(in crate::jar_build::engine::engine_run) fn run_launch_command(
         }
         thread::sleep(Duration::from_millis(250));
     };
+    finish_video_recording(video_recorder);
     if let Err(error) = session.slot.record_child_exited() {
         tracing::warn!(target: ENGINE_TRACE_TARGET,
             owner_id = %session.slot.owner_id,
@@ -190,6 +211,52 @@ pub(in crate::jar_build::engine::engine_run) fn run_launch_command(
         timed_out,
         cancelled,
     })
+}
+
+fn finish_video_recording(recorder: Option<RunningWindowVideoCapture>) {
+    let Some(recorder) = recorder else {
+        return;
+    };
+    match recorder.stop_and_finish() {
+        Ok(receipt) => {
+            tracing::info!(target: ENGINE_TRACE_TARGET,
+                output = %receipt.output_path,
+                width = receipt.width,
+                height = receipt.height,
+                fps = receipt.fps,
+                frames_captured = receipt.frames_captured,
+                frames_written = receipt.frames_written,
+                duration_ms = receipt.duration_ms,
+                bytes = receipt.bytes,
+                sha256 = %receipt.sha256,
+                "window video recording complete"
+            );
+            if let Err(error) = write_capture_receipt(&receipt) {
+                tracing::warn!(target: ENGINE_TRACE_TARGET, %error,
+                    "Cannot write window video capture receipt"
+                );
+            }
+        }
+        Err(error) => {
+            tracing::warn!(target: ENGINE_TRACE_TARGET, %error, "Window video recording failed");
+        }
+    }
+}
+
+fn write_capture_receipt(receipt: &WindowVideoCaptureReceipt) -> eyre::Result<()> {
+    let video_path = Path::new(&receipt.output_path);
+    let file_name = video_path
+        .file_name()
+        .ok_or_else(|| eyre::eyre!("video output path has no file name"))?;
+    let mut receipt_name = file_name.to_os_string();
+    receipt_name.push(".capture.json");
+    let receipt_path = video_path.with_file_name(receipt_name);
+    fs::write(&receipt_path, facet_json::to_string_pretty(receipt)?)?;
+    tracing::info!(target: ENGINE_TRACE_TARGET,
+        path = %receipt_path.display(),
+        "window video capture receipt written"
+    );
+    Ok(())
 }
 
 fn spawn_owned_session_child(

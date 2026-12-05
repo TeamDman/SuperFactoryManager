@@ -76,7 +76,7 @@ vox = { git = "https://github.com/TeamDman/vox.git", rev = "5628c00d9f3816199f32
 vox-macros-core = { git = "https://github.com/TeamDman/vox.git", rev = "5628c00d9f3816199f324a9ccc081de8a3a1b1bc", package = "teamy-vox-macros-core" }
 vox-codegen = { git = "https://github.com/TeamDman/vox.git", rev = "5628c00d9f3816199f324a9ccc081de8a3a1b1bc", package = "teamy-vox-codegen" }
 walkdir = "2.5.0"
-windows = { version = "0.62.2", features = ["Win32_Foundation", "Win32_Security", "Win32_Security_Authorization", "Win32_Security_Cryptography", "Win32_System_Com", "Win32_System_JobObjects", "Win32_System_TaskScheduler", "Win32_System_Threading", "Win32_System_Variant"] }
+windows = { version = "0.62.2", features = ["Foundation", "Graphics", "Graphics_Capture", "Graphics_DirectX", "Graphics_DirectX_Direct3D11", "Win32_Foundation", "Win32_Graphics_Direct3D", "Win32_Graphics_Direct3D11", "Win32_Graphics_Dwm", "Win32_Graphics_Dxgi", "Win32_Graphics_Dxgi_Common", "Win32_Graphics_Gdi", "Win32_Security", "Win32_Security_Authorization", "Win32_Security_Cryptography", "Win32_System_Com", "Win32_System_JobObjects", "Win32_System_Ole", "Win32_System_TaskScheduler", "Win32_System_Threading", "Win32_System_Variant", "Win32_System_WinRT", "Win32_System_WinRT_Direct3D11", "Win32_System_WinRT_Graphics_Capture", "Win32_UI_WindowsAndMessaging"] }
 zip = { version = "2.4.2", default-features = false, features = ["deflate"] }
 
 # Keep the unpublished CSV adapter on the same published reflection identity.

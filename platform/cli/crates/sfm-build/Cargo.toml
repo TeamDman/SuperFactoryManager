@@ -44,7 +44,7 @@ zip.workspace = true
 rustix.workspace = true
 
 [target.'cfg(windows)'.dependencies]
-windows = { workspace = true, features = ["Win32_System_Ole"] }
+windows.workspace = true
 
 [dev-dependencies]
 directories-next.workspace = true

@@ -1,3 +1,4 @@
+use super::RunVideoRecordingArgs;
 use crate::cli::InvocationHomes;
 use crate::cli::jar::JarBuildOptionsArgs;
 use facet::Facet;
@@ -27,6 +28,9 @@ pub struct RunClientArgs {
     /// Build and launch options.
     #[facet(flatten)]
     pub options: ProjectionClientOptions,
+    /// Optional window video recording flags.
+    #[facet(flatten)]
+    pub video_recording: RunVideoRecordingArgs,
     /// Persistent runtime slot; defaults to the lowest free positive slot for this projection.
     #[facet(default, args::named)]
     pub runtime_slot: Option<u32>,
@@ -124,6 +128,7 @@ impl RunClientArgs {
         self.resolve_launch_paths(invocation_dir)?;
         let Self {
             options,
+            video_recording,
             runtime_slot,
             share_runtime,
             control_cli_source_root,
@@ -148,6 +153,7 @@ impl RunClientArgs {
         let mut launch = RuntimeLaunchOptions {
             runtime_slot,
             share_runtime,
+            video_recording: video_recording.into_options()?,
             ..Default::default()
         };
         let tooling = ClientAutomationTooling::from_paths(

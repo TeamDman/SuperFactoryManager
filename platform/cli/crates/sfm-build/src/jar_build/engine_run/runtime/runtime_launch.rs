@@ -797,6 +797,7 @@ fn launch_run_with_context(
             RunLaunchPolicy {
                 timeout: launch_timeout,
                 diagnostic_launch_gate: request.launch.diagnostic_launch_gate.as_deref(),
+                video_recording: request.launch.video_recording.as_ref(),
             },
         )
         .wrap_err_with(|| {

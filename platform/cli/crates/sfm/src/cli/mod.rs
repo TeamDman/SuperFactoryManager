@@ -30,6 +30,7 @@ mod projection_selector;
 pub mod puppet;
 mod puppet_artifacts;
 mod puppet_matrix;
+pub mod record;
 pub mod repo_root;
 pub mod review;
 pub mod run;

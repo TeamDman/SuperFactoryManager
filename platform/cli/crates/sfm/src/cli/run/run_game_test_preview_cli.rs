@@ -1,3 +1,4 @@
+use super::RunVideoRecordingArgs;
 use crate::cli::InvocationHomes;
 use crate::cli::jar::JarBuildOptionsArgs;
 use facet::Facet;
@@ -12,6 +13,7 @@ use sfm_build::jar_build::RunAction;
 use sfm_build::jar_build::RunCommand;
 use sfm_build::jar_build::RunRequest;
 use sfm_build::jar_build::RuntimeLaunchOptions;
+use sfm_build::window_video_capture::WindowVideoCaptureOptions;
 use sfm_core::cancellation::CancellationToken;
 use sfm_core::paths::InvocationDirectory;
 use std::num::NonZeroU16;
@@ -27,6 +29,10 @@ pub struct RunGameTestPreviewArgs {
     /// Build and launch options.
     #[facet(flatten)]
     pub options: JarBuildOptionsArgs,
+
+    /// Optional window video recording flags.
+    #[facet(flatten)]
+    pub video_recording: RunVideoRecordingArgs,
 
     /// SFM checkout containing platform/cli to build with its existing lockfile; defaults to the launched checkout.
     #[facet(default, args::named)]
@@ -71,6 +77,7 @@ impl RunGameTestPreviewArgs {
         invocation_dir: &Path,
         homes: &InvocationHomes,
     ) -> eyre::Result<()> {
+        let video_recording = self.video_recording.into_options()?;
         invoke_game_puppet(
             || {
                 self.options
@@ -86,6 +93,7 @@ impl RunGameTestPreviewArgs {
             self.keep_open,
             self.control_cli_source_root,
             self.java_max_heap_mib,
+            video_recording,
             cancellation_token,
             invocation_dir,
         )
@@ -114,6 +122,7 @@ pub(crate) fn invoke_game_puppet(
     keep_open: Option<Option<String>>,
     control_cli_source_root: Option<PathBuf>,
     java_max_heap_mib: Option<u32>,
+    video_recording: Option<WindowVideoCaptureOptions>,
     cancellation_token: CancellationToken,
     invocation_dir: &Path,
 ) -> eyre::Result<()> {
@@ -130,6 +139,7 @@ pub(crate) fn invoke_game_puppet(
         None,
         control_cli_source_root,
         java_max_heap_mib,
+        video_recording,
         cancellation_token,
         invocation_dir,
     )
@@ -154,6 +164,7 @@ pub(crate) fn invoke_game_puppet_with_hotswap(
     client_hotswap_port: Option<u16>,
     control_cli_source_root: Option<PathBuf>,
     java_max_heap_mib: Option<u32>,
+    video_recording: Option<WindowVideoCaptureOptions>,
     cancellation_token: CancellationToken,
     invocation_dir: &Path,
 ) -> eyre::Result<()> {
@@ -192,6 +203,7 @@ pub(crate) fn invoke_game_puppet_with_hotswap(
             }),
             launch: RuntimeLaunchOptions {
                 java_max_heap_mib,
+                video_recording,
                 ..Default::default()
             },
         },

@@ -19,6 +19,7 @@ use crate::cli::legacy_release_admission::LegacyReleaseAdmission;
 use crate::cli::modrinth::ModrinthArgs;
 use crate::cli::modrinth::ModrinthCommand;
 use crate::cli::output::CliOutput;
+use crate::cli::record::RecordArgs;
 use crate::logging::LoggingConfig;
 use facet::Facet;
 use figue::FigueBuiltins;
@@ -121,6 +122,8 @@ pub enum Command {
     GameTest(super::game_test::GameTestArgs),
     /// Discover and run SFM game-puppet definitions
     Puppet(super::puppet::PuppetArgs),
+    /// Record live windows to video files with native Windows Graphics Capture
+    Record(RecordArgs),
     /// Discover and run Java `JUnit` tests
     Test(super::test::TestArgs),
     /// Inspect Java tests, game tests, or puppets in a generated project.
@@ -237,6 +240,7 @@ impl Command {
             Command::Puppet(args) => {
                 legacy_output(args.invoke(cancellation_token, invocation_dir, homes))
             }
+            Command::Record(args) => args.invoke(&cancellation_token, invocation_dir),
             Command::Test(args) => args.invoke(cancellation_token, invocation_dir, homes),
             Command::ProjectCatalog(args) => {
                 legacy_output(args.invoke(cancellation_token, invocation_dir))
