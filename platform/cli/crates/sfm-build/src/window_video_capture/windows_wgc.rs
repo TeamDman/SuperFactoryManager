@@ -27,10 +27,13 @@ use windows::Graphics::Capture::Direct3D11CaptureFramePool;
 use windows::Graphics::Capture::GraphicsCaptureItem;
 use windows::Graphics::DirectX::Direct3D11::IDirect3DDevice;
 use windows::Graphics::DirectX::DirectXPixelFormat;
+use windows::Win32::Foundation::ERROR_SUCCESS;
+use windows::Win32::Foundation::GetLastError;
 use windows::Win32::Foundation::HMODULE;
 use windows::Win32::Foundation::HWND;
 use windows::Win32::Foundation::LPARAM;
 use windows::Win32::Foundation::RECT;
+use windows::Win32::Foundation::SetLastError;
 use windows::Win32::Graphics::Direct3D::D3D_DRIVER_TYPE;
 use windows::Win32::Graphics::Direct3D::D3D_DRIVER_TYPE_HARDWARE;
 use windows::Win32::Graphics::Direct3D::D3D_DRIVER_TYPE_WARP;
@@ -435,9 +438,19 @@ fn find_best_window(target: &WindowCaptureTarget) -> eyre::Result<Option<Discove
     };
     let search_pointer = &raw mut search;
     let lparam = LPARAM(isize::try_from(search_pointer.addr())?);
+    // Clear any stale thread error first: on an empty desktop, EnumWindows returns FALSE
+    // while leaving GetLastError() as ERROR_SUCCESS.
+    // SAFETY: SetLastError only updates this thread's last-error slot.
+    unsafe { SetLastError(ERROR_SUCCESS) };
     // SAFETY: search remains alive and exclusively borrowed for the synchronous EnumWindows traversal.
-    unsafe { EnumWindows(Some(enum_window_callback), lparam) }
-        .wrap_err("cannot enumerate top-level windows")?;
+    let enum_result = unsafe { EnumWindows(Some(enum_window_callback), lparam) };
+    if let Err(error) = enum_result {
+        // SAFETY: GetLastError reads this thread's last-error slot set by EnumWindows.
+        let last_error = unsafe { GetLastError() };
+        if last_error != ERROR_SUCCESS {
+            return Err(error).wrap_err("cannot enumerate top-level windows");
+        }
+    }
     Ok(search
         .candidates
         .into_iter()
