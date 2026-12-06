@@ -20,13 +20,30 @@ pub(crate) struct GamePuppetPreviewSourceIdentity {
 }
 
 // The named project keeps a canonical Windows root while Java paths use
-// Win32 spelling. Normalize both spellings without weakening containment.
+// Win32 spelling. `dunce::simplified` preserves `\\?\` when a path exceeds
+// `MAX_PATH`, so strip plain drive-letter verbatim prefixes on both sides
+// without weakening containment.
+fn strip_verbatim_drive_prefix(path: &Path) -> &Path {
+    let simplified = dunce::simplified(path);
+    if let Some(rest) = simplified.to_str().and_then(|s| s.strip_prefix(r"\\?\")) {
+        let bytes = rest.as_bytes();
+        if bytes.len() >= 3
+            && bytes[0].is_ascii_alphabetic()
+            && bytes[1] == b':'
+            && bytes[2] == b'\\'
+        {
+            return Path::new(rest);
+        }
+    }
+    simplified
+}
+
 fn game_puppet_preview_relative_source_path<'a>(
     root: &Path,
     file: &'a Path,
 ) -> eyre::Result<&'a Path> {
-    dunce::simplified(file)
-        .strip_prefix(dunce::simplified(root))
+    strip_verbatim_drive_prefix(file)
+        .strip_prefix(strip_verbatim_drive_prefix(root))
         .wrap_err_with(|| format!("Preview source escaped worktree: {}", file.display()))
 }
 
@@ -119,6 +136,22 @@ mod preview_source_prefix_tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn long_verbatim_windows_paths_exceeding_max_path_strip_cleanly() {
+        let normal_root = Path::new(r"D:\Repos\Minecraft\SFM\worktrees\sfm-main-source-projection");
+        let relative = Path::new(
+            r"platform\cli\crates\sfm-build\src\jar_build\fixtures\maven\com\google\guava\listenablefuture\9999.0-empty-to-avoid-conflict-with-guava\listenablefuture-9999.0-empty-to-avoid-conflict-with-guava.pom",
+        );
+        let long_verbatim_file =
+            Path::new(r"\\?\D:\Repos\Minecraft\SFM\worktrees\sfm-main-source-projection")
+                .join(relative);
+        assert!(long_verbatim_file.as_os_str().len() > 260);
+        assert_eq!(
+            game_puppet_preview_relative_source_path(normal_root, &long_verbatim_file).unwrap(),
+            relative
+        );
     }
 
     #[test]

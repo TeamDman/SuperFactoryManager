@@ -27,6 +27,7 @@ use windows::Graphics::Capture::Direct3D11CaptureFramePool;
 use windows::Graphics::Capture::GraphicsCaptureItem;
 use windows::Graphics::DirectX::Direct3D11::IDirect3DDevice;
 use windows::Graphics::DirectX::DirectXPixelFormat;
+use windows::Graphics::SizeInt32;
 use windows::Win32::Foundation::ERROR_SUCCESS;
 use windows::Win32::Foundation::GetLastError;
 use windows::Win32::Foundation::HMODULE;
@@ -95,24 +96,12 @@ pub(crate) fn capture_window_video_with_stop(
 ) -> eyre::Result<WindowVideoCaptureReceipt> {
     options.validate()?;
     cancellation.bail_if_cancelled()?;
-    let window = wait_for_window(target, options, cancellation, stop_signal)?;
     let _winrt = WinrtApartment::initialize()?;
-    let devices = create_d3d_devices()?;
     let interop = factory::<GraphicsCaptureItem, IGraphicsCaptureItemInterop>()
         .wrap_err("cannot acquire GraphicsCaptureItem interop factory")?;
-    // SAFETY: window.hwnd() is a live top-level window handle selected by EnumWindows, and
-    // CreateForWindow only borrows it for the duration of this call.
-    let item = unsafe { interop.CreateForWindow::<GraphicsCaptureItem>(window.hwnd()) }
-        .wrap_err("cannot create WGC capture item for window")?;
-    let item_size = item
-        .Size()
-        .wrap_err("cannot inspect WGC capture item size")?;
-    eyre::ensure!(
-        item_size.Width > 0 && item_size.Height > 0,
-        "WGC capture item has invalid dimensions {}x{}",
-        item_size.Width,
-        item_size.Height
-    );
+    let (window, item, item_size) =
+        wait_for_capture_item(target, options, cancellation, stop_signal, &interop)?;
+    let devices = create_d3d_devices()?;
     let frame_pool = Direct3D11CaptureFramePool::CreateFreeThreaded(
         &devices.direct3d_device,
         DirectXPixelFormat::B8G8R8A8UIntNormalized,
@@ -403,23 +392,64 @@ fn frame_buffer_len(width: u32, height: u32) -> eyre::Result<usize> {
         .ok_or_else(|| eyre::eyre!("video frame dimensions overflow address space"))
 }
 
-fn wait_for_window(
+fn wait_for_capture_item(
     target: &WindowCaptureTarget,
     options: &WindowVideoCaptureOptions,
     cancellation: &CancellationToken,
     stop_signal: &AtomicBool,
-) -> eyre::Result<DiscoveredWindow> {
+    interop: &IGraphicsCaptureItemInterop,
+) -> eyre::Result<(DiscoveredWindow, GraphicsCaptureItem, SizeInt32)> {
     let started = Instant::now();
+    let mut last_zero_window: Option<(DiscoveredWindow, SizeInt32)> = None;
     loop {
         if let Some(window) = find_best_window(target)? {
-            return Ok(window);
+            // SAFETY: window.hwnd() is a live top-level window handle selected by EnumWindows, and
+            // CreateForWindow only borrows it for the duration of this call.
+            match unsafe { interop.CreateForWindow::<GraphicsCaptureItem>(window.hwnd()) } {
+                Ok(item) => {
+                    let item_size = item
+                        .Size()
+                        .wrap_err("cannot inspect WGC capture item size")?;
+                    if item_size.Width > 0 && item_size.Height > 0 {
+                        return Ok((window, item, item_size));
+                    }
+                    last_zero_window = Some((window, item_size));
+                }
+                Err(error) => {
+                    tracing::debug!(
+                        pid = window.pid,
+                        hwnd = window.hwnd,
+                        %error,
+                        "WGC CreateForWindow failed while waiting for window surface; retrying"
+                    );
+                }
+            }
         }
         if stop_signal.load(Ordering::Acquire) {
+            if let Some((window, size)) = last_zero_window {
+                eyre::bail!(
+                    "WGC capture item stayed {}x{} for window '{}' (pid {}) until stop; Windows Graphics Capture requires a DWM-composited desktop session",
+                    size.Width,
+                    size.Height,
+                    window.title,
+                    window.pid
+                );
+            }
             eyre::bail!("window video capture stopped before a matching window appeared");
         }
         cancellation.bail_if_cancelled()?;
         let elapsed = started.elapsed();
         if elapsed >= options.wait_for_window_timeout {
+            if let Some((window, size)) = last_zero_window {
+                eyre::bail!(
+                    "timed out after {:?} with WGC capture item staying {}x{} for window '{}' (pid {}); Windows Graphics Capture requires a DWM-composited desktop session",
+                    options.wait_for_window_timeout,
+                    size.Width,
+                    size.Height,
+                    window.title,
+                    window.pid
+                );
+            }
             eyre::bail!(
                 "timed out after {:?} waiting for a visible window matching {target:?}",
                 options.wait_for_window_timeout
