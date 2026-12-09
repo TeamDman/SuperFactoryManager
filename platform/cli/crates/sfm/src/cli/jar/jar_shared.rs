@@ -161,6 +161,22 @@ pub(super) fn find_best_jar_for_mc_version(
     Ok(matches.into_iter().last())
 }
 
+pub(super) const DEFAULT_MOD_NAME: &str = "Super Factory Manager (SFM)";
+
+pub(super) fn read_mod_name_or_default(gradle_properties: &Path) -> String {
+    let Ok(content) = read_to_string(gradle_properties) else {
+        return DEFAULT_MOD_NAME.to_owned();
+    };
+    content
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty())
+        .filter(|line| !line.starts_with('#'))
+        .find_map(|line| line.strip_prefix("mod_name=").map(str::trim))
+        .filter(|value| !value.is_empty())
+        .map_or_else(|| DEFAULT_MOD_NAME.to_owned(), str::to_owned)
+}
+
 pub(super) fn read_mod_version(gradle_properties: &Path) -> eyre::Result<String> {
     let content = read_to_string(gradle_properties)
         .wrap_err("Failed to read gradle.properties for mod_version")?;

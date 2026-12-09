@@ -2,11 +2,12 @@ use super::ServerAddArgs;
 use super::ServerLaunchArgs;
 use super::ServerListArgs;
 use super::ServerRemoveArgs;
+use crate::cli::resolved_catalog_projection::ResolvedCatalogProjection;
+use crate::cli::workspace_target_selection::WorkspaceTargetSelection;
 use eyre::Context;
 use facet::Facet;
 use figue as args;
 use glob::Pattern;
-use sfm_build::branch_selector::BranchSelector;
 use sfm_build::jar_build::MinecraftToolchainEnvironment;
 use sfm_build::jdk::ResolvedJava;
 use sfm_build::jdk::resolve_exact_java;
@@ -50,10 +51,12 @@ impl ServerArgs {
     pub fn invoke(
         self,
         host: &MinecraftToolchainEnvironment,
+        invocation_dir: &Path,
         app_home: &AppHome,
         search_path: &OsStr,
     ) -> eyre::Result<()> {
-        self.command.invoke(host, app_home, search_path)
+        self.command
+            .invoke(host, invocation_dir, app_home, search_path)
     }
 }
 
@@ -78,14 +81,15 @@ impl ServerCommand {
     pub fn invoke(
         self,
         host: &MinecraftToolchainEnvironment,
+        invocation_dir: &Path,
         app_home: &AppHome,
         search_path: &OsStr,
     ) -> eyre::Result<()> {
         match self {
             ServerCommand::Add(args) => args.invoke(app_home),
             ServerCommand::Remove(args) => args.invoke(app_home),
-            ServerCommand::List(args) => args.invoke(app_home),
-            ServerCommand::Launch(args) => args.invoke(host, app_home, search_path),
+            ServerCommand::List(args) => args.invoke(invocation_dir, app_home),
+            ServerCommand::Launch(args) => args.invoke(host, invocation_dir, app_home, search_path),
         }
     }
 }
@@ -162,13 +166,14 @@ pub(super) fn remove_servers(glob_pattern: &str, app_home: &AppHome) -> eyre::Re
 
 pub(super) fn list_servers(
     glob_pattern: &str,
-    branch: BranchSelector,
+    selection: WorkspaceTargetSelection,
+    invocation_dir: &Path,
     app_home: &AppHome,
 ) -> eyre::Result<()> {
     let mut targets = load_server_targets(app_home)?;
     let matcher = build_matcher(glob_pattern)?;
 
-    apply_branch_filter(&mut targets, branch, app_home)?;
+    apply_target_filter(&mut targets, selection, invocation_dir, app_home)?;
 
     let filtered: Vec<ServerTarget> = targets
         .into_iter()
@@ -176,7 +181,7 @@ pub(super) fn list_servers(
         .collect();
 
     if filtered.is_empty() {
-        info!("No tracked servers match {glob_pattern} and the selected branch filter.");
+        info!("No tracked servers match {glob_pattern} and the selected target filter.");
         return Ok(());
     }
 
@@ -189,8 +194,9 @@ pub(super) fn list_servers(
 
 pub(super) fn launch_servers(
     host: &MinecraftToolchainEnvironment,
-    branch: BranchSelector,
+    selection: WorkspaceTargetSelection,
     java_home: Option<&Path>,
+    invocation_dir: &Path,
     app_home: &AppHome,
     search_path: &OsStr,
 ) -> eyre::Result<()> {
@@ -201,10 +207,10 @@ pub(super) fn launch_servers(
         return Ok(());
     }
 
-    apply_branch_filter(&mut targets, branch, app_home)?;
+    apply_target_filter(&mut targets, selection, invocation_dir, app_home)?;
 
     if targets.is_empty() {
-        info!("No tracked servers match the selected --branch filter.");
+        info!("No tracked servers match the selected target filter.");
         return Ok(());
     }
 
@@ -336,18 +342,35 @@ fn prepend_java_to_path(java_executable: &Path, search_path: &OsStr) -> eyre::Re
         .wrap_err_with(|| format!("Failed to prepend Java bin to PATH: {}", java_bin.display()))
 }
 
-fn apply_branch_filter(
+fn apply_target_filter(
     targets: &mut Vec<ServerTarget>,
-    branch: BranchSelector,
+    selection: WorkspaceTargetSelection,
+    invocation_dir: &Path,
     app_home: &AppHome,
 ) -> eyre::Result<()> {
-    let query = branch.into_query(app_home)?;
-    let versions = select_required_minecraft_versions(&query, app_home)?;
-    targets.retain(|target| {
-        versions
-            .iter()
-            .any(|version| version.as_str() == target.mc_version)
-    });
+    match selection {
+        WorkspaceTargetSelection::Branch(branch) => {
+            let query = branch.into_query(app_home)?;
+            let versions = select_required_minecraft_versions(&query, app_home)?;
+            targets.retain(|target| {
+                versions
+                    .iter()
+                    .any(|version| version.as_str() == target.mc_version)
+            });
+        }
+        WorkspaceTargetSelection::Projection {
+            selector,
+            repo_root,
+        } => {
+            let versions = ResolvedCatalogProjection::resolve_minecraft_versions(
+                &selector,
+                repo_root.as_deref(),
+                invocation_dir,
+                app_home,
+            )?;
+            targets.retain(|target| versions.contains(target.mc_version.as_str()));
+        }
+    }
 
     Ok(())
 }

@@ -1,7 +1,10 @@
+use crate::cli::workspace_target_selection::WorkspaceTargetSelection;
 use facet::Facet;
 use figue as args;
 use sfm_build::branch_selector::BranchSelector;
 use sfm_core::paths::AppHome;
+use std::path::Path;
+use std::path::PathBuf;
 
 /// Arguments for listing tracked server directories.
 #[derive(Facet, Debug)]
@@ -10,17 +13,27 @@ pub struct ServerListArgs {
     #[facet(default, args::positional)]
     pub glob: Option<String>,
 
-    /// Branch selector used to choose tracked server Minecraft versions.
-    #[facet(args::named)]
-    pub branch: BranchSelector,
+    /// Legacy branch selector used to choose tracked server Minecraft versions.
+    #[facet(default, args::named)]
+    pub branch: Option<BranchSelector>,
+
+    /// Projection key or glob from `projections.json` (for example `sfm-4.35.0/*`).
+    #[facet(default, args::named)]
+    pub projection: Option<String>,
+
+    /// Repository containing `projections.json`; defaults to the current SFM Git checkout or configured `sfm repo-root`.
+    #[facet(default, args::named)]
+    pub repo_root: Option<PathBuf>,
 }
 
 impl ServerListArgs {
     /// # Errors
     ///
-    /// Returns an error if tracked servers cannot be read or the branch query is invalid.
-    pub fn invoke(self, app_home: &AppHome) -> eyre::Result<()> {
+    /// Returns an error if tracked servers cannot be read or the target selector is invalid.
+    pub fn invoke(self, invocation_dir: &Path, app_home: &AppHome) -> eyre::Result<()> {
         let glob = self.glob.unwrap_or_else(|| "*".to_string());
-        super::server_cli::list_servers(&glob, self.branch, app_home)
+        let selection =
+            WorkspaceTargetSelection::from_cli(self.branch, self.projection, self.repo_root)?;
+        super::server_cli::list_servers(&glob, selection, invocation_dir, app_home)
     }
 }

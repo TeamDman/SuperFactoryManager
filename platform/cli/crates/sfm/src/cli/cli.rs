@@ -201,11 +201,14 @@ impl Command {
             Command::Build(args) => {
                 args.invoke_build_in(&cancellation_token, invocation_dir, homes)
             }
-            Command::Client(args) => legacy_output(args.invoke(homes)),
+            Command::Client(args) => legacy_output(args.invoke(invocation_dir, homes)),
             Command::Container(args) => args.invoke_in(&cancellation_token, invocation_dir, homes),
-            Command::Server(args) => {
-                legacy_output(args.invoke(homes.host(), homes.app_home(), homes.search_path()))
-            }
+            Command::Server(args) => legacy_output(args.invoke(
+                homes.host(),
+                invocation_dir,
+                homes.app_home(),
+                homes.search_path(),
+            )),
             Command::Github(args) => {
                 legacy_output(args.invoke(homes.app_home(), homes.github_notes_directory()?))
             }
@@ -224,9 +227,12 @@ impl Command {
                 &InvocationDirectory::new(invocation_dir)?,
                 homes,
             ),
-            Command::Loader(args) => {
-                legacy_output(args.invoke(homes.host(), homes.app_home(), homes.cache_home()?))
-            }
+            Command::Loader(args) => legacy_output(args.invoke(
+                homes.host(),
+                invocation_dir,
+                homes.app_home(),
+                homes.cache_home()?,
+            )),
             Command::Modrinth(args) => legacy_output(args.invoke(homes.app_home())),
             Command::Jar(args) => {
                 legacy_output(args.invoke(cancellation_token, invocation_dir, homes))
@@ -260,18 +266,21 @@ impl Command {
     }
 
     fn requires_legacy_release_admission(&self) -> bool {
-        matches!(
-            self,
+        match self {
             Command::Github(GithubArgs {
                 command: GithubCommand::Release(_),
-            }) | Command::Curseforge(CurseforgeArgs {
-                command: CurseforgeCommand::Release(_),
-            }) | Command::Modrinth(ModrinthArgs {
-                command: ModrinthCommand::Release(_),
-            }) | Command::Jar(JarArgs {
-                command: JarCommand::Collect(_),
             })
-        )
+            | Command::Curseforge(CurseforgeArgs {
+                command: CurseforgeCommand::Release(_),
+            })
+            | Command::Modrinth(ModrinthArgs {
+                command: ModrinthCommand::Release(_),
+            }) => true,
+            Command::Jar(JarArgs {
+                command: JarCommand::Collect(args),
+            }) => args.projection.is_none(),
+            _ => false,
+        }
     }
 }
 

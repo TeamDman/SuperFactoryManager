@@ -6,6 +6,7 @@ use sfm_core::cancellation::CancellationToken;
 use sfm_core::paths::AppHome;
 use sfm_core::paths::CacheHome;
 use sfm_core::paths::InvocationDirectory;
+use sfm_projection::core_catalog::write_project_catalog_fixture;
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
@@ -241,5 +242,41 @@ fn relative_legacy_root_is_rejected_before_ambient_target_resolution() -> Result
         "{error:#}"
     );
     assert_eq!(snapshot(temporary.path())?, before);
+    Ok(())
+}
+
+#[test]
+fn projection_jar_collect_bypasses_legacy_release_admission_in_catalog_checkout() -> Result<()> {
+    let temporary = tempfile::tempdir()?;
+    let checkout = temporary.path().join("catalog");
+    let project = write_project_catalog_fixture(&checkout, "sfm-4.35.0/mc-1.21.0", "1.21")?;
+    gix::init(&checkout)?;
+    let libs_dir = project.join("build/libs");
+    fs::create_dir_all(&libs_dir)?;
+    fs::write(libs_dir.join("candidate.jar"), b"projection-release-jar")?;
+    let jar_dir = temporary.path().join("jars");
+    fs::create_dir_all(&jar_dir)?;
+    let homes = homes(temporary.path());
+    homes.app_home().ensure_dir()?;
+    fs::write(
+        homes.app_home().file_path("jar_dir.txt"),
+        jar_dir.display().to_string(),
+    )?;
+
+    parse(&[
+        "jar",
+        "collect",
+        "--projection",
+        "sfm-4.35.0/*",
+        "--jar-name",
+        "candidate.jar",
+    ])?
+    .invoke_in(CancellationToken::new(), &checkout, &homes)?;
+
+    assert!(
+        jar_dir
+            .join("Super Factory Manager (SFM)-MC1.21-4.34.0.jar")
+            .is_file()
+    );
     Ok(())
 }

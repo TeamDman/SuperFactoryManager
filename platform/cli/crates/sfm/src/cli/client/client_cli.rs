@@ -11,15 +11,17 @@ use super::ClientSyncArgs;
 use crate::cli::InvocationHomes;
 use crate::cli::jar::JarUpdateClientsArgs;
 use crate::cli::jar::resolve_client_mods_dir;
+use crate::cli::resolved_catalog_projection::ResolvedCatalogProjection;
+use crate::cli::workspace_target_selection::WorkspaceTargetSelection;
 use eyre::Context;
 use facet::Facet;
 use figue as args;
 use glob::Pattern;
-use sfm_build::branch_selector::BranchSelector;
 use sfm_build::jar_build::MinecraftToolchainEnvironment;
 use sfm_build::prism::PrismComponent;
 use sfm_build::prism::PrismInstancePlan;
 use sfm_build::prism::PrismLoaderSelection;
+use sfm_build::prism::instance_plan_for_projection;
 use sfm_build::prism::instance_plan_for_target;
 use sfm_core::branch_targets::select_required_minecraft_versions;
 use sfm_core::branch_targets::select_required_worktree_targets;
@@ -64,8 +66,8 @@ impl ClientArgs {
     /// # Errors
     ///
     /// Returns an error if the selected client command fails.
-    pub fn invoke(self, homes: &InvocationHomes) -> eyre::Result<()> {
-        self.command.invoke(homes)
+    pub fn invoke(self, invocation_dir: &Path, homes: &InvocationHomes) -> eyre::Result<()> {
+        self.command.invoke(invocation_dir, homes)
     }
 }
 
@@ -99,7 +101,7 @@ impl ClientCommand {
     /// # Errors
     ///
     /// This function will return an error if the operation fails.
-    pub fn invoke(self, homes: &InvocationHomes) -> eyre::Result<()> {
+    pub fn invoke(self, invocation_dir: &Path, homes: &InvocationHomes) -> eyre::Result<()> {
         match self {
             ClientCommand::Add(args) => args.invoke(homes.app_home()),
             ClientCommand::Remove(args) => args.invoke(homes.app_home()),
@@ -108,11 +110,14 @@ impl ClientCommand {
             ClientCommand::GetLauncher(args) => args.invoke(homes.app_home()),
             ClientCommand::SetInstancesDir(args) => args.invoke(homes.app_home()),
             ClientCommand::GetInstancesDir(args) => args.invoke(homes.app_home()),
-            ClientCommand::Sync(args) => {
-                args.invoke(homes.host(), homes.app_home(), homes.cache_home()?)
-            }
+            ClientCommand::Sync(args) => args.invoke(
+                homes.host(),
+                invocation_dir,
+                homes.app_home(),
+                homes.cache_home()?,
+            ),
             ClientCommand::Open(args) => args.invoke(homes.app_home()),
-            ClientCommand::Launch(args) => args.invoke(homes.app_home()),
+            ClientCommand::Launch(args) => args.invoke(invocation_dir, homes.app_home()),
         }
     }
 }
@@ -226,7 +231,11 @@ pub(super) fn set_launcher(path: &Path, app_home: &AppHome) -> eyre::Result<()> 
     Ok(())
 }
 
-pub(super) fn launch_clients(branch: BranchSelector, app_home: &AppHome) -> eyre::Result<()> {
+pub(super) fn launch_clients(
+    selection: WorkspaceTargetSelection,
+    invocation_dir: &Path,
+    app_home: &AppHome,
+) -> eyre::Result<()> {
     let launcher = get_launcher_path(app_home)?;
     let instances_dir = get_instances_dir_path(app_home)?;
     let prism_data_dir = instances_dir.parent().ok_or_else(|| {
@@ -238,14 +247,14 @@ pub(super) fn launch_clients(branch: BranchSelector, app_home: &AppHome) -> eyre
     let mut targets = load_client_targets(app_home)?;
 
     if targets.is_empty() {
-        info!("No tracked clients. Use `sfm client sync --branch <selector>`.");
+        info!("No tracked clients. Use `sfm client sync --projection <selector>`.");
         return Ok(());
     }
 
-    apply_branch_filter(&mut targets, branch, app_home)?;
+    apply_target_filter(&mut targets, selection, invocation_dir, app_home)?;
 
     if targets.is_empty() {
-        info!("No tracked clients match the selected --branch filter.");
+        info!("No tracked clients match the selected target filter.");
         return Ok(());
     }
 
@@ -370,29 +379,69 @@ pub(super) fn get_instances_dir(app_home: &AppHome) -> eyre::Result<()> {
 
 pub(super) fn sync_clients(
     host: &MinecraftToolchainEnvironment,
-    branch: BranchSelector,
+    selection: WorkspaceTargetSelection,
     loader_selection: PrismLoaderSelection,
     java_home: Option<&Path>,
+    invocation_dir: &Path,
     app_home: &AppHome,
     cache_home: &CacheHome,
 ) -> eyre::Result<()> {
     let prism_instances_root = get_instances_dir_path(app_home)?;
-    let query = branch.into_query(app_home)?;
-    let targets_to_sync = select_required_worktree_targets(&query, app_home)?;
+    let instance_plans = match selection {
+        WorkspaceTargetSelection::Branch(branch) => {
+            let query = branch.into_query(app_home)?;
+            let targets_to_sync = select_required_worktree_targets(&query, app_home)?;
+            let mut plans = Vec::with_capacity(targets_to_sync.len());
+            for target in targets_to_sync {
+                if target.mc_version.is_none() {
+                    continue;
+                }
+                plans.push(instance_plan_for_target(
+                    host,
+                    &target,
+                    loader_selection,
+                    java_home,
+                    cache_home,
+                )?);
+            }
+            plans
+        }
+        WorkspaceTargetSelection::Projection {
+            selector,
+            repo_root,
+        } => {
+            let projections = ResolvedCatalogProjection::resolve_glob(
+                &selector,
+                repo_root.as_deref(),
+                invocation_dir,
+                app_home,
+            )?;
+            ResolvedCatalogProjection::ensure_unique_minecraft_versions(&selector, &projections)?;
+            let mut plans = Vec::with_capacity(projections.len());
+            for projection in projections {
+                plans.push(instance_plan_for_projection(
+                    host,
+                    &projection.key,
+                    &projection.project_root,
+                    &projection.minecraft_version,
+                    loader_selection,
+                    java_home,
+                    cache_home,
+                )?);
+            }
+            plans
+        }
+    };
+
     let mut targets = load_client_targets(app_home)?;
     let mut created = 0usize;
     let mut added = 0usize;
     let mut existing = 0usize;
 
-    for target in targets_to_sync {
-        let Some(version) = target.mc_version.as_ref() else {
-            continue;
-        };
-        let mc_version = version.to_string();
+    for instance_plan in instance_plans {
+        let mc_version = instance_plan.minecraft_version.clone();
         let instance_dir = prism_instances_root.join(format!("sfm-{mc_version}"));
         let mods_dir = resolve_client_mods_dir(&instance_dir, &mc_version)?;
-        let instance_plan =
-            instance_plan_for_target(host, &target, loader_selection, java_home, cache_home)?;
 
         if instance_dir.exists() {
             existing += 1;
@@ -591,18 +640,35 @@ pub(super) fn get_instances_dir_path(app_home: &AppHome) -> eyre::Result<PathBuf
     Ok(path)
 }
 
-fn apply_branch_filter(
+fn apply_target_filter(
     targets: &mut Vec<ClientTarget>,
-    branch: BranchSelector,
+    selection: WorkspaceTargetSelection,
+    invocation_dir: &Path,
     app_home: &AppHome,
 ) -> eyre::Result<()> {
-    let query = branch.into_query(app_home)?;
-    let versions = select_required_minecraft_versions(&query, app_home)?;
-    targets.retain(|target| {
-        versions
-            .iter()
-            .any(|version| version.as_str() == target.mc_version)
-    });
+    match selection {
+        WorkspaceTargetSelection::Branch(branch) => {
+            let query = branch.into_query(app_home)?;
+            let versions = select_required_minecraft_versions(&query, app_home)?;
+            targets.retain(|target| {
+                versions
+                    .iter()
+                    .any(|version| version.as_str() == target.mc_version)
+            });
+        }
+        WorkspaceTargetSelection::Projection {
+            selector,
+            repo_root,
+        } => {
+            let versions = ResolvedCatalogProjection::resolve_minecraft_versions(
+                &selector,
+                repo_root.as_deref(),
+                invocation_dir,
+                app_home,
+            )?;
+            targets.retain(|target| versions.contains(target.mc_version.as_str()));
+        }
+    }
 
     Ok(())
 }

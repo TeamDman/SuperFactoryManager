@@ -89,7 +89,7 @@ impl JarCommand {
                 homes.app_home(),
                 homes.cache_home()?,
             ),
-            JarCommand::Collect(args) => args.invoke(homes.app_home()),
+            JarCommand::Collect(args) => args.invoke(invocation_dir, homes.app_home()),
             JarCommand::List(args) => args.invoke(homes.app_home()),
             JarCommand::UpdateClients(args) => args.invoke(homes.app_home()),
             JarCommand::UpdateServers(args) => args.invoke(homes.app_home()),

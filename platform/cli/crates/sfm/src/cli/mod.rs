@@ -32,6 +32,7 @@ mod puppet_artifacts;
 mod puppet_matrix;
 pub mod record;
 pub mod repo_root;
+mod resolved_catalog_projection;
 pub mod review;
 pub mod run;
 pub mod server;
@@ -40,6 +41,7 @@ pub mod symbol;
 pub mod syntax;
 pub mod test;
 mod test_preflight_args;
+mod workspace_target_selection;
 
 pub use cli::*;
 pub use invocation_homes::InvocationHomes;
