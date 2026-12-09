@@ -3,7 +3,6 @@ use super::compare_report_format::finish_compare_summary;
 use super::compare_target::compare_target;
 use super::target_jar_compare_report::TargetJarCompareReport;
 use crate::branch_targets::WorktreeTarget;
-use crate::branch_targets::select_required_worktree_targets;
 use crate::cancellation::CancellationToken;
 use crate::jar_build::CompareOptions;
 use crate::jar_build::engine::ENGINE_TRACE_TARGET;
@@ -16,7 +15,7 @@ use crate::jar_build::engine::targets::execute_parallel_targets;
     level = "info",
     skip_all,
     fields(
-        branch = %options.branch,
+        selection = %options.selection.display_label(),
         strict_manifest = options.strict_manifest,
         error_action = %options.error_action,
         parallelism = %options.parallelism,
@@ -27,7 +26,9 @@ pub(crate) fn invoke_compare(
     cancellation_token: &CancellationToken,
 ) -> eyre::Result<()> {
     cancellation_token.bail_if_cancelled()?;
-    let targets = select_required_worktree_targets(&options.branch, &options.app_home)?;
+    let targets = options
+        .selection
+        .resolve_project_targets(&options.app_home)?;
     cancellation_token.bail_if_cancelled()?;
     if targets.len() == 1 {
         return invoke_single_target_compare(options, &targets[0], cancellation_token);
@@ -35,7 +36,7 @@ pub(crate) fn invoke_compare(
 
     if options.gradle_jar.is_some() || options.rust_jar.is_some() {
         eyre::bail!(
-            "--gradle-jar and --rust-jar overrides can only be used when --branch selects one target."
+            "--gradle-jar and --rust-jar overrides can only be used when --projection or --branch selects one target."
         );
     }
 

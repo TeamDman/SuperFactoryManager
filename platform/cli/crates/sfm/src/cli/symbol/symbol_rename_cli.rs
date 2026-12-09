@@ -1,4 +1,4 @@
-use super::SymbolWorkspaceArgs;
+use super::SymbolQueryWorkspaceArgs;
 use super::parse_mutation_request;
 use crate::cli::output::CliOutput;
 use facet::Facet;
@@ -13,7 +13,7 @@ pub struct SymbolRenameArgs {
     #[facet(args::positional)]
     pub terms: Vec<String>,
     #[facet(flatten)]
-    pub workspace: SymbolWorkspaceArgs,
+    pub workspace: SymbolQueryWorkspaceArgs,
     #[facet(default, args::named)]
     pub dry_run: bool,
     #[facet(default, args::named)]

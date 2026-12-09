@@ -127,67 +127,8 @@ impl SymbolCommand {
     }
 }
 
-#[derive(Facet, Clone, Debug)]
-pub struct SymbolWorkspaceArgs {
-    /// Branch selector providing the SFM/Minecraft/Java context.
-    #[facet(args::named)]
-    pub branch: BranchSelector,
-    /// Override a Java source root. Repeat for multiple roots.
-    #[facet(default, args::named)]
-    pub source_root: Vec<PathBuf>,
-    /// Use the branch classpath or an isolated source-only classpath.
-    #[facet(default, args::named)]
-    pub classpath_mode: Option<JavaClasspathMode>,
-}
-
-impl SymbolWorkspaceArgs {
-    /// # Errors
-    ///
-    /// Returns an error when source-root and classpath-mode arguments conflict.
-    pub fn validate(&self) -> eyre::Result<()> {
-        if !self.source_root.is_empty() && self.classpath_mode.is_none() {
-            eyre::bail!("--source-root requires explicit --classpath-mode branch|isolated");
-        }
-        if self.source_root.is_empty()
-            && matches!(self.classpath_mode, Some(JavaClasspathMode::Isolated))
-        {
-            eyre::bail!("--classpath-mode isolated requires at least one --source-root");
-        }
-        Ok(())
-    }
-
-    #[must_use]
-    pub fn effective_classpath_mode(&self) -> JavaClasspathMode {
-        self.classpath_mode.unwrap_or(JavaClasspathMode::Branch)
-    }
-
-    /// Resolve this argument set into a read-only Java source workspace.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error when arguments conflict, branch selection fails, or a
-    /// configured source root cannot be read.
-    pub fn resolve(
-        self,
-        host: &MinecraftToolchainEnvironment,
-        invocation_dir: &Path,
-        app_home: &AppHome,
-    ) -> eyre::Result<JavaSourceWorkspace> {
-        self.validate()?;
-        let mode = self.effective_classpath_mode();
-        JavaSourceWorkspace::resolve(
-            host,
-            self.branch,
-            &self.source_root,
-            mode,
-            invocation_dir,
-            app_home,
-        )
-    }
-}
-
-/// Read-only symbol queries and the symbol server inspect an explicitly
-/// selected historical branch or an exact catalogued generated projection.
+/// Symbol commands inspect an explicitly selected catalogued projection,
+/// generated project root, or historical branch.
 #[derive(Facet, Clone, Debug)]
 pub struct SymbolQueryWorkspaceArgs {
     /// Branch selector providing the SFM/Minecraft/Java context.
@@ -635,12 +576,23 @@ mod tests {
     }
 
     #[test]
-    fn parses_projection_options_on_all_read_only_queries() {
+    fn parses_projection_options_on_all_workspace_symbol_commands() {
         let projection = "sfm-4.35.0/mc-1.19.2";
-        for command in ["list", "show-definition", "list-usages", "serve"] {
+        for command in [
+            "list",
+            "show-definition",
+            "list-usages",
+            "serve",
+            "rename",
+            "move",
+        ] {
             let mut arguments = vec!["symbol", command];
             if command != "serve" {
                 arguments.push("example.A");
+            }
+            if matches!(command, "rename" | "move") {
+                arguments.push("example.B");
+                arguments.push("--dry-run");
             }
             arguments.extend([
                 "--projection",
@@ -658,7 +610,17 @@ mod tests {
                 SymbolCommand::ShowDefinition(args) => args.workspace,
                 SymbolCommand::ListUsages(args) => args.workspace,
                 SymbolCommand::Serve(args) => args.workspace,
-                _ => panic!("expected read-only symbol query"),
+                SymbolCommand::Rename(args) => {
+                    let workspace = args.workspace.clone();
+                    args.invoke().expect("projection rename dry-run");
+                    workspace
+                }
+                SymbolCommand::Move(args) => {
+                    let workspace = args.workspace.clone();
+                    args.invoke().expect("projection move dry-run");
+                    workspace
+                }
+                _ => panic!("expected workspace symbol command"),
             };
             assert_eq!(workspace.projection.as_deref(), Some(projection));
             assert_eq!(workspace.repo_root.as_deref(), Some(Path::new("checkout")));

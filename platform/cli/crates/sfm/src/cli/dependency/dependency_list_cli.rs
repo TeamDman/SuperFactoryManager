@@ -1,4 +1,5 @@
 use super::dependency_context::load_inventory;
+use crate::cli::workspace_target_selection::WorkspaceTargetSelection;
 use facet::Facet;
 use figue as args;
 use sfm_build::branch_selector::BranchSelector;
@@ -13,25 +14,36 @@ use sfm_core::paths::CacheHome;
 use sfm_core::terminal_output::stdout_line;
 use sfm_lockfile::toolchain_lockfile_schema::version::v3::DependencyKindV3;
 use sfm_lockfile::toolchain_lockfile_schema::version::v3::DependencyV3;
+use std::path::Path;
+use std::path::PathBuf;
 
 #[derive(Facet, Debug)]
 pub struct DependencyListArgs {
+    /// Catalog projection key to inspect (e.g. `sfm-4.35.0/mc-1.21.1`).
+    #[facet(default, args::named)]
+    pub projection: Option<String>,
+    /// Repository containing the core templates; defaults to the current SFM Git checkout or configured `sfm repo-root`.
+    #[facet(default, args::named)]
+    pub repo_root: Option<PathBuf>,
     /// Branch selector to inspect. Must match exactly one worktree.
-    #[facet(args::named)]
-    pub branch: BranchSelector,
+    #[facet(default, args::named)]
+    pub branch: Option<BranchSelector>,
 }
 
 impl DependencyListArgs {
     /// # Errors
     ///
-    /// Returns an error when branch resolution, lockfile loading, or output fails.
+    /// Returns an error when target resolution, lockfile loading, or output fails.
     pub fn invoke(
         self,
         _cancellation_token: CancellationToken,
+        invocation_dir: &Path,
         cache_home: &CacheHome,
         app_home: &AppHome,
     ) -> eyre::Result<()> {
-        let inventory = load_inventory(self.branch, cache_home, app_home)?;
+        let selection =
+            WorkspaceTargetSelection::from_cli(self.branch, self.projection, self.repo_root)?;
+        let inventory = load_inventory(selection, invocation_dir, cache_home, app_home)?;
         for line in format_inventory(&inventory)?.lines() {
             stdout_line(line)?;
         }
@@ -181,6 +193,35 @@ mod tests {
                 .nth(3)
                 .is_some_and(|line| line.starts_with("minecraft |"))
         );
+    }
+
+    #[test]
+    fn loads_inventory_from_catalog_projection_without_legacy_worktree() -> eyre::Result<()> {
+        use super::load_inventory;
+        use crate::cli::workspace_target_selection::WorkspaceTargetSelection;
+        use sfm_core::paths::AppHome;
+        use sfm_projection::core_catalog::write_project_catalog_fixture;
+        use std::fs;
+
+        let dir = tempfile::tempdir()?;
+        let checkout = dir.path().join("checkout");
+        let project = write_project_catalog_fixture(&checkout, "sfm-4.35.0/mc-1.19.2", "1.19.2")?;
+        fs::write(
+            project.join("sfm-toolchain.lock.json"),
+            include_str!("../../../../../tests/fixtures/sample-v4-sfm-toolchain.lock.json"),
+        )?;
+        let cache_home = CacheHome(dir.path().join("cache"));
+        let app_home = AppHome(dir.path().join("unconfigured-app-home"));
+        let selection = WorkspaceTargetSelection::from_cli(
+            None,
+            Some("sfm-4.35.0/mc-1.19.2".to_owned()),
+            Some(PathBuf::from("checkout")),
+        )?;
+        let inventory = load_inventory(selection, dir.path(), &cache_home, &app_home)?;
+        let output = format_inventory(&inventory)?;
+        assert!(output.starts_with("Dependencies for project:sfm-4.35.0/mc-1.19.2\n"));
+        assert!(output.contains("cc-tweaked | mod | integration | 1.101.3"));
+        Ok(())
     }
 
     fn fixture() -> DependencyInventory {

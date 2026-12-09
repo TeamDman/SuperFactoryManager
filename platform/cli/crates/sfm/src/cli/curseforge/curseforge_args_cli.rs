@@ -3,12 +3,12 @@ use super::CurseforgeMinecraftArgs;
 use super::CurseforgeModArgs;
 use super::CurseforgePopularArgs;
 use super::CurseforgeProjectArgs;
-use super::CurseforgeReleaseArgs;
 use crate::cli::InvocationHomes;
 use facet::Facet;
 use figue as args;
+use std::path::Path;
 
-/// Arguments for `CurseForge` release and file related commands.
+/// Arguments for `CurseForge` discovery and metadata commands.
 #[derive(Facet, Debug)]
 pub struct CurseforgeArgs {
     /// `CurseForge` subcommand.
@@ -22,7 +22,6 @@ impl CurseforgeArgs {
         use super::CurseforgePopularCommand;
         use super::CurseforgeProjectCommand;
         use super::CurseforgeProjectFileCommand;
-        use super::CurseforgeReleaseCommand;
         match &self.command {
             CurseforgeCommand::Mod(args) => match &args.command {
                 CurseforgeModCommand::Search(query) => query.api_key.is_none(),
@@ -37,12 +36,6 @@ impl CurseforgeArgs {
             CurseforgeCommand::Popular(args) => {
                 matches!(&args.command, CurseforgePopularCommand::Sync(query) if query.api_key.is_none())
             }
-            CurseforgeCommand::Release(args) => match &args.command {
-                CurseforgeReleaseCommand::Check(query) => query.api_key.is_none(),
-                CurseforgeReleaseCommand::Validate(query) => query.api_key.is_none(),
-                CurseforgeReleaseCommand::Amend(query) => query.api_key.is_none(),
-                CurseforgeReleaseCommand::Now(_) => false,
-            },
             CurseforgeCommand::Auth(_) | CurseforgeCommand::Minecraft(_) => false,
         }
     }
@@ -50,12 +43,12 @@ impl CurseforgeArgs {
     /// # Errors
     ///
     /// Returns an error if the selected `CurseForge` command fails.
-    pub fn invoke(self, homes: &InvocationHomes) -> eyre::Result<()> {
-        self.command.invoke(homes)
+    pub fn invoke(self, invocation_dir: &Path, homes: &InvocationHomes) -> eyre::Result<()> {
+        self.command.invoke(invocation_dir, homes)
     }
 }
 
-/// `CurseForge` release and file related commands
+/// `CurseForge` discovery and metadata commands
 #[derive(Facet, Debug)]
 #[repr(u8)]
 pub enum CurseforgeCommand {
@@ -69,22 +62,19 @@ pub enum CurseforgeCommand {
     Mod(CurseforgeModArgs),
     /// Locally cached popularity operations
     Popular(CurseforgePopularArgs),
-    /// Release metadata validation and upload operations
-    Release(CurseforgeReleaseArgs),
 }
 
 impl CurseforgeCommand {
     /// # Errors
     ///
     /// This function will return an error if the subcommand fails.
-    pub fn invoke(self, homes: &InvocationHomes) -> eyre::Result<()> {
+    pub fn invoke(self, invocation_dir: &Path, homes: &InvocationHomes) -> eyre::Result<()> {
         match self {
             Self::Auth(args) => args.invoke(homes),
             Self::Project(args) => args.invoke(homes.app_home(), homes.discovery()),
-            Self::Minecraft(args) => args.invoke(homes.app_home()),
+            Self::Minecraft(args) => args.invoke(invocation_dir, homes.app_home()),
             Self::Mod(args) => args.invoke(homes.discovery()),
-            Self::Popular(args) => args.invoke(homes.app_home(), homes.discovery()),
-            Self::Release(args) => args.invoke(homes.app_home(), homes.discovery()),
+            Self::Popular(args) => args.invoke(invocation_dir, homes.app_home(), homes.discovery()),
         }
     }
 }

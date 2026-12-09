@@ -57,7 +57,9 @@ pub(super) use jar_comparison::compare_jars;
 pub(super) use jar_comparison::emit_compare_report;
 #[cfg(test)]
 pub(super) use jar_comparison::normalize_manifest_bytes;
+#[cfg(test)]
 pub(super) use jar_comparison::resolve_compare_paths;
+pub(super) use jar_comparison::resolve_compare_paths_in_minecraft_dir;
 pub(super) use jar_comparison::write_compare_reports;
 pub(super) use java_toolchain::javac_executable;
 pub(super) use java_toolchain::read_java_toolchain_release;

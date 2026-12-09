@@ -2,6 +2,7 @@ use super::DependencyAddArgs;
 use super::dependency_add_cli::add_component;
 use super::dependency_add_cli::http_fetcher;
 use super::dependency_context::load_inventory;
+use crate::cli::workspace_target_selection::WorkspaceTargetSelection;
 use facet::Facet;
 use figue as args;
 use sfm_build::branch_selector::BranchSelector;
@@ -11,6 +12,8 @@ use sfm_core::paths::CacheHome;
 use sfm_core::terminal_output::stdout_line;
 use sfm_lockfile::toolchain_lockfile_schema::version::v3::ArtifactTreatmentV3;
 use sfm_lockfile::toolchain_lockfile_schema::version::v3::DependencyScopeV3;
+use std::path::Path;
+use std::path::PathBuf;
 
 #[derive(Facet, Debug)]
 pub struct DependencyComponentAddArgs {
@@ -20,9 +23,15 @@ pub struct DependencyComponentAddArgs {
     /// Stable component ID.
     #[facet(args::positional)]
     pub component: String,
+    /// Catalog projection key to update (e.g. `sfm-4.35.0/mc-1.21.1`).
+    #[facet(default, args::named)]
+    pub projection: Option<String>,
+    /// Repository containing the core templates; defaults to the current SFM Git checkout or configured `sfm repo-root`.
+    #[facet(default, args::named)]
+    pub repo_root: Option<PathBuf>,
     /// Branch selector to update. Must match exactly one worktree.
-    #[facet(args::named)]
-    pub branch: BranchSelector,
+    #[facet(default, args::named)]
+    pub branch: Option<BranchSelector>,
     /// Exact Maven coordinate (`group:artifact:version[:classifier][@extension]`).
     #[facet(args::named)]
     pub maven: String,
@@ -53,13 +62,21 @@ impl DependencyComponentAddArgs {
     pub fn invoke(
         self,
         cancellation_token: &CancellationToken,
+        invocation_dir: &Path,
         cache_home: &CacheHome,
         app_home: &AppHome,
     ) -> eyre::Result<()> {
         cancellation_token.bail_if_cancelled()?;
-        let inventory = load_inventory(self.branch.clone(), cache_home, app_home)?;
+        let selection = WorkspaceTargetSelection::from_cli(
+            self.branch.clone(),
+            self.projection.clone(),
+            self.repo_root.clone(),
+        )?;
+        let inventory = load_inventory(selection, invocation_dir, cache_home, app_home)?;
         let add_args = DependencyAddArgs {
             id: self.dependency,
+            projection: self.projection,
+            repo_root: self.repo_root,
             branch: self.branch,
             maven: Some(self.maven),
             curseforge_project: None,

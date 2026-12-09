@@ -19,6 +19,9 @@ fn retired_commands_are_rejected() {
     for args in [
         &["git", "status"][..],
         &["gradle", "log", "list"],
+        &["github", "release", "now", "--branch", "popular"],
+        &["modrinth", "release", "now", "--branch", "popular"],
+        &["curseforge", "release", "now", "--branch", "popular"],
         &["source", "legacy", "import-release", "--repo-root", "."],
         &["source", "oracle", "status"],
     ] {
@@ -34,6 +37,8 @@ fn typed_top_level_audit_command_roundtrips() {
     let command = Cli {
         global_args: GlobalArgs::default(),
         command: Command::Audit(AuditArgs {
+            projection: None,
+            repo_root: None,
             branch: Some(BranchSelector("popular AND >= 1.20.4".to_string())),
             project_root: None,
             language: vec![SourceLanguage::Rust, SourceLanguage::Java],

@@ -4,7 +4,6 @@ use super::artifact_audit_report_format::finish_artifact_audit_summary;
 use super::artifact_audit_report_format::write_artifact_audit_reports;
 use super::audit_artifact_lockfile::audit_artifacts_for_target;
 use crate::branch_targets::WorktreeTarget;
-use crate::branch_targets::select_required_worktree_targets;
 use crate::cancellation::CancellationToken;
 use crate::jar_build::ArtifactAuditOptions;
 use crate::jar_build::engine::ENGINE_TRACE_TARGET;
@@ -16,7 +15,7 @@ use crate::jar_build::engine::targets::execute_parallel_targets;
     level = "info",
     skip_all,
     fields(
-        branch = %options.branch,
+        selection = %options.selection.display_label(),
         require_portable_artifacts = options.require_portable_artifacts,
         error_action = %options.error_action,
         parallelism = %options.parallelism,
@@ -27,7 +26,9 @@ pub(crate) fn invoke_artifact_audit(
     cancellation_token: &CancellationToken,
 ) -> eyre::Result<()> {
     cancellation_token.bail_if_cancelled()?;
-    let targets = select_required_worktree_targets(&options.branch, &options.app_home)?;
+    let targets = options
+        .selection
+        .resolve_project_targets(&options.app_home)?;
     cancellation_token.bail_if_cancelled()?;
     let total = targets.len();
     let ArtifactAuditExecutionSummary { reports, failures } =

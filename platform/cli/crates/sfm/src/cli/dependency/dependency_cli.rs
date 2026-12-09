@@ -7,10 +7,12 @@ use super::DependencyRemoveArgs;
 use super::DependencyShowArgs;
 use super::DependencySourceArgs;
 use crate::cli::InvocationHomes;
+use crate::cli::projection_selector::resolve_projection_root;
+use crate::cli::workspace_target_selection::WorkspaceTargetSelection;
 use facet::Facet;
 use figue as args;
-use sfm_build::branch_selector::BranchSelector;
 use sfm_build::jar_build::engine::select_branch_source_cache_with_home;
+use sfm_build::jar_build::engine::select_project_source_cache_with_home;
 use sfm_core::cancellation::CancellationToken;
 use sfm_core::paths::CacheHome;
 use sfm_core::paths::InvocationDirectory;
@@ -45,13 +47,34 @@ impl DependencyArgs {
                 homes.available_cache_home(),
             ),
             other => {
-                let selected = select_branch_source_cache_with_home(
-                    other.branch(),
-                    None,
-                    homes.available_cache_home(),
-                    &cancellation_token,
-                    app_home,
-                )?;
+                let selected = match other.target_selection()? {
+                    WorkspaceTargetSelection::Branch(branch) => {
+                        select_branch_source_cache_with_home(
+                            &branch,
+                            None,
+                            homes.available_cache_home(),
+                            &cancellation_token,
+                            app_home,
+                        )?
+                    }
+                    WorkspaceTargetSelection::Projection {
+                        selector,
+                        repo_root,
+                    } => {
+                        let project_root = resolve_projection_root(
+                            &selector,
+                            repo_root.as_deref(),
+                            invocation_dir,
+                            app_home,
+                        )?;
+                        select_project_source_cache_with_home(
+                            &project_root,
+                            None,
+                            homes.available_cache_home(),
+                            &cancellation_token,
+                        )?
+                    }
+                };
                 other.invoke(cancellation_token, invocation_dir, selected.home(), homes)
             }
         }
@@ -80,12 +103,20 @@ pub enum DependencyCommand {
 }
 
 impl DependencyCommand {
-    fn branch(&self) -> &BranchSelector {
+    fn target_selection(&self) -> eyre::Result<WorkspaceTargetSelection> {
         match self {
-            Self::Add(args) => &args.branch,
+            Self::Add(args) => WorkspaceTargetSelection::from_cli(
+                args.branch.clone(),
+                args.projection.clone(),
+                args.repo_root.clone(),
+            ),
             Self::Artifact(args) => match &args.command {
                 super::dependency_artifact_cli::DependencyArtifactCommand::Accept(args) => {
-                    &args.branch
+                    WorkspaceTargetSelection::from_cli(
+                        args.branch.clone(),
+                        args.projection.clone(),
+                        args.repo_root.clone(),
+                    )
                 }
                 super::dependency_artifact_cli::DependencyArtifactCommand::Import(_) => {
                     unreachable!("project import selects its own catalog-owned cache")
@@ -93,13 +124,33 @@ impl DependencyCommand {
             },
             Self::Component(args) => match &args.command {
                 super::dependency_component_cli::DependencyComponentCommand::Add(args) => {
-                    &args.branch
+                    WorkspaceTargetSelection::from_cli(
+                        args.branch.clone(),
+                        args.projection.clone(),
+                        args.repo_root.clone(),
+                    )
                 }
             },
-            Self::List(args) => &args.branch,
-            Self::Remove(args) => &args.branch,
-            Self::Refresh(args) => &args.branch,
-            Self::Show(args) => &args.branch,
+            Self::List(args) => WorkspaceTargetSelection::from_cli(
+                args.branch.clone(),
+                args.projection.clone(),
+                args.repo_root.clone(),
+            ),
+            Self::Remove(args) => WorkspaceTargetSelection::from_cli(
+                args.branch.clone(),
+                args.projection.clone(),
+                args.repo_root.clone(),
+            ),
+            Self::Refresh(args) => WorkspaceTargetSelection::from_cli(
+                args.branch.clone(),
+                args.projection.clone(),
+                args.repo_root.clone(),
+            ),
+            Self::Show(args) => WorkspaceTargetSelection::from_cli(
+                args.branch.clone(),
+                args.projection.clone(),
+                args.repo_root.clone(),
+            ),
             Self::Source(_) => {
                 unreachable!("source commands select their own context")
             }
@@ -118,17 +169,35 @@ impl DependencyCommand {
     ) -> eyre::Result<()> {
         let app_home = homes.app_home();
         match self {
-            Self::Add(args) => {
-                args.invoke(&cancellation_token, cache_home, app_home, homes.discovery())
+            Self::Add(args) => args.invoke(
+                &cancellation_token,
+                invocation_dir,
+                cache_home,
+                app_home,
+                homes.discovery(),
+            ),
+            Self::Artifact(args) => {
+                args.invoke(&cancellation_token, invocation_dir, cache_home, app_home)
             }
-            Self::Artifact(args) => args.invoke(&cancellation_token, cache_home, app_home),
-            Self::Component(args) => args.invoke(&cancellation_token, cache_home, app_home),
-            Self::List(args) => args.invoke(cancellation_token, cache_home, app_home),
-            Self::Remove(args) => args.invoke(&cancellation_token, cache_home, app_home),
-            Self::Refresh(args) => {
-                args.invoke(&cancellation_token, cache_home, app_home, homes.discovery())
+            Self::Component(args) => {
+                args.invoke(&cancellation_token, invocation_dir, cache_home, app_home)
             }
-            Self::Show(args) => args.invoke(cancellation_token, cache_home, app_home),
+            Self::List(args) => {
+                args.invoke(cancellation_token, invocation_dir, cache_home, app_home)
+            }
+            Self::Remove(args) => {
+                args.invoke(&cancellation_token, invocation_dir, cache_home, app_home)
+            }
+            Self::Refresh(args) => args.invoke(
+                &cancellation_token,
+                invocation_dir,
+                cache_home,
+                app_home,
+                homes.discovery(),
+            ),
+            Self::Show(args) => {
+                args.invoke(cancellation_token, invocation_dir, cache_home, app_home)
+            }
             Self::Source(args) => args.invoke(&cancellation_token, invocation_dir, homes),
         }
     }

@@ -1,4 +1,3 @@
-use super::dependency_context::load_inventory;
 use sfm_build::branch_selector::BranchSelector;
 use sfm_build::dependency_inventory::DependencyInventory;
 use sfm_core::paths::AppHome;
@@ -17,7 +16,10 @@ impl DependencySourceWorkspace<'_> {
         app_home: &AppHome,
     ) -> eyre::Result<DependencyInventory> {
         match self {
-            Self::Branch(branch) => load_inventory((*branch).clone(), cache_home, app_home),
+            Self::Branch(branch) => {
+                let query = (*branch).clone().into_query(app_home)?;
+                DependencyInventory::load(&query, cache_home.clone(), app_home)
+            }
             Self::Project(project_root) => {
                 DependencyInventory::load_project(project_root, cache_home.clone())
             }

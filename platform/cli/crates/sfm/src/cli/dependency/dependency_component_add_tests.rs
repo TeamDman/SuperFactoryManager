@@ -9,7 +9,6 @@ use sfm_core::hash::ContentHashAlgorithm;
 use sfm_lockfile::toolchain_lockfile_schema::read_current;
 use sfm_lockfile::toolchain_lockfile_schema::version::v4::ArtifactLockfileV4;
 use std::fs;
-use std::path::Path;
 
 struct FixtureFetcher {
     expected_url: String,
@@ -77,7 +76,9 @@ fn adding_mekanism_api_preserves_main_component() {
     let bytes = b"controlled Mekanism API artifact".to_vec();
     let args = DependencyAddArgs {
         id: "mekanism".to_owned(),
-        branch: BranchSelector::from("1.19.2".to_owned()),
+        projection: None,
+        repo_root: None,
+        branch: Some(BranchSelector::from("1.19.2".to_owned())),
         maven: Some(coordinate.to_owned()),
         curseforge_project: None,
         curseforge_file: None,

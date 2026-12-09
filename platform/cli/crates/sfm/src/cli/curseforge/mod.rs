@@ -9,7 +9,6 @@ mod curseforge_mod_files_cli;
 mod curseforge_mod_search_cli;
 mod curseforge_popular_cli;
 mod project;
-mod release;
 
 pub use curseforge_args_cli::*;
 pub use curseforge_auth_cli::*;
@@ -24,4 +23,3 @@ pub use curseforge_mod_files_cli::*;
 pub use curseforge_mod_search_cli::*;
 pub use curseforge_popular_cli::*;
 pub use project::*;
-pub use release::*;

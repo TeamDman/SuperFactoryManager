@@ -11,7 +11,6 @@ pub mod curseforge;
 pub mod dependency;
 pub mod dev;
 pub mod game_test;
-pub mod github;
 pub mod global_args;
 pub mod hash;
 pub mod home;
@@ -23,7 +22,6 @@ mod legacy_release_admission;
 #[cfg(test)]
 mod legacy_release_admission_tests;
 pub mod loader;
-pub mod modrinth;
 pub mod output;
 pub mod project_catalog;
 mod projection_selector;

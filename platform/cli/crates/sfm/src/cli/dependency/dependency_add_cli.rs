@@ -1,4 +1,5 @@
 use super::dependency_context::load_inventory;
+use crate::cli::workspace_target_selection::WorkspaceTargetSelection;
 use facet::Facet;
 use figue as args;
 use sfm_build::branch_selector::BranchSelector;
@@ -43,6 +44,7 @@ use std::collections::BTreeSet;
 use std::fmt::Debug;
 use std::fmt::Formatter;
 use std::fmt::Result as FmtResult;
+use std::path::Path;
 use std::path::PathBuf;
 
 #[derive(Facet)]
@@ -50,9 +52,15 @@ pub struct DependencyAddArgs {
     /// Stable logical dependency ID.
     #[facet(args::positional)]
     pub id: String,
+    /// Catalog projection key to update (e.g. `sfm-4.35.0/mc-1.21.1`).
+    #[facet(default, args::named)]
+    pub projection: Option<String>,
+    /// Repository containing the core templates; defaults to the current SFM Git checkout or configured `sfm repo-root`.
+    #[facet(default, args::named)]
+    pub repo_root: Option<PathBuf>,
     /// Branch selector to update. Must match exactly one worktree.
-    #[facet(args::named)]
-    pub branch: BranchSelector,
+    #[facet(default, args::named)]
+    pub branch: Option<BranchSelector>,
     /// Exact Maven coordinate (`group:artifact:version[:classifier][@extension]`).
     #[facet(default, args::named)]
     pub maven: Option<String>,
@@ -113,12 +121,18 @@ impl DependencyAddArgs {
     pub fn invoke(
         self,
         cancellation_token: &CancellationToken,
+        invocation_dir: &Path,
         cache_home: &CacheHome,
         app_home: &AppHome,
         discovery: &CurseforgeDiscovery,
     ) -> eyre::Result<()> {
         cancellation_token.bail_if_cancelled()?;
-        let inventory = load_inventory(self.branch.clone(), cache_home, app_home)?;
+        let selection = WorkspaceTargetSelection::from_cli(
+            self.branch.clone(),
+            self.projection.clone(),
+            self.repo_root.clone(),
+        )?;
+        let inventory = load_inventory(selection, invocation_dir, cache_home, app_home)?;
         let report = match selected_add_source(&self)? {
             DependencyAddSource::Maven => {
                 add_dependency(inventory, &self, cancellation_token, &http_fetcher()?)?

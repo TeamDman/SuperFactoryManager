@@ -8,16 +8,10 @@ use crate::cli::control::ManagerArgs;
 use crate::cli::control::PacketArgs;
 use crate::cli::control::SpatialArgs;
 use crate::cli::control::TerminalArgs;
-use crate::cli::curseforge::CurseforgeArgs;
-use crate::cli::curseforge::CurseforgeCommand;
-use crate::cli::github::GithubArgs;
-use crate::cli::github::GithubCommand;
 use crate::cli::global_args::GlobalArgs;
 use crate::cli::jar::JarArgs;
 use crate::cli::jar::JarCommand;
 use crate::cli::legacy_release_admission::LegacyReleaseAdmission;
-use crate::cli::modrinth::ModrinthArgs;
-use crate::cli::modrinth::ModrinthCommand;
 use crate::cli::output::CliOutput;
 use crate::cli::record::RecordArgs;
 use crate::logging::LoggingConfig;
@@ -98,13 +92,11 @@ pub enum Command {
     Container(super::container::ContainerArgs),
     /// Server instance tracking and management commands
     Server(super::server::ServerArgs),
-    /// Legacy GitHub releases; catalog preparation uses `source release plan`.
-    Github(super::github::GithubArgs),
     /// Home directory related commands
     Home(super::home::HomeArgs),
     /// Cache directory related commands
     Cache(super::cache::CacheArgs),
-    /// `CurseForge` release and file related commands
+    /// `CurseForge` discovery and metadata commands
     Curseforge(super::curseforge::CurseforgeArgs),
     /// Dependency lockfile maintenance commands
     Dependency(super::dependency::DependencyArgs),
@@ -112,8 +104,6 @@ pub enum Command {
     Jdk(super::jdk::JdkArgs),
     /// Prism loader metadata commands
     Loader(super::loader::LoaderArgs),
-    /// Legacy Modrinth releases; catalog preparation uses `source release plan`.
-    Modrinth(super::modrinth::ModrinthArgs),
     /// Jar directory and release artifact related commands
     Jar(super::jar::JarArgs),
     /// Build and launch catalog projections with their native loader
@@ -209,16 +199,13 @@ impl Command {
                 homes.app_home(),
                 homes.search_path(),
             )),
-            Command::Github(args) => {
-                legacy_output(args.invoke(homes.app_home(), homes.github_notes_directory()?))
-            }
             Command::Home(args) => legacy_output(args.invoke(homes.app_home())),
             Command::Cache(args) => legacy_output(args.invoke_in(
                 &InvocationDirectory::new(invocation_dir)?,
                 homes,
                 &cancellation_token,
             )),
-            Command::Curseforge(args) => legacy_output(args.invoke(homes)),
+            Command::Curseforge(args) => legacy_output(args.invoke(invocation_dir, homes)),
             Command::Dependency(args) => {
                 legacy_output(args.invoke(cancellation_token, invocation_dir, homes))
             }
@@ -233,7 +220,6 @@ impl Command {
                 homes.app_home(),
                 homes.cache_home()?,
             )),
-            Command::Modrinth(args) => legacy_output(args.invoke(homes.app_home())),
             Command::Jar(args) => {
                 legacy_output(args.invoke(cancellation_token, invocation_dir, homes))
             }
@@ -267,15 +253,6 @@ impl Command {
 
     fn requires_legacy_release_admission(&self) -> bool {
         match self {
-            Command::Github(GithubArgs {
-                command: GithubCommand::Release(_),
-            })
-            | Command::Curseforge(CurseforgeArgs {
-                command: CurseforgeCommand::Release(_),
-            })
-            | Command::Modrinth(ModrinthArgs {
-                command: ModrinthCommand::Release(_),
-            }) => true,
             Command::Jar(JarArgs {
                 command: JarCommand::Collect(args),
             }) => args.projection.is_none(),

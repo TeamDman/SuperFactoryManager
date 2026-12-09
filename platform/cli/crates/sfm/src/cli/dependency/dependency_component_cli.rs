@@ -4,6 +4,7 @@ use figue as args;
 use sfm_core::cancellation::CancellationToken;
 use sfm_core::paths::AppHome;
 use sfm_core::paths::CacheHome;
+use std::path::Path;
 
 #[derive(Facet, Debug)]
 pub struct DependencyComponentArgs {
@@ -18,12 +19,13 @@ impl DependencyComponentArgs {
     pub fn invoke(
         self,
         cancellation_token: &CancellationToken,
+        invocation_dir: &Path,
         cache_home: &CacheHome,
         app_home: &AppHome,
     ) -> eyre::Result<()> {
         match self.command {
             DependencyComponentCommand::Add(args) => {
-                args.invoke(cancellation_token, cache_home, app_home)
+                args.invoke(cancellation_token, invocation_dir, cache_home, app_home)
             }
         }
     }

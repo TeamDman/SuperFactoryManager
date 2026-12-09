@@ -5,7 +5,6 @@ use chrono::Utc;
 use sfm_build::curseforge;
 use sfm_build::jar_build;
 use sfm_build::jar_build::MinecraftToolchainEnvironment;
-use sfm_build::modrinth;
 use sfm_core::cancellation;
 use sfm_core::paths;
 use sfm_core::paths::InvocationDirectory;
@@ -117,10 +116,6 @@ fn select_invocation_homes(
                 });
             homes.with_container_cargo_home(home)
         }
-        cli::Command::Modrinth(args) => {
-            args.supply_token(|| env::var_os(modrinth::MODRINTH_TOKEN_ENV_VAR));
-            homes
-        }
         cli::Command::Curseforge(args) => {
             homes.with_discovery(discovery_inputs(args.inherits_discovery_key()))
         }
@@ -133,9 +128,7 @@ fn select_invocation_homes(
             }
             _ => homes,
         },
-        cli::Command::Github(_) | cli::Command::Source(_) => {
-            homes.with_github_notes_directory(temporary_directory)
-        }
+        cli::Command::Source(_) => homes.with_github_notes_directory(temporary_directory),
         _ => homes,
     };
 

@@ -11,8 +11,21 @@ use eyre::Context as _;
 use std::collections::BTreeSet;
 use std::path::Path;
 
+#[cfg(test)]
 pub(in crate::jar_build::engine) fn resolve_compare_paths(
     worktree: &Path,
+    gradle_jar: Option<&Path>,
+    rust_jar: Option<&Path>,
+) -> eyre::Result<ComparePaths> {
+    resolve_compare_paths_in_minecraft_dir(
+        &worktree.join("platform/minecraft"),
+        gradle_jar,
+        rust_jar,
+    )
+}
+
+pub(in crate::jar_build::engine) fn resolve_compare_paths_in_minecraft_dir(
+    minecraft_dir: &Path,
     gradle_jar: Option<&Path>,
     rust_jar: Option<&Path>,
 ) -> eyre::Result<ComparePaths> {
@@ -22,9 +35,8 @@ pub(in crate::jar_build::engine) fn resolve_compare_paths(
             rust_jar: rust_jar.to_owned(),
         });
     }
-    let minecraft_dir = worktree.join("platform/minecraft");
     let properties = read_properties(&minecraft_dir.join("gradle.properties")).wrap_err(
-        "JAR path defaults require a version-branch project. To compare explicit artifacts, supply both --gradle-jar and --rust-jar",
+        "JAR path defaults require a version-branch or projection project. To compare explicit artifacts, supply both --gradle-jar and --rust-jar",
     )?;
     let minecraft_version = required_property(&properties, "minecraft_version")?;
     let mod_name = required_property(&properties, "mod_name")?;
@@ -32,11 +44,11 @@ pub(in crate::jar_build::engine) fn resolve_compare_paths(
 
     Ok(ComparePaths {
         gradle_jar: gradle_jar.map_or_else(
-            || gradle_output_jar_path(&minecraft_dir, mod_name, minecraft_version, mod_version),
+            || gradle_output_jar_path(minecraft_dir, mod_name, minecraft_version, mod_version),
             Path::to_path_buf,
         ),
         rust_jar: rust_jar.map_or_else(
-            || rust_output_jar_path(&minecraft_dir, mod_name, minecraft_version, mod_version),
+            || rust_output_jar_path(minecraft_dir, mod_name, minecraft_version, mod_version),
             Path::to_path_buf,
         ),
     })

@@ -1,4 +1,5 @@
 use super::dependency_context::load_inventory;
+use crate::cli::workspace_target_selection::WorkspaceTargetSelection;
 use facet::Facet;
 use figue as args;
 use sfm_build::branch_selector::BranchSelector;
@@ -19,6 +20,7 @@ use sfm_lockfile::toolchain_lockfile_schema::version::v3::DependencyComponentV3;
 use sfm_lockfile::toolchain_lockfile_schema::version::v3::DependencyV3;
 use sfm_lockfile::toolchain_lockfile_schema::version::v3::SourceProviderV3;
 use std::path::Path;
+use std::path::PathBuf;
 
 #[derive(Facet, Debug)]
 pub struct DependencyShowArgs {
@@ -26,22 +28,33 @@ pub struct DependencyShowArgs {
     #[facet(args::positional)]
     pub id: String,
 
+    /// Catalog projection key to inspect (e.g. `sfm-4.35.0/mc-1.21.1`).
+    #[facet(default, args::named)]
+    pub projection: Option<String>,
+
+    /// Repository containing the core templates; defaults to the current SFM Git checkout or configured `sfm repo-root`.
+    #[facet(default, args::named)]
+    pub repo_root: Option<PathBuf>,
+
     /// Branch selector to inspect. Must match exactly one worktree.
-    #[facet(args::named)]
-    pub branch: BranchSelector,
+    #[facet(default, args::named)]
+    pub branch: Option<BranchSelector>,
 }
 
 impl DependencyShowArgs {
     /// # Errors
     ///
-    /// Returns an error when branch resolution, lockfile loading, lookup, or output fails.
+    /// Returns an error when target resolution, lockfile loading, lookup, or output fails.
     pub fn invoke(
         self,
         _cancellation_token: CancellationToken,
+        invocation_dir: &Path,
         cache_home: &CacheHome,
         app_home: &AppHome,
     ) -> eyre::Result<()> {
-        let inventory = load_inventory(self.branch, cache_home, app_home)?;
+        let selection =
+            WorkspaceTargetSelection::from_cli(self.branch, self.projection, self.repo_root)?;
+        let inventory = load_inventory(selection, invocation_dir, cache_home, app_home)?;
         let dependency = inventory.dependency(&self.id)?;
         for line in format_dependency(&inventory, dependency)?.lines() {
             stdout_line(line)?;

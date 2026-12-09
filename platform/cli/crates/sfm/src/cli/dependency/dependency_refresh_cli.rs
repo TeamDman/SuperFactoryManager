@@ -2,6 +2,7 @@ use super::dependency_add_cli::ArtifactFetcher;
 use super::dependency_add_cli::http_fetcher;
 use super::dependency_add_cli::write_cache_file_atomically;
 use super::dependency_context::load_inventory;
+use crate::cli::workspace_target_selection::WorkspaceTargetSelection;
 use facet::Facet;
 use figue as args;
 use sfm_build::branch_selector::BranchSelector;
@@ -23,6 +24,7 @@ use sfm_lockfile::toolchain_lockfile_schema::version::v3::ComponentAcquisitionV3
 use sfm_lockfile::toolchain_lockfile_schema::version::v3::DependencyComponentV3;
 use sfm_lockfile::toolchain_lockfile_write::write_lockfile_atomically;
 use std::collections::BTreeMap;
+use std::path::Path;
 use std::path::PathBuf;
 
 #[derive(Facet, Debug)]
@@ -30,9 +32,15 @@ pub struct DependencyRefreshArgs {
     /// Optional dependency or dependency/component target. Omit to refresh all remote artifacts.
     #[facet(default, args::positional)]
     pub target: Option<String>,
+    /// Catalog projection key to update (e.g. `sfm-4.35.0/mc-1.21.1`).
+    #[facet(default, args::named)]
+    pub projection: Option<String>,
+    /// Repository containing the core templates; defaults to the current SFM Git checkout or configured `sfm repo-root`.
+    #[facet(default, args::named)]
+    pub repo_root: Option<PathBuf>,
     /// Branch selector to update. Must match exactly one worktree.
-    #[facet(args::named)]
-    pub branch: BranchSelector,
+    #[facet(default, args::named)]
+    pub branch: Option<BranchSelector>,
 }
 
 impl DependencyRefreshArgs {
@@ -42,12 +50,15 @@ impl DependencyRefreshArgs {
     pub fn invoke(
         self,
         cancellation_token: &CancellationToken,
+        invocation_dir: &Path,
         cache_home: &CacheHome,
         app_home: &AppHome,
         discovery: &CurseforgeDiscovery,
     ) -> eyre::Result<()> {
         cancellation_token.bail_if_cancelled()?;
-        let inventory = load_inventory(self.branch, cache_home, app_home)?;
+        let selection =
+            WorkspaceTargetSelection::from_cli(self.branch, self.projection, self.repo_root)?;
+        let inventory = load_inventory(selection, invocation_dir, cache_home, app_home)?;
         let reports = refresh_dependencies(
             discovery,
             inventory,

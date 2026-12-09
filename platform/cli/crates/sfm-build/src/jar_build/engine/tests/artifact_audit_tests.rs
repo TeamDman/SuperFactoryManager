@@ -7,6 +7,7 @@ use crate::branch_targets::BranchQuery;
 use crate::branch_targets::WorktreePath;
 use crate::branch_targets::WorktreeTarget;
 use crate::cancellation::CancellationToken;
+use crate::jar_build::BuildSelection;
 use crate::jar_build::ErrorAction;
 use crate::jar_build::Parallelism;
 use crate::jar_build::engine;
@@ -483,7 +484,7 @@ fn artifact_audit_reads_a_catalog_lock_without_flat_gradle_properties() -> eyre:
     let options = ArtifactAuditOptions {
         app_home: AppHome(fixture.path.join("app")),
         cache_home: CacheHome(fixture.path.join("cache")),
-        branch: BranchQuery::parse("main")?,
+        selection: BuildSelection::Worktree(BranchQuery::parse("main")?),
         report_json: None,
         require_portable_artifacts: false,
         error_action: ErrorAction::Bail,
@@ -502,6 +503,44 @@ fn artifact_audit_reads_a_catalog_lock_without_flat_gradle_properties() -> eyre:
         vec![],
     );
     assert!(audit()?.report.passed);
+    Ok(())
+}
+
+#[test]
+fn artifact_audit_resolves_and_audits_catalog_projection_targets() -> eyre::Result<()> {
+    use crate::source_projection::ProjectionName;
+    use crate::source_projection::core_catalog::write_project_catalog_fixture;
+    use crate::source_projection::sfm_repo_path::SfmRepoPath;
+
+    let fixture = TestDir::new("projection-artifact-audit");
+    let checkout = fixture.path.join("checkout");
+    let project_root = write_project_catalog_fixture(&checkout, "sfm-4.35.0/mc-1.19.2", "1.19.2")?;
+    write_test_artifact_lockfile(
+        &project_root.join("sfm-toolchain.lock.json"),
+        &fixture.path.join("cache").join("minecraft-toolchain"),
+        vec![],
+        vec![],
+    );
+    let selection = BuildSelection::Projection {
+        repo_root: SfmRepoPath::try_from(checkout.as_path())?,
+        projections: vec![ProjectionName::parse("sfm-4.35.0/mc-1.19.2")?],
+    };
+    let options = ArtifactAuditOptions {
+        app_home: AppHome(fixture.path.join("app")),
+        cache_home: CacheHome(fixture.path.join("cache")),
+        selection,
+        report_json: None,
+        require_portable_artifacts: false,
+        error_action: ErrorAction::Bail,
+        parallelism: Parallelism::Sequential,
+    };
+    let targets = options
+        .selection
+        .resolve_project_targets(&options.app_home)?;
+    assert_eq!(targets.len(), 1);
+    assert_eq!(targets[0].branch.as_str(), "sfm-4.35.0/mc-1.19.2");
+    let report = audit_artifacts_for_target(&options, &targets[0], &CancellationToken::new())?;
+    assert!(report.report.passed);
     Ok(())
 }
 

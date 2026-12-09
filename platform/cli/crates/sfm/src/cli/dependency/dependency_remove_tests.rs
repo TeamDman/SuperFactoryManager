@@ -5,7 +5,6 @@ use sfm_core::branch_targets::WorktreeTarget;
 use sfm_lockfile::toolchain_lockfile_schema::read_current;
 use sfm_lockfile::toolchain_lockfile_schema::version::v3::ArtifactLockfileV3;
 use std::fs;
-use std::path::PathBuf;
 
 #[test]
 fn removing_ae2_api_preserves_its_main_component_and_artifact() {

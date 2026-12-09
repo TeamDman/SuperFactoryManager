@@ -1,4 +1,5 @@
 use super::dependency_context::load_inventory;
+use crate::cli::workspace_target_selection::WorkspaceTargetSelection;
 use eyre::Context;
 use facet::Facet;
 use figue as args;
@@ -27,9 +28,15 @@ pub struct DependencyArtifactAcceptArgs {
     /// Logical dependency or dependency/component ID to accept.
     #[facet(args::positional)]
     pub target: String,
+    /// Catalog projection key to update (e.g. `sfm-4.35.0/mc-1.21.1`).
+    #[facet(default, args::named)]
+    pub projection: Option<String>,
+    /// Repository containing the core templates; defaults to the current SFM Git checkout or configured `sfm repo-root`.
+    #[facet(default, args::named)]
+    pub repo_root: Option<PathBuf>,
     /// Branch selector to update. Must match exactly one worktree.
-    #[facet(args::named)]
-    pub branch: BranchSelector,
+    #[facet(default, args::named)]
+    pub branch: Option<BranchSelector>,
     /// Accept byte drift when stable mod metadata matches.
     #[facet(default = false, args::named)]
     pub weak_mod_metadata: bool,
@@ -51,11 +58,17 @@ impl DependencyArtifactAcceptArgs {
     pub fn invoke(
         self,
         cancellation_token: &CancellationToken,
+        invocation_dir: &Path,
         cache_home: &CacheHome,
         app_home: &AppHome,
     ) -> eyre::Result<()> {
         cancellation_token.bail_if_cancelled()?;
-        let inventory = load_inventory(self.branch.clone(), cache_home, app_home)?;
+        let selection = WorkspaceTargetSelection::from_cli(
+            self.branch.clone(),
+            self.projection.clone(),
+            self.repo_root.clone(),
+        )?;
+        let inventory = load_inventory(selection, invocation_dir, cache_home, app_home)?;
         let report = accept_artifact(&inventory, &self)?;
         stdout_line(format!(
             "Accepted {}/{}: {} -> {} ({})",
@@ -392,7 +405,9 @@ mod tests {
     fn args(target: &str) -> DependencyArtifactAcceptArgs {
         DependencyArtifactAcceptArgs {
             target: target.to_owned(),
-            branch: BranchSelector::from("1.19.2".to_owned()),
+            projection: None,
+            repo_root: None,
+            branch: Some(BranchSelector::from("1.19.2".to_owned())),
             weak_mod_metadata: false,
             metadata_path: None,
             mod_id: None,

@@ -14,19 +14,7 @@ use std::path::PathBuf;
 use walkdir::WalkDir;
 
 fn release_commands() -> Vec<Vec<&'static str>> {
-    let mut commands = Vec::new();
-    for provider in ["github", "curseforge", "modrinth"] {
-        let verbs: &[&str] = if provider == "github" {
-            &["now", "amend"]
-        } else {
-            &["now", "amend", "check", "validate"]
-        };
-        for verb in verbs {
-            commands.push(vec![provider, "release", verb, "--branch", "popular"]);
-        }
-    }
-    commands.push(vec!["jar", "collect"]);
-    commands
+    vec![vec!["jar", "collect"]]
 }
 
 fn parse(arguments: &[&str]) -> Result<Cli> {
@@ -87,7 +75,7 @@ fn every_legacy_release_route_rejects_catalog_cwd_before_configuration_or_select
     let invocation_dir = InvocationDirectory::new(&invocation)?;
     let before = snapshot(temporary.path())?;
     let commands = release_commands();
-    assert_eq!(commands.len(), 11);
+    assert_eq!(commands.len(), 1);
     for arguments in commands {
         let cli = parse(&arguments)?;
         let logging = cli.logging_config(&invocation_dir, &homes)?;

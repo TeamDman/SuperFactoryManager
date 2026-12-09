@@ -3,6 +3,7 @@ use super::curseforge_cli::POPULAR_DOWNLOAD_THRESHOLD;
 use super::curseforge_cli::fetch_project_files;
 use super::curseforge_cli::latest_two_release_files_for_mc;
 use super::curseforge_cli::resolve_project_id;
+use crate::cli::resolved_catalog_projection::ResolvedCatalogProjection;
 use eyre::Context;
 use facet::Facet;
 use figue as args;
@@ -17,11 +18,14 @@ use sfm_build::popular_minecraft_versions::read_popular_minecraft_versions;
 use sfm_core::branch_targets::MinecraftVersion;
 use sfm_core::branch_targets::discover_worktree_targets;
 use sfm_core::paths::AppHome;
+use sfm_projection::core_catalog::CoreCatalog;
 use std::collections::BTreeSet;
 use std::fmt::Debug;
 use std::fmt::Formatter;
 use std::fmt::Result as FmtResult;
 use std::fs::write;
+use std::path::Path;
+use std::path::PathBuf;
 use std::time::Duration;
 use tracing::info;
 
@@ -39,8 +43,13 @@ impl CurseforgePopularArgs {
     /// # Errors
     ///
     /// Returns an error if the selected popularity command fails.
-    pub fn invoke(self, app_home: &AppHome, discovery: &CurseforgeDiscovery) -> eyre::Result<()> {
-        self.command.invoke(app_home, discovery)
+    pub fn invoke(
+        self,
+        invocation_dir: &Path,
+        app_home: &AppHome,
+        discovery: &CurseforgeDiscovery,
+    ) -> eyre::Result<()> {
+        self.command.invoke(invocation_dir, app_home, discovery)
     }
 }
 
@@ -62,12 +71,17 @@ impl CurseforgePopularCommand {
     /// # Errors
     ///
     /// Returns an error if the subcommand fails.
-    pub fn invoke(self, app_home: &AppHome, discovery: &CurseforgeDiscovery) -> eyre::Result<()> {
+    pub fn invoke(
+        self,
+        invocation_dir: &Path,
+        app_home: &AppHome,
+        discovery: &CurseforgeDiscovery,
+    ) -> eyre::Result<()> {
         match self {
             Self::Add(args) => args.invoke(app_home),
             Self::Remove(args) => args.invoke(app_home),
             Self::List(args) => args.invoke(app_home),
-            Self::Sync(args) => args.invoke(app_home, discovery),
+            Self::Sync(args) => args.invoke(invocation_dir, app_home, discovery),
         }
     }
 }
@@ -141,6 +155,14 @@ impl CurseforgePopularListArgs {
 /// Arguments for syncing the local popular cache from CurseForge.
 #[derive(Facet)]
 pub struct CurseforgePopularSyncArgs {
+    /// Optional projection key or glob from projections.json. Defaults to all projections in the current catalog checkout.
+    #[facet(default, args::named)]
+    pub projection: Option<String>,
+
+    /// Repository containing the core templates; defaults to the current SFM Git checkout or configured `sfm repo-root`.
+    #[facet(default, args::named)]
+    pub repo_root: Option<PathBuf>,
+
     /// CurseForge project ID (defaults to configured default project).
     #[facet(default, args::named)]
     pub project: Option<u64>,
@@ -166,17 +188,73 @@ impl CurseforgePopularSyncArgs {
     /// # Errors
     ///
     /// Returns an error if CurseForge cannot be queried or the cache cannot be updated.
-    pub fn invoke(self, app_home: &AppHome, discovery: &CurseforgeDiscovery) -> eyre::Result<()> {
+    pub fn invoke(
+        self,
+        invocation_dir: &Path,
+        app_home: &AppHome,
+        discovery: &CurseforgeDiscovery,
+    ) -> eyre::Result<()> {
+        let target_versions = resolve_sync_minecraft_versions(
+            self.projection.as_deref(),
+            self.repo_root.as_deref(),
+            invocation_dir,
+            app_home,
+        )?;
         sync_popular_minecraft_versions(
             self.project,
             self.api_key,
             self.token,
             self.op_secret,
             self.threshold,
+            target_versions,
             app_home,
             discovery,
         )
     }
+}
+
+fn resolve_sync_minecraft_versions(
+    projection: Option<&str>,
+    repo_root: Option<&Path>,
+    invocation_dir: &Path,
+    app_home: &AppHome,
+) -> eyre::Result<BTreeSet<MinecraftVersion>> {
+    if let Some(selector) = projection {
+        return ResolvedCatalogProjection::resolve_minecraft_versions(
+            selector,
+            repo_root,
+            invocation_dir,
+            app_home,
+        )?
+        .into_iter()
+        .map(|version| MinecraftVersion::parse(&version))
+        .collect();
+    }
+    if repo_root.is_some() {
+        return ResolvedCatalogProjection::resolve_minecraft_versions(
+            "*",
+            repo_root,
+            invocation_dir,
+            app_home,
+        )?
+        .into_iter()
+        .map(|version| MinecraftVersion::parse(&version))
+        .collect();
+    }
+    if let Ok(loaded) =
+        CoreCatalog::load_for_invocation_with_app_home(None, invocation_dir, app_home)
+    {
+        let mut versions = BTreeSet::new();
+        for name in loaded.catalog.matching_glob_projections("*")? {
+            let definition = loaded.catalog.entry(name.as_str())?;
+            versions.insert(MinecraftVersion::parse(&definition.minecraft_version)?);
+        }
+        return Ok(versions);
+    }
+    Ok(discover_worktree_targets(app_home)?
+        .into_iter()
+        .filter_map(|target| target.mc_version)
+        .collect())
 }
 
 fn write_popular_minecraft_versions(
@@ -196,12 +274,17 @@ fn write_popular_minecraft_versions(
         .wrap_err_with(|| format!("Failed to write popular cache: {}", path.display()))
 }
 
+#[expect(
+    clippy::too_many_arguments,
+    reason = "Sync forwards the parsed CLI flags, resolved target versions, and invocation context."
+)]
 fn sync_popular_minecraft_versions(
     project: Option<u64>,
     api_key: Option<String>,
     token: Option<String>,
     op_secret: Option<String>,
     threshold: u64,
+    target_versions: BTreeSet<MinecraftVersion>,
     app_home: &AppHome,
     discovery: &CurseforgeDiscovery,
 ) -> eyre::Result<()> {
@@ -214,10 +297,6 @@ fn sync_popular_minecraft_versions(
         .build()
         .wrap_err("Failed to build CurseForge public API HTTP client")?;
     let files = fetch_project_files(&core_client, project_id, &credential_source)?;
-    let target_versions = discover_worktree_targets(app_home)?
-        .into_iter()
-        .filter_map(|target| target.mc_version)
-        .collect::<BTreeSet<_>>();
 
     let mut popular_versions = BTreeSet::new();
     info!("minecraft_version\tpopular_downloads\tfile_id\tfile_name");
@@ -296,5 +375,37 @@ impl Debug for CurseforgePopularSyncArgs {
     fn fmt(&self, f: &mut Formatter<'_>) -> FmtResult {
         f.debug_struct("CurseforgePopularSyncArgs")
             .finish_non_exhaustive()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::resolve_sync_minecraft_versions;
+    use sfm_core::branch_targets::MinecraftVersion;
+    use sfm_core::paths::AppHome;
+    use sfm_projection::core_catalog::write_project_catalog_fixture;
+    use std::collections::BTreeSet;
+    use std::path::Path;
+
+    #[test]
+    fn resolves_sync_minecraft_versions_from_catalog_projections() -> eyre::Result<()> {
+        let dir = tempfile::tempdir()?;
+        let checkout = dir.path().join("checkout");
+        gix::init(&checkout)?;
+        write_project_catalog_fixture(&checkout, "sfm-4.35.0/mc-1.21.1", "1.21.1")?;
+        let app_home = AppHome(dir.path().join("app-home"));
+
+        let discovered = resolve_sync_minecraft_versions(None, None, &checkout, &app_home)?;
+        let expected = BTreeSet::from([MinecraftVersion::parse("1.21.1")?]);
+        assert_eq!(discovered, expected);
+
+        let selected = resolve_sync_minecraft_versions(
+            Some("sfm-4.35.0/*"),
+            Some(Path::new("checkout")),
+            dir.path(),
+            &app_home,
+        )?;
+        assert_eq!(selected, expected);
+        Ok(())
     }
 }

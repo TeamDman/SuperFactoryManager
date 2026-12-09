@@ -1,6 +1,10 @@
 use eyre::Result;
 use eyre::eyre;
 use sfm_build::branch_selector::BranchSelector;
+use sfm_build::jar_build::BuildSelection;
+use sfm_core::paths::AppHome;
+use sfm_projection::sfm_repo_path::SfmRepoPath;
+use std::path::Path;
 use std::path::PathBuf;
 
 /// Validated selector choosing either catalog projections or legacy Git worktree branches.
@@ -32,6 +36,33 @@ impl WorkspaceTargetSelection {
                 selector,
                 repo_root,
             }),
+        }
+    }
+
+    pub(crate) fn into_build_selection(
+        self,
+        invocation_dir: &Path,
+        app_home: &AppHome,
+    ) -> Result<BuildSelection> {
+        match self {
+            Self::Branch(branch) => Ok(BuildSelection::Worktree(branch.into_query(app_home)?)),
+            Self::Projection {
+                selector,
+                repo_root,
+            } => {
+                let repo_root = SfmRepoPath::discover_for_app_home(
+                    repo_root.as_deref(),
+                    invocation_dir,
+                    app_home,
+                )?;
+                let projections = repo_root
+                    .read_projections()?
+                    .matching_glob_projections(&selector)?;
+                Ok(BuildSelection::Projection {
+                    repo_root,
+                    projections,
+                })
+            }
         }
     }
 }

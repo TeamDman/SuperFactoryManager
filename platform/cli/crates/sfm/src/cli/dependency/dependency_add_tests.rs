@@ -8,7 +8,6 @@ use sfm_core::hash;
 use sfm_lockfile::toolchain_lockfile_schema::read_current;
 use sfm_lockfile::toolchain_lockfile_schema::version::v4::ArtifactLockfileV4;
 use std::fs;
-use std::path::Path;
 
 struct FixtureFetcher {
     expected_url: String,
@@ -456,7 +455,9 @@ fn exact_curseforge_file_validation_rejects_wrong_owner_version_and_loader() {
 fn args(coordinate: &str) -> DependencyAddArgs {
     DependencyAddArgs {
         id: "cc-tweaked".to_owned(),
-        branch: BranchSelector::from("1.19.2".to_owned()),
+        projection: None,
+        repo_root: None,
+        branch: Some(BranchSelector::from("1.19.2".to_owned())),
         maven: Some(coordinate.to_owned()),
         curseforge_project: None,
         curseforge_file: None,
@@ -485,7 +486,9 @@ fn args(coordinate: &str) -> DependencyAddArgs {
 fn curseforge_args() -> DependencyAddArgs {
     DependencyAddArgs {
         id: "mekanism".to_owned(),
-        branch: BranchSelector::from("1.19.2".to_owned()),
+        projection: None,
+        repo_root: None,
+        branch: Some(BranchSelector::from("1.19.2".to_owned())),
         maven: None,
         curseforge_project: Some(268_560),
         curseforge_file: Some(4_644_795),

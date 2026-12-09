@@ -50,17 +50,22 @@ pub(in crate::jar_build::engine) fn audit_artifacts_for_target(
     cancellation_token: &CancellationToken,
 ) -> eyre::Result<TargetArtifactAuditReport> {
     let worktree_path = target.worktree_path.as_path().to_path_buf();
-    let minecraft_dir = worktree_path.join("platform").join("minecraft");
-    let expected_version = if worktree_path.join(CATALOG_PATH).is_file() {
-        None
+    let minecraft_dir = if options.selection.is_projection() {
+        worktree_path.clone()
     } else {
-        Some(target.mc_version.as_deref().ok_or_else(|| {
-            eyre::eyre!(
-                "Missing minecraft_version in {}",
-                minecraft_dir.join("gradle.properties").display()
-            )
-        })?)
+        worktree_path.join("platform").join("minecraft")
     };
+    let expected_version =
+        if !options.selection.is_projection() && worktree_path.join(CATALOG_PATH).is_file() {
+            None
+        } else {
+            Some(target.mc_version.as_deref().ok_or_else(|| {
+                eyre::eyre!(
+                    "Missing minecraft_version in {}",
+                    minecraft_dir.join("gradle.properties").display()
+                )
+            })?)
+        };
     let lockfile_path = minecraft_dir.join("sfm-toolchain.lock.json");
     let common_cache_dir = common_toolchain_cache_dir(&options.cache_home);
     let report = audit_artifact_lockfile(
