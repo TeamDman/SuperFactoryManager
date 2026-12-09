@@ -6,7 +6,7 @@ NAME "Known issues"
 -- Official SFM issue tracker:
 -- https://github.com/TeamDman/SuperFactoryManager/issues
 
--- JEI support is missing from some versions
+-- JEI support is missing on 1.20.2, 1.20.3, and 1.20.4
 
 -- Sometimes managers stop working for 'no reason'
 ---- "Rebuild cable network" gui button to try fix single

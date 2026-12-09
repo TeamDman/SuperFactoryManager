@@ -7,16 +7,18 @@ NAME "Changelog"
 -- https://github.com/TeamDman/SuperFactoryManager/issues/new
 
 ---- 4.35.0 ----
--- Add French localization (#563) and missing Brazilian Portuguese entries (#627).
--- Add a client option to hide Label Gun push and pull success chat messages; enabled by default (#493).
--- Remove invalid loot for the intentionally itemless Buffer block, avoiding missing-item warnings (#583).
--- Refresh cached tunnelled cable connections when the far provider changes (#620).
--- Fix SFM recipe IDs and their advancement references using the minecraft namespace (#621, #527).
+-- Add French (fr_fr) localization, thanks @programgames! #563
+-- Add missing Brazilian Portuguese (pt_br) localization entries, thanks @PrincessStellar! #627
+-- Add a client option to hide Label Gun push and pull success chat messages; enabled by default, thanks @disuso for the suggestion! #493
+-- Remove invalid loot for the intentionally itemless Buffer block, avoiding missing-item warnings, thanks @TommyC81 for the report! #583
+-- Refresh cached tunnelled cable connections when the far provider changes, thanks @TheVoos for the report! #620
+-- Fix SFM recipe IDs and their advancement references using the minecraft namespace, thanks @DinnerBeef for the report! #621, #527
 -- Named crafting and reset recipes now use sfm: IDs. Recipe ingredients and results are unchanged.
--- Keep later destinations receiving resources when a source refuses a small extraction request (#610).
+-- Keep later destinations receiving resources when a source refuses a small extraction request, thanks @JakeTheSnakeMC and @ColdFusionH3 for the reports! #610, #608, #609
 -- A quantized energy adapter may still leave a one-FE gap; larger transfers continue normally.
 -- Datapacks and commands referencing the old minecraft: IDs must switch to sfm: (#527, #621).
 -- Move recipe overrides to data/sfm; previously unlocked recipes with changed IDs may need unlocking again.
+-- Thank you to our anonymous supporter for the donation!
 
 ---- 4.34.0 ----
 -- Update zh_cn localizations, thanks @ZHAY10086 #526

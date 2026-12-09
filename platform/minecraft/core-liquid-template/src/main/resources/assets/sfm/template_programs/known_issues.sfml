@@ -1,3 +1,4 @@
+{% line_endings crlf %}
 NAME "Known issues"
 
 -- Official SFM Discord:
@@ -6,7 +7,12 @@ NAME "Known issues"
 -- Official SFM issue tracker:
 -- https://github.com/TeamDman/SuperFactoryManager/issues
 
+{% case projection.mod_version %}
+{% when "4.34.0" %}
 -- JEI support is missing from some versions
+{% else %}
+-- JEI support is missing on 1.20.2, 1.20.3, and 1.20.4
+{% endcase %}
 
 -- Sometimes managers stop working for 'no reason'
 ---- "Rebuild cable network" gui button to try fix single
