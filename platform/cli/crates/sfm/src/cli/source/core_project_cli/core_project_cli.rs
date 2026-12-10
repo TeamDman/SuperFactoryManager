@@ -9,6 +9,7 @@ use super::CoreProjectCompileArgs;
 use super::CoreProjectGradleArgs;
 use super::CoreProjectSelectionArgs;
 use super::CoreProjectSourcesArgs;
+use super::CoreProjectSyncArgs;
 use super::CoreVerifyArgs;
 use super::core_project_report::project_report;
 use super::generation_policy::GenerationPolicy;
@@ -47,7 +48,7 @@ pub enum CoreProjectCommand {
     /// Require a named project's sources and ownership to match current inputs.
     Check(CoreProjectSelectionArgs),
     /// Synchronize an exact catalog destination after contributor-edit checks.
-    Sync(CoreProjectSelectionArgs),
+    Sync(CoreProjectSyncArgs),
     /// Build a selected project; release inputs must already be synchronized.
     Build(CoreProjectGradleArgs),
     /// Native compile of an exact released recipe or declared development profile.
@@ -61,18 +62,15 @@ pub enum CoreProjectCommand {
 }
 
 impl CoreProjectArgs {
-    pub(crate) fn invoke_in(
-        self,
-        cancellation: &CancellationToken,
+    fn resolve_selected_root(
+        command: &mut CoreProjectCommand,
         invocation_dir: &Path,
         homes: &InvocationHomes,
-    ) -> Result<CliOutput> {
-        let mut command = self.command;
-        let selected = match &mut command {
+    ) -> Result<()> {
+        let selected = match command {
             CoreProjectCommand::Manifest(_) | CoreProjectCommand::Verify(_) => None,
-            CoreProjectCommand::DryRun(args)
-            | CoreProjectCommand::Check(args)
-            | CoreProjectCommand::Sync(args) => Some(args),
+            CoreProjectCommand::DryRun(args) | CoreProjectCommand::Check(args) => Some(args),
+            CoreProjectCommand::Sync(args) => Some(&mut args.project),
             CoreProjectCommand::Build(args) | CoreProjectCommand::Run(args) => {
                 Some(&mut args.project)
             }
@@ -84,7 +82,18 @@ impl CoreProjectArgs {
         if let Some(selected) = selected {
             selected.resolve_root(invocation_dir, homes.app_home())?;
         }
-        let (args, policy, operation) = match command {
+        Ok(())
+    }
+
+    pub(crate) fn invoke_in(
+        self,
+        cancellation: &CancellationToken,
+        invocation_dir: &Path,
+        homes: &InvocationHomes,
+    ) -> Result<CliOutput> {
+        let mut command = self.command;
+        Self::resolve_selected_root(&mut command, invocation_dir, homes)?;
+        let (args, policy, operation, allow_dirty) = match command {
             CoreProjectCommand::Verify(args) => {
                 let repo_root = SfmRepoPath::discover_for_app_home(
                     args.repo_root.as_deref(),
@@ -152,13 +161,26 @@ impl CoreProjectArgs {
                 args,
                 GenerationPolicy::Requested(SyncMode::DryRun),
                 "dry_run",
+                None,
             ),
-            CoreProjectCommand::Check(args) => (args, GenerationPolicy::CheckSnapshot, "check"),
-            CoreProjectCommand::Sync(args) => {
-                (args, GenerationPolicy::Requested(SyncMode::Apply), "sync")
+            CoreProjectCommand::Check(args) => {
+                (args, GenerationPolicy::CheckSnapshot, "check", None)
             }
+            CoreProjectCommand::Sync(args) => (
+                args.project,
+                GenerationPolicy::Requested(SyncMode::Apply),
+                "sync",
+                args.allow_dirty,
+            ),
         };
-        let report = project_report(&args, policy, operation, cancellation, invocation_dir)?;
+        let report = project_report(
+            &args,
+            policy,
+            operation,
+            &allow_dirty,
+            cancellation,
+            invocation_dir,
+        )?;
         Ok(CliOutput::facet(report))
     }
 }

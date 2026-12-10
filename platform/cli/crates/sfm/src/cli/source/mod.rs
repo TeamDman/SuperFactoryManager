@@ -38,6 +38,7 @@ pub use core_project_cli::CoreProjectArgs;
 pub(crate) use core_project_cli::CoreProjectCommand;
 pub(crate) use core_project_cli::CoreProjectCompileArgs;
 pub(crate) use core_project_cli::CoreProjectSelectionArgs;
+pub(crate) use core_project_cli::CoreProjectSyncArgs;
 pub use projection::SourceProjectionArgs;
 pub use projection::SourceProjectionCheckArgs;
 pub use projection::SourceProjectionCommand;

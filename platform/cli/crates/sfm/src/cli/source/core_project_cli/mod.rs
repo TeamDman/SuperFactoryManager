@@ -6,6 +6,7 @@ mod core_project_compile_args;
 mod core_project_gradle_args;
 mod core_project_report;
 mod core_project_selection_args;
+mod core_project_sync_args;
 mod core_verify_args;
 mod discover_source_repo_root;
 mod generation_policy;
@@ -26,6 +27,7 @@ pub use core_project_cli::CoreProjectCommand;
 pub use core_project_compile_args::CoreProjectCompileArgs;
 pub use core_project_gradle_args::CoreProjectGradleArgs;
 pub use core_project_selection_args::CoreProjectSelectionArgs;
+pub use core_project_sync_args::CoreProjectSyncArgs;
 pub use core_verify_args::CoreVerifyArgs;
 pub(super) use discover_source_repo_root::discover_source_repo_root;
 #[cfg(windows)]

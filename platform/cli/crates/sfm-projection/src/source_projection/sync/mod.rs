@@ -31,6 +31,7 @@ pub use projection_identity::ProjectionIdentity;
 pub(super) use read_output::read_regular_file_if_present;
 pub use sync_catalog_projection::sync_catalog_projection;
 pub use sync_catalog_projection::sync_catalog_selection;
+pub use sync_catalog_projection::sync_catalog_selection_with_dirty_policy;
 pub use sync_mode::SyncMode;
 pub use sync_projection::MANIFEST_FILE;
 pub use sync_projection::sync_projection;

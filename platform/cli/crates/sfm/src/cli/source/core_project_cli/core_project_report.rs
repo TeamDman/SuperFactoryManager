@@ -13,7 +13,7 @@ use sfm_projection::named_root::catalog_selection_root;
 use sfm_projection::projection_environment::ProjectionEnvironment;
 use sfm_projection::sync::SyncMode;
 use sfm_projection::sync::SyncReport;
-use sfm_projection::sync::sync_catalog_selection;
+use sfm_projection::sync::sync_catalog_selection_with_dirty_policy;
 use std::collections::BTreeMap;
 use std::path::Path;
 
@@ -44,10 +44,16 @@ pub(super) struct CoreProjectReport {
     pub(super) release_compatibility: GenerationValidationStatus,
 }
 
+#[expect(
+    clippy::option_option,
+    clippy::ref_option,
+    reason = "Borrow the CLI's absent/bare/scoped --allow-dirty override without changing its three-state contract"
+)]
 pub(super) fn project_report(
     args: &CoreProjectSelectionArgs,
     policy: GenerationPolicy,
     operation: &str,
+    allow_dirty: &Option<Option<String>>,
     cancellation: &CancellationToken,
     invocation_dir: &Path,
 ) -> Result<CoreProjectReport> {
@@ -84,7 +90,15 @@ pub(super) fn project_report(
         }
     } else {
         // The writer repeats conflict checks before replacing generated files.
-        sync_catalog_selection(&root, identity, artifacts, omitted, mode, Some(inventory))?
+        sync_catalog_selection_with_dirty_policy(
+            &root,
+            identity,
+            artifacts,
+            omitted,
+            mode,
+            Some(inventory),
+            allow_dirty,
+        )?
     };
     let mut enabled_features = entry.features.clone();
     enabled_features.sort();

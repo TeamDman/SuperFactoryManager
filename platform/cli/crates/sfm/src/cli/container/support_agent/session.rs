@@ -12,6 +12,7 @@ use crate::cli::output::OutputFormat;
 use crate::cli::source::CoreProjectArgs;
 use crate::cli::source::CoreProjectCommand;
 use crate::cli::source::CoreProjectSelectionArgs;
+use crate::cli::source::CoreProjectSyncArgs;
 use eyre::Result;
 use eyre::ensure;
 use eyre::eyre;
@@ -227,13 +228,7 @@ pub(super) fn select(
     state.save(checkout)?;
     fs::rename(checkout, root)?;
     let started = Instant::now();
-    let result = CoreProjectArgs {
-        command: CoreProjectCommand::Sync(CoreProjectSelectionArgs {
-            repo_root: Some(root.into()),
-            projection: projection.clone(),
-        }),
-    }
-    .invoke_in(token, root, homes);
+    let result = sync_support_projection(root, &projection, token, homes);
     let log = root.join("agent-generate.log");
     let (code, body) = match result {
         Ok(out) => (
@@ -259,4 +254,22 @@ pub(super) fn select(
     state.generated = code == 0;
     state.save(root)?;
     Ok(state.output(code == 0))
+}
+
+fn sync_support_projection(
+    root: &Path,
+    projection: &str,
+    token: &CancellationToken,
+    homes: &InvocationHomes,
+) -> Result<CliOutput> {
+    CoreProjectArgs {
+        command: CoreProjectCommand::Sync(CoreProjectSyncArgs {
+            project: CoreProjectSelectionArgs {
+                repo_root: Some(root.into()),
+                projection: projection.to_owned(),
+            },
+            allow_dirty: None,
+        }),
+    }
+    .invoke_in(token, root, homes)
 }

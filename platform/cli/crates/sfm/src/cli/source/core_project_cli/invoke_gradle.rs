@@ -47,6 +47,7 @@ pub(super) fn invoke_gradle(
         &args.project,
         GenerationPolicy::BuildRun,
         "prepare_build_run",
+        &None,
         cancellation,
         invocation_dir,
     )?;
@@ -104,6 +105,7 @@ pub(super) fn invoke_gradle(
         &args.project,
         GenerationPolicy::Requested(SyncMode::Check),
         "pre_launch_check",
+        &None,
         cancellation,
         invocation_dir,
     )?;

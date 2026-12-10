@@ -7,6 +7,7 @@ use crate::cli::source::CoreProjectArgs;
 use crate::cli::source::CoreProjectCommand;
 use crate::cli::source::CoreProjectCompileArgs;
 use crate::cli::source::CoreProjectSelectionArgs;
+use crate::cli::source::CoreProjectSyncArgs;
 use eyre::Result;
 use eyre::ensure;
 use sfm_core::cancellation::CancellationToken;
@@ -25,7 +26,10 @@ pub(super) fn invoke_source_stage(
         projection: key.to_owned(),
     };
     let command = match stage {
-        Stage::Sync => CoreProjectCommand::Sync(selection),
+        Stage::Sync => CoreProjectCommand::Sync(CoreProjectSyncArgs {
+            project: selection,
+            allow_dirty: ctx.allow_dirty.clone(),
+        }),
         Stage::Compile | Stage::Jar => {
             let args = CoreProjectCompileArgs {
                 project: selection,

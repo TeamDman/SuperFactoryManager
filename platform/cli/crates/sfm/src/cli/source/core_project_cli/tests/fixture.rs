@@ -71,6 +71,7 @@ pub(super) fn invoke(
             other => GenerationPolicy::Requested(other),
         },
         "test",
+        &None,
         &CancellationToken::new(),
         root,
     )

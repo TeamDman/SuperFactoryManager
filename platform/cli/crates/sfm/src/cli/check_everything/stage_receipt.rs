@@ -114,6 +114,14 @@ pub(super) fn execute_one(
     if let Some(filter) = ctx.junit_filter.as_ref().filter(|_| stage == Stage::Junit) {
         inputs.insert("selector".to_owned(), filter.clone());
     }
+    if stage == Stage::Sync
+        && let Some(scope) = ctx.allow_dirty.as_ref()
+    {
+        inputs.insert(
+            "allow_dirty".to_owned(),
+            scope.clone().unwrap_or_else(|| "*".to_owned()),
+        );
+    }
     if stage == Stage::Headless {
         inputs.insert("selector".to_owned(), ctx.filter.clone());
     }

@@ -88,6 +88,9 @@ pub struct CheckEverythingArgs {
     /// Require a clean JAR destination for fresh image qualification. Every stage executes on each run.
     #[facet(default = false, args::named)]
     pub fresh: bool,
+    /// Allow dirty selected projection outputs during sync, optionally restricted to a repository-relative path.
+    #[facet(default, args::named)]
+    pub allow_dirty: Option<Option<String>>,
 }
 
 impl CheckEverythingArgs {
@@ -153,6 +156,11 @@ impl CheckEverythingArgs {
                 .is_none_or(|limit| mode == RunMode::Matrix && limit > 0),
             "--max-seconds requires a matrix and a positive time limit"
         );
+        let stages = selected_stages(&self.stage, mode)?;
+        ensure!(
+            self.allow_dirty.is_none() || stages.contains(&Stage::Sync),
+            "--allow-dirty requires the sync stage"
+        );
         let inputs = MatrixInputs {
             catalog: Arc::new(CoreCatalog::load_for_invocation_with_app_home(
                 self.repo_root.as_deref(),
@@ -168,7 +176,6 @@ impl CheckEverythingArgs {
             &catalog.catalog.0,
             selection_pattern(&self.projection, mode)?,
         )?;
-        let stages = selected_stages(&self.stage, mode)?;
         ensure!(self.build_workers > 0, "--build-workers must be positive");
         let build_workers = self.build_workers.min(selected.len());
         let distance = if let Some(published_inventory) = self.published_inventory {
@@ -321,6 +328,7 @@ impl CheckEverythingArgs {
             cache_root: self.cache_root.map(|path| invocation_dir.join(path)),
             min_free_bytes: self.min_free_bytes,
             fresh: self.fresh,
+            allow_dirty: self.allow_dirty,
             run_id,
             checks,
         };
@@ -375,5 +383,81 @@ impl CheckEverythingArgs {
                 || summary.failed + summary.blocked + summary.skipped + distance_failures > 0,
         );
         Ok(CliOutput::facet_with_status(summary, exit))
+    }
+}
+
+#[cfg(test)]
+mod allow_dirty_tests {
+    use crate::cli::Cli;
+    use crate::cli::Command;
+    use crate::cli::InvocationHomes;
+    use sfm_core::cancellation::CancellationToken;
+    use sfm_core::paths::AppHome;
+    use sfm_core::paths::CacheHome;
+
+    #[test]
+    fn sync_parses_absent_bare_and_scoped_allow_dirty() {
+        let absent = figue::from_slice::<Cli>(&["sync", "--projection", "*"])
+            .into_result()
+            .unwrap()
+            .get_silent();
+        let Command::Sync(args) = absent.command else {
+            panic!("expected sync command");
+        };
+        assert_eq!(args.allow_dirty, None);
+
+        let bare = figue::from_slice::<Cli>(&["sync", "--projection", "*", "--allow-dirty"])
+            .into_result()
+            .unwrap()
+            .get_silent();
+        let Command::Sync(args) = bare.command else {
+            panic!("expected sync command");
+        };
+        assert_eq!(args.allow_dirty, Some(None));
+
+        let scoped = figue::from_slice::<Cli>(&[
+            "sync",
+            "--projection",
+            "*",
+            "--allow-dirty",
+            "platform/minecraft/projections/sfm-4.35.0",
+        ])
+        .into_result()
+        .unwrap()
+        .get_silent();
+        let Command::Sync(args) = scoped.command else {
+            panic!("expected sync command");
+        };
+        assert_eq!(
+            args.allow_dirty,
+            Some(Some("platform/minecraft/projections/sfm-4.35.0".to_owned()))
+        );
+    }
+
+    #[test]
+    fn matrix_rejects_allow_dirty_without_sync_stage() {
+        let parsed = figue::from_slice::<Cli>(&[
+            "matrix",
+            "--projection",
+            "sfm-4.35.0/*",
+            "--stage",
+            "check",
+            "--allow-dirty",
+        ])
+        .into_result()
+        .unwrap()
+        .get_silent();
+        let Command::Matrix(args) = parsed.command else {
+            panic!("expected matrix command");
+        };
+        let temp = tempfile::tempdir().unwrap();
+        let homes = InvocationHomes::new(
+            AppHome(temp.path().join("app")),
+            Ok(CacheHome(temp.path().join("cache"))),
+        );
+        let error = args
+            .invoke_in(&CancellationToken::new(), temp.path(), &homes)
+            .unwrap_err();
+        assert!(error.to_string().contains("--allow-dirty"));
     }
 }

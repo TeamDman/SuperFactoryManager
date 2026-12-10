@@ -57,6 +57,30 @@ pub fn sync_catalog_selection(
     mode: SyncMode,
     inventory: Option<&CoreFileInventory>,
 ) -> Result<SyncReport> {
+    sync_catalog_selection_with_dirty_policy(
+        destination_root,
+        identity,
+        artifacts,
+        omitted,
+        mode,
+        inventory,
+        &None,
+    )
+}
+
+/// Synchronize selected files and remove omitted outputs under an explicit dirty-output policy.
+///
+/// # Errors
+/// Fails if the selected projection cannot be checked or synchronized.
+pub fn sync_catalog_selection_with_dirty_policy(
+    destination_root: &Path,
+    identity: &CatalogProjectionIdentity,
+    artifacts: &BTreeMap<String, ProjectedArtifact>,
+    omitted: &BTreeSet<String>,
+    mode: SyncMode,
+    inventory: Option<&CoreFileInventory>,
+    allow_dirty: &Option<Option<String>>,
+) -> Result<SyncReport> {
     validate_catalog_artifacts(artifacts)?;
     identity.validate()?;
     let destination_root = absolute_root(destination_root)?;
@@ -126,7 +150,7 @@ pub fn sync_catalog_selection(
     manifest_with_inventory(
         repo,
         &[projection],
-        &None,
+        allow_dirty,
         mode == SyncMode::DryRun,
         inventory,
     )?;

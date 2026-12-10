@@ -263,6 +263,7 @@ fn build_run_policy_never_implicitly_syncs_release_sources() {
             &args,
             GenerationPolicy::BuildRun,
             "prepare",
+            &None,
             &CancellationToken::new(),
             temp.path(),
         )
@@ -279,6 +280,7 @@ fn build_run_policy_never_implicitly_syncs_release_sources() {
         &args,
         GenerationPolicy::BuildRun,
         "prepare",
+        &None,
         &CancellationToken::new(),
         temp.path(),
     )
@@ -295,6 +297,7 @@ fn build_run_policy_never_implicitly_syncs_release_sources() {
         &args,
         GenerationPolicy::BuildRun,
         "prepare",
+        &None,
         &CancellationToken::new(),
         temp.path(),
     )
@@ -337,4 +340,65 @@ fn invalid_task_or_profile_is_rejected_before_generation_or_jdk_acquisition() {
         assert!(error.to_string().contains("Gradle"));
         assert_eq!(fs::read_dir(temp.path()).unwrap().count(), 0);
     }
+}
+
+#[test]
+fn sync_allow_dirty_respects_absent_scoped_and_bare_policies() -> Result<()> {
+    let (temp, args) = fixture();
+    let root = temp.path();
+    let first = invoke(&args, SyncMode::Apply, root)?;
+    let output_rel = format!("{}/src/main/java/Shared.java", first.project_dir);
+    let output = root.join(&output_rel);
+    let core_file = root.join(CORE_ROOT).join("src/main/java/Shared.java");
+
+    // Leave the generated output uncommitted (dirty), then change the core template.
+    fs::write(&core_file, b"class SharedV2 {}\n")?;
+    let blocked = invoke(&args, SyncMode::Apply, root).unwrap_err();
+    assert!(blocked.to_string().contains("--allow-dirty"));
+
+    // A non-matching --allow-dirty path still refuses to overwrite.
+    let wrong_scope = project_report(
+        &args,
+        GenerationPolicy::Requested(SyncMode::Apply),
+        "sync",
+        &Some(Some(
+            "platform/minecraft/projections/other/file.java".to_owned(),
+        )),
+        &CancellationToken::new(),
+        root,
+    )
+    .unwrap_err();
+    assert!(wrong_scope.to_string().contains("--allow-dirty"));
+
+    // A path-scoped --allow-dirty permits overwriting the matching dirty output.
+    let scoped = project_report(
+        &args,
+        GenerationPolicy::Requested(SyncMode::Apply),
+        "sync",
+        &Some(Some(output_rel)),
+        &CancellationToken::new(),
+        root,
+    )?;
+    assert!(scoped.writes_performed);
+    assert!(
+        fs::read_to_string(&output)?.ends_with("class SharedV2 {}\n"),
+        "expected updated generated output"
+    );
+
+    // Bare --allow-dirty permits overwriting any selected dirty output.
+    fs::write(&core_file, b"class SharedV3 {}\n")?;
+    let bare = project_report(
+        &args,
+        GenerationPolicy::Requested(SyncMode::Apply),
+        "sync",
+        &Some(None),
+        &CancellationToken::new(),
+        root,
+    )?;
+    assert!(bare.writes_performed);
+    assert!(
+        fs::read_to_string(&output)?.ends_with("class SharedV3 {}\n"),
+        "expected updated generated output"
+    );
+    Ok(())
 }

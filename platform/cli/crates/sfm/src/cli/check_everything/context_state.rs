@@ -26,6 +26,11 @@ pub(super) struct ContextState<'a> {
     pub(super) cache_root: Option<PathBuf>,
     pub(super) min_free_bytes: u64,
     pub(super) fresh: bool,
+    #[expect(
+        clippy::option_option,
+        reason = "Preserve Figue's absent, bare and path-scoped --allow-dirty contract"
+    )]
+    pub(super) allow_dirty: Option<Option<String>>,
     pub(super) run_id: String,
     pub(super) checks: BTreeMap<String, Result<ProjectionCounts>>,
     pub(super) checks_started: String,
