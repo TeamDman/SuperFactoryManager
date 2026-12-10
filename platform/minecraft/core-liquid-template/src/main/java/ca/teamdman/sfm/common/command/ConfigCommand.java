@@ -58,7 +58,11 @@ public record ConfigCommand(
                 player,
                 new ClientboundClientConfigCommandPacket(behaviour)
         );
+{% if features.client_config_edit_fix %}
+        return SINGLE_SUCCESS;
+{% else %}
         return FAILURE;
+{% endif %}
     }
 
     private int handleServerConfigCommand(ServerPlayer player) {

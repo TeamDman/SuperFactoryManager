@@ -17,24 +17,41 @@ import net.minecraft.server.MinecraftServer;
 {% case minecraft_version %}
 {% when '1.19.2', '1.19.4', '1.20', '1.20.1' %}
 import net.minecraftforge.common.ForgeConfigSpec;
+{% if features.client_config_edit_fix %}
+import net.minecraftforge.fml.config.IConfigEvent;
+import net.minecraftforge.fml.config.ModConfig;
+import net.minecraftforge.fml.event.config.ModConfigEvent;
+import net.minecraftforge.fml.loading.FMLPaths;
+{% else %}
 import net.minecraftforge.fml.Bindings;
 import net.minecraftforge.fml.config.IConfigEvent;
 import net.minecraftforge.fml.config.ModConfig;
+{% endif %}
 import net.minecraftforge.network.ConfigSync;
 import net.minecraftforge.network.HandshakeHandler;
 import net.minecraftforge.network.HandshakeMessages;
 import net.minecraftforge.server.ServerLifecycleHooks;
 {% when '1.20.2', '1.20.3', '1.20.4' %}
+{% if features.client_config_edit_fix %}
+import net.neoforged.fml.config.ConfigFileTypeHandler;
+import net.neoforged.fml.config.ModConfig;
+import net.neoforged.fml.event.config.ModConfigEvent;
+import net.neoforged.fml.loading.FMLPaths;
+{% else %}
 import net.neoforged.fml.Bindings;
 import net.neoforged.fml.config.ConfigFileTypeHandler;
 import net.neoforged.fml.config.IConfigEvent;
 import net.neoforged.fml.config.ModConfig;
+{% endif %}
 import net.neoforged.neoforge.common.ModConfigSpec;
 import net.neoforged.neoforge.server.ServerLifecycleHooks;
 {% when '1.21', '1.21.1', '26.1.2' %}
 import net.neoforged.fml.config.IConfigSpec;
 import net.neoforged.fml.config.ModConfig;
 import net.neoforged.fml.event.config.ModConfigEvent;
+{% if features.client_config_edit_fix %}
+import net.neoforged.fml.loading.FMLPaths;
+{% endif %}
 import net.neoforged.neoforge.common.ModConfigSpec;
 import net.neoforged.neoforge.server.ServerLifecycleHooks;
 {% endcase %}
@@ -57,6 +74,12 @@ import java.nio.file.Path;
 import java.util.function.Function;
 {% endcase %}
 import java.util.function.Supplier;
+{% if features.client_config_edit_fix %}
+{% case minecraft_version %}
+{% when '1.19.2', '1.19.4', '1.20', '1.20.1', '1.20.2', '1.20.3', '1.20.4' %}
+import java.util.function.Predicate;
+{% endcase %}
+{% endif %}
 
 @SuppressWarnings("BooleanMethodIsAlwaysInverted")
 public class SFMConfigReadWriter {
@@ -156,6 +179,37 @@ public class SFMConfigReadWriter {
             return null;
         }
     }
+{% if features.client_config_edit_fix %}
+
+    public static @Nullable Path getClientConfigBasePath(
+            @Nullable Path configPath,
+            @Nullable String configFileName
+    ) {
+        if (configPath != null) {
+            Path normalizedConfigPath = configPath.toAbsolutePath().normalize();
+            if (configFileName != null && !configFileName.isEmpty()) {
+                Path relativeFileName = Path.of(configFileName).normalize();
+                if (!relativeFileName.isAbsolute() && normalizedConfigPath.endsWith(relativeFileName)) {
+                    Path base = normalizedConfigPath;
+                    for (int i = 0; i < relativeFileName.getNameCount(); i++) {
+                        base = base.getParent();
+                        if (base == null) {
+                            break;
+                        }
+                    }
+                    if (base != null) {
+                        return base;
+                    }
+                }
+            }
+            Path parent = normalizedConfigPath.getParent();
+            if (parent != null) {
+                return parent;
+            }
+        }
+        return FMLPaths.CONFIGDIR.get();
+    }
+{% endif %}
 
     @SuppressWarnings("unused")
     @MCVersionDependentBehaviour
@@ -165,6 +219,22 @@ public class SFMConfigReadWriter {
             Path configPath,
             CommentedConfig newConfig
     ) {
+{% if features.client_config_edit_fix %}
+{% case minecraft_version %}
+{% when '1.19.2', '1.19.4', '1.20', '1.20.1', '1.20.2', '1.20.3', '1.20.4' %}
+        return updateActiveConfigAndFireReloadedEvent(modConfig, configBasePath, configPath, newConfig, null);
+    }
+
+    @MCVersionDependentBehaviour
+    static boolean updateActiveConfigAndFireReloadedEvent(
+            ModConfig modConfig,
+            Path configBasePath,
+            Path configPath,
+            CommentedConfig newConfig,
+            @Nullable Predicate<ModConfig> reloadEventDispatcher
+    ) {
+{% endcase %}
+{% endif %}
 
 {% case minecraft_version %}
 {% when '1.19.2', '1.19.4', '1.20', '1.20.1' %}
@@ -215,6 +285,44 @@ public class SFMConfigReadWriter {
         SFM.LOGGER.info("Firing config changed event for {}", modConfig.getFileName());
 {% when '1.21', '1.21.1', '26.1.2' %}
 {% endcase %}
+{% if features.client_config_edit_fix %}
+{% case minecraft_version %}
+{% when '1.19.2', '1.19.4', '1.20', '1.20.1' %}
+        if (reloadEventDispatcher != null) {
+            return reloadEventDispatcher.test(modConfig);
+        }
+        try {
+            Method fireEvent = ModConfig.class.getDeclaredMethod("fireEvent", IConfigEvent.class);
+            fireEvent.setAccessible(true);
+            IConfigEvent event = new ModConfigEvent.Reloading(modConfig);
+            fireEvent.invoke(
+                    modConfig,
+                    event
+            );
+        } catch (InvocationTargetException | IllegalAccessException | NoSuchMethodException e) {
+            SFM.LOGGER.warn("Failed to fire changed event for {}", modConfig.getFileName(), e);
+            return false;
+        }
+{% when '1.20.2', '1.20.3', '1.20.4' %}
+        if (reloadEventDispatcher != null) {
+            return reloadEventDispatcher.test(modConfig);
+        }
+        new ModConfigEvent.Reloading(modConfig).post();
+{% when '1.21', '1.21.1', '26.1.2' %}
+        try {
+            Method setConfig = ModConfig.class.getDeclaredMethod("setConfig", loadedConfigClass, Function.class);
+            setConfig.setAccessible(true);
+            setConfig.invoke(
+                    modConfig,
+                    loadedConfig,
+                    (Function) (Function<ModConfig, ModConfigEvent>) (ModConfigEvent.Reloading::new)
+            );
+        } catch (NoSuchMethodException | IllegalAccessException | InvocationTargetException e) {
+            SFM.LOGGER.error("Failed to set new config data", e);
+            return false;
+        }
+{% endcase %}
+{% else %}
         try {
 {% case minecraft_version %}
 {% when '1.19.2', '1.19.4', '1.20', '1.20.1', '1.20.2', '1.20.3', '1.20.4' %}
@@ -240,6 +348,7 @@ public class SFMConfigReadWriter {
 {% endcase %}
             return false;
         }
+{% endif %}
         return true;
     }
 
@@ -317,6 +426,48 @@ public class SFMConfigReadWriter {
     }
 
     private static boolean writeClientConfig(CommentedConfig config) {
+{% if features.client_config_edit_fix %}
+        // Get the config path
+        Path configPath = SFMConfigTracker.getPathForConfig(SFMConfig.CLIENT_CONFIG_SPEC);
+        if (configPath == null) {
+            SFM.LOGGER.warn("Failed to get client config path");
+            return false;
+        }
+
+        // Get the mod config obj
+        ModConfig modConfig = SFMConfigTracker.getClientModConfig();
+        if (modConfig == null) {
+            SFM.LOGGER.warn("Failed to get client mod config");
+            return false;
+        }
+
+        return writeClientConfig(config, configPath, modConfig);
+    }
+
+    static boolean writeClientConfig(
+            CommentedConfig config,
+            Path configPath,
+            ModConfig modConfig
+    ) {
+{% case minecraft_version %}
+{% when '1.19.2', '1.19.4', '1.20', '1.20.1', '1.20.2', '1.20.3', '1.20.4' %}
+        return writeClientConfig(config, configPath, modConfig, null);
+    }
+
+    static boolean writeClientConfig(
+            CommentedConfig config,
+            Path configPath,
+            ModConfig modConfig,
+            @Nullable Predicate<ModConfig> reloadEventDispatcher
+    ) {
+{% endcase %}
+        // Get the client config base path (independent of any local MinecraftServer)
+        Path configBasePath = getClientConfigBasePath(configPath, modConfig.getFileName());
+        if (configBasePath == null) {
+            SFM.LOGGER.warn("Failed to get client config base path");
+            return false;
+        }
+{% else %}
         // Get the config base path
         Path configBasePath = getConfigBasePath();
         if (configBasePath == null) {
@@ -337,6 +488,7 @@ public class SFMConfigReadWriter {
             SFM.LOGGER.warn("Failed to get client mod config");
             return false;
         }
+{% endif %}
 
         // We do not have to close the config before changing.
         // If you were to do so, it would break the file watching because the unload method unwatches the whole dir.
@@ -349,7 +501,22 @@ public class SFMConfigReadWriter {
         TomlFormat.instance().createWriter().write(config, configPath, WritingMode.REPLACE);
 
         // Load the new config
+{% if features.client_config_edit_fix %}
+{% case minecraft_version %}
+{% when '1.19.2', '1.19.4', '1.20', '1.20.1', '1.20.2', '1.20.3', '1.20.4' %}
+        return updateActiveConfigAndFireReloadedEvent(
+                modConfig,
+                configBasePath,
+                configPath,
+                config,
+                reloadEventDispatcher
+        );
+{% when '1.21', '1.21.1', '26.1.2' %}
         return updateActiveConfigAndFireReloadedEvent(modConfig, configBasePath, configPath, config);
+{% endcase %}
+{% else %}
+        return updateActiveConfigAndFireReloadedEvent(modConfig, configBasePath, configPath, config);
+{% endif %}
     }
 
     private static boolean setConfigData(

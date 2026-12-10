@@ -13,6 +13,7 @@ import net.minecraft.server.MinecraftServer;
 import net.neoforged.fml.config.IConfigSpec;
 import net.neoforged.fml.config.ModConfig;
 import net.neoforged.fml.event.config.ModConfigEvent;
+import net.neoforged.fml.loading.FMLPaths;
 import net.neoforged.neoforge.common.ModConfigSpec;
 import net.neoforged.neoforge.server.ServerLifecycleHooks;
 import org.jetbrains.annotations.Nullable;
@@ -124,6 +125,35 @@ public class SFMConfigReadWriter {
         } catch (NoSuchMethodException | IllegalAccessException | InvocationTargetException e) {
             return null;
         }
+    }
+
+    public static @Nullable Path getClientConfigBasePath(
+            @Nullable Path configPath,
+            @Nullable String configFileName
+    ) {
+        if (configPath != null) {
+            Path normalizedConfigPath = configPath.toAbsolutePath().normalize();
+            if (configFileName != null && !configFileName.isEmpty()) {
+                Path relativeFileName = Path.of(configFileName).normalize();
+                if (!relativeFileName.isAbsolute() && normalizedConfigPath.endsWith(relativeFileName)) {
+                    Path base = normalizedConfigPath;
+                    for (int i = 0; i < relativeFileName.getNameCount(); i++) {
+                        base = base.getParent();
+                        if (base == null) {
+                            break;
+                        }
+                    }
+                    if (base != null) {
+                        return base;
+                    }
+                }
+            }
+            Path parent = normalizedConfigPath.getParent();
+            if (parent != null) {
+                return parent;
+            }
+        }
+        return FMLPaths.CONFIGDIR.get();
     }
 
     @SuppressWarnings("unused")
@@ -241,13 +271,6 @@ public class SFMConfigReadWriter {
     }
 
     private static boolean writeClientConfig(CommentedConfig config) {
-        // Get the config base path
-        Path configBasePath = getConfigBasePath();
-        if (configBasePath == null) {
-            SFM.LOGGER.warn("Failed to get client config base path");
-            return false;
-        }
-
         // Get the config path
         Path configPath = SFMConfigTracker.getPathForConfig(SFMConfig.CLIENT_CONFIG_SPEC);
         if (configPath == null) {
@@ -259,6 +282,21 @@ public class SFMConfigReadWriter {
         ModConfig modConfig = SFMConfigTracker.getClientModConfig();
         if (modConfig == null) {
             SFM.LOGGER.warn("Failed to get client mod config");
+            return false;
+        }
+
+        return writeClientConfig(config, configPath, modConfig);
+    }
+
+    static boolean writeClientConfig(
+            CommentedConfig config,
+            Path configPath,
+            ModConfig modConfig
+    ) {
+        // Get the client config base path (independent of any local MinecraftServer)
+        Path configBasePath = getClientConfigBasePath(configPath, modConfig.getFileName());
+        if (configBasePath == null) {
+            SFM.LOGGER.warn("Failed to get client config base path");
             return false;
         }
 

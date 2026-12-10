@@ -59,7 +59,7 @@ public record ConfigCommand(
                 player,
                 new ClientboundClientConfigCommandPacket(behaviour)
         );
-        return FAILURE;
+        return SINGLE_SUCCESS;
     }
 
     private int handleServerConfigCommand(ServerPlayer player) {

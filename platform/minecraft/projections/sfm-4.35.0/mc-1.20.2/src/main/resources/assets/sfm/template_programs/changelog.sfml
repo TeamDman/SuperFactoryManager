@@ -8,16 +8,24 @@ NAME "Changelog"
 
 ---- 4.35.0 ----
 -- Add French (fr_fr) localization, thanks @programgames! #563
--- Add missing Brazilian Portuguese (pt_br) localization entries, thanks @PrincessStellar! #627
--- Add a client option to hide Label Gun push and pull success chat messages; enabled by default, thanks @disuso for the suggestion! #493
--- Remove invalid loot for the intentionally itemless Buffer block, avoiding missing-item warnings, thanks @TommyC81 for the report! #583
--- Fix SFM recipe IDs and their advancement references using the minecraft namespace, thanks @DinnerBeef for the report! #621, #527
--- Named crafting and reset recipes now use sfm: IDs. Recipe ingredients and results are unchanged.
--- Keep later destinations receiving resources when a source refuses a small extraction request, thanks @JakeTheSnakeMC and @ColdFusionH3 for the reports! #610, #608, #609
--- A quantized energy adapter may still leave a one-FE gap; larger transfers continue normally.
--- Datapacks and commands referencing the old minecraft: IDs must switch to sfm: (#527, #621).
--- Move recipe overrides to data/sfm; previously unlocked recipes with changed IDs may need unlocking again.
--- Thank you to our anonymous supporter for the donation!
+-- Add missing Brazilian Portuguese (pt_br) entries #627
+---- Thanks @PrincessStellar!
+-- Add client option to toggle Label Gun push/pull chat messages #493
+---- Messages stay on by default. Thanks @disuso for the suggestion!
+-- Fix `/sfm config edit CLIENT` failing on dedicated servers
+---- Client config edits now save and reload without relaunching
+-- Fix missing-item warning from invalid Buffer block loot #583
+---- Thanks @TommyC81 for the report!
+-- Fix SFM recipe IDs using the minecraft: namespace #527, #621
+---- Thanks @DinnerBeef for the report!
+---- Recipes and advancements now use sfm: IDs (ingredients unchanged)
+---- Update datapacks/commands to sfm: and move overrides to data/sfm
+---- Previously unlocked SFM recipes may need to be unlocked again
+-- Keep later destinations receiving resources #608, #609, #610
+---- Later targets still transfer if a source refuses a small extraction
+---- Quantized energy adapters may leave a 1 FE gap on small pulls
+---- Thanks @JakeTheSnakeMC and @ColdFusionH3 for the reports!
+-- Thank you to the anonymous supporter for the donation!
 
 ---- 4.34.0 ----
 -- Update zh_cn localizations, thanks @ZHAY10086 #526

@@ -11,10 +11,10 @@ import com.electronwill.nightconfig.core.io.WritingMode;
 import com.electronwill.nightconfig.toml.TomlFormat;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.MinecraftServer;
-import net.neoforged.fml.Bindings;
 import net.neoforged.fml.config.ConfigFileTypeHandler;
-import net.neoforged.fml.config.IConfigEvent;
 import net.neoforged.fml.config.ModConfig;
+import net.neoforged.fml.event.config.ModConfigEvent;
+import net.neoforged.fml.loading.FMLPaths;
 import net.neoforged.neoforge.common.ModConfigSpec;
 import net.neoforged.neoforge.server.ServerLifecycleHooks;
 import org.jetbrains.annotations.Nullable;
@@ -26,6 +26,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.function.Supplier;
+import java.util.function.Predicate;
 
 @SuppressWarnings("BooleanMethodIsAlwaysInverted")
 public class SFMConfigReadWriter {
@@ -126,6 +127,35 @@ public class SFMConfigReadWriter {
         }
     }
 
+    public static @Nullable Path getClientConfigBasePath(
+            @Nullable Path configPath,
+            @Nullable String configFileName
+    ) {
+        if (configPath != null) {
+            Path normalizedConfigPath = configPath.toAbsolutePath().normalize();
+            if (configFileName != null && !configFileName.isEmpty()) {
+                Path relativeFileName = Path.of(configFileName).normalize();
+                if (!relativeFileName.isAbsolute() && normalizedConfigPath.endsWith(relativeFileName)) {
+                    Path base = normalizedConfigPath;
+                    for (int i = 0; i < relativeFileName.getNameCount(); i++) {
+                        base = base.getParent();
+                        if (base == null) {
+                            break;
+                        }
+                    }
+                    if (base != null) {
+                        return base;
+                    }
+                }
+            }
+            Path parent = normalizedConfigPath.getParent();
+            if (parent != null) {
+                return parent;
+            }
+        }
+        return FMLPaths.CONFIGDIR.get();
+    }
+
     @SuppressWarnings("unused")
     @MCVersionDependentBehaviour
     public static boolean updateActiveConfigAndFireReloadedEvent(
@@ -133,6 +163,17 @@ public class SFMConfigReadWriter {
             Path configBasePath,
             Path configPath,
             CommentedConfig newConfig
+    ) {
+        return updateActiveConfigAndFireReloadedEvent(modConfig, configBasePath, configPath, newConfig, null);
+    }
+
+    @MCVersionDependentBehaviour
+    static boolean updateActiveConfigAndFireReloadedEvent(
+            ModConfig modConfig,
+            Path configBasePath,
+            Path configPath,
+            CommentedConfig newConfig,
+            @Nullable Predicate<ModConfig> reloadEventDispatcher
     ) {
 
         final CommentedFileConfig fileConfig = ConfigFileTypeHandler.TOML
@@ -145,18 +186,10 @@ public class SFMConfigReadWriter {
         }
 
         SFM.LOGGER.info("Firing config changed event for {}", modConfig.getFileName());
-        try {
-            Method fireEvent = ModConfig.class.getDeclaredMethod("fireEvent", IConfigEvent.class);
-            fireEvent.setAccessible(true);
-            IConfigEvent event = Bindings.getConfigConfiguration().get().reloading().apply(modConfig);
-            fireEvent.invoke(
-                    modConfig,
-                    event
-            );
-        } catch (InvocationTargetException | IllegalAccessException | NoSuchMethodException e) {
-            SFM.LOGGER.warn("Failed to fire changed event for {}", modConfig.getFileName(), e);
-            return false;
+        if (reloadEventDispatcher != null) {
+            return reloadEventDispatcher.test(modConfig);
         }
+        new ModConfigEvent.Reloading(modConfig).post();
         return true;
     }
 
@@ -224,13 +257,6 @@ public class SFMConfigReadWriter {
     }
 
     private static boolean writeClientConfig(CommentedConfig config) {
-        // Get the config base path
-        Path configBasePath = getConfigBasePath();
-        if (configBasePath == null) {
-            SFM.LOGGER.warn("Failed to get client config base path");
-            return false;
-        }
-
         // Get the config path
         Path configPath = SFMConfigTracker.getPathForConfig(SFMConfig.CLIENT_CONFIG_SPEC);
         if (configPath == null) {
@@ -245,6 +271,30 @@ public class SFMConfigReadWriter {
             return false;
         }
 
+        return writeClientConfig(config, configPath, modConfig);
+    }
+
+    static boolean writeClientConfig(
+            CommentedConfig config,
+            Path configPath,
+            ModConfig modConfig
+    ) {
+        return writeClientConfig(config, configPath, modConfig, null);
+    }
+
+    static boolean writeClientConfig(
+            CommentedConfig config,
+            Path configPath,
+            ModConfig modConfig,
+            @Nullable Predicate<ModConfig> reloadEventDispatcher
+    ) {
+        // Get the client config base path (independent of any local MinecraftServer)
+        Path configBasePath = getClientConfigBasePath(configPath, modConfig.getFileName());
+        if (configBasePath == null) {
+            SFM.LOGGER.warn("Failed to get client config base path");
+            return false;
+        }
+
         // We do not have to close the config before changing.
         // If you were to do so, it would break the file watching because the unload method unwatches the whole dir.
         // This causes "Failed to remove config {} from tracker!" warnings vvv
@@ -256,7 +306,13 @@ public class SFMConfigReadWriter {
         TomlFormat.instance().createWriter().write(config, configPath, WritingMode.REPLACE);
 
         // Load the new config
-        return updateActiveConfigAndFireReloadedEvent(modConfig, configBasePath, configPath, config);
+        return updateActiveConfigAndFireReloadedEvent(
+                modConfig,
+                configBasePath,
+                configPath,
+                config,
+                reloadEventDispatcher
+        );
     }
 
     private static boolean setConfigData(
