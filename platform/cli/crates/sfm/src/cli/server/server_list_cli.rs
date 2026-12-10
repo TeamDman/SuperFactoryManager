@@ -24,6 +24,10 @@ pub struct ServerListArgs {
     /// Repository containing `projections.json`; defaults to the current SFM Git checkout or configured `sfm repo-root`.
     #[facet(default, args::named)]
     pub repo_root: Option<PathBuf>,
+
+    /// Filter matched targets to the locally cached popular Minecraft versions (`sfm curseforge popular list`).
+    #[facet(default = false, args::named)]
+    pub popular: bool,
 }
 
 impl ServerListArgs {
@@ -34,6 +38,6 @@ impl ServerListArgs {
         let glob = self.glob.unwrap_or_else(|| "*".to_string());
         let selection =
             WorkspaceTargetSelection::from_cli(self.branch, self.projection, self.repo_root)?;
-        super::server_cli::list_servers(&glob, selection, invocation_dir, app_home)
+        super::server_cli::list_servers(&glob, selection, self.popular, invocation_dir, app_home)
     }
 }

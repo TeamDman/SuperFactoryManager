@@ -3,6 +3,7 @@ use facet::Facet;
 use figue as args;
 use sfm_build::branch_selector::BranchSelector;
 use sfm_build::jar_build::MinecraftToolchainEnvironment;
+use sfm_build::jar_build::Parallelism;
 use sfm_core::paths::AppHome;
 use std::ffi::OsStr;
 use std::path::Path;
@@ -23,6 +24,14 @@ pub struct ServerLaunchArgs {
     #[facet(default, args::named)]
     pub repo_root: Option<PathBuf>,
 
+    /// Filter matched targets to the locally cached popular Minecraft versions (`sfm curseforge popular list`).
+    #[facet(default = false, args::named)]
+    pub popular: bool,
+
+    /// Launch matching servers in parallel (requires distinct `server-port` values). Bare `--parallel` defaults to 10.
+    #[facet(default, args::named)]
+    pub parallel: Option<Option<usize>>,
+
     /// Exact-major JDK home for all selected servers. Without this, use unpinned local JDK discovery; tracked servers have no branch lockfile context.
     #[facet(default, args::named)]
     pub java_home: Option<PathBuf>,
@@ -41,9 +50,12 @@ impl ServerLaunchArgs {
     ) -> eyre::Result<()> {
         let selection =
             WorkspaceTargetSelection::from_cli(self.branch, self.projection, self.repo_root)?;
+        let parallelism = Parallelism::from_cli(self.parallel)?;
         super::server_cli::launch_servers(
             host,
             selection,
+            self.popular,
+            parallelism,
             self.java_home.as_deref(),
             invocation_dir,
             app_home,
