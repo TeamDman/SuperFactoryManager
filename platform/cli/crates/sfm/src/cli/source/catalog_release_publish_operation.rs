@@ -96,12 +96,27 @@ pub fn publish_catalog_release(
             plan.minecraft_version(),
             plan.mod_version()
         );
-        let jar_basename = match &request.jar_name {
-            Some(explicit) => {
-                validate_jar_basename(explicit)?;
-                explicit.as_str()
+        let jar_basename = if let Some(explicit) = &request.jar_name {
+            validate_jar_basename(explicit)?;
+            explicit.clone()
+        } else {
+            let libs_dir = request
+                .repo_root
+                .join(plan.project_dir())
+                .join("build/libs");
+            let rust_filename = format!(
+                "{}-MC{}-{}-rust.jar",
+                SfmModName::VALUE,
+                plan.minecraft_version(),
+                plan.mod_version()
+            );
+            if libs_dir.join(&release_filename).exists() {
+                release_filename.clone()
+            } else if libs_dir.join(&rust_filename).exists() {
+                rust_filename
+            } else {
+                release_filename.clone()
             }
-            None => release_filename.as_str(),
         };
         let jar_relative = format!("build/libs/{jar_basename}");
         let artifact =
