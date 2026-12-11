@@ -189,12 +189,21 @@ public class SFMEventListenerMethod<T extends Event> {
         );
 
         // Log success
+{% if features.quiet_event_listener_registration_logging %}
+{% case minecraft_version %}
+{% when '1.19.2', '1.19.4', '1.20', '1.20.1', '1.20.2', '1.20.3', '1.20.4', '1.21', '1.21.1' %}
+        SFM.LOGGER.debug("Registered bus={} listener={}", busType, consumer);
+{% when '26.1.2' %}
+        SFM.LOGGER.debug("Registered listener={}", consumer);
+{% endcase %}
+{% else %}
 {% case minecraft_version %}
 {% when '1.19.2', '1.19.4', '1.20', '1.20.1', '1.20.2', '1.20.3', '1.20.4', '1.21', '1.21.1' %}
         SFM.LOGGER.info("Registered bus={} listener={}", busType, consumer);
 {% when '26.1.2' %}
         SFM.LOGGER.info("Registered listener={}", consumer);
 {% endcase %}
+{% endif %}
     }
 
 {% case minecraft_version %}

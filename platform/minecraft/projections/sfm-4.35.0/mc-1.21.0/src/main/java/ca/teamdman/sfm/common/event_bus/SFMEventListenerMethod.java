@@ -150,7 +150,7 @@ public class SFMEventListenerMethod<T extends Event> {
         );
 
         // Log success
-        SFM.LOGGER.info("Registered bus={} listener={}", busType, consumer);
+        SFM.LOGGER.debug("Registered bus={} listener={}", busType, consumer);
     }
 
     private @NotNull Bus getEventBusType() {

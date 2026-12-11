@@ -322,6 +322,7 @@ fn current_catalog_selections_stay_distinct_from_historical_feature_off_controls
                 "configurable_label_gun_chat",
                 "itemless_buffer_loot_fix",
                 "client_config_edit_fix",
+                "quiet_event_listener_registration_logging",
             ]);
             if matches!(
                 entry.minecraft_version.as_str(),

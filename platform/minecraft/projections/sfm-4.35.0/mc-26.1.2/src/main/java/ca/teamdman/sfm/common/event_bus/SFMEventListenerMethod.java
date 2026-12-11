@@ -146,7 +146,7 @@ public class SFMEventListenerMethod<T extends Event> {
         );
 
         // Log success
-        SFM.LOGGER.info("Registered listener={}", consumer);
+        SFM.LOGGER.debug("Registered listener={}", consumer);
     }
 
     private IEventBus getEventBus() {

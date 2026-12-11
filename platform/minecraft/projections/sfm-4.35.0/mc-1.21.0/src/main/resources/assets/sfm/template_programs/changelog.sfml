@@ -23,7 +23,7 @@ NAME "Changelog"
 ---- Recipes and advancements now use sfm: IDs (ingredients unchanged)
 ---- Update datapacks/commands to sfm: and move overrides to data/sfm
 ---- Previously unlocked SFM recipes may need to be unlocked again
--- Keep later destinations receiving resources #608, #609, #610
+-- Fix machines not receiving energy due to rounding #608, #609, #610
 ---- Later targets still transfer if a source refuses a small extraction
 ---- Quantized energy adapters may leave a 1 FE gap on small pulls
 ---- Thanks @JakeTheSnakeMC and @ColdFusionH3 for the reports!
