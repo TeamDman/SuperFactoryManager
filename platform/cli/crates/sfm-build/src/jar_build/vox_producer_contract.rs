@@ -7,9 +7,9 @@ use std::ffi::OsString;
 use std::path::Path;
 use std::process::Command;
 
-pub(crate) const COORDINATE: &str = "org.facet:teamy-vox-java:0.10.0-rc.7";
+pub(crate) const COORDINATE: &str = "org.facet:teamy-vox-java:0.10.0-rc.9";
 pub(crate) const REMOTE: &str = "https://github.com/TeamDman/vox";
-pub(crate) const COMMIT: &str = "5628c00d9f3816199f324a9ccc081de8a3a1b1bc";
+pub(crate) const COMMIT: &str = "db3d7b4e4f76658eda22221a72d9fbf22fa9cce5";
 pub(crate) const LEGACY_KEY: &str = "VOX_JAVA_BUILD_JDK";
 pub(crate) const WINDOWS_KEY: &str = "VOX_JAVA_BUILD_JDK_WINDOWS_X64";
 pub(crate) const LINUX_KEY: &str = "VOX_JAVA_BUILD_JDK_LINUX_X64";
@@ -23,7 +23,7 @@ const TASKS: [&str; 6] = [
     "--",
     "package-java",
 ];
-const OUTPUT: &str = "java/target/teamy-vox-java-0.10.0-rc.7.jar";
+const OUTPUT: &str = "java/target/teamy-vox-java-0.10.0-rc.9.jar";
 pub(crate) const AMBIENT_CONTROLS: [&str; 13] = [
     "JAVA_TOOL_OPTIONS",
     "JDK_JAVA_OPTIONS",
@@ -241,7 +241,7 @@ pub(crate) fn unexpected_ambient(
 pub(crate) fn require_supported_trust(external_trust: bool) -> Result<(), &'static str> {
     if external_trust {
         return Err(
-            "Pinned Vox producer 5628c00d lacks explicit per-tool Java trust support; JAVA_TOOL_OPTIONS violates its strict jdeps stderr contract. A reviewed Vox change and source pin are required; no producer was launched",
+            "Pinned Vox producer db3d7b4e lacks explicit per-tool Java trust support; JAVA_TOOL_OPTIONS violates its strict jdeps stderr contract. A reviewed Vox change and source pin are required; no producer was launched",
         );
     }
     Ok(())
@@ -313,9 +313,9 @@ mod tests {
         assert_eq!(env, before);
         select("linux-aarch64", &recipe(&tasks, &env)).unwrap_err();
         let mut portable = recipe(&tasks, &env);
-        portable.output = Path::new("java\\target\\teamy-vox-java-0.10.0-rc.7.jar");
+        portable.output = Path::new("java\\target\\teamy-vox-java-0.10.0-rc.9.jar");
         select("linux-x64", &portable).unwrap();
-        portable.output = Path::new("java//target/teamy-vox-java-0.10.0-rc.7.jar");
+        portable.output = Path::new("java//target/teamy-vox-java-0.10.0-rc.9.jar");
         select("linux-x64", &portable).unwrap_err();
     }
 
@@ -376,7 +376,7 @@ mod tests {
         r.remote = "https://unreviewed.invalid/vox";
         select("linux-x64", &r).unwrap_err();
         r.remote = REMOTE;
-        r.output = Path::new("../java/target/teamy-vox-java-0.10.0-rc.7.jar");
+        r.output = Path::new("../java/target/teamy-vox-java-0.10.0-rc.9.jar");
         select("linux-x64", &r).unwrap_err();
     }
 

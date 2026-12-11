@@ -119,7 +119,7 @@ fn protected_vox_gradle_dispatch_refuses_before_checkout_or_sdk_effects() -> eyr
             build_system: SourceBuildSystem::GradleWrapper,
             tasks: vec!["must-not-run".to_owned()],
             environment,
-            output_path: PathBuf::from("java/target/teamy-vox-java-0.10.0-rc.7.jar"),
+            output_path: PathBuf::from("java/target/teamy-vox-java-0.10.0-rc.9.jar"),
         };
         let error = materialize_source_build(
             &MinecraftToolchainEnvironment::default(),

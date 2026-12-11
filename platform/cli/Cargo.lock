@@ -3887,9 +3887,9 @@ dependencies = [
 
 [[package]]
 name = "teamy-facet"
-version = "0.50.0-rc.7"
+version = "0.50.0-rc.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8b77b05f407ae8c1c5ce23ffbc88bd8fbf77cb1c9025a39e91512f71d4408dd8"
+checksum = "e0deb5739cfd7517b5385561a56cab7ce4a756b9bddff72800b252856fc55921"
 dependencies = [
  "autocfg",
  "teamy-facet-core",
@@ -3899,9 +3899,9 @@ dependencies = [
 
 [[package]]
 name = "teamy-facet-core"
-version = "0.50.0-rc.7"
+version = "0.50.0-rc.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0df3759dc87fbf4d322b6f12bb4c819ea1d4781da32e4f225c5ea48b0b784194"
+checksum = "97bc0f565328e649f223e117c1ee8e7f7aa41ce307df64567594a4211a8349a9"
 dependencies = [
  "autocfg",
  "camino",
@@ -3914,8 +3914,9 @@ dependencies = [
 
 [[package]]
 name = "teamy-facet-csv"
-version = "0.50.0-rc.8"
-source = "git+https://github.com/TeamDman/facet-format.git?rev=642d268fc01eced0a861bded044342ff88733eec#642d268fc01eced0a861bded044342ff88733eec"
+version = "0.50.0-rc.13"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e03ab936dad1bf2f21c54f1abafc6de9ddb7d004ddd1ae903e69333c776f3b3c"
 dependencies = [
  "teamy-facet",
  "teamy-facet-core",
@@ -3925,9 +3926,9 @@ dependencies = [
 
 [[package]]
 name = "teamy-facet-dessert"
-version = "0.50.0-rc.7"
+version = "0.50.0-rc.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ca1375e0d76af3d8edd140c38482cdbbc0473372b50bf022f2f99c8f1bf8c23f"
+checksum = "beb45ae0e05a0ac2d7804a68e306de7ee0d7276e50d695eb964fd2c45ad31054"
 dependencies = [
  "teamy-facet-core",
  "teamy-facet-reflect",
@@ -3935,18 +3936,18 @@ dependencies = [
 
 [[package]]
 name = "teamy-facet-error"
-version = "0.50.0-rc.7"
+version = "0.50.0-rc.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6a27f27d532348a70d74038d6cbd1d957313e62b22eb8fb8dbc90fcc8b84cff3"
+checksum = "1936a548f119ab89b992110c1d83478c0b3bffe7e82bba8b9d757fbbe9c9c7d8"
 dependencies = [
  "teamy-facet",
 ]
 
 [[package]]
 name = "teamy-facet-format"
-version = "0.50.0-rc.9"
+version = "0.50.0-rc.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "13f35f7c7ecbdcdd755b5a94b717413f08a9b02a3c422fc6390b1e7a580c2bff"
+checksum = "95b3eb0d01be6c2228031d2bb1fb6b4b2e79631eb3ff38d258a6d19f32a64a65"
 dependencies = [
  "teamy-facet-core",
  "teamy-facet-dessert",
@@ -3957,9 +3958,9 @@ dependencies = [
 
 [[package]]
 name = "teamy-facet-json"
-version = "0.50.0-rc.9"
+version = "0.50.0-rc.13"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "65c48c074268e3d3a9cb1036d7365462b2a68f99bd31889d288b7227ab342334"
+checksum = "5e29db84fce3dcb71eae21af6a7c5e9294fbb46a8f2ad8f806c93dd7a7f530fe"
 dependencies = [
  "teamy-facet",
  "teamy-facet-core",
@@ -3991,18 +3992,18 @@ dependencies = [
 
 [[package]]
 name = "teamy-facet-macros"
-version = "0.50.0-rc.7"
+version = "0.50.0-rc.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "40b7c526e93b67c8e7bdaf02003d94e3fd8a780d3da831baeda914e111edc6b6"
+checksum = "5f2f3db0dd52af419b80605ee95bcac5d0708df4729f3f65242de0dfaf533d81"
 dependencies = [
  "teamy-facet-macros-impl",
 ]
 
 [[package]]
 name = "teamy-facet-macros-impl"
-version = "0.50.0-rc.7"
+version = "0.50.0-rc.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "df2c4c0edd5513ea947d9c68a28f023ebaef2aac5ba4308e54b734c809ddca1a"
+checksum = "62bd1fbe6023cacab33849fd630938e5e7d9cf6d4bbd204db2683729b49903a2"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -4014,18 +4015,18 @@ dependencies = [
 
 [[package]]
 name = "teamy-facet-path"
-version = "0.50.0-rc.7"
+version = "0.50.0-rc.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "738aec7346839f1f5e7aba18aeae703d9e86358c05d04fcdc03169abc295685a"
+checksum = "a50eca9cdddcd36ff8edd97d9045c763cb880b57e8b32fe3a0cf71c24abbf207"
 dependencies = [
  "teamy-facet-core",
 ]
 
 [[package]]
 name = "teamy-facet-pretty"
-version = "0.50.0-rc.7"
+version = "0.50.0-rc.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a2ffcf8bfebc3ac449d9dfc005f0bd840aafb3cf471020a958e888bc7aa14403"
+checksum = "79402f5b1569094b32b978651ef05b1f5060f284951c760462a47f3c2ef43b86"
 dependencies = [
  "owo-colors",
  "teamy-facet-core",
@@ -4035,9 +4036,9 @@ dependencies = [
 
 [[package]]
 name = "teamy-facet-reflect"
-version = "0.50.0-rc.7"
+version = "0.50.0-rc.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0142aacf8402fa4f16ace15c74f0686ace285c9878d19afa17c1adc8af9ab821"
+checksum = "27baee92786b20a03da7a502042d50f2dfa0a12de64c895d5cb5dcc73eebfe22"
 dependencies = [
  "hashbrown 0.17.1",
  "smallvec 2.0.0-alpha.12",
@@ -4047,9 +4048,9 @@ dependencies = [
 
 [[package]]
 name = "teamy-facet-solver"
-version = "0.50.0-rc.7"
+version = "0.50.0-rc.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0c56dafdabe4eab1cb05cd6e5a597ffbbe21ce99fd120b535836e9bf74451c8e"
+checksum = "607300b780882545e8f42ce684841a104499bbda1bf0843dee2e40e324ccf9d1"
 dependencies = [
  "strsim",
  "teamy-facet-core",
@@ -4058,9 +4059,9 @@ dependencies = [
 
 [[package]]
 name = "teamy-facet-value"
-version = "0.50.0-rc.9"
+version = "0.50.0-rc.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f891a42f433d92485fcc95bc86169b22fb63dfd049ad63450df8a36dcf6a507b"
+checksum = "31a82bbd9034d6afac83f0c8542187455a4c376cab3f8bd7862acdcf1cab5a3f"
 dependencies = [
  "indexmap",
  "teamy-facet-core",
@@ -4070,9 +4071,9 @@ dependencies = [
 
 [[package]]
 name = "teamy-figue"
-version = "6.0.0-rc.5"
+version = "6.0.0-rc.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "848f5cdd412c9e0d79cfb38d52eed0a253518811a6768a469299b578543617b0"
+checksum = "abbb2307311570cc68ebd71167892436d6cf56c2cc00de8783b3569a11bdb225"
 dependencies = [
  "arbitrary",
  "ariadne",
@@ -4099,17 +4100,17 @@ dependencies = [
 
 [[package]]
 name = "teamy-figue-attrs"
-version = "6.0.0-rc.3"
+version = "6.0.0-rc.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "fe95c52ca4b344b83f7ef9a6e216a2c7f8fc12671e6037d4376fbda9352548b1"
+checksum = "bb831eb98e3ebc293a9b54d6246f80766b33841fbb7968c3ee8244144d66543e"
 dependencies = [
  "teamy-facet",
 ]
 
 [[package]]
 name = "teamy-phon"
-version = "0.2.0-rc.7"
-source = "git+https://github.com/TeamDman/vox.git?rev=5628c00d9f3816199f324a9ccc081de8a3a1b1bc#5628c00d9f3816199f324a9ccc081de8a3a1b1bc"
+version = "0.2.0-rc.9"
+source = "git+https://github.com/TeamDman/vox.git?rev=db3d7b4e4f76658eda22221a72d9fbf22fa9cce5#db3d7b4e4f76658eda22221a72d9fbf22fa9cce5"
 dependencies = [
  "teamy-facet",
  "teamy-facet-value",
@@ -4121,8 +4122,8 @@ dependencies = [
 
 [[package]]
 name = "teamy-phon-codegen"
-version = "0.2.0-rc.7"
-source = "git+https://github.com/TeamDman/vox.git?rev=5628c00d9f3816199f324a9ccc081de8a3a1b1bc#5628c00d9f3816199f324a9ccc081de8a3a1b1bc"
+version = "0.2.0-rc.9"
+source = "git+https://github.com/TeamDman/vox.git?rev=db3d7b4e4f76658eda22221a72d9fbf22fa9cce5#db3d7b4e4f76658eda22221a72d9fbf22fa9cce5"
 dependencies = [
  "teamy-facet",
  "teamy-phon",
@@ -4131,39 +4132,39 @@ dependencies = [
 
 [[package]]
 name = "teamy-phon-engine"
-version = "0.2.0-rc.7"
-source = "git+https://github.com/TeamDman/vox.git?rev=5628c00d9f3816199f324a9ccc081de8a3a1b1bc#5628c00d9f3816199f324a9ccc081de8a3a1b1bc"
+version = "0.2.0-rc.9"
+source = "git+https://github.com/TeamDman/vox.git?rev=db3d7b4e4f76658eda22221a72d9fbf22fa9cce5#db3d7b4e4f76658eda22221a72d9fbf22fa9cce5"
 dependencies = [
  "teamy-facet-value",
  "teamy-phon-ir",
  "teamy-phon-schema",
- "weavy",
+ "teamy-weavy",
 ]
 
 [[package]]
 name = "teamy-phon-ir"
-version = "0.2.0-rc.7"
-source = "git+https://github.com/TeamDman/vox.git?rev=5628c00d9f3816199f324a9ccc081de8a3a1b1bc#5628c00d9f3816199f324a9ccc081de8a3a1b1bc"
+version = "0.2.0-rc.9"
+source = "git+https://github.com/TeamDman/vox.git?rev=db3d7b4e4f76658eda22221a72d9fbf22fa9cce5#db3d7b4e4f76658eda22221a72d9fbf22fa9cce5"
 dependencies = [
  "teamy-phon-schema",
- "weavy",
+ "teamy-weavy",
 ]
 
 [[package]]
 name = "teamy-phon-jit"
-version = "0.2.0-rc.7"
-source = "git+https://github.com/TeamDman/vox.git?rev=5628c00d9f3816199f324a9ccc081de8a3a1b1bc#5628c00d9f3816199f324a9ccc081de8a3a1b1bc"
+version = "0.2.0-rc.9"
+source = "git+https://github.com/TeamDman/vox.git?rev=db3d7b4e4f76658eda22221a72d9fbf22fa9cce5#db3d7b4e4f76658eda22221a72d9fbf22fa9cce5"
 dependencies = [
  "copypatch",
  "teamy-phon-ir",
  "teamy-phon-schema",
- "weavy",
+ "teamy-weavy",
 ]
 
 [[package]]
 name = "teamy-phon-schema"
-version = "0.2.0-rc.6"
-source = "git+https://github.com/TeamDman/vox.git?rev=5628c00d9f3816199f324a9ccc081de8a3a1b1bc#5628c00d9f3816199f324a9ccc081de8a3a1b1bc"
+version = "0.2.0-rc.7"
+source = "git+https://github.com/TeamDman/vox.git?rev=db3d7b4e4f76658eda22221a72d9fbf22fa9cce5#db3d7b4e4f76658eda22221a72d9fbf22fa9cce5"
 dependencies = [
  "blake3",
  "taxon",
@@ -4172,8 +4173,8 @@ dependencies = [
 
 [[package]]
 name = "teamy-vox"
-version = "0.10.0-rc.7"
-source = "git+https://github.com/TeamDman/vox.git?rev=5628c00d9f3816199f324a9ccc081de8a3a1b1bc#5628c00d9f3816199f324a9ccc081de8a3a1b1bc"
+version = "0.10.0-rc.9"
+source = "git+https://github.com/TeamDman/vox.git?rev=db3d7b4e4f76658eda22221a72d9fbf22fa9cce5#db3d7b4e4f76658eda22221a72d9fbf22fa9cce5"
 dependencies = [
  "teamy-facet",
  "teamy-facet-pretty",
@@ -4190,8 +4191,8 @@ dependencies = [
 
 [[package]]
 name = "teamy-vox-codegen"
-version = "0.10.0-rc.7"
-source = "git+https://github.com/TeamDman/vox.git?rev=5628c00d9f3816199f324a9ccc081de8a3a1b1bc#5628c00d9f3816199f324a9ccc081de8a3a1b1bc"
+version = "0.10.0-rc.9"
+source = "git+https://github.com/TeamDman/vox.git?rev=db3d7b4e4f76658eda22221a72d9fbf22fa9cce5#db3d7b4e4f76658eda22221a72d9fbf22fa9cce5"
 dependencies = [
  "base64 0.21.7",
  "heck",
@@ -4208,8 +4209,8 @@ dependencies = [
 
 [[package]]
 name = "teamy-vox-core"
-version = "0.10.0-rc.7"
-source = "git+https://github.com/TeamDman/vox.git?rev=5628c00d9f3816199f324a9ccc081de8a3a1b1bc#5628c00d9f3816199f324a9ccc081de8a3a1b1bc"
+version = "0.10.0-rc.9"
+source = "git+https://github.com/TeamDman/vox.git?rev=db3d7b4e4f76658eda22221a72d9fbf22fa9cce5#db3d7b4e4f76658eda22221a72d9fbf22fa9cce5"
 dependencies = [
  "futures-util",
  "teamy-facet",
@@ -4225,8 +4226,8 @@ dependencies = [
 
 [[package]]
 name = "teamy-vox-fdpass"
-version = "0.10.0-rc.7"
-source = "git+https://github.com/TeamDman/vox.git?rev=5628c00d9f3816199f324a9ccc081de8a3a1b1bc#5628c00d9f3816199f324a9ccc081de8a3a1b1bc"
+version = "0.10.0-rc.8"
+source = "git+https://github.com/TeamDman/vox.git?rev=db3d7b4e4f76658eda22221a72d9fbf22fa9cce5#db3d7b4e4f76658eda22221a72d9fbf22fa9cce5"
 dependencies = [
  "libc",
  "passfd",
@@ -4236,8 +4237,8 @@ dependencies = [
 
 [[package]]
 name = "teamy-vox-macros-core"
-version = "0.10.0-rc.7"
-source = "git+https://github.com/TeamDman/vox.git?rev=5628c00d9f3816199f324a9ccc081de8a3a1b1bc#5628c00d9f3816199f324a9ccc081de8a3a1b1bc"
+version = "0.10.0-rc.8"
+source = "git+https://github.com/TeamDman/vox.git?rev=db3d7b4e4f76658eda22221a72d9fbf22fa9cce5#db3d7b4e4f76658eda22221a72d9fbf22fa9cce5"
 dependencies = [
  "heck",
  "proc-macro2",
@@ -4247,8 +4248,8 @@ dependencies = [
 
 [[package]]
 name = "teamy-vox-macros-parse"
-version = "0.10.0-rc.7"
-source = "git+https://github.com/TeamDman/vox.git?rev=5628c00d9f3816199f324a9ccc081de8a3a1b1bc#5628c00d9f3816199f324a9ccc081de8a3a1b1bc"
+version = "0.10.0-rc.8"
+source = "git+https://github.com/TeamDman/vox.git?rev=db3d7b4e4f76658eda22221a72d9fbf22fa9cce5#db3d7b4e4f76658eda22221a72d9fbf22fa9cce5"
 dependencies = [
  "proc-macro2",
  "unsynn",
@@ -4256,8 +4257,8 @@ dependencies = [
 
 [[package]]
 name = "teamy-vox-phon"
-version = "0.10.0-rc.7"
-source = "git+https://github.com/TeamDman/vox.git?rev=5628c00d9f3816199f324a9ccc081de8a3a1b1bc#5628c00d9f3816199f324a9ccc081de8a3a1b1bc"
+version = "0.10.0-rc.9"
+source = "git+https://github.com/TeamDman/vox.git?rev=db3d7b4e4f76658eda22221a72d9fbf22fa9cce5#db3d7b4e4f76658eda22221a72d9fbf22fa9cce5"
 dependencies = [
  "teamy-facet",
  "teamy-phon",
@@ -4270,8 +4271,8 @@ dependencies = [
 
 [[package]]
 name = "teamy-vox-rt"
-version = "0.10.0-rc.7"
-source = "git+https://github.com/TeamDman/vox.git?rev=5628c00d9f3816199f324a9ccc081de8a3a1b1bc#5628c00d9f3816199f324a9ccc081de8a3a1b1bc"
+version = "0.10.0-rc.8"
+source = "git+https://github.com/TeamDman/vox.git?rev=db3d7b4e4f76658eda22221a72d9fbf22fa9cce5#db3d7b4e4f76658eda22221a72d9fbf22fa9cce5"
 dependencies = [
  "futures-channel",
  "futures-util",
@@ -4286,13 +4287,13 @@ dependencies = [
 
 [[package]]
 name = "teamy-vox-rt-macros"
-version = "0.10.0-rc.7"
-source = "git+https://github.com/TeamDman/vox.git?rev=5628c00d9f3816199f324a9ccc081de8a3a1b1bc#5628c00d9f3816199f324a9ccc081de8a3a1b1bc"
+version = "0.10.0-rc.8"
+source = "git+https://github.com/TeamDman/vox.git?rev=db3d7b4e4f76658eda22221a72d9fbf22fa9cce5#db3d7b4e4f76658eda22221a72d9fbf22fa9cce5"
 
 [[package]]
 name = "teamy-vox-schema"
-version = "0.10.0-rc.7"
-source = "git+https://github.com/TeamDman/vox.git?rev=5628c00d9f3816199f324a9ccc081de8a3a1b1bc#5628c00d9f3816199f324a9ccc081de8a3a1b1bc"
+version = "0.10.0-rc.8"
+source = "git+https://github.com/TeamDman/vox.git?rev=db3d7b4e4f76658eda22221a72d9fbf22fa9cce5#db3d7b4e4f76658eda22221a72d9fbf22fa9cce5"
 dependencies = [
  "blake3",
  "teamy-facet",
@@ -4301,8 +4302,8 @@ dependencies = [
 
 [[package]]
 name = "teamy-vox-service-macros"
-version = "0.10.0-rc.7"
-source = "git+https://github.com/TeamDman/vox.git?rev=5628c00d9f3816199f324a9ccc081de8a3a1b1bc#5628c00d9f3816199f324a9ccc081de8a3a1b1bc"
+version = "0.10.0-rc.8"
+source = "git+https://github.com/TeamDman/vox.git?rev=db3d7b4e4f76658eda22221a72d9fbf22fa9cce5#db3d7b4e4f76658eda22221a72d9fbf22fa9cce5"
 dependencies = [
  "proc-macro2",
  "teamy-vox-macros-core",
@@ -4310,8 +4311,8 @@ dependencies = [
 
 [[package]]
 name = "teamy-vox-stream"
-version = "0.10.0-rc.7"
-source = "git+https://github.com/TeamDman/vox.git?rev=5628c00d9f3816199f324a9ccc081de8a3a1b1bc#5628c00d9f3816199f324a9ccc081de8a3a1b1bc"
+version = "0.10.0-rc.9"
+source = "git+https://github.com/TeamDman/vox.git?rev=db3d7b4e4f76658eda22221a72d9fbf22fa9cce5#db3d7b4e4f76658eda22221a72d9fbf22fa9cce5"
 dependencies = [
  "libc",
  "teamy-vox-core",
@@ -4324,8 +4325,8 @@ dependencies = [
 
 [[package]]
 name = "teamy-vox-types"
-version = "0.10.0-rc.7"
-source = "git+https://github.com/TeamDman/vox.git?rev=5628c00d9f3816199f324a9ccc081de8a3a1b1bc#5628c00d9f3816199f324a9ccc081de8a3a1b1bc"
+version = "0.10.0-rc.9"
+source = "git+https://github.com/TeamDman/vox.git?rev=db3d7b4e4f76658eda22221a72d9fbf22fa9cce5#db3d7b4e4f76658eda22221a72d9fbf22fa9cce5"
 dependencies = [
  "blake3",
  "heck",
@@ -4339,6 +4340,14 @@ dependencies = [
  "teamy-vox-rt",
  "teamy-vox-schema",
  "tokio",
+]
+
+[[package]]
+name = "teamy-weavy"
+version = "0.2.3-rc.1"
+source = "git+https://github.com/TeamDman/vox.git?rev=db3d7b4e4f76658eda22221a72d9fbf22fa9cce5#db3d7b4e4f76658eda22221a72d9fbf22fa9cce5"
+dependencies = [
+ "copypatch",
 ]
 
 [[package]]
@@ -5001,15 +5010,6 @@ checksum = "1c598d6b99ea013e35844697fc4670d08339d5cda15588f193c6beedd12f644b"
 dependencies = [
  "js-sys",
  "wasm-bindgen",
-]
-
-[[package]]
-name = "weavy"
-version = "0.2.3-rc.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "02a7fcadcbd0f12cd098f64637c46d9b4195f36490cb5ad2ffa2f4e867d15abb"
-dependencies = [
- "copypatch",
 ]
 
 [[package]]
