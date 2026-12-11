@@ -93,7 +93,7 @@ pub fn publish_catalog_release(
         let release_filename = format!(
             "{}-MC{}-{}.jar",
             SfmModName::VALUE,
-            plan.target_id(),
+            plan.minecraft_version(),
             plan.mod_version()
         );
         let jar_basename = match &request.jar_name {
@@ -246,11 +246,7 @@ pub fn publish_catalog_release(
             cancellation.bail_if_cancelled()?;
             let metadata = target.artifact.metadata();
             let target_changelog = format!("```\n{}\n```", metadata.changelog().content().trim());
-            let display_name = format!(
-                "Super Factory Manager MC{} v{}",
-                metadata.target_id(),
-                metadata.mod_version()
-            );
+            let display_name = release_display_name(metadata);
             let payload = ModrinthCreateVersionPayload::for_release(
                 &display_name,
                 metadata.mod_version(),
@@ -294,11 +290,7 @@ pub fn publish_catalog_release(
                     metadata.projection_key()
                 )
             })?;
-            let display_name = format!(
-                "Super Factory Manager MC{} v{}",
-                metadata.target_id(),
-                metadata.mod_version()
-            );
+            let display_name = release_display_name(metadata);
             let upload_metadata = UploadMetadata {
                 changelog: target_changelog,
                 changelog_type: "markdown".to_owned(),
@@ -374,6 +366,7 @@ fn build_report(
                     target.artifact.relative_path()
                 ),
                 release_filename: target.release_filename.clone(),
+                display_name: release_display_name(metadata),
                 sha256: target.artifact.sha256().to_owned(),
                 bytes: target.artifact.bytes(),
                 artifact_receipt_sha256: target.artifact.receipt_sha256().to_owned(),
@@ -405,6 +398,15 @@ fn build_report(
         changelog,
         targets,
     }
+}
+
+fn release_display_name(metadata: &CatalogReleasePlan) -> String {
+    format!(
+        "{} MC{} v{}",
+        SfmModName::VALUE,
+        metadata.minecraft_version(),
+        metadata.mod_version()
+    )
 }
 
 fn load_offline_curseforge_catalog(path: &Path) -> Result<CatalogReleaseProviderRequest> {
@@ -612,7 +614,7 @@ fn combine_release_changelogs(targets: &[VerifiedTarget]) -> Result<String> {
         .iter()
         .map(|target| {
             let metadata = target.artifact.metadata();
-            (metadata.target_id(), metadata.changelog().content())
+            (metadata.minecraft_version(), metadata.changelog().content())
         })
         .collect();
     combine_target_changelogs(&entries)
@@ -627,35 +629,70 @@ fn combine_target_changelogs(entries: &[(&str, &str)]) -> Result<String> {
         .iter()
         .all(|(_, content)| content.trim() == first_trimmed)
     {
-        return Ok((*first).to_owned());
+        return Ok(format!("{}\n", first_trimmed.replace("\r\n", "\n")));
     }
 
+    let parsed: Vec<(&str, Vec<&str>)> = entries
+        .iter()
+        .map(|(target_id, content)| {
+            let lines: Vec<&str> = content.trim().lines().map(str::trim_end).collect();
+            (*target_id, lines)
+        })
+        .collect();
+
+    // Seed from the target with the most non-empty lines so optional features stay in
+    // their authored position instead of being appended after trailing thank-you lines.
+    let seed_index = parsed
+        .iter()
+        .enumerate()
+        .max_by_key(|(_, (_, lines))| lines.iter().filter(|line| !line.is_empty()).count())
+        .map_or(0, |(index, _)| index);
+
     let mut ordered_lines: Vec<String> = Vec::new();
-    let mut line_targets: Vec<Vec<&str>> = Vec::new();
-    for (target_id, content) in entries {
-        for raw_line in content.trim().lines() {
-            let line = raw_line.trim_end();
+    for line in &parsed[seed_index].1 {
+        if line.is_empty() {
+            if ordered_lines.last().is_some_and(|prev| !prev.is_empty()) {
+                ordered_lines.push(String::new());
+            }
+            continue;
+        }
+        if !ordered_lines.iter().any(|existing| existing == line) {
+            ordered_lines.push((*line).to_owned());
+        }
+    }
+
+    for (index, (_, lines)) in parsed.iter().enumerate() {
+        if index == seed_index {
+            continue;
+        }
+        let mut last_anchor: Option<usize> = None;
+        for line in lines {
             if line.is_empty() {
                 continue;
             }
             if let Some(position) = ordered_lines.iter().position(|existing| existing == line) {
-                if !line_targets[position].contains(target_id) {
-                    line_targets[position].push(target_id);
-                }
+                last_anchor = Some(position);
             } else {
-                ordered_lines.push(line.to_owned());
-                line_targets.push(vec![*target_id]);
+                let insert_at = last_anchor.map_or(ordered_lines.len(), |anchor| anchor + 1);
+                ordered_lines.insert(insert_at, (*line).to_owned());
+                last_anchor = Some(insert_at);
             }
         }
     }
 
-    let total_targets = entries.len();
+    let total_targets = parsed.len();
     let mut combined = String::new();
-    for (line, targets_for_line) in ordered_lines.into_iter().zip(line_targets) {
-        if targets_for_line.len() == total_targets {
-            combined.push_str(&line);
-        } else {
-            combined.push_str(&line);
+    for line in ordered_lines {
+        if line.is_empty() {
+            combined.push('\n');
+            continue;
+        }
+        let targets_for_line: Vec<&str> = parsed
+            .iter()
+            .filter_map(|(target_id, lines)| lines.contains(&line.as_str()).then_some(*target_id))
+            .collect();
+        combined.push_str(&line);
+        if targets_for_line.len() < total_targets {
             combined.push_str(" [MC ");
             combined.push_str(&targets_for_line.join(", "));
             combined.push(']');
@@ -739,6 +776,10 @@ mod tests {
         assert_eq!(report.targets.len(), 1);
         assert_eq!(report.targets[0].release_filename, jar_name);
         assert_eq!(
+            report.targets[0].display_name,
+            "Super Factory Manager (SFM) MC1.20.1 v4.35.0"
+        );
+        assert_eq!(
             report.targets[0].modrinth_loaders,
             vec!["forge".to_owned(), "neoforge".to_owned()]
         );
@@ -797,19 +838,22 @@ mod tests {
         assert_eq!(identical, "---- 4.35.0 ----\n-- Shared fix\n");
 
         let merged = super::combine_target_changelogs(&[
-            ("1.19.2", "---- 4.35.0 ----\n-- Shared fix\n"),
+            (
+                "1.19.2",
+                "NAME \"Changelog\"\n-- Links\n\n---- 4.35.0 ----\n-- Shared fix\n-- Thank you!\n",
+            ),
             (
                 "1.20.3",
-                "---- 4.35.0 ----\n-- Shared fix\n-- NeoForge capability fix (#620)\n",
+                "NAME \"Changelog\"\n-- Links\n\n---- 4.35.0 ----\n-- Shared fix\n-- NeoForge capability fix (#620)\n-- Thank you!\n",
             ),
             (
                 "1.21.1",
-                "---- 4.35.0 ----\n-- Shared fix\n-- NeoForge capability fix (#620)\n",
+                "NAME \"Changelog\"\n-- Links\n\n---- 4.35.0 ----\n-- Shared fix\n-- NeoForge capability fix (#620)\n-- Thank you!\n",
             ),
         ])?;
         assert_eq!(
             merged,
-            "---- 4.35.0 ----\n-- Shared fix\n-- NeoForge capability fix (#620) [MC 1.20.3, 1.21.1]\n"
+            "NAME \"Changelog\"\n-- Links\n\n---- 4.35.0 ----\n-- Shared fix\n-- NeoForge capability fix (#620) [MC 1.20.3, 1.21.1]\n-- Thank you!\n"
         );
         Ok(())
     }

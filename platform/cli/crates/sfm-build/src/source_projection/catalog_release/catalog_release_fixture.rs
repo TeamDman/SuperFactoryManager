@@ -17,6 +17,8 @@ use std::path::Path;
 use std::path::PathBuf;
 
 pub const BEHAVIOR: &str = "retained_behavior";
+pub const FRONT_MATTER: &str =
+    "NAME \"Changelog\"\r\n-- SFM Discord:\r\n-- https://discord.gg/5mbUY3mu6m\r\n\r\n";
 pub const SECTION: &str = "---- 4.35.0 ----\r\n-- Selected release change.\r\n\r\n";
 
 pub struct CatalogReleaseFixture {
@@ -89,9 +91,7 @@ impl CatalogReleaseFixture {
         )?;
         fs::write(
             changelog,
-            format!(
-                "NAME \"Changelog\"\r\n-- Preamble stays outside release notes.\r\n{SECTION}---- 4.34.0 ----\r\n-- Historical change.\r\n",
-            ),
+            format!("{FRONT_MATTER}{SECTION}---- 4.34.0 ----\r\n-- Historical change.\r\n"),
         )?;
         let mut loaded = fixture.owned.load_catalog()?;
         loaded.feature_registry.insert_fixture_feature(

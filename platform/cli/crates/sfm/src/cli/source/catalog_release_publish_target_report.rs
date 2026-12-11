@@ -9,6 +9,7 @@ pub struct CatalogReleasePublishTargetReport {
     pub package_loader: String,
     pub source_jar: String,
     pub release_filename: String,
+    pub display_name: String,
     pub sha256: String,
     pub bytes: u64,
     pub artifact_receipt_sha256: String,

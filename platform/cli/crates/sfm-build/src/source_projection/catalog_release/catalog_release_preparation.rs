@@ -67,7 +67,7 @@ impl CatalogReleasePreparation {
             destination_filename: format!(
                 "{}-MC{}-{}.jar",
                 SfmModName::VALUE,
-                metadata.target_id(),
+                metadata.minecraft_version(),
                 metadata.mod_version()
             ),
             sha256: artifact.sha256().to_owned(),
@@ -106,8 +106,9 @@ impl CatalogReleasePreparation {
         let compatibility = CatalogReleaseCompatibility::for_metadata(metadata)?;
         let game_versions = request.resolve_names(&compatibility.curseforge_names)?;
         let name = format!(
-            "Super Factory Manager MC{} v{}",
-            metadata.target_id(),
+            "{} MC{} v{}",
+            SfmModName::VALUE,
+            metadata.minecraft_version(),
             metadata.mod_version()
         );
         let changelog = metadata.changelog().content();

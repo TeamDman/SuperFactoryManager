@@ -1,6 +1,7 @@
 use super::CatalogReleasePlan;
 use super::catalog_release_fixture::BEHAVIOR;
 use super::catalog_release_fixture::CatalogReleaseFixture;
+use super::catalog_release_fixture::FRONT_MATTER;
 use super::catalog_release_fixture::SECTION;
 use super::catalog_release_fixture::inventory;
 use super::catalog_release_plan::CHANGELOG;
@@ -29,7 +30,8 @@ fn arbitrary_catalog_key_retains_upstream_target_and_metadata_only_scope() -> Re
     let second = facet_json::to_string_pretty(&fixture.prepare()?)?;
     assert_eq!(first, second);
     assert_eq!(inventory(fixture.repository())?, before);
-    let section_sha256 = sha256(SECTION.as_bytes());
+    let expected_changelog = format!("{FRONT_MATTER}{SECTION}");
+    let section_sha256 = sha256(expected_changelog.as_bytes());
     for (key, value) in [
         ("schema", "sfm:catalog_release_plan@2"),
         ("tool_package_name", "sfm"),
@@ -43,7 +45,7 @@ fn arbitrary_catalog_key_retains_upstream_target_and_metadata_only_scope() -> Re
         ("package_loader", "neoforge"),
         ("mod_version", "4.35.0"),
         ("artifact_readiness", "not_assessed"),
-        ("content", SECTION),
+        ("content", expected_changelog.as_str()),
         ("sha256", section_sha256.as_str()),
     ] {
         assert_json_string(&first, key, value);
@@ -60,7 +62,7 @@ fn arbitrary_catalog_key_retains_upstream_target_and_metadata_only_scope() -> Re
         assert!(first.contains(value), "{first}");
     }
     assert!(!first.contains("Historical change"));
-    assert!(!first.contains("Preamble stays"));
+    assert!(first.contains("https://discord.gg/5mbUY3mu6m"));
     assert!(!first.contains(fixture.repository().to_str().unwrap()));
     assert!(!first.contains("sfm owned project fixture"));
     assert!(!fixture.root().join("build").exists());
@@ -250,7 +252,7 @@ fn flat_metadata_decoys_cannot_replace_an_unselected_changelog() -> Result<()> {
     let selected = facet_json::to_string_pretty(&fixture.prepare()?)?;
     assert_json_string(&selected, "mod_version", "4.35.0");
     assert_json_string(&selected, "minecraft_version", "1.19.2");
-    assert_json_string(&selected, "content", SECTION);
+    assert_json_string(&selected, "content", &format!("{FRONT_MATTER}{SECTION}"));
     assert!(!selected.contains("Wrong flat notes"));
     assert_eq!(inventory(fixture.repository())?, before);
 

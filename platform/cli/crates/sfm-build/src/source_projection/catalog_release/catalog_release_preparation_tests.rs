@@ -68,8 +68,9 @@ fn every_target_prepares_verified_artifact_and_provider_payloads_without_writes(
         assert!(json.contains("\"created\":false"));
         assert!(json.contains(&format!("\"game_versions\":[\"{upstream}\"]")));
         assert!(json.contains(&format!(
-            "Super Factory Manager (SFM)-MC{target}-4.35.0.jar"
+            "Super Factory Manager (SFM)-MC{upstream}-4.35.0.jar"
         )));
+        assert!(json.contains(&format!("Super Factory Manager (SFM) MC{upstream} v4.35.0")));
         if target == "1.20.1" {
             assert!(json.contains("\"loaders\":[\"forge\",\"neoforge\"]"));
         }
