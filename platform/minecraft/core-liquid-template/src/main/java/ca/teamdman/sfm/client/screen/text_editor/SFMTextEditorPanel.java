@@ -1311,8 +1311,12 @@ public final class SFMTextEditorPanel implements SFMScreenPanel, SFMTextDocument
 {% if features.dev_core and features.dev_119 %}
     @Override
     public Optional<SFMPanelTooltip> tooltipAt(double mouseX, double mouseY) {
-        if (!pointerInside || !(screen instanceof SFMDrawCanvasScreen drawCanvas)) return Optional.empty();
-        var metadata = drawCanvas.reviewSurfaceMetadataAtScreen(lastMouseX, lastMouseY);
+        if (!(screen instanceof SFMDrawCanvasScreen drawCanvas)) return Optional.empty();
+        var controlTooltip = drawCanvas.controlTooltipAt(mouseX, mouseY);
+        if (controlTooltip.isPresent()) {
+            return Optional.of(new SFMPanelTooltip(controlTooltip.orElseThrow()));
+        }
+        var metadata = drawCanvas.reviewSurfaceMetadataAtScreen(mouseX, mouseY);
         if (metadata.isPresent()) {
             ArrayList<Component> lines = new ArrayList<>();
             lines.add(Component.literal(metadata.orElseThrow().headline()));
@@ -1320,7 +1324,7 @@ public final class SFMTextEditorPanel implements SFMScreenPanel, SFMTextDocument
             return Optional.of(new SFMPanelTooltip(lines));
         }
         List<SFMTextDocumentDecoration.InteractiveObject> objects = reviewObjectsAt(
-                drawCanvas, lastMouseX, lastMouseY, false);
+                drawCanvas, mouseX, mouseY, false);
         if (objects.isEmpty()) return Optional.empty();
         ArrayList<Component> lines = new ArrayList<>();
         if (objects.size() > 1) {

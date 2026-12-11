@@ -29,7 +29,12 @@ public final class SFMInspectionRuntime {
     });
     private static final SFMInMemoryTextExplorerResolver RESOLVER = new SFMInMemoryTextExplorerResolver(SFMInspectionTree.SCHEME, READS, 128);
     private static final Map<SFMPath, SFMInspectionTree.Surface> SURFACES = new ConcurrentHashMap<>();
+    private static final Map<SFMPath, SFMInspectionTree.DefaultTarget> DEFAULT_TARGETS = new ConcurrentHashMap<>();
     private SFMInspectionRuntime() {}
+
+    public static Optional<SFMInspectionTree.DefaultTarget> defaultTarget(SFMPath path) {
+        return Optional.ofNullable(DEFAULT_TARGETS.get(path));
+    }
 
     public static Optional<SFMInspectionTree.Surface> surface(SFMTextDocumentSnapshot snapshot) {
         return snapshot.path().map(SURFACES::get).filter(value -> snapshot.text().equals(value.surface().text()));
@@ -133,10 +138,20 @@ public final class SFMInspectionRuntime {
         var trees = prepared.trees();
         var runtime = SFMExplorerRuntime.get(); runtime.registerResolverIfAbsent(RESOLVER);
         var leases = new ArrayList<SFMInMemoryTextExplorerResolver.MountLease>();
-        Runnable dispose = () -> { trees.forEach(tree -> tree.surfaces().keySet().forEach(SURFACES::remove)); leases.forEach(SFMInMemoryTextExplorerResolver.MountLease::close); };
+        Runnable dispose = () -> {
+            trees.forEach(tree -> {
+                tree.surfaces().keySet().forEach(SURFACES::remove);
+                tree.defaultTargets().keySet().forEach(DEFAULT_TARGETS::remove);
+            });
+            leases.forEach(SFMInMemoryTextExplorerResolver.MountLease::close);
+        };
         SFMExplorerPanel panel = null; boolean owned = false;
         try {
-            for (int i = 0; i < trees.size(); i++) { leases.add(RESOLVER.mount(prepared.mounts().get(i))); SURFACES.putAll(trees.get(i).surfaces()); }
+            for (int i = 0; i < trees.size(); i++) {
+                leases.add(RESOLVER.mount(prepared.mounts().get(i)));
+                SURFACES.putAll(trees.get(i).surfaces());
+                DEFAULT_TARGETS.putAll(trees.get(i).defaultTargets());
+            }
             if (append && context.originatingHost() instanceof SFMScreenMultiplexer workspace && context.originatingPanelId() != null
                     && workspace.panelInstance(context.originatingPanelId()) instanceof SFMExplorerPanel existing) {
                 panel = existing;

@@ -922,7 +922,7 @@ public final class SFMExplorerPanel implements SFMScreenPanel, SFMFileDropTarget
             else model.emitOpenSelected(bounds, SFMExplorerPreviewPlacement.Mode.FOCUS_PREVIEW);
 {% if features.inspection_workspace or features.dev_119 and features.dev_explorer_editor and features.dev_core %}
         } else if (cell.row().path().scheme().equals(ca.teamdman.sfm.client.inspection.SFMInspectionTree.SCHEME)
-                && !cell.row().entry().expandable() && cell.row().entry().opensOnActivate()) {
+                && cell.row().entry().opensOnActivate()) {
             model.emitOpenSelected(bounds, SFMExplorerPreviewPlacement.Mode.PREVIEW);
 {% endif %}
         }

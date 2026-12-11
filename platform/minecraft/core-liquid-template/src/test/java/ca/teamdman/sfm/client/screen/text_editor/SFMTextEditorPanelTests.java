@@ -410,6 +410,81 @@ class SFMTextEditorPanelTests {
     }
 
 {% endif %}
+{% if features.dev_core and features.dev_119 %}
+    @Test
+    void editorToolbarButtonsExposeTooltipsThroughPanelAndDeferredWrapper() throws Exception {
+        SFMDrawCanvasScreen canvas = allocateWithoutConstructor(SFMDrawCanvasScreen.class);
+        setField(canvas, "pointerSettings", ca.teamdman.sfm.client.text_editor.SFMTextEditorPointerSettings.DEFAULT);
+        setField(canvas, "documentDecorations", List.of());
+
+        net.minecraft.client.gui.components.Button configButton =
+                allocateWithoutConstructor(net.minecraft.client.gui.components.Button.class);
+        configureWidgetBounds(configButton, 4, 200, 16, 20);
+        net.minecraft.client.gui.components.Button wheelButton =
+                allocateWithoutConstructor(net.minecraft.client.gui.components.Button.class);
+        configureWidgetBounds(wheelButton, 22, 200, 20, 20);
+        net.minecraft.client.gui.components.Button pointerButton =
+                allocateWithoutConstructor(net.minecraft.client.gui.components.Button.class);
+        configureWidgetBounds(pointerButton, 44, 200, 20, 20);
+
+        setField(canvas, "configButton", configButton);
+        setField(canvas, "wheelButton", wheelButton);
+        setField(canvas, "pointerButton", pointerButton);
+
+        SFMTextEditorPanel panel = allocateWithoutConstructor(SFMTextEditorPanel.class);
+        setField(panel, "screen", canvas);
+
+        SFMDeferredTextEditorPanel deferred = allocateWithoutConstructor(SFMDeferredTextEditorPanel.class);
+        assertTrue(deferred.tooltipAt(10, 210).isEmpty());
+        setField(deferred, "delegate", panel);
+
+        var configTooltip = deferred.tooltipAt(10, 210).orElseThrow();
+        assertTrue(configTooltip.lines().get(0).getString().toLowerCase(java.util.Locale.ROOT).contains("config"));
+        assertTrue(configTooltip.lines().get(1).getString().contains("Preferred editor"));
+
+        var zoomTooltip = deferred.tooltipAt(30, 210).orElseThrow();
+        assertTrue(zoomTooltip.lines().get(0).getString().contains("Zoom (Z)"));
+
+        var middleTooltip = deferred.tooltipAt(50, 210).orElseThrow();
+        assertTrue(middleTooltip.lines().get(0).getString().contains("Middle drag (M)"));
+
+        canvas.setPointerSettings(ca.teamdman.sfm.client.text_editor.SFMTextEditorPointerSettings.DEFAULT
+                .toggleWheel().toggleButtons());
+        var scrollTooltip = deferred.tooltipAt(30, 210).orElseThrow();
+        assertTrue(scrollTooltip.lines().get(0).getString().contains("Scroll (S)"));
+
+        var rightTooltip = deferred.tooltipAt(50, 210).orElseThrow();
+        assertTrue(rightTooltip.lines().get(0).getString().contains("Right drag (R)"));
+
+        assertTrue(deferred.tooltipAt(120, 100).isEmpty());
+    }
+
+    private static void configureWidgetBounds(
+            net.minecraft.client.gui.components.AbstractWidget widget,
+            int x,
+            int y,
+            int width,
+            int height
+    ) throws Exception {
+        Class<?> widgetClass = net.minecraft.client.gui.components.AbstractWidget.class;
+        var xField = widgetClass.getDeclaredField("x");
+        var yField = widgetClass.getDeclaredField("y");
+        var widthField = widgetClass.getDeclaredField("width");
+        var heightField = widgetClass.getDeclaredField("height");
+        var activeField = widgetClass.getDeclaredField("active");
+        var visibleField = widgetClass.getDeclaredField("visible");
+        for (var field : List.of(xField, yField, widthField, heightField, activeField, visibleField)) {
+            field.setAccessible(true);
+        }
+        xField.setInt(widget, x);
+        yField.setInt(widget, y);
+        widthField.setInt(widget, width);
+        heightField.setInt(widget, height);
+        activeField.setBoolean(widget, true);
+        visibleField.setBoolean(widget, true);
+    }
+
+{% endif %}
     private static void setField(Object target, String name, Object value) throws Exception {
         var field = target.getClass().getDeclaredField(name);
         field.setAccessible(true);

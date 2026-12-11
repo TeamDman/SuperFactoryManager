@@ -21,10 +21,15 @@ import java.util.function.Predicate;
 
 /** Comparison → strategy → file pair → representation. No filesystem roots are inferred. */
 public record SFMInspectionTree(SFMPath root, List<SFMInMemoryTextExplorerResolver.Node> nodes,
-                                Map<SFMPath, Surface> surfaces) {
+                                Map<SFMPath, Surface> surfaces, Map<SFMPath, DefaultTarget> defaultTargets) {
     public static final String SCHEME = "inspection";
     public static final int MAX_BYTES = 128 * 1024 * 1024;
     private static final int MAX_NODES = 100_000, MAX_STRING = 8 * 1024 * 1024;
+    public record DefaultTarget(SFMPath path, String pairLabel, String representationLabel) {}
+    public SFMInspectionTree(SFMPath root, List<SFMInMemoryTextExplorerResolver.Node> nodes,
+                             Map<SFMPath, Surface> surfaces) {
+        this(root, nodes, surfaces, Map.of());
+    }
     public record Surface(SFMReleaseReviewSurfaceV1.Request request, SFMReleaseReviewSurfaceV1.Surface surface,
                           List<SFMTextDocumentDecoration> decorations) {
         public Surface(SFMReleaseReviewSurfaceV1.Request request, SFMReleaseReviewSurfaceV1.Surface surface) {
@@ -81,6 +86,7 @@ public record SFMInspectionTree(SFMPath root, List<SFMInMemoryTextExplorerResolv
         SFMPath root = path(authority, List.of());
         var nodes = new ArrayList<SFMInMemoryTextExplorerResolver.Node>();
         var surfaces = new HashMap<SFMPath, Surface>();
+        var defaultTargets = new HashMap<SFMPath, DefaultTarget>();
         var children = new ArrayList<SFMPath>();
         var pairs = input.getAsJsonArray("pairs");
         if (pairs.size() > 20000) throw new IllegalArgumentException("Comparison pair budget exceeded");
@@ -162,7 +168,18 @@ public record SFMInspectionTree(SFMPath root, List<SFMInMemoryTextExplorerResolv
                     nodes.add(leaf(view, representation.label(), representation.text()));
                     if (representation.surface() != null) surfaces.put(view, representation.surface());
                 }
-                nodes.add(directory(pairPath, "[" + classification(pair) + "] " + pair.get("path").getAsString(), views));
+                String pairLabel = "[" + classification(pair) + "] " + pair.get("path").getAsString();
+                int defaultIndex = defaultRepresentationIndex(classification(pair), representations);
+                if (defaultIndex >= 0 && defaultIndex < views.size()) {
+                    defaultTargets.put(pairPath, new DefaultTarget(
+                            views.get(defaultIndex),
+                            pairLabel,
+                            representations.get(defaultIndex).label()
+                    ));
+                    nodes.add(pairDirectory(pairPath, pairLabel, views));
+                } else {
+                    nodes.add(directory(pairPath, pairLabel, views));
+                }
             }
             nodes.add(directory(group, strategy.label() + " (" + matches.size() + ")", matches));
         }
@@ -177,7 +194,7 @@ public record SFMInspectionTree(SFMPath root, List<SFMInMemoryTextExplorerResolv
         }
         nodes.add(directory(provenance, failed ? "ERROR · comparison unavailable" : "Provenance and limitations", evidence));
         nodes.add(directory(root, (failed ? "[ERROR] " : "") + input.get("label").getAsString(), children));
-        return new SFMInspectionTree(root, List.copyOf(nodes), Map.copyOf(surfaces));
+        return new SFMInspectionTree(root, List.copyOf(nodes), Map.copyOf(surfaces), Map.copyOf(defaultTargets));
     }
     private static String classification(JsonObject pair) { return pair.get("classification").getAsString(); }
     private static String string(JsonObject value, String key) {
@@ -240,6 +257,70 @@ public record SFMInspectionTree(SFMPath root, List<SFMInMemoryTextExplorerResolv
             case NULL: reader.nextNull(); return JsonNull.INSTANCE;
             default: throw new IllegalArgumentException("Malformed workspace JSON token");
         }
+    }
+    private static int defaultRepresentationIndex(String classification, List<Representation> representations) {
+        if (representations.isEmpty()) return -1;
+        List<String> preferred = switch (classification) {
+            case "added" -> List.of(
+                    "New source",
+                    "Instruction/signature · New listing",
+                    "Text diff · Histogram"
+            );
+            case "changed", "source-whitespace", "allowed-byte-difference" -> List.of(
+                    "Text diff · Histogram",
+                    "Instruction/signature · Text diff · Histogram",
+                    "New source"
+            );
+            case "moved" -> List.of(
+                    "New source",
+                    "Identical text",
+                    "Both sources · exact bytes",
+                    "Text diff · Histogram"
+            );
+            case "removed" -> List.of(
+                    "Text diff · Histogram",
+                    "Instruction/signature · Text diff · Histogram",
+                    "Old source",
+                    "Instruction/signature · Old listing"
+            );
+            case "instruction-view-changed" -> List.of(
+                    "Instruction bodies · Text diff · Histogram",
+                    "Instruction/signature · Text diff · Histogram",
+                    "Text diff · Histogram"
+            );
+            case "printed-debug-only" -> List.of(
+                    "Debug tables · Text diff · Histogram",
+                    "Instruction/signature · equal printed view"
+            );
+            case "class-view-changed" -> List.of(
+                    "Instruction/signature · Text diff · Histogram",
+                    "Instruction bodies · Text diff · Histogram"
+            );
+            case "exact" -> List.of(
+                    "Both sources · exact bytes",
+                    "Identical text"
+            );
+            default -> List.of(
+                    "Text diff · Histogram"
+            );
+        };
+        for (String label : preferred) {
+            for (int i = 0; i < representations.size(); i++) {
+                if (label.equals(representations.get(i).label())) return i;
+            }
+        }
+        for (int i = 0; i < representations.size(); i++) {
+            String filename = representations.get(i).filename();
+            if (!"evidence.json".equals(filename) && !"surface.json".equals(filename)) return i;
+        }
+        return 0;
+    }
+    private static SFMInMemoryTextExplorerResolver.Node pairDirectory(SFMPath path, String label, List<SFMPath> children) {
+        SFMExplorerEntry base = SFMExplorerEntry.simple(path, label, true, Optional.of("minecraft:chest"));
+        var keys = new TreeMap<>(base.sortKeys());
+        keys.put(SFMExplorerEntry.PRIMARY_ACTION_OPEN, SFMExplorerEntry.SortKey.available("true"));
+        var entry = new SFMExplorerEntry(base.path(), base.label(), base.expandable(), keys, base.searchTerms(), base.diagnostics());
+        return SFMInMemoryTextExplorerResolver.Node.directory(entry, children);
     }
     private static SFMInMemoryTextExplorerResolver.Node directory(SFMPath path, String label, List<SFMPath> children) {
         return SFMInMemoryTextExplorerResolver.Node.directory(SFMExplorerEntry.simple(path, label, true, Optional.of("minecraft:chest")), children);

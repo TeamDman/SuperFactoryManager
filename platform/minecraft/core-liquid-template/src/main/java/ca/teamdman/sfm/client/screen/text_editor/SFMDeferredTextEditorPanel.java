@@ -17,6 +17,7 @@ import ca.teamdman.sfm.client.screen.workspace.SFMScreenMultiplexer;
 {% endif %}
 {% if features.dev_119 %}
 import ca.teamdman.sfm.client.screen.workspace.SFMPanelCloseState;
+import ca.teamdman.sfm.client.screen.workspace.SFMPanelTooltip;
 {% endif %}
 import ca.teamdman.sfm.client.screen.workspace.SFMScreenPanel;
 import ca.teamdman.sfm.client.screen.workspace.SFMScreenPanelBounds;
@@ -190,6 +191,14 @@ public final class SFMDeferredTextEditorPanel
     }
 
     @Override public void tick() { if (delegate != null) delegate.tick(); }
+
+{% if features.dev_119 %}
+    @Override
+    public Optional<SFMPanelTooltip> tooltipAt(double mouseX, double mouseY) {
+        return delegate == null ? Optional.empty() : delegate.tooltipAt(mouseX, mouseY);
+    }
+
+{% endif %}
 
     @Override
 {% if targets.mc_1_21_1 %}

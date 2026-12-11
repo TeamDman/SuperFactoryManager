@@ -147,6 +147,13 @@ public final class SFMPathOpenAction implements SFMClientAction<SFMClientActionC
                 return opened;
             }
 {% endif %}
+            Optional<ca.teamdman.sfm.client.inspection.SFMInspectionTree.DefaultTarget> inspectionDefault =
+                    path.scheme().equals(ca.teamdman.sfm.client.inspection.SFMInspectionTree.SCHEME)
+                            ? ca.teamdman.sfm.client.inspection.SFMInspectionRuntime.defaultTarget(path)
+                            : Optional.empty();
+            SFMPath targetPath = inspectionDefault
+                    .map(ca.teamdman.sfm.client.inspection.SFMInspectionTree.DefaultTarget::path)
+                    .orElse(path);
             SFMClientActionContext actionContext = commandContext.getSource().context();
             SFMScreenMultiplexer workspace = actionContext.originatingHost() instanceof SFMScreenMultiplexer value
                     ? value : null;
@@ -155,29 +162,34 @@ public final class SFMPathOpenAction implements SFMClientAction<SFMClientActionC
                     && workspace.panelInstance(sourcePanelId) instanceof SFMExplorerPanel explorer
                     ? explorer : null;
             SFMExplorerRuntime runtime = SFMExplorerRuntime.get();
-            if (!runtime.supportsTextRead(path.scheme()))
-                throw new IllegalArgumentException("This resolver does not support text reads: " + path.scheme());
-            if (path.kind() != SFMPath.Kind.FILE && sourceExplorer == null)
+            if (!runtime.supportsTextRead(targetPath.scheme()))
+                throw new IllegalArgumentException("This resolver does not support text reads: " + targetPath.scheme());
+            if (targetPath.kind() != SFMPath.Kind.FILE && sourceExplorer == null)
                 throw new IllegalArgumentException("Contributed text paths require their originating Explorer root");
             SFMPath authorizedRoot = sourceExplorer == null
-                    ? runtime.authorizedFilesystemRootFor(path).orElseThrow(() -> new IllegalArgumentException(
-                            "Path is outside every explicit explorer root: " + path.canonical()
+                    ? runtime.authorizedFilesystemRootFor(targetPath).orElseThrow(() -> new IllegalArgumentException(
+                            "Path is outside every explicit explorer root: " + targetPath.canonical()
                     ))
-                    : deepestContainingRoot(sourceExplorer.sessionSnapshot(), path).orElseThrow(() ->
+                    : deepestContainingRoot(sourceExplorer.sessionSnapshot(), targetPath).orElseThrow(() ->
                             new IllegalArgumentException(
-                                    "Path is outside the captured explorer location: " + path.canonical()
+                                    "Path is outside the captured explorer location: " + targetPath.canonical()
                             ));
 
             ResourceLocation editorId = SFMTextEditors.V3.getId().orElseThrow().location();
-            String title = path.segments().isEmpty()
-                    ? path.canonical()
-                    : path.segments().get(path.segments().size() - 1);
-            if (sourceExplorer != null && path.kind() != SFMPath.Kind.FILE)
-                title = sourceExplorer.publishedLabel(path).orElse(title);
+            String title = inspectionDefault
+                    .map(target -> target.pairLabel() + " · " + target.representationLabel())
+                    .orElseGet(() -> {
+                        String fallback = targetPath.segments().isEmpty()
+                                ? targetPath.canonical()
+                                : targetPath.segments().get(targetPath.segments().size() - 1);
+                        if (sourceExplorer != null && targetPath.kind() != SFMPath.Kind.FILE)
+                            return sourceExplorer.publishedLabel(targetPath).orElse(fallback);
+                        return fallback;
+                    });
             SFMTextEditorPanelRecipe recipe = new SFMTextEditorPanelRecipe(
                     ca.teamdman.sfm.common.util.SFMResourceLocation.fromNamespaceAndPath(SFM.MOD_ID, "text_editor"),
                     editorId,
-                    new SFMTextDocumentSource.PathAddress(path, authorizedRoot),
+                    new SFMTextDocumentSource.PathAddress(targetPath, authorizedRoot),
                     true,
                     title
             );
@@ -211,10 +223,10 @@ public final class SFMPathOpenAction implements SFMClientAction<SFMClientActionC
                 throw new IllegalStateException("The addressed document could not be placed in the panel workspace");
             }
 {% if features.inspection_workspace %}
-            commandContext.getSource().sendFeedback(Component.literal("Opening " + path.canonical()));
+            commandContext.getSource().sendFeedback(Component.literal("Opening " + targetPath.canonical()));
 {% else %}
             commandContext.getSource().sendFeedback(ca.teamdman.sfm.client.screen.workspace.toast.SFMWorkspaceToastContent.pathMessage(
-                    "Opening ", path, ""
+                    "Opening ", targetPath, ""
             ));
 {% endif %}
             return opened;

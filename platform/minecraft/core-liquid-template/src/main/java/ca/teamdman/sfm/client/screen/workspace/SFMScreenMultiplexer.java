@@ -3458,9 +3458,19 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
             SFMWorkspaceLayout.PanelEntry entry = visible.get(index);
             SFMScreenPanelBounds bounds = panelBounds.get(entry.id());
             if (bounds == null || !contains(bounds, mouseX, mouseY)) continue;
-            Optional<SFMPanelTooltip> tooltip = entry.panel().tooltipAt(mouseX, mouseY);
+            int[] local = localMouse(entry, mouseX, mouseY);
+            Optional<SFMPanelTooltip> tooltip = entry.panel().tooltipAt(local[0], local[1]);
             if (tooltip.isPresent()) {
-                renderComponentTooltip(poseStack, tooltip.orElseThrow().lines(), mouseX, mouseY);
+                int maxWidth = Math.max(this.width / 2 - 43, 220);
+                ArrayList<FormattedCharSequence> wrapped = new ArrayList<>();
+                for (Component line : tooltip.orElseThrow().lines()) {
+                    wrapped.addAll(this.font.split(line, maxWidth));
+                }
+{% if targets.mc_1_21_1 %}
+                poseStack.renderTooltip(this.font, wrapped, mouseX, mouseY);
+{% else %}
+                renderTooltip(poseStack, wrapped, mouseX, mouseY);
+{% endif %}
             }
             return;
         }
