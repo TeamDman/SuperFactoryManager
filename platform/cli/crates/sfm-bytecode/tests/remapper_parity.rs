@@ -28,6 +28,7 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::path::Path;
 use std::path::PathBuf;
+use std::str::from_utf8;
 use std::time::Instant;
 
 fn has_ext(name: &str, expected: &str) -> bool {
@@ -685,6 +686,21 @@ fn real_forge_1_19_2_fused_dev_compile_matches_fart() -> Result<()> {
     let actual = remapper.remap_archive(&merged)?;
     let elapsed_ms = started.elapsed().as_millis();
 
+    assert_forge_dev_compile_signatures_and_params(&actual)?;
+
+    let expected = JarArchive::read_from_path(&expected_dev_compile)?;
+    assert_archive_symbolic_parity(
+        "Forge 1.19.2 fused dev-compile",
+        &actual,
+        &expected,
+        false,
+        true,
+        elapsed_ms,
+    );
+    assert_string_view_public(&actual)
+}
+
+fn assert_forge_dev_compile_signatures_and_params(actual: &JarArchive) -> Result<()> {
     assert!(
         !actual.entries.iter().any(|e| {
             e.name.eq_ignore_ascii_case("META-INF/FORGE.SF")
@@ -701,7 +717,7 @@ fn real_forge_1_19_2_fused_dev_compile_matches_fart() -> Result<()> {
     let mut slot_utf8: BTreeSet<&str> = BTreeSet::new();
     for entry in slot_class.constant_pool.entries() {
         if let ConstantEntry::Utf8(bytes) = entry
-            && let Ok(text) = std::str::from_utf8(bytes)
+            && let Ok(text) = from_utf8(bytes)
         {
             slot_utf8.insert(text);
         }
@@ -712,17 +728,7 @@ fn real_forge_1_19_2_fused_dev_compile_matches_fart() -> Result<()> {
             "Slot.<init> parameter {expected_param} was not remapped"
         );
     }
-
-    let expected = JarArchive::read_from_path(&expected_dev_compile)?;
-    assert_archive_symbolic_parity(
-        "Forge 1.19.2 fused dev-compile",
-        &actual,
-        &expected,
-        false,
-        true,
-        elapsed_ms,
-    );
-    assert_string_view_public(&actual)
+    Ok(())
 }
 
 #[test]

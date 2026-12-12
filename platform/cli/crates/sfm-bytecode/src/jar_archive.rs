@@ -11,7 +11,9 @@ use std::fs;
 use std::io::Cursor;
 use std::io::Read as _;
 use std::io::Write as _;
+use std::mem::take;
 use std::path::Path;
+use std::str::from_utf8;
 use zip::ZipArchive;
 
 type CompressedEntry<'a> = (&'a str, u16, u32, u32, Vec<u8>);
@@ -196,7 +198,7 @@ impl JarArchive {
             .retain(|entry| !is_jar_signature_entry(&entry.name));
         for entry in &mut self.entries {
             if entry.name.eq_ignore_ascii_case("META-INF/MANIFEST.MF")
-                && let Ok(text) = std::str::from_utf8(&entry.bytes)
+                && let Ok(text) = from_utf8(&entry.bytes)
             {
                 entry.bytes = strip_manifest_digests(text).into_bytes();
             }
@@ -247,7 +249,7 @@ fn strip_manifest_digests(manifest: &str) -> String {
     for line in normalized.split('\n') {
         if line.is_empty() {
             if !current.is_empty() {
-                raw_sections.push(std::mem::take(&mut current));
+                raw_sections.push(take(&mut current));
             }
         } else {
             current.push(line);
@@ -399,7 +401,7 @@ mod tests {
                 "META-INF/services/com.example.Spi",
             ]
         );
-        let cleaned = std::str::from_utf8(&archive.entries[0].bytes).unwrap_or("");
+        let cleaned = from_utf8(&archive.entries[0].bytes).unwrap_or("");
         assert!(cleaned.contains("Manifest-Version: 1.0"));
         assert!(cleaned.contains("Specification-Title: forge"));
         assert!(cleaned.contains("FMLModType: MOD"));

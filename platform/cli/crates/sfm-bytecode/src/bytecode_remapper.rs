@@ -18,6 +18,7 @@ use crate::annotation_remapper::remap_annotation_default_attribute;
 use crate::annotation_remapper::remap_annotations_attribute;
 use crate::annotation_remapper::remap_parameter_annotations_attribute;
 use crate::annotation_remapper::remap_type_annotations_attribute;
+use crate::jar_archive::is_jar_signature_entry;
 use crate::signature_remapper::remap_generic_signature;
 use eyre::Context as _;
 use eyre::Result;
@@ -181,9 +182,7 @@ impl<'a> BytecodeRemapper<'a> {
             .entries
             .par_iter()
             .map(|entry| {
-                if self.options.strip_signatures
-                    && crate::jar_archive::is_jar_signature_entry(&entry.name)
-                {
+                if self.options.strip_signatures && is_jar_signature_entry(&entry.name) {
                     return Ok(None);
                 }
                 if !has_class_extension(&entry.name) {
@@ -1263,11 +1262,7 @@ fn remap_method_parameters_attribute(
     for ordinal in 0..count {
         let name_index = cursor.read_u16()?;
         let access_flags = cursor.read_u16()?;
-        let out_name = if let Some(mapped) = param_names
-            .by_ordinal
-            .get(ordinal)
-            .copied()
-            .flatten()
+        let out_name = if let Some(mapped) = param_names.by_ordinal.get(ordinal).copied().flatten()
             && orig_pool.utf8_str(name_index) != Some(mapped)
         {
             changed = true;
