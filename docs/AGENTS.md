@@ -76,6 +76,8 @@ sfm source release prepare --projection sfm-4.35.0/mc-1.21.1 --expected-mod-vers
 sfm source release publish --projection 'sfm-4.35.0/*' --expected-mod-version 4.35.0 --dry-run
 ```
 
+To cross-check Rust-built release JARs against the legacy Gradle projects retained inside each projection directory (pinned JDK matching, Forge `reobfJar`, `26.1.2` bootstrap flags, and `sfm jar compare`), see [gradle-rust-jar-parity-verification.md](gradle-rust-jar-parity-verification.md).
+
 ## Rust CLI workspace (`platform/cli`)
 
 The Rust CLI lives in the 9-crate Cargo workspace at

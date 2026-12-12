@@ -1,6 +1,6 @@
 # Release process
 
-This document records the historical version-branch release procedure. The branch merge, bulk commit, tag and push commands have been retired. For release candidates built from the single source tree, use the [release-readiness guide](projection-migration/release-readiness.md). Publishing requires separate approval.
+This document records the historical version-branch release procedure. The branch merge, bulk commit, tag and push commands have been retired. For release candidates built from the single source tree, use the [release-readiness guide](projection-migration/release-readiness.md). To cross-check Rust-built release JARs against legacy Gradle builds inside the projection directories, see [gradle-rust-jar-parity-verification.md](gradle-rust-jar-parity-verification.md). Publishing requires separate approval.
 
 The following is a formalization of the steps involved in publishing a new release of Super Factory Manager.
 
