@@ -678,12 +678,40 @@ fn real_forge_1_19_2_fused_dev_compile_matches_fart() -> Result<()> {
         RemapperOptions {
             fix_source_file: false,
             fix_records: true,
-            strip_signatures: false,
+            strip_signatures: true,
             srg_member_constants: None,
         },
     );
     let actual = remapper.remap_archive(&merged)?;
     let elapsed_ms = started.elapsed().as_millis();
+
+    assert!(
+        !actual.entries.iter().any(|e| {
+            e.name.eq_ignore_ascii_case("META-INF/FORGE.SF")
+                || e.name.eq_ignore_ascii_case("META-INF/FORGE.RSA")
+        }),
+        "Remapped Forge dev-compile JAR must strip JAR signatures"
+    );
+    let slot_entry = actual
+        .entries
+        .iter()
+        .find(|e| e.name == "net/minecraft/world/inventory/Slot.class")
+        .ok_or_else(|| eyre!("Missing Slot.class in remapped Forge dev-compile JAR"))?;
+    let slot_class = ClassFile::parse(&slot_entry.bytes)?;
+    let mut slot_utf8: BTreeSet<&str> = BTreeSet::new();
+    for entry in slot_class.constant_pool.entries() {
+        if let ConstantEntry::Utf8(bytes) = entry
+            && let Ok(text) = std::str::from_utf8(bytes)
+        {
+            slot_utf8.insert(text);
+        }
+    }
+    for expected_param in ["pContainer", "pSlot", "pX", "pY"] {
+        assert!(
+            slot_utf8.contains(expected_param),
+            "Slot.<init> parameter {expected_param} was not remapped"
+        );
+    }
 
     let expected = JarArchive::read_from_path(&expected_dev_compile)?;
     assert_archive_symbolic_parity(

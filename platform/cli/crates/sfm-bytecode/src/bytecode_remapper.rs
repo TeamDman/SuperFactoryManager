@@ -487,6 +487,7 @@ impl<'a> BytecodeRemapper<'a> {
             changed |= self.remap_member_attributes(
                 &orig_pool,
                 &mut field.attributes,
+                None,
                 &mut class.constant_pool,
                 &mut interner,
             )?;
@@ -496,6 +497,8 @@ impl<'a> BytecodeRemapper<'a> {
         for method in &mut class.methods {
             let orig_name = orig_pool.utf8_str(method.name_index).unwrap_or("");
             let orig_desc = orig_pool.utf8_str(method.descriptor_index).unwrap_or("");
+            let param_names =
+                self.method_parameter_names(&orig_this, orig_name, orig_desc, method.access_flags);
             let mapped_name = self.remap_method_name(&orig_this, orig_name, orig_desc, true);
             if mapped_name != orig_name {
                 method.name_index = interner.intern_utf8(&mut class.constant_pool, &mapped_name)?;
@@ -510,6 +513,7 @@ impl<'a> BytecodeRemapper<'a> {
             changed |= self.remap_member_attributes(
                 &orig_pool,
                 &mut method.attributes,
+                param_names.as_ref(),
                 &mut class.constant_pool,
                 &mut interner,
             )?;
@@ -768,6 +772,7 @@ impl<'a> BytecodeRemapper<'a> {
         &self,
         orig_pool: &ConstantPool,
         attributes: &mut [AttributeInfo],
+        param_names: Option<&MethodParameterNames<'_>>,
         pool: &mut ConstantPool,
         interner: &mut ConstantPoolInterner,
     ) -> Result<bool> {
@@ -779,7 +784,20 @@ impl<'a> BytecodeRemapper<'a> {
                     changed |= self.remap_signature_attribute(orig_pool, attr, pool, interner)?;
                 }
                 "Code" => {
-                    changed |= self.remap_code_sub_attributes(orig_pool, attr, pool, interner)?;
+                    changed |= self.remap_code_sub_attributes(
+                        orig_pool,
+                        attr,
+                        param_names,
+                        pool,
+                        interner,
+                    )?;
+                }
+                "MethodParameters" => {
+                    if let Some(params) = param_names {
+                        changed |= remap_method_parameters_attribute(
+                            orig_pool, attr, params, pool, interner,
+                        )?;
+                    }
                 }
                 "RuntimeVisibleAnnotations" | "RuntimeInvisibleAnnotations" => {
                     let mut adapter = MapperAdapter {
@@ -975,8 +993,13 @@ impl<'a> BytecodeRemapper<'a> {
                     changed = true;
                 }
             }
-            changed |=
-                self.remap_member_attributes(orig_pool, &mut comp.attributes, pool, interner)?;
+            changed |= self.remap_member_attributes(
+                orig_pool,
+                &mut comp.attributes,
+                None,
+                pool,
+                interner,
+            )?;
         }
         if changed {
             attr.info = RecordComponentInfo::write_attribute(&components)?;
@@ -984,10 +1007,65 @@ impl<'a> BytecodeRemapper<'a> {
         Ok(changed)
     }
 
+    fn method_parameter_names(
+        &self,
+        owner: &str,
+        orig_name: &str,
+        orig_desc: &str,
+        access_flags: u16,
+    ) -> Option<MethodParameterNames<'a>> {
+        if orig_desc.starts_with("()") {
+            return None;
+        }
+        let key = (orig_name.to_owned(), orig_desc.to_owned());
+        let allow_inheritance = orig_name != "<init>" && orig_name != "<clinit>";
+        let mapping_method = self
+            .mapping
+            .classes
+            .get(owner)
+            .and_then(|cls| cls.methods.get(&key))
+            .filter(|m| !m.parameters.is_empty())
+            .or_else(|| {
+                if !allow_inheritance {
+                    return None;
+                }
+                self.hierarchy.ancestors(owner).iter().find_map(|ancestor| {
+                    self.mapping
+                        .classes
+                        .get(*ancestor)
+                        .and_then(|cls| cls.methods.get(&key))
+                        .filter(|m| !m.parameters.is_empty())
+                })
+            })?;
+
+        let arg_sizes = method_argument_slot_sizes(orig_desc);
+        let mut by_ordinal = Vec::with_capacity(arg_sizes.len());
+        let mut by_slot = Vec::with_capacity(arg_sizes.len() + 2);
+        if (access_flags & ACC_STATIC) == 0 {
+            by_slot.push(Some("this"));
+        }
+        for (ordinal, slot_size) in arg_sizes.into_iter().enumerate() {
+            let mapped = mapping_method
+                .parameters
+                .get(&ordinal)
+                .map(|(_, mapped_name)| mapped_name.as_str());
+            by_ordinal.push(mapped);
+            by_slot.push(mapped);
+            if slot_size == 2 {
+                by_slot.push(mapped);
+            }
+        }
+        Some(MethodParameterNames {
+            by_ordinal,
+            by_slot,
+        })
+    }
+
     fn remap_code_sub_attributes(
         &self,
         orig_pool: &ConstantPool,
         attr: &mut AttributeInfo,
+        param_names: Option<&MethodParameterNames<'_>>,
         pool: &mut ConstantPool,
         interner: &mut ConstantPoolInterner,
     ) -> Result<bool> {
@@ -1006,10 +1084,24 @@ impl<'a> BytecodeRemapper<'a> {
             let name = orig_pool.utf8_str(sub.name_index).unwrap_or("");
             match name {
                 "LocalVariableTable" => {
-                    changed |= self.remap_local_var_table(orig_pool, sub, false, pool, interner)?;
+                    changed |= self.remap_local_var_table(
+                        orig_pool,
+                        sub,
+                        false,
+                        param_names,
+                        pool,
+                        interner,
+                    )?;
                 }
                 "LocalVariableTypeTable" => {
-                    changed |= self.remap_local_var_table(orig_pool, sub, true, pool, interner)?;
+                    changed |= self.remap_local_var_table(
+                        orig_pool,
+                        sub,
+                        true,
+                        param_names,
+                        pool,
+                        interner,
+                    )?;
                 }
                 "RuntimeVisibleTypeAnnotations" | "RuntimeInvisibleTypeAnnotations" => {
                     let mut adapter = MapperAdapter {
@@ -1048,6 +1140,7 @@ impl<'a> BytecodeRemapper<'a> {
         orig_pool: &ConstantPool,
         attr: &mut AttributeInfo,
         is_generic_signature: bool,
+        param_names: Option<&MethodParameterNames<'_>>,
         pool: &mut ConstantPool,
         interner: &mut ConstantPoolInterner,
     ) -> Result<bool> {
@@ -1062,6 +1155,18 @@ impl<'a> BytecodeRemapper<'a> {
             let name_index = cursor.read_u16()?;
             let desc_index = cursor.read_u16()?;
             let slot_index = cursor.read_u16()?;
+
+            let out_name = if let Some(mapped_param) = param_names
+                .and_then(|params| params.by_slot.get(usize::from(slot_index)))
+                .copied()
+                .flatten()
+                && orig_pool.utf8_str(name_index) != Some(mapped_param)
+            {
+                changed = true;
+                interner.intern_utf8(pool, mapped_param)?
+            } else {
+                name_index
+            };
 
             let out_desc = if let Some(orig) = orig_pool.utf8_str(desc_index) {
                 let mapped = if is_generic_signature {
@@ -1081,7 +1186,7 @@ impl<'a> BytecodeRemapper<'a> {
 
             writer.write_u16(start_pc);
             writer.write_u16(length);
-            writer.write_u16(name_index);
+            writer.write_u16(out_name);
             writer.write_u16(out_desc);
             writer.write_u16(slot_index);
         }
@@ -1090,6 +1195,93 @@ impl<'a> BytecodeRemapper<'a> {
         }
         Ok(changed)
     }
+}
+
+struct MethodParameterNames<'a> {
+    by_ordinal: Vec<Option<&'a str>>,
+    by_slot: Vec<Option<&'a str>>,
+}
+
+fn method_argument_slot_sizes(descriptor: &str) -> Vec<u8> {
+    let bytes = descriptor.as_bytes();
+    let mut sizes = Vec::new();
+    let mut index = 0;
+    if bytes.first() != Some(&b'(') {
+        return sizes;
+    }
+    index += 1;
+    while index < bytes.len() && bytes[index] != b')' {
+        match bytes[index] {
+            b'J' | b'D' => {
+                sizes.push(2);
+                index += 1;
+            }
+            b'L' => {
+                sizes.push(1);
+                while index < bytes.len() && bytes[index] != b';' {
+                    index += 1;
+                }
+                if index < bytes.len() {
+                    index += 1;
+                }
+            }
+            b'[' => {
+                sizes.push(1);
+                while index < bytes.len() && bytes[index] == b'[' {
+                    index += 1;
+                }
+                if index < bytes.len() && bytes[index] == b'L' {
+                    while index < bytes.len() && bytes[index] != b';' {
+                        index += 1;
+                    }
+                }
+                if index < bytes.len() {
+                    index += 1;
+                }
+            }
+            _ => {
+                sizes.push(1);
+                index += 1;
+            }
+        }
+    }
+    sizes
+}
+
+fn remap_method_parameters_attribute(
+    orig_pool: &ConstantPool,
+    attr: &mut AttributeInfo,
+    param_names: &MethodParameterNames<'_>,
+    pool: &mut ConstantPool,
+    interner: &mut ConstantPoolInterner,
+) -> Result<bool> {
+    let mut cursor = ByteCursor::new(&attr.info);
+    let count = usize::from(cursor.read_u8()?);
+    let mut writer = ByteWriter::with_capacity(attr.info.len());
+    writer.write_u8(u8::try_from(count)?);
+    let mut changed = false;
+    for ordinal in 0..count {
+        let name_index = cursor.read_u16()?;
+        let access_flags = cursor.read_u16()?;
+        let out_name = if let Some(mapped) = param_names
+            .by_ordinal
+            .get(ordinal)
+            .copied()
+            .flatten()
+            && orig_pool.utf8_str(name_index) != Some(mapped)
+        {
+            changed = true;
+            interner.intern_utf8(pool, mapped)?
+        } else {
+            name_index
+        };
+        writer.write_u16(out_name);
+        writer.write_u16(access_flags);
+    }
+    if changed {
+        attr.info = writer.into_bytes();
+    }
+    Ok(changed)
 }
 
 struct MapperAdapter<'a, 'b> {
