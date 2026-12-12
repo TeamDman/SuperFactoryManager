@@ -59,8 +59,9 @@ pub struct CheckEverythingArgs {
     #[facet(default, args::named)]
     pub read_workers: Option<usize>,
     /// Maximum number of independent projections building or testing at once in matrix mode.
-    #[facet(default = 1, args::named)]
-    pub build_workers: usize,
+    /// Defaults to adaptive parallelism (2-4 lanes for compile/jar/junit, capped at 2 for headless).
+    #[facet(default, args::named)]
+    pub build_workers: Option<usize>,
     /// Explicit `JUnit` test selector for the optional junit stage.
     #[facet(default, args::named)]
     pub junit_filter: Option<String>,
@@ -176,8 +177,23 @@ impl CheckEverythingArgs {
             &catalog.catalog.0,
             selection_pattern(&self.projection, mode)?,
         )?;
-        ensure!(self.build_workers > 0, "--build-workers must be positive");
-        let build_workers = self.build_workers.min(selected.len());
+        let requested_build_workers = self.build_workers;
+        if let Some(workers) = requested_build_workers {
+            ensure!(workers > 0, "--build-workers must be positive");
+        }
+        let default_build_workers = if mode == RunMode::Matrix {
+            let cpu = homes.available_parallelism();
+            if stages.contains(&Stage::Headless) {
+                (cpu / 8).clamp(1, 2)
+            } else {
+                (cpu / 4).clamp(2, 4)
+            }
+        } else {
+            1
+        };
+        let build_workers = requested_build_workers
+            .unwrap_or(default_build_workers)
+            .min(selected.len().max(1));
         let distance = if let Some(published_inventory) = self.published_inventory {
             use sfm_projection::projection_definition::SUPPORTED_TARGETS;
             use sfm_projection::projection_environment::ProjectionEnvironment;
@@ -210,7 +226,7 @@ impl CheckEverythingArgs {
             None
         };
         ensure!(
-            mode == RunMode::Matrix || self.build_workers == 1,
+            mode == RunMode::Matrix || requested_build_workers.is_none(),
             "--build-workers applies to matrix"
         );
         ensure!(

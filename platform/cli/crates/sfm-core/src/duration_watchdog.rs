@@ -26,22 +26,22 @@ const PROJECTED_MIN_ELAPSED: Duration = Duration::from_secs(3);
 #[must_use]
 pub fn expected_duration_for_phase(phase: &str) -> Duration {
     match phase {
-        "select_projection_inputs" | "derive_native_source_fingerprint" => Duration::from_secs(2),
+        "select_projection_inputs" | "derive_native_source_fingerprint" => Duration::from_secs(1),
         "read_and_render_selected_inputs"
         | "read_generated_outputs"
         | "check_generated_ownership"
         | "recheck_generated_inputs"
         | "recheck_authored_inputs"
-        | "development_output_sync" => Duration::from_secs(5),
+        | "development_output_sync" => Duration::from_secs(3),
         "collect_catalog_project"
         | "development_preparation"
         | "prepare_projection_identity"
-        | "warm_sdk_acquire_image" => Duration::from_secs(10),
+        | "warm_sdk_acquire_image" => Duration::from_secs(5),
         "resolve_native_build_plan" | "prepare_native_operation" | "manifest" | "verify_matrix" => {
-            Duration::from_secs(15)
+            Duration::from_secs(8)
         }
-        "projection_operation" => Duration::from_secs(60),
-        _ => Duration::from_secs(30),
+        "projection_operation" => Duration::from_secs(45),
+        _ => Duration::from_secs(20),
     }
 }
 
@@ -49,12 +49,10 @@ pub fn expected_duration_for_phase(phase: &str) -> Duration {
 #[must_use]
 pub fn expected_duration_for_stage(stage: &str) -> Duration {
     match stage {
-        "check" => Duration::from_secs(10),
-        "sync" => Duration::from_secs(15),
-        "jar" => Duration::from_secs(180),
-        "junit" => Duration::from_secs(240),
-        "headless" => Duration::from_secs(360),
-        _ => Duration::from_secs(120),
+        "check" | "sync" => Duration::from_secs(5),
+        "compile" | "jar" | "junit" => Duration::from_secs(45),
+        "headless" => Duration::from_secs(180),
+        _ => Duration::from_secs(60),
     }
 }
 

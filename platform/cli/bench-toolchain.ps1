@@ -93,9 +93,17 @@ foreach ($sc in $Scenario) {
 				)
 			}
 			'W5' {
-				$results += Invoke-TimedSfm -Name 'W5' -Iter $i -ArgsList @(
-					'matrix', '--repo-root', $repoRoot, '--projection', 'sfm-4.35.0/*', '--stage', 'compile', '--stage', 'jar', '--stage', 'junit'
-				)
+				$outName = "bench-w5-$timestamp-$i.jar"
+				try {
+					$results += Invoke-TimedSfm -Name 'W5' -Iter $i -ArgsList @(
+						'matrix', '--repo-root', $repoRoot, '--projection', 'sfm-4.35.0/*', '--stage', 'compile', '--stage', 'jar', '--stage', 'junit', '--junit-filter', 'ca.teamdman.sfm', '--output-name', $outName
+					)
+				} finally {
+					Get-ChildItem (Join-Path $repoRoot 'platform\minecraft\projections\sfm-4.35.0') -Directory | ForEach-Object {
+						$libs = Join-Path $_.FullName 'build\libs'
+						Remove-Item -LiteralPath (Join-Path $libs $outName), (Join-Path $libs "$outName.sfm-release.json") -Force -ErrorAction SilentlyContinue
+					}
+				}
 			}
 		}
 	}

@@ -10,14 +10,15 @@ use crate::jar_build::engine::engine_mappings_compare_artifacts::relative_zip_na
 use crate::jar_build::engine::engine_run::ExecutionContext;
 use crate::jar_build::engine::should_package_project_entry;
 use eyre::Context as _;
+use flate2::Compression;
+use rayon::prelude::IntoParallelRefIterator as _;
+use rayon::prelude::ParallelIterator as _;
+use sfm_bytecode::JarArchive;
+use sfm_bytecode::JarEntry;
 use std::collections::BTreeMap;
 use std::fs;
-use std::fs::File;
-use std::io::Write as _;
 use std::path::Path;
-use zip::CompressionMethod;
-use zip::ZipWriter;
-use zip::write::SimpleFileOptions;
+use std::path::PathBuf;
 
 pub(in crate::jar_build::engine) fn write_project_development_jar(
     context: &ExecutionContext<'_>,
@@ -33,37 +34,23 @@ pub(in crate::jar_build::engine) fn write_project_development_jar(
     add_directory_to_jar_entries(context, &mut entries, resources_dir)?;
     add_loader_jarjar_entries(context, &mut entries)?;
 
-    if let Some(parent) = output.parent() {
-        fs::create_dir_all(parent)?;
-    }
-    let output_file =
-        File::create(output).wrap_err_with(|| format!("Failed to create {}", output.display()))?;
-    let mut writer = ZipWriter::new(output_file);
-    let options = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
-
-    writer
-        .start_file("META-INF/MANIFEST.MF", options)
-        .wrap_err_with(|| format!("Failed to write manifest to {}", output.display()))?;
-    writer
-        .write_all(manifest.as_bytes())
-        .wrap_err_with(|| format!("Failed to write manifest to {}", output.display()))?;
-
+    let mut archive_entries = Vec::with_capacity(entries.len() + 1);
+    archive_entries.push(JarEntry {
+        name: "META-INF/MANIFEST.MF".to_owned(),
+        bytes: manifest.into_bytes(),
+    });
     for (name, bytes) in entries {
         if name.eq_ignore_ascii_case("META-INF/MANIFEST.MF") {
             continue;
         }
-        writer
-            .start_file(name, options)
-            .wrap_err_with(|| format!("Failed to write {}", output.display()))?;
-        writer
-            .write_all(&bytes)
-            .wrap_err_with(|| format!("Failed to write {}", output.display()))?;
+        archive_entries.push(JarEntry { name, bytes });
     }
-
-    writer
-        .finish()
-        .wrap_err_with(|| format!("Failed to finish {}", output.display()))?;
-    Ok(())
+    let archive = JarArchive {
+        entries: archive_entries,
+    };
+    archive
+        .write_to_path(output, Compression::fast())
+        .wrap_err_with(|| format!("Failed to write {}", output.display()))
 }
 
 pub(in crate::jar_build::engine) fn add_loader_jarjar_entries(
@@ -150,18 +137,26 @@ fn add_directory_to_jar_entries(
         return Ok(());
     }
     context.assert_allowed_input(root)?;
+    let mut pending: Vec<(String, PathBuf)> = Vec::new();
     for path in collect_files_under(root)? {
         context.assert_allowed_input(&path)?;
         let name = relative_zip_name(root, &path)?;
-        if !should_package_project_entry(&name) {
+        if !should_package_project_entry(&name) || entries.contains_key(&name) {
             continue;
         }
-        if entries.contains_key(&name) {
-            continue;
-        }
-        let bytes =
-            fs::read(&path).wrap_err_with(|| format!("Failed to read {}", path.display()))?;
-        entries.insert(name, bytes);
+        pending.push((name, path));
+    }
+    let loaded: Vec<eyre::Result<(String, Vec<u8>)>> = pending
+        .par_iter()
+        .map(|(name, path)| {
+            let bytes =
+                fs::read(path).wrap_err_with(|| format!("Failed to read {}", path.display()))?;
+            Ok((name.clone(), bytes))
+        })
+        .collect();
+    for item in loaded {
+        let (name, bytes) = item?;
+        entries.entry(name).or_insert(bytes);
     }
     Ok(())
 }

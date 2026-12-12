@@ -82,6 +82,12 @@ zip = { version = "2.4.2", default-features = false, features = ["deflate"] }
 [profile.dev]
 debug = 1
 
+[profile.dev.package.sfm-bytecode]
+opt-level = 2
+
+[profile.dev.package.miniz_oxide]
+opt-level = 2
+
 [workspace.lints.rust]
 ambiguous_negative_literals = "warn"
 # missing_debug_implementations = "warn"
