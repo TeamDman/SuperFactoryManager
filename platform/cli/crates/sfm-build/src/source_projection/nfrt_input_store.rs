@@ -59,6 +59,7 @@ impl NfrtInputStore {
         Self::create_with_derived_root(project, prepared, None)
     }
 
+    #[tracing::instrument(level = "info", skip_all, name = "nfrt_input_store_create")]
     pub(crate) fn create_with_derived_root(
         project: &dyn NfrtProjectOwner,
         prepared: &PreparedNfrtInvocationInput,

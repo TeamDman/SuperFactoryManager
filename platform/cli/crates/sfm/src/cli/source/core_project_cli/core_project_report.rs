@@ -49,6 +49,12 @@ pub(super) struct CoreProjectReport {
     clippy::ref_option,
     reason = "Borrow the CLI's absent/bare/scoped --allow-dirty override without changing its three-state contract"
 )]
+#[tracing::instrument(
+    level = "info",
+    skip_all,
+    name = "core_project_report",
+    fields(projection = %args.projection, operation)
+)]
 pub(super) fn project_report(
     args: &CoreProjectSelectionArgs,
     policy: GenerationPolicy,
@@ -121,7 +127,11 @@ pub(super) fn project_report(
         authored_source_inventory_sha256: inventory.identity()?,
         enabled_features,
         omitted_source_paths: omitted.iter().cloned().collect(),
-        artifacts: artifact_reports(&metadata, artifacts)?,
+        artifacts: {
+            #[cfg(feature = "tracy")]
+            let _span = tracing::info_span!("core_artifact_reports").entered();
+            artifact_reports(&metadata, artifacts)?
+        },
         writes_performed: sync.needs_write()
             && matches!(mode, SyncMode::Apply | SyncMode::Reconcile),
         created: sync.created,

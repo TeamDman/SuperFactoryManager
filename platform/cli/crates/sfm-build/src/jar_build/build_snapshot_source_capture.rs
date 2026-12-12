@@ -46,6 +46,7 @@ impl SnapshotSourceCapture {
         *payload_reads += 1;
     }
 
+    #[tracing::instrument(level = "info", skip_all, name = "snapshot_source_prepare")]
     pub(super) fn prepare(
         project: &Path,
         cancellation: &CancellationToken,
@@ -199,6 +200,12 @@ impl SnapshotSourceCapture {
         Ok(())
     }
 
+    #[tracing::instrument(
+        level = "info",
+        skip_all,
+        name = "snapshot_source_copy_into",
+        fields(files = self.files.len())
+    )]
     pub(super) fn copy_into(
         &mut self,
         receipt: &mut BuildSnapshotReceipt,
@@ -238,6 +245,12 @@ impl SnapshotSourceCapture {
     /// Reuse only when the current held source has exactly the previously
     /// published inventory. Keep each file handle through the caller's final
     /// receipt recheck, just as fresh snapshot publication does.
+    #[tracing::instrument(
+        level = "info",
+        skip_all,
+        name = "snapshot_source_matches",
+        fields(files = self.files.len())
+    )]
     pub(super) fn matches_snapshot(
         &mut self,
         receipt: &BuildSnapshotReceipt,
@@ -303,6 +316,10 @@ impl SnapshotSourceCapture {
         Ok(true)
     }
 
+    #[cfg_attr(
+        feature = "tracy",
+        tracing::instrument(level = "info", skip_all, name = "snapshot_read_source")
+    )]
     fn read_source(path: &Path, cancellation: &CancellationToken) -> Result<(File, Vec<u8>)> {
         let mut file = open_read(path)?;
         let before = file.metadata()?;

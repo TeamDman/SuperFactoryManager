@@ -71,7 +71,14 @@ sfm-build = { path = "../sfm-build", features = ["test-fixtures"] }
 
 [features]
 default = []
-tracy = ["dep:tracing-tracy", "dep:tracy-client", "sfm-projection/tracy"]
+tracy = [
+    "dep:tracing-tracy",
+    "dep:tracy-client",
+    "sfm-build/tracy",
+    "sfm-core/tracy",
+    "sfm-lockfile/tracy",
+    "sfm-projection/tracy",
+]
 tracing_detailed = ["sfm-build/tracing_detailed"]
 tracy_memory = ["tracy"]
 

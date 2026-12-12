@@ -175,18 +175,20 @@ if (-not (Get-Command tracy-capture.exe -ErrorAction SilentlyContinue)) {
 }
 
 $profilerCommand = Get-Command tracy-profiler.exe -ErrorAction SilentlyContinue
+$teamyProfilerCommand = Get-Command teamy-profiler.exe -ErrorAction SilentlyContinue
 $csvExportCommand = Get-Command tracy-csvexport.exe -ErrorAction SilentlyContinue
 
 if (-not $NoOpenProfiler -and -not $profilerCommand) {
 	Write-Warning "tracy-profiler.exe not found in PATH; capture will still be produced at $capturePath"
 }
 
-if (-not $csvExportCommand) {
-	Write-Warning "tracy-csvexport.exe not found in PATH; CSV export will be skipped"
+if (-not $teamyProfilerCommand -and -not $csvExportCommand) {
+	Write-Warning "Neither teamy-profiler.exe nor tracy-csvexport.exe found in PATH; CSV export will be skipped"
 }
 
 if (-not $QueryArgs -or $QueryArgs.Count -eq 0) {
-	$QueryArgs = @("game-test", "run-server", "--branch", "1.19.2", "--dry-run")
+	$repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
+	$QueryArgs = @("test", "run", "--repo-root", $repoRoot, "--projection", "sfm-dev/mc-1.19.2", "--filter", "Multiplexer")
 }
 
 $features = @("tracy", "tracing_detailed")
@@ -300,11 +302,16 @@ if ($NoOpenProfiler) {
 	}
 }
 
-if ($csvExportCommand -and $captureReadyForPostProcessing) {
+if ($teamyProfilerCommand -and $captureReadyForPostProcessing) {
+	$csvOutputPath = [System.IO.Path]::ChangeExtension($capturePath, ".top-spans.csv")
+	Write-Host "Top 30 CPU spans from teamy-profiler tracy csv export $capturePath"
+	teamy-profiler.exe tracy csv export "$capturePath" --top 30 --table
+	teamy-profiler.exe tracy csv export "$capturePath" --top 100 --output "$csvOutputPath"
+} elseif ($csvExportCommand -and $captureReadyForPostProcessing) {
 	Write-Host "CSV summary from tracy-csvexport.exe $capturePath"
 	tracy-csvexport.exe $capturePath
-} elseif ($csvExportCommand) {
-	Write-Warning "Skipping tracy-csvexport because $capturePostProcessingSkipReason"
+} elseif ($teamyProfilerCommand -or $csvExportCommand) {
+	Write-Warning "Skipping Tracy CSV export because $capturePostProcessingSkipReason"
 }
 
 $overallStopwatch.Stop()

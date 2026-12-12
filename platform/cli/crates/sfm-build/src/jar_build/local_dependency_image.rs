@@ -78,6 +78,7 @@ impl LocalDependencyImage {
         Self::capture_home_with(home, sdk_identity, cancel, None)
     }
 
+    #[tracing::instrument(level = "info", skip_all, name = "local_dependency_image_capture")]
     fn capture_home_with(
         home: &Path,
         sdk_identity: &str,

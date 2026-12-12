@@ -11,6 +11,13 @@ use std::path::Path;
 use std::path::PathBuf;
 use tracing::debug_span;
 
+#[tracing::instrument(
+    target = ENGINE_TRACE_TARGET,
+    level = "info",
+    skip_all,
+    name = "input_fingerprint",
+    fields(label, paths = paths.len())
+)]
 pub(in crate::jar_build::engine) fn input_fingerprint(
     context: &ExecutionContext<'_>,
     label: &str,
@@ -53,8 +60,8 @@ pub(in crate::jar_build::engine) fn input_fingerprint(
 
 fn hash_path_input(context: &ExecutionContext<'_>, path: &Path) -> eyre::Result<Vec<u8>> {
     context.bail_if_cancelled()?;
-    let _span = debug_span!(target: ENGINE_TRACE_TARGET, "hash_path_input", path = %path.display())
-        .entered();
+    #[cfg(feature = "tracy")]
+    let _span = debug_span!(target: ENGINE_TRACE_TARGET, "hash_path_input").entered();
     context.assert_allowed_input(path)?;
     let normalized = if context.verify_compilation_outputs
         && context
@@ -72,6 +79,7 @@ fn hash_path_input(context: &ExecutionContext<'_>, path: &Path) -> eyre::Result<
 
     if path.is_file() {
         context.bail_if_cancelled()?;
+        #[cfg(feature = "tracy")]
         let _span = debug_span!(target: ENGINE_TRACE_TARGET, "hash_path_input_file").entered();
         input.extend_from_slice(b"file:");
         input.extend_from_slice(
@@ -116,8 +124,8 @@ fn hash_directory_entry_input(
     file: &Path,
 ) -> eyre::Result<Vec<u8>> {
     context.bail_if_cancelled()?;
-    let _span =
-        debug_span!(target: ENGINE_TRACE_TARGET, "hash_directory_entry_input", file = %file.display()).entered();
+    #[cfg(feature = "tracy")]
+    let _span = debug_span!(target: ENGINE_TRACE_TARGET, "hash_directory_entry_input").entered();
     context.assert_allowed_input(file)?;
     let relative = relative_zip_name(root, file)?;
     let hash = ContentHash::from_path(file, ContentHashAlgorithm::Blake3)?;

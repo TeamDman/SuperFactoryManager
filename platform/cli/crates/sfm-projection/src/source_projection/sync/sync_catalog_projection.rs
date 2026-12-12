@@ -72,6 +72,12 @@ pub fn sync_catalog_selection(
 ///
 /// # Errors
 /// Fails if the selected projection cannot be checked or synchronized.
+#[tracing::instrument(
+    level = "info",
+    skip_all,
+    name = "sync_catalog_selection",
+    fields(projection = %identity.projection_key, artifacts = artifacts.len())
+)]
 pub fn sync_catalog_selection_with_dirty_policy(
     destination_root: &Path,
     identity: &CatalogProjectionIdentity,
@@ -85,25 +91,33 @@ pub fn sync_catalog_selection_with_dirty_policy(
     identity.validate()?;
     let destination_root = absolute_root(destination_root)?;
     inspect_root(&destination_root)?;
-    let mut checked_parents = HashSet::new();
-    for path in artifacts.keys() {
-        if let Some((parent, _)) = path.rsplit_once('/')
-            && checked_parents.insert(parent)
-        {
-            inspect_output_parents(&destination_root, path)?;
+    {
+        #[cfg(feature = "tracy")]
+        let _span = tracing::info_span!("sync_inspect_output_parents").entered();
+        let mut checked_parents = HashSet::new();
+        for path in artifacts.keys() {
+            if let Some((parent, _)) = path.rsplit_once('/')
+                && checked_parents.insert(parent)
+            {
+                inspect_output_parents(&destination_root, path)?;
+            }
         }
     }
     let entries: Vec<(&String, &ProjectedArtifact)> = artifacts.iter().collect();
-    let comparisons = entries
-        .par_iter()
-        .map(|(path, artifact)| -> Result<(&str, u8)> {
-            match read_regular_file_if_present(&destination_root.join(path))? {
-                Some(bytes) if bytes == artifact.output_bytes => Ok((path.as_str(), 0)),
-                Some(_) => Ok((path.as_str(), 1)),
-                None => Ok((path.as_str(), 2)),
-            }
-        })
-        .collect::<Result<Vec<_>>>()?;
+    let comparisons = {
+        #[cfg(feature = "tracy")]
+        let _span = tracing::info_span!("sync_compare_artifacts").entered();
+        entries
+            .par_iter()
+            .map(|(path, artifact)| -> Result<(&str, u8)> {
+                match read_regular_file_if_present(&destination_root.join(path))? {
+                    Some(bytes) if bytes == artifact.output_bytes => Ok((path.as_str(), 0)),
+                    Some(_) => Ok((path.as_str(), 1)),
+                    None => Ok((path.as_str(), 2)),
+                }
+            })
+            .collect::<Result<Vec<_>>>()?
+    };
     let mut report = SyncReport::default();
     for (path, status) in comparisons {
         match status {
@@ -113,7 +127,11 @@ pub fn sync_catalog_selection_with_dirty_policy(
         }
     }
     report.removed = existing_omitted_outputs(&destination_root, omitted.iter())?;
-    let stale_generated = stale_catalog_java(&destination_root, artifacts, omitted)?;
+    let stale_generated = {
+        #[cfg(feature = "tracy")]
+        let _span = tracing::info_span!("sync_stale_catalog_java").entered();
+        stale_catalog_java(&destination_root, artifacts, omitted)?
+    };
     ensure!(
         stale_generated.is_empty(),
         "obsolete generated Java files are outside the selected catalog output; preserve or reconcile explicitly: [{}]",

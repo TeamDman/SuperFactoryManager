@@ -51,6 +51,7 @@ arbitrary.workspace = true
 
 [features]
 test-fixtures = []
+tracy = []
 
 [lints]
 workspace = true

@@ -22,6 +22,7 @@ pub(super) const ROOT_NAMES: [&str; 6] = [
     "datagen/resources",
 ];
 
+#[tracing::instrument(level = "info", skip_all, name = "snapshot_inventory")]
 pub(super) fn inventory(
     root: &Path,
     skip_receipt: bool,
@@ -84,23 +85,27 @@ pub(super) fn inventory(
     // The directory shape and bounds are admitted before parallel payload reads.
     // Preserve input order for deterministic error selection and receipt output.
     let pool = rayon::ThreadPoolBuilder::new().num_threads(4).build()?;
-    let hashed = pool.install(|| {
-        use rayon::prelude::*;
-        pending
-            .par_iter()
-            .map(|(relative, path, expected_bytes)| {
-                if let Some(cancellation_token) = cancellation_token {
-                    cancellation_token.bail_if_cancelled()?;
-                }
-                let raw = read_bounded(path, MAX_FILE_BYTES)?;
-                ensure!(
-                    u64::try_from(raw.len())? == *expected_bytes,
-                    "snapshot file size changed during inventory"
-                );
-                Ok::<_, eyre::Report>((relative.clone(), digest(&raw)))
-            })
-            .collect::<Vec<_>>()
-    });
+    let hashed = {
+        #[cfg(feature = "tracy")]
+        let _span = tracing::info_span!("snapshot_inventory_hash").entered();
+        pool.install(|| {
+            use rayon::prelude::*;
+            pending
+                .par_iter()
+                .map(|(relative, path, expected_bytes)| {
+                    if let Some(cancellation_token) = cancellation_token {
+                        cancellation_token.bail_if_cancelled()?;
+                    }
+                    let raw = read_bounded(path, MAX_FILE_BYTES)?;
+                    ensure!(
+                        u64::try_from(raw.len())? == *expected_bytes,
+                        "snapshot file size changed during inventory"
+                    );
+                    Ok::<_, eyre::Report>((relative.clone(), digest(&raw)))
+                })
+                .collect::<Vec<_>>()
+        })
+    };
     for row in hashed {
         let (relative, hash) = row?;
         if !(skip_receipt && relative == "receipt.json") {

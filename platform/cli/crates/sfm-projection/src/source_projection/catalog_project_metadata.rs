@@ -35,6 +35,7 @@ impl CatalogProjectMetadata {
     ///
     /// # Errors
     /// Fails if catalog inputs cannot be resolved or read.
+    #[tracing::instrument(level = "info", skip_all, name = "catalog_project_metadata_load")]
     pub fn load_shared(catalog: Arc<CoreCatalog>) -> Result<Self> {
         let inputs = CoreProjectInputs::for_catalog(&catalog)?;
         let mut snapshot = CoreInputSnapshot::default();

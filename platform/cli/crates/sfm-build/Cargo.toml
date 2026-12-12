@@ -57,6 +57,7 @@ arbitrary.workspace = true
 
 [features]
 tracing_detailed = []
+tracy = ["sfm-core/tracy", "sfm-lockfile/tracy", "sfm-projection/tracy"]
 test-fixtures = ["sfm-core/test-fixtures", "sfm-projection/test-fixtures"]
 
 [build-dependencies]
