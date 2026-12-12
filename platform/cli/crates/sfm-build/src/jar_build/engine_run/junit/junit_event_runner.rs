@@ -1,6 +1,7 @@
 use super::super::build_execution::execution_context::ExecutionContext;
 use super::super::process::capture_process::run_command_capture_output;
 use super::super::process::capture_process::trace_subprocess_bytes;
+use super::junit_target_discovery::resolve_targeted_junit_classes;
 use crate::jar_build::MinecraftToolchainEnvironment;
 use crate::jar_build::RunTestAction;
 use crate::jar_build::RunTestOptions;
@@ -219,6 +220,17 @@ pub(in crate::jar_build::engine) fn write_junit_runner_argfile(
         .filter(|filter| !filter.trim().is_empty())
     {
         args.extend(["--filter".to_string(), filter.clone()]);
+        let selected_classes =
+            resolve_targeted_junit_classes(test_source_root, test_classes_dir, filter);
+        tracing::debug!(
+            target: ENGINE_TRACE_TARGET,
+            filter = %filter,
+            targeted_classes = selected_classes.len(),
+            "Resolved targeted JUnit test classes"
+        );
+        for class_name in selected_classes {
+            args.extend(["--select-class".to_string(), class_name]);
+        }
     }
     fs::write(
         argfile,

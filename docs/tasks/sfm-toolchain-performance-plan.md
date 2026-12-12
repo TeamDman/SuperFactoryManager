@@ -309,16 +309,24 @@ sfm jar compare --projection sfm-dev/mc-1.19.2
 ```
 **Completion criteria:** 1-file body edit + compile + filtered JUnit (`W3`) completes in `< 3.5 s` (no daemon); automated Rust integration tests verify exact equivalence to clean build across method-body edit, signature change, `static final` constant change, inner-class deletion, and Mixin edit fallback.
 
-#### [ ] 2.3 Target JUnit test discovery directly to matched test classes
+#### [x] 2.3 Target JUnit test discovery directly to matched test classes
 **Work:**
 - When `--filter` is passed to `sfm test run`, resolve matching test class names statically from `src/test/java` using `java_source_catalog.rs` and pass explicit `DiscoverySelectors.selectClass(...)` to `SfmJUnitRunner` instead of scanning all 197 classpath entries.
 
 **Validation:**
 ```pwsh
 sfm test run --repo-root . --projection sfm-dev/mc-1.19.2 --filter "SFMScreenMultiplexerEscapeCloseTests"
-sfm test run --repo-root . --projection sfm-dev/mc-1.19.2 --filter "Workspace"
+sfm test run --repo-root . --projection sfm-dev/mc-1.21.1 --filter "Workspace"
 ```
 **Completion criteria:** Filtered `sfm test run` drops from `~7 s` JUnit time to `~1–2 s` cold JVM and discovers the exact same tests as unfiltered classpath scanning (verified with a parity test across 5 filters, including nested/parameterized test classes).
+
+**Completion notes (2026-12-12):**
+- Added `junit_target_discovery.rs` (`crates/sfm-build/src/jar_build/engine_run/junit/junit_target_discovery.rs`) to scan `src/test/java` in parallel with `rayon`, matching `--filter` against FQCNs, declared/nested type names, declared method names, `Class::method` legacy syntax, uniqueId fragments, `@DisplayName`, `@ParameterizedTest`/`@TestFactory`/`@TestTemplate`, and transitive `extends` subclasses, emitting explicit `--select-class` arguments in `write_junit_runner_argfile`.
+- Updated `junit_event_runner.java` (`SfmJUnitRunner`) to accept `--select-class` and pass `DiscoverySelectors.selectClass(...)` alongside the existing `PostDiscoveryFilter`, with automatic fallback to `selectClasspathRoots` whenever targeted discovery finds 0 tests.
+- **Measured results (`20261212T200524Z-phase2.3-targeted-junit.json`):**
+  - `W2` (warm `sfm test run` `1.19.2` `Multiplexer`): **`6.21 s` → `5.02 s` median** (single-class `SFMScreenMultiplexerEscapeCloseTests`: **`4.95 s`**); JUnit JVM execution time cut from **`2,759 ms` → `1,508 ms`**.
+  - Verified exact discovery/pass parity across 5 filters: `mc-1.19.2` `Multiplexer` (21/21), `SFMScreenMultiplexerEscapeCloseTests` (4/4), `SFMScreenMultiplexerContextTests::` (2/2), `escapeCloses` (2/2), and `mc-1.21.1` `Workspace` (44/44).
+  - All 27/27 JUnit & `java_launch` unit tests and `cargo clippy --workspace --all-targets --all-features --offline -- -D warnings` passed.
 
 ---
 

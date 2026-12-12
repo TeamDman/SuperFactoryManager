@@ -18,6 +18,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import org.junit.platform.engine.DiscoverySelector;
 import org.junit.platform.engine.FilterResult;
 import org.junit.platform.engine.TestDescriptor;
 import org.junit.platform.engine.TestExecutionResult;
@@ -35,6 +36,7 @@ import org.junit.platform.launcher.core.LauncherFactory;
 import org.junit.platform.launcher.listeners.SummaryGeneratingListener;
 import org.junit.platform.launcher.listeners.TestExecutionSummary;
 
+import static org.junit.platform.engine.discovery.DiscoverySelectors.selectClass;
 import static org.junit.platform.engine.discovery.DiscoverySelectors.selectClasspathRoots;
 
 public final class SfmJUnitRunner {
@@ -54,9 +56,12 @@ public final class SfmJUnitRunner {
             System.setErr(new PrintStream(stderrCapture, false, "UTF-8"));
 
             Launcher launcher = LauncherFactory.create();
-            LauncherDiscoveryRequest request = buildRequest(options);
+            LauncherDiscoveryRequest request = buildRequest(options, true);
+            TestPlan plan = launcher.discover(request);
+            if (!options.selectClasses.isEmpty() && !plan.containsTests()) {
+                plan = launcher.discover(buildRequest(options, false));
+            }
             if ("list".equals(options.mode)) {
-                TestPlan plan = launcher.discover(request);
                 int count = emitTests(emitter, options, plan);
                 emitter.emit("list_summary", Integer.toString(count));
                 System.exit(0);
@@ -64,7 +69,7 @@ public final class SfmJUnitRunner {
 
             SummaryGeneratingListener summary = new SummaryGeneratingListener();
             StructuredListener listener = new StructuredListener(emitter, options, stdoutCapture, stderrCapture);
-            launcher.execute(request, listener, summary);
+            launcher.execute(plan, listener, summary);
             stdoutCapture.flushAll();
             stderrCapture.flushAll();
             TestExecutionSummary result = summary.getSummary();
@@ -89,9 +94,17 @@ public final class SfmJUnitRunner {
         }
     }
 
-    private static LauncherDiscoveryRequest buildRequest(final Options options) {
-        LauncherDiscoveryRequestBuilder builder = LauncherDiscoveryRequestBuilder.request()
-                .selectors(selectClasspathRoots(Collections.singleton(options.classpathRoot)));
+    private static LauncherDiscoveryRequest buildRequest(final Options options, final boolean useSelectedClasses) {
+        LauncherDiscoveryRequestBuilder builder = LauncherDiscoveryRequestBuilder.request();
+        if (useSelectedClasses && !options.selectClasses.isEmpty()) {
+            List<DiscoverySelector> selectors = new ArrayList<DiscoverySelector>(options.selectClasses.size());
+            for (String className : options.selectClasses) {
+                selectors.add(selectClass(className));
+            }
+            builder.selectors(selectors);
+        } else {
+            builder.selectors(selectClasspathRoots(Collections.singleton(options.classpathRoot)));
+        }
         if (options.filter != null && options.filter.trim().length() > 0) {
             final String needle = options.filter.toLowerCase();
             builder.filters(new PostDiscoveryFilter() {
@@ -193,12 +206,20 @@ public final class SfmJUnitRunner {
         final Path classpathRoot;
         final Path sourceRoot;
         final String filter;
+        final List<String> selectClasses;
 
-        private Options(String mode, Path classpathRoot, Path sourceRoot, String filter) {
+        private Options(
+                String mode,
+                Path classpathRoot,
+                Path sourceRoot,
+                String filter,
+                List<String> selectClasses
+        ) {
             this.mode = mode;
             this.classpathRoot = classpathRoot;
             this.sourceRoot = sourceRoot;
             this.filter = filter;
+            this.selectClasses = selectClasses;
         }
 
         static Options parse(String[] args) {
@@ -206,6 +227,7 @@ public final class SfmJUnitRunner {
             Path classpathRoot = null;
             Path sourceRoot = null;
             String filter = null;
+            List<String> selectClasses = new ArrayList<String>();
             ArrayDeque<String> queue = new ArrayDeque<String>();
             Collections.addAll(queue, args);
             while (!queue.isEmpty()) {
@@ -218,6 +240,8 @@ public final class SfmJUnitRunner {
                     sourceRoot = Paths.get(requiredValue(queue, arg));
                 } else if ("--filter".equals(arg)) {
                     filter = requiredValue(queue, arg);
+                } else if ("--select-class".equals(arg)) {
+                    selectClasses.add(requiredValue(queue, arg));
                 } else {
                     throw new IllegalArgumentException("Unknown argument: " + arg);
                 }
@@ -231,7 +255,7 @@ public final class SfmJUnitRunner {
             if (!"run".equals(mode) && !"list".equals(mode)) {
                 throw new IllegalArgumentException("Unsupported --mode: " + mode);
             }
-            return new Options(mode, classpathRoot, sourceRoot, filter);
+            return new Options(mode, classpathRoot, sourceRoot, filter, selectClasses);
         }
 
         private static String requiredValue(ArrayDeque<String> queue, String arg) {
