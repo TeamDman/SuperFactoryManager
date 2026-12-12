@@ -123,6 +123,20 @@ impl ClassFile {
             .collect()
     }
 
+    /// Returns the `SourceFile` attribute value (e.g. `"Foo.java"`), if present.
+    #[must_use]
+    pub fn source_file(&self) -> Option<&str> {
+        for attribute in &self.attributes {
+            if self.constant_pool.utf8_str(attribute.name_index) == Some("SourceFile")
+                && attribute.info.len() == 2
+            {
+                let index = u16::from_be_bytes([attribute.info[0], attribute.info[1]]);
+                return self.constant_pool.utf8_str(index);
+            }
+        }
+        None
+    }
+
     /// Collects all internal JVM class names (`pkg/Class`) referenced by this classfile's
     /// constant pool, field/method descriptors, and generic signatures.
     #[must_use]

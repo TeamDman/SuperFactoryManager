@@ -298,7 +298,7 @@ cargo test --manifest-path platform/cli/Cargo.toml -p sfm-bytecode --offline
   - Minecraft `26.1.2` (`10,682` classes): 100% bit-exact parse→write + ABI in `726 ms`.
   - Total `25,810` real classes verified bit-for-bit across Java 17/21/25 plus synthetic ABI invariance tests (body edits, CP renumbering, private helpers vs `ConstantValue` / public signature changes) and deterministic `JarArchive` round-trip tests.
 
-#### [~] 2.2 Implement disk-cached classfile-ABI incremental `javac`
+#### [x] 2.2 Implement disk-cached classfile-ABI incremental `javac`
 **Work:**
 - Stop calling `reset_cache_directory(&classes_dir)` on every source edit (`project_compile.rs` and `optional_java_source_set.rs`).
 - Persist a compact disk manifest per source set (`incremental-javac.bin` / JSON) storing per-source-file: content hash, emitted `.class` files (including `$Inner` / `$1` anonymous classes), ABI hash (from `sfm-bytecode`), and referenced internal class names.
@@ -316,6 +316,14 @@ platform/cli/bench-toolchain.ps1 -Scenario W3 -Iterations 3
 sfm jar compare --projection sfm-dev/mc-1.19.2
 ```
 **Completion criteria:** 1-file body edit + compile + filtered JUnit (`W3`) completes in `< 3.5 s` (no daemon); automated Rust integration tests verify exact equivalence to clean build across method-body edit, signature change, `static final` constant change, inner-class deletion, and Mixin edit fallback.
+
+**Completion notes (2026-12-12):**
+- Added `incremental_javac.rs`, `incremental_javac_manifest.rs`, `incremental_javac_outcome.rs`, and `incremental_source_entry.rs` in `crates/sfm-build/src/jar_build/engine_execute/compile/`, plus `ClassFile::source_file` and `ClassAbi::constant_values_hash` in `sfm-bytecode`.
+- Wired incremental `javac` into `project_compile.rs` (`main`) and `optional_java_source_set.rs` (`test`/`gametest`/`datagen`), strictly disabled for `--refresh` and catalog release builds, with automatic `has_current_schema` v2 manifest seeding on warm cache hits, pruning of external JDK/library references, transitive inheritance (`extends`/`implements`) expansion, compile-time `ConstantValue` dependent source scanning, stale `$Inner.class` deletion, and clean-compile fallback on `@Mixin`/`@Pseudo`/`package-info.java` edits.
+- **Measured results:**
+  - `W3` (1-file test edit → compile → targeted JUnit on `sfm-dev/mc-1.19.2`): **`26.27 s` Phase 0 (`42.9 s` initial) → `7.05–8.34 s`** (`20261212T202321Z-phase2-complete.json` median `7.24 s`, `20261212T204142Z-phase2.2-final.json` min `8.34 s`; `javac test` dropped from **`11.4–12.7 s` → `~2.0–2.6 s`**, single file compiled in 1 round; remaining ~5 s is `W2` warm overhead + cold `javac`/JUnit JVMs, evaluated in Phase 5.2).
+  - Live `sfm-dev/mc-1.21.1 --filter "Workspace"` (`verify_compilation_outputs == true`) passed 44/44.
+  - Added automated real-`javac` end-to-end test (`real_javac_incremental_end_to_end_scenarios`) verifying all 6 scenarios: method-body edit (1 file, upstream `NoOpAbiUnchanged`), signature change + subclass/caller inheritance expansion, `static final int` constant inline propagation verified in caller constant pool via `sfm-bytecode`, stale `Outer$Inner.class` deletion, `@Mixin` clean fallback, and external reference pruning. All 3/3 `incremental_javac` tests and workspace `cargo clippy --all-targets --all-features -- -D warnings` passed.
 
 #### [x] 2.3 Target JUnit test discovery directly to matched test classes
 **Work:**

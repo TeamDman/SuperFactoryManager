@@ -11,6 +11,7 @@ keywords = ["minecraft", "super-factory-manager"]
 categories = ["development-tools"]
 
 [dependencies]
+sfm-bytecode = { path = "../sfm-bytecode" }
 sfm-core = { path = "../sfm-core" }
 sfm-lockfile = { path = "../sfm-lockfile" }
 sfm-projection = { path = "../sfm-projection" }

@@ -33,6 +33,32 @@ pub(in crate::jar_build::engine) fn collect_project_java_sources(
     Ok(sources)
 }
 
+pub(in crate::jar_build::engine) fn project_main_java_source_roots(
+    context: &ExecutionContext<'_>,
+    generated_antlr_root: &Path,
+) -> Vec<PathBuf> {
+    JAVA_SOURCE_CATALOG
+        .build_roots(JavaBuildSourceGroup::Main)
+        .map(|root| {
+            if root.id == "generated-antlr-main" {
+                generated_antlr_root.to_path_buf()
+            } else {
+                root.resolve(&context.plan.minecraft_dir)
+            }
+        })
+        .collect()
+}
+
+pub(in crate::jar_build::engine) fn source_set_java_source_roots(
+    context: &ExecutionContext<'_>,
+    source_set: &str,
+) -> Vec<PathBuf> {
+    JAVA_SOURCE_CATALOG
+        .roots_for_source_set(source_set)
+        .map(|root| root.resolve(&context.plan.minecraft_dir))
+        .collect()
+}
+
 pub(in crate::jar_build::engine) fn collect_source_set_java_sources(
     context: &ExecutionContext<'_>,
     source_set: &str,

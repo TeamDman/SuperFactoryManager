@@ -450,6 +450,7 @@ use engine_sources::minecraft_library_jars_from_version_json;
 use engine_sources::neoforge_requires_split_runtime;
 use engine_sources::no_ap_javac_arguments;
 use engine_sources::patch_inner_class_access_in_jar;
+use engine_sources::project_main_java_source_roots;
 use engine_sources::read_main_class;
 #[cfg(test)]
 use engine_sources::read_source_excludes;
@@ -465,6 +466,7 @@ use engine_sources::safe_path_segment;
 #[cfg(test)]
 use engine_sources::should_keep_split_minecraft_runtime_entry;
 use engine_sources::source_exclusion_fingerprint_path;
+use engine_sources::source_set_java_source_roots;
 use engine_sources::write_client_extra_jar;
 use engine_sources::write_compilation_arguments;
 use engine_sources::write_javac_argfile;

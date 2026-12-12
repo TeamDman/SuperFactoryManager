@@ -25,6 +25,8 @@ const ACC_PRIVATE: u16 = 0x0002;
 pub struct ClassAbi {
     pub internal_name: String,
     pub abi_hash: String,
+    /// Blake3 hash of all non-private `ConstantValue` fields on this class, if any exist.
+    pub constant_values_hash: Option<String>,
     pub referenced_classes: Vec<String>,
 }
 
@@ -75,6 +77,9 @@ impl ClassAbi {
             })
             .collect();
         visible_fields.sort_by(|left, right| (left.0, left.1).cmp(&(right.0, right.1)));
+        let mut const_hasher = Hasher::new();
+        const_hasher.update(b"sfm-class-consts-v1\n");
+        let mut has_constant_values = false;
         hasher.update(&(visible_fields.len() as u64).to_le_bytes());
         for (name, desc, field) in visible_fields {
             hasher.update(b"field:");
@@ -82,6 +87,14 @@ impl ClassAbi {
             hash_tagged_bytes(&mut hasher, b"fn", name.as_bytes());
             hash_tagged_bytes(&mut hasher, b"fd", desc.as_bytes());
             hash_abi_attributes(&mut hasher, pool, &field.attributes);
+            for attr in &field.attributes {
+                if pool.utf8_str(attr.name_index) == Some("ConstantValue") {
+                    has_constant_values = true;
+                    hash_tagged_bytes(&mut const_hasher, b"cn", name.as_bytes());
+                    hash_tagged_bytes(&mut const_hasher, b"cd", desc.as_bytes());
+                    let _ = hash_u16_constant_value(&mut const_hasher, pool, &attr.info);
+                }
+            }
         }
 
         let mut visible_methods: Vec<_> = class
@@ -105,11 +118,14 @@ impl ClassAbi {
         }
 
         let abi_hash = hasher.finalize().to_hex().to_string();
+        let constant_values_hash =
+            has_constant_values.then(|| const_hasher.finalize().to_hex().to_string());
         let referenced_classes = class.referenced_internal_classes().into_iter().collect();
 
         Self {
             internal_name,
             abi_hash,
+            constant_values_hash,
             referenced_classes,
         }
     }

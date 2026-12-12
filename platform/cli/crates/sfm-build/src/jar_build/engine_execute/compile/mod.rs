@@ -1,3 +1,7 @@
+mod incremental_javac;
+mod incremental_javac_manifest;
+mod incremental_javac_outcome;
+mod incremental_source_entry;
 mod java_compilation_cache;
 mod neogradle_constructor_debug_names;
 mod optional_java_source_set;

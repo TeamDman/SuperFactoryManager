@@ -3437,6 +3437,7 @@ dependencies = [
  "rayon",
  "reqwest 0.12.28",
  "rustix",
+ "sfm-bytecode",
  "sfm-core",
  "sfm-lockfile",
  "sfm-projection",

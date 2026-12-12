@@ -2,6 +2,11 @@ use super::super::graph::input_fingerprint;
 use super::super::graph::reset_cache_directory;
 use super::super::graph::write_cache_state;
 use super::super::package::stage_project_resources;
+use super::incremental_javac::IncrementalJavacRequest;
+use super::incremental_javac::record_clean_incremental_manifest;
+use super::incremental_javac::try_incremental_javac;
+use super::incremental_javac_manifest::IncrementalJavacManifest;
+use super::incremental_javac_outcome::IncrementalJavacOutcome;
 use super::java_compilation_cache::main_compilation_cache_matches;
 use super::java_compilation_cache::main_explicit_output_files;
 use super::java_compilation_cache::project_java_cache_reuse_allowed;
@@ -21,6 +26,7 @@ use crate::jar_build::engine::engine_run::ensure_run_refmap_remapping_file;
 use crate::jar_build::engine::engine_run::run_command_capture_output;
 use crate::jar_build::engine::engine_run::trace_subprocess_bytes;
 use crate::jar_build::engine::project_compilation_cache;
+use crate::jar_build::engine::project_main_java_source_roots;
 use crate::jar_build::engine::resolve_antlr_classpath;
 use crate::jar_build::engine::resolve_project_compile_classpath;
 use crate::jar_build::engine::run_antlr;
@@ -31,6 +37,8 @@ use crate::jar_build::java_trust::JavaTrust;
 use crate::toolchain_lockfile_schema::version::v3::ArtifactTreatmentV3;
 use eyre::Context as _;
 use std::fs;
+use std::path::Path;
+use std::path::PathBuf;
 use std::process::Command;
 use std::time::Instant;
 use tracing::debug_span;
@@ -211,7 +219,15 @@ pub(in crate::jar_build::engine) fn execute_project_compile(
     };
     context.bail_if_cancelled()?;
     let main_state_path = project_root.join("javac-main.inputs.sha1");
+    let main_incremental_manifest = project_root.join("javac-main.incremental.json");
     let main_refmap = resources_dir.join("sfm.refmap.json");
+    let generated_antlr_root = project_root
+        .join("generated-src")
+        .join("antlr")
+        .join("main");
+    let main_source_root_bufs = project_main_java_source_roots(context, &generated_antlr_root);
+    let main_source_roots: Vec<&Path> =
+        main_source_root_bufs.iter().map(PathBuf::as_path).collect();
     let main_cache_hit = {
         let _span = debug_span!(target: ENGINE_TRACE_TARGET,
             "project_compile_check_main_cache",
@@ -230,116 +246,216 @@ pub(in crate::jar_build::engine) fn execute_project_compile(
     };
     context.bail_if_cancelled()?;
     if main_cache_hit {
+        if !context.plan.is_catalog_release()
+            && !IncrementalJavacManifest::has_current_schema(&main_incremental_manifest)
+        {
+            let mut env_paths = classpath.clone();
+            if let Some(excludes) = source_exclusion_fingerprint_path(context, "main")? {
+                env_paths.push(excludes);
+            }
+            let env_fingerprint = input_fingerprint(
+                context,
+                "javac-main-env",
+                &env_paths,
+                &[
+                    context.plan.java.cache_identity(),
+                    context.plan.java_release.to_string(),
+                    format!("{:?}", context.plan.loader_toolchain.kind),
+                ],
+            )?;
+            let inc_request = IncrementalJavacRequest {
+                source_set: "main",
+                source_roots: &main_source_roots,
+                sources: &sources,
+                classpath: &classpath,
+                classes_dir: &classes_dir,
+                manifest_path: &main_incremental_manifest,
+                upstream_manifest_path: None,
+                environment_fingerprint: &env_fingerprint,
+                require_clean_on_mixin: true,
+                prepared_junit: None,
+            };
+            record_clean_incremental_manifest(context, &inc_request)?;
+        }
         info!(target: ENGINE_TRACE_TARGET,
             "javac main: reused cached outputs in {} ms",
             started.elapsed().as_millis()
         );
     } else {
         context.bail_if_cancelled()?;
-        {
-            let _span = debug_span!(target: ENGINE_TRACE_TARGET,
-                "project_compile_reset_main_classes",
-                output = %classes_dir.display()
-            )
-            .entered();
-            reset_cache_directory(&context.plan.cache_dir, &classes_dir)?;
-        };
-        context.bail_if_cancelled()?;
-        {
-            let _span = debug_span!(target: ENGINE_TRACE_TARGET,
-                "project_compile_reset_javac_resources",
-                output = %resources_dir.display()
-            )
-            .entered();
-            reset_cache_directory(&context.plan.cache_dir, &resources_dir)?;
-        };
-        context.bail_if_cancelled()?;
-        let mut command = Command::new(javac_executable(&context.plan.java));
-        context.plan.host.configure_java_process(&mut command);
-        let java_trust = context.plan.java_trust.configure_java(
-            &mut command,
-            true,
-            context.plan.java.major_version,
+        let mut env_paths = classpath.clone();
+        if let Some(excludes) = source_exclusion_fingerprint_path(context, "main")? {
+            env_paths.push(excludes);
+        }
+        let env_fingerprint = input_fingerprint(
+            context,
+            "javac-main-env",
+            &env_paths,
+            &[
+                context.plan.java.cache_identity(),
+                context.plan.java_release.to_string(),
+                format!("{:?}", context.plan.loader_toolchain.kind),
+            ],
         )?;
-        command.arg(format!("@{}", argfile.display()));
-        context.bail_if_cancelled()?;
-        let output = {
-            let _span = debug_span!(target: ENGINE_TRACE_TARGET,
-                "project_compile_run_javac_main",
-                sources = sources.len(),
-                argfile = %argfile.display()
-            )
-            .entered();
-            context.plan.recheck_named_inputs()?;
-            context.plan.recheck_named_sdk()?;
-            context.recheck_compiler_image()?;
-            run_command_capture_output(&context.cancellation_token, &mut command, "javac-main")
-                .wrap_err("Failed to run javac")?
+        let inc_request = IncrementalJavacRequest {
+            source_set: "main",
+            source_roots: &main_source_roots,
+            sources: &sources,
+            classpath: &classpath,
+            classes_dir: &classes_dir,
+            manifest_path: &main_incremental_manifest,
+            upstream_manifest_path: None,
+            environment_fingerprint: &env_fingerprint,
+            require_clean_on_mixin: true,
+            prepared_junit: None,
         };
-        JavaTrust::recheck_optional(java_trust.as_deref())?;
-        {
-            let _span =
-                debug_span!(target: ENGINE_TRACE_TARGET, "project_compile_trace_javac_main_output")
-                    .entered();
-            trace_subprocess_bytes(
-                context.plan,
-                "java-tool",
-                "javac-main",
-                "stdout",
-                &output.stdout,
-            );
+        let has_required_ap_outputs = context.plan.loader_toolchain.kind
+            == LoaderToolchainKind::NeoGradleUserdev
+            || main_refmap.is_file();
+        let incremental_outcome = if has_required_ap_outputs {
+            try_incremental_javac(context, &inc_request)?
+        } else {
+            IncrementalJavacOutcome::NeedsCleanBuild("mixin refmap absent")
         };
-        context.bail_if_cancelled()?;
-        {
-            let _span =
-                debug_span!(target: ENGINE_TRACE_TARGET, "project_compile_trace_javac_main_error")
-                    .entered();
-            trace_subprocess_bytes(
-                context.plan,
-                "java-tool",
-                "javac-main",
-                "stderr",
-                &output.stderr,
-            );
-        };
-        let log_path = project_root.join("javac-main.log");
-        {
-            let _span = debug_span!(target: ENGINE_TRACE_TARGET,
-                "project_compile_write_javac_main_log",
-                log = %log_path.display()
-            )
-            .entered();
-            let mut log = Vec::new();
-            log.extend_from_slice(b"--- stdout ---\n");
-            log.extend_from_slice(&output.stdout);
-            log.extend_from_slice(b"\n--- stderr ---\n");
-            log.extend_from_slice(&output.stderr);
-            fs::write(&log_path, log)
-                .wrap_err_with(|| format!("Failed to write {}", log_path.display()))?;
-        };
-        context.bail_if_cancelled()?;
-        if output.cancelled {
-            eyre::bail!("javac was cancelled by Ctrl+C. See {}", log_path.display());
-        }
-        if !output.status.success() {
-            eyre::bail!(
-                "javac failed with {}. See {}",
-                output.status,
-                log_path.display()
-            );
-        }
-        {
-            let _span = debug_span!(target: ENGINE_TRACE_TARGET,
-                "project_compile_write_main_cache_state",
-                state = %main_state_path.display()
-            )
-            .entered();
-            if !context.verify_compilation_outputs {
-                write_cache_state(&main_state_path, &main_fingerprint)?;
+        match incremental_outcome {
+            IncrementalJavacOutcome::NoOpAbiUnchanged => {
+                if !context.verify_compilation_outputs {
+                    write_cache_state(&main_state_path, &main_fingerprint)?;
+                }
+                info!(target: ENGINE_TRACE_TARGET,
+                    "javac main: skipped compile (unchanged ABI) in {} ms",
+                    started.elapsed().as_millis()
+                );
             }
-        };
-        context.bail_if_cancelled()?;
-        info!(target: ENGINE_TRACE_TARGET, "javac main: done in {} ms", started.elapsed().as_millis());
+            IncrementalJavacOutcome::Compiled {
+                compiled_files,
+                rounds,
+            } => {
+                if !context.verify_compilation_outputs {
+                    write_cache_state(&main_state_path, &main_fingerprint)?;
+                }
+                info!(target: ENGINE_TRACE_TARGET,
+                    "javac main: incremental compiled {compiled_files} file(s) in {rounds} round(s) in {} ms",
+                    started.elapsed().as_millis()
+                );
+            }
+            IncrementalJavacOutcome::NeedsCleanBuild(reason) => {
+                info!(target: ENGINE_TRACE_TARGET, "javac main: full compile ({reason})");
+                {
+                    let _span = debug_span!(target: ENGINE_TRACE_TARGET,
+                        "project_compile_reset_main_classes",
+                        output = %classes_dir.display()
+                    )
+                    .entered();
+                    reset_cache_directory(&context.plan.cache_dir, &classes_dir)?;
+                };
+                context.bail_if_cancelled()?;
+                {
+                    let _span = debug_span!(target: ENGINE_TRACE_TARGET,
+                        "project_compile_reset_javac_resources",
+                        output = %resources_dir.display()
+                    )
+                    .entered();
+                    reset_cache_directory(&context.plan.cache_dir, &resources_dir)?;
+                };
+                context.bail_if_cancelled()?;
+                let mut command = Command::new(javac_executable(&context.plan.java));
+                context.plan.host.configure_java_process(&mut command);
+                let java_trust = context.plan.java_trust.configure_java(
+                    &mut command,
+                    true,
+                    context.plan.java.major_version,
+                )?;
+                command.arg(format!("@{}", argfile.display()));
+                context.bail_if_cancelled()?;
+                let output = {
+                    let _span = debug_span!(target: ENGINE_TRACE_TARGET,
+                        "project_compile_run_javac_main",
+                        sources = sources.len(),
+                        argfile = %argfile.display()
+                    )
+                    .entered();
+                    context.plan.recheck_named_inputs()?;
+                    context.plan.recheck_named_sdk()?;
+                    context.recheck_compiler_image()?;
+                    run_command_capture_output(
+                        &context.cancellation_token,
+                        &mut command,
+                        "javac-main",
+                    )
+                    .wrap_err("Failed to run javac")?
+                };
+                JavaTrust::recheck_optional(java_trust.as_deref())?;
+                {
+                    let _span = debug_span!(
+                        target: ENGINE_TRACE_TARGET,
+                        "project_compile_trace_javac_main_output"
+                    )
+                    .entered();
+                    trace_subprocess_bytes(
+                        context.plan,
+                        "java-tool",
+                        "javac-main",
+                        "stdout",
+                        &output.stdout,
+                    );
+                };
+                context.bail_if_cancelled()?;
+                {
+                    let _span = debug_span!(
+                        target: ENGINE_TRACE_TARGET,
+                        "project_compile_trace_javac_main_error"
+                    )
+                    .entered();
+                    trace_subprocess_bytes(
+                        context.plan,
+                        "java-tool",
+                        "javac-main",
+                        "stderr",
+                        &output.stderr,
+                    );
+                };
+                let log_path = project_root.join("javac-main.log");
+                {
+                    let _span = debug_span!(target: ENGINE_TRACE_TARGET,
+                        "project_compile_write_javac_main_log",
+                        log = %log_path.display()
+                    )
+                    .entered();
+                    let mut log = Vec::new();
+                    log.extend_from_slice(b"--- stdout ---\n");
+                    log.extend_from_slice(&output.stdout);
+                    log.extend_from_slice(b"\n--- stderr ---\n");
+                    log.extend_from_slice(&output.stderr);
+                    fs::write(&log_path, log)
+                        .wrap_err_with(|| format!("Failed to write {}", log_path.display()))?;
+                };
+                context.bail_if_cancelled()?;
+                if output.cancelled {
+                    eyre::bail!("javac was cancelled by Ctrl+C. See {}", log_path.display());
+                }
+                if !output.status.success() {
+                    eyre::bail!(
+                        "javac failed with {}. See {}",
+                        output.status,
+                        log_path.display()
+                    );
+                }
+                record_clean_incremental_manifest(context, &inc_request)?;
+                {
+                    let _span = debug_span!(target: ENGINE_TRACE_TARGET,
+                        "project_compile_write_main_cache_state",
+                        state = %main_state_path.display()
+                    )
+                    .entered();
+                    if !context.verify_compilation_outputs {
+                        write_cache_state(&main_state_path, &main_fingerprint)?;
+                    }
+                };
+                context.bail_if_cancelled()?;
+                info!(target: ENGINE_TRACE_TARGET, "javac main: done in {} ms", started.elapsed().as_millis());
+            }
+        }
     }
 
     context.bail_if_cancelled()?;

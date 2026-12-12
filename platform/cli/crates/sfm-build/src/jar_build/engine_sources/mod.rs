@@ -35,9 +35,11 @@ pub(super) use java_sources::collect_jars;
 pub(super) use java_sources::collect_java_sources_under;
 pub(super) use java_sources::collect_project_java_sources;
 pub(super) use java_sources::collect_source_set_java_sources;
+pub(super) use java_sources::project_main_java_source_roots;
 #[cfg(test)]
 pub(super) use java_sources::read_source_excludes;
 pub(super) use java_sources::source_exclusion_fingerprint_path;
+pub(super) use java_sources::source_set_java_source_roots;
 pub(super) use javac_arguments::compilation_argfile_fingerprint_path;
 pub(super) use javac_arguments::escape_argfile_arg;
 pub(super) use javac_arguments::join_classpath;
