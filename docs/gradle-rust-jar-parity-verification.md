@@ -32,37 +32,19 @@ Look for the `Java:` line in the output (its parent directory of `bin/java.exe` 
 
 ## Building the Gradle reference JAR
 
-Enter the projection directory (`platform/minecraft/projections/<projection-key>/`) and run the tasks appropriate for that loader:
-
-### Forge release projections (`1.19.2`, `1.19.4`, `1.20`, `1.20.1`)
-
-Plain release projections do not declare `jarJar` dependencies, so `gradle/jar-jar.gradle` sets `sfmPublishedJarTask = tasks.named('jar')` without wiring `finalizedBy('reobfJar')`. Running `.\gradlew.bat jar` alone produces an **un-reobfuscated** (Mojang-named) development archive, which will differ across every Minecraft reference from Rust's SRG-reobfuscated release JAR.
-
-Run `reobfJar` explicitly (or run `assemble` / `build`):
-
-```powershell
-$env:JAVA_HOME = '<pinned-jdk-17-home>'
-$env:PATH = "$env:JAVA_HOME\bin;$env:PATH"
-.\gradlew.bat --no-daemon jar reobfJar
-```
-
-If you run `clean` on a Forge projection, run `.\gradlew.bat --no-daemon clean` in a separate invocation before `jar reobfJar` so Gradle does not delete `build/fg_cache` mid-invocation (see [source-projection-contributor-guide.md](source-projection-contributor-guide.md#validated-4350-visitor-build)).
-
-### NeoForge release projections (`1.20.2`, `1.20.3`, `1.20.4`, `1.21.0`, `1.21.1`, `26.1.2`)
-
-NeoForge ships Mojang-named / unobfuscated runtime JARs with no SRG reobfuscation step, so `jar` produces the production archive directly:
+Enter the projection directory (`platform/minecraft/projections/<projection-key>/`) and run `build` (or `assemble` if you only want the packaged JAR without re-running Gradle's `check` / unit-test tasks):
 
 ```powershell
 $env:JAVA_HOME = '<pinned-jdk-home>'
 $env:PATH = "$env:JAVA_HOME\bin;$env:PATH"
-.\gradlew.bat --no-daemon jar
+.\gradlew.bat --no-daemon build
 ```
 
-On `26.1.2`, `settings.gradle` also supports `-PsfmUseRepositoryToolchainData=true` (and optionally `-PsfmUseLockedMinecraftMetadata=true --offline`) to resolve Gradle bootstrap artifacts from local repository toolchain data instead of hitting remote repositories.
+Both `build` and `assemble` work uniformly across all 10 targets (`1.19.2`–`26.1.2`):
 
-### Development projections (`sfm-dev/*`)
-
-Development projections with bundled `jarJar` dependencies may require `-PsfmProfile=rust-toolchain`. On Forge development projections where `jarJar` is active, `gradle/jar-jar.gradle` already finalizes `jarJar` with `reobfJarJar`.
+- **Forge release projections (`1.19.2`, `1.19.4`, `1.20`, `1.20.1`):** ForgeGradle's `UserDevPlugin` attaches `reobfJar` to `assemble` (which `build` depends on), so `build` and `assemble` automatically produce the SRG-reobfuscated production JAR. Do **not** run bare `jar` alone on Forge release projections: plain release projections do not declare `jarJar` dependencies, so `gradle/jar-jar.gradle` does not wire `finalizedBy('reobfJar')` onto `jar`, leaving bare `jar` un-reobfuscated (Mojang-named). If you run `clean` on a Forge projection, run `.\gradlew.bat --no-daemon clean` in a separate invocation before `build` / `assemble` so Gradle does not delete `build/fg_cache` mid-invocation (see [source-projection-contributor-guide.md](source-projection-contributor-guide.md#validated-4350-visitor-build)).
+- **NeoForge release projections (`1.20.2`, `1.20.3`, `1.20.4`, `1.21.0`, `1.21.1`, `26.1.2`):** NeoForge ships Mojang-named / unobfuscated runtime JARs with no SRG reobfuscation step, so `build`, `assemble`, and `jar` all produce the production archive. On `26.1.2`, `settings.gradle` also supports `-PsfmUseRepositoryToolchainData=true` (and optionally `-PsfmUseLockedMinecraftMetadata=true --offline`) to resolve Gradle bootstrap artifacts from local repository toolchain data instead of hitting remote repositories.
+- **Development projections (`sfm-dev/*`):** Development projections with bundled `jarJar` dependencies may require `-PsfmProfile=rust-toolchain`. On Forge development projections where `jarJar` is active, `gradle/jar-jar.gradle` already finalizes `jarJar` with `reobfJarJar`.
 
 ## Comparing Gradle and Rust JARs
 
