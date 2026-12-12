@@ -169,6 +169,28 @@ impl ConstantPool {
         ))
     }
 
+    #[must_use]
+    pub fn member_ref(&self, index: u16) -> Option<(&str, &str, &str)> {
+        let (class_index, name_and_type_index) = match self.get(index)? {
+            ConstantEntry::Fieldref {
+                class_index,
+                name_and_type_index,
+            }
+            | ConstantEntry::Methodref {
+                class_index,
+                name_and_type_index,
+            }
+            | ConstantEntry::InterfaceMethodref {
+                class_index,
+                name_and_type_index,
+            } => (*class_index, *name_and_type_index),
+            _ => return None,
+        };
+        let owner = self.class_name(class_index)?;
+        let (name, descriptor) = self.name_and_type(name_and_type_index)?;
+        Some((owner, name, descriptor))
+    }
+
     /// Appends a UTF-8 entry (or returns an existing identical entry's index).
     ///
     /// # Errors
