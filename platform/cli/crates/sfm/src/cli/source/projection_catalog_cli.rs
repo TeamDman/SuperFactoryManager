@@ -905,7 +905,7 @@ mod changelog_order_tests {
                 .expect("missing 4.34.0 heading");
             assert!(notes.contains("Fix SFM recipe IDs"), "{release}");
             assert!(
-                notes.contains("Keep later destinations receiving resources"),
+                notes.contains("Fix machines not receiving energy due to rounding"),
                 "{release}"
             );
 
@@ -935,7 +935,7 @@ mod changelog_order_tests {
             );
             let (notes, _) = history.split_once("---- 4.34.0 ----").unwrap();
             assert!(
-                notes.contains("Keep later destinations receiving resources"),
+                notes.contains("Fix machines not receiving energy due to rounding"),
                 "{baseline}"
             );
             assert!(!notes.contains("Fix SFM recipe IDs"), "{baseline}");
