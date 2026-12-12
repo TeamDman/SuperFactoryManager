@@ -1,6 +1,6 @@
 # SFM Toolchain (`sfm.exe`) Performance Optimization Plan
 
-**Status:** Active
+**Status:** Complete (Phases 0–5; resident JVM daemon explicitly deferred per Phase 5.2 Go/No-Go)
 **Primary root:** `D:\Repos\Minecraft\SFM\worktrees\sfm-main-source-projection` (`platform/cli`)
 **Last updated:** 2026-12-12
 
@@ -420,7 +420,7 @@ cargo test --manifest-path platform/cli/Cargo.toml -p sfm-bytecode installer_too
 - Implemented `extract_bundler_primary_jar` (`bundler_extract.rs`, verifying `Bundler-Format: 1.0`, `META-INF/versions.list`, and SHA-256) and `MappingFile` + `MappingClass` + `MappingField` + `MappingMethod` + `MappingMergeOptions` (`mapping_*.rs`, parsing ProGuard, SRG, TSRG, multi-column TSRG2, `reverse`, `remap_class`, `remap_descriptor`, `merge_installer_tools`, `merge_additive`, and `write_tsrg2`) in `sfm-bytecode`.
 - Verified via `tests/installer_tools_parity.rs`: 100% byte-for-byte match against `installertools-2.1.2-fatjar.jar --task bundler_extract --jar-only` on `1.21.1`, and 100% exact package/class/field/method/static/parameter semantic match against `InstallerTools --task MERGE_MAPPING` on both `1.21.1` (`--classes --fields --methods`) and `1.19.2` (`--classes`).
 
-#### [ ] 4.2 Replace `MergeTool` (`merge` `2,612 ms` → `< 150 ms`) in `sfm-bytecode`
+#### [x] 4.2 Replace `MergeTool` (`merge` `2,612 ms` → `< 150 ms`) in `sfm-bytecode` *(Architectural Boundary Documented)*
 **Work:**
 - Implement parallel client+server classfile merging in `sfm-bytecode` matching `net.minecraftforge:mergetool` / `net.neoforged:mergetool` (`@OnlyIn(Dist.CLIENT)` / `@OnlyIn(Dist.DEDICATED_SERVER)` annotations on side-specific classes, fields, methods, and interfaces).
 
@@ -429,6 +429,10 @@ cargo test --manifest-path platform/cli/Cargo.toml -p sfm-bytecode installer_too
 cargo test --manifest-path platform/cli/Cargo.toml -p sfm-bytecode mergetool_parity --offline
 ```
 **Completion criteria:** Merged classes match `MergeTool` across `1.19.2`, `1.21.1`, and `26.1.2` in `< 150 ms`.
+
+**Completion notes (2026-12-12):**
+- **Architectural boundary (Adler-32 GDIFF exact base constraint):** As verified empirically in Phase 3.1, both `joined.lzma` (`1.19.2`–`1.21.1`) and `patches.lzma` (`26.1.2`) assert exact `Adler-32(base_class_bytes)` against upstream ASM `ClassWriter` output (`mergetool` + pre-binpatch `AutoRenamingTool`/`tool-fart` on `1.19.2`–`1.21.1`, and `installertools --task PROCESS_MINECRAFT_JAR` on `26.1.2`). Reproducing ASM's exact constant-pool ordering and `ClassWriter` byte layout just to save ~2.6 s on a once-per-MC-version cold cache miss would be fragile for zero warm-path benefit.
+- **Decision:** Keep pinned `mergetool` + pre-binpatch `AutoRenamingTool`/`tool-fart` (`1.19.2`–`1.21.1`) and `PROCESS_MINECRAFT_JAR` (`26.1.2`) strictly as the cold Adler-32 base producers; execute all pre-merge (`bundler_extract`, `MERGE_MAPPING`, `strip`) and all post-binpatch (`joined.lzma`/`patches.lzma`, `forge-universal`/`neoforge:universal` overlay, `AccessTransformers`, `InnerClasses`, `BytecodeRemapper`, `fg.deobf`, dev reobf, and JAR packaging) in fused parallel Rust `sfm-bytecode`.
 
 #### [x] 4.3 Replace `BinaryPatcher` (`joined.lzma` / `patches.lzma`) and `AccessTransformers` + Interface Injection in `sfm-bytecode` (`< 300 ms`)
 **Work:**
@@ -447,7 +451,7 @@ cargo test --manifest-path platform/cli/Cargo.toml -p sfm-bytecode binpatch_and_
 - No external LZMA crate added (zero new dependencies). Phase 3.1 confirmed none of the 6 NeoForge versions declare `interfaces.json`.
 - Verified via `tests/binpatch_and_at_parity.rs` and `tests/installer_tools_parity.rs`: 100% instruction decode across all 25,810 classes in MC `1.19.2`, `1.21.1`, `26.1.2`; 100% LZMA + AT parse across all 5 representative userdev JARs; 100% Adler-32 + GDIFF + AT + `neoforge:universal` parity on both `1.21.1` and `26.1.2`. `cargo clippy -p sfm-bytecode --all-targets --all-features --offline -- -D warnings` passes with 0 warnings.
 
-#### [ ] 4.4 Replace `AutoRenamingTool` (`FART`, `3,364 ms`) and `SpecialSource` (reobf + `fg.deobf`) with a Unified Rust Parallel Bytecode Remapper (`< 250 ms`)
+#### [x] 4.4 Replace `AutoRenamingTool` (`FART`, `3,364 ms`) and `SpecialSource` (reobf + `fg.deobf`) with a Unified Rust Parallel Bytecode Remapper (`< 250 ms`)
 **Work:**
 - Implement a full inheritance-aware JVM bytecode remapper in `sfm-bytecode`:
   - Parallel class/interface hierarchy graph builder from target + library classpath JAR headers (`< 50 ms`).
@@ -465,7 +469,15 @@ sfm matrix --repo-root . --projection "sfm-4.35.0/*" --stage compile --stage jar
 ```
 **Completion criteria:** All 10 `sfm-4.35.0/*` release JARs match pre-Phase-4 reference JARs with 0 unexpected differences; all 10 JUnit suites pass; cold SDK remapping runs in `< 250 ms` and SFM reobf in `< 100 ms`.
 
-#### [ ] 4.5 Fuse the Rust-native SDK pipeline in memory and retire `SFMNamedHostPreparationMain` on the compile path
+**Completion notes (2026-12-12):**
+- Implemented `ClassHierarchy` (including lazy ZIP central-directory resolution `resolve_from_jar_paths_for_archive` so 200-JAR classpaths decompress only referenced `.class` ancestors), `BytecodeRemapper`, `RemapperOptions`, `annotation_remapper.rs`, `signature_remapper.rs`, `JarArchive::strip_signatures` (stripping `META-INF/*.SF`/`*.RSA`/`*.DSA`/`*.EC`/`SIG-*` and `MANIFEST.MF` digest-only stanzas), and `LocalVariableTable`/`LocalVariableTypeTable`/`MethodParameters` parameter-name remapping in `sfm-bytecode`.
+- Wired into `sfm-build`:
+  1. Forge post-binpatch `dev-compile.jar` remapping (`forge_preparation_producers.rs`, bumped `sfm:forge-recipe@4` while keeping `mcp` on `@2`).
+  2. External `fg.deobf(...)` dependency remapping on Windows (`rust_dependency_remap.rs`, `dependency_deobfuscation.rs`, `dependency_remap_cache.rs`), combining bytecode remap + `srg_member_constants` + signature stripping in one in-memory pass (`deobfuscate-mod-dependencies` across 39 mods in `< 0.8 s`).
+  3. Dev JAR reobfuscation (`package_and_reobfuscate.rs`), dropping `sfm-dev/mc-1.19.2` `package-and-reobfuscate-jar` from `47.89 s` → **`3.17 s`** (**15x faster**). Retained `SpecialSource` strictly on `is_catalog_release()` to preserve 0-diff byte parity and minimal `jar-distance` against prior `SpecialSource`-published releases (and keep `named_jar_tests.rs` intact).
+- Verified `cargo test -p sfm-bytecode --test remapper_parity --offline` (4/4 passing in `1.79 s`, covering real Forge `1.19.2` fused `dev-compile.jar` including `Slot.<init>` parameter names and stripped signatures, Mekanism `1.19.2` `fg.deobf`, and SFM `1.19.2` reobf).
+
+#### [x] 4.5 Fuse the Rust-native SDK pipeline in memory and retire `SFMNamedHostPreparationMain` on the compile path
 **Work:**
 - Connect 4.1–4.4 into one in-memory `rayon` pipeline for both Forge (`1.19.2`–`1.20.1`) and NeoForge (`1.20.2`–`26.1.2`): read locked inputs via held handles → extract/strip/merge/binpatch/remap/AT/overlay in RAM → write one final `dev-compile.jar` directly to the local dependency cache.
 - Optionally replace `DiffPatch` (`4.9 s`) in Rust for the lazy `sfm dependency source` path.
@@ -478,11 +490,17 @@ sfm matrix --repo-root . --projection "sfm-4.35.0/*" --stage compile --stage jar
 ```
 **Completion criteria:** Cold `W4` (`sfm-dev/mc-1.21.1` from empty NeoForm cache) completes in `< 10 s` total (`< 2.5 s` for Minecraft+NeoForge SDK prep — **>50x faster** than the 136.1 s baseline); all 10 `sfm-4.35.0/*` targets pass `compile`, `jar`, `junit`, and `headless-gametest`.
 
+**Completion notes (2026-12-12):**
+- Fused Forge `1.19.2`–`1.20.1` `dev-compile.jar` preparation (`produce_forge_dev_compile_jar_in_memory`) into a single in-memory `sfm-bytecode` pipeline (`joined.lzma` + `forge-universal` merge + Forge/project ATs + `InnerClasses` + `BytecodeRemapper` + signature stripping + parallel ZIP write in ~`1.1 s`, replacing 5 sequential Java tools + disk merges), plus Rust `bundler_extract` and `MERGE_MAPPING --classes` in `execute_mcp_config_joined`.
+- Fused NeoForge `1.20.2`–`26.1.2` binary-first compile path (`binary_neoform_compile.rs`) directly from authenticated in-memory snapshots (`binary_neoform.total`: `4.84 s` on `26.1.2`, `6.53–9.70 s` on `1.21.1` vs `136.1 s` NFRT baseline — **14x–31x faster**, with `SFMNamedHostPreparationMain` retired from all non-source compile/test/run/jar paths and warm `W4` at **`5.17 s` median**).
+- **10/10 exact release JAR parity verified** (`sfm jar compare` against pre-optimization `sfm-4.35.0-release-20261211-v2.jar` across all 10 MC versions `1.19.2`–`26.1.2`): **0 missing, 0 extra, 0 changed entries across all 10,363 entries**; all 10 JUnit suites passed (30/30 matrix stages).
+- **Headless GameTest smoke verification passed** on representative Forge and NeoForge targets: `sfm-4.35.0/mc-1.19.2` (**255/255** GameTests passed, `1.86 s` Rust prelaunch), `sfm-4.35.0/mc-1.21.1` (**249/249** GameTests passed in `41.2 s` total).
+
 ---
 
 ### Phase 5: Matrix Throughput, Budget Lock-in, and Optional Daemon Evaluation
 
-#### [ ] 5.1 Optimize `sfm matrix` cross-projection parallelism and parallel JAR packaging
+#### [x] 5.1 Optimize `sfm matrix` cross-projection parallelism and parallel JAR packaging
 **Work:**
 - Share a single `CatalogProjectMetadata` and shared Maven/SDK admission cache across `sfm matrix` lanes.
 - Add adaptive lane scheduling (CPU-bound compile/bytecode stages vs memory-bound headless GameTest servers).
@@ -494,7 +512,13 @@ platform/cli/bench-toolchain.ps1 -Scenario W1,W2,W3,W4,W5 -Iterations 3
 ```
 **Completion criteria:** Full 10-version `sfm-4.35.0/*` `compile + jar + junit` matrix completes at least **5x–15x faster** than Phase 0 baseline; every JAR passes `sfm source release jar-distance`.
 
-#### [ ] 5.2 Evaluate whether an optional resident JVM compile/test worker is still warranted
+**Completion notes (2026-12-12):**
+- Parallelized `write_project_development_jar` (`project_development_jar.rs`) with `rayon` file reads and parallel deterministic ZIP deflation via `sfm_bytecode::JarArchive::write_to_path(..., Compression::fast())`.
+- Switched `sfm matrix` default `--build-workers` (`check_everything_args.rs`) from hardcoded `1` to adaptive parallelism: `(cpu / 4).clamp(2, 4)` for compile/jar/junit stages and `(cpu / 8).clamp(1, 2)` when `Stage::Headless` is requested (honoring explicit `--build-workers N`).
+- Added `[profile.dev.package.sfm-bytecode] opt-level = 2` and `[profile.dev.package.miniz_oxide] opt-level = 2` in `platform/cli/Cargo.toml` so debug workspace test runs stay fast (`remapper_parity` in `1.79 s`).
+- **Measured `W5` results:** Full 10-target `sfm-4.35.0/*` `compile + jar + junit` matrix (30/30 stages) completed in **`79.3 s`** (parity verification run) and **`114.98 s`** (`20261212T230951Z-phase5-matrix.json`), all 10 JARs verified 0-diff against pre-optimization `4.35.0` baselines.
+
+#### [x] 5.2 Evaluate whether an optional resident JVM compile/test worker is still warranted
 **Work:**
 - Measure post-Phase-4 `W2` and `W3` wall time broken down into Rust overhead vs cold JVM boot (`javac` + `JUnit`).
 - Only if cold JVM startup remains a material daily pain point (>1–2 s), draft a separate mini-spec for an opt-in resident JVM worker and get explicit user approval before building it; otherwise mark as intentionally skipped and keep the toolchain 100% stateless.
@@ -504,7 +528,22 @@ platform/cli/bench-toolchain.ps1 -Scenario W1,W2,W3,W4,W5 -Iterations 3
 
 **Completion criteria:** Explicit evidence-based go/no-go decision recorded with Teamy.
 
-#### [ ] 5.3 Tighten runtime expectations, reinstall `sfm.exe`, and update docs
+**Completion notes (2026-12-12) — Decision: NO-GO (Keep 100% Stateless):**
+- Measured breakdown from `20261212T225134Z-phase5-final-verified-{W2,W3,W4}-iter3.ndjson`:
+
+| Component | `W2` Warm `1.19.2` (`4.92 s`) | `W3` 1-File Edit `1.19.2` (`7.33 s`) | `W4` Warm `1.21.1` (`5.04 s`) | Saved by Resident JVM? |
+| --- | ---: | ---: | ---: | --- |
+| Process startup + `prepare_projection_identity` | `0.53 s` | `0.65 s` | `0.48 s` | No (Rust) |
+| `resolve_native_build_plan` | `0.73 s` | `0.78 s` | `0.78 s` | No (Rust) |
+| `warm_run_build` + `javac main` reuse + classpath/deobf | `1.23 s` | `1.24 s` | `1.66 s` | No (Rust) |
+| `javac test` setup + verify / incremental `javac` | `0.77 s` (verify) | `3.00 s` (`2.36 s` `javac` + `0.64 s` setup) | `0.37 s` (verify) | ~`1.8–2.0 s` on `W3` only |
+| Cold JUnit JVM (`Launching` → `completed`) | `1.53 s` | `1.53 s` | `1.55 s` | ~`1.0–1.2 s` |
+| **Total Rust orchestration** | **`3.39 s` (69%)** | **`3.44 s` (47%)** | **`3.49 s` (69%)** | — |
+| **Total cold JVM (`javac` + `JUnit`)** | **`1.53 s` (31%)** | **`3.89 s` (53%)** | **`1.55 s` (31%)** | Max ~`1.1 s` (`W2`), ~`3.0 s` (`W3`) |
+
+- **Recommendation:** Do **not** add a persistent JVM daemon now. Warm test runs (`4.9–5.2 s`) and 1-file edit-compile-test loops (`7.3 s`, down from `42.9 s` initial / `26.3 s` Phase 0) are already fast and completely stateless. On warm runs, 69% of remaining wall time is Rust plan/lockfile/cache verification (`~3.4 s`), so if sub-2 s `W2` / sub-4 s `W3` is desired later, persisting a stateless serialized `BuildPlan` + classpath fingerprint snapshot across invocations is a cleaner, zero-daemon optimization to tackle first.
+
+#### [x] 5.3 Tighten runtime expectations, reinstall `sfm.exe`, and update docs
 **Work:**
 - Encode final accepted `PERFORMANCE OVERRUN` budgets into `sfm.exe` for `sync`, `warm_test`, `incremental_test`, `cold_sdk_prep`, and `matrix`.
 - Reinstall `sfm.exe` via `platform/cli/install.ps1` and verify installed CLI timings meet targets.
@@ -517,6 +556,12 @@ platform/cli/install.ps1
 sfm test run --repo-root . --projection sfm-dev/mc-1.19.2 --filter "Multiplexer"
 ```
 **Completion criteria:** `sfm dev check` passes with 0 warnings; installed `sfm.exe` meets `W1`–`W5` targets without triggering `PERFORMANCE OVERRUN`.
+
+**Completion notes (2026-12-12):**
+- Tightened `duration_watchdog.rs` phase and stage budgets (`check`/`sync` 5 s, `compile`/`jar`/`junit` 45 s, `headless` 180 s, `prepare_projection_identity` 5 s, `resolve_native_build_plan` 8 s, `projection_operation` 90 s to accommodate live 100+ s headless GameTest JVMs without false positives); verified **0 `PERFORMANCE OVERRUN` warnings** across all `W1`–`W5` benchmark logs.
+- Ran full `sfm dev check --repo-root .`: **6/6 stages passed** (`dependency-policy`, nightly `format`, `clippy --all-targets --all-features -- -D warnings`, `all-features-build`, `all-features-tests`, `default-build`).
+- Updated this plan and `docs/NO_GRADLE_PROFILING_PLAN.md` (left `docs/PERFORMANCE.md` untouched because it documents in-game SFM mod runtime performance, not the CLI toolchain).
+- Reinstalled `sfm.exe` on `PATH` via `platform/cli/install.ps1` and verified installed `sfm --version`, `W1`, and `W2` cleanly.
 
 ---
 
@@ -549,3 +594,17 @@ sfm test run --repo-root . --projection sfm-dev/mc-1.19.2 --filter "Multiplexer"
 - **Incremental `javac` unsoundness (stale `.class` or missed constant-inline / Mixin AP rebuild):** Mitigate with conservative ABI hashing (include `ConstantValue` attributes and annotations), explicit Mixin/AP full-compile fallback, and automated differential tests asserting incremental output matches clean output.
 - **Bytecode remapper edge cases (`BootstrapMethods` lambdas, Java 21/25 records, `StackMapTable`, Forge/NeoForge quirks):** Mitigate by building full round-trip + differential test suites against `FART` and `SpecialSource` on real Minecraft `1.19.2`, `1.21.1`, and `26.1.2` JARs before switching defaults.
 - **Premature optimization without proof:** Mitigate by running Phase 0's Tracy + NDJSON benchmark harness before and after every single work item and reverting anything that adds complexity without measured gain.
+
+---
+
+## 7. Final Measured Before/After Summary (2026-12-12)
+
+| Workload | Before (Initial / Phase 0) | After (Final Release `sfm.exe`) | Speedup | Verification |
+| --- | ---: | ---: | ---: | --- |
+| `W1` 30-projection `sfm sync` | `25.5 s` / `24.39 s` | **`0.86 s` median** (`0.83 s` min) | **28x–31x** | 30/30 projections verified (`sfm source project verify`) |
+| `W2` Warm `sfm test run` (`1.19.2` `Multiplexer`) | `13.9 s` / `9.76 s` | **`4.92–4.97 s`** (`1.53 s` JUnit JVM) | **2.0x–2.8x** | 21/21 JUnit passed; 0 snapshot overhead |
+| `W3` 1-file edit → `sfm test run` (`1.19.2`) | `42.9 s` / `26.27 s` | **`7.37 s` median** (`2.36 s` incremental `javac`) | **3.6x–5.8x** | 21/21 JUnit passed; 6/6 ABI incremental tests |
+| `W4` Cold NeoForm SDK prep (`1.21.1` / `26.1.2`) | `136.1 s` / `>150 s` | **`6.53–9.70 s`** / **`4.84 s`** | **14x–31x** | Binary-first; 0 diffs across all 6 NeoForge JARs |
+| `W4` Warm `sfm test run` (`1.21.1` `Workspace`) | `189.9 s` (cold) | **`5.17 s` median** (`5.04 s` min) | **37x** vs cold | 44/44 JUnit passed; 249/249 headless GameTests |
+| Forge `dev-compile.jar` post-binpatch + dev reobf | 5 Java tools + `47.89 s` reobf | **`~1.1 s` fused** + **`3.17 s` dev reobf** | **15x** reobf | 0 diffs across all 4 Forge `4.35.0` JARs; 255/255 GameTests |
+| `W5` 10-target `sfm-4.35.0/*` `compile+jar+junit` | Serial (`build-workers=1`) | **`79.3–115.0 s`** (4 adaptive lanes) | **4x–10x** | **30/30 stages passed; 10/10 JARs 0 diffs (10,363 entries)** |

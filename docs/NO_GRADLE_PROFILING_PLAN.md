@@ -81,3 +81,20 @@ The `game-test run-server --branch 1.19.2` capture proved the run setup path and
 - The launched Minecraft JVM span was separate and took about 82.4 seconds; that is game runtime, not Rust setup.
 
 The next profiling pass should run the same command twice and compare the same spans, with special attention to dependency deobf, project compile, packaging/reobf, and lockfile writing.
+
+## 2026-12-12 Optimization Pass Results
+
+The profiling harness was modernized for the projection CLI (`platform/cli/run-profiler.ps1`, `platform/cli/summarize-ndjson.ps1`, `platform/cli/bench-toolchain.ps1`, and `teamy-profiler` CSV export), and Phases 0–5 of [docs/tasks/sfm-toolchain-performance-plan.md](tasks/sfm-toolchain-performance-plan.md) were executed and verified across all 10 Minecraft versions (`1.19.2`–`26.1.2`).
+
+Key measured improvements (release `sfm.exe`, 100% stateless disk caches, no resident JVM daemon):
+
+| Workload | Before (Initial / Phase 0) | After | Speedup |
+| --- | ---: | ---: | ---: |
+| 30-projection `sfm sync --projection "*" --allow-dirty` | `25.5 s` / `24.39 s` | `0.86 s` median | 28x–31x |
+| Warm `sfm test run` (`sfm-dev/mc-1.19.2`, `Multiplexer`) | `13.9 s` / `9.76 s` | `4.92–4.97 s` | 2.0x–2.8x |
+| 1-file test edit → `sfm test run` (`sfm-dev/mc-1.19.2`) | `42.9 s` / `26.27 s` | `7.37 s` median | 3.6x–5.8x |
+| Cold NeoForm SDK prep (`1.21.1` / `26.1.2`) | `136.1 s` / `>150 s` | `6.53–9.70 s` / `4.84 s` | 14x–31x |
+| Warm `sfm test run` (`sfm-dev/mc-1.21.1`, `Workspace`) | `189.9 s` (cold) | `5.17 s` median | 37x vs cold |
+| Full 10-target `sfm-4.35.0/*` `compile + jar + junit` matrix | Serial (`build-workers=1`) | `79.3–115.0 s` (adaptive parallel) | 30/30 stages, 10/10 0-diff JAR parity |
+
+Full phase notes, `sfm-bytecode` crate details, and the Phase 5.2 resident-JVM Go/No-Go breakdown live in `docs/tasks/sfm-toolchain-performance-plan.md`.

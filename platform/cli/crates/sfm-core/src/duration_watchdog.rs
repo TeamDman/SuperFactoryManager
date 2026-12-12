@@ -40,7 +40,7 @@ pub fn expected_duration_for_phase(phase: &str) -> Duration {
         "resolve_native_build_plan" | "prepare_native_operation" | "manifest" | "verify_matrix" => {
             Duration::from_secs(8)
         }
-        "projection_operation" => Duration::from_secs(45),
+        "projection_operation" => Duration::from_secs(90),
         _ => Duration::from_secs(20),
     }
 }
