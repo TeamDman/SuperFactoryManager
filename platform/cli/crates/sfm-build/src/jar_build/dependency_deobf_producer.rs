@@ -97,6 +97,7 @@ impl DependencyDeobfProducer {
         bindings.into_iter().map(|(_, path)| path).collect()
     }
 
+    #[cfg(target_os = "linux")]
     pub(super) const fn mapping_hash(&self) -> ContentHash {
         self.mapping_hash
     }

@@ -3,14 +3,13 @@ use super::super::graph::reset_cache_directory;
 use super::neogradle_dependency_jars::copy_neogradle_dependency_jars;
 use super::pending_dependency_jar::PendingDependencyJar;
 use super::pending_dependency_jar::verify_complete_dependency_jar;
-use super::srg_constant_rewrite::rewrite_srg_member_constants_in_jar;
+use super::rust_dependency_remap::RustDependencyRemapper;
 use super::srg_member_mappings::parse_unique_srg_member_mappings;
 use crate::jar_build::ArtifactId;
 use crate::jar_build::ArtifactPurpose;
 use crate::jar_build::engine::ENGINE_TRACE_TARGET;
 use crate::jar_build::engine::LoaderToolchainKind;
 use crate::jar_build::engine::MavenCoordinate;
-use crate::jar_build::engine::SpecialSourceOutput;
 use crate::jar_build::engine::dependency_deobf_producer::DependencyDeobfProducer;
 #[cfg(windows)]
 use crate::jar_build::engine::dependency_remap_cache;
@@ -24,7 +23,6 @@ use crate::jar_build::engine::forge_preparation_cache;
 #[cfg(target_os = "linux")]
 use crate::jar_build::engine::linux_forge_cache;
 use crate::jar_build::engine::resolve::Resolver;
-use crate::jar_build::engine::safe_path_segment;
 use crate::jar_build::engine::zip_entry_has_extension;
 use crate::jar_build::nfrt_preparation_phase::NfrtPreparationPhase;
 use eyre::Context as _;
@@ -32,12 +30,13 @@ use rayon::prelude::IntoParallelRefIterator as _;
 use rayon::prelude::ParallelIterator as _;
 use sfm_core::hash::ContentHash;
 use sfm_core::hash::ContentHashAlgorithm;
-use std::collections::BTreeMap;
+use std::borrow::Cow;
 use std::ffi::OsStr;
 use std::fs;
 use std::path::Path;
 use std::path::PathBuf;
 use std::str::from_utf8;
+use std::sync::OnceLock;
 use tracing::debug;
 use tracing::debug_span;
 use tracing::info;
@@ -116,9 +115,6 @@ pub(in crate::jar_build::engine) fn execute_dependency_deobf(
     let remap_check = remap_authority
         .as_ref()
         .map(forge_preparation_cache::ForgePreparationInputs::remap_recheck);
-    use std::borrow::Cow;
-    use std::sync::LazyLock;
-
     #[cfg(windows)]
     let captured = remap_authority
         .as_ref()
@@ -145,7 +141,18 @@ pub(in crate::jar_build::engine) fn execute_dependency_deobf(
         )
     };
     let text = from_utf8(&mapping_bytes).wrap_err("Dependency remap mapping is not UTF-8")?;
-    let member_mappings = LazyLock::new(|| parse_unique_srg_member_mappings(text));
+    let shared_remapper: OnceLock<Result<RustDependencyRemapper, String>> = OnceLock::new();
+    let remap_jar = |input: &Path, dest: &Path| -> eyre::Result<()> {
+        let remapper = shared_remapper
+            .get_or_init(|| {
+                let members = parse_unique_srg_member_mappings(text);
+                RustDependencyRemapper::build(context, text, members)
+                    .map_err(|err| format!("{err:#}"))
+            })
+            .as_ref()
+            .map_err(|msg| eyre::eyre!("{msg}"))?;
+        remapper.remap_jar(input, dest)
+    };
     let (outputs, held_remaps): (Vec<PathBuf>, Vec<_>) = {
         let _span = debug_span!(target: ENGINE_TRACE_TARGET,
             "dependency_deobf_process_dependencies",
@@ -195,27 +202,16 @@ pub(in crate::jar_build::engine) fn execute_dependency_deobf(
                             context,
                             key,
                             producer,
-                            &mapping_path,
-                            || &*member_mappings,
+                            &remap_jar,
                             &|| check(context),
                             || {
                                 execute_dependency_deobf_dependency(
-                                    context,
-                                    &resolver,
-                                    producer,
-                                    &mapping_path,
-                                    &member_mappings,
+                                    context, &resolver, producer, &remap_jar,
                                 )
                             },
                         );
                     }
-                    execute_dependency_deobf_dependency(
-                        context,
-                        &resolver,
-                        producer,
-                        &mapping_path,
-                        &member_mappings,
-                    )?;
+                    execute_dependency_deobf_dependency(context, &resolver, producer, &remap_jar)?;
                     Ok(None)
                 },
             )
@@ -276,23 +272,17 @@ pub(in crate::jar_build::engine) fn execute_dependency_deobf(
     Ok(held_remaps)
 }
 
-#[expect(
-    clippy::too_many_lines,
-    reason = "Dependency deobfuscation is orchestration-heavy and kept linear for cache/debug tracing."
-)]
 fn execute_dependency_deobf_dependency(
     context: &ExecutionContext<'_>,
     resolver: &Resolver,
     producer: &DependencyDeobfProducer,
-    mapping_path: &Path,
-    member_mappings: &BTreeMap<String, String>,
+    remap_jar: &impl Fn(&Path, &Path) -> eyre::Result<()>,
 ) -> eyre::Result<()> {
     let dependency_index = producer.dependency_indexes[0];
     let dependency = &context.plan.dependencies[dependency_index];
     let coordinate = &producer.coordinate;
     let artifact = &producer.artifact;
     let remapped = &producer.remapped;
-    let specialsource_output = &producer.specialsource_output;
     let _dependency_span = debug_span!(target: ENGINE_TRACE_TARGET,
         "dependency_deobf_dependency",
         index = dependency_index,
@@ -348,73 +338,9 @@ fn execute_dependency_deobf_dependency(
                 output = %remapped.display(),
             )
             .entered();
-            if let Some(parent) = specialsource_output.parent() {
-                fs::create_dir_all(parent)?;
-            }
-            let _specialsource_lock = acquire_artifact_path_lock_cancellable(
-                context.plan.cache_owner.as_deref(),
-                specialsource_output,
-                &resolver.cancellation_token,
-            )?;
-            let specialsource_cache_hit = {
-                let _span = debug_span!(target: ENGINE_TRACE_TARGET,
-                    "dependency_deobf_check_specialsource_cache",
-                    output = %specialsource_output.display()
-                )
-                .entered();
-                specialsource_output.is_file()
-            };
-            if specialsource_cache_hit {
-                verify_complete_dependency_jar(specialsource_output)?;
-                debug!(target: ENGINE_TRACE_TARGET,
-                    coordinate = %coordinate,
-                    output = %specialsource_output.display(),
-                    "dependency_deobf specialsource cache hit"
-                );
-            } else {
-                {
-                    let _span = debug_span!(target: ENGINE_TRACE_TARGET,
-                        "dependency_deobf_run_specialsource",
-                        input = %artifact.cache_path.display(),
-                        output = %specialsource_output.display(),
-                    )
-                    .entered();
-                    PendingDependencyJar::produce(
-                        specialsource_output,
-                        &resolver.cancellation_token,
-                        |pending| {
-                            context.run_dependency_specialsource(
-                                artifact,
-                                SpecialSourceOutput::Pending(pending),
-                                mapping_path,
-                                producer.mapping_hash(),
-                                coordinate,
-                                &context
-                                    .plan
-                                    .cache_dir
-                                    .join("dependencies")
-                                    .join("remap-work")
-                                    .join(safe_path_segment(&coordinate.file_name())),
-                            )
-                        },
-                    )?;
-                }
-            }
-            {
-                let _span = debug_span!(target: ENGINE_TRACE_TARGET,
-                    "dependency_deobf_rewrite_member_constants",
-                    input = %specialsource_output.display(),
-                    output = %remapped.display(),
-                )
-                .entered();
-                PendingDependencyJar::produce(remapped, &resolver.cancellation_token, |pending| {
-                    rewrite_srg_member_constants_in_jar(
-                        specialsource_output,
-                        pending.path(),
-                        member_mappings,
-                    )
-                })?;
-            }
+            PendingDependencyJar::produce(remapped, &resolver.cancellation_token, |pending| {
+                remap_jar(&artifact.cache_path, pending.path())
+            })?;
         }
     }
     Ok(())

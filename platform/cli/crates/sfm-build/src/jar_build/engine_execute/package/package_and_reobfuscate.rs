@@ -16,10 +16,19 @@ use crate::jar_build::engine::project_package_writer_output;
 use crate::jar_build::engine::publish_catalog_release_receipt;
 use crate::jar_build::engine::verify_existing_catalog_release_jar;
 use eyre::Context as _;
+use flate2::Compression;
+use sfm_bytecode::BytecodeRemapper;
+use sfm_bytecode::ClassHierarchy;
+use sfm_bytecode::JarArchive;
+use sfm_bytecode::MappingFile;
+use sfm_bytecode::RemapperOptions;
 use std::fs;
+use std::path::Path;
+use std::path::PathBuf;
 use std::slice::from_ref;
 use std::time::Instant;
 use tracing::info;
+use tracing::info_span;
 use tracing::instrument;
 
 #[expect(
@@ -215,25 +224,37 @@ pub(in crate::jar_build::engine) fn execute_package_and_reobfuscate(
         .transpose()?;
     let writer_output =
         project_package_writer_output(context.plan, fresh_output.as_ref())?.to_path_buf();
-    context.run_project_package_specialsource(
-        &reobf_classpath,
-        &[
-            "--in-jar".to_string(),
-            development_jar.display().to_string(),
-            "--out-jar".to_string(),
-            writer_output.display().to_string(),
-            "--srg-in".to_string(),
-            reobf_mapping.display().to_string(),
-            "--srg-in".to_string(),
-            mixin_reobf_mapping.display().to_string(),
-            "--live".to_string(),
-        ],
-        &project_root.join("reobf"),
-        fresh_output.as_ref(),
-    )?;
+    if context.plan.is_catalog_release() {
+        // Keep SpecialSource for catalog release builds to preserve bit-exact ASM constant-pool
+        // parity and minimal jar-distance against prior SpecialSource-published releases.
+        context.run_project_package_specialsource(
+            &reobf_classpath,
+            &[
+                "--in-jar".to_string(),
+                development_jar.display().to_string(),
+                "--out-jar".to_string(),
+                writer_output.display().to_string(),
+                "--srg-in".to_string(),
+                reobf_mapping.display().to_string(),
+                "--srg-in".to_string(),
+                mixin_reobf_mapping.display().to_string(),
+                "--live".to_string(),
+            ],
+            &project_root.join("reobf"),
+            fresh_output.as_ref(),
+        )?;
+    } else {
+        reobfuscate_project_jar_in_memory(
+            &development_jar,
+            &writer_output,
+            &reobf_mapping,
+            &mixin_reobf_mapping,
+            &reobf_classpath,
+        )?;
+    }
     if !writer_output.is_file() {
         eyre::bail!(
-            "SpecialSource completed without producing Rust jar {}",
+            "Project reobfuscation completed without producing Rust jar {}",
             writer_output.display()
         );
     }
@@ -262,4 +283,52 @@ pub(in crate::jar_build::engine) fn execute_package_and_reobfuscate(
         "complete",
     )?;
     publish_catalog_release_receipt(context, named_admission.as_ref(), &package_fingerprint)
+}
+
+fn reobfuscate_project_jar_in_memory(
+    development_jar: &Path,
+    output_jar: &Path,
+    reobf_mapping: &Path,
+    mixin_reobf_mapping: &Path,
+    reobf_classpath: &[PathBuf],
+) -> eyre::Result<()> {
+    let _span = info_span!(
+        target: ENGINE_TRACE_TARGET,
+        "rust_reobfuscate_project_jar",
+        input = %development_jar.display(),
+        output = %output_jar.display(),
+    )
+    .entered();
+    let dev_archive = JarArchive::read_from_path(development_jar)
+        .wrap_err_with(|| format!("Failed to read {}", development_jar.display()))?;
+    let mut mapping = MappingFile::parse_tsrg(
+        &fs::read_to_string(reobf_mapping)
+            .wrap_err_with(|| format!("Failed to read {}", reobf_mapping.display()))?,
+    )
+    .wrap_err("Failed to parse official_to_srg.tsrg")?;
+    let mixin_text = fs::read_to_string(mixin_reobf_mapping)
+        .wrap_err_with(|| format!("Failed to read {}", mixin_reobf_mapping.display()))?;
+    if !mixin_text.trim().is_empty() {
+        let mixin_map = MappingFile::parse_tsrg(&mixin_text)
+            .wrap_err("Failed to parse compileJava-mappings.tsrg")?;
+        mapping.merge_additive(&mixin_map);
+    }
+
+    let mut hierarchy = ClassHierarchy::new();
+    let cp_refs: Vec<&Path> = reobf_classpath
+        .iter()
+        .map(PathBuf::as_path)
+        .filter(|path| path.is_file())
+        .collect();
+    hierarchy
+        .resolve_from_jar_paths_for_archive(&dev_archive, &cp_refs)
+        .wrap_err("Failed to resolve reobfuscation classpath hierarchy")?;
+
+    let remapper = BytecodeRemapper::new(&mapping, &hierarchy, RemapperOptions::default());
+    let reobf = remapper
+        .remap_archive(&dev_archive)
+        .wrap_err("Failed to reobfuscate project JAR in Rust")?;
+    reobf
+        .write_to_path(output_jar, Compression::fast())
+        .wrap_err_with(|| format!("Failed to write {}", output_jar.display()))
 }

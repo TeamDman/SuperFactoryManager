@@ -1,22 +1,37 @@
+#[cfg(target_os = "linux")]
 use crate::jar_build::engine::ENGINE_TRACE_TARGET;
+#[cfg(target_os = "linux")]
 use crate::jar_build::engine::is_signature_file;
 use crate::jar_build::engine::read_u16;
+#[cfg(target_os = "linux")]
 use crate::jar_build::engine::zip_entry_has_extension;
 use eyre::Context as _;
 use std::collections::BTreeMap;
+#[cfg(target_os = "linux")]
 use std::fs;
+#[cfg(target_os = "linux")]
 use std::fs::File;
+#[cfg(target_os = "linux")]
 use std::io::Cursor;
+#[cfg(target_os = "linux")]
 use std::io::Read as _;
+#[cfg(target_os = "linux")]
 use std::io::Write as _;
+#[cfg(target_os = "linux")]
 use std::path::Path;
 use std::str::from_utf8;
+#[cfg(target_os = "linux")]
 use tracing::info;
+#[cfg(target_os = "linux")]
 use zip::CompressionMethod;
+#[cfg(target_os = "linux")]
 use zip::ZipArchive;
+#[cfg(target_os = "linux")]
 use zip::ZipWriter;
+#[cfg(target_os = "linux")]
 use zip::write::SimpleFileOptions;
 
+#[cfg(target_os = "linux")]
 pub(in crate::jar_build::engine) fn rewrite_srg_member_constants_in_jar(
     input: &Path,
     output: &Path,

@@ -12,15 +12,28 @@ use crate::jar_build::engine::engine_run::ExecutionContext;
 use crate::jar_build::engine::extract_zip_entry_to_path;
 use crate::jar_build::engine::inject_mcp_sources;
 use crate::jar_build::engine::merge_zip_archives;
-use crate::jar_build::engine::patch_inner_class_access_in_jar;
 use crate::jar_build::engine::read_tsrg_original_classes;
 use crate::jar_build::engine::write_minecraft_libraries_cfg;
 use crate::jar_build::source_identifier_remapper::remap_source_jar_identifiers;
 use eyre::Context as _;
+use flate2::Compression;
 use reqwest::blocking::Client;
+use sfm_bytecode::AccessTransformerSet;
+use sfm_bytecode::BinPatchBase;
+use sfm_bytecode::BinPatchBundle;
+use sfm_bytecode::BytecodeRemapper;
+use sfm_bytecode::ClassHierarchy;
+use sfm_bytecode::JarArchive;
+use sfm_bytecode::JarEntry;
+use sfm_bytecode::MappingFile;
+use sfm_bytecode::MappingMergeOptions;
+use sfm_bytecode::RemapperOptions;
+use sfm_bytecode::extract_bundler_primary_jar;
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
 use tracing::info;
+use tracing::info_span;
 use tracing::instrument;
 
 #[expect(
@@ -114,40 +127,10 @@ pub(in crate::jar_build::engine) fn execute_mcp_config_joined_uncached(
     context.bail_if_cancelled()?;
 
     let extract_server = mcp_root.join("extractServer").join("output.jar");
-    context.run_java_tool(
-        "tool-installer-tools-1-3",
-        &[],
-        &[
-            "--task".to_string(),
-            "bundler_extract".to_string(),
-            "--input".to_string(),
-            server_bundle.display().to_string(),
-            "--output".to_string(),
-            extract_server.display().to_string(),
-            "--jar-only".to_string(),
-        ],
-        &mcp_root.join("extractServer"),
-    )?;
+    extract_server_jar_in_memory(&server_bundle, &extract_server)?;
 
     let merged_mappings = mcp_root.join("mergeMappings").join("output.tsrg");
-    context.run_java_tool(
-        "tool-installer-tools-1-2",
-        &[],
-        &[
-            "--task".to_string(),
-            "MERGE_MAPPING".to_string(),
-            "--left".to_string(),
-            joined_tsrg.display().to_string(),
-            "--right".to_string(),
-            client_mappings.display().to_string(),
-            "--right-names".to_string(),
-            "right,left".to_string(),
-            "--classes".to_string(),
-            "--output".to_string(),
-            merged_mappings.display().to_string(),
-        ],
-        &mcp_root.join("mergeMappings"),
-    )?;
+    merge_mcp_class_mappings_in_memory(&joined_tsrg, &client_mappings, &merged_mappings)?;
 
     let mapped_classes = read_tsrg_original_classes(&joined_tsrg)?;
     let stripped_client = mcp_root.join("stripClient").join("output.jar");
@@ -415,51 +398,7 @@ pub(in crate::jar_build::engine) fn execute_forge_userdev_uncached(
         &SourceJarPath::new(deobfuscated_sources.clone()),
     )?;
 
-    let binpatches = forge_root.join("binpatch").join("joined.lzma");
-    extract_zip_entry_to_path(&userdev.cache_path, "joined.lzma", &binpatches)?;
-    let binpatched_minecraft = forge_root.join("classes").join("minecraft-binpatched.jar");
-    context.run_java_tool(
-        "forge-binarypatcher",
-        &[],
-        &[
-            "--clean".to_string(),
-            context
-                .mcp_output_path("rename/output.jar")?
-                .display()
-                .to_string(),
-            "--output".to_string(),
-            binpatched_minecraft.display().to_string(),
-            "--apply".to_string(),
-            binpatches.display().to_string(),
-        ],
-        &forge_root.join("binpatch"),
-    )?;
-    if !binpatched_minecraft.is_file() {
-        eyre::bail!(
-            "BinaryPatcher completed without producing {}",
-            binpatched_minecraft.display()
-        );
-    }
-
-    let merged_output = forge_root
-        .join("classes")
-        .join("dev-compile-srg-untransformed.jar");
     let clean_named_minecraft = context.mcp_output_path("rename/output.jar")?;
-    merge_zip_archives(
-        &[
-            binpatched_minecraft,
-            clean_named_minecraft,
-            forge_universal.cache_path.clone(),
-        ],
-        &merged_output,
-    )?;
-
-    let access_transformed = forge_root.join("classes").join("dev-compile-srg-at.jar");
-    let access_transformed_patched = forge_root.join("classes").join("dev-compile-srg.jar");
-    let forge_at = forge_root
-        .join("accessTransform")
-        .join("forge-accesstransformer.cfg");
-    extract_zip_entry_to_path(&userdev.cache_path, "ats/accesstransformer.cfg", &forge_at)?;
     let project_at = context
         .plan
         .minecraft_dir
@@ -469,52 +408,17 @@ pub(in crate::jar_build::engine) fn execute_forge_userdev_uncached(
         .join("META-INF")
         .join("accesstransformer.cfg");
     let project_at = project_at_override.unwrap_or(&project_at);
-    context.run_java_tool(
-        "tool-access-transformers",
-        &[],
-        &[
-            "--inJar".to_string(),
-            merged_output.display().to_string(),
-            "--outJar".to_string(),
-            access_transformed.display().to_string(),
-            "--atFile".to_string(),
-            forge_at.display().to_string(),
-            "--atFile".to_string(),
-            project_at.display().to_string(),
-        ],
-        &forge_root.join("accessTransform"),
-    )?;
-    if !access_transformed.is_file() {
-        eyre::bail!(
-            "AccessTransformers completed without producing {}",
-            access_transformed.display()
-        );
-    }
-    patch_inner_class_access_in_jar(
-        &access_transformed,
-        &access_transformed_patched,
-        "net/minecraft/client/gui/components/MultilineTextField",
-        "net/minecraft/client/gui/components/MultilineTextField$StringView",
-    )?;
-    context.run_java_tool(
-        "tool-fart",
-        &[],
-        &[
-            "--input".to_string(),
-            access_transformed_patched.display().to_string(),
-            "--output".to_string(),
-            output.display().to_string(),
-            "--map".to_string(),
-            srg_to_official.display().to_string(),
-            "--ann-fix".to_string(),
-            "--ids-fix".to_string(),
-            "--record-fix".to_string(),
-        ],
-        &forge_root.join("remapDevCompile"),
+    produce_forge_dev_compile_jar_in_memory(
+        &clean_named_minecraft,
+        &userdev.cache_path,
+        &forge_universal.cache_path,
+        project_at,
+        &srg_to_official,
+        &output,
     )?;
     if !output.is_file() {
         eyre::bail!(
-            "FART completed without producing mapped Forge dev compile jar {}",
+            "Rust bytecode pipeline completed without producing mapped Forge dev compile jar {}",
             output.display()
         );
     }
@@ -524,4 +428,160 @@ pub(in crate::jar_build::engine) fn execute_forge_userdev_uncached(
         &[output, official_sources],
         "complete",
     )
+}
+
+fn produce_forge_dev_compile_jar_in_memory(
+    clean_named_minecraft: &Path,
+    userdev_jar: &Path,
+    forge_universal_jar: &Path,
+    project_at: &Path,
+    srg_to_official: &Path,
+    output: &Path,
+) -> eyre::Result<()> {
+    let _span = info_span!(
+        target: ENGINE_TRACE_TARGET,
+        "forge_dev_compile_rust_pipeline",
+        output = %output.display(),
+    )
+    .entered();
+
+    let mut patched = JarArchive::read_from_path(clean_named_minecraft)
+        .wrap_err_with(|| format!("Failed to read {}", clean_named_minecraft.display()))?;
+    let userdev = JarArchive::read_from_path(userdev_jar)
+        .wrap_err_with(|| format!("Failed to read {}", userdev_jar.display()))?;
+    let universal = JarArchive::read_from_path(forge_universal_jar)
+        .wrap_err_with(|| format!("Failed to read {}", forge_universal_jar.display()))?;
+
+    let lzma_bytes = userdev
+        .entries
+        .iter()
+        .find(|entry| entry.name == "joined.lzma")
+        .map(|entry| entry.bytes.as_slice())
+        .ok_or_else(|| eyre::eyre!("Missing joined.lzma in {}", userdev_jar.display()))?;
+    let bundle = BinPatchBundle::parse_lzma(lzma_bytes)
+        .wrap_err("Failed to parse Forge joined.lzma binary patches")?;
+    let patched_count = bundle
+        .apply_to_archive(&mut patched, BinPatchBase::Joined)
+        .wrap_err("Failed to apply Forge joined.lzma binary patches")?;
+
+    let mut merged_map: BTreeMap<String, Vec<u8>> = BTreeMap::new();
+    for source in [&patched, &universal] {
+        for entry in &source.entries {
+            merged_map
+                .entry(entry.name.clone())
+                .or_insert_with(|| entry.bytes.clone());
+        }
+    }
+    let mut merged = JarArchive {
+        entries: merged_map
+            .into_iter()
+            .map(|(name, bytes)| JarEntry { name, bytes })
+            .collect(),
+    };
+
+    let mut ats = AccessTransformerSet::new();
+    for entry in &userdev.entries {
+        if entry.name == "ats/accesstransformer.cfg" {
+            let text = String::from_utf8(entry.bytes.clone())
+                .wrap_err("Forge userdev ats/accesstransformer.cfg is not valid UTF-8")?;
+            ats.load_str(&text, &entry.name)?;
+        }
+    }
+    let project_at_text = fs::read_to_string(project_at)
+        .wrap_err_with(|| format!("Failed to read project AT {}", project_at.display()))?;
+    ats.load_str(&project_at_text, "project-accesstransformer.cfg")?;
+    // Ensure MultilineTextField$StringView is widened in both the inner class and outer InnerClasses.
+    ats.load_str(
+        "public net.minecraft.client.gui.components.MultilineTextField$StringView\n",
+        "multiline-string-view-at",
+    )?;
+    let transformed_count = ats
+        .transform_archive(&mut merged)
+        .wrap_err("Failed to apply AccessTransformers to Forge dev-compile archive")?;
+
+    let mapping_text = fs::read_to_string(srg_to_official)
+        .wrap_err_with(|| format!("Failed to read {}", srg_to_official.display()))?;
+    let mapping = MappingFile::parse_tsrg(&mapping_text)
+        .wrap_err("Failed to parse srg_to_official.tsrg for Forge dev-compile remap")?;
+    let mut hierarchy = ClassHierarchy::new();
+    hierarchy
+        .add_archive(&merged)
+        .wrap_err("Failed to index Forge dev-compile class hierarchy")?;
+    let remapper = BytecodeRemapper::new(
+        &mapping,
+        &hierarchy,
+        RemapperOptions {
+            fix_source_file: false,
+            fix_records: true,
+            strip_signatures: false,
+            srg_member_constants: None,
+        },
+    );
+    let output_archive = remapper
+        .remap_archive(&merged)
+        .wrap_err("Failed to remap Forge dev-compile classes from SRG to official")?;
+    output_archive
+        .write_to_path(output, Compression::fast())
+        .wrap_err_with(|| format!("Failed to write {}", output.display()))?;
+    info!(
+        target: ENGINE_TRACE_TARGET,
+        patched_count,
+        transformed_count,
+        entries = output_archive.entries.len(),
+        output = %output.display(),
+        "Produced Forge dev-compile JAR via fused Rust bytecode pipeline"
+    );
+    Ok(())
+}
+
+fn extract_server_jar_in_memory(server_bundle: &Path, extract_server: &Path) -> eyre::Result<()> {
+    let _span = info_span!(
+        target: ENGINE_TRACE_TARGET,
+        "mcp_rust_bundler_extract",
+        input = %server_bundle.display(),
+        output = %extract_server.display(),
+    )
+    .entered();
+    let bundle_bytes = fs::read(server_bundle)
+        .wrap_err_with(|| format!("Failed to read {}", server_bundle.display()))?;
+    let extracted = extract_bundler_primary_jar(&bundle_bytes).wrap_err_with(|| {
+        format!(
+            "Failed to extract server JAR from bundler {}",
+            server_bundle.display()
+        )
+    })?;
+    if let Some(parent) = extract_server.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    let server_bytes = extracted.unwrap_or(bundle_bytes);
+    fs::write(extract_server, server_bytes)
+        .wrap_err_with(|| format!("Failed to write {}", extract_server.display()))
+}
+
+fn merge_mcp_class_mappings_in_memory(
+    joined_tsrg: &Path,
+    client_mappings: &Path,
+    merged_mappings: &Path,
+) -> eyre::Result<()> {
+    let _span = info_span!(
+        target: ENGINE_TRACE_TARGET,
+        "mcp_rust_merge_mappings",
+        output = %merged_mappings.display(),
+    )
+    .entered();
+    let left_text = fs::read_to_string(joined_tsrg)
+        .wrap_err_with(|| format!("Failed to read {}", joined_tsrg.display()))?;
+    let right_text = fs::read_to_string(client_mappings)
+        .wrap_err_with(|| format!("Failed to read {}", client_mappings.display()))?;
+    let left =
+        MappingFile::parse_tsrg(&left_text).wrap_err("Failed to parse MCPConfig joined.tsrg")?;
+    let right = MappingFile::parse_proguard(&right_text)
+        .wrap_err("Failed to parse Mojang client.txt mappings")?
+        .reverse();
+    let merged = left.merge_installer_tools(&right, MappingMergeOptions::classes_only());
+    if let Some(parent) = merged_mappings.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    fs::write(merged_mappings, merged.write_tsrg2())
+        .wrap_err_with(|| format!("Failed to write {}", merged_mappings.display()))
 }

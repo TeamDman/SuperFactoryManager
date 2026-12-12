@@ -8,14 +8,13 @@ use tempfile::TempPath;
 use zip::ZipArchive;
 
 /// A sibling of the final cache entry, owned until its producer succeeds.
-pub(in crate::jar_build::engine) struct PendingDependencyJar<'a> {
-    pub(in crate::jar_build::engine) destination: &'a Path,
+pub(in crate::jar_build::engine) struct PendingDependencyJar {
     temporary: TempPath,
 }
 
-impl<'a> PendingDependencyJar<'a> {
+impl PendingDependencyJar {
     pub(in crate::jar_build::engine) fn produce(
-        destination: &'a Path,
+        destination: &Path,
         cancel: &CancellationToken,
         write: impl FnOnce(&Self) -> eyre::Result<()>,
     ) -> eyre::Result<()> {
@@ -29,10 +28,7 @@ impl<'a> PendingDependencyJar<'a> {
             .suffix(".jar")
             .tempfile_in(parent)?
             .into_temp_path();
-        let pending = Self {
-            destination,
-            temporary,
-        };
+        let pending = Self { temporary };
         write(&pending)?;
         cancel.bail_if_cancelled()?;
         verify_complete_dependency_jar(pending.path())?;

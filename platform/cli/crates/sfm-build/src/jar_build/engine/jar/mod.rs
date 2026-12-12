@@ -12,12 +12,14 @@ mod named_source_output_report;
 mod named_sources;
 #[cfg(all(test, target_os = "linux"))]
 mod named_sources_tests;
+#[cfg(target_os = "linux")]
 mod owned_dependency_remap_output;
 mod project_package_input_paths;
 mod retained_special_source_scratch;
 mod reviewed_special_source_file;
 mod reviewed_special_source_recipe;
 mod special_source_launch_receipt;
+#[cfg(target_os = "linux")]
 mod special_source_output;
 mod specialsource_launch;
 
@@ -56,11 +58,13 @@ pub use named_source_output_report::NamedSourceOutputReport;
 pub use named_sources::invoke_named_source_outputs;
 pub use named_sources::preflight_named_source_output_target;
 pub use named_sources::validate_named_source_output_project;
+#[cfg(target_os = "linux")]
 pub(super) use owned_dependency_remap_output::OwnedDependencyRemapOutput;
 pub(super) use project_package_input_paths::ProjectPackageInputPaths;
 pub(super) use project_package_input_paths::project_package_input_paths;
 pub(super) use retained_special_source_scratch::RetainedSpecialSourceScratch;
 pub(super) use reviewed_special_source_file::ReviewedSpecialSourceFile;
+#[cfg(target_os = "linux")]
 pub(super) use special_source_output::SpecialSourceOutput;
 #[cfg(test)]
 pub(super) use specialsource_launch::SPECIALSOURCE_LAUNCH_CWD_LIMIT;
@@ -70,5 +74,6 @@ pub(super) use specialsource_launch::create_specialsource_diagnostic_directory;
 pub(super) use specialsource_launch::refuse_specialsource_jvm_overrides;
 #[cfg(test)]
 pub(super) use specialsource_launch::require_specialsource_normal_absolute_path;
+#[cfg(any(test, target_os = "linux"))]
 pub(super) use specialsource_launch::specialsource_dependency_arguments;
 pub(super) use specialsource_launch::specialsource_path_utf16_units;

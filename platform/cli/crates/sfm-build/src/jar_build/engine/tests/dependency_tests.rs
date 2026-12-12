@@ -63,7 +63,7 @@ fn legacy_dependency_remap_publishes_only_complete_successful_outputs() -> eyre:
     let dir = tempfile::tempdir()?;
     let destination = dir.path().join("remapped.jar");
     let token = CancellationToken::new();
-    let partial = |pending: &PendingDependencyJar<'_>| -> eyre::Result<()> {
+    let partial = |pending: &PendingDependencyJar| -> eyre::Result<()> {
         fs::write(pending.path(), b"PK partial")?;
         assert!(!destination.exists());
         Ok(())
@@ -76,7 +76,7 @@ fn legacy_dependency_remap_publishes_only_complete_successful_outputs() -> eyre:
     assert!(PendingDependencyJar::produce(&destination, &token, partial).is_err());
     assert_eq!(fs::read_dir(dir.path())?.count(), 0);
 
-    let write_valid = |pending: &PendingDependencyJar<'_>| -> eyre::Result<()> {
+    let write_valid = |pending: &PendingDependencyJar| -> eyre::Result<()> {
         let mut zip = zip::ZipWriter::new(fs::File::create(pending.path())?);
         zip.start_file("example.class", SimpleFileOptions::default())?;
         zip.write_all(b"example")?;

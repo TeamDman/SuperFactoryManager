@@ -15,6 +15,7 @@ pub(super) use compile::requires_forge_dependency_deobf;
 pub(super) use compile::stage_optional_resource_source_set;
 pub(super) use compile::verified_java_cache_matches;
 pub(super) use compile::write_project_java_cache;
+#[cfg(any(test, target_os = "linux"))]
 pub(super) use dependency::PendingDependencyJar;
 pub(super) use dependency::copied_neogradle_dependency_output_path;
 pub(super) use dependency::execute_dependency_deobf;
@@ -24,6 +25,7 @@ pub(super) use dependency::parse_unique_srg_member_mappings;
 pub(super) use dependency::read_unique_srg_member_mappings;
 pub(super) use dependency::remapped_dependency_output_path;
 pub(super) use dependency::resolved_artifact_hash;
+#[cfg(target_os = "linux")]
 pub(super) use dependency::rewrite_srg_member_constants_in_jar;
 pub(super) use dependency::specialsource_dependency_output_path;
 #[cfg(test)]

@@ -3,6 +3,7 @@ mod loader_jars;
 mod runtime_manifest;
 mod split_minecraft_jar;
 
+#[cfg(target_os = "linux")]
 pub(in crate::jar_build::engine) use client_extra_jar::is_signature_file;
 pub(in crate::jar_build::engine) use client_extra_jar::write_client_extra_jar;
 pub(in crate::jar_build::engine) use loader_jars::write_run_forge_dev_jar;

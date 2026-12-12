@@ -572,8 +572,7 @@ fn real_forge_1_19_2_reobf_matches_specialsource_symbolically() -> Result<()> {
     }
 
     let mut hierarchy = ClassHierarchy::new();
-    hierarchy.add_archive(&dev_archive)?;
-    hierarchy.add_jar_paths(&[dev_compile_path.as_path()])?;
+    hierarchy.resolve_from_jar_paths_for_archive(&dev_archive, &[dev_compile_path.as_path()])?;
 
     let remapper = BytecodeRemapper::new(&mapping, &hierarchy, RemapperOptions::default());
     let actual_archive = remapper.remap_archive(&dev_archive)?;

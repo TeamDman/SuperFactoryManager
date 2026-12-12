@@ -23,10 +23,12 @@ use crate::jar_build::engine::NamedPackageHeldFile;
 use crate::jar_build::engine::NamedPackageLaunchReceipt;
 use crate::jar_build::engine::NodeOutputState;
 use crate::jar_build::engine::NodeState;
+#[cfg(target_os = "linux")]
 use crate::jar_build::engine::OwnedDependencyRemapOutput;
 use crate::jar_build::engine::ProjectPackageInputPaths;
 use crate::jar_build::engine::RetainedSpecialSourceScratch;
 use crate::jar_build::engine::ReviewedSpecialSourceFile;
+#[cfg(target_os = "linux")]
 use crate::jar_build::engine::SpecialSourceOutput;
 use crate::jar_build::engine::acquire_artifact_path_read_lock_cancellable;
 use crate::jar_build::engine::canonicalize_lenient;
@@ -65,6 +67,7 @@ use crate::jar_build::engine::resolve::Resolver;
 use crate::jar_build::engine::resolve_antlr_classpath;
 use crate::jar_build::engine::resolve_project_compile_classpath;
 use crate::jar_build::engine::selected_project_jar_output;
+#[cfg(target_os = "linux")]
 use crate::jar_build::engine::specialsource_dependency_arguments;
 use crate::jar_build::engine::specialsource_dependency_output_path;
 use crate::jar_build::engine::specialsource_path_utf16_units;
@@ -1301,6 +1304,7 @@ impl ExecutionContext<'_> {
     }
 }
 
+#[cfg(target_os = "linux")]
 impl ExecutionContext<'_> {
     pub(in crate::jar_build::engine) fn run_dependency_specialsource(
         &self,
@@ -1338,7 +1342,7 @@ impl ExecutionContext<'_> {
     ) -> eyre::Result<()> {
         let (output, _recipe_output) = match destination {
             SpecialSourceOutput::Direct(path) => (path, path),
-            SpecialSourceOutput::Pending(pending) => (pending.path(), pending.destination),
+            SpecialSourceOutput::Pending(pending) => (pending.path(), pending.path()),
         };
         let _ = (mapping_hash, coordinate);
         if let Some(owned) = owned {

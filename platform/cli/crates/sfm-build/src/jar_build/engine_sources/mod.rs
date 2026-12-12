@@ -21,7 +21,6 @@ pub(super) use catalog_source_output::publish_catalog_platform_source;
 pub(super) use catalog_source_output::publish_checked_catalog_source_archive;
 pub(super) use catalog_source_output::write_source_outputs;
 pub(super) use class_file::parse_class_constant_pool;
-pub(super) use class_file::patch_inner_class_access_in_jar;
 pub(super) use class_file::read_u16;
 pub(super) use class_file::read_u32;
 pub(super) use class_file::skip_class_members;
@@ -55,6 +54,7 @@ pub(super) use minecraft_libraries::minecraft_library_jars_from_version_json;
 pub(super) use minecraft_libraries::resolve_current_minecraft_libraries;
 pub(super) use minecraft_libraries::write_minecraft_libraries_cfg;
 pub(super) use mojang_class_mapping::MojangClassMapping;
+#[cfg(target_os = "linux")]
 pub(super) use runtime_jars::is_signature_file;
 pub(super) use runtime_jars::neoforge_requires_split_runtime;
 #[cfg(test)]

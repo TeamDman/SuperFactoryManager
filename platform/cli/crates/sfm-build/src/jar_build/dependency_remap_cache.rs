@@ -11,14 +11,14 @@ use super::forge_preparation_cache;
 use super::forge_preparation_cache::DependencyRemapArtifactInputs;
 use super::forge_preparation_cache::HeldDependencyRemapJar;
 use super::forge_preparation_cache::managed_remap_receipt::MissingSeal;
-use super::rewrite_srg_member_constants_in_jar;
 use crate::artifact_lock::ArtifactReadLock;
 use crate::cancellation::CancellationToken;
 use crate::jar_build::forge_cache_recipe::forge_slot;
 use crate::jar_build::nfrt_preparation_phase::NfrtPreparationPhase;
 use attempt::DependencyRemapAttempt;
+use eyre::Context as _;
 use sfm_core::hash::ContentHash;
-use std::collections::BTreeMap;
+use std::fs;
 use std::path::Path;
 use std::path::PathBuf;
 
@@ -30,12 +30,11 @@ pub(super) struct SelectedDependencyRemapEntry {
 }
 
 #[tracing::instrument(level = "info", name = "execute_shared_dependency_remap", skip_all)]
-pub(super) fn execute<'a>(
+pub(super) fn execute(
     context: &ExecutionContext<'_>,
     shared_key: &str,
     producer: &DependencyDeobfProducer,
-    mapping: &Path,
-    members: impl FnOnce() -> &'a BTreeMap<String, String>,
+    remap_jar: &impl Fn(&Path, &Path) -> eyre::Result<()>,
     shared_check: &impl Fn() -> eyre::Result<()>,
     legacy: impl FnOnce() -> eyre::Result<()>,
 ) -> eyre::Result<Option<SelectedDependencyRemapEntry>> {
@@ -110,7 +109,7 @@ pub(super) fn execute<'a>(
     )?;
     check()?;
     NfrtPreparationPhase::run("dependency_remap.fresh", || {
-        produce(context, producer, mapping, members(), key, &attempt.outputs)
+        produce(context, producer, remap_jar, &attempt.outputs)
     })?;
     admitted.recheck(context)?;
     let (entry, current, direct) = finish(
@@ -522,27 +521,21 @@ fn decline(
 fn produce(
     context: &ExecutionContext<'_>,
     producer: &DependencyDeobfProducer,
-    mapping: &Path,
-    members: &BTreeMap<String, String>,
-    key: &str,
+    remap_jar: &impl Fn(&Path, &Path) -> eyre::Result<()>,
     outputs: &[(&str, PathBuf)],
 ) -> eyre::Result<()> {
     context.bail_if_cancelled()?;
-    let diagnostic = context
-        .plan
-        .cache_dir
-        .join("dependencies/remap-work")
-        .join(key);
-    context.run_dependency_specialsource(
-        &producer.artifact,
-        super::SpecialSourceOutput::Direct(&outputs[0].1),
-        mapping,
-        producer.mapping_hash(),
-        &producer.coordinate,
-        &diagnostic,
-    )?;
+    remap_jar(&producer.artifact.cache_path, &outputs[1].1)?;
     context.bail_if_cancelled()?;
-    rewrite_srg_member_constants_in_jar(&outputs[0].1, &outputs[1].1, members)?;
+    if let Some(parent) = outputs[0].1.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    fs::copy(&outputs[1].1, &outputs[0].1).wrap_err_with(|| {
+        format!(
+            "Failed to mirror remapped dependency JAR to {}",
+            outputs[0].1.display()
+        )
+    })?;
     eyre::ensure!(
         outputs.iter().all(|(_, path)| path.is_file()),
         "Incomplete fresh dependency remap"

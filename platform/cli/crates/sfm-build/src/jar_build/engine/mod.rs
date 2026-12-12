@@ -223,6 +223,7 @@ use engine_execute::required_main_class_output;
 use engine_execute::requires_forge_dependency_deobf;
 use engine_execute::reset_cache_directory;
 use engine_execute::resolved_artifact_hash;
+#[cfg(target_os = "linux")]
 use engine_execute::rewrite_srg_member_constants_in_jar;
 pub(super) use engine_execute::should_package_project_entry;
 use engine_execute::specialsource_dependency_output_path;
@@ -442,6 +443,7 @@ use engine_sources::dedup_paths_preserve_order;
 use engine_sources::escape_argfile_arg;
 use engine_sources::extract_zip_entry_to_path;
 use engine_sources::inject_mcp_sources;
+#[cfg(target_os = "linux")]
 use engine_sources::is_signature_file;
 use engine_sources::join_classpath;
 use engine_sources::merge_zip_archives;
@@ -449,7 +451,6 @@ use engine_sources::merge_zip_archives;
 use engine_sources::minecraft_library_jars_from_version_json;
 use engine_sources::neoforge_requires_split_runtime;
 use engine_sources::no_ap_javac_arguments;
-use engine_sources::patch_inner_class_access_in_jar;
 use engine_sources::project_main_java_source_roots;
 use engine_sources::read_main_class;
 #[cfg(test)]
@@ -495,6 +496,7 @@ use jar::NamedPackageLaunchReceipt;
 pub(crate) use jar::NamedSourceOrigin;
 pub use jar::NamedSourceOutputReport;
 #[cfg(any(not(target_os = "linux"), target_os = "linux"))]
+#[cfg(target_os = "linux")]
 use jar::OwnedDependencyRemapOutput;
 use jar::ProjectPackageInputPaths;
 use jar::RetainedSpecialSourceScratch;
@@ -503,6 +505,7 @@ use jar::ReviewedSpecialSourceFile;
 use jar::SPECIALSOURCE_LAUNCH_CWD_LIMIT;
 use jar::SPECIALSOURCE_REVIEWED_COORDINATE;
 use jar::SPECIALSOURCE_REVIEWED_MAIN;
+#[cfg(target_os = "linux")]
 use jar::SpecialSourceOutput;
 use jar::capture_named_mixin_hash;
 use jar::capture_named_package_hash;
@@ -530,6 +533,7 @@ use jar::require_named_package_writer_absent;
 #[cfg(test)]
 use jar::require_specialsource_normal_absolute_path;
 use jar::selected_project_jar_output;
+#[cfg(any(test, target_os = "linux"))]
 use jar::specialsource_dependency_arguments;
 use jar::specialsource_path_utf16_units;
 use jar::validate_named_native_build_target;

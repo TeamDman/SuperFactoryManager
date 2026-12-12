@@ -1,14 +1,19 @@
 use crate::ByteCursor;
+use crate::ConstantEntry;
 use crate::ConstantPool;
 use crate::JarArchive;
 use eyre::Context as _;
 use eyre::Result;
+use rayon::prelude::IntoParallelIterator as _;
 use rayon::prelude::IntoParallelRefIterator as _;
 use rayon::prelude::ParallelIterator as _;
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 use std::collections::VecDeque;
+use std::fs::File;
+use std::io::Read as _;
 use std::path::Path;
+use zip::ZipArchive;
 
 const CLASS_MAGIC: u32 = 0xCAFE_BABE;
 const ACC_INTERFACE: u16 = 0x0200;
@@ -20,6 +25,8 @@ struct ScannedClass {
     fields: BTreeSet<String>,
     methods: BTreeMap<(String, String), u16>,
 }
+
+type ScannedClassWithRefs = (ScannedClass, Vec<String>);
 
 /// Fast in-memory JVM class inheritance and member-declaration index, built via header-only
 /// scanning (skipping `Code` bodies and all attribute payloads in O(1) cursor skips).
@@ -67,7 +74,7 @@ impl ClassHierarchy {
         Ok(())
     }
 
-    /// Reads and scans all `.class` entries across `jar_paths` in parallel.
+    /// Reads and scans only `.class` entries across `jar_paths` in parallel (skipping assets/resources).
     ///
     /// # Errors
     /// Returns an error if an existing JAR cannot be read or contains malformed class headers.
@@ -75,22 +82,105 @@ impl ClassHierarchy {
         let per_jar: Vec<Result<Vec<ScannedClass>>> = jar_paths
             .par_iter()
             .filter(|path| path.is_file())
-            .map(|path| {
-                let archive = JarArchive::read_from_path(path)?;
-                let mut rows = Vec::new();
-                for entry in &archive.entries {
-                    if has_class_extension(&entry.name)
-                        && let Some(row) = scan_class(&entry.bytes)?
-                    {
-                        rows.push(row);
-                    }
-                }
-                Ok(rows)
-            })
+            .map(|path| scan_jar_classes(path))
             .collect();
         for rows in per_jar {
             for cls in rows? {
                 self.merge_scanned(cls);
+            }
+        }
+        Ok(())
+    }
+
+    /// Indexes `archive` and lazily resolves only classes referenced by `archive` (plus their
+    /// transitive superclasses/interfaces) from `jar_paths` using ZIP central directories.
+    ///
+    /// Avoids decompressing unreferenced library/mod classes and non-`.class` resources across
+    /// large 200-JAR classpaths while staying 100% inheritance-complete for remapping `archive`.
+    ///
+    /// # Errors
+    /// Returns an error if any referenced JAR or class header cannot be read or parsed.
+    pub fn resolve_from_jar_paths_for_archive(
+        &mut self,
+        archive: &JarArchive,
+        jar_paths: &[&Path],
+    ) -> Result<()> {
+        let scanned_with_refs: Vec<Result<Option<ScannedClassWithRefs>>> = archive
+            .entries
+            .par_iter()
+            .filter(|entry| has_class_extension(&entry.name))
+            .map(|entry| scan_class_with_refs(&entry.bytes))
+            .collect();
+
+        let mut pending: BTreeSet<String> = BTreeSet::new();
+        for item in scanned_with_refs {
+            if let Some((cls, refs)) = item? {
+                for parent in &cls.parents {
+                    pending.insert(parent.clone());
+                }
+                for referenced in refs {
+                    pending.insert(referenced);
+                }
+                self.merge_scanned(cls);
+            }
+        }
+
+        let existing_jars: Vec<&Path> = jar_paths
+            .iter()
+            .copied()
+            .filter(|path| path.is_file())
+            .collect();
+        if existing_jars.is_empty() || pending.is_empty() {
+            return Ok(());
+        }
+
+        // Index only ZIP central directories across all classpath JARs in parallel (0 bytes decompressed).
+        let dir_entries: Vec<Result<Vec<(String, usize)>>> = existing_jars
+            .par_iter()
+            .map(|path| index_jar_class_entries(path))
+            .collect();
+        let mut class_index: BTreeMap<String, (usize, usize)> = BTreeMap::new();
+        for (jar_idx, entries) in dir_entries.into_iter().enumerate() {
+            for (internal_name, entry_idx) in entries? {
+                class_index
+                    .entry(internal_name)
+                    .or_insert((jar_idx, entry_idx));
+            }
+        }
+
+        let mut attempted: BTreeSet<String> = self.parents.keys().cloned().collect();
+        let mut frontier: Vec<String> = pending
+            .into_iter()
+            .filter(|name| attempted.insert(name.clone()))
+            .collect();
+
+        while !frontier.is_empty() {
+            let mut by_jar: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
+            for name in frontier.drain(..) {
+                if let Some(&(jar_idx, entry_idx)) = class_index.get(&name) {
+                    by_jar.entry(jar_idx).or_default().push(entry_idx);
+                }
+            }
+            if by_jar.is_empty() {
+                break;
+            }
+
+            let wave: Vec<Result<Vec<ScannedClass>>> = by_jar
+                .into_par_iter()
+                .map(|(jar_idx, entry_indices)| {
+                    scan_selected_jar_entries(existing_jars[jar_idx], &entry_indices)
+                })
+                .collect();
+
+            for rows in wave {
+                for cls in rows? {
+                    for parent in &cls.parents {
+                        if attempted.insert(parent.clone()) {
+                            frontier.push(parent.clone());
+                        }
+                    }
+                    self.merge_scanned(cls);
+                }
             }
         }
         Ok(())
@@ -186,7 +276,71 @@ impl ClassHierarchy {
     }
 }
 
+fn index_jar_class_entries(path: &Path) -> Result<Vec<(String, usize)>> {
+    let file = File::open(path).wrap_err_with(|| format!("Failed to open {}", path.display()))?;
+    let archive =
+        ZipArchive::new(file).wrap_err_with(|| format!("Failed to read ZIP {}", path.display()))?;
+    let mut entries = Vec::new();
+    for idx in 0..archive.len() {
+        if let Some(name) = archive.name_for_index(idx)
+            && has_class_extension(name)
+        {
+            let normalized = name.replace('\\', "/");
+            if let Some(internal) = normalized.strip_suffix(".class") {
+                entries.push((internal.to_owned(), idx));
+            }
+        }
+    }
+    Ok(entries)
+}
+
+fn scan_selected_jar_entries(path: &Path, entry_indices: &[usize]) -> Result<Vec<ScannedClass>> {
+    let file = File::open(path).wrap_err_with(|| format!("Failed to open {}", path.display()))?;
+    let mut archive =
+        ZipArchive::new(file).wrap_err_with(|| format!("Failed to read ZIP {}", path.display()))?;
+    let mut rows = Vec::with_capacity(entry_indices.len());
+    let mut buf = Vec::with_capacity(8192);
+    for &idx in entry_indices {
+        buf.clear();
+        let mut entry = archive.by_index(idx)?;
+        let _ = entry.read_to_end(&mut buf)?;
+        if let Some(cls) = scan_class(&buf)? {
+            rows.push(cls);
+        }
+    }
+    Ok(rows)
+}
+
+fn scan_jar_classes(path: &Path) -> Result<Vec<ScannedClass>> {
+    let file = File::open(path).wrap_err_with(|| format!("Failed to open {}", path.display()))?;
+    let mut archive =
+        ZipArchive::new(file).wrap_err_with(|| format!("Failed to read ZIP {}", path.display()))?;
+    let mut rows = Vec::new();
+    let mut buf = Vec::with_capacity(8192);
+    for idx in 0..archive.len() {
+        let is_class = archive.name_for_index(idx).is_some_and(has_class_extension);
+        if !is_class {
+            continue;
+        }
+        buf.clear();
+        let mut entry = archive.by_index(idx)?;
+        let _ = entry.read_to_end(&mut buf)?;
+        if let Some(cls) = scan_class(&buf)? {
+            rows.push(cls);
+        }
+    }
+    Ok(rows)
+}
+
 fn scan_class(bytes: &[u8]) -> Result<Option<ScannedClass>> {
+    Ok(scan_class_inner(bytes, false)?.map(|(cls, _)| cls))
+}
+
+fn scan_class_with_refs(bytes: &[u8]) -> Result<Option<ScannedClassWithRefs>> {
+    scan_class_inner(bytes, true)
+}
+
+fn scan_class_inner(bytes: &[u8], collect_refs: bool) -> Result<Option<ScannedClassWithRefs>> {
     if bytes.len() < 10 {
         return Ok(None);
     }
@@ -242,13 +396,57 @@ fn scan_class(bytes: &[u8]) -> Result<Option<ScannedClass>> {
         skip_attributes(&mut cursor)?;
     }
 
-    Ok(Some(ScannedClass {
-        name: this_name.to_owned(),
-        is_interface: (access_flags & ACC_INTERFACE) != 0,
-        parents,
-        fields,
-        methods,
-    }))
+    let mut refs = Vec::new();
+    if collect_refs {
+        for entry in pool.entries().iter().skip(1) {
+            match entry {
+                ConstantEntry::Class { name_index } => {
+                    if let Some(raw) = pool.utf8_str(*name_index) {
+                        extract_internal_name_from_class_entry(raw, &mut refs);
+                    }
+                }
+                ConstantEntry::InvokeDynamic {
+                    name_and_type_index,
+                    ..
+                } => {
+                    if let Some((_, desc)) = pool.name_and_type(*name_and_type_index)
+                        && let Some((_, ret)) = desc.rsplit_once(')')
+                        && let Some(owner) = ret
+                            .strip_prefix('L')
+                            .and_then(|rest| rest.strip_suffix(';'))
+                    {
+                        refs.push(owner.to_owned());
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+
+    Ok(Some((
+        ScannedClass {
+            name: this_name.to_owned(),
+            is_interface: (access_flags & ACC_INTERFACE) != 0,
+            parents,
+            fields,
+            methods,
+        },
+        refs,
+    )))
+}
+
+fn extract_internal_name_from_class_entry(raw: &str, out: &mut Vec<String>) {
+    if raw.starts_with('[') {
+        let trimmed = raw.trim_start_matches('[');
+        if let Some(inner) = trimmed
+            .strip_prefix('L')
+            .and_then(|rest| rest.strip_suffix(';'))
+        {
+            out.push(inner.to_owned());
+        }
+    } else {
+        out.push(raw.to_owned());
+    }
 }
 
 fn skip_attributes(cursor: &mut ByteCursor<'_>) -> Result<()> {

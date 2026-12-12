@@ -125,6 +125,7 @@ pub(crate) fn specialsource_path_utf16_units(path: &Path) -> eyre::Result<usize>
         .count())
 }
 
+#[cfg(any(test, target_os = "linux"))]
 pub(crate) fn specialsource_dependency_arguments(
     input: &Path,
     output: &Path,
