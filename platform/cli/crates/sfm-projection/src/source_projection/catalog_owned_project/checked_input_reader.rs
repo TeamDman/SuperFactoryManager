@@ -10,6 +10,8 @@ use eyre::Result;
 use eyre::WrapErr;
 use eyre::ensure;
 use rayon::prelude::*;
+#[cfg(windows)]
+use std::collections::HashSet;
 use std::fs;
 use std::io::Read as _;
 #[cfg(windows)]
@@ -63,12 +65,14 @@ impl CheckedInputReader {
             "Verifying fresh catalog file bytes with bounded workers"
         );
         let mut total = 0_u64;
+        #[cfg(windows)]
+        let mut leased_parents: HashSet<&str> = HashSet::new();
         for batch in inputs.chunks(RECHECK_BATCH_FILES) {
             let read_and_compare = |path: Result<PathBuf>, relative: &str, expected: &[u8]| {
                 let actual = read_prepared_catalog_input(&path?, relative, MAX_CORE_FILE_BYTES)?;
                 ensure!(actual.as_slice() == expected, "{mismatch}: {relative}");
-                // Drop each bounded buffer on its worker; at most four
-                // file buffers coexist, rather than a whole batch of them.
+                // Drop each bounded buffer on its worker; at most one
+                // batch of bounded buffers coexists at a time.
                 Ok(actual.len())
             };
             // Parent-held leases survive all batches and the caller's final
@@ -77,7 +81,14 @@ impl CheckedInputReader {
             let results = {
                 let prepared = batch
                     .iter()
-                    .map(|(relative, _)| self.prepare_path(root, relative))
+                    .map(|(relative, _)| {
+                        let parent = relative.rsplit_once('/').map_or("", |(dir, _)| dir);
+                        if leased_parents.insert(parent) {
+                            self.prepare_path(root, relative)
+                        } else {
+                            Ok(root.join(relative))
+                        }
+                    })
                     .collect::<Vec<_>>();
                 pool.install(|| {
                     prepared

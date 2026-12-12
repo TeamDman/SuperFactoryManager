@@ -14,14 +14,16 @@ use super::ensure_owned_directory;
 use super::open_read;
 use super::relative_spelling;
 use super::relative_string;
+#[cfg(test)]
 use super::write_new;
+use super::write_new_in_verified_dir;
 use crate::cancellation::CancellationToken;
-use crate::file_identity::file_identity;
 use crate::source_projection::checked_path::is_reparse;
 use crate::source_projection::core_input_leases::DirectoryLeases;
 use crate::source_projection::core_input_leases::MAX_DIRECTORY_LEASES;
 use eyre::Result;
 use eyre::ensure;
+use rayon::prelude::*;
 use std::collections::BTreeSet;
 use std::fs;
 use std::fs::File;
@@ -218,16 +220,29 @@ impl SnapshotSourceCapture {
             ensure_owned_directory(&receipt.snapshot_dir, &receipt.snapshot_dir.join(&selected))?;
             add_parents(&mut receipt.directories, &selected);
         }
-        for relative in &self.files {
-            cancellation.bail_if_cancelled()?;
-            let path = self.ancestry.prepare(&self.project, relative)?;
-            let (file, raw) = Self::read_source(&path, cancellation)?;
+        let project = &self.project;
+        let snapshot_dir = &receipt.snapshot_dir;
+        // All parent directories in `self.directories` are already leased on
+        // `self.ancestry` and created/verified under `snapshot_dir`.
+        let results: Vec<Result<(File, String, String, usize)>> = self
+            .files
+            .par_iter()
+            .map(|relative| {
+                cancellation.bail_if_cancelled()?;
+                let path = project.join(relative);
+                let (file, raw) = Self::read_source(&path, cancellation)?;
+                let hash = digest(&raw);
+                let byte_len = raw.len();
+                let selected = format!("project/{relative}");
+                write_new_in_verified_dir(&snapshot_dir.join(&selected), &raw)?;
+                Ok((file, selected, hash, byte_len))
+            })
+            .collect();
+        for item in results {
+            let (file, selected, hash, byte_len) = item?;
             #[cfg(test)]
             Self::record_payload_read(&mut self.payload_reads);
-            let hash = digest(&raw);
-            add_bytes(total, raw.len())?;
-            let selected = format!("project/{relative}");
-            write_new(&receipt.snapshot_dir.join(&selected), &raw)?;
+            add_bytes(total, byte_len)?;
             receipt.files.insert(selected, hash);
             self.held_files.push(file);
             ensure!(
@@ -259,14 +274,25 @@ impl SnapshotSourceCapture {
         if !self.matches_names(receipt) {
             return Ok(false);
         }
-        for relative in &self.files {
-            cancellation.bail_if_cancelled()?;
-            let path = self.ancestry.prepare(&self.project, relative)?;
-            let (file, raw) = Self::read_source(&path, cancellation)?;
+        let project = &self.project;
+        let results: Vec<Result<(File, bool)>> = self
+            .files
+            .par_iter()
+            .map(|relative| {
+                cancellation.bail_if_cancelled()?;
+                let path = project.join(relative);
+                let (file, raw) = Self::read_source(&path, cancellation)?;
+                let matches =
+                    receipt.files.get(&format!("project/{relative}")) == Some(&digest(&raw));
+                Ok((file, matches))
+            })
+            .collect();
+        for item in results {
+            let (file, matches) = item?;
             self.held_files.push(file);
             #[cfg(test)]
             Self::record_payload_read(&mut self.payload_reads);
-            if receipt.files.get(&format!("project/{relative}")) != Some(&digest(&raw)) {
+            if !matches {
                 return Ok(false);
             }
         }
@@ -297,21 +323,31 @@ impl SnapshotSourceCapture {
         if !self.matches_names(receipt) {
             return Ok(false);
         }
-        for relative in &self.files {
-            if !selected
-                .iter()
-                .any(|root| relative.starts_with(&format!("{root}/")))
-            {
-                continue;
-            }
-            cancellation.bail_if_cancelled()?;
-            let path = self.ancestry.prepare(&self.project, relative)?;
-            let (file, raw) = Self::read_source(&path, cancellation)?;
-            ensure!(
-                receipt.files.get(&format!("project/{relative}")) == Some(&digest(&raw)),
-                "shared runtime snapshot input changed: {relative}"
-            );
-            self.held_files.push(file);
+        let project = &self.project;
+        let matching: Vec<&String> = self
+            .files
+            .iter()
+            .filter(|relative| {
+                selected
+                    .iter()
+                    .any(|root| relative.starts_with(&format!("{root}/")))
+            })
+            .collect();
+        let results: Vec<Result<File>> = matching
+            .par_iter()
+            .map(|relative| {
+                cancellation.bail_if_cancelled()?;
+                let path = project.join(relative);
+                let (file, raw) = Self::read_source(&path, cancellation)?;
+                ensure!(
+                    receipt.files.get(&format!("project/{relative}")) == Some(&digest(&raw)),
+                    "shared runtime snapshot input changed: {relative}"
+                );
+                Ok(file)
+            })
+            .collect();
+        for item in results {
+            self.held_files.push(item?);
         }
         Ok(true)
     }
@@ -331,8 +367,7 @@ impl SnapshotSourceCapture {
             before.len() <= MAX_FILE_BYTES,
             "snapshot input exceeds byte limit"
         );
-        let identity = file_identity(&file)?;
-        let mut raw = Vec::new();
+        let mut raw = Vec::with_capacity(usize::try_from(before.len()).unwrap_or(0));
         (&mut file).take(MAX_FILE_BYTES + 1).read_to_end(&mut raw)?;
         cancellation.bail_if_cancelled()?;
         let after = file.metadata()?;
@@ -345,10 +380,6 @@ impl SnapshotSourceCapture {
                 && u64::try_from(raw.len())? == before.len()
                 && after.modified()? == before.modified()?,
             "snapshot input changed while reading"
-        );
-        ensure!(
-            file_identity(&file)? == identity && file_identity(&open_read(path)?)? == identity,
-            "snapshot input path was replaced while reading"
         );
         Ok((file, raw))
     }

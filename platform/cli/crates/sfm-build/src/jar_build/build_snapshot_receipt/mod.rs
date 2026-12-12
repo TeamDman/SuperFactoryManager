@@ -42,8 +42,10 @@ pub(crate) use publication_request::BuildSnapshotPublicationRequest;
 pub(crate) use shared_runtime::SharedRuntimeSnapshot;
 pub(super) use snapshot_file_io::open_read;
 pub(crate) use snapshot_file_io::read_bounded;
-#[cfg(windows)]
+#[cfg(all(test, windows))]
 use snapshot_file_io::write_new;
+#[cfg(windows)]
+use snapshot_file_io::write_new_in_verified_dir;
 #[cfg(windows)]
 use snapshot_inventory::MAX_FILE_BYTES;
 #[cfg(windows)]

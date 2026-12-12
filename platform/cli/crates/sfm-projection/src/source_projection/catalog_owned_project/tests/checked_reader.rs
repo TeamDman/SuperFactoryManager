@@ -3,6 +3,7 @@ use super::super::checked_input_reader::CheckedInputReader;
 use super::super::checked_input_reader::read_checked;
 use super::super::recheck_issue_declarations::recheck_issue_declarations;
 use crate::source_projection::catalog_owned_project::test_fixture::Fixture;
+use crate::source_projection::core_catalog::MAX_RECHECK_READ_THREADS;
 use crate::source_projection::core_catalog::new_recheck_read_pool;
 use crate::source_projection::preparation_progress::ProjectionPreparationPhase;
 use crate::source_projection::provenance::sha256;
@@ -66,7 +67,7 @@ fn parallel_rechecks_read_fresh_bytes_and_report_the_first_ordered_error() -> Re
     let pool = new_recheck_read_pool()?;
     reader.verify_expected(&pool, root, &expected, &mut phase, "changed")?;
     phase.complete();
-    assert!(pool.current_num_threads() <= 4);
+    assert!(pool.current_num_threads() <= MAX_RECHECK_READ_THREADS);
     #[cfg(windows)]
     assert!(fs::rename(root.join("nested"), root.join("moved")).is_err());
     for relative in ["nested/0099", "nested/0003"] {

@@ -1,5 +1,4 @@
 use super::build_cache_lock::acquire_build_cache_lock;
-use super::run_target_execution::publish_run_snapshot;
 use crate::branch_targets::WorktreeTarget;
 use crate::cancellation::CancellationToken;
 use crate::jar_build::BuildMode;
@@ -54,8 +53,5 @@ pub(in crate::jar_build::engine) fn execute_run_test_target(
         test_options,
         cancellation_token,
     )?;
-    if !options.build.execution.dry_run {
-        publish_run_snapshot(&plan, cancellation_token)?;
-    }
     Ok(plan)
 }

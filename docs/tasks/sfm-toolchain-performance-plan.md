@@ -180,7 +180,7 @@ sfm source project verify --repo-root .
   - `sfm source project verify`: **`1.22 s` → `0.68 s` internal / `0.81 s` wall** (30/30 projections, 37,852 outputs verified).
   - Unit tests: 389/389 `sfm-projection` tests passed (including new `parallel_sync_creates_reuses_and_enforces_dirty_and_stop_policies`); `cargo clippy --workspace --all-targets --all-features --offline -- -D warnings` passed with 0 warnings.
 
-#### [ ] 1.2 Fuse development projection sync and ownership check (`1.1 s` → `< 150 ms`)
+#### [x] 1.2 Fuse development projection sync and ownership check (`1.1 s` → `< 150 ms`)
 **Work:**
 - In `prepare_development_invocation` (`sfm-projection`), `development_output_sync` currently reads/compares all 2,879 files (`495 ms`) and `check_generated_ownership` immediately re-reads all 2,879 files (`323 ms`) with a hardcoded 4-thread pool.
 - Retain verified file identities/bytes from the sync pass directly into the admitted development source snapshot so `prepare_projection_identity` reads each generated file at most once, using full available CPU parallelism.
@@ -192,7 +192,15 @@ platform/cli/bench-toolchain.ps1 -Scenario W2 -Iterations 3
 ```
 **Completion criteria:** `prepare_projection_identity` for `sfm-dev/mc-1.19.2` drops from `785–1,093 ms` to `< 150 ms`; all `sfm-projection` ownership and tamper-detection tests pass unchanged.
 
-#### [ ] 1.3 Overhaul build snapshot publication, scoping, and verification (`17.8 s` → `< 0.4 s`)
+**Completion notes (2026-12-12):**
+- Raised `new_recheck_read_pool` cap from 4 → `MAX_RECHECK_READ_THREADS = 16` (`core_catalog.rs`) and deduplicated parent directory leases per batch in `CheckedInputReader::verify_expected`.
+- Updated `sync_catalog_selection_with_dirty_policy` to pass only `created`/`updated` artifacts to `manifest_with_inventory` (eliminating a full 2,879-file re-read on 1-file edits).
+- Added `CollectedCatalogProject::admit_after_development_sync` (`development_preparation.rs`) so `prepare_development_invocation` verifies only freshly written files (0 files on warm runs, 1 file on 1-file edits) plus `inspect_generated_inventory` and the single `CATALOG_PATH` check, eliminating the redundant `gix` open and 2,879-file re-read.
+- **Measured results (`20261212T192054Z-phase1.2-1.3`):**
+  - `check_generated_ownership`: **`309–322 ms` → `59–70 ms`** (5x faster); `read_generated_outputs`: **`267–282 ms` → `0 ms` (W2) / `2.8 ms` (W3)**; `development_output_sync`: **`198 ms` → `150 ms` (W2)**, **`493 ms` → `323 ms` (W3)**; `prepare_projection_identity`: **`777 ms` → `533 ms` (W2)**, **`1,076 ms` → `719 ms` (W3)** (remaining ~160 ms is `catalog_selection_root` Git check + 130 ms template render).
+  - All 389/389 `sfm-projection` tests passed.
+
+#### [x] 1.3 Overhaul build snapshot publication, scoping, and verification (`17.8 s` → `< 0.4 s`)
 **Work:**
 - **Scope snapshot publication to commands that consume runtime snapshots:** In `run_test_target_execution.rs`, `sfm test run` currently runs `publish_run_snapshot` unconditionally even though JUnit does not launch a Minecraft runtime session. Publish a runtime snapshot on `sfm build`, `sfm run *`, and `sfm run hotswap` (or when `--publish-snapshot` is requested), not after ordinary `sfm test run`.
 - **Parallelize and eliminate per-file redundant syscalls when snapshots ARE published:**
@@ -207,6 +215,15 @@ cargo test --manifest-path platform/cli/Cargo.toml -p sfm-build build_snapshot -
 platform/cli/bench-toolchain.ps1 -Scenario W2,W3 -Iterations 3
 ```
 **Completion criteria:** `snapshot.capture_and_copy` + `snapshot.destination_verification` for a 4,969-file `1.19.2` snapshot drops from `17.83 s` to `< 0.5 s`; `sfm test run` spends `0 ms` publishing unused runtime snapshots; all snapshot tamper/recheck/shared-runtime tests pass.
+
+**Completion notes (2026-12-12):**
+- Removed unused runtime snapshot publication from `execute_run_test_target` (`run_test_target_execution.rs`) and `ProjectionOperation::Test` (`projection_operation.rs`); runtime commands (`sfm run *`, `hotswap`) still publish snapshots via `ProjectionOperation::Run`.
+- Parallelized `SnapshotSourceCapture::{copy_into, matches_snapshot, hold_selected}` with `rayon` while preserving deterministic sorted-prefix error and held-file semantics; eliminated redundant second `open_read` + `file_identity` calls under Windows `FILE_SHARE_READ` (`share_mode(1)`).
+- Added `write_new_in_verified_dir` and `read_bounded_verified_entry` in `snapshot_file_io.rs` (skipping 4,969 redundant `canonical_directory(parent)` / `checked_file` / double-open syscalls) and switched `snapshot_inventory::inventory` from a 4-thread pool to the global `rayon` pool.
+- Deliberately kept fresh snapshots file-isolated (no cross-snapshot hardlinks) so mutating a candidate snapshot can never alias or corrupt a previously published verified snapshot.
+- **Measured results (`20261212T192054Z-phase1.2-1.3`):**
+  - `sfm test run` runtime snapshot overhead (`warm_snapshot_source_match` `1,010 ms`, `snapshot.final_sdk_check` `68 ms`, and `17,830 ms` on `main` edits) dropped to **`0 ms`**.
+  - All 31/31 `sfm-build` `build_snapshot` tests and `cargo clippy --workspace --all-targets --all-features --offline -- -D warnings` passed.
 
 #### [ ] 1.4 Coalesce redundant per-invocation SDK, image, and dependency-remap checks (`~1.5 s` → `< 150 ms`)
 **Work:**

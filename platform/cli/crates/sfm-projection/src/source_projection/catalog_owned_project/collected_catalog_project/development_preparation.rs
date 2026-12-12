@@ -1,13 +1,20 @@
 use super::super::catalog_owned_project::CatalogOwnedProject;
+use super::super::checked_input_reader::CheckedInputReader;
 use super::super::invocation_source_checks::InvocationSourceChecks;
+#[cfg(any(test, feature = "test-fixtures"))]
+use super::super::source_check_observation;
 use super::CollectedCatalogProject;
+use crate::source_projection::core_catalog::MAX_CATALOG_INPUT_BYTES;
 use crate::source_projection::named_root::catalog_selection_root;
 use crate::source_projection::preparation_progress::ProjectionPreparationPhase;
+use crate::source_projection::projection_definitions::CATALOG_PATH;
 use crate::source_projection::projection_environment::ProjectionEnvironment;
 use crate::source_projection::sync::SyncMode;
+use crate::source_projection::sync::SyncReport;
 use crate::source_projection::sync::sync_catalog_selection;
 use eyre::Result;
 use eyre::ensure;
+use std::path::Path;
 
 impl CollectedCatalogProject {
     /// Apply the existing guarded development transaction using collected bytes.
@@ -134,7 +141,7 @@ impl CollectedCatalogProject {
                 "unverified_development_input_snapshot",
             )?
         } else {
-            self.check_current_development_invocation()?
+            self.admit_after_development_sync(&root, &report)?
         };
         if skip_source_checks {
             project.invocation_checks = Some(InvocationSourceChecks::Skipped);
@@ -151,6 +158,67 @@ impl CollectedCatalogProject {
             skip_source_checks,
             "Development source snapshot admitted for this invocation"
         );
+        Ok(project)
+    }
+
+    fn admit_after_development_sync(
+        self,
+        root: &Path,
+        report: &SyncReport,
+    ) -> Result<CatalogOwnedProject> {
+        #[cfg(any(test, feature = "test-fixtures"))]
+        source_check_observation::notify("check_current");
+        let projection_key = self.identity.projection_key.clone();
+        let phase = ProjectionPreparationPhase::start(&projection_key, "check_generated_ownership");
+        self.validate_output_contract()?;
+        let mut reader = CheckedInputReader::default();
+        if !report.created.is_empty() || !report.updated.is_empty() {
+            let written: Vec<(&str, &[u8])> = report
+                .created
+                .iter()
+                .chain(report.updated.iter())
+                .filter_map(|output| {
+                    self.artifacts
+                        .get(output)
+                        .map(|artifact| (output.as_str(), artifact.output_bytes.as_slice()))
+                })
+                .collect();
+            let mut read_phase = ProjectionPreparationPhase::start_with_totals(
+                &self.identity.projection_key,
+                "read_generated_outputs",
+                written.len(),
+                written.iter().map(|(_, bytes)| bytes.len() as u64).sum(),
+            );
+            reader.verify_expected(
+                self.loaded.recheck_read_pool()?,
+                root,
+                &written,
+                &mut read_phase,
+                "catalog-owned generated output changed during check",
+            )?;
+            read_phase.complete();
+        }
+        let source_inventory = self.inspect_generated_inventory(root)?;
+        phase.complete();
+        #[cfg(any(test, feature = "test-fixtures"))]
+        source_check_observation::notify("authored");
+        ensure!(
+            reader
+                .read(
+                    &self.loaded.repo_root,
+                    CATALOG_PATH,
+                    MAX_CATALOG_INPUT_BYTES
+                )?
+                .as_slice()
+                == self.loaded.catalog_bytes(),
+            "catalog authored metadata or source inventory changed during collection"
+        );
+        let mut project = self.finish_ownership(
+            root,
+            &source_inventory,
+            "read_only_selected_input_ownership_not_native_build",
+        )?;
+        project.invocation_checks = Some(InvocationSourceChecks::VerifiedOnce);
         Ok(project)
     }
 }

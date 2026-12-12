@@ -555,9 +555,6 @@ pub(in crate::jar_build::engine) fn consume_projection_runtime(
         }
         ProjectionOperation::Test(test_options) => {
             execute_junit_tests_with_context(context, dry_run, test_options)?;
-            if !dry_run {
-                snapshot_for_consumer(snapshot, plan, cancellation)?;
-            }
             Ok(())
         }
         _ => Ok(()),

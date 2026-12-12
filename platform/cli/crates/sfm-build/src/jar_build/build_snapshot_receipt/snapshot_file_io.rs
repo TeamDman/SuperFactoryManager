@@ -13,19 +13,34 @@ use std::path::Path;
 
 /// Read a bounded, regular file without following a leaf link or Windows reparse point.
 pub(crate) fn read_bounded(path: &Path, limit: u64) -> Result<Vec<u8>> {
-    read_bounded_impl(path, limit, false)
+    read_bounded_impl(path, limit, false, true)
+}
+
+pub(super) fn read_bounded_verified_entry(path: &Path, limit: u64) -> Result<Vec<u8>> {
+    read_bounded_impl(path, limit, false, false)
 }
 
 pub(super) fn read_bounded_latest(path: &Path, limit: u64) -> Result<Vec<u8>> {
-    read_bounded_impl(path, limit, true)
+    read_bounded_impl(path, limit, true, true)
 }
 
-fn read_bounded_impl(path: &Path, limit: u64, latest: bool) -> Result<Vec<u8>> {
-    let path = checked_file(path)?;
-    let mut file = if latest {
-        open_latest_read(&path)?
+fn read_bounded_impl(
+    path: &Path,
+    limit: u64,
+    latest: bool,
+    check_ancestry: bool,
+) -> Result<Vec<u8>> {
+    let checked_owned;
+    let path = if check_ancestry {
+        checked_owned = checked_file(path)?;
+        checked_owned.as_path()
     } else {
-        open_read(&path)?
+        path
+    };
+    let mut file = if latest {
+        open_latest_read(path)?
+    } else {
+        open_read(path)?
     };
     let metadata = file.metadata()?;
     ensure!(
@@ -33,8 +48,15 @@ fn read_bounded_impl(path: &Path, limit: u64, latest: bool) -> Result<Vec<u8>> {
         "snapshot input is not a regular non-reparse file"
     );
     ensure!(metadata.len() <= limit, "snapshot input exceeds byte limit");
+    #[cfg(not(windows))]
     let identity = file_identity::file_identity(&file)?;
-    let mut raw = Vec::new();
+    #[cfg(windows)]
+    let identity = if latest {
+        Some(file_identity::file_identity(&file)?)
+    } else {
+        None
+    };
+    let mut raw = Vec::with_capacity(usize::try_from(metadata.len()).unwrap_or(0));
     io::Read::by_ref(&mut file)
         .take(
             limit
@@ -53,16 +75,31 @@ fn read_bounded_impl(path: &Path, limit: u64, latest: bool) -> Result<Vec<u8>> {
             && after.modified()? == metadata.modified()?,
         "snapshot input changed while reading"
     );
-    checked_file(&path)?;
-    let reopened = if latest {
-        open_latest_read(&path)?
-    } else {
-        open_read(&path)?
-    };
-    ensure!(
-        file_identity::file_identity(&reopened)? == identity,
-        "snapshot input path was replaced while reading"
-    );
+    // On Windows with FILE_SHARE_READ (!latest), the open handle blocks writes,
+    // renames, and deletes until close, so a second open is only required when
+    // sharing allows atomic replacement (`latest`) or on non-Windows platforms.
+    #[cfg(windows)]
+    if let Some(expected_identity) = identity {
+        checked_file(path)?;
+        let reopened = open_latest_read(path)?;
+        ensure!(
+            file_identity::file_identity(&reopened)? == expected_identity,
+            "snapshot input path was replaced while reading"
+        );
+    }
+    #[cfg(not(windows))]
+    {
+        checked_file(path)?;
+        let reopened = if latest {
+            open_latest_read(path)?
+        } else {
+            open_read(path)?
+        };
+        ensure!(
+            file_identity::file_identity(&reopened)? == identity,
+            "snapshot input path was replaced while reading"
+        );
+    }
     Ok(raw)
 }
 
@@ -105,6 +142,10 @@ pub(super) fn write_new(path: &Path, raw: &[u8]) -> Result<()> {
         .parent()
         .ok_or_else(|| eyre::eyre!("snapshot output has no parent"))?;
     canonical_directory(parent)?;
+    write_new_in_verified_dir(path, raw)
+}
+
+pub(super) fn write_new_in_verified_dir(path: &Path, raw: &[u8]) -> Result<()> {
     safe_relative(
         path.file_name()
             .and_then(|name| name.to_str())
@@ -123,8 +164,9 @@ pub(super) fn write_new(path: &Path, raw: &[u8]) -> Result<()> {
         options.custom_flags(0o400_000);
     }
     let mut file = options.open(path)?;
+    let metadata = file.metadata()?;
     ensure!(
-        file.metadata()?.is_file() && !is_reparse(&file.metadata()?),
+        metadata.is_file() && !is_reparse(&metadata),
         "snapshot output is not a regular file"
     );
     file.write_all(raw)?;

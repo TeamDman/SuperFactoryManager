@@ -26,12 +26,14 @@ use sfm_core::paths::AppHome;
 use std::collections::BTreeMap;
 #[cfg(any(test, feature = "test-fixtures"))]
 use std::fs;
+use std::num::NonZeroUsize;
 use std::ops::Range;
 use std::path::Path;
 #[cfg(any(test, feature = "test-fixtures"))]
 use std::path::PathBuf;
 use std::str::from_utf8;
 use std::sync::OnceLock;
+use std::thread;
 
 #[derive(Debug)]
 pub struct CoreCatalog {
@@ -46,9 +48,14 @@ pub struct CoreCatalog {
     read_pool: OnceLock<Result<rayon::ThreadPool, String>>,
 }
 
+pub(super) const MAX_RECHECK_READ_THREADS: usize = 16;
+
 pub(super) fn new_recheck_read_pool() -> Result<rayon::ThreadPool> {
+    let threads = thread::available_parallelism()
+        .map_or(4, NonZeroUsize::get)
+        .min(MAX_RECHECK_READ_THREADS);
     Ok(rayon::ThreadPoolBuilder::new()
-        .num_threads(4)
+        .num_threads(threads)
         .thread_name(|index| format!("sfm-recheck-read-{index}"))
         .build()?)
 }

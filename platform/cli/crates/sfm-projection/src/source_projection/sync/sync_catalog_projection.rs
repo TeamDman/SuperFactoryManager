@@ -160,10 +160,20 @@ pub fn sync_catalog_selection_with_dirty_policy(
     if !report.needs_write() {
         return Ok(report);
     }
+    let dirty_artifacts = report
+        .created
+        .iter()
+        .chain(report.updated.iter())
+        .filter_map(|path| {
+            artifacts
+                .get(path)
+                .map(|artifact| (path.clone(), artifact.clone()))
+        })
+        .collect();
     let projection = RenderedProjection {
         key: identity.projection_key.clone(),
         root: destination_root.clone(),
-        artifacts: artifacts.clone(),
+        artifacts: dirty_artifacts,
         removed: report.removed.iter().cloned().collect(),
     };
     manifest_with_inventory(
