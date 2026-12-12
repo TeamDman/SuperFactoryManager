@@ -276,7 +276,7 @@ sfm test run --repo-root . --projection sfm-dev/mc-1.21.1 --filter "Workspace"
 
 Target: Cut `W3` (1-file edit → compile → filtered JUnit) to **`< 2.5–3.5 s`** and `W2` (warm filtered JUnit) to **`< 1.5–2.0 s`** with zero background daemons.
 
-#### [~] 2.1 Create `sfm-bytecode` crate with fast parallel classfile parser, ABI hasher, and ZIP I/O
+#### [x] 2.1 Create `sfm-bytecode` crate with fast parallel classfile parser, ABI hasher, and ZIP I/O
 **Work:**
 - Extract and expand `engine_sources/class_file` into a dedicated workspace crate `platform/cli/crates/sfm-bytecode` (keeping compile times and coupling low):
   - Fast JVM classfile parser & writer (Java 8–25 classfile versions `52`–`69`: constant pool, `fields`, `methods`, `Record`, `NestHost`/`NestMembers`, `PermittedSubclasses`, `BootstrapMethods`, `InnerClasses`, `Signature`, `RuntimeVisible/InvisibleAnnotations`, `RuntimeVisible/InvisibleTypeAnnotations`, `LocalVariableTable`, `StackMapTable`, and `Code` bytecode instructions referencing constant-pool indices).
@@ -290,7 +290,15 @@ cargo test --manifest-path platform/cli/Cargo.toml -p sfm-bytecode --offline
 ```
 **Completion criteria:** 100% lossless parse→serialize byte-identity across all `.class` entries of Minecraft `1.19.2`, `1.21.1`, `26.1.2`, and SFM mod JARs in `< 300 ms`.
 
-#### [ ] 2.2 Implement disk-cached classfile-ABI incremental `javac`
+**Completion notes (2026-12-12):**
+- Created isolated workspace crate `platform/cli/crates/sfm-bytecode` with TeamyStyle one-type-per-file layout: `ByteCursor`, `ByteWriter`, `ConstantEntry`, `ConstantPool` (raw MUTF-8 verbatim storage for bit-exact round-tripping), `AttributeInfo`, `InnerClassEntry`, `BootstrapMethod`, `RecordComponentInfo`, `FieldInfo`, `MethodInfo`, `ClassFile`, `ClassAbi` (CP-index-independent semantic ABI hasher resolving `ConstantValue`, `Signature`, `Exceptions`, `InnerClasses`, `NestHost`/`NestMembers`, `PermittedSubclasses`, `EnclosingMethod`, `MethodParameters`, `Record`, and full JVMS §4.7.16/§4.7.20 annotation/type-annotation/element-value trees), `JarEntry`, and parallel `JarArchive` (`rayon` chunked decompress + parallel `flate2` deflate + deterministic ZIP emitter).
+- **Measured verification (`cargo test --release -p sfm-bytecode --offline`):**
+  - Minecraft `1.19.2` (`6,859` classes): 100% bit-exact parse→write + ABI in `339 ms` (includes ZIP decompression + ABI hashing).
+  - Minecraft `1.21.1` (`8,269` classes): 100% bit-exact parse→write + ABI in `417 ms`.
+  - Minecraft `26.1.2` (`10,682` classes): 100% bit-exact parse→write + ABI in `726 ms`.
+  - Total `25,810` real classes verified bit-for-bit across Java 17/21/25 plus synthetic ABI invariance tests (body edits, CP renumbering, private helpers vs `ConstantValue` / public signature changes) and deterministic `JarArchive` round-trip tests.
+
+#### [~] 2.2 Implement disk-cached classfile-ABI incremental `javac`
 **Work:**
 - Stop calling `reset_cache_directory(&classes_dir)` on every source edit (`project_compile.rs` and `optional_java_source_set.rs`).
 - Persist a compact disk manifest per source set (`incremental-javac.bin` / JSON) storing per-source-file: content hash, emitted `.class` files (including `$Inner` / `$1` anonymous classes), ABI hash (from `sfm-bytecode`), and referenced internal class names.

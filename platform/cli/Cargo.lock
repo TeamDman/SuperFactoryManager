@@ -3456,6 +3456,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "sfm-bytecode"
+version = "0.1.0"
+dependencies = [
+ "blake3",
+ "eyre",
+ "flate2",
+ "rayon",
+ "tempfile",
+ "zip",
+]
+
+[[package]]
 name = "sfm-container"
 version = "0.1.1"
 dependencies = [

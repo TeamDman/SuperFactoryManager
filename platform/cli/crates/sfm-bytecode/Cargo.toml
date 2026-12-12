@@ -1,0 +1,27 @@
+[package]
+name = "sfm-bytecode"
+version = "0.1.0"
+edition.workspace = true
+authors.workspace = true
+description = "Fast parallel JVM classfile parser, writer, ABI hasher, and JAR I/O for the SFM toolchain"
+license.workspace = true
+repository.workspace = true
+readme = false
+keywords = ["minecraft", "jvm", "bytecode", "super-factory-manager"]
+categories = ["development-tools"]
+
+[dependencies]
+blake3.workspace = true
+eyre.workspace = true
+flate2.workspace = true
+rayon.workspace = true
+zip.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[features]
+tracy = []
+
+[lints]
+workspace = true
