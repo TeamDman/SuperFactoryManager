@@ -9,14 +9,22 @@ use eyre::Context;
 use rayon::prelude::*;
 use std::cmp::Ordering;
 use std::collections::BTreeSet;
+use std::collections::HashMap;
 use std::env;
 use std::fs;
 use std::iter::once;
 use std::path::Path;
 use std::path::PathBuf;
 use std::process::Command;
+use std::sync::Mutex;
+use std::sync::OnceLock;
+use std::time::SystemTime;
 use tracing::instrument;
 use tracing::warn;
+
+type JavaVersionCacheKey = (PathBuf, u64, SystemTime);
+static JAVA_VERSION_CACHE: OnceLock<Mutex<HashMap<JavaVersionCacheKey, (String, u32)>>> =
+    OnceLock::new();
 
 #[derive(Clone, Debug)]
 pub struct JdkInstallation {
@@ -548,24 +556,49 @@ impl JdkInstallation {
         compiler_executable: PathBuf,
         source: String,
     ) -> eyre::Result<Self> {
-        let mut command = Command::new(&runtime_executable);
-        host.configure_java_process(&mut command);
-        apply_java4shell_mitigation_to_command(&mut command, &[], Some(host));
-        let output = command
-            .arg("-version")
-            .output()
-            .wrap_err_with(|| format!("Failed to run {} -version", runtime_executable.display()))?;
-        if !output.status.success() {
-            eyre::bail!(
-                "{} -version exited with {}",
-                runtime_executable.display(),
-                output.status
-            );
-        }
+        let cache_key = fs::metadata(&runtime_executable).ok().and_then(|metadata| {
+            let modified = metadata.modified().ok()?;
+            let canonical = dunce::canonicalize(&runtime_executable)
+                .unwrap_or_else(|_| runtime_executable.clone());
+            Some((canonical, metadata.len(), modified))
+        });
+        let cached = cache_key.as_ref().and_then(|key| {
+            JAVA_VERSION_CACHE
+                .get_or_init(|| Mutex::new(HashMap::new()))
+                .lock()
+                .ok()
+                .and_then(|map| map.get(key).cloned())
+        });
+        let (version_output, major_version) = if let Some(cached) = cached {
+            cached
+        } else {
+            let mut command = Command::new(&runtime_executable);
+            host.configure_java_process(&mut command);
+            apply_java4shell_mitigation_to_command(&mut command, &[], Some(host));
+            let output = command.arg("-version").output().wrap_err_with(|| {
+                format!("Failed to run {} -version", runtime_executable.display())
+            })?;
+            if !output.status.success() {
+                eyre::bail!(
+                    "{} -version exited with {}",
+                    runtime_executable.display(),
+                    output.status
+                );
+            }
 
-        let version_output = java_version_banner(&output.stderr);
-        let major_version = parse_java_major_version(&version_output)
-            .ok_or_else(|| eyre::eyre!("Could not parse Java version from: {version_output}"))?;
+            let version_output = java_version_banner(&output.stderr);
+            let major_version = parse_java_major_version(&version_output).ok_or_else(|| {
+                eyre::eyre!("Could not parse Java version from: {version_output}")
+            })?;
+            if let Some(key) = cache_key
+                && let Ok(mut map) = JAVA_VERSION_CACHE
+                    .get_or_init(|| Mutex::new(HashMap::new()))
+                    .lock()
+            {
+                map.insert(key, (version_output.clone(), major_version));
+            }
+            (version_output, major_version)
+        };
         let lower_home = home
             .as_ref()
             .map_or_else(String::new, |home| home.to_string_lossy().to_lowercase());

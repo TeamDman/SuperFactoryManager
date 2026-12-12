@@ -86,16 +86,20 @@ use sfm_core::hash::ContentHash;
 use sfm_core::hash::ContentHashAlgorithm;
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
+use std::collections::HashSet;
 use std::fs;
 use std::io;
 use std::io::Write as _;
 use std::iter::once;
+#[cfg(windows)]
+use std::os::windows::fs::MetadataExt as _;
 use std::path::Path;
 use std::path::PathBuf;
 use std::process::Command;
 #[cfg(any(windows, target_os = "linux"))]
 use std::sync::Arc;
 use std::sync::Mutex;
+use std::sync::RwLock;
 use std::time::Instant;
 use std::time::SystemTime;
 use std::time::UNIX_EPOCH;
@@ -104,6 +108,7 @@ use std::time::UNIX_EPOCH;
 pub(in crate::jar_build::engine) struct ExecutionContext<'a> {
     pub(in crate::jar_build::engine) plan: &'a BuildPlan,
     pub(in crate::jar_build::engine) forbidden_input_roots: Vec<PathBuf>,
+    pub(in crate::jar_build::engine) allowed_input_dirs: RwLock<HashSet<PathBuf>>,
     pub(in crate::jar_build::engine) cancellation_token: CancellationToken,
     pub(in crate::jar_build::engine) minecraft_libraries_cache: Mutex<Option<Vec<PathBuf>>>,
     #[cfg(windows)]
@@ -164,6 +169,7 @@ impl<'a> ExecutionContext<'a> {
         let context = Self {
             plan,
             forbidden_input_roots,
+            allowed_input_dirs: RwLock::new(HashSet::new()),
             cancellation_token,
             minecraft_libraries_cache: Mutex::new(None),
             #[cfg(windows)]
@@ -454,6 +460,34 @@ impl<'a> ExecutionContext<'a> {
         &self,
         path: &Path,
     ) -> eyre::Result<()> {
+        if self.forbidden_input_roots.is_empty() {
+            return Ok(());
+        }
+        if let Some(parent) = path.parent()
+            && let Ok(metadata) = fs::symlink_metadata(path)
+            && is_regular_non_reparse_file(&metadata)
+        {
+            if self
+                .allowed_input_dirs
+                .read()
+                .is_ok_and(|dirs| dirs.contains(parent))
+            {
+                return Ok(());
+            }
+            let canonical_parent = canonicalize_lenient(parent)?;
+            for forbidden in &self.forbidden_input_roots {
+                if relative_spelling(forbidden, &canonical_parent).is_some() {
+                    eyre::bail!(
+                        "Clean-slate jar build attempted to read forbidden Gradle output path: {}",
+                        path.display()
+                    );
+                }
+            }
+            if let Ok(mut dirs) = self.allowed_input_dirs.write() {
+                dirs.insert(parent.to_path_buf());
+            }
+            return Ok(());
+        }
         let canonical = canonicalize_lenient(path)?;
         for forbidden in &self.forbidden_input_roots {
             if relative_spelling(forbidden, &canonical).is_some() {
@@ -1351,5 +1385,16 @@ impl ExecutionContext<'_> {
             ],
             diagnostic_dir,
         )
+    }
+}
+
+fn is_regular_non_reparse_file(metadata: &fs::Metadata) -> bool {
+    #[cfg(windows)]
+    {
+        metadata.is_file() && metadata.file_attributes() & 0x400 == 0
+    }
+    #[cfg(not(windows))]
+    {
+        metadata.is_file() && !metadata.is_symlink()
     }
 }

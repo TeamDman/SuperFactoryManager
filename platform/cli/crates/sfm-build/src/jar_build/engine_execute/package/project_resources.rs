@@ -1,5 +1,7 @@
 use super::super::graph::collect_files_under_cancellable;
+use super::super::graph::input_fingerprint;
 use super::super::graph::reset_cache_directory;
+use super::super::graph::write_cache_state;
 use super::super::graph::zip_name_to_path;
 use crate::jar_build::engine::ENGINE_TRACE_TARGET;
 use crate::jar_build::engine::checked_catalog_release_packaging_policy;
@@ -27,6 +29,60 @@ pub(in crate::jar_build::engine) fn stage_project_resources(
     .entered();
     context.bail_if_cancelled()?;
     let release_policy = checked_catalog_release_packaging_policy(context.plan)?;
+    let include_antlr = stage_synthesized_antlr_grammar_resources(release_policy);
+    let main_resources = context
+        .plan
+        .minecraft_dir
+        .join("src")
+        .join("main")
+        .join("resources");
+    let generated_resources = context
+        .plan
+        .minecraft_dir
+        .join("src")
+        .join("generated")
+        .join("resources");
+    let can_reuse_staged = !context.plan.refresh
+        && !context.plan.is_catalog_release()
+        && context.plan.identity.is_catalog_owned();
+    let stage_state_path = staging_dir.with_file_name("staged-resources.inputs.sha1");
+    let stage_fingerprint = if can_reuse_staged {
+        let mut fingerprint_paths = vec![
+            main_resources.clone(),
+            generated_resources.clone(),
+            javac_resources_dir.to_path_buf(),
+        ];
+        if include_antlr {
+            fingerprint_paths.push(
+                context
+                    .plan
+                    .minecraft_dir
+                    .join("src")
+                    .join("main")
+                    .join("antlr"),
+            );
+        }
+        let mut extras = Vec::with_capacity(context.plan.properties.len() + 1);
+        extras.push(format!("include-antlr:{include_antlr}"));
+        for (key, value) in &context.plan.properties {
+            extras.push(format!("prop:{key}={value}"));
+        }
+        Some(input_fingerprint(
+            context,
+            "stage-project-resources",
+            &fingerprint_paths,
+            &extras,
+        )?)
+    } else {
+        None
+    };
+    if let Some(fingerprint) = &stage_fingerprint
+        && staging_dir.is_dir()
+        && fs::read_to_string(&stage_state_path).ok().as_deref() == Some(fingerprint.as_str())
+        && fs::read_dir(staging_dir).is_ok_and(|mut entries| entries.next().is_some())
+    {
+        return Ok(());
+    }
     {
         let _span =
             debug_span!(target: ENGINE_TRACE_TARGET, "stage_project_resources_reset_output")
@@ -35,18 +91,8 @@ pub(in crate::jar_build::engine) fn stage_project_resources(
     };
     let mut written = BTreeSet::new();
     for root in [
-        context
-            .plan
-            .minecraft_dir
-            .join("src")
-            .join("main")
-            .join("resources"),
-        context
-            .plan
-            .minecraft_dir
-            .join("src")
-            .join("generated")
-            .join("resources"),
+        main_resources,
+        generated_resources,
         javac_resources_dir.to_path_buf(),
     ] {
         context.bail_if_cancelled()?;
@@ -58,8 +104,11 @@ pub(in crate::jar_build::engine) fn stage_project_resources(
         .entered();
         stage_resource_root(context, &root, staging_dir, &mut written)?;
     }
-    if stage_synthesized_antlr_grammar_resources(release_policy) {
+    if include_antlr {
         stage_antlr_grammar_resources(context, staging_dir, &mut written)?;
+    }
+    if let Some(fingerprint) = &stage_fingerprint {
+        write_cache_state(&stage_state_path, fingerprint)?;
     }
     Ok(())
 }

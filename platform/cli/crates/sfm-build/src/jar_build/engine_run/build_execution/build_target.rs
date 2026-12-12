@@ -4,5 +4,7 @@ pub(in crate::jar_build::engine) enum BuildTarget {
     Compile,
     Jar,
     Run,
+    /// Compile main sources and resources for `JUnit` tests, skipping gametest and datagen.
+    UnitTest,
     SourceOutputs,
 }

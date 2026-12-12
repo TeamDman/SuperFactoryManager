@@ -91,7 +91,7 @@ pub fn invoke_named_source_outputs(
         plan.catalog_project()
             .ok_or_else(|| eyre::eyre!("released source plan lost its owner"))?,
     )?;
-    plan.recheck_named_sdk()?;
+    plan.recheck_named_sdk_strict()?;
     // No mutable SFM output is consumed or written. Only the anchored
     // dependency producer and source-tree publication leases are needed.
     let context = ExecutionContext::new(&plan, cancellation.clone())?;
@@ -121,7 +121,7 @@ pub fn invoke_named_source_outputs(
         named_source_output_report(held, sources, layout, origin)
     })?;
     plan.recheck_named_inputs()?;
-    plan.recheck_named_sdk()?;
+    plan.recheck_named_sdk_strict()?;
     cancellation.bail_if_cancelled()?;
     Ok(report)
 }

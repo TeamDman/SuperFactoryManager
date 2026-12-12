@@ -119,7 +119,9 @@ pub(in crate::jar_build::engine) fn publish_run_snapshot(
     NfrtPreparationPhase::run("snapshot.final_source_check", || {
         recheck_run_snapshot_source(plan)
     })?;
-    NfrtPreparationPhase::run("snapshot.final_sdk_check", || plan.recheck_named_sdk())?;
+    NfrtPreparationPhase::run("snapshot.final_sdk_check", || {
+        plan.recheck_named_sdk_strict()
+    })?;
     let java = jdk::ResolvedJava {
         executable: plan.java.executable.clone(),
         home: plan.java.home.clone(),

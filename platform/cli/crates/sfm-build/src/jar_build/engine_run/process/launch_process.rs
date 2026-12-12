@@ -59,7 +59,7 @@ pub(in crate::jar_build::engine::engine_run) fn run_launch_command(
     let plan = context.plan;
     let cancellation_token = &context.cancellation_token;
     plan.recheck_named_inputs()?;
-    plan.recheck_named_sdk()?;
+    plan.recheck_named_sdk_strict()?;
     cancellation_token.bail_if_cancelled()?;
     if let Some(parent) = log_path.parent() {
         fs::create_dir_all(parent)?;

@@ -11,6 +11,7 @@ use crate::jar_build::ProjectBuildRequest;
 use crate::jar_build::ProjectTargets;
 use crate::jar_build::RunAction;
 use crate::jar_build::RunRequest;
+use crate::jar_build::RunTestAction;
 use crate::jar_build::RunTestOptions;
 use crate::jar_build::SourceJarPath;
 use crate::jar_build::SourceOutputCacheRoot;
@@ -417,7 +418,11 @@ pub(in crate::jar_build::engine) fn execute_prepared_projection_operation(
         ProjectionOperation::Build { .. } => BuildTarget::Jar,
         ProjectionOperation::SourceOutputs(_, _)
         | ProjectionOperation::CatalogPlatformSources(_, _) => BuildTarget::SourceOutputs,
-        ProjectionOperation::Run(_) | ProjectionOperation::Test(_) => BuildTarget::Run,
+        ProjectionOperation::Run(_) => BuildTarget::Run,
+        ProjectionOperation::Test(test_options) => match test_options.action {
+            RunTestAction::Run | RunTestAction::List => BuildTarget::UnitTest,
+            RunTestAction::Compile => BuildTarget::Run,
+        },
     };
     let mut snapshot = None;
     let mut consume = |context: &ExecutionContext<'_>,

@@ -106,6 +106,7 @@ fn test_execution_context(plan: &BuildPlan) -> ExecutionContext<'_> {
     ExecutionContext {
         plan,
         forbidden_input_roots: Vec::new(),
+        allowed_input_dirs: std::sync::RwLock::new(std::collections::HashSet::new()),
         cancellation_token: CancellationToken::new(),
         minecraft_libraries_cache: std::sync::Mutex::new(None),
         #[cfg(any(windows, target_os = "linux"))]

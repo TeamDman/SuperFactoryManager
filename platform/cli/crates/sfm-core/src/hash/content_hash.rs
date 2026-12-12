@@ -9,7 +9,9 @@ use sha1::digest::Update;
 use std::fs::read;
 use std::path::Path;
 use std::str::from_utf8;
+#[cfg(feature = "tracy")]
 use tracing::debug_span;
+#[cfg(feature = "tracy")]
 use tracing::instrument;
 
 /// A 160-bit digest for lockfiles, artifacts, and their persisted cache records.
@@ -90,7 +92,10 @@ impl ContentHash {
         Ok(Self { value, algorithm })
     }
 
-    #[instrument(level = "debug", name = "content_hash_from_bytes", skip_all)]
+    #[cfg_attr(
+        feature = "tracy",
+        instrument(level = "debug", name = "content_hash_from_bytes", skip_all)
+    )]
     pub fn from_bytes(bytes: &[u8], algorithm: ContentHashAlgorithm) -> Self {
         let value = match algorithm {
             ContentHashAlgorithm::Sha1 => {
@@ -118,15 +123,21 @@ impl ContentHash {
     /// # Errors
     ///
     /// Returns an error when the file cannot be read.
-    #[instrument(level = "debug", name = "content_hash_from_path", skip_all, fields(path = %path.as_ref().display()))]
+    #[cfg_attr(
+        feature = "tracy",
+        instrument(level = "debug", name = "content_hash_from_path", skip_all)
+    )]
     pub fn from_path(
         path: impl AsRef<Path>,
         algorithm: ContentHashAlgorithm,
     ) -> eyre::Result<Self> {
         let path = path.as_ref();
+        #[cfg(feature = "tracy")]
         let bytes = debug_span!("read_file_for_hash").in_scope(|| {
             read(path).wrap_err_with(|| format!("Failed to read {}", path.display()))
         })?;
+        #[cfg(not(feature = "tracy"))]
+        let bytes = read(path).wrap_err_with(|| format!("Failed to read {}", path.display()))?;
         Ok(Self::from_bytes(&bytes, algorithm))
     }
 }

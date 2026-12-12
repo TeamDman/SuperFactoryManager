@@ -9,6 +9,7 @@ use crate::jar_build::engine::ArtifactSource;
 use crate::jar_build::engine::MavenCoordinate;
 use crate::jar_build::engine::Repository;
 use crate::jar_build::engine::artifact_provenance;
+use crate::jar_build::engine::artifact_provenance_path;
 use crate::jar_build::engine::copy_file_to_path_checked_locked;
 use crate::jar_build::engine::read_artifact_provenance;
 use crate::jar_build::engine::source_git_provenance;
@@ -33,31 +34,36 @@ impl Resolver {
         hash: ContentHash,
     ) -> eyre::Result<ArtifactPlan> {
         self.verify_producer_before_effects(coordinate, &cache_path)?;
-        let cached_provenance = read_artifact_provenance(&cache_path)?;
-        let provenance =
-            if let Some(locked_provenance) = self.locked_artifact_provenance(coordinate, hash) {
+        let locked_provenance = self.locked_artifact_provenance(coordinate, hash);
+        let provenance = if let Some(locked_provenance) = locked_provenance {
+            if self.dev_stat_cache.is_some() && artifact_provenance_path(&cache_path)?.is_file() {
+                locked_provenance
+            } else {
+                let cached_provenance = read_artifact_provenance(&cache_path)?;
                 if cached_provenance.as_ref() != Some(&locked_provenance) {
                     write_artifact_provenance(&cache_path, &locked_provenance)?;
                 }
                 locked_provenance
-            } else {
-                match cached_provenance {
-                    Some(provenance) if provenance.hash == hash => provenance,
-                    _ => {
-                        let provenance = artifact_provenance(
-                            ArtifactSource::ExistingSfmCacheUnknown,
-                            Some(coordinate.to_string()),
-                            None,
-                            None,
-                            None,
-                            None,
-                            hash,
-                        );
-                        write_artifact_provenance(&cache_path, &provenance)?;
-                        provenance
-                    }
+            }
+        } else {
+            let cached_provenance = read_artifact_provenance(&cache_path)?;
+            match cached_provenance {
+                Some(provenance) if provenance.hash == hash => provenance,
+                _ => {
+                    let provenance = artifact_provenance(
+                        ArtifactSource::ExistingSfmCacheUnknown,
+                        Some(coordinate.to_string()),
+                        None,
+                        None,
+                        None,
+                        None,
+                        hash,
+                    );
+                    write_artifact_provenance(&cache_path, &provenance)?;
+                    provenance
                 }
-            };
+            }
+        };
         Ok(ArtifactPlan {
             id: id.clone(),
             coordinate: Some(coordinate.to_string()),

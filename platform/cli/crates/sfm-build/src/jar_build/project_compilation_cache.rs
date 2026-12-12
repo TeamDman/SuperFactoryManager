@@ -3,7 +3,10 @@
 //! not authenticate production against a writer replacing receipt and payload.
 //! Callers hold the project producer lock. Interrupted manifest writes are misses.
 
+#[cfg(not(windows))]
 use crate::file_identity;
+use rayon::prelude::IntoParallelRefIterator as _;
+use rayon::prelude::ParallelIterator as _;
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 #[cfg(windows)]
@@ -313,6 +316,11 @@ fn regular(metadata: &fs::Metadata) -> bool {
 }
 
 pub(super) fn open_read(path: &Path) -> Result<fs::File> {
+    let (file, _) = open_read_with_metadata(path)?;
+    Ok(file)
+}
+
+fn open_read_with_metadata(path: &Path) -> Result<(fs::File, fs::Metadata)> {
     let mut options = fs::OpenOptions::new();
     options.read(true);
     #[cfg(windows)]
@@ -326,9 +334,10 @@ pub(super) fn open_read(path: &Path) -> Result<fs::File> {
         options.custom_flags(0o400_000)
     };
     let file = options.open(path)?;
-    ensure!(regular(&file.metadata()?), "Unsafe compilation input");
+    let metadata = file.metadata()?;
+    ensure!(regular(&metadata), "Unsafe compilation input");
     single_link(&file)?;
-    Ok(file)
+    Ok((file, metadata))
 }
 
 #[cfg(windows)]
@@ -403,59 +412,31 @@ fn inventory(
             "duplicate explicit compilation output"
         );
     }
-    let mut buffer = vec![0_u8; 64 * 1024];
-    let mut entries = Vec::with_capacity(paths.len());
+    let items: Vec<(String, PathBuf)> = paths.into_iter().collect();
+    let mut entries = Vec::with_capacity(items.len());
     let mut total = 0_u64;
-    for (relative_path, path) in paths {
+    for chunk in items.chunks(256) {
         check()?;
-        let mut file = open_read(&path)?;
-        let metadata = file.metadata()?;
-        let identity = file_identity::file_identity(&file)?;
-        ensure!(
-            regular(&metadata) && metadata.len() <= MAX_FILE_BYTES,
-            "Unsafe or oversized compilation output"
-        );
-        ensure!(
-            total
-                .checked_add(metadata.len())
-                .is_some_and(|bytes| bytes <= MAX_TOTAL_BYTES),
-            "Compilation outputs are oversized"
-        );
-        let mut bytes = 0_u64;
-        let mut hash = Sha256::new();
-        loop {
-            check()?;
-            let count = file.read(&mut buffer)?;
-            if count == 0 {
-                break;
-            }
-            bytes += count as u64;
+        let chunk_entries = chunk
+            .par_iter()
+            .map_init(
+                || vec![0_u8; 64 * 1024],
+                |buffer, (relative_path, path)| {
+                    hash_inventory_file(relative_path.clone(), path, buffer)
+                },
+            )
+            .collect::<Vec<Result<CompilationOutputEntry>>>();
+        for entry in chunk_entries {
+            let entry = entry?;
+            total = total
+                .checked_add(entry.bytes)
+                .ok_or_else(|| eyre::eyre!("Compilation outputs are oversized"))?;
             ensure!(
-                bytes <= metadata.len(),
-                "Compilation output grew during inventory"
+                total <= MAX_TOTAL_BYTES,
+                "Compilation outputs are oversized"
             );
-            hash.update(&buffer[..count]);
+            entries.push(entry);
         }
-        ensure!(
-            bytes == metadata.len() && file.metadata()?.len() == bytes,
-            "Compilation output changed during inventory"
-        );
-        let reopened = open_read(&path)?;
-        ensure!(
-            file_identity::file_identity(&reopened)? == identity
-                && reopened.metadata()?.len() == bytes,
-            "compilation output pathname changed during inventory"
-        );
-        total += bytes;
-        ensure!(
-            total <= MAX_TOTAL_BYTES,
-            "Compilation outputs are oversized"
-        );
-        entries.push(CompilationOutputEntry {
-            relative_path,
-            bytes,
-            sha256: format!("{:x}", hash.finalize()),
-        });
     }
     tracing::info!(
         phase = "project_compilation.output_inventory",
@@ -466,6 +447,56 @@ fn inventory(
         "Verified local compilation output inventory"
     );
     Ok(entries)
+}
+
+fn hash_inventory_file(
+    relative_path: String,
+    path: &Path,
+    buffer: &mut [u8],
+) -> Result<CompilationOutputEntry> {
+    let (mut file, metadata) = open_read_with_metadata(path)?;
+    ensure!(
+        metadata.len() <= MAX_FILE_BYTES,
+        "Unsafe or oversized compilation output"
+    );
+    #[cfg(not(windows))]
+    let identity = file_identity::file_identity(&file)?;
+    let mut bytes = 0_u64;
+    let mut hash = Sha256::new();
+    loop {
+        let count = file.read(buffer)?;
+        if count == 0 {
+            break;
+        }
+        bytes += count as u64;
+        ensure!(
+            bytes <= metadata.len(),
+            "Compilation output grew during inventory"
+        );
+        hash.update(&buffer[..count]);
+    }
+    ensure!(
+        bytes == metadata.len(),
+        "Compilation output changed during inventory"
+    );
+    #[cfg(not(windows))]
+    {
+        ensure!(
+            file.metadata()?.len() == bytes,
+            "Compilation output changed during inventory"
+        );
+        let (reopened, reopened_metadata) = open_read_with_metadata(path)?;
+        ensure!(
+            file_identity::file_identity(&reopened)? == identity
+                && reopened_metadata.len() == bytes,
+            "compilation output pathname changed during inventory"
+        );
+    }
+    Ok(CompilationOutputEntry {
+        relative_path,
+        bytes,
+        sha256: format!("{:x}", hash.finalize()),
+    })
 }
 
 fn collect(

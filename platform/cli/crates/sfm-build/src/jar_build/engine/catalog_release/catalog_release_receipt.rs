@@ -33,7 +33,7 @@ pub(in crate::jar_build::engine) fn verify_existing_catalog_release_jar(
     let version = CatalogReleaseVersion::parse(mod_version)?;
     let sdk = named_sdk_identity(&plan.java)?;
     plan.recheck_named_inputs()?;
-    plan.recheck_named_sdk()?;
+    plan.recheck_named_sdk_strict()?;
     VerifiedCatalogReleaseArtifact::verify_build_inputs(
         project,
         &version,
@@ -43,7 +43,7 @@ pub(in crate::jar_build::engine) fn verify_existing_catalog_release_jar(
         &context.cancellation_token,
     )?;
     plan.recheck_named_inputs()?;
-    plan.recheck_named_sdk()?;
+    plan.recheck_named_sdk_strict()?;
     Ok(())
 }
 
@@ -77,7 +77,7 @@ pub(in crate::jar_build::engine) fn publish_catalog_release_receipt(
         .ok_or_else(|| eyre::eyre!("completed native package lost its input admission"))?;
     admission.recheck()?;
     context.plan.recheck_named_inputs()?;
-    context.plan.recheck_named_sdk()?;
+    context.plan.recheck_named_sdk_strict()?;
     let sdk_identity = named_sdk_identity(&context.plan.java)?;
     CatalogReleaseArtifactReceipt::publish_completed(
         project,
@@ -90,7 +90,7 @@ pub(in crate::jar_build::engine) fn publish_catalog_release_receipt(
     )?;
     admission.recheck()?;
     context.plan.recheck_named_inputs()?;
-    context.plan.recheck_named_sdk()?;
+    context.plan.recheck_named_sdk_strict()?;
     Ok(())
 }
 

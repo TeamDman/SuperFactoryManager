@@ -4,6 +4,7 @@ use crate::cancellation::CancellationToken;
 use crate::jar_build::BuildMode;
 use crate::jar_build::InvocationContext;
 use crate::jar_build::ProjectBuildRequest;
+use crate::jar_build::RunTestAction;
 use crate::jar_build::RunTestOptions;
 use crate::jar_build::engine::engine_mappings_compare_artifacts::print_plan_summary;
 use crate::jar_build::engine::engine_mappings_compare_artifacts::write_artifact_lockfile;
@@ -38,10 +39,14 @@ pub(in crate::jar_build::engine) fn execute_run_test_target(
         &plan,
         "run compile/test",
     )?;
+    let build_target = match test_options.action {
+        RunTestAction::Run | RunTestAction::List => BuildTarget::UnitTest,
+        RunTestAction::Compile => BuildTarget::Run,
+    };
     execute_build(
         &plan,
         options.build.execution.explain_rebuild,
-        BuildTarget::Run,
+        build_target,
         cancellation_token,
     )?;
     cancellation_token.bail_if_cancelled()?;

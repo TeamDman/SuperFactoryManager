@@ -12,7 +12,6 @@ pub(in crate::jar_build::engine) use artifact_lockfile::refresh_maintained_lockf
 pub(in crate::jar_build::engine) use artifact_lockfile::write_artifact_lockfile;
 pub(in crate::jar_build::engine) use artifact_lockfile::write_artifact_lockfile_with_extra_cache_paths;
 pub(in crate::jar_build::engine) use artifact_provenance::artifact_provenance;
-#[cfg(test)]
 pub(in crate::jar_build::engine) use artifact_provenance::artifact_provenance_path;
 pub(in crate::jar_build::engine) use artifact_provenance::plain_artifact;
 pub(in crate::jar_build::engine) use artifact_provenance::read_artifact_provenance;

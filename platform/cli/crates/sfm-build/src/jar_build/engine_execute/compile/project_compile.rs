@@ -15,6 +15,7 @@ use crate::jar_build::engine::LoaderToolchainKind;
 use crate::jar_build::engine::collect_project_java_sources;
 use crate::jar_build::engine::compilation_argfile_fingerprint_path;
 use crate::jar_build::engine::engine_mappings_compare_artifacts::javac_executable;
+use crate::jar_build::engine::engine_run::BuildTarget;
 use crate::jar_build::engine::engine_run::ExecutionContext;
 use crate::jar_build::engine::engine_run::ensure_run_refmap_remapping_file;
 use crate::jar_build::engine::engine_run::run_command_capture_output;
@@ -48,6 +49,7 @@ use tracing::instrument;
 )]
 pub(in crate::jar_build::engine) fn execute_project_compile(
     context: &ExecutionContext<'_>,
+    target: BuildTarget,
 ) -> eyre::Result<()> {
     context.bail_if_cancelled()?;
     let (
@@ -380,76 +382,92 @@ pub(in crate::jar_build::engine) fn execute_project_compile(
             }
         }
     }
-    {
+    if target != BuildTarget::UnitTest {
         let classes_dir = classes_dir.as_path();
         let gametest_classes_dir = gametest_classes_dir.as_path();
         let gametest_resources_dir = gametest_resources_dir.as_path();
-        let main_fingerprint = main_fingerprint.as_str();
-        let (gametest_compile, gametest_resources) = rayon::join(
-            || {
-                let _span =
-                    debug_span!(target: ENGINE_TRACE_TARGET, "project_compile_gametest_javac")
-                        .entered();
-                compile_optional_java_source_set(
-                    context,
-                    "gametest",
-                    &classpath,
-                    classes_dir,
-                    gametest_classes_dir,
-                    main_fingerprint,
-                    None,
-                )
-                .wrap_err("Failed to compile gametest source set")
-            },
-            || {
-                let _span =
-                    debug_span!(target: ENGINE_TRACE_TARGET, "project_compile_gametest_resources")
-                        .entered();
-                stage_optional_resource_source_set(
-                    context,
-                    "gametest",
-                    gametest_resources_dir,
-                    &["README.md"],
-                )
-                .wrap_err("Failed to stage gametest resources")
-            },
-        );
-        gametest_compile?;
-        gametest_resources?;
-    };
-    context.bail_if_cancelled()?;
-    {
-        let classes_dir = classes_dir.as_path();
         let datagen_classes_dir = datagen_classes_dir.as_path();
         let datagen_resources_dir = datagen_resources_dir.as_path();
         let main_fingerprint = main_fingerprint.as_str();
-        let (datagen_compile, datagen_resources) = rayon::join(
-            || {
-                let _span =
-                    debug_span!(target: ENGINE_TRACE_TARGET, "project_compile_datagen_javac")
+        let (gametest_result, datagen_result) = rayon::join(
+            || -> eyre::Result<()> {
+                let (gametest_compile, gametest_resources) = rayon::join(
+                    || {
+                        let _span = debug_span!(
+                            target: ENGINE_TRACE_TARGET,
+                            "project_compile_gametest_javac"
+                        )
                         .entered();
-                compile_optional_java_source_set(
-                    context,
-                    "datagen",
-                    &classpath,
-                    classes_dir,
-                    datagen_classes_dir,
-                    main_fingerprint,
-                    None,
-                )
-                .wrap_err("Failed to compile datagen source set")
+                        compile_optional_java_source_set(
+                            context,
+                            "gametest",
+                            &classpath,
+                            classes_dir,
+                            gametest_classes_dir,
+                            main_fingerprint,
+                            None,
+                        )
+                        .wrap_err("Failed to compile gametest source set")
+                    },
+                    || {
+                        let _span = debug_span!(
+                            target: ENGINE_TRACE_TARGET,
+                            "project_compile_gametest_resources"
+                        )
+                        .entered();
+                        stage_optional_resource_source_set(
+                            context,
+                            "gametest",
+                            gametest_resources_dir,
+                            &["README.md"],
+                        )
+                        .wrap_err("Failed to stage gametest resources")
+                    },
+                );
+                gametest_compile?;
+                gametest_resources
             },
-            || {
-                let _span =
-                    debug_span!(target: ENGINE_TRACE_TARGET, "project_compile_datagen_resources")
+            || -> eyre::Result<()> {
+                let (datagen_compile, datagen_resources) = rayon::join(
+                    || {
+                        let _span = debug_span!(
+                            target: ENGINE_TRACE_TARGET,
+                            "project_compile_datagen_javac"
+                        )
                         .entered();
-                stage_optional_resource_source_set(context, "datagen", datagen_resources_dir, &[])
-                    .wrap_err("Failed to stage datagen resources")
+                        compile_optional_java_source_set(
+                            context,
+                            "datagen",
+                            &classpath,
+                            classes_dir,
+                            datagen_classes_dir,
+                            main_fingerprint,
+                            None,
+                        )
+                        .wrap_err("Failed to compile datagen source set")
+                    },
+                    || {
+                        let _span = debug_span!(
+                            target: ENGINE_TRACE_TARGET,
+                            "project_compile_datagen_resources"
+                        )
+                        .entered();
+                        stage_optional_resource_source_set(
+                            context,
+                            "datagen",
+                            datagen_resources_dir,
+                            &[],
+                        )
+                        .wrap_err("Failed to stage datagen resources")
+                    },
+                );
+                datagen_compile?;
+                datagen_resources
             },
         );
-        datagen_compile?;
-        datagen_resources?;
-    };
+        gametest_result?;
+        datagen_result?;
+    }
     context.bail_if_cancelled()?;
     if context.plan.loader_toolchain.kind == LoaderToolchainKind::NeoGradleUserdev {
         if !context.verify_compilation_outputs {

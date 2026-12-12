@@ -12,6 +12,7 @@ use crate::branch_targets::MinecraftVersion;
 use crate::cancellation::CancellationToken;
 use crate::jar_build::JavaTrustConfig;
 use crate::jar_build::MinecraftToolchainEnvironment;
+use crate::jar_build::dev_stat_hash_cache::DevStatHashCache;
 use crate::jar_build::engine::compile::BuildProjectIdentity;
 use crate::jar_build::engine::compile::JsonOptionalBranchName;
 use crate::jar_build::engine::compile::NamedPinnedSdk;
@@ -49,6 +50,8 @@ use std::fs;
 use std::path::Path;
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::sync::atomic::AtomicBool;
+use std::sync::atomic::Ordering;
 
 #[derive(Debug, Facet)]
 #[expect(
@@ -125,6 +128,8 @@ pub(crate) struct BuildPlan {
     #[facet(skip_serializing, opaque)]
     pub(crate) pinned_sdk: Option<Arc<NamedPinnedSdk>>,
     #[facet(skip_serializing, opaque)]
+    pub(crate) sdk_rechecked_once: Arc<AtomicBool>,
+    #[facet(skip_serializing, opaque)]
     pub(crate) host: MinecraftToolchainEnvironment,
     #[facet(skip_serializing, opaque)]
     pub(crate) java_trust: JavaTrustConfig,
@@ -170,6 +175,22 @@ impl BuildPlan {
     }
 
     pub(crate) fn recheck_named_sdk(&self) -> eyre::Result<()> {
+        if !self.identity.is_catalog_owned() {
+            return Ok(());
+        }
+        if !self.is_catalog_release()
+            && !self.refresh
+            && self.pinned_sdk.is_some()
+            && self.sdk_rechecked_once.load(Ordering::Acquire)
+        {
+            return Ok(());
+        }
+        self.recheck_named_sdk_strict()?;
+        self.sdk_rechecked_once.store(true, Ordering::Release);
+        Ok(())
+    }
+
+    pub(crate) fn recheck_named_sdk_strict(&self) -> eyre::Result<()> {
         if self.identity.is_catalog_owned() {
             if let Some(selected) = &self.pinned_sdk {
                 selected.recheck_lock(
@@ -190,6 +211,16 @@ impl BuildPlan {
         Ok(())
     }
 
+    pub(crate) fn dev_stat_hash_cache(&self) -> Option<Arc<DevStatHashCache>> {
+        if self.refresh || self.is_catalog_release() {
+            None
+        } else {
+            Some(DevStatHashCache::for_common_cache_dir(
+                &self.common_cache_dir,
+            ))
+        }
+    }
+
     pub(crate) fn resolver(&self, cancellation: &CancellationToken) -> eyre::Result<Resolver> {
         let resolver = Resolver::new(
             self.maven_cache_dir.clone(),
@@ -202,7 +233,8 @@ impl BuildPlan {
             cancellation.clone(),
         )?
         .with_cache_owner(self.cache_owner.clone())
-        .with_build_environment(&self.host, &self.java_trust);
+        .with_build_environment(&self.host, &self.java_trust)
+        .with_dev_stat_cache(self.dev_stat_hash_cache());
         if self.identity.is_catalog_owned() {
             resolver.require_immutable_catalog()
         } else {

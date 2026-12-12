@@ -34,10 +34,14 @@ impl Resolver {
                     .wrap_err_with(|| format!("Failed to resolve core coordinate {coordinate}"))
             })
             .collect::<Vec<eyre::Result<_>>>();
-        resolved
+        let result = resolved
             .into_iter()
             .collect::<eyre::Result<Vec<_>>>()
-            .wrap_err("Failed to resolve core artifact")
+            .wrap_err("Failed to resolve core artifact");
+        if let Some(cache) = &self.dev_stat_cache {
+            cache.flush();
+        }
+        result
     }
 
     #[expect(
@@ -238,7 +242,7 @@ impl Resolver {
         )?;
         let expected_actual_hash = match expected_hash {
             Some(expected_hash) => {
-                let actual_hash = ContentHash::from_path(cache_path, expected_hash.algorithm)?;
+                let actual_hash = self.hash_cached_file(cache_path, expected_hash.algorithm)?;
                 if actual_hash != *expected_hash {
                     return Ok(None);
                 }
@@ -251,7 +255,7 @@ impl Resolver {
             Some(actual_hash) if actual_hash.algorithm == ContentHashAlgorithm::Blake3 => {
                 actual_hash
             }
-            _ => ContentHash::from_path(cache_path, ContentHashAlgorithm::Blake3)?,
+            _ => self.hash_cached_file(cache_path, ContentHashAlgorithm::Blake3)?,
         };
         let artifact = self.cached_artifact_plan(
             id,
@@ -269,5 +273,17 @@ impl Resolver {
             "artifact cache hit"
         );
         Ok(Some(artifact))
+    }
+
+    fn hash_cached_file(
+        &self,
+        path: &Path,
+        algorithm: ContentHashAlgorithm,
+    ) -> eyre::Result<ContentHash> {
+        if let Some(cache) = &self.dev_stat_cache {
+            cache.hash_file(path, algorithm)
+        } else {
+            ContentHash::from_path(path, algorithm)
+        }
     }
 }

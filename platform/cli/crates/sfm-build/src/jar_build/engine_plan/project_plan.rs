@@ -18,6 +18,7 @@ use crate::cancellation::CancellationToken;
 use crate::jar_build::ArtifactId;
 use crate::jar_build::ArtifactPurpose;
 use crate::jar_build::BuildMode;
+use crate::jar_build::dev_stat_hash_cache::DevStatHashCache;
 use crate::jar_build::engine::ArtifactPortabilityAudit;
 use crate::jar_build::engine::BuildPlan;
 use crate::jar_build::engine::BuildProjectIdentity;
@@ -48,6 +49,8 @@ use eyre::Context;
 use eyre::Result;
 use sfm_lockfile::Repository;
 use std::fs;
+use std::sync::Arc;
+use std::sync::atomic::AtomicBool;
 
 #[expect(
     clippy::too_many_lines,
@@ -272,7 +275,11 @@ pub(in crate::jar_build::engine) fn create_plan_for_project(
         }
     }
     .with_cache_owner(options.derived_cache_root.clone())
-    .with_build_environment(&options.host, &options.java_trust);
+    .with_build_environment(&options.host, &options.java_trust)
+    .with_dev_stat_cache(
+        (!options.refresh && !target.is_catalog_release())
+            .then(|| DevStatHashCache::for_common_cache_dir(&common_cache_dir)),
+    );
     cancellation_token.bail_if_cancelled()?;
 
     let loader_toolchain = {
@@ -589,6 +596,7 @@ pub(in crate::jar_build::engine) fn create_plan_for_project(
                 .as_ref()
                 .map(|root| root.path().to_path_buf()),
             pinned_sdk: options.pinned_sdk.clone(),
+            sdk_rechecked_once: Arc::new(AtomicBool::new(false)),
         }
     };
     {

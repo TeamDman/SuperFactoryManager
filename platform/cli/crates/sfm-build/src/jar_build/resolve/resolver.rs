@@ -2,6 +2,7 @@ use super::maven_cache_path::maven_cache_path_for;
 use crate::cancellation::CancellationToken;
 use crate::jar_build::JavaTrustConfig;
 use crate::jar_build::MinecraftToolchainEnvironment;
+use crate::jar_build::dev_stat_hash_cache::DevStatHashCache;
 use crate::jar_build::engine::ArtifactLockfile;
 use crate::jar_build::engine::MavenCoordinate;
 use crate::jar_build::engine::Repository;
@@ -27,6 +28,7 @@ pub(in crate::jar_build::engine) struct Resolver {
     host: MinecraftToolchainEnvironment,
     java_trust: JavaTrustConfig,
     cache_owner: Option<Arc<NativeCacheRoot>>,
+    dev_stat_cache: Option<Arc<DevStatHashCache>>,
     cache_dir: PathBuf,
     repositories: Arc<[Repository]>,
     refresh: bool,
@@ -75,6 +77,7 @@ impl Resolver {
 
         Ok(Self {
             cache_owner: None,
+            dev_stat_cache: None,
             host: MinecraftToolchainEnvironment::default(),
             java_trust: JavaTrustConfig::default(),
             client,
@@ -95,6 +98,14 @@ impl Resolver {
         owner: Option<Arc<NativeCacheRoot>>,
     ) -> Self {
         self.cache_owner = owner;
+        self
+    }
+
+    pub(in crate::jar_build::engine) fn with_dev_stat_cache(
+        mut self,
+        cache: Option<Arc<DevStatHashCache>>,
+    ) -> Self {
+        self.dev_stat_cache = cache;
         self
     }
 

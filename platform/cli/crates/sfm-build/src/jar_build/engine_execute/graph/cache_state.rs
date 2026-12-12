@@ -1,4 +1,5 @@
 use super::build_paths::collect_files_under_cancellable;
+use crate::jar_build::dev_stat_hash_cache::DevStatHashCache;
 use crate::jar_build::engine::engine_run::ExecutionContext;
 use eyre::Context as _;
 use std::fs;
@@ -21,6 +22,7 @@ pub(in crate::jar_build::engine) fn reset_cache_directory(
             .wrap_err_with(|| format!("Failed to remove {}", path.display()))?;
     }
     fs::create_dir_all(path).wrap_err_with(|| format!("Failed to create {}", path.display()))?;
+    DevStatHashCache::invalidate_prefix_global(path);
     Ok(())
 }
 

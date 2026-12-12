@@ -8,7 +8,6 @@ mod mappings;
 mod project_paths;
 mod source_build;
 pub(super) use artifact_audit::artifact_provenance;
-#[cfg(test)]
 pub(super) use artifact_audit::artifact_provenance_path;
 #[cfg(test)]
 pub(super) use artifact_audit::build_artifact_lockfile;

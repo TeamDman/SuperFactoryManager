@@ -247,7 +247,6 @@ use engine_mappings_compare_artifacts::acquire_artifact_path_read_lock_cancellab
 #[cfg(test)]
 use engine_mappings_compare_artifacts::artifact_lock_path;
 use engine_mappings_compare_artifacts::artifact_provenance;
-#[cfg(test)]
 use engine_mappings_compare_artifacts::artifact_provenance_path;
 #[cfg(test)]
 use engine_mappings_compare_artifacts::build_artifact_lockfile;

@@ -31,6 +31,8 @@ use crate::toolchain_lockfile_schema::version::v3::DataRunPolicyV3;
 use std::collections::BTreeMap;
 use std::path::Path;
 use std::path::PathBuf;
+use std::sync::Arc;
+use std::sync::atomic::AtomicBool;
 
 #[test]
 #[expect(
@@ -56,6 +58,7 @@ fn facet_json_serializes_plan_without_embedded_lockfile() {
         derived_cache_root: None,
         cache_owner: None,
         pinned_sdk: None,
+        sdk_rechecked_once: Arc::new(AtomicBool::new(false)),
         common_cache_dir: PathBuf::from("sfm-cache/minecraft-toolchain"),
         state_dir: PathBuf::from("build/sfm-toolchain/state"),
         maven_cache_dir: PathBuf::from("sfm-cache/minecraft-toolchain/maven"),

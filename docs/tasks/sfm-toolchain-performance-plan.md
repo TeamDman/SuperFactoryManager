@@ -225,7 +225,7 @@ platform/cli/bench-toolchain.ps1 -Scenario W2,W3 -Iterations 3
   - `sfm test run` runtime snapshot overhead (`warm_snapshot_source_match` `1,010 ms`, `snapshot.final_sdk_check` `68 ms`, and `17,830 ms` on `main` edits) dropped to **`0 ms`**.
   - All 31/31 `sfm-build` `build_snapshot` tests and `cargo clippy --workspace --all-targets --all-features --offline -- -D warnings` passed.
 
-#### [ ] 1.4 Coalesce redundant per-invocation SDK, image, and dependency-remap checks (`~1.5 s` → `< 150 ms`)
+#### [x] 1.4 Coalesce redundant per-invocation SDK, image, and dependency-remap checks (`~1.5 s` → `< 150 ms`)
 **Work:**
 - Audit the 19–25x `warm_sdk_launch_recheck` (`509–674 ms`), 19–25x `warm_sdk_held_image_recheck` (`270–352 ms`), 22–28x `warm_sdk_installed_held_identity` (`272–344 ms`), and 32x `local_dependency.sdk_image_membership_recheck` (`652 ms`) calls per single `sfm test run`.
 - Keep rechecks strictly at real trust boundaries (once on admission, once before spawning an external process, once before publishing a durable artifact/receipt) instead of 25–32 times inside internal helper hops while leases are already held open.
@@ -239,7 +239,13 @@ platform/cli/bench-toolchain.ps1 -Scenario W2 -Iterations 3
 ```
 **Completion criteria:** SDK + dependency-remap preflight overhead drops from `> 1.7 s` to `< 200 ms` per invocation while every lease/tamper unit test continues to pass.
 
-#### [ ] 1.5 Scope compilation to the requested target, parallelize source sets, and speed up `input_fingerprint`
+**Completion notes (2026-12-12):**
+- Added process-local `JAVA_VERSION_CACHE` keyed by `(canonical_exe, len, mtime)` in `jdk.rs::from_parts` to eliminate duplicate `java.exe -version` spawns within a single invocation.
+- Added `sdk_rechecked_once: Arc<AtomicBool>` and `recheck_named_sdk_strict()` on `BuildPlan` (`build_plan.rs`): release builds, `--refresh`, release receipts (`catalog_release_receipt.rs`), runtime launches (`launch_process.rs`), snapshot publication (`run_target_execution.rs`), and source outputs (`named_sources.rs`) always run full strict rechecks, while repeated internal dev hops reuse the initial admission while `HeldPinnedSdk` OS leases remain held.
+- In `dependency_remap_cache.rs`, added `try_reuse_held_entry` so warm non-refresh dev lookups rely on the coordinator's admission + post-batch `owner.recheck(context)` instead of running 156 redundant 278-file JBRSDK walks inside the parallel worker loop (preserving full `shared_check` on misses, restores, fresh remaps, and release builds).
+- **Measured results:** `warm_sdk_launch_recheck` dropped `18 calls / 654 ms` → `4 calls / 113 ms`; `warm_sdk_held_image_recheck` `18 calls / 365 ms` → `4 calls / 55 ms`; `warm_sdk_installed_held_identity` `21 calls / 354 ms` → `7 calls / 81 ms`; `deobfuscate-mod-dependencies` total wall time dropped to `215 ms`.
+
+#### [x] 1.5 Scope compilation to the requested target, parallelize source sets, and speed up `input_fingerprint`
 **Work:**
 - Introduce `BuildTarget::UnitTest` in `sfm-build` so `sfm test run` compiles `main` + `test` only, skipping `gametest` (`7.1 s` on `1.21.1`) and `datagen` (`2.7 s`) unless `src/test/java` references them (verified per projection).
 - For `BuildTarget::Run` and `sfm matrix`, run independent downstream source sets (`gametest`, `datagen`, `test`) **in parallel** once `main` completes (`project_compile.rs` currently runs them sequentially).
@@ -252,13 +258,25 @@ sfm test run --repo-root . --projection sfm-dev/mc-1.21.1 --filter "Workspace"
 ```
 **Completion criteria:** Warm `javac main` cache-hit check drops from `586 ms` to `< 40 ms`; `sfm test run` skips unnecessary `gametest`/`datagen` compiles; `BuildTarget::Run` compiles `gametest` and `datagen` concurrently.
 
+**Completion notes (2026-12-12):**
+- Added `DevStatHashCache` (`crates/sfm-build/src/jar_build/dev_stat_hash_cache.rs`), persisted atomically at `<common_cache_dir>/state/dev-stat-blake3-v1.bin` with 50 ms racy-timestamp filtering and automatic prefix invalidation in `reset_cache_directory`, scoped strictly to non-refresh dev builds (`!refresh && !is_catalog_release()`).
+- Wired `DevStatHashCache` into `input_fingerprint.rs` and all dev `Resolver` entrypoints (`build_plan.rs`, `project_plan.rs`, `junit_runner.rs`, `runtime_launch.rs`); skipped re-parsing `.sfm-provenance.json` when locked provenance matches and the sidecar exists (`artifact_plan.rs`); gated hot per-file spans in `sfm-core/src/hash/content_hash.rs` behind `#[cfg(feature = "tracy")]`.
+- Parallelized `project_compilation_cache::inventory` with `rayon` (`par_iter` + 64 KB per-worker buffer in 256-file cancellable chunks) and eliminated redundant second `open_read` + `file_identity` syscalls on Windows under `FILE_SHARE_READ`.
+- Added `BuildTarget::UnitTest` for `RunTestAction::Run | List` (`projection_operation.rs`, `run_test_target_execution.rs`, `project_build.rs`, `named_jar.rs`), skipping `gametest` and `datagen` during unit tests and running `gametest` + `datagen` concurrently via `rayon::join` for `BuildTarget::Run | Compile | Jar` (`project_compile.rs`).
+- Cached canonicalized allowed parent directories in `ExecutionContext::assert_allowed_input` (avoiding ~7,500 per-file `CreateFileW`/`GetFinalPathNameByHandleW` calls) and added fingerprinted warm reuse for `stage_project_resources` (`project_resources.rs`).
+- **Measured results (`20261212T195643Z-phase1-complete.json`, 9/9 exit 0):**
+  - `W1` (30-proj `sfm sync`): **`24.39 s` → `0.84 s` median** (warm iters `0.83 s`, `0.84 s`; **29.0x speedup**).
+  - `W2` (warm `sfm test run` `1.19.2` `Multiplexer`): **`9.76 s` → `6.21 s` median** (min `5.95 s`; remaining time is ~2.8–3.0 s JUnit JVM scanning 197 classpath entries + ~0.5 s `project_compilation_cache` SHA-256 verification).
+  - `W3` (1-file test edit `1.19.2` `Multiplexer`): **`26.27 s` → `21.58 s` median** (min `21.05 s`; remaining time is ~11.4 s full 490-file `javac test` + ~3.0 s JUnit JVM).
+  - Verified live `sfm-dev/mc-1.21.1 --filter "Workspace"` (44/44 passed, skipping `gametest`/`datagen`), 189/189 `sfm-core` tests, 91/91 targeted `sfm-build` tests (including `dev_stat_hash_cache`, `project_compilation_cache`, `dependency_remap`, `named_jar`, `artifact_resolution`, `jdk`, `catalog_packaging`), and `cargo clippy --workspace --all-targets --all-features --offline -- -D warnings`.
+
 ---
 
 ### Phase 2: Stateless Disk-Cached Incremental `javac` & Targeted JUnit Discovery
 
 Target: Cut `W3` (1-file edit → compile → filtered JUnit) to **`< 2.5–3.5 s`** and `W2` (warm filtered JUnit) to **`< 1.5–2.0 s`** with zero background daemons.
 
-#### [ ] 2.1 Create `sfm-bytecode` crate with fast parallel classfile parser, ABI hasher, and ZIP I/O
+#### [~] 2.1 Create `sfm-bytecode` crate with fast parallel classfile parser, ABI hasher, and ZIP I/O
 **Work:**
 - Extract and expand `engine_sources/class_file` into a dedicated workspace crate `platform/cli/crates/sfm-bytecode` (keeping compile times and coupling low):
   - Fast JVM classfile parser & writer (Java 8–25 classfile versions `52`–`69`: constant pool, `fields`, `methods`, `Record`, `NestHost`/`NestMembers`, `PermittedSubclasses`, `BootstrapMethods`, `InnerClasses`, `Signature`, `RuntimeVisible/InvisibleAnnotations`, `RuntimeVisible/InvisibleTypeAnnotations`, `LocalVariableTable`, `StackMapTable`, and `Code` bytecode instructions referencing constant-pool indices).

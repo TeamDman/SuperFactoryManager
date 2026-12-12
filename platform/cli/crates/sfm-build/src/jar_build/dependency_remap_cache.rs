@@ -80,14 +80,14 @@ pub(super) fn execute<'a>(
         shared_check()?;
         inputs.recheck(context)
     };
-    check()?;
     let outputs = output_paths(producer);
     let consumer_outputs = selected_consumer_outputs(&outputs);
     if let Some(selected) =
-        reuse_held_entry(context, producer, key, &key_root, &inputs, shared_check)?
+        try_reuse_held_entry(context, producer, key, &key_root, &inputs, shared_check)?
     {
         return Ok(Some(selected));
     }
+    check()?;
     if restore_reused_entry(
         context,
         producer,
@@ -159,6 +159,40 @@ fn observe_fresh_remap(
 
 // The caller retains store/key directory leases and the producer lock through
 // this lookup, any subsequent materialization and fresh publication.
+fn try_reuse_held_entry(
+    context: &ExecutionContext<'_>,
+    producer: &DependencyDeobfProducer,
+    key: &str,
+    key_root: &Path,
+    inputs: &DependencyRemapArtifactInputs,
+    shared_check: &impl Fn() -> eyre::Result<()>,
+) -> eyre::Result<Option<SelectedDependencyRemapEntry>> {
+    let dev_warm_lookup = !context.plan.is_catalog_release() && !context.plan.refresh;
+    if dev_warm_lookup {
+        // The coordinator holds the shared remap authority across this batch and
+        // runs `owner.recheck(context)` immediately after all workers return.
+        inputs.recheck(context)?;
+    } else {
+        shared_check()?;
+        inputs.recheck(context)?;
+    }
+    let lookup_shared_check = || {
+        if dev_warm_lookup {
+            context.bail_if_cancelled()
+        } else {
+            shared_check()
+        }
+    };
+    reuse_held_entry(
+        context,
+        producer,
+        key,
+        key_root,
+        inputs,
+        &lookup_shared_check,
+    )
+}
+
 fn reuse_held_entry(
     context: &ExecutionContext<'_>,
     producer: &DependencyDeobfProducer,

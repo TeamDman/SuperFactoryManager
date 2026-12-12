@@ -109,7 +109,8 @@ pub(in crate::jar_build::engine) fn execute_junit_tests_with_context(
         context.cancellation_token.clone(),
     )?
     .with_cache_owner(plan.cache_owner.clone())
-    .with_build_environment(&plan.host, &plan.java_trust);
+    .with_build_environment(&plan.host, &plan.java_trust)
+    .with_dev_stat_cache(plan.dev_stat_hash_cache());
     context.bail_if_cancelled()?;
 
     let antlr_classpath = resolve_antlr_classpath(context, &locked_resolver)?;

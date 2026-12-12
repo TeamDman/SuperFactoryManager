@@ -1,4 +1,5 @@
 use super::build_paths::collect_files_under_cancellable;
+use crate::jar_build::dev_stat_hash_cache::DevStatHashCache;
 use crate::jar_build::engine::ENGINE_TRACE_TARGET;
 use crate::jar_build::engine::engine_mappings_compare_artifacts::relative_zip_name;
 use crate::jar_build::engine::engine_run::ExecutionContext;
@@ -43,22 +44,30 @@ pub(in crate::jar_build::engine) fn input_fingerprint(
         input.extend_from_slice(extra.as_bytes());
         input.extend_from_slice(b"\n");
     }
+    let stat_cache = context.plan.dev_stat_hash_cache();
     let path_inputs = {
         let _span =
             debug_span!(target: ENGINE_TRACE_TARGET, "input_fingerprint_paths", label, paths = paths.len()).entered();
         let hashed = paths
             .par_iter()
-            .map(|path| hash_path_input(context, path))
+            .map(|path| hash_path_input(context, path, stat_cache.as_deref()))
             .collect::<Vec<eyre::Result<_>>>();
         hashed.into_iter().collect::<eyre::Result<Vec<_>>>()?
     };
+    if let Some(cache) = &stat_cache {
+        cache.flush();
+    }
     for path_input in path_inputs {
         input.extend_from_slice(&path_input);
     }
     Ok(ContentHash::from_bytes(&input, ContentHashAlgorithm::Blake3).to_string())
 }
 
-fn hash_path_input(context: &ExecutionContext<'_>, path: &Path) -> eyre::Result<Vec<u8>> {
+fn hash_path_input(
+    context: &ExecutionContext<'_>,
+    path: &Path,
+    stat_cache: Option<&DevStatHashCache>,
+) -> eyre::Result<Vec<u8>> {
     context.bail_if_cancelled()?;
     #[cfg(feature = "tracy")]
     let _span = debug_span!(target: ENGINE_TRACE_TARGET, "hash_path_input").entered();
@@ -82,11 +91,7 @@ fn hash_path_input(context: &ExecutionContext<'_>, path: &Path) -> eyre::Result<
         #[cfg(feature = "tracy")]
         let _span = debug_span!(target: ENGINE_TRACE_TARGET, "hash_path_input_file").entered();
         input.extend_from_slice(b"file:");
-        input.extend_from_slice(
-            ContentHash::from_path(path, ContentHashAlgorithm::Blake3)?
-                .to_string()
-                .as_bytes(),
-        );
+        input.extend_from_slice(hash_input_file(path, stat_cache)?.to_string().as_bytes());
         input.extend_from_slice(b"\n");
         return Ok(input);
     }
@@ -103,7 +108,7 @@ fn hash_path_input(context: &ExecutionContext<'_>, path: &Path) -> eyre::Result<
                 debug_span!(target: ENGINE_TRACE_TARGET, "hash_path_input_dir_entries", files = files.len()).entered();
             files
                 .par_iter()
-                .map(|file| hash_directory_entry_input(context, path, file))
+                .map(|file| hash_directory_entry_input(context, path, file, stat_cache))
                 .collect::<Vec<eyre::Result<_>>>()
                 .into_iter()
                 .collect::<eyre::Result<Vec<_>>>()?
@@ -122,13 +127,14 @@ fn hash_directory_entry_input(
     context: &ExecutionContext<'_>,
     root: &Path,
     file: &Path,
+    stat_cache: Option<&DevStatHashCache>,
 ) -> eyre::Result<Vec<u8>> {
     context.bail_if_cancelled()?;
     #[cfg(feature = "tracy")]
     let _span = debug_span!(target: ENGINE_TRACE_TARGET, "hash_directory_entry_input").entered();
     context.assert_allowed_input(file)?;
     let relative = relative_zip_name(root, file)?;
-    let hash = ContentHash::from_path(file, ContentHashAlgorithm::Blake3)?;
+    let hash = hash_input_file(file, stat_cache)?;
     let mut input = Vec::new();
     input.extend_from_slice(b"entry:");
     input.extend_from_slice(relative.as_bytes());
@@ -136,4 +142,15 @@ fn hash_directory_entry_input(
     input.extend_from_slice(hash.to_string().as_bytes());
     input.extend_from_slice(b"\n");
     Ok(input)
+}
+
+fn hash_input_file(
+    path: &Path,
+    stat_cache: Option<&DevStatHashCache>,
+) -> eyre::Result<ContentHash> {
+    if let Some(cache) = stat_cache {
+        cache.hash_file(path, ContentHashAlgorithm::Blake3)
+    } else {
+        ContentHash::from_path(path, ContentHashAlgorithm::Blake3)
+    }
 }

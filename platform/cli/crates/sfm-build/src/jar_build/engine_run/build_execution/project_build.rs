@@ -142,7 +142,7 @@ pub(in crate::jar_build::engine) fn execute_build_with_context(
             forge_inputs,
         });
     }
-    let remaps = prepare_project_compile(context)?;
+    let remaps = prepare_project_compile(context, target)?;
     finish_project_build(context, target, total_started)?;
     Ok(ForgeBuildHolds {
         dependency_remaps: remaps,
@@ -189,12 +189,13 @@ pub(in crate::jar_build::engine) fn execute_project_build(
     target: BuildTarget,
     total_started: Instant,
 ) -> eyre::Result<()> {
-    let _remaps = prepare_project_compile(context)?;
+    let _remaps = prepare_project_compile(context, target)?;
     finish_project_build(context, target, total_started)
 }
 
 pub(in crate::jar_build::engine) fn prepare_project_compile(
     context: &ExecutionContext<'_>,
+    target: BuildTarget,
 ) -> eyre::Result<Vec<DependencyRemapHold>> {
     let started = Instant::now();
     tracing::info!(target: ENGINE_TRACE_TARGET, "Build node deobfuscate-mod-dependencies: start");
@@ -208,7 +209,7 @@ pub(in crate::jar_build::engine) fn prepare_project_compile(
     let started = Instant::now();
     tracing::info!(target: ENGINE_TRACE_TARGET, "Build node compile-project: start");
     context.bail_if_cancelled()?;
-    execute_project_compile(context)?;
+    execute_project_compile(context, target)?;
     context.bail_if_cancelled()?;
     tracing::info!(target: ENGINE_TRACE_TARGET,
         "Build node compile-project: done in {} ms",

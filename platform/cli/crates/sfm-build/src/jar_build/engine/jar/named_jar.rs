@@ -63,7 +63,9 @@ pub(in crate::jar_build::engine) fn validate_named_native_build_target(
     {
         return Ok(());
     }
-    if target == BuildTarget::Run && plan.identity.is_catalog_owned() {
+    if matches!(target, BuildTarget::Run | BuildTarget::UnitTest)
+        && plan.identity.is_catalog_owned()
+    {
         return ensure_projection_client_plan(plan);
     }
     require_named_native_target(plan.identity.is_catalog_owned(), target)?;

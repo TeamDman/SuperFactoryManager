@@ -38,6 +38,7 @@ mod vox_producer_contract;
 pub use game_puppet_preview_artifact_root::projection_preview_artifact_root;
 pub mod build_snapshot_receipt;
 mod derived_toolchain_cache;
+pub(crate) mod dev_stat_hash_cache;
 mod diagnostic_launch_gate;
 mod minecraft_toolchain_environment;
 pub use minecraft_toolchain_environment::MinecraftToolchainEnvironment;

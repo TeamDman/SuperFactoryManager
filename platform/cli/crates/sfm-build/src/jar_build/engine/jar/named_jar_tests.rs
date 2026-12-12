@@ -57,6 +57,7 @@ fn named_jar_two_only_targets_and_no_existence_only_package_cache() -> eyre::Res
         BuildTarget::Compile,
         BuildTarget::Jar,
         BuildTarget::Run,
+        BuildTarget::UnitTest,
         BuildTarget::SourceOutputs,
     ] {
         require_named_native_target(false, target)?;

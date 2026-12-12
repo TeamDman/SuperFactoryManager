@@ -355,7 +355,8 @@ fn launch_run_with_context(
         context.cancellation_token.clone(),
     )?
     .with_cache_owner(plan.cache_owner.clone())
-    .with_build_environment(&plan.host, &plan.java_trust);
+    .with_build_environment(&plan.host, &plan.java_trust)
+    .with_dev_stat_cache(plan.dev_stat_hash_cache());
     let mut modules = resolve_forge_userdev_modules(context, &resolver)?;
     context.bail_if_cancelled()?;
     let mut launch_classpath = resolve_run_classpath(context, &resolver, &request.action)?;

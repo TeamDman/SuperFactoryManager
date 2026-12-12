@@ -106,7 +106,7 @@ impl PreparedProjection {
         };
         if plan.loader_toolchain.kind == LoaderToolchainKind::NeoGradleUserdev {
             with_named_neoform_context(&context, |held, _, _| {
-                let remaps = prepare_project_compile(held)?;
+                let remaps = prepare_project_compile(held, BuildTarget::Compile)?;
                 open(
                     held,
                     ForgeBuildHolds {

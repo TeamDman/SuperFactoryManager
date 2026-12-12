@@ -37,6 +37,8 @@ use std::net::Ipv4Addr;
 use std::net::TcpListener;
 use std::path::PathBuf;
 use std::rc::Rc;
+use std::sync::Arc;
+use std::sync::atomic::AtomicBool;
 use std::time::Duration;
 
 // Keep an unserved loopback proxy bound for this test. A regression cannot
@@ -171,6 +173,7 @@ impl LibraryFixture {
             derived_cache_root: None,
             cache_owner: None,
             pinned_sdk: None,
+            sdk_rechecked_once: Arc::new(AtomicBool::new(false)),
             common_cache_dir: runtime.clone(),
             state_dir: runtime.join("state-not-published"),
             maven_cache_dir: runtime.join("maven-not-resolved"),

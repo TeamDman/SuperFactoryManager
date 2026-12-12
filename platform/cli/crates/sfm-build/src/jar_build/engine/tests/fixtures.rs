@@ -40,6 +40,7 @@ use crate::source_projection::native_project_target::NATIVE_DEPENDENCY_PROFILE;
 use sfm_core::hash::ContentHash;
 use sfm_core::hash::ContentHashAlgorithm;
 use std::collections::BTreeMap;
+use std::collections::HashSet;
 use std::fs;
 use std::io::Read;
 use std::io::Write;
@@ -47,7 +48,10 @@ use std::net::TcpListener;
 use std::path::Path;
 use std::path::PathBuf;
 use std::process::Command;
+use std::sync::Arc;
 use std::sync::Mutex;
+use std::sync::RwLock;
+use std::sync::atomic::AtomicBool;
 use std::thread;
 
 pub(super) fn legacy_sha1_hash(input: &str) -> ContentHash {
@@ -107,6 +111,7 @@ pub(in crate::jar_build::engine) fn minimal_plan_for_paths() -> BuildPlan {
         derived_cache_root: None,
         cache_owner: None,
         pinned_sdk: None,
+        sdk_rechecked_once: Arc::new(AtomicBool::new(false)),
         common_cache_dir: PathBuf::from("D:/sfm-cache/minecraft-toolchain"),
         state_dir: PathBuf::from("build/sfm-toolchain/state"),
         maven_cache_dir: PathBuf::from("D:/sfm-cache/minecraft-toolchain/maven"),
@@ -359,6 +364,7 @@ pub(super) fn catalog_release_packaging_resource_context(plan: &BuildPlan) -> Ex
     ExecutionContext {
         plan,
         forbidden_input_roots: Vec::new(),
+        allowed_input_dirs: RwLock::new(HashSet::new()),
         cancellation_token: CancellationToken::new(),
         minecraft_libraries_cache: Mutex::new(None),
         #[cfg(windows)]
