@@ -328,6 +328,7 @@ impl CheckEverythingArgs {
             cache_root: self.cache_root.map(|path| invocation_dir.join(path)),
             min_free_bytes: self.min_free_bytes,
             fresh: self.fresh,
+            read_workers,
             allow_dirty: self.allow_dirty,
             run_id,
             checks,

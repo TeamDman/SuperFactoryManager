@@ -18,6 +18,7 @@ mod stage_preflight;
 mod stage_receipt;
 mod started_stage;
 mod summary;
+mod sync_stage_log;
 mod target_pipeline;
 
 pub use check_everything_args::CheckEverythingArgs;

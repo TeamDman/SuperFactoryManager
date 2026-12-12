@@ -2,15 +2,17 @@ use super::context_state::ContextState;
 use super::jar_preservation::generated_jars;
 use super::jar_preservation::preserve_generated_jar;
 use super::stage::Stage;
+use super::sync_stage_log::SyncStageLog;
 use crate::cli::output::CliOutput;
 use crate::cli::source::CoreProjectArgs;
 use crate::cli::source::CoreProjectCommand;
 use crate::cli::source::CoreProjectCompileArgs;
 use crate::cli::source::CoreProjectSelectionArgs;
-use crate::cli::source::CoreProjectSyncArgs;
 use eyre::Result;
 use eyre::ensure;
 use sfm_core::cancellation::CancellationToken;
+use sfm_projection::sync::SyncProjectionOutcome;
+use sfm_projection::sync::sync_selected;
 use std::path::Path;
 use std::path::PathBuf;
 
@@ -21,15 +23,37 @@ pub(super) fn invoke_source_stage(
     key: &str,
     cancellation: &CancellationToken,
 ) -> Result<(CliOutput, Option<PathBuf>)> {
+    if stage == Stage::Sync {
+        let metadata = ctx.inputs.snapshot()?;
+        let mut results = sync_selected(
+            metadata,
+            &[key.to_owned()],
+            1,
+            &ctx.allow_dirty,
+            true,
+            cancellation,
+        )?;
+        let Some((_, outcome)) = results.pop() else {
+            eyre::bail!("missing sync result for {key}");
+        };
+        return match outcome {
+            SyncProjectionOutcome::Synced {
+                report,
+                writes_performed,
+            } => Ok((
+                CliOutput::facet(SyncStageLog::from_report(key, report, writes_performed)),
+                None,
+            )),
+            SyncProjectionOutcome::Failed(reason) | SyncProjectionOutcome::Skipped(reason) => {
+                Err(eyre::eyre!("{reason}"))
+            }
+        };
+    }
     let selection = CoreProjectSelectionArgs {
         repo_root: Some(ctx.catalog.repo_root.as_path().to_owned()),
         projection: key.to_owned(),
     };
     let command = match stage {
-        Stage::Sync => CoreProjectCommand::Sync(CoreProjectSyncArgs {
-            project: selection,
-            allow_dirty: ctx.allow_dirty.clone(),
-        }),
         Stage::Compile | Stage::Jar => {
             let args = CoreProjectCompileArgs {
                 project: selection,
@@ -59,7 +83,9 @@ pub(super) fn invoke_source_stage(
                 CoreProjectCommand::Jar(args)
             }
         }
-        Stage::Check | Stage::Junit | Stage::Headless => unreachable!("source stage dispatch"),
+        Stage::Sync | Stage::Check | Stage::Junit | Stage::Headless => {
+            unreachable!("source stage dispatch")
+        }
     };
     let output = CoreProjectArgs { command }.invoke_in(cancellation, project, ctx.homes)?;
     let artifact = if stage == Stage::Jar && output.exit_code() == 0 {

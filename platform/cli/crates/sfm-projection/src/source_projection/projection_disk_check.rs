@@ -3,6 +3,7 @@
 use super::checked_path::is_reparse;
 use super::core_file_inventory::CoreFileInventory;
 use super::core_inputs::open_nofollow;
+use super::sync::SyncReport;
 use super::sync::has_generated_banner;
 use crate::cancellation::CancellationToken;
 use eyre::Result;
@@ -18,15 +19,15 @@ use std::io::Read;
 use std::path::Path;
 use std::path::PathBuf;
 
-fn compare_output_bytes(
-    to_verify: &[(PathBuf, &str, &[u8])],
+fn compare_output_bytes<'a>(
+    to_verify: &[(PathBuf, &'a str, &[u8])],
     cancel: &CancellationToken,
-) -> Result<Vec<Option<String>>> {
+) -> Result<Vec<(&'a str, bool)>> {
     to_verify
         .par_iter()
         .map_init(
             Vec::new,
-            |actual, (absolute, key, expected)| -> Result<Option<String>> {
+            |actual, (absolute, key, expected)| -> Result<(&'a str, bool)> {
                 cancel.bail_if_cancelled()?;
                 actual.clear();
                 let limit = expected.len() as u64 + 1;
@@ -34,11 +35,7 @@ fn compare_output_bytes(
                     .take(limit)
                     .read_to_end(actual)
                     .wrap_err_with(|| format!("cannot read generated output {key}"))?;
-                if actual.as_slice() == *expected {
-                    Ok(None)
-                } else {
-                    Ok(Some((*key).to_owned()))
-                }
+                Ok((*key, actual.as_slice() == *expected))
             },
         )
         .collect()
@@ -87,8 +84,33 @@ impl OutputTree {
         omitted: &BTreeSet<String>,
         cancel: &CancellationToken,
     ) -> Result<()> {
+        let (report, stale_generated) = self.diff(root, artifacts, omitted, cancel)?;
+        let differences = report
+            .created
+            .into_iter()
+            .chain(report.updated)
+            .chain(report.removed)
+            .chain(stale_generated)
+            .collect::<BTreeSet<_>>();
+        ensure!(
+            differences.is_empty(),
+            "{} changed, missing or obsolete outputs: {}",
+            differences.len(),
+            differences.into_iter().collect::<Vec<_>>().join(", ")
+        );
+        Ok(())
+    }
+
+    pub(super) fn diff(
+        &self,
+        root: &Path,
+        artifacts: &BTreeMap<String, Cow<'_, [u8]>>,
+        omitted: &BTreeSet<String>,
+        cancel: &CancellationToken,
+    ) -> Result<(SyncReport, Vec<String>)> {
         let mut seen = HashSet::with_capacity(artifacts.len());
-        let mut differences = BTreeSet::new();
+        let mut report = SyncReport::default();
+        let mut stale_generated = Vec::new();
         let mut to_verify: Vec<(PathBuf, &str, &[u8])> = Vec::with_capacity(artifacts.len());
         let mut directories = Vec::new();
         if root.try_exists()? {
@@ -152,7 +174,7 @@ impl OutputTree {
                     seen.insert(key.as_str());
                     #[cfg(windows)]
                     if metadata.len() != expected.len() as u64 {
-                        differences.insert(key.clone());
+                        report.updated.push(key.clone());
                         continue;
                     }
                     to_verify.push((absolute, key.as_str(), expected.as_ref()));
@@ -161,32 +183,45 @@ impl OutputTree {
                         kind.is_file() && !reparse,
                         "omitted output '{path}' is not a regular file"
                     );
-                    differences.insert(path.to_owned());
+                    report.removed.push(path.to_owned());
                 } else if under_src && !reparse {
                     if kind.is_dir() {
                         directories.push(absolute);
                     } else if kind.is_file() && java && has_generated_banner(&absolute)? {
-                        differences.insert(path.to_owned());
+                        stale_generated.push(path.to_owned());
                     }
                 }
             }
         }
-        let mismatched = compare_output_bytes(&to_verify, cancel)?;
-        differences.extend(mismatched.into_iter().flatten());
-        differences.extend(
-            artifacts
-                .keys()
-                .filter(|path| !seen.contains(path.as_str()))
-                .cloned(),
-        );
-        ensure!(
-            differences.is_empty(),
-            "{} changed, missing or obsolete outputs: {}",
-            differences.len(),
-            differences.into_iter().collect::<Vec<_>>().join(", ")
-        );
-        Ok(())
+        for (key, matches) in compare_output_bytes(&to_verify, cancel)? {
+            if matches {
+                report.unchanged.push(key.to_owned());
+            } else {
+                report.updated.push(key.to_owned());
+            }
+        }
+        finalize_diff(&mut report, &mut stale_generated, artifacts, &seen);
+        Ok((report, stale_generated))
     }
+}
+
+fn finalize_diff(
+    report: &mut SyncReport,
+    stale_generated: &mut [String],
+    artifacts: &BTreeMap<String, Cow<'_, [u8]>>,
+    seen: &HashSet<&str>,
+) {
+    report.created.extend(
+        artifacts
+            .keys()
+            .filter(|path| !seen.contains(path.as_str()))
+            .cloned(),
+    );
+    report.created.sort();
+    report.updated.sort();
+    report.removed.sort();
+    report.unchanged.sort();
+    stale_generated.sort();
 }
 
 #[cfg(test)]

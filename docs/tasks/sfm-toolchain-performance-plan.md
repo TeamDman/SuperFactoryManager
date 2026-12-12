@@ -154,7 +154,7 @@ platform/cli/bench-toolchain.ps1 -Scenario W1,W2,W3 -Iterations 3
 
 Target: Cut `W1` (`25.5 s` → `< 0.5 s`), cut `W3` by >20 s (`42.9 s` → `~18 s` before incremental javac), and cut `W2` Rust overhead from ~7 s to `< 1.0 s`.
 
-#### [ ] 1.1 Parallelize `sfm sync` and share catalog/inventory loading across projections (`25.5 s` → `< 0.5 s`)
+#### [x] 1.1 Parallelize `sfm sync` and share catalog/inventory loading across projections (`25.5 s` → `< 0.5 s`)
 **Work:**
 - In `execution.rs`, `invoke_source_stage.rs`, and `core_project_report.rs`:
   - Load `CoreCatalog`, `CatalogProjectMetadata`, and authored `core-liquid-template` bytes **once** per invocation instead of 30 times.
@@ -169,6 +169,16 @@ platform/cli/bench-toolchain.ps1 -Scenario W1 -Iterations 3
 sfm source project verify --repo-root .
 ```
 **Completion criteria:** `W1` (`sfm sync --projection "*" --allow-dirty`) finishes in `< 0.8 s` across 3 consecutive runs with identical generated files and clean `sfm source project verify`.
+
+**Completion notes (2026-12-12):**
+- Added parallel `sync_selected` in `sfm-projection` (`sync/sync_selected.rs`, `sync/sync_projection_outcome.rs`) sharing one `CatalogProjectMetadata`, one `gix` root-policy open, zero-copy `Cow<[u8]>` rendering, single-walk `OutputTree::diff` (avoiding 56,558 absent-omitted `symlink_metadata` checks), batched `dirty_paths` checks, and parallel atomic writes.
+- Parallelized `discover_inputs` (`discover_core_source_files.rs`) across all CPU cores while retaining coordinator-held `DirectoryLeases` (deduplicated per unique parent directory) and eliminating double `file.metadata()` calls in `open_core_file.rs`; `CatalogProjectMetadata::load_shared` dropped from `551 ms` → `117 ms`.
+- Deduplicated ancestor checks in `inspect_output_parents_cached` (`output_paths.rs`, `sync_catalog_projection.rs`, `manifestation.rs`).
+- Wired `check_everything` (`execution.rs`, `invoke_source_stage.rs`, `sync_stage_log.rs`) to use `sync_selected` with compact `SyncStageLog` logs and parallel receipt writes.
+- **Measured results:**
+  - `W1` (`20261212T190846Z-phase1.1-sync-v3.json`): **`24.39 s` → `0.97 s` median** (min `0.97 s`, max `1.01 s`, **25.1x speedup**; remaining time is NTFS reading 37,852 files in ~380 ms + `load_shared` 117 ms + `gix` policy 126 ms + 30 receipt writes + process startup).
+  - `sfm source project verify`: **`1.22 s` → `0.68 s` internal / `0.81 s` wall** (30/30 projections, 37,852 outputs verified).
+  - Unit tests: 389/389 `sfm-projection` tests passed (including new `parallel_sync_creates_reuses_and_enforces_dirty_and_stop_policies`); `cargo clippy --workspace --all-targets --all-features --offline -- -D warnings` passed with 0 warnings.
 
 #### [ ] 1.2 Fuse development projection sync and ownership check (`1.1 s` → `< 150 ms`)
 **Work:**

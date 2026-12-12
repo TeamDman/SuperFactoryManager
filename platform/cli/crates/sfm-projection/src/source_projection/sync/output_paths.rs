@@ -2,6 +2,7 @@ use eyre::Result;
 use eyre::WrapErr;
 use eyre::bail;
 use eyre::ensure;
+use std::collections::HashSet;
 use std::fs;
 use std::io::ErrorKind;
 #[cfg(windows)]
@@ -73,12 +74,24 @@ pub(super) fn nearest_existing_parent(root: &Path) -> Result<&Path> {
 }
 
 pub(in crate::source_projection) fn inspect_output_parents(root: &Path, path: &str) -> Result<()> {
+    let mut checked = HashSet::new();
+    inspect_output_parents_cached(root, path, &mut checked)
+}
+
+pub(in crate::source_projection) fn inspect_output_parents_cached(
+    root: &Path,
+    path: &str,
+    checked: &mut HashSet<PathBuf>,
+) -> Result<()> {
     let mut parent = root
         .join(path)
         .parent()
         .ok_or_else(|| eyre::eyre!("generated output {path} has no parent"))?
         .to_path_buf();
     while parent.starts_with(root) {
+        if !checked.insert(parent.clone()) {
+            break;
+        }
         match fs::symlink_metadata(&parent) {
             Ok(metadata) => {
                 ensure!(

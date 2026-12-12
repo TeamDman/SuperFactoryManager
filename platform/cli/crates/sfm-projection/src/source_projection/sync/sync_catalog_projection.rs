@@ -1,7 +1,7 @@
 use super::catalog_outputs::existing_omitted_outputs;
 use super::catalog_projection_identity::CatalogProjectionIdentity;
 use super::output_paths::absolute_root;
-use super::output_paths::inspect_output_parents;
+use super::output_paths::inspect_output_parents_cached;
 use super::output_paths::inspect_root;
 use super::projected_artifact::ProjectedArtifact;
 use super::read_output::read_regular_file_if_present;
@@ -95,11 +95,12 @@ pub fn sync_catalog_selection_with_dirty_policy(
         #[cfg(feature = "tracy")]
         let _span = tracing::info_span!("sync_inspect_output_parents").entered();
         let mut checked_parents = HashSet::new();
+        let mut checked_ancestors = HashSet::new();
         for path in artifacts.keys() {
             if let Some((parent, _)) = path.rsplit_once('/')
                 && checked_parents.insert(parent)
             {
-                inspect_output_parents(&destination_root, path)?;
+                inspect_output_parents_cached(&destination_root, path, &mut checked_ancestors)?;
             }
         }
     }

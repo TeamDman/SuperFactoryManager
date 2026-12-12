@@ -65,9 +65,18 @@ impl CoreFileInventory {
     /// # Errors
     /// Fails when the supplied source cannot be read or scanned.
     pub fn discover_file(&mut self, path: String, file: impl Read) -> Result<()> {
+        let (directives, is_text_template) = Self::scan_file_metadata(&path, file)?;
+        self.record_discovered_file(path, directives, is_text_template)
+    }
+
+    pub(super) fn scan_file_metadata(
+        path: &str,
+        file: impl Read,
+    ) -> Result<(Vec<ProjectFileDirective>, bool)> {
         let mut reader = BufReader::new(file.take(MAX_CORE_FILE_BYTES + 1));
         let mut directives = Vec::new();
-        if Path::new(&path)
+        let mut is_text_template = false;
+        if Path::new(path)
             .extension()
             .is_some_and(|ext| ext.eq_ignore_ascii_case("java"))
         {
@@ -115,9 +124,21 @@ impl CoreFileInventory {
                     directives.push(project_file_directive(line, i + 1)?);
                 }
                 if super::directive_scanner::contains_directive(text) {
-                    self.text_templates.insert(path.clone());
+                    is_text_template = true;
                 }
             }
+        }
+        Ok((directives, is_text_template))
+    }
+
+    pub(super) fn record_discovered_file(
+        &mut self,
+        path: String,
+        directives: Vec<ProjectFileDirective>,
+        is_text_template: bool,
+    ) -> Result<()> {
+        if is_text_template {
+            self.text_templates.insert(path.clone());
         }
         for output in directives
             .iter()

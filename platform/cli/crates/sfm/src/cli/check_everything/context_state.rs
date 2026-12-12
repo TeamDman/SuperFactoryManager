@@ -26,6 +26,7 @@ pub(super) struct ContextState<'a> {
     pub(super) cache_root: Option<PathBuf>,
     pub(super) min_free_bytes: u64,
     pub(super) fresh: bool,
+    pub(super) read_workers: usize,
     #[expect(
         clippy::option_option,
         reason = "Preserve Figue's absent, bare and path-scoped --allow-dirty contract"

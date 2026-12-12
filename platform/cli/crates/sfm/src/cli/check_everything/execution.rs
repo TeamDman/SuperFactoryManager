@@ -1,13 +1,24 @@
 use super::context_state::ContextState;
+use super::receipt::Receipt;
+use super::record_output::SCHEMA;
+use super::record_output::stamp;
 use super::row::Row;
 use super::run_mode::RunMode;
 use super::stage::Stage;
 use super::stage_receipt::execute_one;
 use super::stage_receipt::finish_stage;
 use super::started_stage::StartedStage;
+use super::sync_stage_log::SyncStageLog;
 use super::target_pipeline::TargetPipeline;
+use crate::cli::output::CliOutput;
+use crate::cli::output::OutputFormat;
 use eyre::Result;
+use rayon::prelude::*;
 use sfm_core::cancellation::CancellationToken;
+use sfm_projection::sync::SyncProjectionOutcome;
+use sfm_projection::sync::sync_selected;
+use std::collections::BTreeMap;
+use std::io::Write as _;
 use std::sync::atomic::AtomicUsize;
 use std::sync::atomic::Ordering;
 use std::thread;
@@ -128,6 +139,119 @@ fn run_one(
     finish_stage(key, stage, result, None)
 }
 
+fn execute_sync_batch(
+    ctx: &ContextState<'_>,
+    stop_on_error: bool,
+    cancellation: &CancellationToken,
+) -> Vec<Row> {
+    let selected = ctx.selected;
+    let started_batch = stamp();
+    let outcomes = ctx.inputs.snapshot().and_then(|metadata| {
+        sync_selected(
+            metadata,
+            selected,
+            ctx.read_workers,
+            &ctx.allow_dirty,
+            stop_on_error,
+            cancellation,
+        )
+    });
+    let outcomes = match outcomes {
+        Ok(outcomes) => outcomes,
+        Err(error) => {
+            let reason = format!("{error:#}");
+            let mut rows = Vec::with_capacity(selected.len());
+            for (index, key) in selected.iter().enumerate() {
+                if stop_on_error && index > 0 {
+                    rows.push(Row::skipped(
+                        key,
+                        Stage::Sync,
+                        "stopped after first failed stage",
+                    ));
+                    continue;
+                }
+                rows.push(write_sync_outcome_row(
+                    ctx,
+                    key,
+                    &started_batch,
+                    SyncProjectionOutcome::Failed(reason.clone()),
+                ));
+            }
+            return rows;
+        }
+    };
+    outcomes
+        .into_par_iter()
+        .map(|(key, outcome)| {
+            if let SyncProjectionOutcome::Skipped(reason) = outcome {
+                Row::skipped(&key, Stage::Sync, &reason)
+            } else {
+                write_sync_outcome_row(ctx, &key, &started_batch, outcome)
+            }
+        })
+        .collect()
+}
+
+fn write_sync_outcome_row(
+    ctx: &ContextState<'_>,
+    key: &str,
+    started_batch: &str,
+    outcome: SyncProjectionOutcome,
+) -> Row {
+    let result = StartedStage::open(ctx, key, Stage::Sync).and_then(|started| {
+        let StartedStage {
+            terminal,
+            log_path,
+            mut log,
+            preflight,
+            ..
+        } = started;
+        let (status, detail, code) = match preflight {
+            Err(error) => ("blocked", format!("{error:#}"), None),
+            Ok(()) => match outcome {
+                SyncProjectionOutcome::Synced {
+                    report,
+                    writes_performed,
+                } => {
+                    let output =
+                        CliOutput::facet(SyncStageLog::from_report(key, report, writes_performed));
+                    output.emit_to(&mut log, Some(OutputFormat::Json), false)?;
+                    ("passed", String::new(), Some(0))
+                }
+                SyncProjectionOutcome::Failed(reason) | SyncProjectionOutcome::Skipped(reason) => {
+                    ("failed", reason, Some(1))
+                }
+            },
+        };
+        if !detail.is_empty() {
+            writeln!(log, "{detail}")?;
+        }
+        let mut inputs = BTreeMap::from([("stage".to_owned(), Stage::Sync.label().to_owned())]);
+        if let Some(scope) = ctx.allow_dirty.as_ref() {
+            inputs.insert(
+                "allow_dirty".to_owned(),
+                scope.clone().unwrap_or_else(|| "*".to_owned()),
+            );
+        }
+        let receipt = Receipt {
+            schema: SCHEMA.to_owned(),
+            projection: key.to_owned(),
+            stage: Stage::Sync.label().to_owned(),
+            identity: ctx.run_id.clone(),
+            status: status.to_owned(),
+            reason: detail,
+            inputs,
+            started_utc: started_batch.to_owned(),
+            ended_utc: stamp(),
+            exit_code: code,
+            log: log_path.display().to_string(),
+            artifact_path: None,
+        };
+        Ok((terminal, receipt))
+    });
+    finish_stage(key, Stage::Sync, result, None)
+}
+
 pub(super) fn execute_stages(
     ctx: &ContextState<'_>,
     mode: RunMode,
@@ -136,6 +260,13 @@ pub(super) fn execute_stages(
     build_workers: usize,
     cancellation: &CancellationToken,
 ) -> Result<Vec<Row>> {
+    if stages == [Stage::Sync] {
+        return Ok(execute_sync_batch(
+            ctx,
+            mode != RunMode::Matrix,
+            cancellation,
+        ));
+    }
     let selected = ctx.selected;
     let mut rows = Vec::new();
     if mode == RunMode::Matrix {

@@ -45,10 +45,19 @@ pub(in crate::source_projection) fn open_nofollow(path: &Path) -> io::Result<fs:
     options.open(path)
 }
 
+pub(super) fn read_open_core_input(path: &Path, relative: &str) -> Result<Vec<u8>> {
+    let (file, len) = open_core_file_with_len(path, relative)?;
+    read_core_file_with_len(file, len, relative)
+}
+
 pub(in crate::source_projection) fn open_core_file(
     path: &Path,
     relative: &str,
 ) -> Result<fs::File> {
+    Ok(open_core_file_with_len(path, relative)?.0)
+}
+
+pub(super) fn open_core_file_with_len(path: &Path, relative: &str) -> Result<(fs::File, u64)> {
     #[cfg(feature = "tracy")]
     let _span = tracing::info_span!(target: "sfm_projection::source_projection::core_inputs", "oracle_open_selected_file").entered();
     let file = open_nofollow(path)
@@ -58,19 +67,15 @@ pub(in crate::source_projection) fn open_core_file(
         metadata.is_file() && !is_reparse(&metadata),
         "selected core input is a reparse point or non-file at `{relative}`"
     );
-    Ok(file)
+    Ok((file, metadata.len()))
 }
 
-pub(super) fn read_open_core_input(path: &Path, relative: &str) -> Result<Vec<u8>> {
-    read_core_file(open_core_file(path, relative)?, relative)
-}
-
-pub(super) fn read_core_file(file: fs::File, relative: &str) -> Result<Vec<u8>> {
+pub(super) fn read_core_file_with_len(file: fs::File, len: u64, relative: &str) -> Result<Vec<u8>> {
     ensure!(
-        file.metadata()?.len() <= MAX_CORE_FILE_BYTES,
+        len <= MAX_CORE_FILE_BYTES,
         "core input `{relative}` exceeds the {MAX_CORE_FILE_BYTES}-byte limit"
     );
-    let mut bytes = Vec::new();
+    let mut bytes = Vec::with_capacity(usize::try_from(len).unwrap_or(0));
     let () = {
         #[cfg(feature = "tracy")]
         let _span = tracing::info_span!(target: "sfm_projection::source_projection::core_inputs", "oracle_read_selected_bytes").entered();

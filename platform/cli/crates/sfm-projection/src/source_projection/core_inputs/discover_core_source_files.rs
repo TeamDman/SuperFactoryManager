@@ -1,7 +1,7 @@
 use super::core_input_snapshot::CoreInputSnapshot;
 use super::core_source_root::checked_core_root;
-use super::open_core_file::open_core_file;
-use super::open_core_file::read_core_file;
+use super::open_core_file::open_core_file_with_len;
+use super::open_core_file::read_core_file_with_len;
 use super::render_core_input::is_java;
 use super::selected_core_input::SelectedCoreInput;
 use super::validate_output_path::validate_output_path;
@@ -19,8 +19,12 @@ use crate::source_projection::projection_name::ProjectionName;
 use eyre::Result;
 use eyre::WrapErr;
 use eyre::ensure;
+use rayon::prelude::*;
+#[cfg(windows)]
+use std::collections::HashSet;
 use std::path::Component;
 use std::path::Path;
+use std::path::PathBuf;
 use walkdir::WalkDir;
 
 /// Discover same-path files and read file membership headers once for all contexts.
@@ -50,6 +54,9 @@ pub(in crate::source_projection) fn discover_inputs(
     let mut inventory = CoreFileInventory::default();
     #[cfg(windows)]
     let mut directories = DirectoryLeases::default();
+    #[cfg(windows)]
+    let mut leased_parents = HashSet::new();
+    let mut pending: Vec<(String, PathBuf)> = Vec::new();
     for entry in WalkDir::new(&root)
         .follow_links(false)
         .sort_by_file_name()
@@ -77,22 +84,46 @@ pub(in crate::source_projection) fn discover_inputs(
             );
             validate_output_path(&relative)?;
             #[cfg(windows)]
-            let path = directories.prepare(&root, &relative)?;
+            let path = {
+                let parent = relative.rsplit_once('/').map_or("", |(dir, _)| dir);
+                if leased_parents.insert(parent.to_owned()) {
+                    directories.prepare(&root, &relative)?
+                } else {
+                    root.join(&relative)
+                }
+            };
             #[cfg(not(windows))]
             let path = checked_file(&root, &relative)?;
-            let file = open_core_file(&path, &relative)?;
-            if let Some(snapshot) = capture.as_deref_mut() {
-                let bytes = read_core_file(file, &relative)?;
-                inventory
-                    .discover_file(relative.clone(), bytes.as_slice())
-                    .wrap_err_with(|| format!("cannot inspect project file `{relative}`"))?;
-                let file = snapshot.insert(&relative, bytes)?;
-                file.header = inventory.file_header(&relative).to_vec();
+            pending.push((relative, path));
+        }
+    }
+    let capturing = capture.is_some();
+    // DirectoryLeases remains live on the coordinator stack while workers read.
+    let scanned = pending
+        .into_par_iter()
+        .map(|(relative, path)| {
+            let (file, len) = open_core_file_with_len(&path, &relative)?;
+            if capturing {
+                let bytes = read_core_file_with_len(file, len, &relative)?;
+                let (directives, is_text_template) =
+                    CoreFileInventory::scan_file_metadata(&relative, bytes.as_slice())
+                        .wrap_err_with(|| format!("cannot inspect project file `{relative}`"))?;
+                Ok((relative, Some(bytes), directives, is_text_template))
             } else {
-                inventory
-                    .discover_file(relative.clone(), file)
-                    .wrap_err_with(|| format!("cannot inspect project file `{relative}`"))?;
+                let (directives, is_text_template) =
+                    CoreFileInventory::scan_file_metadata(&relative, file)
+                        .wrap_err_with(|| format!("cannot inspect project file `{relative}`"))?;
+                Ok((relative, None, directives, is_text_template))
             }
+        })
+        .collect::<Result<Vec<_>>>()?;
+    #[cfg(windows)]
+    drop(directories);
+    for (relative, bytes, directives, is_text_template) in scanned {
+        inventory.record_discovered_file(relative.clone(), directives, is_text_template)?;
+        if let (Some(snapshot), Some(bytes)) = (capture.as_deref_mut(), bytes) {
+            let file = snapshot.insert(&relative, bytes)?;
+            file.header = inventory.file_header(&relative).to_vec();
         }
     }
     validate_path_collisions(inventory.paths.iter().map(String::as_str), "core source")?;

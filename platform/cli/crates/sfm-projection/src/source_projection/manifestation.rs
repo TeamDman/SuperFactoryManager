@@ -58,11 +58,16 @@ fn inspect_projection<'a>(
     super::sync::inspect_root(&projection.root)?;
     super::sync::validate_catalog_artifacts(&projection.artifacts)?;
     let mut checked_parents = HashSet::new();
+    let mut checked_ancestors = HashSet::new();
     for relative in projection.artifacts.keys().chain(projection.removed.iter()) {
         if let Some((parent, _)) = relative.rsplit_once('/')
             && checked_parents.insert(parent)
         {
-            super::sync::inspect_output_parents(&projection.root, relative)?;
+            super::sync::inspect_output_parents_cached(
+                &projection.root,
+                relative,
+                &mut checked_ancestors,
+            )?;
         }
     }
     for relative in &projection.removed {
@@ -191,6 +196,14 @@ pub fn manifest_with_inventory(
     if dry_run {
         return Ok(report);
     }
+    apply_checked_writes(changes)?;
+    report.writes_performed = true;
+    Ok(report)
+}
+
+pub(super) fn apply_checked_writes<B: AsRef<[u8]>>(
+    changes: impl IntoIterator<Item = (PathBuf, String, Option<B>)>,
+) -> Result<()> {
     let mut created_parents = HashSet::new();
     for (destination, _, bytes) in changes {
         let parent = destination
@@ -201,14 +214,13 @@ pub fn manifest_with_inventory(
         }
         if let Some(bytes) = bytes {
             let mut staged = tempfile::NamedTempFile::new_in(parent)?;
-            staged.write_all(bytes)?;
+            staged.write_all(bytes.as_ref())?;
             staged.persist(&destination).map_err(|error| error.error)?;
         } else {
             remove_file(&destination)?;
         }
     }
-    report.writes_performed = true;
-    Ok(report)
+    Ok(())
 }
 
 #[expect(
@@ -216,7 +228,7 @@ pub fn manifest_with_inventory(
     clippy::ref_option,
     reason = "Borrow the CLI's absent/bare/scoped override without changing its three-state contract"
 )]
-fn permits_dirty(allow: &Option<Option<String>>, path: &str) -> bool {
+pub(super) fn permits_dirty(allow: &Option<Option<String>>, path: &str) -> bool {
     match allow {
         None => false,
         Some(None) => true,
@@ -229,7 +241,7 @@ fn permits_dirty(allow: &Option<Option<String>>, path: &str) -> bool {
     }
 }
 
-fn dirty_paths(repo: &Path, roots: &[String]) -> Result<BTreeSet<String>> {
+pub(super) fn dirty_paths(repo: &Path, roots: &[String]) -> Result<BTreeSet<String>> {
     let repository =
         super::named_root::policy_repository(&super::checked_path::checked_directory(repo)?)?;
     let changes = working_tree_status_interruptible(
