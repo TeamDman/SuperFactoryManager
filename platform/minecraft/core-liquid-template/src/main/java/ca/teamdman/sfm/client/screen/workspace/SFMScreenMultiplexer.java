@@ -3424,6 +3424,42 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
 {% endif %}
 {% if features.dev_119 %}
 
+    record ScaledTooltipViewport(
+            double scale,
+            int screenWidth,
+            int screenHeight,
+            int mouseX,
+            int mouseY,
+            int maxWrapWidth
+    ) {
+    }
+
+    static ScaledTooltipViewport scaledTooltipViewport(
+            int screenWidth,
+            int screenHeight,
+            int mouseX,
+            int mouseY,
+            double scale
+    ) {
+        double effectiveScale = Double.isFinite(scale) && scale > 0.0D ? scale : 1.0D;
+        int scaledWidth = Math.max(1, (int) Math.floor(screenWidth / effectiveScale));
+        int scaledHeight = Math.max(1, (int) Math.floor(screenHeight / effectiveScale));
+        int scaledMouseX = (int) Math.round(mouseX / effectiveScale);
+        int scaledMouseY = (int) Math.round(mouseY / effectiveScale);
+        int maxWrapWidth = Math.max(40, Math.min(
+                Math.max(scaledWidth / 2 - 43, 220),
+                Math.max(40, scaledWidth - 24)
+        ));
+        return new ScaledTooltipViewport(
+                effectiveScale,
+                scaledWidth,
+                scaledHeight,
+                scaledMouseX,
+                scaledMouseY,
+                maxWrapWidth
+        );
+    }
+
 {% if targets.mc_1_21_1 %}
     private void renderPanelTooltip(GuiGraphics poseStack, int mouseX, int mouseY) {
 {% else %}
@@ -3461,16 +3497,52 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
             int[] local = localMouse(entry, mouseX, mouseY);
             Optional<SFMPanelTooltip> tooltip = entry.panel().tooltipAt(local[0], local[1]);
             if (tooltip.isPresent()) {
-                int maxWidth = Math.max(this.width / 2 - 43, 220);
+                double scale = panelRenderScale(entry);
+                ScaledTooltipViewport viewport = scaledTooltipViewport(
+                        this.width,
+                        this.height,
+                        mouseX,
+                        mouseY,
+                        scale
+                );
                 ArrayList<FormattedCharSequence> wrapped = new ArrayList<>();
                 for (Component line : tooltip.orElseThrow().lines()) {
-                    wrapped.addAll(this.font.split(line, maxWidth));
+                    wrapped.addAll(this.font.split(line, viewport.maxWrapWidth()));
                 }
+                if (Math.abs(viewport.scale() - 1.0D) < 1.0e-6D) {
 {% if targets.mc_1_21_1 %}
-                poseStack.renderTooltip(this.font, wrapped, mouseX, mouseY);
+                    poseStack.renderTooltip(this.font, wrapped, viewport.mouseX(), viewport.mouseY());
 {% else %}
-                renderTooltip(poseStack, wrapped, mouseX, mouseY);
+                    renderTooltip(poseStack, wrapped, viewport.mouseX(), viewport.mouseY());
 {% endif %}
+                } else {
+                    int savedWidth = this.width;
+                    int savedHeight = this.height;
+{% if targets.mc_1_21_1 %}
+                    poseStack.pose().pushPose();
+                    poseStack.pose().scale((float) viewport.scale(), (float) viewport.scale(), 1.0F);
+{% else %}
+                    poseStack.pushPose();
+                    poseStack.scale((float) viewport.scale(), (float) viewport.scale(), 1.0F);
+{% endif %}
+                    try {
+                        this.width = viewport.screenWidth();
+                        this.height = viewport.screenHeight();
+{% if targets.mc_1_21_1 %}
+                        poseStack.renderTooltip(this.font, wrapped, viewport.mouseX(), viewport.mouseY());
+{% else %}
+                        renderTooltip(poseStack, wrapped, viewport.mouseX(), viewport.mouseY());
+{% endif %}
+                    } finally {
+                        this.width = savedWidth;
+                        this.height = savedHeight;
+{% if targets.mc_1_21_1 %}
+                        poseStack.pose().popPose();
+{% else %}
+                        poseStack.popPose();
+{% endif %}
+                    }
+                }
             }
             return;
         }
