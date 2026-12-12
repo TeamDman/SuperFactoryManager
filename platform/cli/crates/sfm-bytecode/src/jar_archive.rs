@@ -187,6 +187,124 @@ impl JarArchive {
 
         Ok(output)
     }
+
+    /// Removes JAR signature files (`META-INF/*.SF`, `*.RSA`, `*.DSA`, `*.EC`, `META-INF/SIG-*`)
+    /// and strips per-entry digest stanzas from `META-INF/MANIFEST.MF` so modified or remapped
+    /// archives do not fail JVM `JarVerifier` signature checks.
+    pub fn strip_signatures(&mut self) {
+        self.entries
+            .retain(|entry| !is_jar_signature_entry(&entry.name));
+        for entry in &mut self.entries {
+            if entry.name.eq_ignore_ascii_case("META-INF/MANIFEST.MF")
+                && let Ok(text) = std::str::from_utf8(&entry.bytes)
+            {
+                entry.bytes = strip_manifest_digests(text).into_bytes();
+            }
+        }
+    }
+}
+
+/// Returns `true` for JAR signature metadata entries directly under `META-INF/`.
+#[must_use]
+pub(crate) fn is_jar_signature_entry(name: &str) -> bool {
+    let Some(rest) = name
+        .get(..9)
+        .filter(|prefix| prefix.eq_ignore_ascii_case("META-INF/"))
+        .map(|_| &name[9..])
+    else {
+        return false;
+    };
+    if rest.contains('/') {
+        return false;
+    }
+    if rest
+        .get(..4)
+        .is_some_and(|prefix| prefix.eq_ignore_ascii_case("SIG-"))
+    {
+        return true;
+    }
+    Path::new(rest).extension().is_some_and(|ext| {
+        ext.eq_ignore_ascii_case("sf")
+            || ext.eq_ignore_ascii_case("rsa")
+            || ext.eq_ignore_ascii_case("dsa")
+            || ext.eq_ignore_ascii_case("ec")
+    })
+}
+
+fn is_manifest_digest_header(header_name: &str) -> bool {
+    let lower = header_name.to_ascii_lowercase();
+    lower.ends_with("-digest")
+        || lower.ends_with("-digest-manifest")
+        || lower.ends_with("-digest-manifest-main-attributes")
+        || lower == "digest-algorithms"
+        || lower == "magic"
+}
+
+fn strip_manifest_digests(manifest: &str) -> String {
+    let normalized = manifest.replace("\r\n", "\n").replace('\r', "\n");
+    let mut raw_sections: Vec<Vec<&str>> = Vec::new();
+    let mut current: Vec<&str> = Vec::new();
+    for line in normalized.split('\n') {
+        if line.is_empty() {
+            if !current.is_empty() {
+                raw_sections.push(std::mem::take(&mut current));
+            }
+        } else {
+            current.push(line);
+        }
+    }
+    if !current.is_empty() {
+        raw_sections.push(current);
+    }
+
+    let mut kept_sections: Vec<String> = Vec::new();
+    for (section_idx, section_lines) in raw_sections.into_iter().enumerate() {
+        let mut headers: Vec<Vec<&str>> = Vec::new();
+        for line in section_lines {
+            if line.starts_with(' ')
+                && let Some(prev) = headers.last_mut()
+            {
+                prev.push(line);
+            } else {
+                headers.push(vec![line]);
+            }
+        }
+
+        let mut kept_headers: Vec<Vec<&str>> = Vec::new();
+        let mut has_name = false;
+        let mut has_non_name = false;
+        for header in headers {
+            let key = header
+                .first()
+                .and_then(|line| line.split_once(':'))
+                .map_or("", |(k, _)| k.trim());
+            if is_manifest_digest_header(key) {
+                continue;
+            }
+            if key.eq_ignore_ascii_case("Name") {
+                has_name = true;
+            } else if !key.is_empty() {
+                has_non_name = true;
+            }
+            kept_headers.push(header);
+        }
+
+        if section_idx > 0 && has_name && !has_non_name {
+            continue;
+        }
+        if !kept_headers.is_empty() {
+            let mut section_out = String::new();
+            for header in kept_headers {
+                for line in header {
+                    section_out.push_str(line);
+                    section_out.push_str("\r\n");
+                }
+            }
+            kept_sections.push(section_out);
+        }
+    }
+
+    kept_sections.join("\r\n")
 }
 
 fn compress_entry(entry: &JarEntry, compression: Compression) -> Result<CompressedEntry<'_>> {
@@ -219,5 +337,77 @@ fn compress_entry(entry: &JarEntry, compression: Compression) -> Result<Compress
             uncompressed_len,
             entry.bytes.clone(),
         ))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn strip_signatures_removes_sig_files_and_manifest_digests_only() {
+        let manifest = concat!(
+            "Manifest-Version: 1.0\r\n",
+            "Specification-Title: forge\r\n",
+            "FMLModType: MOD\r\n",
+            "\r\n",
+            "Name: net/minecraftforge/common/extensions/IForgePlayer.class\r\n",
+            "SHA-384-Digest: abcdef0123456789\r\n",
+            " continuationline==\r\n",
+            "\r\n",
+            "Name: net/minecraftforge/common/\r\n",
+            "Sealed: true\r\n",
+            "SHA-256-Digest: deadbeef==\r\n",
+        );
+        let mut archive = JarArchive {
+            entries: vec![
+                JarEntry {
+                    name: "META-INF/MANIFEST.MF".to_owned(),
+                    bytes: manifest.as_bytes().to_vec(),
+                },
+                JarEntry {
+                    name: "META-INF/FORGE.SF".to_owned(),
+                    bytes: b"sig".to_vec(),
+                },
+                JarEntry {
+                    name: "META-INF/FORGE.RSA".to_owned(),
+                    bytes: b"rsa".to_vec(),
+                },
+                JarEntry {
+                    name: "META-INF/SIG-TEST".to_owned(),
+                    bytes: b"sig2".to_vec(),
+                },
+                JarEntry {
+                    name: "META-INF/mods.toml".to_owned(),
+                    bytes: b"modLoader=\"javafml\"".to_vec(),
+                },
+                JarEntry {
+                    name: "META-INF/services/com.example.Spi".to_owned(),
+                    bytes: b"com.example.Impl".to_vec(),
+                },
+            ],
+        };
+
+        archive.strip_signatures();
+
+        let names: Vec<&str> = archive.entries.iter().map(|e| e.name.as_str()).collect();
+        assert_eq!(
+            names,
+            vec![
+                "META-INF/MANIFEST.MF",
+                "META-INF/mods.toml",
+                "META-INF/services/com.example.Spi",
+            ]
+        );
+        let cleaned = std::str::from_utf8(&archive.entries[0].bytes).unwrap_or("");
+        assert!(cleaned.contains("Manifest-Version: 1.0"));
+        assert!(cleaned.contains("Specification-Title: forge"));
+        assert!(cleaned.contains("FMLModType: MOD"));
+        assert!(cleaned.contains("Name: net/minecraftforge/common/"));
+        assert!(cleaned.contains("Sealed: true"));
+        assert!(!cleaned.contains("IForgePlayer.class"));
+        assert!(!cleaned.contains("SHA-384-Digest"));
+        assert!(!cleaned.contains("continuationline"));
+        assert!(!cleaned.contains("SHA-256-Digest"));
     }
 }

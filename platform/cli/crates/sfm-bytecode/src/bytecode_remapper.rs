@@ -181,7 +181,9 @@ impl<'a> BytecodeRemapper<'a> {
             .entries
             .par_iter()
             .map(|entry| {
-                if self.options.strip_signatures && is_signature_entry(&entry.name) {
+                if self.options.strip_signatures
+                    && crate::jar_archive::is_jar_signature_entry(&entry.name)
+                {
                     return Ok(None);
                 }
                 if !has_class_extension(&entry.name) {
@@ -208,12 +210,16 @@ impl<'a> BytecodeRemapper<'a> {
                 merged.insert(entry.name, entry.bytes);
             }
         }
-        Ok(JarArchive {
+        let mut output = JarArchive {
             entries: merged
                 .into_iter()
                 .map(|(name, bytes)| JarEntry { name, bytes })
                 .collect(),
-        })
+        };
+        if self.options.strip_signatures {
+            output.strip_signatures();
+        }
+        Ok(output)
     }
 
     /// Parses, remaps, and re-serializes a single `.class` payload, returning
@@ -1143,19 +1149,4 @@ fn has_class_extension(name: &str) -> bool {
     Path::new(name)
         .extension()
         .is_some_and(|ext| ext.eq_ignore_ascii_case("class"))
-}
-
-fn is_signature_entry(name: &str) -> bool {
-    let is_meta_inf = name
-        .get(..9)
-        .is_some_and(|prefix| prefix.eq_ignore_ascii_case("META-INF/"));
-    if !is_meta_inf {
-        return false;
-    }
-    Path::new(name).extension().is_some_and(|ext| {
-        ext.eq_ignore_ascii_case("sf")
-            || ext.eq_ignore_ascii_case("rsa")
-            || ext.eq_ignore_ascii_case("dsa")
-            || ext.eq_ignore_ascii_case("ec")
-    })
 }

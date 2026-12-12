@@ -143,8 +143,13 @@ impl ForgeCacheRecipePlan {
 
     fn transformation(&self, kind: &str) -> Result<Sha256> {
         let mut hash = Sha256::new();
+        let recipe_version = if kind == "forge" {
+            "sfm:forge-recipe@3"
+        } else {
+            "sfm:forge-recipe@2"
+        };
         for value in [
-            "sfm:forge-recipe@2",
+            recipe_version,
             kind,
             env::consts::OS,
             env::consts::ARCH,

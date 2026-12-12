@@ -428,6 +428,7 @@ fn finalize_patched_archive(
         ats.load_str(text, "sfm/accesstransformer.cfg")?;
     }
     let at_count = ats.transform_archive(&mut final_archive)?;
+    final_archive.strip_signatures();
     tracing::info!(
         patched_classes = patched_count,
         at_transformed_classes = at_count,

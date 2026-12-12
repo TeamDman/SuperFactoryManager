@@ -513,7 +513,7 @@ fn produce_forge_dev_compile_jar_in_memory(
         RemapperOptions {
             fix_source_file: false,
             fix_records: true,
-            strip_signatures: false,
+            strip_signatures: true,
             srg_member_constants: None,
         },
     );
