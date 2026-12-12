@@ -15,6 +15,7 @@ blake3.workspace = true
 eyre.workspace = true
 flate2.workspace = true
 rayon.workspace = true
+sha2.workspace = true
 zip.workspace = true
 
 [dev-dependencies]

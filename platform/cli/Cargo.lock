@@ -3464,6 +3464,7 @@ dependencies = [
  "eyre",
  "flate2",
  "rayon",
+ "sha2",
  "tempfile",
  "zip",
 ]

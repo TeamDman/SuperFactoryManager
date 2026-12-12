@@ -71,6 +71,15 @@ impl<'a> ByteCursor<'a> {
         Ok(u32::from_be_bytes([slice[0], slice[1], slice[2], slice[3]]))
     }
 
+    /// Reads a big-endian signed `i32`.
+    ///
+    /// # Errors
+    /// Returns an error on EOF.
+    pub fn read_i32(&mut self) -> Result<i32> {
+        let slice = self.read_bytes(4)?;
+        Ok(i32::from_be_bytes([slice[0], slice[1], slice[2], slice[3]]))
+    }
+
     /// Reads a big-endian `u64`.
     ///
     /// # Errors
@@ -78,6 +87,17 @@ impl<'a> ByteCursor<'a> {
     pub fn read_u64(&mut self) -> Result<u64> {
         let slice = self.read_bytes(8)?;
         Ok(u64::from_be_bytes([
+            slice[0], slice[1], slice[2], slice[3], slice[4], slice[5], slice[6], slice[7],
+        ]))
+    }
+
+    /// Reads a big-endian signed `i64`.
+    ///
+    /// # Errors
+    /// Returns an error on EOF.
+    pub fn read_i64(&mut self) -> Result<i64> {
+        let slice = self.read_bytes(8)?;
+        Ok(i64::from_be_bytes([
             slice[0], slice[1], slice[2], slice[3], slice[4], slice[5], slice[6], slice[7],
         ]))
     }

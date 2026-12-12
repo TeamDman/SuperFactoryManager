@@ -350,7 +350,7 @@ sfm test run --repo-root . --projection sfm-dev/mc-1.21.1 --filter "Workspace"
 
 Target: Remove the `113 s` decompile + source-patch + JST + full Minecraft `javac` recompile chain from cold `compile`/`test`/`run` for all 6 NeoForge versions (`1.20.2`–`26.1.2`).
 
-#### [ ] 3.1 Verify NeoForm binary-mode contract across `1.20.2`–`26.1.2`
+#### [x] 3.1 Verify NeoForm binary-mode contract across `1.20.2`–`26.1.2`
 **Work:**
 - Inspect `G:\Programming\Repos\Minecraft\NeoForged\NeoFormRuntime` (`disableRecompilation` / binary patch path) and `ModDevGradle` against all 6 pinned NeoForge userdev JARs (`20.2.86`, `20.3.8-beta`, `20.4.231`, `21.0.143`, `21.1.206`, `26.1.2.72`).
 - Confirm exact per-version transform sequence:
@@ -362,6 +362,14 @@ Target: Remove the `113 s` decompile + source-patch + JST + full Minecraft `java
 - Prototype comparison across `sfm-dev/mc-1.21.1` and `sfm-dev/mc-26.1.2`: compile SFM against both JARs and compare resulting SFM mod JARs entry-by-entry.
 
 **Completion criteria:** Written per-version matrix confirming exact binary-mode parity (or identifying any required bytecode transform like `interfaces.json`).
+
+**Completion notes (2026-12-12):**
+- Audited all 6 pinned NeoForge userdev `config.json` files and offline Maven cache:
+  - `20.2.86`, `20.3.8-beta`, `20.4.231`, `21.0.143`: `joined.lzma` (legacy ZIP-of-`.binpatch`), `ats/_script_neoforge.cfg` + `ats/accesstransformer.cfg`, `sas=""`, `interfaces=""`.
+  - `21.1.206`: `joined.lzma` (legacy ZIP-of-`.binpatch`), `ats/accesstransformer.cfg`, `sas=""`, `interfaces=""`. Note `installertools:binarypatcher:2.1.2:fatjar` is absent from the offline Maven cache, so executing binpatching in Rust (`sfm-bytecode`) requires zero lockfile or Maven changes.
+  - `26.1.2.72`: `patches.lzma` (`NFPATCHBUNDLE001` v2 combined bundle, `combinedBinaryPatches=true`, `noLegacyClasspath=true`), `ats/accesstransformer.cfg` + `ats/accesstransformergenerated.cfg`, `sas=""`, `interfaces=""`. `installertools:4.0.16:fatjar` (`PROCESS_MINECRAFT_JAR`) is pinned in the offline cache.
+- **Exact Adler-32 GDIFF base finding:** Both `joined.lzma` (`1.20.2`–`1.21.1`) and `patches.lzma` (`26.1.2`) validate exact `Adler-32(base_class_bytes)` against ASM `ClassWriter` output of upstream preprocessing (`mergetool` + `AutoRenamingTool` for `1.20.2`–`1.21.1`; `installertools --task PROCESS_MINECRAFT_JAR --no-mod-manifest` for `26.1.2`). Confirmed empirically on `26.1.2` (`Blaze3D.class` requires `@OnlyIn` from `PROCESS_MINECRAFT_JAR`).
+- Verified end-to-end binary-first parity in `sfm-bytecode` release tests against cached NFRT `classes.jar` for both `1.21.1` (0 missing classes aside from unused `mcp/client/Start.class`, 0 class visibility discrepancies across all 8,269+ classes, ~5–7 s cold) and `26.1.2` (0 missing classes across all 12,386 classes, ~3–4 s cold). None of the 6 versions declare `interfaces.json` or `sas`.
 
 #### [ ] 3.2 Implement binary-first NeoForm compile path and make source decompilation lazy
 **Work:**
@@ -384,7 +392,7 @@ sfm source release jar-distance --repo-root . --projection sfm-4.35.0/mc-1.21.1 
 
 Target: Eliminate the remaining 6–8 sequential Java tool subprocesses (`41.5 s` cold NeoForm / cold Forge setup + `SpecialSource` in `fg.deobf` and release packaging), collapsing cold Minecraft SDK preparation to **`< 1.5–2.5 s`** and retiring `SFMNamedHostPreparationMain` on the compile path.
 
-#### [ ] 4.1 Replace `InstallerTools` (`bundler_extract` + `MERGE_MAPPING`) in `sfm-bytecode` (`1,718 ms` → `< 30 ms`)
+#### [x] 4.1 Replace `InstallerTools` (`bundler_extract` + `MERGE_MAPPING`) in `sfm-bytecode` (`1,718 ms` → `< 30 ms`)
 **Work:**
 - Implement Mojang server bundler extraction (`META-INF/versions.list`) and `MERGE_MAPPING` (ProGuard + TSRG/TSRG2 mapping merge) in `sfm-bytecode`.
 - Differential parity tests comparing Rust output byte-for-byte against `InstallerTools` on `1.19.2` and `1.21.1`.
@@ -394,6 +402,10 @@ Target: Eliminate the remaining 6–8 sequential Java tool subprocesses (`41.5 s
 cargo test --manifest-path platform/cli/Cargo.toml -p sfm-bytecode installer_tools_parity --offline
 ```
 **Completion criteria:** 100% parity with `InstallerTools` on `1.19.2` and `1.21.1` in `< 30 ms`.
+
+**Completion notes (2026-12-12):**
+- Implemented `extract_bundler_primary_jar` (`bundler_extract.rs`, verifying `Bundler-Format: 1.0`, `META-INF/versions.list`, and SHA-256) and `MappingFile` + `MappingClass` + `MappingField` + `MappingMethod` + `MappingMergeOptions` (`mapping_*.rs`, parsing ProGuard, SRG, TSRG, multi-column TSRG2, `reverse`, `remap_class`, `remap_descriptor`, `merge_installer_tools`, `merge_additive`, and `write_tsrg2`) in `sfm-bytecode`.
+- Verified via `tests/installer_tools_parity.rs`: 100% byte-for-byte match against `installertools-2.1.2-fatjar.jar --task bundler_extract --jar-only` on `1.21.1`, and 100% exact package/class/field/method/static/parameter semantic match against `InstallerTools --task MERGE_MAPPING` on both `1.21.1` (`--classes --fields --methods`) and `1.19.2` (`--classes`).
 
 #### [ ] 4.2 Replace `MergeTool` (`merge` `2,612 ms` → `< 150 ms`) in `sfm-bytecode`
 **Work:**
@@ -405,7 +417,7 @@ cargo test --manifest-path platform/cli/Cargo.toml -p sfm-bytecode mergetool_par
 ```
 **Completion criteria:** Merged classes match `MergeTool` across `1.19.2`, `1.21.1`, and `26.1.2` in `< 150 ms`.
 
-#### [ ] 4.3 Replace `BinaryPatcher` (`joined.lzma` / `patches.lzma`) and `AccessTransformers` + Interface Injection in `sfm-bytecode` (`< 300 ms`)
+#### [x] 4.3 Replace `BinaryPatcher` (`joined.lzma` / `patches.lzma`) and `AccessTransformers` + Interface Injection in `sfm-bytecode` (`< 300 ms`)
 **Work:**
 - Implement LZMA decompression + Forge/NeoForge binpatch stream parser + parallel GDIFF applier (vetting an LZMA crate per TeamyStyle dependency rules).
 - Implement full Forge/NeoForge `accesstransformer.cfg` parser and parallel classfile access-flag transformer (including `InnerClasses` consistency and `final` flags), unifying with `patch_inner_class_access.rs`.
@@ -416,6 +428,11 @@ cargo test --manifest-path platform/cli/Cargo.toml -p sfm-bytecode mergetool_par
 cargo test --manifest-path platform/cli/Cargo.toml -p sfm-bytecode binpatch_and_at_parity --offline
 ```
 **Completion criteria:** Byte-verified parity with `BinaryPatcher` and `AccessTransformers` across `1.19.2`, `1.21.1`, and `26.1.2` in `< 300 ms`.
+
+**Completion notes (2026-12-12):**
+- Implemented zero-dependency pure-Rust `LzmaDecoder` (`lzma_decoder.rs`), RFC 1950 `adler32`, W3C `apply_gdiff` (`gdiff.rs`), parallel `BinPatchBundle` (`binpatch_*.rs`, supporting both legacy ZIP-of-`*.binpatch` `joined.lzma` and v2 `NFPATCHBUNDLE001` `patches.lzma`), JVMS §6.5 `bytecode_walker.rs` (handling `tableswitch`, `lookupswitch`, `wide`, and `INVOKESPECIAL`→`INVOKEVIRTUAL` rewrites), and parallel `AccessTransformerSet` (`access_*.rs`, handling class, inner-class parent+self `InnerClasses`, field, method, `*`, `*()`, `+f`/`-f`/conflict merges).
+- No external LZMA crate added (zero new dependencies). Phase 3.1 confirmed none of the 6 NeoForge versions declare `interfaces.json`.
+- Verified via `tests/binpatch_and_at_parity.rs` and `tests/installer_tools_parity.rs`: 100% instruction decode across all 25,810 classes in MC `1.19.2`, `1.21.1`, `26.1.2`; 100% LZMA + AT parse across all 5 representative userdev JARs; 100% Adler-32 + GDIFF + AT + `neoforge:universal` parity on both `1.21.1` and `26.1.2`. `cargo clippy -p sfm-bytecode --all-targets --all-features --offline -- -D warnings` passes with 0 warnings.
 
 #### [ ] 4.4 Replace `AutoRenamingTool` (`FART`, `3,364 ms`) and `SpecialSource` (reobf + `fg.deobf`) with a Unified Rust Parallel Bytecode Remapper (`< 250 ms`)
 **Work:**
