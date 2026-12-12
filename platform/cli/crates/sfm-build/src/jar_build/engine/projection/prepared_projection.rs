@@ -12,7 +12,7 @@ use crate::jar_build::engine::ENGINE_TRACE_TARGET;
 use crate::jar_build::engine::compile::BuildProjectIdentity;
 use crate::jar_build::engine::compile::NativePlanningOptions;
 use crate::jar_build::engine::compile::resolve_native_cache_path;
-use crate::jar_build::engine::compile::with_named_neoform_context;
+use crate::jar_build::engine::compile::with_named_neoform_compile_context;
 use crate::jar_build::engine::engine_mappings_compare_artifacts::print_plan_summary;
 use crate::jar_build::engine::engine_mappings_compare_artifacts::write_last_plan_output;
 use crate::jar_build::engine::engine_plan::create_plan_for_project;
@@ -105,7 +105,7 @@ impl PreparedProjection {
             Ok(consume(&mut compiled))
         };
         if plan.loader_toolchain.kind == LoaderToolchainKind::NeoGradleUserdev {
-            with_named_neoform_context(&context, |held, _, _| {
+            with_named_neoform_compile_context(&context, |held| {
                 let remaps = prepare_project_compile(held, BuildTarget::Compile)?;
                 open(
                     held,

@@ -74,7 +74,7 @@ pub(super) use minecraft_asset_object::MinecraftAssetObject;
 pub(super) use minecraft_metadata::VERSION_MANIFEST_URL;
 pub(super) use minecraft_metadata::frozen_asset_index_name;
 pub(super) use minecraft_metadata::frozen_version_metadata_path;
-pub(super) use minecraft_plan::MinecraftPlan;
+pub(crate) use minecraft_plan::MinecraftPlan;
 pub(super) use minecraft_version_json::MinecraftVersionJson;
 #[cfg(test)]
 pub(in crate::jar_build) use minecraft_version_json::original_minecraft_library_paths;

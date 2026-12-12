@@ -566,7 +566,7 @@ use model::McpPatchData;
 use model::MinecraftAssetIndex;
 use model::MinecraftAssetIndexJson;
 use model::MinecraftAssetObject;
-use model::MinecraftPlan;
+pub(super) use model::MinecraftPlan;
 use model::MinecraftVersionJson;
 use model::MojangVersionManifest;
 use model::NodeStatus;

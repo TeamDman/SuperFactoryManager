@@ -50,6 +50,12 @@ pub use java_trust::JavaTrustConfig;
 mod json_branch_name;
 mod json_minecraft_version;
 pub use sfm_lockfile::json_path;
+#[cfg(any(windows, target_os = "linux"))]
+mod binary_neoform_cache;
+#[cfg(any(windows, target_os = "linux"))]
+mod binary_neoform_compile;
+#[cfg(any(windows, target_os = "linux"))]
+mod binary_neoform_manifest;
 pub(crate) mod library_os;
 pub mod library_platform;
 pub mod library_rule;

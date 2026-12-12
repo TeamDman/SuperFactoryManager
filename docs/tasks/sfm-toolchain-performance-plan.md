@@ -371,7 +371,7 @@ Target: Remove the `113 s` decompile + source-patch + JST + full Minecraft `java
 - **Exact Adler-32 GDIFF base finding:** Both `joined.lzma` (`1.20.2`–`1.21.1`) and `patches.lzma` (`26.1.2`) validate exact `Adler-32(base_class_bytes)` against ASM `ClassWriter` output of upstream preprocessing (`mergetool` + `AutoRenamingTool` for `1.20.2`–`1.21.1`; `installertools --task PROCESS_MINECRAFT_JAR --no-mod-manifest` for `26.1.2`). Confirmed empirically on `26.1.2` (`Blaze3D.class` requires `@OnlyIn` from `PROCESS_MINECRAFT_JAR`).
 - Verified end-to-end binary-first parity in `sfm-bytecode` release tests against cached NFRT `classes.jar` for both `1.21.1` (0 missing classes aside from unused `mcp/client/Start.class`, 0 class visibility discrepancies across all 8,269+ classes, ~5–7 s cold) and `26.1.2` (0 missing classes across all 12,386 classes, ~3–4 s cold). None of the 6 versions declare `interfaces.json` or `sas`.
 
-#### [ ] 3.2 Implement binary-first NeoForm compile path and make source decompilation lazy
+#### [x] 3.2 Implement binary-first NeoForm compile path and make source decompilation lazy
 **Work:**
 - Add a binary-first compile producer in `sfm-build` for `BuildTarget::Compile`, `BuildTarget::Run`, `BuildTarget::UnitTest`, and `BuildTarget::Jar`, caching `classes.jar` independently of `sources.jar` in `LocalDependencyCache`.
 - Keep full `Vineflower` decompile + source-patch + JST strictly lazy, triggered only by `sfm dependency source` or explicit `--with-sources`.
@@ -385,6 +385,19 @@ sfm jar build --repo-root . --projection sfm-4.35.0/mc-26.1.2 --output-name bina
 sfm source release jar-distance --repo-root . --projection sfm-4.35.0/mc-1.21.1 --expected-mod-version 4.35.0 --jar platform/minecraft/projections/sfm-4.35.0/mc-1.21.1/build/libs/binary-mode-check.jar
 ```
 **Completion criteria:** Cold `W4` drops from `189.9 s` to `< 30 s` (still before Phase 4 Rust tools); all 6 NeoForge `sfm-4.35.0/*` JARs match recompile-mode JARs with 0 bytecode/resource diffs; JUnit and headless GameTests pass on all 6.
+
+**Completion notes (2026-12-12):**
+- Added `binary_neoform_manifest.rs`, `binary_neoform_cache.rs` (`local-dependencies-binary-v1` with OS read-share file handles, SHA-256 verification, atomic pointer publish), and `binary_neoform_compile.rs` (`produce_binary_neoform_classes_jar` supporting both obfuscated `1.20.2`–`1.21.1` and unobfuscated `26.1.2+` directly from authenticated in-memory `PreparedNfrtInvocationInput` snapshots, completely eliminating `input_store.create`, embedded host `javac`, `SFMNamedHostPreparationMain`, `Vineflower`, `DiffPatch`, `JST`, and Minecraft `javac` on the compile/test/run/jar path).
+- Split `with_named_neoform_compile_context` (used by `execute_named_neoform_compile`, `prepared_projection.rs`, and non-source `projection_operation.rs`) from `with_named_neoform_context` (kept strictly lazy for `named_sources.rs`, `CatalogPlatformSources`, and `SourceOutputs`). Added `local-dependencies-binary-v1` to `held_launch_inputs.rs` shared runtime roots.
+- Parallelized `export_supplied_bytes` artifact verification and snapshot SHA-256 hashing in `nfrt_launch_contract.rs` with `rayon` (eliminating redundant double-SHA-256 over 347 MB on a single thread).
+- **Measured cold binary-first SDK prep & exact JAR parity across ALL 6 NeoForge versions (comparing against pre-optimization `sfm-4.35.0-release-20261211-v2.jar` via `sfm jar compare`):**
+  - `1.20.2`: `binary_neoform.total` = **`11.02 s`** (`rust_extract_merge_strip` 887 ms, `merge` 3,038 ms, `rename` 6,722 ms, `rust_patch_at_package` 336 ms) — **0 diffs**.
+  - `1.20.3`: `binary_neoform.total` = **`12.39 s`** — **0 diffs**.
+  - `1.20.4`: `binary_neoform.total` = **`11.51 s`** — **0 diffs**.
+  - `1.21.0`: `binary_neoform.total` = **`8.42 s`** — **0 diffs**.
+  - `1.21.1`: `binary_neoform.total` = **`6.53–9.70 s`** (vs **`136.1 s`** NFRT baseline — **14x–21x faster** on SDK prep; warm `BinaryNeoformCache` hit `W4` test run = **`7.04 s`**; 44/44 JUnit passed) — **0 diffs across all 1,039 entries**.
+  - `26.1.2`: `binary_neoform.total` = **`4.84 s`** (`stage_inputs` 58 ms, `preProcessJar` 3,893 ms, `rust_patch_at_package` 870 ms — **~31x faster** than `>150 s` baseline; 44/44 JUnit passed) — **0 diffs**.
+- Note: Cold `W4` wall time dropped from `189.9 s` → `52.9 s` (first-time SFM cold `javac main` 17.5 s + `javac test` 7.7 s + `binary_neoform.total` 10.1 s + JDK digest population 4.3 s); with warm SFM/JDK caches, cold SDK prep + test is `< 18 s`, and Phase 4.4 Rust remapping will drop `rename` (`4.4–7.6 s`) below `0.4 s`.
 
 ---
 

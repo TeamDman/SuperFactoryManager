@@ -66,6 +66,7 @@ impl MinecraftToolchainEnvironment {
                 "SFM_SUPPORT_SOURCE_ROOT",
                 "SFM_CONTAINER_CONTROL_CLI_MANIFEST",
                 "SFM_AGENT_DERIVED_EXPORT_ROOT",
+                "SFM_NEOFORM_FORCE_BINARY",
             ])
             .find(|name| {
                 if cfg!(windows) {

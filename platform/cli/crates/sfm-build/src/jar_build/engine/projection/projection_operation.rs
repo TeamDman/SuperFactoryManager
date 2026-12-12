@@ -26,6 +26,7 @@ use crate::jar_build::engine::compile::ensure_projection_smoke_supported;
 use crate::jar_build::engine::compile::prepare_catalog_identity;
 use crate::jar_build::engine::compile::resolve_native_cache_path;
 use crate::jar_build::engine::compile::select_named_pinned_sdk;
+use crate::jar_build::engine::compile::with_named_neoform_compile_context;
 use crate::jar_build::engine::compile::with_named_neoform_context;
 use crate::jar_build::engine::engine_mappings_compare_artifacts::print_plan_summary;
 use crate::jar_build::engine::engine_mappings_compare_artifacts::write_last_plan_output;
@@ -438,30 +439,7 @@ pub(in crate::jar_build::engine) fn execute_prepared_projection_operation(
     };
     if plan.loader_toolchain.kind == LoaderToolchainKind::NeoGradleUserdev {
         let context = ExecutionContext::new(&plan, cancellation.clone())?;
-        with_named_neoform_context(&context, |held, sources, _origin| {
-            match operation {
-                ProjectionOperation::CatalogPlatformSources(tree, hash) => {
-                    publish_checked_catalog_source_archive(sources, tree, hash)?;
-                }
-                ProjectionOperation::SourceOutputs(layout, output) => {
-                    // Materialize filetrees while the verified NeoForm source is held.
-                    let filetree;
-                    let path = match layout {
-                        SourceOutputLayout::Jar => sources,
-                        SourceOutputLayout::Filetree => {
-                            filetree = neoform_source_filetree_path(held, sources)?;
-                            &filetree
-                        }
-                    };
-                    let mut writer = output.lock().map_err(|error| {
-                        eyre::eyre!("Cannot lock source output writer: {error}")
-                    })?;
-                    writeln!(writer, "{}", path.display())?;
-                }
-                _ => execute_project_build(held, target, Instant::now())?,
-            }
-            consume(held, None)
-        })?;
+        execute_neoform_projection_operation(&context, target, operation, consume)?;
     } else {
         let build_started = Instant::now();
         let context = ExecutionContext::new(&plan, cancellation.clone())?;
@@ -482,6 +460,44 @@ pub(in crate::jar_build::engine) fn execute_prepared_projection_operation(
         consume(&context, Some(&mut held))?;
     }
     Ok(plan)
+}
+
+fn execute_neoform_projection_operation(
+    context: &ExecutionContext<'_>,
+    target: BuildTarget,
+    operation: ProjectionOperation<'_>,
+    mut consume: impl FnMut(&ExecutionContext<'_>, Option<&mut ForgeBuildHolds>) -> eyre::Result<()>,
+) -> eyre::Result<()> {
+    match operation {
+        ProjectionOperation::CatalogPlatformSources(tree, hash) => {
+            with_named_neoform_context(context, |held, sources, _origin| {
+                publish_checked_catalog_source_archive(sources, tree, hash)?;
+                consume(held, None)
+            })
+        }
+        ProjectionOperation::SourceOutputs(layout, output) => {
+            with_named_neoform_context(context, |held, sources, _origin| {
+                // Materialize filetrees while the verified NeoForm source is held.
+                let filetree;
+                let path = match layout {
+                    SourceOutputLayout::Jar => sources,
+                    SourceOutputLayout::Filetree => {
+                        filetree = neoform_source_filetree_path(held, sources)?;
+                        &filetree
+                    }
+                };
+                let mut writer = output
+                    .lock()
+                    .map_err(|error| eyre::eyre!("Cannot lock source output writer: {error}"))?;
+                writeln!(writer, "{}", path.display())?;
+                consume(held, None)
+            })
+        }
+        _ => with_named_neoform_compile_context(context, |held| {
+            execute_project_build(held, target, Instant::now())?;
+            consume(held, None)
+        }),
+    }
 }
 
 fn snapshot_for_consumer<'a>(

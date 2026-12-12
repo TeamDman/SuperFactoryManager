@@ -58,6 +58,7 @@ pub(super) use named_nfrt_compile::NEOFORM_RUNTIME_COORDINATE;
 pub(super) use named_nfrt_compile::execute_named_neoform_compile;
 pub(super) use named_nfrt_compile::resolve_catalog_minecraft_plan;
 pub(super) use named_nfrt_compile::resolve_development_minecraft_plan;
+pub(in crate::jar_build::engine) use named_nfrt_compile::with_named_neoform_compile_context;
 pub(in crate::jar_build::engine) use named_nfrt_compile::with_named_neoform_context;
 pub use named_pinned_sdk::NamedPinnedSdk;
 pub use named_pinned_sdk::select_named_pinned_sdk;

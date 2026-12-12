@@ -96,11 +96,16 @@ pub(in crate::jar_build::engine) fn capture_mutable_launch_input(
             context.plan.common_cache_dir.join("forge-runtime"),
             context.plan.common_cache_dir.join("neoforge-runtime"),
             context.plan.common_cache_dir.join("local-dependencies-v1"),
+            context
+                .plan
+                .common_cache_dir
+                .join("local-dependencies-binary-v1"),
         ];
         if let Some(root) = shared_data_root {
             shared_runtime_roots.push(root.join("forge-preparation-v1"));
             shared_runtime_roots.push(root.join("nfrt"));
             shared_runtime_roots.push(root.join("local-dependencies-v1"));
+            shared_runtime_roots.push(root.join("local-dependencies-binary-v1"));
         }
         let shared = (source.is_file()
             && pinned_file_roots.iter().any(|root| {

@@ -12,6 +12,12 @@ use crate::jar_build::ArtifactId;
 use crate::jar_build::ArtifactPurpose;
 use crate::jar_build::authenticated_minecraft_inputs;
 #[cfg(any(windows, target_os = "linux"))]
+use crate::jar_build::binary_neoform_cache::BINARY_NEOFORM_CACHE_DIRECTORY;
+#[cfg(any(windows, target_os = "linux"))]
+use crate::jar_build::binary_neoform_cache::BinaryNeoformCache;
+#[cfg(any(windows, target_os = "linux"))]
+use crate::jar_build::binary_neoform_compile::produce_binary_neoform_classes_jar;
+#[cfg(any(windows, target_os = "linux"))]
 use crate::jar_build::derived_toolchain_cache;
 #[cfg(any(windows, target_os = "linux"))]
 use crate::jar_build::engine::ENGINE_TRACE_TARGET;
@@ -60,6 +66,10 @@ use crate::jar_build::nfrt_requests::NfrtRequestCatalog;
 use crate::jdk;
 use crate::source_projection;
 use crate::source_projection::catalog_owned_project::CatalogOwnedProject;
+#[cfg(any(windows, target_os = "linux"))]
+use crate::source_projection::nfrt_project_owner::NfrtProjectOwner;
+#[cfg(any(windows, target_os = "linux"))]
+use crate::source_projection::nfrt_tool_sdk::NfrtToolSdk;
 use reqwest::blocking::Client;
 #[cfg(any(windows, target_os = "linux"))]
 use sha2::digest::Output;
@@ -90,7 +100,6 @@ pub(in crate::jar_build::engine) fn resolve_development_minecraft_plan(
     client: &Client,
     cancellation: &CancellationToken,
 ) -> eyre::Result<MinecraftPlan> {
-    use crate::source_projection::nfrt_project_owner::NfrtProjectOwner;
     use authenticated_minecraft_inputs::MinecraftCompileDownload as Role;
     let source = development_neoform_source(project, profile)?;
     let request = source.dependencies.version_json_request()?;
@@ -395,9 +404,275 @@ pub(in crate::jar_build::engine) fn execute_named_neoform_compile(
     target: BuildTarget,
     started: Instant,
 ) -> eyre::Result<()> {
-    with_named_neoform_context(context, |consumer, _sources, _origin| {
+    with_named_neoform_compile_context(context, |consumer| {
         execute_project_build(consumer, target, started)
     })
+}
+
+/// Prepares only the NeoForm+NeoForge `classes.jar` for compilation/test/run/packaging,
+/// preferring the binary-first Rust+pinned-tool pipeline and leaving source decompilation
+/// (`Vineflower`) strictly lazy for [`with_named_neoform_context`].
+#[cfg(any(windows, target_os = "linux"))]
+#[expect(
+    clippy::too_many_lines,
+    reason = "Keep immutable profile, binary cache, historical cache, and fresh binary-first production lifetimes visible in one function."
+)]
+pub(in crate::jar_build::engine) fn with_named_neoform_compile_context<T>(
+    context: &ExecutionContext<'_>,
+    consume: impl FnOnce(&ExecutionContext<'_>) -> eyre::Result<T>,
+) -> eyre::Result<T> {
+    const AT: &str = "src/main/resources/META-INF/accesstransformer.cfg";
+    let source = NeoformCompileSource::from_plan(context.plan)?;
+    let project = source.owner();
+    let prepared = acquire_named_neoform_inputs(context, &source)?;
+    let java = &context.plan.java;
+    let selected = jdk::ResolvedJava {
+        executable: fs::canonicalize(&java.executable)?,
+        home: java.home.as_ref().map(fs::canonicalize).transpose()?,
+        version_output: java.version_output.clone(),
+        major_version: java.major_version,
+        selection: java.selection.clone(),
+        pin_url: java.pin_url.clone(),
+        pin_sha512: java.pin_sha512.clone(),
+    };
+    let cache_root = context
+        .plan
+        .derived_cache_root
+        .as_ref()
+        .unwrap_or(&context.plan.common_cache_dir);
+    #[cfg(windows)]
+    let sdk_home = selected
+        .home
+        .as_deref()
+        .ok_or_else(|| eyre::eyre!("NeoForm needs the selected JDK home"))?;
+    #[cfg(windows)]
+    let mut sdk = context.plan.host.sdk_digest_inventories.with_inventory(
+        cache_root,
+        sdk_home,
+        selected.major_version,
+        &context.cancellation_token,
+        |inventory| {
+            source_projection::nfrt_tool_sdk::NfrtToolSdk::capture_with(
+                &selected,
+                &prepared,
+                |path, file, bytes| {
+                    let digest =
+                        inventory.digest(path, file, bytes, &context.cancellation_token)?;
+                    Ok(format!("sha256:{:x}", Output::<sha2::Sha256>::from(digest)))
+                },
+            )
+        },
+    )?;
+    #[cfg(target_os = "linux")]
+    let mut sdk = source_projection::nfrt_tool_sdk::NfrtToolSdk::capture(&selected, &prepared)?;
+
+    let profile_key = if context.plan.derived_cache_root.is_some() {
+        None
+    } else {
+        derived_toolchain_cache::key(project, &prepared, &mut sdk)
+            .ok()
+            .flatten()
+    };
+    if let Some(profile) = profile_key
+        .as_ref()
+        .filter(|_| !context.plan.refresh)
+        .and_then(derived_toolchain_cache::lookup)
+    {
+        project.recheck_source()?;
+        sdk.recheck()?;
+        let mut consumer = ExecutionContext::new(context.plan, context.cancellation_token.clone())?;
+        consumer.held_neoform_compile_jar = Some(&profile.classes);
+        consumer.immutable_neoform_profile = true;
+        let result = consume(&consumer);
+        project.recheck_source()?;
+        sdk.recheck()?;
+        return result;
+    }
+
+    let mut execution_image = None;
+    if cfg!(windows) || (cfg!(target_os = "linux") && context.plan.derived_cache_root.is_some()) {
+        #[cfg(windows)]
+        let captured = context.plan.host.sdk_digest_inventories.with_inventory(
+            cache_root,
+            sdk_home,
+            selected.major_version,
+            &context.cancellation_token,
+            |inventory| LocalDependencyImage::capture(&sdk, &context.cancellation_token, inventory),
+        );
+        #[cfg(target_os = "linux")]
+        let captured = LocalDependencyImage::capture(&sdk, &context.cancellation_token);
+        match captured {
+            Ok(image) => execution_image = Some(image),
+            Err(error) => {
+                context.bail_if_cancelled()?;
+                #[cfg(target_os = "linux")]
+                return Err(error.wrap_err("Linux explicit-root SDK image could not be bound"));
+                #[cfg(windows)]
+                tracing::warn!(target: ENGINE_TRACE_TARGET, %error, "Selected SDK image unavailable; using fresh binary NeoForm execution without local dependency reuse");
+            }
+        }
+    }
+
+    let selected_at = if project.project().receipt().files.contains_key(AT) {
+        Some(project.project().selected_input(AT)?)
+    } else {
+        None
+    };
+    let selected_at_bytes = selected_at
+        .as_ref()
+        .map(crate::source_projection::catalog_owned_project::CatalogOwnedInput::output_bytes);
+
+    let key = if let Some(image) = &execution_image
+        && environment_allows_reuse(&context.plan.host)
+    {
+        LocalDependencyKey::from_prepared(
+            &prepared,
+            sdk.identity(),
+            image.identity(),
+            selected_at_bytes,
+        )
+        .ok()
+    } else {
+        None
+    };
+
+    let mut binary_cache = key.as_ref().and_then(|key| {
+        BinaryNeoformCache::begin(
+            &context.plan.host,
+            &cache_root.join(BINARY_NEOFORM_CACHE_DIRECTORY),
+            key.clone(),
+            &context.cancellation_token,
+        )
+        .ok()
+    });
+
+    let force_binary = context
+        .plan
+        .host
+        .value("SFM_NEOFORM_FORCE_BINARY")
+        .and_then(|value| value.into_string().ok());
+    let force_binary_fresh = force_binary
+        .as_deref()
+        .is_some_and(|v| v.eq_ignore_ascii_case("fresh"));
+    let skip_historical_fallback = force_binary_fresh
+        || force_binary
+            .as_deref()
+            .is_some_and(|v| v == "1" || v.eq_ignore_ascii_case("true"));
+
+    // 1. Check fast binary-first compile cache first.
+    if !context.plan.refresh
+        && !force_binary_fresh
+        && let Some(cache) = &mut binary_cache
+        && let Some(classes_path) = cache.lookup(&context.cancellation_token)?
+    {
+        return finish_binary_neoform_consumer(
+            context,
+            project,
+            &mut sdk,
+            execution_image.as_ref(),
+            &classes_path,
+            consume,
+        );
+    }
+
+    // 2. If a full historical local-dependencies-v1 entry already exists on disk, reuse its classes.jar.
+    if !context.plan.refresh
+        && !skip_historical_fallback
+        && let Some(key) = &key
+    {
+        let full_root = cache_root.join(NEOFORM_CACHE_DIRECTORY);
+        let full_pointer = full_root.join(key.directory_name()).join("current.json");
+        if full_pointer.is_file()
+            && let Ok(mut full_cache) = NamedDependencyCache::begin(
+                &context.plan.host,
+                &full_root,
+                key.clone(),
+                &context.cancellation_token,
+            )
+            && let Ok(Some((classes_path, _sources))) =
+                full_cache.lookup(&prepared, &context.cancellation_token)
+        {
+            full_cache.release_producer();
+            if let Some(cache) = &mut binary_cache {
+                cache.release_producer();
+            }
+            return finish_binary_neoform_consumer(
+                context,
+                project,
+                &mut sdk,
+                execution_image.as_ref(),
+                &classes_path,
+                consume,
+            );
+        }
+    }
+
+    // 3. Cold miss or --refresh: produce classes.jar via the fast binary-first pipeline.
+    let classes_bytes = produce_binary_neoform_classes_jar(
+        &prepared,
+        &mut sdk,
+        &context.plan.minecraft,
+        selected_at_bytes,
+        &context.cancellation_token,
+    )?;
+
+    let ephemeral_dir;
+    let classes_path = if let Some(cache) = &mut binary_cache {
+        match cache.publish(&classes_bytes) {
+            Ok(path) => path,
+            Err(error) => {
+                tracing::warn!(target: ENGINE_TRACE_TARGET, %error, "Binary NeoForm cache publish failed; holding ephemeral classes.jar for this invocation");
+                cache.release_producer();
+                ephemeral_dir = tempfile::tempdir()?;
+                let path = ephemeral_dir.path().join("classes.jar");
+                fs::write(&path, &classes_bytes)?;
+                path
+            }
+        }
+    } else {
+        ephemeral_dir = tempfile::tempdir()?;
+        let path = ephemeral_dir.path().join("classes.jar");
+        fs::write(&path, &classes_bytes)?;
+        path
+    };
+
+    finish_binary_neoform_consumer(
+        context,
+        project,
+        &mut sdk,
+        execution_image.as_ref(),
+        &classes_path,
+        consume,
+    )
+}
+
+#[cfg(any(windows, target_os = "linux"))]
+fn finish_binary_neoform_consumer<T>(
+    context: &ExecutionContext<'_>,
+    project: &dyn NfrtProjectOwner,
+    sdk: &mut NfrtToolSdk,
+    execution_image: Option<&LocalDependencyImage>,
+    classes_path: &Path,
+    consume: impl FnOnce(&ExecutionContext<'_>) -> eyre::Result<T>,
+) -> eyre::Result<T> {
+    project.recheck_source()?;
+    sdk.recheck()?;
+    if let Some(image) = execution_image {
+        image.recheck(&context.cancellation_token)?;
+    }
+    let normal = dunce::simplified(classes_path);
+    let mut consumer = ExecutionContext::new(context.plan, context.cancellation_token.clone())?;
+    consumer.held_neoform_compile_jar = Some(normal);
+    consumer.verify_compilation_outputs = true;
+    consumer.compiler_image_identity = execution_image.map(|image| image.identity().to_owned());
+    consumer.compiler_image = execution_image;
+    let result = consume(&consumer);
+    project.recheck_source()?;
+    sdk.recheck()?;
+    if let Some(image) = execution_image {
+        image.recheck(&context.cancellation_token)?;
+    }
+    result
 }
 
 #[cfg(any(windows, target_os = "linux"))]
@@ -671,6 +946,14 @@ pub(in crate::jar_build::engine) fn with_named_neoform_context<T>(
         image.recheck(&context.cancellation_token)?;
     }
     result
+}
+
+#[cfg(not(any(windows, target_os = "linux")))]
+pub(in crate::jar_build::engine) fn with_named_neoform_compile_context<T>(
+    _: &ExecutionContext<'_>,
+    _: impl FnOnce(&ExecutionContext<'_>) -> eyre::Result<T>,
+) -> eyre::Result<T> {
+    eyre::bail!("named NeoForm launch requires the Windows held-input adapter")
 }
 
 #[cfg(not(any(windows, target_os = "linux")))]

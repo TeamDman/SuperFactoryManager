@@ -21,6 +21,10 @@ use crate::source_projection::provenance::sha256;
 use eyre::Result;
 use eyre::ensure;
 use facet::Facet;
+use rayon::prelude::IndexedParallelIterator as _;
+use rayon::prelude::IntoParallelIterator as _;
+use rayon::prelude::IntoParallelRefIterator as _;
+use rayon::prelude::ParallelIterator as _;
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 #[cfg(test)]
@@ -737,24 +741,27 @@ impl NfrtExportPlan {
             "NFRT input byte batch exceeds bounded total"
         );
         self.original.recheck_source(project)?;
-        for (key, request) in &originals {
+        originals.par_iter().try_for_each(|(key, request)| {
             self.original
-                .verify_artifact_bytes(request, &supplied[key], false)?;
-        }
-        for coordinate in &self.parent_coordinates {
-            self.supplement.verify_parent_bytes(
-                coordinate,
-                &supplied[&format!("original/{coordinate}")],
-                false,
-            )?;
-        }
-        for request in &self.children {
+                .verify_artifact_bytes(request, &supplied[key], false)
+        })?;
+        self.parent_coordinates
+            .par_iter()
+            .try_for_each(|coordinate| -> Result<()> {
+                let _ = self.supplement.verify_parent_bytes(
+                    coordinate,
+                    &supplied[&format!("original/{coordinate}")],
+                    false,
+                )?;
+                Ok(())
+            })?;
+        self.children.par_iter().try_for_each(|request| {
             self.supplement.verify_child_bytes(
                 request,
                 &supplied[&format!("child/{}", request.coordinate())],
                 false,
-            )?;
-        }
+            )
+        })?;
         let authenticated = self.original.authenticate_version_json(
             &self.input.minecraft_version,
             &self.version_json_url,
@@ -783,54 +790,73 @@ impl NfrtExportPlan {
                     .all(|key| expected_children.contains(key.as_str())),
             "Minecraft child batch differs from the exact authenticated version JSON"
         );
-        for request in &selected_minecraft {
-            authenticated.verify_child_bytes(request, &minecraft_children[request.url()])?;
-        }
+        selected_minecraft.par_iter().try_for_each(|request| {
+            authenticated.verify_child_bytes(request, &minecraft_children[request.url()])
+        })?;
         let mut receipt = self.input.clone();
         let (functions, joined_steps_json) = self.extract_neoform_config(supplied)?;
         receipt.functions = functions;
         receipt.joined_steps_json = joined_steps_json;
-        let mut snapshots = Vec::new();
+
+        let mut pending_snapshots =
+            Vec::with_capacity(originals.len() + self.children.len() + selected_minecraft.len());
         for (key, request) in &originals {
-            add_snapshot(
-                &mut receipt,
-                &mut snapshots,
-                key,
+            pending_snapshots.push((
+                key.clone(),
                 request.resolved_coordinate().map(str::to_owned),
                 request.exact_transport_url().map(str::to_owned),
                 NfrtArtifactRequest::ORIGIN,
                 request.original_content_hash(),
-                &supplied[key],
-            )?;
+                supplied[key].as_slice(),
+            ));
         }
         for request in &self.children {
             let key = format!("child/{}", request.coordinate());
-            add_snapshot(
-                &mut receipt,
-                &mut snapshots,
-                &key,
+            pending_snapshots.push((
+                key.clone(),
                 Some(request.coordinate().to_owned()),
                 Some(request.exact_url().to_owned()),
                 "approved_nfrt_child",
                 format!("sha256:{}", request.sha256()),
-                &supplied[&key],
-            )?;
+                supplied[&key].as_slice(),
+            ));
         }
         for request in selected_minecraft {
             let key = format!(
                 "minecraft/{}",
                 request.library_relative_path().unwrap_or(request.url())
             );
-            add_snapshot(
-                &mut receipt,
-                &mut snapshots,
-                &key,
+            pending_snapshots.push((
+                key,
                 None,
                 Some(request.url().to_owned()),
                 "authenticated_minecraft_child",
                 request.expected_hash().to_string(),
-                &minecraft_children[request.url()],
-            )?;
+                minecraft_children[request.url()].as_slice(),
+            ));
+        }
+        let built: Vec<Result<(NfrtInputSnapshotExport, Arc<[u8]>)>> = pending_snapshots
+            .into_par_iter()
+            .enumerate()
+            .map(
+                |(index, (key, coordinate, exact_url, origin, original_identity, raw))| {
+                    build_snapshot(
+                        index,
+                        key,
+                        coordinate,
+                        exact_url,
+                        origin,
+                        original_identity,
+                        raw,
+                    )
+                },
+            )
+            .collect();
+        let mut snapshots = Vec::with_capacity(built.len());
+        for item in built {
+            let (export, copied) = item?;
+            receipt.inputs.push(export);
+            snapshots.push(copied);
         }
         let serialized = facet_json::to_string(&receipt)?;
         ensure!(
@@ -1037,37 +1063,32 @@ pub(crate) fn bounded_source_config(raw: &[u8]) -> Result<Vec<u8>> {
     Ok(bytes)
 }
 
-#[expect(
-    clippy::too_many_arguments,
-    reason = "Explicit snapshot identity fields stay separate from the mutable receipt and byte store."
-)]
-fn add_snapshot(
-    receipt: &mut NamedNfrtInvocationInput,
-    snapshots: &mut Vec<Arc<[u8]>>,
-    key: &str,
+fn build_snapshot(
+    index: usize,
+    key: String,
     coordinate: Option<String>,
     exact_url: Option<String>,
     origin: &str,
     original_identity: String,
     raw: &[u8],
-) -> Result<()> {
+) -> Result<(NfrtInputSnapshotExport, Arc<[u8]>)> {
     ensure!(!raw.is_empty(), "NFRT transfer snapshot is empty");
-    let digest = sha256(raw);
     let copied: Arc<[u8]> = Arc::from(raw);
-    ensure!(sha256(&copied) == digest, "immutable input copy changed");
-    let snapshot_relative_path = original_snapshot_path(snapshots.len(), coordinate.as_deref());
-    receipt.inputs.push(NfrtInputSnapshotExport {
-        request_key: key.to_owned(),
-        coordinate,
-        exact_url,
-        origin: origin.to_owned(),
-        original_identity,
-        snapshot_relative_path,
-        bytes: copied.len(),
-        full_sha256: digest,
-    });
-    snapshots.push(copied);
-    Ok(())
+    let digest = sha256(&copied);
+    let snapshot_relative_path = original_snapshot_path(index, coordinate.as_deref());
+    Ok((
+        NfrtInputSnapshotExport {
+            request_key: key,
+            coordinate,
+            exact_url,
+            origin: origin.to_owned(),
+            original_identity,
+            snapshot_relative_path,
+            bytes: copied.len(),
+            full_sha256: digest,
+        },
+        copied,
+    ))
 }
 
 /// `PatchActionFactory` passes the parent filename to `DiffPatch`, which infers
