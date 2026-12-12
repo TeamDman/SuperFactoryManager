@@ -1388,8 +1388,8 @@ public final class SFMTerminalPanel implements SFMScreenPanel {
 {% if features.dev_119 %}
             if (focusSequence.escape(System.nanoTime()) == SFMTerminalFocusSequence.Decision.HOST_ESCAPE) {
                 // The first two presses belong to the PTY. The third is not
-                // forwarded and deliberately falls through to the workspace's
-                // constrained close palette instead of closing a panel directly.
+                // forwarded and falls through to the workspace to close the
+                // focused panel (and the multiplexer screen when no panels remain).
                 return false;
             }
 {% else %}

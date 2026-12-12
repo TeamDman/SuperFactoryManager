@@ -421,9 +421,9 @@ public final class TitleScreenRustTerminalPresentationGamePuppet {
         puppet.writeTerminalContent("chooser-mouse-return", "SFM-CHOOSER-MOUSE-RETURN", null);
 
 {% if features.dev_119 %}
-        // The terminal's first two Escapes reach the PTY; the third delegates
-        // to the exact constrained close palette. Escape cancels it and keyboard
-        // input immediately returns to the same terminal.
+        // The terminal's first two Escapes reach the PTY; the third falls
+        // through to the workspace to close the focused terminal panel (and
+        // the multiplexer screen when no panels remain).
         puppet.pressTerminalKey(GLFW.GLFW_KEY_ESCAPE);
         puppet.capture("terminal-escape-two-remaining", caption(GPU, DIRTY_RGBA,
                 "The first Escape visibly reports that two presses remain."));
@@ -431,25 +431,8 @@ public final class TitleScreenRustTerminalPresentationGamePuppet {
         puppet.capture("terminal-escape-one-remaining", caption(GPU, DIRTY_RGBA,
                 "The second Escape visibly reports that one press remains."));
         puppet.pressScreenKey(GLFW.GLFW_KEY_ESCAPE, 0);
-        puppet.assertActionChoice(escapeChoices());
-        puppet.pressScreenKey(GLFW.GLFW_KEY_ESCAPE, 0);
-        puppet.clickTerminal();
-        puppet.executeTerminal("Write-Output 'SFM-ESCAPE-CHOOSER-RETURN'");
-        puppet.waitTicks(20);
-        puppet.writeTerminalContent("escape-chooser-return", "SFM-ESCAPE-CHOOSER-RETURN", null);
-
-        // Repeat the bounded close gesture and exercise its explicit mouse
-        // cancel action as a second return-to-terminal path.
-        puppet.pressTerminalKey(GLFW.GLFW_KEY_ESCAPE);
-        puppet.pressTerminalKey(GLFW.GLFW_KEY_ESCAPE);
-        puppet.pressScreenKey(GLFW.GLFW_KEY_ESCAPE, 0);
-        puppet.assertActionChoice(escapeChoices());
-        puppet.clickActionChoice("sfm action invoke sfm:palette/close");
-        puppet.clickTerminal();
-        puppet.executeTerminal("Write-Output 'SFM-ESCAPE-MOUSE-CANCEL-RETURN'");
-        puppet.waitTicks(20);
-        puppet.writeTerminalContent(
-                "escape-mouse-cancel-return", "SFM-ESCAPE-MOUSE-CANCEL-RETURN", null);
+        puppet.capture("terminal-escape-close", caption(GPU, DIRTY_RGBA,
+                "The third Escape closes the focused terminal panel and returns to the underlying screen."));
 {% endif %}
     }
 
@@ -482,14 +465,6 @@ public final class TitleScreenRustTerminalPresentationGamePuppet {
     }
 {% endif %}
 
-{% if features.dev_119 and features.dev_core %}
-    private static List<String> escapeChoices() {
-        return List.of(
-                "sfm action invoke sfm:panel/close",
-                "sfm action invoke sfm:screen/close",
-                "sfm action invoke sfm:palette/close");
-    }
-{% endif %}
 
     private static void select(SFMGamePuppetHelper puppet, String renderer, String transport) {
         puppet.openCommandPalette();

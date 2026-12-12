@@ -264,12 +264,6 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
     private static final ResourceLocation CLOSE_PANEL = new ResourceLocation(SFM.MOD_ID, "panel/close");
 {% endif %}
 {% if features.dev_119 %}
-    private static final ResourceLocation CLOSE_SCREEN = new ResourceLocation(SFM.MOD_ID, "screen/close");
-{% endif %}
-{% if features.dev_119 %}
-    private static final ResourceLocation CLOSE_PALETTE = new ResourceLocation(SFM.MOD_ID, "palette/close");
-{% endif %}
-{% if features.dev_119 %}
 {% if features.dev_119 %}
     private static final ResourceLocation TOGGLE_OVERLAY_VISIBILITY =
             new ResourceLocation(SFM.MOD_ID, "overlay/visibility/toggle");
@@ -772,12 +766,11 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
         return layout.panel(panelId) != null;
     }
 {% endif %}
-{% if features.dev_119 %}
-
     public SFMWorkspacePanelIntentResult closeFocused() {
-        return submit(layout.focusedPanel(), new SFMWorkspacePanelIntent.Close());
+        SFMWorkspacePanelId focused = layout.focusedPanel();
+        if (focused == null) return SFMWorkspacePanelIntentResult.UNAVAILABLE;
+        return submit(focused, new SFMWorkspacePanelIntent.Close());
     }
-{% endif %}
 {% if features.inspection_workspace or features.dev_119 %}
 
     public SFMWorkspacePanelIntentResult closePanel(SFMWorkspacePanelId panelId) {
@@ -2017,7 +2010,9 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
 {% if features.dev_119 %}
         capturedWorkspaceToastPointer = null;
 {% endif %}
-        SFMScreenChangeHelpers.setScreen(previousScreen);
+        if (Minecraft.getInstance() != null) {
+            SFMScreenChangeHelpers.setScreen(previousScreen);
+        }
     }
 {% if features.dev_119 %}
 
@@ -2278,13 +2273,17 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
         }
 {% endif %}
 {% if features.dev_119 %}
-        boolean control = (modifiers & GLFW.GLFW_MOD_CONTROL) != 0 || Screen.hasControlDown();
-        boolean shift = (modifiers & GLFW.GLFW_MOD_SHIFT) != 0 || Screen.hasShiftDown();
+        boolean liveMinecraft = Minecraft.getInstance() != null;
+        boolean control = (modifiers & GLFW.GLFW_MOD_CONTROL) != 0
+                || (liveMinecraft && Screen.hasControlDown());
+        boolean shift = (modifiers & GLFW.GLFW_MOD_SHIFT) != 0
+                || (liveMinecraft && Screen.hasShiftDown());
         if (panelGroup != null && control && keyCode == GLFW.GLFW_KEY_M) {
             return invokeWorkspaceAction("sfm:panel/maximize/toggle");
         }
         if (isTabIndexShortcut(keyCode, control, shift,
-                (modifiers & (GLFW.GLFW_MOD_ALT | GLFW.GLFW_MOD_SUPER)) != 0 || Screen.hasAltDown())) {
+                (modifiers & (GLFW.GLFW_MOD_ALT | GLFW.GLFW_MOD_SUPER)) != 0
+                        || (liveMinecraft && Screen.hasAltDown()))) {
             int requestedIndex = keyCode - GLFW.GLFW_KEY_1;
             return invokeWorkspaceAction(
                     "sfm:panel/focus/index " + (requestedIndex + 1));
@@ -2294,7 +2293,7 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
                     shift ? "sfm:panel/focus/previous" : "sfm:panel/focus/next");
         }
 {% else %}
-        if (panelGroup != null && Screen.hasControlDown() && keyCode == GLFW.GLFW_KEY_M) {
+        if (panelGroup != null && Minecraft.getInstance() != null && Screen.hasControlDown() && keyCode == GLFW.GLFW_KEY_M) {
             SFMScreenPanel focused = layout.panel(layout.focusedPanel());
             if (focused != null) {
                 panelGroup.toggleMaximize(focused);
@@ -2302,7 +2301,7 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
                 return true;
             }
         }
-        if (Screen.hasControlDown() && keyCode >= GLFW.GLFW_KEY_1 && keyCode <= GLFW.GLFW_KEY_9) {
+        if (Minecraft.getInstance() != null && Screen.hasControlDown() && keyCode >= GLFW.GLFW_KEY_1 && keyCode <= GLFW.GLFW_KEY_9) {
             int requestedIndex = keyCode - GLFW.GLFW_KEY_1;
             List<SFMWorkspaceLayout.PanelEntry> panels = layout.panels();
             if (requestedIndex < panels.size()) layout.focus(panels.get(requestedIndex).id());
@@ -2319,15 +2318,7 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
         if (focused != null && focused.keyPressed(keyCode, scanCode, modifiers)) return true;
 {% endif %}
         if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
-{% if features.dev_119 %}
-{% if features.dev_119 %}
-            SFMCommandPaletteScreen.openChoices(Component.literal("Close SFM workspace"), escapeChoices());
-{% else %}
-            onClose();
-{% endif %}
-{% else %}
-            onClose();
-{% endif %}
+            closeFocusedOrScreenOnEscape();
             return true;
         }
         return super.keyPressed(keyCode, scanCode, modifiers);
@@ -2338,13 +2329,13 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4", "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1" %}
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        if (panelGroup != null && Screen.hasControlDown() && keyCode == GLFW.GLFW_KEY_M) {
+        if (panelGroup != null && Minecraft.getInstance() != null && Screen.hasControlDown() && keyCode == GLFW.GLFW_KEY_M) {
 {% when "26.1.2" %}
     public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
         int keyCode = event.key();
         int scanCode = event.scancode();
         int modifiers = event.modifiers();
-        if (panelGroup != null && net.minecraft.client.Minecraft.getInstance().hasControlDown() && keyCode == GLFW.GLFW_KEY_M) {
+        if (panelGroup != null && net.minecraft.client.Minecraft.getInstance() != null && net.minecraft.client.Minecraft.getInstance().hasControlDown() && keyCode == GLFW.GLFW_KEY_M) {
 {% endcase %}
             SFMScreenPanel focused = layout.panel(layout.focusedPanel());
             if (focused != null) {
@@ -2355,9 +2346,9 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
         }
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4", "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1" %}
-        if (Screen.hasControlDown() && keyCode >= GLFW.GLFW_KEY_1 && keyCode <= GLFW.GLFW_KEY_9) {
+        if (Minecraft.getInstance() != null && Screen.hasControlDown() && keyCode >= GLFW.GLFW_KEY_1 && keyCode <= GLFW.GLFW_KEY_9) {
 {% when "26.1.2" %}
-        if (net.minecraft.client.Minecraft.getInstance().hasControlDown() && keyCode >= GLFW.GLFW_KEY_1 && keyCode <= GLFW.GLFW_KEY_9) {
+        if (net.minecraft.client.Minecraft.getInstance() != null && net.minecraft.client.Minecraft.getInstance().hasControlDown() && keyCode >= GLFW.GLFW_KEY_1 && keyCode <= GLFW.GLFW_KEY_9) {
 {% endcase %}
             int requestedIndex = keyCode - GLFW.GLFW_KEY_1;
             List<SFMWorkspaceLayout.PanelEntry> panels = layout.panels();
@@ -2367,7 +2358,7 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
         SFMScreenPanel focused = layout.panel(layout.focusedPanel());
         if (focused != null && focused.keyPressed(keyCode, scanCode, modifiers)) return true;
         if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
-            onClose();
+            closeFocusedOrScreenOnEscape();
             return true;
         }
 {% case minecraft_version %}
@@ -2378,6 +2369,25 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
 {% endcase %}
     }
 {% endif %}
+
+    private void closeFocusedOrScreenOnEscape() {
+        if (layout.panels().isEmpty() || layout.focusedPanel() == null) {
+            onClose();
+            return;
+        }
+{% if features.dev_119 %}
+        if (this.minecraft != null
+                && Minecraft.getInstance() != null
+                && Minecraft.getInstance().screen == this
+                && invokeWorkspaceAction("sfm:panel/close")) {
+            return;
+        }
+{% endif %}
+        if (closeFocused() != SFMWorkspacePanelIntentResult.APPLIED
+                && layout.panels().isEmpty()) {
+            onClose();
+        }
+    }
 {% if features.dev_119 %}
 
     static boolean isTabIndexShortcut(int keyCode, boolean control, boolean shift, boolean otherModifier) {
@@ -2452,18 +2462,6 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
         return Minecraft.getInstance() == null
                 ? TOGGLE_FPS_OVERLAY.getStub()
                 : TOGGLE_FPS_OVERLAY.getString();
-    }
-{% endif %}
-{% endif %}
-{% if features.dev_119 %}
-{% if features.dev_core %}
-
-    static List<SFMActionChoice> escapeChoices() {
-        return List.of(
-                SFMActionChoice.invoke(CLOSE_PANEL, ""),
-                SFMActionChoice.invoke(CLOSE_SCREEN, ""),
-                SFMActionChoice.invoke(CLOSE_PALETTE, "")
-        );
     }
 {% endif %}
 {% endif %}

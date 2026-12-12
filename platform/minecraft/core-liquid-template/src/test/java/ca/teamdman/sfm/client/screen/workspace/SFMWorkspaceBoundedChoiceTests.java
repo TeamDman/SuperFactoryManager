@@ -56,15 +56,6 @@ class SFMWorkspaceBoundedChoiceTests {
     }
 
     @Test
-    void escapeOffersOnlyPanelScreenAndCancelActions() {
-        assertEquals(List.of(
-                "sfm action invoke sfm:panel/close",
-                "sfm action invoke sfm:screen/close",
-                "sfm action invoke sfm:palette/close"
-        ), SFMScreenMultiplexer.escapeChoices().stream().map(choice -> choice.command()).toList());
-    }
-
-    @Test
     void f3PrefersOpeningPropertiesBesideAFocusedRustTerminal() {
         SFMTerminalPanel terminal = new SFMTerminalPanel(
                 new SFMVoxTerminalService(new InetSocketAddress("127.0.0.1", 63946)));

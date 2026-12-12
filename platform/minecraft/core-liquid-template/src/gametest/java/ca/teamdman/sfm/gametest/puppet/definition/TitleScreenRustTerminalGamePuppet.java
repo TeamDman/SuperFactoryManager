@@ -207,13 +207,9 @@ public final class TitleScreenRustTerminalGamePuppet {
         puppet.pressScreenKey(GLFW.GLFW_KEY_ESCAPE, 0);
         puppet.pressScreenKey(GLFW.GLFW_KEY_ESCAPE, 0);
         puppet.pressScreenKey(GLFW.GLFW_KEY_ESCAPE, 0);
-        puppet.capture("rust-terminal-triple-escape-chooser", Component.literal("SFM Terminal ")
-                .withStyle(ChatFormatting.GOLD)
-                .append(Component.literal("Three Escape presses open the constrained close palette.")));
-        puppet.pressScreenKey(GLFW.GLFW_KEY_ENTER, 0);
         puppet.capture("rust-terminal-triple-escape-close", Component.literal("SFM Terminal ")
                 .withStyle(ChatFormatting.GOLD)
-                .append(Component.literal("The palette's selected Close panel action returns to the underlying screen.")));
+                .append(Component.literal("Three Escape presses close the focused terminal panel and return to the underlying screen.")));
 {% endif %}
 {% endcase %}
     }
