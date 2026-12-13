@@ -280,6 +280,9 @@ public final class SFMDecimalNumberingChamberPanel implements SFMScreenPanel, SF
         synchronizeEditorAndController();
         return handled;
     }
+    @Override public boolean handlesControlScrollZoomAt(double mouseX, double mouseY) {
+        return editor.handlesControlScrollZoomAt(mouseX, mouseY);
+    }
     @Override public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
         return editor.mouseScrolled(mouseX, mouseY, delta);
     }

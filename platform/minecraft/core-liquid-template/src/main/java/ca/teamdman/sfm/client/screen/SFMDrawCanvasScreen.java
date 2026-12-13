@@ -407,6 +407,27 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
         }
         return Optional.empty();
     }
+
+    public boolean handlesControlScrollZoomAt(double x, double y) {
+        if (!isCanvasScrollZoomRegion(x, y, this.width, this.height)) {
+            return false;
+        }
+        for (var child : this.children()) {
+            if (child instanceof CanvasFocusTarget) continue;
+            if (child instanceof net.minecraft.client.gui.components.AbstractWidget widget && !widget.visible) {
+                continue;
+            }
+            if (child.isMouseOver(x, y)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    static boolean isCanvasScrollZoomRegion(double x, double y, int screenWidth, int screenHeight) {
+        int canvasHeight = Math.max(0, screenHeight - 28);
+        return x >= 0.0D && x < screenWidth && y >= 0.0D && y < canvasHeight;
+    }
 {% endif %}
 
 {% if features.dev_119 %}
@@ -1642,7 +1663,10 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
             double focusX = screenToCanvasX(mouseX);
             double focusY = screenToCanvasY(mouseY);
 {% if features.dev_119 %}
-            if (!pointerSettings.wheelZooms()) {
+            boolean controlZoom = ca.teamdman.sfm.client.input.SFMPointerInputModifiers.isDown(
+                    GLFW.GLFW_MOD_CONTROL, Screen::hasControlDown)
+                    && handlesControlScrollZoomAt(mouseX, mouseY);
+            if (!pointerSettings.wheelZooms() && !controlZoom) {
                 double distance = delta * 36.0D / zoom;
 {% if features.dev_119 %}
                 boolean shift = ca.teamdman.sfm.client.input.SFMPointerInputModifiers.isDown(

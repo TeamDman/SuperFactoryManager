@@ -149,6 +149,17 @@ public interface SFMScreenPanel {
         return false;
     }
 
+{% if features.dev_119 %}
+    /**
+     * True when {@code Ctrl + mouse wheel} at panel-local {@code (mouseX, mouseY)}
+     * should zoom this panel's own viewport instead of scaling the panel GUI in
+     * {@link SFMScreenMultiplexer}.
+     */
+    default boolean handlesControlScrollZoomAt(double mouseX, double mouseY) {
+        return false;
+    }
+
+{% endif %}
     default boolean mouseScrolled(double mouseX, double mouseY, double delta) {
         return false;
     }

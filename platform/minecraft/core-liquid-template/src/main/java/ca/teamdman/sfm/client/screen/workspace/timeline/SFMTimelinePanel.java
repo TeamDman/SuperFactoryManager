@@ -288,6 +288,11 @@ public final class SFMTimelinePanel implements SFMScreenPanel {
     @Override public void mouseMoved(double mouseX, double mouseY) {
         if (mouseY < transportY()) child.mouseMoved(mouseX, mouseY);
     }
+{% if features.dev_119 %}
+    @Override public boolean handlesControlScrollZoomAt(double mouseX, double mouseY) {
+        return mouseY < transportY() && child.handlesControlScrollZoomAt(mouseX, mouseY);
+    }
+{% endif %}
     @Override public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
         return mouseY < transportY() && child.mouseScrolled(mouseX, mouseY, delta);
     }

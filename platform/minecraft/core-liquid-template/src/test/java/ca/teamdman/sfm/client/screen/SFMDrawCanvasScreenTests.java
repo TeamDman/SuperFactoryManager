@@ -316,4 +316,16 @@ public class SFMDrawCanvasScreenTests {
                 )))
         );
     }
+{% if features.dev_119 %}
+
+    @Test
+    public void canvasScrollZoomRegionExcludesBottomToolbarAndOutOfBounds() {
+        assertTrue(SFMDrawCanvasScreen.isCanvasScrollZoomRegion(0, 0, 320, 180));
+        assertTrue(SFMDrawCanvasScreen.isCanvasScrollZoomRegion(160, 151, 320, 180));
+        assertEquals(false, SFMDrawCanvasScreen.isCanvasScrollZoomRegion(160, 152, 320, 180));
+        assertEquals(false, SFMDrawCanvasScreen.isCanvasScrollZoomRegion(160, 170, 320, 180));
+        assertEquals(false, SFMDrawCanvasScreen.isCanvasScrollZoomRegion(-1, 40, 320, 180));
+        assertEquals(false, SFMDrawCanvasScreen.isCanvasScrollZoomRegion(320, 40, 320, 180));
+    }
+{% endif %}
 }

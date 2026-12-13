@@ -264,6 +264,14 @@ public final class SFMRouteComparisonPanel implements SFMScreenPanel, SFMEpisode
     }
 
     @Override
+    public boolean handlesControlScrollZoomAt(double mouseX, double mouseY) {
+        return leftBounds.contains(mouseX, mouseY)
+                ? leftPanel.handlesControlScrollZoomAt(mouseX, mouseY)
+                : rightBounds.contains(mouseX, mouseY)
+                && rightPanel.handlesControlScrollZoomAt(mouseX, mouseY);
+    }
+
+    @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
         return leftBounds.contains(mouseX, mouseY)
                 ? leftPanel.mouseScrolled(mouseX, mouseY, delta)

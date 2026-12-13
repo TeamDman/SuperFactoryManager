@@ -292,6 +292,7 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
 {% if features.dev_119 %}
 {% if features.dev_explorer_editor %}
     private static final String SCALE_TOAST_KEY = "sfm:panel-scale";
+    private static final String GLOBAL_SCALE_TOAST_KEY = "sfm:global-scale";
 {% endif %}
 {% endif %}
 {% if features.dev_119 %}
@@ -322,6 +323,9 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
     private @Nullable Component dropFeedback;
 {% if features.dev_119 %}
     private @Nullable SFMWorkspaceToastQueue workspaceToasts = new SFMWorkspaceToastQueue();
+{% if features.dev_explorer_editor %}
+    private @Nullable ScrollScaleHost scrollScaleHost;
+{% endif %}
 {% endif %}
 {% if features.dev_119 %}
     private @Nullable SFMWorkspaceToastLayout workspaceToastLayout = new SFMWorkspaceToastLayout();
@@ -1663,6 +1667,103 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
                 SFMWorkspaceToastQueue.Presentation.workspaceStatus(shake)
         );
     }
+
+    /** Shows the current global Minecraft GUI scale without permanently occupying workspace space. */
+    public void showGlobalGuiScaleToast(int configuredScale, int effectiveScale, boolean shake) {
+        String label = configuredScale == 0
+                ? "global gui scale auto (" + effectiveScale + ")"
+                : "global gui scale " + effectiveScale;
+        toastQueue().publish(
+                GLOBAL_SCALE_TOAST_KEY,
+                label,
+                SFMWorkspaceToastQueue.Presentation.workspaceStatus(shake)
+        );
+    }
+
+    interface ScrollScaleHost {
+        int maximumGuiScale();
+
+        int configuredGlobalGuiScale();
+
+        int effectiveGlobalGuiScale(int maximum);
+
+        void setGlobalGuiScale(int scale);
+    }
+
+    void setScrollScaleHostForTesting(@Nullable ScrollScaleHost host) {
+        scrollScaleHost = host;
+    }
+
+    void setToastQueueForTesting(SFMWorkspaceToastQueue queue) {
+        workspaceToasts = Objects.requireNonNull(queue, "queue");
+    }
+
+    private ScrollScaleHost resolveScrollScaleHost() {
+        if (scrollScaleHost != null) return scrollScaleHost;
+        Minecraft client = this.minecraft != null ? this.minecraft : Minecraft.getInstance();
+        return new ScrollScaleHost() {
+            @Override
+            public int maximumGuiScale() {
+                return Math.max(1, client.getWindow().calculateScale(0, client.isEnforceUnicode()));
+            }
+
+            @Override
+            public int configuredGlobalGuiScale() {
+                return client.options.guiScale().get();
+            }
+
+            @Override
+            public int effectiveGlobalGuiScale(int maximum) {
+                return Math.max(1, Math.min(maximum, (int) Math.round(client.getWindow().getGuiScale())));
+            }
+
+            @Override
+            public void setGlobalGuiScale(int scale) {
+                client.options.guiScale().set(scale);
+                client.options.save();
+                client.resizeDisplay();
+            }
+        };
+    }
+
+    static int nextScrollScaleStep(int currentEffective, int maximum, double delta) {
+        int clampedMaximum = Math.max(1, maximum);
+        int clampedCurrent = Math.max(1, Math.min(clampedMaximum, currentEffective));
+        return clampedCurrent + (delta > 0.0D ? 1 : -1);
+    }
+
+    private boolean adjustGlobalGuiScaleByScroll(double delta) {
+        ScrollScaleHost host = resolveScrollScaleHost();
+        int maximum = Math.max(1, host.maximumGuiScale());
+        int configured = host.configuredGlobalGuiScale();
+        int effective = Math.max(1, Math.min(maximum, host.effectiveGlobalGuiScale(maximum)));
+        int requested = nextScrollScaleStep(effective, maximum, delta);
+        if (requested < 1 || requested > maximum) {
+            showGlobalGuiScaleToast(configured, effective, true);
+            return true;
+        }
+        host.setGlobalGuiScale(requested);
+        showGlobalGuiScaleToast(requested, requested, false);
+        return true;
+    }
+
+    private boolean adjustPanelGuiScaleByScroll(SFMWorkspaceLayout.PanelEntry entry, double delta) {
+        ScrollScaleHost host = resolveScrollScaleHost();
+        int maximum = Math.max(1, host.maximumGuiScale());
+        int inheritedScale = Math.max(1, Math.min(maximum, host.effectiveGlobalGuiScale(maximum)));
+        @Nullable Integer currentOverride = entry.metadata().guiScaleOverride();
+        int currentEffective = currentOverride == null
+                ? inheritedScale
+                : Math.max(1, Math.min(maximum, currentOverride));
+        int requested = nextScrollScaleStep(currentEffective, maximum, delta);
+        if (requested < 1 || requested > maximum) {
+            showGuiScaleToast(currentOverride, inheritedScale, true);
+            return true;
+        }
+        setPanelGuiScale(entry.id(), requested);
+        showGuiScaleToast(requested, inheritedScale, false);
+        return true;
+    }
 {% endif %}
 {% endif %}
 {% if features.dev_119 %}
@@ -2852,6 +2953,29 @@ public final class SFMScreenMultiplexer extends Screen implements SFMWorkspacePa
     public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
 {% endif %}
 {% if features.dev_119 %}
+{% if features.dev_explorer_editor %}
+        if (delta != 0.0D) {
+            boolean control = ca.teamdman.sfm.client.input.SFMPointerInputModifiers.isDown(
+                    GLFW.GLFW_MOD_CONTROL, Screen::hasControlDown);
+            boolean shift = ca.teamdman.sfm.client.input.SFMPointerInputModifiers.isDown(
+                    GLFW.GLFW_MOD_SHIFT, Screen::hasShiftDown);
+            boolean alt = ca.teamdman.sfm.client.input.SFMPointerInputModifiers.isDown(
+                    GLFW.GLFW_MOD_ALT, Screen::hasAltDown);
+            if (control && !alt) {
+                if (shift) {
+                    return adjustGlobalGuiScaleByScroll(delta);
+                }
+                SFMWorkspaceLayout.PanelEntry hoveredEntry = panelAt(mouseX, mouseY);
+                if (hoveredEntry == null) return false;
+                int[] hoveredLocal = localMouse(hoveredEntry, mouseX, mouseY);
+                boolean overPanelAffordance = panelEntryAt(mouseX, mouseY).isPresent();
+                if (overPanelAffordance
+                        || !hoveredEntry.panel().handlesControlScrollZoomAt(hoveredLocal[0], hoveredLocal[1])) {
+                    return adjustPanelGuiScaleByScroll(hoveredEntry, delta);
+                }
+            }
+        }
+{% endif %}
         if (workspaceToastAt(mouseX, mouseY).isPresent()) return true;
 {% endif %}
         SFMWorkspaceLayout.PanelEntry entry = panelAt(mouseX, mouseY);

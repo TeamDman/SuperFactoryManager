@@ -241,6 +241,11 @@ public final class SFMDeferredTextEditorPanel
     @Override public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
         return delegate != null && delegate.mouseDragged(mouseX, mouseY, button, dragX, dragY);
     }
+{% if features.dev_119 %}
+    @Override public boolean handlesControlScrollZoomAt(double mouseX, double mouseY) {
+        return delegate != null && delegate.handlesControlScrollZoomAt(mouseX, mouseY);
+    }
+{% endif %}
     @Override public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
         return delegate != null && delegate.mouseScrolled(mouseX, mouseY, delta);
     }

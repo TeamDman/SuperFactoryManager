@@ -1825,6 +1825,14 @@ public final class SFMTextEditorPanel implements SFMScreenPanel, SFMTextDocument
     }
 {% endif %}
 
+{% if features.dev_core and features.dev_119 %}
+    @Override
+    public boolean handlesControlScrollZoomAt(double mouseX, double mouseY) {
+        return screen instanceof SFMDrawCanvasScreen drawCanvas
+                && drawCanvas.handlesControlScrollZoomAt(mouseX, mouseY);
+    }
+
+{% endif %}
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
 {% if targets.mc_1_21_1 %}
