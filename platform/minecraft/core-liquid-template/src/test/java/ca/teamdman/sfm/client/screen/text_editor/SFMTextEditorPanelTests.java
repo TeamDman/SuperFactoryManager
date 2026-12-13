@@ -414,22 +414,17 @@ class SFMTextEditorPanelTests {
     @Test
     void editorToolbarButtonsExposeTooltipsThroughPanelAndDeferredWrapper() throws Exception {
         SFMDrawCanvasScreen canvas = allocateWithoutConstructor(SFMDrawCanvasScreen.class);
-        setField(canvas, "pointerSettings", ca.teamdman.sfm.client.text_editor.SFMTextEditorPointerSettings.DEFAULT);
         setField(canvas, "documentDecorations", List.of());
 
         net.minecraft.client.gui.components.Button configButton =
                 allocateWithoutConstructor(net.minecraft.client.gui.components.Button.class);
         configureWidgetBounds(configButton, 4, 200, 16, 20);
-        net.minecraft.client.gui.components.Button wheelButton =
+        net.minecraft.client.gui.components.Button doneButton =
                 allocateWithoutConstructor(net.minecraft.client.gui.components.Button.class);
-        configureWidgetBounds(wheelButton, 22, 200, 20, 20);
-        net.minecraft.client.gui.components.Button pointerButton =
-                allocateWithoutConstructor(net.minecraft.client.gui.components.Button.class);
-        configureWidgetBounds(pointerButton, 44, 200, 20, 20);
+        configureWidgetBounds(doneButton, 88, 200, 80, 20);
 
         setField(canvas, "configButton", configButton);
-        setField(canvas, "wheelButton", wheelButton);
-        setField(canvas, "pointerButton", pointerButton);
+        setField(canvas, "doneButton", doneButton);
 
         SFMTextEditorPanel panel = allocateWithoutConstructor(SFMTextEditorPanel.class);
         setField(panel, "screen", canvas);
@@ -442,21 +437,18 @@ class SFMTextEditorPanelTests {
         assertTrue(configTooltip.lines().get(0).getString().toLowerCase(java.util.Locale.ROOT).contains("config"));
         assertTrue(configTooltip.lines().get(1).getString().contains("Preferred editor"));
 
-        var zoomTooltip = deferred.tooltipAt(30, 210).orElseThrow();
-        assertTrue(zoomTooltip.lines().get(0).getString().contains("Zoom (Z)"));
-
-        var middleTooltip = deferred.tooltipAt(50, 210).orElseThrow();
-        assertTrue(middleTooltip.lines().get(0).getString().contains("Middle drag (M)"));
-
-        canvas.setPointerSettings(ca.teamdman.sfm.client.text_editor.SFMTextEditorPointerSettings.DEFAULT
-                .toggleWheel().toggleButtons());
-        var scrollTooltip = deferred.tooltipAt(30, 210).orElseThrow();
-        assertTrue(scrollTooltip.lines().get(0).getString().contains("Scroll (S)"));
-
-        var rightTooltip = deferred.tooltipAt(50, 210).orElseThrow();
-        assertTrue(rightTooltip.lines().get(0).getString().contains("Right drag (R)"));
+        var doneTooltip = deferred.tooltipAt(100, 210).orElseThrow();
+        assertFalse(doneTooltip.lines().isEmpty());
 
         assertTrue(deferred.tooltipAt(120, 100).isEmpty());
+    }
+
+    @Test
+    void canvasContextOpensForTextOrSelectionButNotBlankSpace() {
+        assertFalse(SFMTextEditorPanel.shouldOpenCanvasContextAt(false, false));
+        assertTrue(SFMTextEditorPanel.shouldOpenCanvasContextAt(false, true));
+        assertTrue(SFMTextEditorPanel.shouldOpenCanvasContextAt(true, false));
+        assertTrue(SFMTextEditorPanel.shouldOpenCanvasContextAt(true, true));
     }
 
     private static void configureWidgetBounds(

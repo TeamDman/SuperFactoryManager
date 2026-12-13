@@ -27,11 +27,6 @@ public final class SFMDocumentHistoryActions {
 {% if features.dev_119 %}
     static {
 {% if features.dev_119 %}
-        for (var kind : SFMTextEditorPointerAction.Kind.values())
-            REGISTERER.register("document/pointer/" + kind.name().toLowerCase(java.util.Locale.ROOT),
-                    () -> new SFMTextEditorPointerAction(kind));
-{% endif %}
-{% if features.dev_119 %}
         for (var kind : SFMTextEditorSearchAction.Kind.values())
             REGISTERER.register("document/search/" + kind.name().toLowerCase(java.util.Locale.ROOT),
                     () -> new SFMTextEditorSearchAction(kind));

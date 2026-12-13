@@ -358,25 +358,20 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "26.1.2" %}
 {% when "1.19.2", "1.19.4", "1.21.1" %}
 {% if features.inspection_workspace or targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% if features.dev_119 %}
-    private ca.teamdman.sfm.client.text_editor.SFMTextEditorPointerSettings pointerSettings =
-            ca.teamdman.sfm.client.text_editor.SFMTextEditorPointerSettings.DEFAULT;
-    private boolean pointerDefaultsLoaded;
-{% endif %}
+{% if features.inspection_workspace %}
     private java.util.function.Consumer<net.minecraft.resources.ResourceLocation> pointerActionInvoker = ignored -> { };
+{% endif %}
     private net.minecraft.client.gui.components.Button configButton;
-    private net.minecraft.client.gui.components.Button wheelButton;
-    private net.minecraft.client.gui.components.Button pointerButton;
     private net.minecraft.client.gui.components.Button doneButton;
+{% if features.dev_119 %}
+    private int activePanButton = -1;
+{% endif %}
 
+{% if features.inspection_workspace %}
     public void setPointerActionInvoker(java.util.function.Consumer<net.minecraft.resources.ResourceLocation> invoker) {
         pointerActionInvoker = java.util.Objects.requireNonNull(invoker);
     }
-
-    public boolean pointerControlAt(double x, double y) {
-        return (wheelButton != null && wheelButton.isMouseOver(x, y))
-                || (pointerButton != null && pointerButton.isMouseOver(x, y));
-    }
+{% endif %}
 
 {% if features.dev_119 %}
     public Optional<List<Component>> controlTooltipAt(double x, double y) {
@@ -384,22 +379,6 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
             return Optional.of(List.of(
                     ca.teamdman.sfm.client.screen.text_editor.SFMTextEditScreenV1.PROGRAM_EDIT_SCREEN_CONFIG_BUTTON_TOOLTIP.getComponent(),
                     Component.literal("Preferred editor, line numbers, intellisense, and canvas defaults")
-            ));
-        }
-        if (wheelButton != null && wheelButton.isMouseOver(x, y)) {
-            return Optional.of(List.of(
-                    Component.literal(pointerSettings.wheelZooms() ? "Mouse wheel: Zoom (Z)" : "Mouse wheel: Scroll (S)"),
-                    (pointerSettings.wheelZooms()
-                            ? ca.teamdman.sfm.client.action.SFMTextEditorPointerAction.ZOOM_STATE
-                            : ca.teamdman.sfm.client.action.SFMTextEditorPointerAction.SCROLL_STATE).getComponent()
-            ));
-        }
-        if (pointerButton != null && pointerButton.isMouseOver(x, y)) {
-            return Optional.of(List.of(
-                    Component.literal(pointerSettings.middlePans() ? "Pan button: Middle drag (M)" : "Pan button: Right drag (R)"),
-                    (pointerSettings.middlePans()
-                            ? ca.teamdman.sfm.client.action.SFMTextEditorPointerAction.MIDDLE_STATE
-                            : ca.teamdman.sfm.client.action.SFMTextEditorPointerAction.RIGHT_STATE).getComponent()
             ));
         }
         if (doneButton != null && doneButton.isMouseOver(x, y)) {
@@ -430,29 +409,6 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
     }
 {% endif %}
 
-{% if features.dev_119 %}
-    public ca.teamdman.sfm.client.text_editor.SFMTextEditorPointerSettings pointerSettings() {
-        return pointerSettings;
-    }
-{% endif %}
-
-{% if features.dev_119 %}
-    public void setPointerSettings(ca.teamdman.sfm.client.text_editor.SFMTextEditorPointerSettings settings) {
-        pointerSettings = java.util.Objects.requireNonNull(settings);
-        pointerDefaultsLoaded = true;
-        panning = false;
-        if (wheelButton != null) wheelButton.setMessage(Component.literal(settings.wheelZooms() ? "Z" : "S"));
-        if (pointerButton != null) pointerButton.setMessage(Component.literal(settings.middlePans() ? "M" : "R"));
-    }
-{% endif %}
-
-{% if features.dev_119 %}
-    public void savePointerDefaults() {
-        SFMConfig.CLIENT_TEXT_EDITOR_CONFIG.canvasWheelZooms.set(pointerSettings.wheelZooms());
-        SFMConfig.CLIENT_TEXT_EDITOR_CONFIG.canvasMiddlePans.set(pointerSettings.middlePans());
-        SFMConfig.CLIENT_TEXT_EDITOR_CONFIG_SPEC.save();
-    }
-{% endif %}
 {% else %}
 {% endif %}
 {% endcase %}
@@ -676,13 +632,6 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
 {% when "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "26.1.2" %}
 {% when "1.19.2", "1.19.4", "1.21.1" %}
 {% if features.inspection_workspace or targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% if features.dev_119 %}
-        if (!pointerDefaultsLoaded) {
-            setPointerSettings(new ca.teamdman.sfm.client.text_editor.SFMTextEditorPointerSettings(
-                    SFMConfig.CLIENT_TEXT_EDITOR_CONFIG.canvasWheelZooms.get(),
-                    SFMConfig.CLIENT_TEXT_EDITOR_CONFIG.canvasMiddlePans.get()));
-        }
-{% endif %}
 {% else %}
 {% endif %}
 {% endcase %}
@@ -697,8 +646,6 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
 {% if features.inspection_workspace or targets.mc_1_19_2 or targets.mc_1_19_4 %}
         configButtonBounds = null;
         configButton = null;
-        wheelButton = null;
-        pointerButton = null;
         doneButton = null;
 {% else %}
 {% endif %}
@@ -749,28 +696,6 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4", "1.21.1" %}
 {% if features.inspection_workspace or targets.mc_1_19_2 or targets.mc_1_19_4 %}
-{% if features.dev_119 and features.dev_core %}
-        if (openContext != null) {
-            wheelButton = new SFMButtonBuilder().setPosition(22, this.height - 24).setSize(20, 20)
-                    .setText(Component.literal(pointerSettings.wheelZooms() ? "Z" : "S"))
-                    .setTooltipSupplier(this, font, () -> (pointerSettings.wheelZooms()
-                            ? ca.teamdman.sfm.client.action.SFMTextEditorPointerAction.ZOOM_STATE
-                            : ca.teamdman.sfm.client.action.SFMTextEditorPointerAction.SCROLL_STATE).getComponent())
-                    .setOnPress(button -> pointerActionInvoker.accept(
-                            ca.teamdman.sfm.common.util.SFMResourceLocation.fromNamespaceAndPath("sfm", "document/pointer/wheel")))
-                    .build();
-            pointerButton = new SFMButtonBuilder().setPosition(44, this.height - 24).setSize(20, 20)
-                    .setText(Component.literal(pointerSettings.middlePans() ? "M" : "R"))
-                    .setTooltipSupplier(this, font, () -> (pointerSettings.middlePans()
-                            ? ca.teamdman.sfm.client.action.SFMTextEditorPointerAction.MIDDLE_STATE
-                            : ca.teamdman.sfm.client.action.SFMTextEditorPointerAction.RIGHT_STATE).getComponent())
-                    .setOnPress(button -> pointerActionInvoker.accept(
-                            ca.teamdman.sfm.common.util.SFMResourceLocation.fromNamespaceAndPath("sfm", "document/pointer/buttons")))
-                    .build();
-            this.addRenderableWidget(wheelButton);
-            this.addRenderableWidget(pointerButton);
-        }
-{% endif %}
         doneButtonBounds = new SFMTextEditorReadOnlyChrome.Rect(this.width - 88, this.height - 24, 80, 20);
 {% else %}
         sfmlButton = new SFMButtonBuilder()
@@ -1131,12 +1056,15 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
                 return splitCanvas.press(screenToCanvasX(mouseX), screenToCanvasY(mouseY));
 {% endif %}
 {% if features.dev_119 %}
-            if (button == pointerSettings.panButton()) {
+            if (button == GLFW.GLFW_MOUSE_BUTTON_MIDDLE
+                    || (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT && handlesControlScrollZoomAt(mouseX, mouseY))) {
+                beginPan(mouseX, mouseY, button);
+                focusMainCanvas();
 {% else %}
             if (button == GLFW.GLFW_MOUSE_BUTTON_MIDDLE) {
-{% endif %}
                 beginPan(mouseX, mouseY);
                 focusMainCanvas();
+{% endif %}
 {% else %}
         if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT && sfmlButton != null && sfmlButton.isMouseOver(mouseX, mouseY)) {
             beginGrammarInsertDrag(mouseX, mouseY);
@@ -1343,7 +1271,7 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
                 return splitCanvas.drag(screenToCanvasX(mouseX), screenToCanvasY(mouseY));
 {% endif %}
 {% if features.dev_119 %}
-            if (panning && button == pointerSettings.panButton()) {
+            if (panning && button == activePanButton) {
 {% else %}
             if (panning && button == GLFW.GLFW_MOUSE_BUTTON_MIDDLE) {
 {% endif %}
@@ -1503,13 +1431,17 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
                 return splitCanvas.release(screenToCanvasX(mouseX), screenToCanvasY(mouseY));
 {% endif %}
 {% if features.dev_119 %}
-            if (button == pointerSettings.panButton() && panning) {
+            if (panning && button == activePanButton) {
+                panning = false;
+                activePanButton = -1;
+                return true;
+            }
 {% else %}
             if (button == GLFW.GLFW_MOUSE_BUTTON_MIDDLE && panning) {
-{% endif %}
                 panning = false;
                 return true;
             }
+{% endif %}
 {% if features.dev_explorer_editor and features.dev_119 %}
             if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT && pointerSelectionGesture != null) {
                 updatePointerSelection(mouseX, mouseY);
@@ -1663,17 +1595,13 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
             double focusX = screenToCanvasX(mouseX);
             double focusY = screenToCanvasY(mouseY);
 {% if features.dev_119 %}
+            boolean shift = ca.teamdman.sfm.client.input.SFMPointerInputModifiers.isDown(
+                    GLFW.GLFW_MOD_SHIFT, Screen::hasShiftDown);
             boolean controlZoom = ca.teamdman.sfm.client.input.SFMPointerInputModifiers.isDown(
                     GLFW.GLFW_MOD_CONTROL, Screen::hasControlDown)
                     && handlesControlScrollZoomAt(mouseX, mouseY);
-            if (!pointerSettings.wheelZooms() && !controlZoom) {
+            if (!panning && !controlZoom) {
                 double distance = delta * 36.0D / zoom;
-{% if features.dev_119 %}
-                boolean shift = ca.teamdman.sfm.client.input.SFMPointerInputModifiers.isDown(
-                        GLFW.GLFW_MOD_SHIFT, Screen::hasShiftDown);
-{% else %}
-                boolean shift = Screen.hasShiftDown();
-{% endif %}
                 if (shift) cameraX -= distance;
                 else cameraY -= distance;
                 return true;
@@ -1683,6 +1611,14 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
             zoom = Mth.clamp(zoom * scaleFactor, MIN_ZOOM, MAX_ZOOM);
             cameraX = focusX - (mouseX - this.width / 2.0D) / zoom;
             cameraY = focusY - (mouseY - this.height / 2.0D) / zoom;
+{% if features.dev_119 %}
+            if (panning) {
+                panAnchorMouseX = mouseX;
+                panAnchorMouseY = mouseY;
+                panAnchorCameraX = cameraX;
+                panAnchorCameraY = cameraY;
+            }
+{% endif %}
             model().setCursor(focusX, focusY);
             rememberCursorPosition();
 {% else %}
@@ -3583,6 +3519,38 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
     }
 {% endif %}
 
+{% if features.dev_119 %}
+    /** Whether the pointer is over a non-whitespace text glyph rather than blank canvas space. */
+    public boolean hasTextObjectAtScreen(double mouseX, double mouseY) {
+        if (!handlesControlScrollZoomAt(mouseX, mouseY)) {
+            return false;
+        }
+        double canvasX = screenToCanvasX(mouseX);
+        double canvasY = screenToCanvasY(mouseY);
+        if (splitCanvas != null) {
+            return splitCanvas.hasTextObjectAt(canvasX, canvasY);
+        }
+        SFMDrawCanvasDocumentIndex index = model().documentIndex(this.font.width(" "), this.font.lineHeight);
+        return hasTextObjectAtCanvas(index, canvasX, canvasY);
+    }
+
+    static boolean hasTextObjectAtCanvas(SFMDrawCanvasDocumentIndex index, double canvasX, double canvasY) {
+        return index.glyphAt(canvasX, canvasY)
+                .filter(glyph -> !isBlankGlyphText(glyph.text()))
+                .isPresent();
+    }
+
+    static boolean isBlankGlyphText(String text) {
+        if (text == null || text.isEmpty()) return true;
+        for (int offset = 0; offset < text.length(); ) {
+            int codePoint = text.codePointAt(offset);
+            if (!Character.isWhitespace(codePoint)) return false;
+            offset += Character.charCount(codePoint);
+        }
+        return true;
+    }
+{% endif %}
+
 {% if features.dev_explorer_editor and features.dev_119 %}
     private void beginPointerSelection(double mouseX, double mouseY) {
         SFMTextEditorPointerSelection.Layout layout = pointerSelectionLayout(pointerCoordinateText());
@@ -4902,6 +4870,20 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
 {% endcase %}
     }
 
+{% if features.dev_119 %}
+    private void beginPan(
+            double mouseX,
+            double mouseY,
+            int button
+    ) {
+        panning = true;
+        activePanButton = button;
+        panAnchorMouseX = mouseX;
+        panAnchorMouseY = mouseY;
+        panAnchorCameraX = cameraX;
+        panAnchorCameraY = cameraY;
+    }
+{% else %}
     private void beginPan(
             double mouseX,
             double mouseY
@@ -4912,6 +4894,7 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
         panAnchorCameraX = cameraX;
         panAnchorCameraY = cameraY;
     }
+{% endif %}
 
 {% case minecraft_version %}
 {% when "26.1.2" %}
@@ -6548,6 +6531,10 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
 
     @Override
     public void removed() {
+{% if features.dev_119 %}
+        panning = false;
+        activePanButton = -1;
+{% endif %}
 {% if features.dev_explorer_editor %}
         if (syntaxSession != null) {
             syntaxSession.close();
@@ -7469,11 +7456,6 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
 
 {% case minecraft_version %}
 {% when "1.19.4" %}
-    @MCVersionDependentBehaviour
-    private static int buttonRight(Button button) {
-        return button.getX() + button.getWidth();
-    }
-
 {% if targets.mc_1_21_1 %}
     private void renderReadOnlyChrome(GuiGraphics poseStack) {
 {% else %}
@@ -7483,13 +7465,7 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
             return;
         }
         Component message = TEXT_EDITOR_V3_READ_ONLY_DOCUMENT.getComponent();
-        // Reserve the entire left toolbar group, not only the original # button.
-        SFMTextEditorReadOnlyChrome.Rect leftControls = pointerButton == null
-                ? configButtonBounds
-                : new SFMTextEditorReadOnlyChrome.Rect(
-                        configButtonBounds.x(), configButtonBounds.y(),
-                        Math.max(configButtonBounds.width(), buttonRight(pointerButton) - configButtonBounds.x()),
-                        configButtonBounds.height());
+        SFMTextEditorReadOnlyChrome.Rect leftControls = configButtonBounds;
         SFMTextEditorReadOnlyChrome.layout(
                 true,
                 leftControls,
@@ -7546,17 +7522,7 @@ public class SFMDrawCanvasScreen extends Screen implements ISFMTextEditScreen {
             return;
         }
         Component message = TEXT_EDITOR_V3_READ_ONLY_DOCUMENT.getComponent();
-        // Reserve the entire left toolbar group, not only the original # button.
-        SFMTextEditorReadOnlyChrome.Rect leftControls = pointerButton == null
-                ? configButtonBounds
-                : new SFMTextEditorReadOnlyChrome.Rect(
-                        configButtonBounds.x(), configButtonBounds.y(),
-{% if targets.mc_1_21_1 %}
-                        Math.max(configButtonBounds.width(), pointerButton.getX() + pointerButton.getWidth() - configButtonBounds.x()),
-{% else %}
-                        Math.max(configButtonBounds.width(), pointerButton.x + pointerButton.getWidth() - configButtonBounds.x()),
-{% endif %}
-                        configButtonBounds.height());
+        SFMTextEditorReadOnlyChrome.Rect leftControls = configButtonBounds;
         SFMTextEditorReadOnlyChrome.layout(
                 true,
                 leftControls,

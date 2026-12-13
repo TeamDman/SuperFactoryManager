@@ -23,6 +23,14 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 {% endif %}
 {% endcase %}
+{% if features.dev_119 %}
+import net.minecraft.SharedConstants;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.server.Bootstrap;
+import org.lwjgl.glfw.GLFW;
+
+import static org.junit.jupiter.api.Assertions.assertFalse;
+{% endif %}
 
 public class SFMDrawCanvasScreenTests {
 {% case minecraft_version %}
@@ -326,6 +334,158 @@ public class SFMDrawCanvasScreenTests {
         assertEquals(false, SFMDrawCanvasScreen.isCanvasScrollZoomRegion(160, 170, 320, 180));
         assertEquals(false, SFMDrawCanvasScreen.isCanvasScrollZoomRegion(-1, 40, 320, 180));
         assertEquals(false, SFMDrawCanvasScreen.isCanvasScrollZoomRegion(320, 40, 320, 180));
+    }
+
+    @Test
+    public void blankGlyphTextOnlyAcceptsWhitespace() {
+        assertTrue(SFMDrawCanvasScreen.isBlankGlyphText(null));
+        assertTrue(SFMDrawCanvasScreen.isBlankGlyphText(""));
+        assertTrue(SFMDrawCanvasScreen.isBlankGlyphText(" \t\r\n\u2003"));
+        assertFalse(SFMDrawCanvasScreen.isBlankGlyphText("a"));
+        assertFalse(SFMDrawCanvasScreen.isBlankGlyphText(" a "));
+    }
+
+    @Test
+    public void textObjectHitRequiresANonWhitespaceGlyph() {
+        SFMDrawCanvasModel model = new SFMDrawCanvasModel();
+        model.replaceGlyphs(List.of(
+                new SFMDrawCanvasModel.CanvasGlyph("a", 0, 0, 6),
+                new SFMDrawCanvasModel.CanvasGlyph(" ", 6, 0, 6),
+                new SFMDrawCanvasModel.CanvasGlyph("b", 12, 0, 6)
+        ));
+        SFMDrawCanvasDocumentIndex index = model.documentIndex(6, 9);
+        assertTrue(SFMDrawCanvasScreen.hasTextObjectAtCanvas(index, 2, 2));
+        assertFalse(SFMDrawCanvasScreen.hasTextObjectAtCanvas(index, 8, 2));
+        assertTrue(SFMDrawCanvasScreen.hasTextObjectAtCanvas(index, 14, 2));
+        assertFalse(SFMDrawCanvasScreen.hasTextObjectAtCanvas(index, 40, 2));
+        assertFalse(SFMDrawCanvasScreen.hasTextObjectAtCanvas(index, 2, 40));
+    }
+
+    @Test
+    public void plainWheelScrollsVerticallyWithoutZooming() throws Exception {
+        SFMDrawCanvasScreen canvas = canvasForPointerTests();
+        setDoubleField(canvas, "zoom", 2.0D);
+        setDoubleField(canvas, "cameraX", 100.0D);
+        setDoubleField(canvas, "cameraY", 200.0D);
+        assertTrue(scroll(canvas, 160.0D, 90.0D, 1.0D, 0));
+        assertEquals(100.0D, doubleField(canvas, "cameraX"), 1.0E-9D);
+        assertEquals(182.0D, doubleField(canvas, "cameraY"), 1.0E-9D);
+        assertEquals(2.0D, doubleField(canvas, "zoom"), 1.0E-9D);
+    }
+
+    @Test
+    public void shiftWheelScrollsHorizontallyWithoutVerticalMovementOrZoom() throws Exception {
+        SFMDrawCanvasScreen canvas = canvasForPointerTests();
+        setDoubleField(canvas, "zoom", 2.0D);
+        setDoubleField(canvas, "cameraX", 100.0D);
+        setDoubleField(canvas, "cameraY", 200.0D);
+        assertTrue(scroll(canvas, 160.0D, 90.0D, 1.0D, GLFW.GLFW_MOD_SHIFT));
+        assertEquals(82.0D, doubleField(canvas, "cameraX"), 1.0E-9D);
+        assertEquals(200.0D, doubleField(canvas, "cameraY"), 1.0E-9D);
+        assertEquals(2.0D, doubleField(canvas, "zoom"), 1.0E-9D);
+    }
+
+    @Test
+    public void controlWheelZoomsAroundThePointer() throws Exception {
+        SFMDrawCanvasScreen canvas = canvasForPointerTests();
+        setDoubleField(canvas, "zoom", 1.0D);
+        setDoubleField(canvas, "cameraX", 10.0D);
+        setDoubleField(canvas, "cameraY", 20.0D);
+        assertTrue(scroll(canvas, 160.0D, 90.0D, 1.0D, GLFW.GLFW_MOD_CONTROL));
+        double zoom = doubleField(canvas, "zoom");
+        assertTrue(zoom > 1.0D);
+        assertEquals(10.0D, (160.0D - canvas.width / 2.0D) / zoom + doubleField(canvas, "cameraX"), 1.0E-9D);
+        assertEquals(20.0D, (90.0D - canvas.height / 2.0D) / zoom + doubleField(canvas, "cameraY"), 1.0E-9D);
+    }
+
+    @Test
+    public void wheelWhilePanningZoomsAndResyncsTheDragAnchor() throws Exception {
+        SFMDrawCanvasScreen canvas = canvasForPointerTests();
+        setDoubleField(canvas, "zoom", 1.0D);
+        setDoubleField(canvas, "cameraX", 10.0D);
+        setDoubleField(canvas, "cameraY", 20.0D);
+        assertTrue(canvas.mouseClicked(160.0D, 90.0D, GLFW.GLFW_MOUSE_BUTTON_MIDDLE));
+        assertTrue(booleanField(canvas, "panning"));
+        assertEquals(GLFW.GLFW_MOUSE_BUTTON_MIDDLE, intField(canvas, "activePanButton"));
+
+        double beforeZoom = doubleField(canvas, "zoom");
+        assertTrue(scroll(canvas, 160.0D, 90.0D, 1.0D, 0));
+        double afterZoom = doubleField(canvas, "zoom");
+        assertTrue(afterZoom > beforeZoom);
+        assertEquals(160.0D, doubleField(canvas, "panAnchorMouseX"), 1.0E-9D);
+        assertEquals(90.0D, doubleField(canvas, "panAnchorMouseY"), 1.0E-9D);
+        assertEquals(doubleField(canvas, "cameraX"), doubleField(canvas, "panAnchorCameraX"), 1.0E-9D);
+        assertEquals(doubleField(canvas, "cameraY"), doubleField(canvas, "panAnchorCameraY"), 1.0E-9D);
+
+        double cameraX = doubleField(canvas, "cameraX");
+        double cameraY = doubleField(canvas, "cameraY");
+        assertTrue(canvas.mouseDragged(160.0D, 90.0D, GLFW.GLFW_MOUSE_BUTTON_MIDDLE, 0.0D, 0.0D));
+        assertEquals(cameraX, doubleField(canvas, "cameraX"), 1.0E-9D);
+        assertEquals(cameraY, doubleField(canvas, "cameraY"), 1.0E-9D);
+
+        assertTrue(canvas.mouseDragged(172.0D, 98.0D, GLFW.GLFW_MOUSE_BUTTON_MIDDLE, 12.0D, 8.0D));
+        assertEquals(cameraX - 12.0D / afterZoom, doubleField(canvas, "cameraX"), 1.0E-9D);
+        assertEquals(cameraY - 8.0D / afterZoom, doubleField(canvas, "cameraY"), 1.0E-9D);
+        assertTrue(canvas.mouseReleased(172.0D, 98.0D, GLFW.GLFW_MOUSE_BUTTON_MIDDLE));
+        assertFalse(booleanField(canvas, "panning"));
+        assertEquals(-1, intField(canvas, "activePanButton"));
+    }
+
+    @Test
+    public void middleAndRightButtonsPanTheCanvasButRightOnToolbarDoesNot() throws Exception {
+        SFMDrawCanvasScreen canvas = canvasForPointerTests();
+        assertTrue(canvas.mouseClicked(160.0D, 90.0D, GLFW.GLFW_MOUSE_BUTTON_RIGHT));
+        assertTrue(booleanField(canvas, "panning"));
+        assertEquals(GLFW.GLFW_MOUSE_BUTTON_RIGHT, intField(canvas, "activePanButton"));
+        assertTrue(canvas.mouseReleased(160.0D, 90.0D, GLFW.GLFW_MOUSE_BUTTON_RIGHT));
+        assertFalse(booleanField(canvas, "panning"));
+
+        assertTrue(canvas.mouseClicked(160.0D, 90.0D, GLFW.GLFW_MOUSE_BUTTON_MIDDLE));
+        assertTrue(booleanField(canvas, "panning"));
+        assertEquals(GLFW.GLFW_MOUSE_BUTTON_MIDDLE, intField(canvas, "activePanButton"));
+        assertTrue(canvas.mouseReleased(160.0D, 90.0D, GLFW.GLFW_MOUSE_BUTTON_MIDDLE));
+        assertFalse(booleanField(canvas, "panning"));
+
+        canvas.mouseClicked(160.0D, canvas.height - 10.0D, GLFW.GLFW_MOUSE_BUTTON_RIGHT);
+        assertFalse(booleanField(canvas, "panning"));
+    }
+
+    private static boolean scroll(SFMDrawCanvasScreen canvas, double mouseX, double mouseY, double delta, int modifiers) {
+        return ca.teamdman.sfm.client.input.SFMPointerInputModifiers.during(
+                modifiers, () -> canvas.mouseScrolled(mouseX, mouseY, delta));
+    }
+
+    private static SFMDrawCanvasScreen canvasForPointerTests() {
+        SharedConstants.tryDetectVersion();
+        Bootstrap.bootStrap();
+        SFMDrawCanvasScreen canvas = new SFMDrawCanvasScreen((Screen) null);
+        canvas.width = 320;
+        canvas.height = 180;
+        return canvas;
+    }
+
+    private static double doubleField(Object target, String name) throws Exception {
+        var field = target.getClass().getDeclaredField(name);
+        field.setAccessible(true);
+        return field.getDouble(target);
+    }
+
+    private static int intField(Object target, String name) throws Exception {
+        var field = target.getClass().getDeclaredField(name);
+        field.setAccessible(true);
+        return field.getInt(target);
+    }
+
+    private static boolean booleanField(Object target, String name) throws Exception {
+        var field = target.getClass().getDeclaredField(name);
+        field.setAccessible(true);
+        return field.getBoolean(target);
+    }
+
+    private static void setDoubleField(Object target, String name, double value) throws Exception {
+        var field = target.getClass().getDeclaredField(name);
+        field.setAccessible(true);
+        field.setDouble(target, value);
     }
 {% endif %}
 }

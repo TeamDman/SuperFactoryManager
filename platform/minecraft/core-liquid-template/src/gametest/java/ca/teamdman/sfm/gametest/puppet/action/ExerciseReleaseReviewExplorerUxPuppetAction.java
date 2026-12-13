@@ -654,98 +654,71 @@ public final class ExerciseReleaseReviewExplorerUxPuppetAction implements SFMPup
         require(styledPanel.documentDecorations().stream().anyMatch(value -> value.backgroundArgb().isPresent()),
                 "Generated " + expectedKind.wireName() + " lost its independent change backgrounds");
         var pointerCanvas = styledPanel.pointerCanvas().orElseThrow();
-        var originalPointerSettings = pointerCanvas.pointerSettings();
-        styledPanel.mouseClicked(32, pointerCanvas.height - 14, GLFW.GLFW_MOUSE_BUTTON_LEFT);
-        styledPanel.mouseReleased(32, pointerCanvas.height - 14, GLFW.GLFW_MOUSE_BUTTON_LEFT);
-        require(pointerCanvas.pointerSettings().equals(originalPointerSettings.toggleWheel()),
-                "Deferred diff toolbar failed to dispatch its wheel action through the hosted panel");
-        styledPanel.mouseClicked(54, pointerCanvas.height - 14, GLFW.GLFW_MOUSE_BUTTON_LEFT);
-        styledPanel.mouseReleased(54, pointerCanvas.height - 14, GLFW.GLFW_MOUSE_BUTTON_LEFT);
-        require(pointerCanvas.pointerSettings().equals(originalPointerSettings.toggleWheel().toggleButtons()),
-                "Deferred diff toolbar failed to dispatch its pan/action button mapping");
-        styledPanel.mouseClicked(32, pointerCanvas.height - 14, GLFW.GLFW_MOUSE_BUTTON_LEFT);
-        styledPanel.mouseReleased(32, pointerCanvas.height - 14, GLFW.GLFW_MOUSE_BUTTON_LEFT);
-        styledPanel.mouseClicked(54, pointerCanvas.height - 14, GLFW.GLFW_MOUSE_BUTTON_LEFT);
-        styledPanel.mouseReleased(54, pointerCanvas.height - 14, GLFW.GLFW_MOUSE_BUTTON_LEFT);
-        require(pointerCanvas.pointerSettings().equals(originalPointerSettings),
-                "Deferred diff pointer settings were not restored by the same actions");
-        for (boolean wheelZooms : new boolean[]{false, true}) {
-            for (boolean middlePans : new boolean[]{false, true}) {
-                var settings = new ca.teamdman.sfm.client.text_editor.SFMTextEditorPointerSettings(
-                        wheelZooms, middlePans);
-                pointerCanvas.setPointerSettings(settings);
-                double x = pointerCanvas.width * 0.6;
-                double y = pointerCanvas.height * 0.4;
-                var before = pointerCanvas.captureSpatialLayout().camera();
-                require(pointerCanvas.mouseScrolled(x, y, 1), "wheel gesture was not handled");
-                var after = pointerCanvas.captureSpatialLayout().camera();
-                if (wheelZooms) {
-                    require(after.zoom() != before.zoom(), "zoom mode did not zoom");
-                    double offsetX = x - pointerCanvas.width / 2.0;
-                    double offsetY = y - pointerCanvas.height / 2.0;
-                    require(Math.abs(before.x() + offsetX / before.zoom()
-                                    - after.x() - offsetX / after.zoom()) < 0.000001,
-                            "wheel zoom moved its horizontal anchor");
-                    require(Math.abs(before.y() + offsetY / before.zoom()
-                                    - after.y() - offsetY / after.zoom()) < 0.000001,
-                            "wheel zoom moved its vertical anchor");
-                } else {
-                    require(after.zoom() == before.zoom() && after.x() == before.x()
-                                    && after.y() != before.y(),
-                            "scroll mode must translate vertically without zooming");
-                }
-                pointerCanvas.mouseScrolled(x, y, -1);
-                if (!wheelZooms) {
-                    var horizontalBefore = pointerCanvas.captureSpatialLayout().camera();
-                    var physicalPanel = workspace.panelBounds(handle.orElseThrow().panelId());
-                    require(physicalPanel != null, "scroll target lost its panel allocation");
-                    SFMGamePuppetPointer.moveVirtual(workspace,
-                            physicalPanel.x() + physicalPanel.width() / 2.0,
-                            physicalPanel.y() + physicalPanel.height() / 2.0);
-                    SFMGamePuppetPointer.scrollVirtual(0, 1, GLFW.GLFW_MOD_SHIFT);
-                    var horizontalAfter = pointerCanvas.captureSpatialLayout().camera();
-                    require(horizontalAfter.zoom() == horizontalBefore.zoom()
-                                    && horizontalAfter.y() == horizontalBefore.y()
-                                    && Math.abs(horizontalAfter.x() - horizontalBefore.x()
-                                        + 36 / horizontalBefore.zoom()) < 0.000001,
-                            "virtual Shift-wheel must scroll horizontally without vertical movement or zoom");
-                    SFMGamePuppetPointer.scrollVirtual(0, -1, GLFW.GLFW_MOD_SHIFT);
-                }
-                var panBefore = pointerCanvas.captureSpatialLayout().camera();
-                require(pointerCanvas.mouseClicked(x, y, settings.panButton()), "pan press not handled");
-                require(pointerCanvas.mouseDragged(x + 12, y + 8, settings.panButton(), 12, 8),
-                        "pan drag not handled");
-                var panAfter = pointerCanvas.captureSpatialLayout().camera();
-                require(Math.abs(panAfter.x() - panBefore.x() + 12 / panBefore.zoom()) < 0.000001
-                                && Math.abs(panAfter.y() - panBefore.y() + 8 / panBefore.zoom()) < 0.000001,
-                        "configured pan button did not translate both canvas axes");
-                pointerCanvas.mouseDragged(x, y, settings.panButton(), -12, -8);
-                pointerCanvas.mouseReleased(x, y, settings.panButton());
-            }
-        }
-        pointerCanvas.setPointerSettings(originalPointerSettings);
-        for (boolean middlePans : new boolean[]{false, true}) {
-            pointerCanvas.setPointerSettings(new ca.teamdman.sfm.client.text_editor.SFMTextEditorPointerSettings(
-                    originalPointerSettings.wheelZooms(), middlePans));
-            var cameraBeforePanelAction = pointerCanvas.captureSpatialLayout().camera();
-            var physicalPanel = workspace.panelBounds(handle.orElseThrow().panelId());
-            require(physicalPanel != null, "panel action target lost allocation");
-            SFMGamePuppetPointer.clickVirtual(workspace,
-                    physicalPanel.x() + physicalPanel.width() / 2.0,
-                    physicalPanel.y() + physicalPanel.height() / 2.0,
-                    GLFW.GLFW_MOUSE_BUTTON_MIDDLE, GLFW.GLFW_MOD_ALT);
-            require(Minecraft.getInstance().screen instanceof SFMCommandPaletteScreen,
-                    "Alt+middle must open panel actions for either canvas button mapping");
-            var panelPalette = (SFMCommandPaletteScreen) Minecraft.getInstance().screen;
-            require(panelPalette.choiceCommandsForAutomation().contains(PANE_CLOSE),
-                    "Alt+middle opened content actions instead of panel actions");
-            require(pointerCanvas.captureSpatialLayout().camera().equals(cameraBeforePanelAction),
-                    "panel action unexpectedly moved the document camera");
-            panelPalette.dismissActionSurface();
-            require(Minecraft.getInstance().screen == workspace,
-                    "dismissing panel actions did not restore the same workspace");
-        }
-        pointerCanvas.setPointerSettings(originalPointerSettings);
+        double wheelX = pointerCanvas.width * 0.6;
+        double wheelY = pointerCanvas.height * 0.4;
+
+        var verticalBefore = pointerCanvas.captureSpatialLayout().camera();
+        require(ca.teamdman.sfm.client.input.SFMPointerInputModifiers.during(
+                0, () -> pointerCanvas.mouseScrolled(wheelX, wheelY, 1)), "plain wheel gesture was not handled");
+        var verticalAfter = pointerCanvas.captureSpatialLayout().camera();
+        require(verticalAfter.zoom() == verticalBefore.zoom()
+                        && verticalAfter.x() == verticalBefore.x()
+                        && verticalAfter.y() != verticalBefore.y(),
+                "plain wheel must scroll vertically without zooming");
+        ca.teamdman.sfm.client.input.SFMPointerInputModifiers.during(
+                0, () -> pointerCanvas.mouseScrolled(wheelX, wheelY, -1));
+
+        var horizontalBefore = pointerCanvas.captureSpatialLayout().camera();
+        require(ca.teamdman.sfm.client.input.SFMPointerInputModifiers.during(
+                GLFW.GLFW_MOD_SHIFT, () -> pointerCanvas.mouseScrolled(wheelX, wheelY, 1)),
+                "Shift-wheel gesture was not handled");
+        var horizontalAfter = pointerCanvas.captureSpatialLayout().camera();
+        require(horizontalAfter.zoom() == horizontalBefore.zoom()
+                        && horizontalAfter.y() == horizontalBefore.y()
+                        && Math.abs(horizontalAfter.x() - horizontalBefore.x()
+                            + 36 / horizontalBefore.zoom()) < 0.000001,
+                "Shift-wheel must scroll horizontally without vertical movement or zoom");
+        ca.teamdman.sfm.client.input.SFMPointerInputModifiers.during(
+                GLFW.GLFW_MOD_SHIFT, () -> pointerCanvas.mouseScrolled(wheelX, wheelY, -1));
+
+        var ctrlBefore = pointerCanvas.captureSpatialLayout().camera();
+        require(ca.teamdman.sfm.client.input.SFMPointerInputModifiers.during(
+                GLFW.GLFW_MOD_CONTROL, () -> pointerCanvas.mouseScrolled(wheelX, wheelY, 1)),
+                "Ctrl-wheel gesture was not handled");
+        var ctrlAfter = pointerCanvas.captureSpatialLayout().camera();
+        require(ctrlAfter.zoom() != ctrlBefore.zoom(), "Ctrl-wheel over the canvas must zoom");
+        double ctrlOffsetX = wheelX - pointerCanvas.width / 2.0;
+        double ctrlOffsetY = wheelY - pointerCanvas.height / 2.0;
+        require(Math.abs(ctrlBefore.x() + ctrlOffsetX / ctrlBefore.zoom()
+                        - ctrlAfter.x() - ctrlOffsetX / ctrlAfter.zoom()) < 0.000001,
+                "Ctrl-wheel zoom moved its horizontal anchor");
+        require(Math.abs(ctrlBefore.y() + ctrlOffsetY / ctrlBefore.zoom()
+                        - ctrlAfter.y() - ctrlOffsetY / ctrlAfter.zoom()) < 0.000001,
+                "Ctrl-wheel zoom moved its vertical anchor");
+        ca.teamdman.sfm.client.input.SFMPointerInputModifiers.during(
+                GLFW.GLFW_MOD_CONTROL, () -> pointerCanvas.mouseScrolled(wheelX, wheelY, -1));
+
+        verifyPanWithWheelZoom(pointerCanvas, GLFW.GLFW_MOUSE_BUTTON_MIDDLE, wheelX, wheelY);
+        double[] blank = blankCanvasPoint(pointerCanvas);
+        verifyPanWithWheelZoom(pointerCanvas, GLFW.GLFW_MOUSE_BUTTON_RIGHT, blank[0], blank[1]);
+
+        var cameraBeforePanelAction = pointerCanvas.captureSpatialLayout().camera();
+        var physicalPanel = workspace.panelBounds(handle.orElseThrow().panelId());
+        require(physicalPanel != null, "panel action target lost allocation");
+        SFMGamePuppetPointer.clickVirtual(workspace,
+                physicalPanel.x() + physicalPanel.width() / 2.0,
+                physicalPanel.y() + physicalPanel.height() / 2.0,
+                GLFW.GLFW_MOUSE_BUTTON_MIDDLE, GLFW.GLFW_MOD_ALT);
+        require(Minecraft.getInstance().screen instanceof SFMCommandPaletteScreen,
+                "Alt+middle must open panel actions");
+        var panelPalette = (SFMCommandPaletteScreen) Minecraft.getInstance().screen;
+        require(panelPalette.choiceCommandsForAutomation().contains(PANE_CLOSE),
+                "Alt+middle opened content actions instead of panel actions");
+        require(pointerCanvas.captureSpatialLayout().camera().equals(cameraBeforePanelAction),
+                "panel action unexpectedly moved the document camera");
+        panelPalette.dismissActionSurface();
+        require(Minecraft.getInstance().screen == workspace,
+                "dismissing panel actions did not restore the same workspace");
         if (stage == Stage.WAIT_STRUCTURED_SPLIT) {
             structuredSplitPanelId = handle.orElseThrow().panelId();
             var split = SFMReleaseReviewSurfaceRuntime.get().splitDocument(snapshot).orElseThrow(() ->
@@ -1579,6 +1552,50 @@ public final class ExerciseReleaseReviewExplorerUxPuppetAction implements SFMPup
 
     private static void require(boolean condition, String message) {
         if (!condition) throw new IllegalStateException(message);
+    }
+
+    private static void verifyPanWithWheelZoom(
+            ca.teamdman.sfm.client.screen.SFMDrawCanvasScreen canvas,
+            int button,
+            double x,
+            double y
+    ) {
+        var panBefore = canvas.captureSpatialLayout().camera();
+        require(canvas.mouseClicked(x, y, button), "pan press was not handled for button " + button);
+        require(canvas.mouseDragged(x + 12, y + 8, button, 12, 8),
+                "pan drag was not handled for button " + button);
+        var panAfter = canvas.captureSpatialLayout().camera();
+        require(Math.abs(panAfter.x() - panBefore.x() + 12 / panBefore.zoom()) < 0.000001
+                        && Math.abs(panAfter.y() - panBefore.y() + 8 / panBefore.zoom()) < 0.000001,
+                "pan button " + button + " did not translate both canvas axes");
+
+        var zoomBefore = canvas.captureSpatialLayout().camera();
+        require(ca.teamdman.sfm.client.input.SFMPointerInputModifiers.during(
+                0, () -> canvas.mouseScrolled(x + 12, y + 8, 1)),
+                "wheel while panning was not handled for button " + button);
+        var zoomAfter = canvas.captureSpatialLayout().camera();
+        require(zoomAfter.zoom() != zoomBefore.zoom(),
+                "wheel while panning must zoom for button " + button);
+        require(canvas.mouseDragged(x + 12, y + 8, button, 0, 0),
+                "post-zoom pan drag was not handled for button " + button);
+        var reanchored = canvas.captureSpatialLayout().camera();
+        require(Math.abs(reanchored.x() - zoomAfter.x()) < 0.000001
+                        && Math.abs(reanchored.y() - zoomAfter.y()) < 0.000001,
+                "pan drag jumped after wheel zoom for button " + button);
+        canvas.mouseReleased(x + 12, y + 8, button);
+    }
+
+    private static double[] blankCanvasPoint(
+            ca.teamdman.sfm.client.screen.SFMDrawCanvasScreen canvas
+    ) {
+        for (double y = canvas.height * 0.2; y < canvas.height - 40; y += 8) {
+            for (double x = 8; x < canvas.width - 8; x += 8) {
+                if (canvas.handlesControlScrollZoomAt(x, y) && !canvas.hasTextObjectAtScreen(x, y)) {
+                    return new double[]{x, y};
+                }
+            }
+        }
+        throw new IllegalStateException("No blank canvas point available for pointer checks");
     }
 
     private enum Stage {

@@ -284,9 +284,11 @@ public final class SFMTextEditorPanel implements SFMScreenPanel, SFMTextDocument
         this.openContext = openContext;
 {% if features.dev_core %}
         this.screen = screen;
+{% if features.inspection_workspace %}
         if (screen instanceof SFMDrawCanvasScreen canvas)
-{% endif %}
             canvas.setPointerActionInvoker(this::executeEditorAction);
+{% endif %}
+{% endif %}
         this.independentDocumentHistory = independentDocumentHistory;
         this.presentedDocument = openContext.document();
         this.historySessionId = "sfm:document/text-editor/session-" + NEXT_HISTORY_SESSION.incrementAndGet();
@@ -1549,21 +1551,6 @@ public final class SFMTextEditorPanel implements SFMScreenPanel, SFMTextDocument
     private boolean mouseClickedWithoutHistory(double mouseX, double mouseY, int button) {
         rememberPointer(mouseX, mouseY);
 {% if features.dev_core and features.dev_119 %}
-        if (screen instanceof SFMDrawCanvasScreen canvas && canvas.pointerControlAt(mouseX, mouseY)) {
-{% if features.dev_119 %}
-            if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT && panelContext != null) {
-                var captured = panelContext;
-                SFMCommandPaletteScreen.openChoices(new SFMClientActionContext(captured.host(),
-                                () -> panelContext == captured, captured.panelId()),
-                        ca.teamdman.sfm.client.action.SFMTextEditorPointerAction.DESCRIPTION.getComponent(),
-                        ca.teamdman.sfm.client.action.SFMTextEditorPointerAction.choices());
-                return true;
-            }
-{% endif %}
-            return screen.mouseClicked(mouseX, mouseY, button);
-        }
-{% endif %}
-{% if features.dev_core and features.dev_119 %}
         if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT
                 && screen instanceof SFMDrawCanvasScreen drawCanvas) {
             List<SFMTextDocumentDecoration.InteractiveObject> reviewObjects = reviewObjectsAt(
@@ -1573,18 +1560,19 @@ public final class SFMTextEditorPanel implements SFMScreenPanel, SFMTextDocument
 {% endif %}
 {% if features.dev_core and features.dev_119 %}
         if (screen instanceof SFMDrawCanvasScreen drawCanvas
-                && button == drawCanvas.pointerSettings().actionButton()) {
-{% if features.dev_119 and features.dev_core %}
+                && button == GLFW.GLFW_MOUSE_BUTTON_RIGHT) {
             var metadata = drawCanvas.reviewSurfaceMetadataAtScreen(mouseX, mouseY);
             if (metadata.isPresent() && openReviewSurfaceDetails(metadata.orElseThrow())) return true;
             List<SFMTextDocumentDecoration.InteractiveObject> reviewObjects = reviewObjectsAt(
                     drawCanvas, mouseX, mouseY, false);
             if (!reviewObjects.isEmpty() && openReviewDecorationDetails(reviewObjects)) return true;
-{% endif %}
-{% if features.dev_core and features.dev_119 %}
+            boolean preserveSelection = drawCanvas.hasNonEmptyExactSelectionAtScreen(mouseX, mouseY);
+            boolean overTextObject = preserveSelection || drawCanvas.hasTextObjectAtScreen(mouseX, mouseY);
+            if (!shouldOpenCanvasContextAt(preserveSelection, overTextObject)) {
+                return screen.mouseClicked(mouseX, mouseY, button);
+            }
             Optional<SFMDrawCanvasScreen.SymbolHit> hit = drawCanvas.symbolHitAtScreen(
                     mouseX, mouseY, currentInteractionMap(drawCanvas));
-            boolean preserveSelection = drawCanvas.hasNonEmptyExactSelectionAtScreen(mouseX, mouseY);
             if (!preserveSelection) {
                 hit.ifPresentOrElse(
                         drawCanvas::focusSymbolHit,
@@ -1598,15 +1586,7 @@ public final class SFMTextEditorPanel implements SFMScreenPanel, SFMTextDocument
                                     openContext.editorId(), openContext.document(), isReadOnly(), value))
                             .orElseGet(() -> drawCanvas.captureContextProjection(
                                     openContext.editorId(), openContext.document(), isReadOnly()));
-{% else %}
-            boolean preserveSelection = drawCanvas.hasNonEmptyExactSelectionAtScreen(mouseX, mouseY);
-            if (!preserveSelection) drawCanvas.focusContextAtScreen(mouseX, mouseY);
-            contextualProjectionOverride = drawCanvas.captureContextProjection(
-                    openContext.editorId(), openContext.document(), isReadOnly());
-{% endif %}
-{% if features.dev_core and features.dev_119 %}
             if (hoverModifiers.requestsDefinitionNavigation()) refreshHoverTarget(mouseX, mouseY);
-{% endif %}
             try {
                 return executeEditorAction(SFMContextActionsOpenAction.ID);
             } finally {
@@ -1637,6 +1617,13 @@ public final class SFMTextEditorPanel implements SFMScreenPanel, SFMTextDocument
 {% endif %}
         return screen.mouseClicked(mouseX, mouseY, button);
     }
+
+{% if features.dev_core and features.dev_119 %}
+    /** Blank canvas space and whitespace pan; only real text or a selection opens context actions. */
+    static boolean shouldOpenCanvasContextAt(boolean preserveSelection, boolean overTextObject) {
+        return preserveSelection || overTextObject;
+    }
+{% endif %}
 
 {% if features.dev_core and features.dev_119 %}
     private boolean openReviewSurfaceDetails(SFMReviewSplitCanvas.MetadataObject metadata) {

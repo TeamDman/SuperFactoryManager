@@ -149,6 +149,32 @@ public final class SFMReviewSplitCanvas {
         }
         return new Hit(side, row, column);
     }
+    /** Whether (x, y) lands on a non-whitespace glyph, without clamping to the nearest row or column. */
+    public boolean hasTextObjectAt(double x, double y) {
+        if (document.layout().rows().isEmpty() || y < 0.0D) return false;
+        int row = (int)Math.floor(y / font.lineHeight);
+        if (row < 0 || row >= document.layout().rows().size()) return false;
+        for (SnapshotSide side : SnapshotSide.values()) {
+            if (document.pair().source(side).isEmpty()) continue;
+            var cell = document.layout().rows().get(row).cell(side);
+            if (cell.isEmpty()) continue;
+            String text = cell.orElseThrow().displayText();
+            double local = x - textX(side);
+            if (local < 0.0D) continue;
+            double advance = 0;
+            for (int offset = 0; offset < text.length();) {
+                int codePoint = text.codePointAt(offset);
+                int next = offset + Character.charCount(codePoint);
+                int glyphWidth = font.width(text.substring(offset, next));
+                if (local >= advance && local < advance + glyphWidth) {
+                    return !Character.isWhitespace(codePoint);
+                }
+                advance += glyphWidth;
+                offset = next;
+            }
+        }
+        return false;
+    }
     public List<DecorationHit> hits(double x, double y) {
         if (x < 0 || x > width || y < 0 || y >= document.layout().rows().size() * font.lineHeight) return List.of();
         int row = (int)Math.floor(y / font.lineHeight);

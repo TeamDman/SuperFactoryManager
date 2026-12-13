@@ -30,10 +30,6 @@ public class SFMClientTextEditorConfig {
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4", "1.20", "1.20.1" %}
     public final ForgeConfigSpec.BooleanValue showLineNumbers;
-{% if features.dev_119 %}
-    public final ForgeConfigSpec.BooleanValue canvasWheelZooms;
-    public final ForgeConfigSpec.BooleanValue canvasMiddlePans;
-{% endif %}
     public final ForgeConfigSpec.EnumValue<SFMTextEditorIntellisenseLevel> intellisenseLevel;
     public final ForgeConfigSpec.ConfigValue<String> preferredEditor;
 {% else %}
@@ -50,12 +46,6 @@ public class SFMClientTextEditorConfig {
 {% endcase %}
 
         showLineNumbers = builder.define("showLineNumbers", false);
-{% if features.dev_119 %}
-        canvasWheelZooms = builder.comment("Default for newly opened v3 editors; existing editors keep their own setting.")
-                .define("canvasWheelZooms", true);
-        canvasMiddlePans = builder.comment("Middle pans and right opens actions; false swaps the two buttons in new v3 editors.")
-                .define("canvasMiddlePans", true);
-{% endif %}
         intellisenseLevel = builder.defineEnum("intellisenseLevel", SFMTextEditorIntellisenseLevel.OFF);
         preferredEditor = builder.define("preferredEditor", "sfm:v1");
     }
