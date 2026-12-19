@@ -64,3 +64,7 @@ platform/minecraft/core-liquid-template/src/main/resources/assets/sfm/template_p
 platform/minecraft/core-liquid-template/src/test/java/ca/teamdman/benchmark/SampleBenchmark.java whitespace=blank-at-eol,-blank-at-eof,space-before-tab,cr-at-eol
 platform/minecraft/core-liquid-template/src/test/java/ca/teamdman/sfml/test/SFMLTimerTriggerTests.java whitespace=-blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol
 platform/minecraft/core-liquid-template/gradlew whitespace=-blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol
+
+# Use Haskell as a GitHub highlighting fallback, not a language-statistics label.
+*.sfml linguist-language=Haskell -linguist-detectable
+*.sfm linguist-language=Haskell -linguist-detectable
