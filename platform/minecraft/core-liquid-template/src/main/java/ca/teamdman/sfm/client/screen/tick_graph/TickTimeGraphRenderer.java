@@ -33,12 +33,8 @@ public class TickTimeGraphRenderer extends PictureInPictureRenderer<TickTimeGrap
         VertexConsumer consumer = this.bufferSource.getBuffer(RenderTypes.lines());
 
         for (int i = 0; i < state.tickTimes().length; i++) {
-{% if features.dev_2612_only %}
-            var tickTime = state.tickTimes()[i];
-            if (tickTime == null) {
-                continue;
-            }
-            long yNanos = tickTime.toNanos();
+{% if features.manager_missing_tick_time_fix %}
+            long yNanos = ManagerScreen.tickTimeOrZero(state.tickTimes()[i]).toNanos();
 {% else %}
             long yNanos = state.tickTimes()[i].toNanos();
 {% endif %}

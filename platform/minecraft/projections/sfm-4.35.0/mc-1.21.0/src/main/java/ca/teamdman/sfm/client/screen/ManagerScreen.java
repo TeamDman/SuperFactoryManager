@@ -741,7 +741,7 @@ public class ManagerScreen extends AbstractContainerScreen<ManagerContainerMenu>
         // Find the maximum tick time for normalization
         Duration peakTickTime = Duration.ZERO;
         for (int i = 0; i < menu.tickTimes.length; i++) {
-            Duration candidate = menu.tickTimes[i];
+            Duration candidate = tickTimeOrZero(menu.tickTimes[i]);
             if (candidate.compareTo(peakTickTime) > 0) {
                 peakTickTime = candidate;
             }
@@ -778,7 +778,7 @@ public class ManagerScreen extends AbstractContainerScreen<ManagerContainerMenu>
         bufferbuilder = tesselator.begin(VertexFormat.Mode.DEBUG_LINE_STRIP, DefaultVertexFormat.POSITION_COLOR);
         int mouseTickTimeIndex = -1;
         for (int i = 0; i < menu.tickTimes.length; i++) {
-            long y = menu.tickTimes[i].toNanos();
+            long y = tickTimeOrZero(menu.tickTimes[i]).toNanos();
             float normalizedTickTime = y == 0 ? 0 : (float) (Math.log10(y) / Math.log10(yMax));
             int plotPosY = plotY + plotHeight - (int) (normalizedTickTime * plotHeight);
 
@@ -810,7 +810,7 @@ public class ManagerScreen extends AbstractContainerScreen<ManagerContainerMenu>
         if (mouseTickTimeIndex != -1) { // We are hovering over the plot
             // Draw the tick time text for the hovered point instead of peak
             {
-                long hoveredTickTimeNanoseconds = menu.tickTimes[mouseTickTimeIndex].toNanos();
+                long hoveredTickTimeNanoseconds = tickTimeOrZero(menu.tickTimes[mouseTickTimeIndex]).toNanos();
                 var hoveredTickTimeMilliseconds = hoveredTickTimeNanoseconds / 1_000_000f;
                 String formattedMillis = format.format(hoveredTickTimeMilliseconds);
                 ChatFormatting lagColor = getMillisecondColour(hoveredTickTimeMilliseconds);
@@ -860,6 +860,11 @@ public class ManagerScreen extends AbstractContainerScreen<ManagerContainerMenu>
         // Restore stuff
         RenderSystem.disableBlend();
         enableTexture();
+    }
+
+    public static Duration tickTimeOrZero(Duration tickTime) {
+        // New managers have unrecorded slots. Keep those slots at the graph baseline.
+        return tickTime == null ? Duration.ZERO : tickTime;
     }
 
     @MCVersionDependentBehaviour

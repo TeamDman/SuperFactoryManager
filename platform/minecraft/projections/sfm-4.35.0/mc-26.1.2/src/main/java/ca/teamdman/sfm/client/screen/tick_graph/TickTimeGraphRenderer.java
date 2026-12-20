@@ -33,7 +33,7 @@ public class TickTimeGraphRenderer extends PictureInPictureRenderer<TickTimeGrap
         VertexConsumer consumer = this.bufferSource.getBuffer(RenderTypes.lines());
 
         for (int i = 0; i < state.tickTimes().length; i++) {
-            long yNanos = state.tickTimes()[i].toNanos();
+            long yNanos = ManagerScreen.tickTimeOrZero(state.tickTimes()[i]).toNanos();
 
             float normalizedTickTime = yNanos == 0 ? 0 : (float) (Math.log10(yNanos) / Math.log10(state.yMax()));
 

@@ -1036,12 +1036,12 @@ public class ManagerScreen extends AbstractContainerScreen<ManagerContainerMenu>
         // Find the maximum tick time for normalization
         Duration peakTickTime = Duration.ZERO;
         for (int i = 0; i < menu.tickTimes.length; i++) {
-            Duration candidate = menu.tickTimes[i];
-{% if features.dev_core %}
-            if (candidate != null && candidate.compareTo(peakTickTime) > 0) {
+{% if features.manager_missing_tick_time_fix %}
+            Duration candidate = tickTimeOrZero(menu.tickTimes[i]);
 {% else %}
-            if (candidate.compareTo(peakTickTime) > 0) {
+            Duration candidate = menu.tickTimes[i];
 {% endif %}
+            if (candidate.compareTo(peakTickTime) > 0) {
                 peakTickTime = candidate;
             }
         }
@@ -1137,24 +1137,20 @@ public class ManagerScreen extends AbstractContainerScreen<ManagerContainerMenu>
         for (int i = 0; i < menu.tickTimes.length; i++) {
 {% case minecraft_version %}
 {% when "1.19.2", "1.19.4", "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.21", "1.21.1" %}
-{% if features.dev_core %}
-            Duration tickTime = menu.tickTimes[i];
-            if (tickTime == null) {
-                continue;
-            }
-            long y = tickTime.toNanos();
+{% if features.manager_missing_tick_time_fix %}
+            long y = tickTimeOrZero(menu.tickTimes[i]).toNanos();
 {% else %}
             long y = menu.tickTimes[i].toNanos();
 {% endif %}
             float normalizedTickTime = y == 0 ? 0 : (float) (Math.log10(y) / Math.log10(yMax));
             int plotPosY = plotY + plotHeight - (int) (normalizedTickTime * plotHeight);
 {% when "26.1.2" %}
-            Duration candidate = menu.tickTimes[i];
-{% if features.dev_core %}
-            if (candidate != null && candidate.compareTo(peakTickTime) > 0) {
+{% if features.manager_missing_tick_time_fix %}
+            Duration candidate = tickTimeOrZero(menu.tickTimes[i]);
 {% else %}
-            if (candidate.compareTo(peakTickTime) > 0) {
+            Duration candidate = menu.tickTimes[i];
 {% endif %}
+            if (candidate.compareTo(peakTickTime) > 0) {
                 peakTickTime = candidate;
             }
 {% endcase %}
@@ -1198,18 +1194,10 @@ public class ManagerScreen extends AbstractContainerScreen<ManagerContainerMenu>
                 && my - topPos >= plotY - 2
                 && my - topPos <= plotY + plotHeight + 2) {
 {% when "26.1.2" %}
-{% if features.dev_core %}
-            if (candidate != null
-                && mx - leftPos >= plotPosX - spaceBetweenPoints / 2
-                && mx - leftPos <= plotPosX + spaceBetweenPoints / 2
-                && my - topPos >= plotY - 2
-                && my - topPos <= plotY + plotHeight + 2) {
-{% else %}
             if (mx - leftPos >= plotPosX - spaceBetweenPoints / 2
                 && mx - leftPos <= plotPosX + spaceBetweenPoints / 2
                 && my - topPos >= plotY - 2
                 && my - topPos <= plotY + plotHeight + 2) {
-{% endif %}
 {% endcase %}
                 mouseTickTimeIndex = i;
             }
@@ -1255,7 +1243,11 @@ public class ManagerScreen extends AbstractContainerScreen<ManagerContainerMenu>
         if (mouseTickTimeIndex != -1) { // We are hovering over the plot
             // Draw the tick time text for the hovered point instead of peak
             {
+{% if features.manager_missing_tick_time_fix %}
+                long hoveredTickTimeNanoseconds = tickTimeOrZero(menu.tickTimes[mouseTickTimeIndex]).toNanos();
+{% else %}
                 long hoveredTickTimeNanoseconds = menu.tickTimes[mouseTickTimeIndex].toNanos();
+{% endif %}
                 var hoveredTickTimeMilliseconds = hoveredTickTimeNanoseconds / 1_000_000f;
                 String formattedMillis = format.format(hoveredTickTimeMilliseconds);
                 ChatFormatting lagColor = getMillisecondColour(hoveredTickTimeMilliseconds);
@@ -1362,6 +1354,13 @@ public class ManagerScreen extends AbstractContainerScreen<ManagerContainerMenu>
 {% endcase %}
     }
 
+{% if features.manager_missing_tick_time_fix %}
+    public static Duration tickTimeOrZero(Duration tickTime) {
+        // New managers have unrecorded slots. Keep those slots at the graph baseline.
+        return tickTime == null ? Duration.ZERO : tickTime;
+    }
+
+{% endif %}
 {% case minecraft_version %}
 {% when "1.19.2" %}
     @MCVersionDependentBehaviour

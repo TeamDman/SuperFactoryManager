@@ -72,6 +72,9 @@ NAME "Changelog"
 ---- Update datapacks/commands to sfm: and move overrides to data/sfm
 ---- Previously unlocked SFM recipes may need to be unlocked again
 {% endif %}
+{% if features.manager_missing_tick_time_fix %}
+-- Fix a client crash when the Manager tick-time graph opens before any samples are available #535
+{% endif %}
 {% if features.quantity_sensitive_extraction_progress %}
 -- Fix machines not receiving energy due to rounding #608, #609, #610
 ---- Later targets still transfer if a source refuses a small extraction
