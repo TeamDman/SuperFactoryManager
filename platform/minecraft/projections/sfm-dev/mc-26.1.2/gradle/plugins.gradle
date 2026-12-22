@@ -1,0 +1,13 @@
+if (project.ext.has('sfmPluginsConfigured')) {
+    throw new GradleException("plugins.gradle must not be applied more than once")
+}
+
+pluginManager.apply('java-library')
+pluginManager.apply('eclipse')
+pluginManager.apply('idea')
+pluginManager.apply('maven-publish')
+pluginManager.apply('net.neoforged.gradle.userdev')
+pluginManager.apply('antlr')
+pluginManager.apply('application')
+
+ext.sfmPluginsConfigured = true

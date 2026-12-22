@@ -1,0 +1,9 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "bottom": "sfm:block/client_manager_bottom",
+    "particle": "#top",
+    "side": "sfm:block/client_manager_side",
+    "top": "sfm:block/client_manager_top"
+  }
+}

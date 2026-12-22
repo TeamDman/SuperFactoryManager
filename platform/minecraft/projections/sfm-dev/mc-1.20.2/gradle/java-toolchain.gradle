@@ -1,0 +1,11 @@
+if (project.ext.has('sfmJavaToolchainConfigured')) {
+    throw new GradleException("java-toolchain.gradle must not be applied more than once")
+}
+
+if (!project.ext.has('sfmPluginsConfigured')) {
+    throw new GradleException("java-toolchain.gradle requires plugins.gradle to be applied first")
+}
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(17)
+
+ext.sfmJavaToolchainConfigured = true
